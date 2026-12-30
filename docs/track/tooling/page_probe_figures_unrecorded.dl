@@ -2,10 +2,12 @@ item(id: :page_probe_figures_unrecorded, title: "The figures of design 51's cost
   serves(criterion: "0.1: a landing page with a board in it").
   tag(name: :tooling).
   body(text: """
-    Design 51, "Costs", states sizes and times from a probe that was kept in no repository: the
-    board's module by clang for wasm32, richards and fannkuch in it against smlm, the three
-    dispatch strategies, the compiler's module by wasm_of_ocaml. Plan Y1.1 measures them again
-    from the tree's own build and writes the record, which the design then cites. The budget of
-    bytes there is a target until the editor's size is measured with it.
+    Design 51, "Costs", states sizes and times from a probe that was kept in no repository.
+    The sizes of the board's module, its memory and the start of blink are measured again from
+    the tree's own build (web/test/measure_module.mjs). What remains: the record of
+    those in the records repository, which the design then cites; richards and fannkuch in the
+    module against smlm, and the three dispatch strategies, on a machine that does nothing
+    else; and the compiler's module, once there is one (plan Y1.7). The budget of bytes there
+    is a target until the editor's size is measured with it.
     """).
 }

@@ -23,6 +23,7 @@ class TestCommentReferences < Minitest::Test
     assert_equal ["a.dl:1: # docs/#{D}/09-vm.md"], found("a.dl", "# docs/#{D}/09-vm.md\nfact(x: 1).\n")
     assert_equal ["a.tla:1: \\* #{S} 11 says"], found("a.tla", "\\* #{S} 11 says\n")
     assert_equal ["a.jlinkscript:1: see #{D} 25"], found("a.jlinkscript", "/* see #{D} 25 */\nint x;\n")
+    assert_equal ["a.mjs:1: // see #{D} 51"], found("a.mjs", "// see #{D} 51\nlet x;\n")
     assert_equal ["Makefile:1: # (#{G} G8a)"], found("Makefile", "# (#{G} G8a)\nall:\n")
   end
 

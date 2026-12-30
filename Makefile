@@ -14,6 +14,7 @@ DUNE ?= dune
 CMAKE ?= cmake
 CTEST ?= ctest
 CBMC ?= cbmc
+NODE ?= node
 
 # Suites that make gate runs: every suite that exists so far.
 GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
@@ -71,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts page-compiler check-page-compiler check-web fetch fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts page-module page-compiler check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -157,6 +158,11 @@ help:
 	@echo 'make fetch                 download the pinned external inputs and'
 	@echo '                           check their hashes (the one step that'
 	@echo '                           uses the network)'
+	@echo 'make check-web             the board that a page draws and the compiler,'
+	@echo '                           as WebAssembly modules, against their native'
+	@echo '                           builds (needs wasm-ld, node, wasm_of_ocaml,'
+	@echo '                           Binaryen and what make fetch-web fetches; not'
+	@echo '                           in make gate)'
 	@echo 'make spec                  every specification and model'
 	@echo 'make spec-deep             the extended explorations'
 	@echo 'make gate                  every suite, once before each commit'
@@ -425,7 +431,7 @@ check-end-to-end: stage-smlmc
 	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
-	    app_runner_switch app_runners_of_waves bench_runner_switch
+	    app_runner_switch app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -463,12 +469,13 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/fonts.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' libraries/spleen compiler/test/end_to_end/fonts \
 	    '$(abspath $(BUILD))/fonts'
+	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page'
 
 # The compiler that a page runs: smlmc's own, as a WebAssembly module.  It needs
 # js_of_ocaml and wasm_of_ocaml in the opam switch and Binaryen in PATH.  A
 # number too wide for an int of the module fails the build, as an error of the tool.
 WASM_OF_OCAML ?= wasm_of_ocaml
-NODE ?= node
 PAGE_COMPILER = $(abspath $(BUILD))/page-compiler
 PAGE_COMPILE = $(WASM_OF_OCAML) compile --Werror --effects=disabled --opt=2
 PAGE_BYTECODE = $(PAGE_COMPILER)/dune/default/compiler/page
@@ -488,9 +495,6 @@ check-page-compiler: stage-smlmc page-compiler
 	NODE='$(NODE)' $(RUBY) tools/check/page_compiler.rb \
 	    '$(PAGE_COMPILER)/page_compiler.js' '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(PAGE_COMPILER)/compared'
-
-# The checks of the page, which make gate does not run.
-check-web: check-page-compiler
 
 # The differential test: the generator's programs on the
 # evaluator and, compiled, on the differential test runner of the plain
@@ -1036,6 +1040,29 @@ check-riscv32:
 	@sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'
 endif
 
+# The native build of the board that a page draws, and with its seeded faults.
+PAGE_RUNNERS = page_runner page_runner_seed_inverted page_runner_seed_whole_run
+
+# The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
+# LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.
+page-module: kinds-c
+	$(CMAKE) -S runtime -B '$(BUILD)/runtime/page' -G Ninja \
+	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=page \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/page/toolchain.cmake)' \
+	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
+	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
+	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted
+
+# The checks of the page, which make gate does not run: the compiler's module against
+# smlmc, and the board's module against the native build of the same board, under Node.
+check-web: stage-smlmc page-module check-page-compiler
+	@command -v '$(NODE)' > /dev/null || { echo 'make check-web: Node runs the module, and $(NODE) is not here: install it, or name it by NODE=' >&2; exit 2; }
+	@'$(NODE)' -e 'process.exit(process.features.typescript ? 0 : 1)' || { echo 'make check-web: $(NODE) reads no TypeScript, as Node does from 22.18 on' >&2; exit 2; }
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS)
+	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
+	    '$(NODE)' '$(BUILD)/runtime/page/ports/page'
+
 # The RP2350's build of the port on its RISC-V cores, each a Hazard3: what check-rp2350
 # builds and checks but for the tests on QEMU, which has no machine with this core's
 # interrupt controller; check-riscv32 has the core's tests.  It needs what
@@ -1185,6 +1212,9 @@ fetch-riscv32:
 	    '$(LLVM_SHA256)' '$(LLVM_SOURCE)' \
 	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/lib/builtins' \
 	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/LICENSE.TXT'
+
+# What the page's module takes from LLVM's source is of the same archive.
+fetch-web: fetch-riscv32
 
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in

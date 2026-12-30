@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# What the board that a page draws (page.h) is made of, for the two builds of it: the
+# module for WebAssembly (CMakeLists.txt here) and the library for a computer
+# (host_tests.cmake).
+
+# The arena is what the board's own firmware promises a program.
+include(${CMAKE_CURRENT_LIST_DIR}/../rp2/rp2040/ready_arena.cmake)
+
+# Adds the board to the target name, with the given definitions for its port.  A Pico
+# has the 30 GPIOs of its chip.  The verdict finds its C library in hosted/.
+function(smlm_page_board name)
+	set(page ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
+	    ${page}/board_pico.c ${page}/../pins/pin_driver.c
+	    ${page}/../readymade/start.c
+	    ${smlm_root}/tools/smlm-verify/verdict.c)
+	target_include_directories(${name} BEFORE PRIVATE ${page}/hosted)
+	target_include_directories(${name} PRIVATE ${page}/../pins
+	    ${page}/../readymade ${page}/../rp2 ${PROJECT_SOURCE_DIR}/src
+	    ${smlm_root}/tools/smlm-verify)
+	target_include_directories(${name} PUBLIC ${page})
+	target_compile_definitions(${name} PRIVATE SMLM_PINS=30
+	    SMLM_PAGE_ARENA_BYTES=${SMLM_CHIP_READY_ARENA} ${ARGN})
+	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	smlm_need_kinds("the page's board")
+	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables
+	    smlm_kinds)
+endfunction()

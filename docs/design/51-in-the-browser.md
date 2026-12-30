@@ -31,7 +31,7 @@ Three facts of the tree shape the design.
 
 - **The compiler's entry does no I/O.** `Cli.run` (`compiler/bin/cli.mli`) takes the arguments and one function that reads a file, and returns the files to write, the two texts and the status. `smlmc` is a small program around it that reads, writes and runs the verifier. The page is a second small program around the same entry.
 - **The runtime builds for WebAssembly as it stands.** It is freestanding C23 with no static state, and clang's `wasm32` target compiles every source of the runtime's archive unchanged. A probe ran `examples/blink` in it under Node: the host tools' verdict on the image, the loader, the shared driver of output pins, and a level that changes every 250 ms ("Costs").
-- **`smlm` on a host gives a program no board.** It loads an image with no table of devices, so `examples/blink` is refused there (`need_kind_unknown`). What compares a program's acts at its devices natively is the gate's app runner over a board's table (`runtime/test/app_runner.c`), and the page is compared with that. A program that holds no device is compared with `smlm` itself.
+- **`smlm` on a host gives a program no board.** It loads an image with no table of devices, so `examples/blink` is refused there (`need_kind_unknown`). The gate's app runner (`runtime/test/app_runner.c`) prints a program's acts at its devices, but it gives each device a stand-in and reads no board's table. So the page's port has a native build of its own, and the module is compared with that. A program that holds no device is compared with `smlm` itself.
 
 ## Overview
 
@@ -63,11 +63,11 @@ The page holds no fact about the language, the image or a device. It passes text
 
 ### The drawn board
 
-**The Raspberry Pi Pico is drawn first.** It is the board that a hobbyist most likely has, and the one that the kit of the first programs is wired to (section 23; plan L4). Its table on the page lists what the Pico's own table lists (`runtime/ports/rp2/board_pico.c`): each contact as an output pin, an input pin, a PWM output and a strip; the three analog inputs; the pairs that carry I2C; the serial pins; the line of timed pulses; and the board's LED. The two tables are made from one list of contacts, so a name cannot exist on one and not on the other.
+**The Raspberry Pi Pico is drawn first.** It is the board that a hobbyist most likely has, and the one that the kit of the first programs is wired to (section 23; plan L4). Its table on the page lists what the Pico's own table lists (`runtime/ports/rp2/board_pico.c`): each contact as an output pin, an input pin, a PWM output and a strip; the three analog inputs; the pairs that carry I2C; the serial pins; the line of timed pulses; and the board's LED. The two tables are made from one list of contacts, so a contact cannot have one name there and another here, and no check compares them.
 
 The second drawn board is the Interstate 75 W (section 35), whose socket takes the panel of 64 by 32: a panel is plugged into a socket that a Pico does not have, so on the page it comes with the board that has one. The third is the micro:bit V2 (section 36), which needs no part at all: its lights and buttons are its own. Each further board is a table from the board's own list and a picture.
 
-**What a program gets.** The page starts the program as the board's ready-made firmware does: an engine for one app in an arena of the size that the board's firmware has for it, a policy by which a request may name any entry of the table, the load, the start. That figure is the board's, stated once and read by both builds. A program that does not fit the Pico does not fit the drawn Pico, and a heap that fills there fills here after the same allocations.
+**What a program gets.** The page starts the program as the board's ready-made firmware does: an engine for one app in an arena of the size that the board's firmware has for it, a policy by which a request may name any entry of the table, the load, the start. That figure is the board's, stated once and read by both builds: the arena that the firmware promises a program (section 23, "The size of what stays"). The firmware on a board gives what its link leaves, which is that or a little more. So a program that fits the drawn Pico fits the Pico, and a heap whose size the project file leaves open fills here a little earlier than there.
 
 **What the drawn board lacks.** No radio, no USB keyboard, no sound and no values kept without power in the first version. Its table has no entry for them, so a program that needs one is refused at load with the words that a board without the part says.
 
@@ -88,7 +88,7 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 
 **A device with no model is a contact with nothing on it.** The program runs, and the device answers as it does on a board where nothing is wired: an I2C address that does not acknowledge, a line that stays where its pull holds it. The page says which device has no part here, by the field's name. Nothing pretends.
 
-**A light shows what an eye would see.** For each frame the port keeps how long each driven pin was high. A light on a pin that a program switches a thousand times a second is dim, as it is on a desk, and so is one on a PWM output: brightness from a pin and from a wave are one number.
+**A light shows what an eye would see.** The port keeps how long each driven pin was high, and gives the share since it was last asked, which is once a frame. A light on a pin that a program switches a thousand times a second is dim, as it is on a desk, and so is one on a PWM output: brightness from a pin and from a wave are one number.
 
 **A model is a pure function** of what the program drove and what the visitor set, with the state that the part itself would keep (a screen's dots, its address pointer). It is C beside the port, with no clock and no page, so a host test runs it with no browser.
 
@@ -114,7 +114,7 @@ The page prints this table beside the board, in these words or shorter ones.
 |---|---|
 | The language, its results, floating point bit for bit, and its faults | Speed: the page is as fast as the visitor's computer, far faster than a board, and no figure of it says anything of a board |
 | The project file, the names of the contacts, and every refusal of a load | Timing: a wait ends up to a few milliseconds late, and a hidden tab pauses everything |
-| The memory a program gets, and the fault when it runs out | Electricity: a contact is high or low, never in between; nothing is damaged by a wrong wire; a part needs no supply |
+| The fault when the memory runs out, and the memory a program can count on; a board may have a little more | Electricity: a contact is high or low, never in between; nothing is damaged by a wrong wire; a part needs no supply |
 | The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself |
 | Processes, messages, restarts, what a program says | What the drawn board lacks: radio, USB keyboard, sound, values kept without power |
 
@@ -172,14 +172,14 @@ Below the first screen: the examples at length, and the language in a few short 
 - **The page's compiler and `smlmc` make the same bytes and the same diagnostics.** *Why:* they are one source with one arithmetic, and `make check-web` compares them on every program of its corpus. *What would break it:* a difference between the two ways the source is built. *Checked:* the differential of "Verification".
 - **The names on the picture are the table's.** *Why:* the picture's contacts are marked with printed names, and the site's build compares them with the table's, one for one.
 - **The page takes at most one message for each frame from the board's worker, of bounded size.** *Why:* the worker keeps what changed and says it when the page asks at a frame. So no program floods the page, however fast it switches a pin or speaks.
-- **The board's memory is fixed.** *Why:* the engine allocates nothing beyond its arena, the module's memory states its greatest size as its first size, and nothing grows it.
+- **The board's memory is fixed.** *Why:* the engine allocates nothing beyond its arena, the verdict has a room of its own that no image can exceed, the module's memory states its greatest size as its first size, and nothing grows it. An image larger than a program's place on the board has no room.
 - **No request leaves the page's own directory.** *Why:* the page's content policy allows only its own origin, and the build refuses a file that names another. *Checked:* by the build over the built directory, and in a browser by a test that counts the requests.
 - **The board's clock never decreases, and does not move while the board is paused.**
 
 ## Interfaces
 
 - **The compiler's module**: one call, `smlmc`'s words and a function that gives a file's bytes, and out the status, the two texts and the files that `smlmc` would write, an image among them. It reads no file but those it is handed and writes none. Beside the call it holds the answer for a program that is too deep, which its caller gives, since the call cannot. It is one short file of OCaml over the `js_of_ocaml` library, with its types stated in TypeScript for the page's side; the comparison holds the two together.
-- **The board's module**: room for an image; judge, load and start, with the refusal in words; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said. Its imports are the clock and nothing else.
+- **The board's module**: room for an image; judge, load and start, with the refusal in words; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said. Its imports are the clock and nothing else. Every call takes and gives numbers, may come at any time but from within the clock, and answers. A light's first share, as a program's first wait, counts from the start of the program, wherever the clock is then. Asking for room ends the program that runs, since its engine reads the image where it lies; so new bytes never come under a running engine, and none are copied. A clock that goes back, or says what is no time, stands where it was.
 - **`spec/page`**: the kinds of part, which kind and library place each, what each shows and takes, with their bounds; and the two workers' messages. It generates the C and the TypeScript tables. Neither side types a number of the other's.
 - **The link**: the form of the fragment, with its bounds, in `spec/page`.
 - **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
@@ -223,11 +223,11 @@ Each check is paired with a seeded fault that it must catch.
 | Check | Passes when | Seeded fault that it catches |
 |---|---|---|
 | The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time |
-| The examples on the drawn board, natively, through the app runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
-| The table's names against the board's own | The two tables list the same names under the same kinds | A contact renamed in one list alone |
+| The examples on the drawn board, natively, by the port's own runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
 | The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and later for generated programs under a fixed seed (plan Y1.8); the same diagnostic for every refused program | One mended place put back: no image, and the words for a number too wide. The same with one operator let through: other bytes. A literal too wide for the module: no module |
 | The board's module against the native build (`make check-web`) | The same lines of acts for the same images, inputs and clock, under Node | A level inverted at the port; a run that ignores its wake time |
 | The verdict in the module | Every forbidden sample of the verifier's suites is refused with its rule | A build that loads without judging |
+| A program that never waits | Each run comes back at its grant, and the program is stopped between two | A run that goes past its grant |
 | The clock | It does not move across a pause, and never decreases | A clock that runs while hidden |
 | Messages | One for a frame at most, under a program that switches a pin without rest and one that speaks without rest | A message for each change |
 | A link | The two texts come back as they went in; an oversized, truncated or non-text fragment is refused; nothing runs before Run | A reader with no bound after decompression |
@@ -240,12 +240,13 @@ The differentials run under Node, which runs the modules as a browser does. The 
 
 ## Costs
 
-Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The plan's first item measures them again into the records repository (tracker `page_probe_figures_unrecorded`). The compiler's rows are of its module as the tree builds it (records:measurements/2026-12-30-compiler-in-a-page.md@cfccc1f).
+Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The first three rows are of the module that the tree builds (`make page-module`, `web/test/measure_module.mjs`), the compiler's rows are of its module as the tree builds it (records:measurements/2026-12-30-compiler-in-a-page.md@cfccc1f), the others still the probe's; what is not yet in the records repository is tracker `page_probe_figures_unrecorded`.
 
 | What | Figure |
 |---|---|
-| The board's module: the runtime, the verdict, one driver, a table of outputs | 185 KB; 71 KB by gzip, 61 KB by Brotli |
-| Making the module, then judging, loading and starting `blink` | 2.6 ms, then 3.9 ms |
+| The board's module: the runtime, the verdict, the driver of output pins, the Pico's contacts | 172 KB; 72 KB by gzip, 61 KB by Brotli |
+| Its memory, all of it there from the start: a stack, the constants, the arena, room for an image and for its verdict | 576 KiB |
+| Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.5 ms, then 2.8 ms |
 | `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |
 | `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |
 | The same in runs of 100,000 units of fuel, about a quarter of a millisecond each | No difference that the probe could see |

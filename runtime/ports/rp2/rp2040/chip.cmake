@@ -23,9 +23,9 @@ set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
 # The stack of the ready-made firmware, no more than the greatest bound among it and
 # its variants, so that the check of the stack's bound refuses a build whose deepest path
 # grew, as by a frame that lies there for nothing; and the memory that a program may
-# count on.
+# count on (SMLM_CHIP_READY_ARENA).
 set(SMLM_CHIP_READY_STACK 2448)
-set(SMLM_CHIP_READY_ARENA 166912)
+include(${CMAKE_CURRENT_LIST_DIR}/ready_arena.cmake)
 # The one list of what runs once: the boards' firmwares have the same drivers.
 set(SMLM_CHIP_ONCE_LIST ready)
 

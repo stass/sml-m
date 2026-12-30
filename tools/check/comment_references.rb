@@ -24,7 +24,7 @@ module CommentReferences
     \bgate\s+G\d
   /x
   ALLOWED = [/\bDefinition\b/, /doc-reference-ok/].freeze
-  ROOTS = %w[compiler runtime basis spec tools examples bench Makefile dune dune-project].freeze
+  ROOTS = %w[compiler runtime basis spec tools examples bench web Makefile dune dune-project].freeze
   SKIP_DIRS = %w[_build .git].freeze
 
   # The comment syntax of a file, or nil for a file this check does not
@@ -34,7 +34,7 @@ module CommentReferences
     return :hash if %w[Makefile CMakeLists.txt].include?(base)
     return :semicolon if base == "dune" || base == "dune-project"
     case File.extname(path)
-    when ".c", ".h", ".jlinkscript" then :c
+    when ".c", ".h", ".jlinkscript", ".mjs" then :c
     when ".ml", ".mli", ".mll", ".mly", ".sml", ".sig", ".fun" then :ml
     when ".tla" then :tla
     when ".rb", ".sh", ".cmake", ".dl", ".mk", ".cfg" then :hash

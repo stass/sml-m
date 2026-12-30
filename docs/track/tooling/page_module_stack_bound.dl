@@ -1,0 +1,14 @@
+item(id: :page_module_stack_bound, title: "Nothing bounds the depth of the page module's stack", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  body(text: """
+    The board's WebAssembly module (runtime/ports/page) has a stack of 64 KiB, stated in its
+    link. The firmwares' builds compute how deep their stack can go and refuse one that is too
+    small; the module's build does not. The runtime has no recursion and the firmwares' greatest
+    bound is under 3 KiB, in which the frames of the verdict at build are not, so the room is
+    likely ample; and a stack that is too deep ends the call with
+    a trap and writes over nothing, since it lies first in the memory. Measure the depth once
+    over the programs of make check-web, by the bytes that a filled stack keeps, or read the
+    bound from the frames' sizes; then the stack can be smaller.
+    """).
+}

@@ -6470,13 +6470,21 @@ Run from repo root.
   DevKit guide open at `alifsemi.com/download/CODE`, reference manuals
   (`AHRM...`) redirect to `/no-access/` w/ status 200.
 
-* **In a page (design 51).** RT builds for wasm as it
-  stands: `clang --target=wasm32-unknown-unknown` + RT's freestanding flags, `wasm-ld
-  --no-entry`; `switch` = fastest dispatch there. Traps: 128-bit products call
-  `__multi3` -> link compiler-rt's builtins for wasm32; `memcpy` + co. = the port's;
-  `smlm_verify` of `smlmicro.h` answers unsupported, the judging is hosted C
-  (`tools/smlm-verify/verdict.c`: malloc, stdio); `smlm IMAGE` on a host has no board's
-  table (`need_kind_unknown` for blink): acts at devices = `app_runner_*`.
+* **In a page (design 51).** `runtime/ports/page/` = the drawn board: `page.h` = the
+  module's functions (all it exports; clock = all it imports), `page.c` the port,
+  `board_pico.c` its table (contacts = `ports/rp2/pico_contacts.h`, the one list that
+  `rp2/board_pico.c` is made from too), `light.c` the light's model, `hosted/` = what
+  `verdict.c` takes of libc, until it takes its memory from its caller. Same C natively:
+  `test_page` (ctest, w/ 4 seeds), `page_runner IMAGE FUEL RUNS`. `make page-module` ->
+  `$(BUILD)/runtime/page/ports/page/page.wasm`; `make check-web` = it against
+  `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`). Needs
+  `wasm-ld` (Homebrew `lld`), Node, `make fetch-web` once per BUILD. Sizes + times:
+  `node web/test/measure_module.mjs MODULE IMAGE`. New export -> `page.h` +
+  the list in `web/test/check_module.mjs`. Traps: `switch` = fastest dispatch there; 128-bit
+  products call `__multi3` (compiler-rt); clang links wasm by `-fuse-ld=PATH`, ignores
+  `--ld-path`; `smlm_verify` of `smlmicro.h` answers unsupported; `smlm IMAGE` on a host
+  has no board's table (`need_kind_unknown` for blink), and `app_runner_*` reads none
+  either.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make
