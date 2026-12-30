@@ -176,7 +176,7 @@ A key's number is a place on the keyboard. `Usb.typeText` presses the places at 
 
 ### What a person sees
 
-On the computer: one more keyboard, by the name SML/M, for as long as such a program is on the board. macOS may open its window that asks for the key beside Shift, as people report of other makers' keyboards; it can be closed, and the page says so. Whether and when it opens for these descriptors is unverified. The serial port is there as before.
+On the computer: one more keyboard, by the name SML-M, for as long as such a program is on the board. macOS may open its window that asks for the key beside Shift, as people report of other makers' keyboards; it can be closed, and the page says so. Whether and when it opens for these descriptors is unverified. The serial port is there as before.
 
 `smlm run` says it before it loads: `typist.toml:5: with this program the board is a USB keyboard: it can type on the computer that it is plugged into.` It takes that from the needs of the image that it is about to load, once they are verified, and so says it of an image that comes without a project file too, then with the program's field in place of the line. It is one line for each of the kinds and no question.
 

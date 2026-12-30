@@ -47,7 +47,7 @@ The second review found the interfaces below incomplete. Each is settled before 
 
 Made by the project owner on 15 December 2026.
 
-- The project is named SML/M.
+- The project is named SMLMicro (SML/M since 30 December 2026).
 - Newly written code is licensed under BSD-2-Clause.
 - The reference board for measurements is the Alif E8 on the E8-AK board, attached by its USB UART. (That it is the reference board is withdrawn on 21 December 2026, below: the E8 is one target among many.) The core measured, the board revision, the memory map and the toolchain are recorded before the first cost profile is frozen.
 - The surface syntax of regions, locality, bit patterns and annotations is accepted as written in draft 0.2.

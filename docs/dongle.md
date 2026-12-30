@@ -32,7 +32,7 @@ export PATH="$PWD/bin:$PATH"
 2. In nRF Connect for Desktop open the Programmer, select the device, add the file
    `smlmicro-0.1-dev-nrf52840-dongle.hex` and press Write.
 3. The board starts by itself. The computer now has a serial port of a device named
-   "SML/M nrf52840dongle". No light of the board is on.
+   "SML-M nrf52840dongle". No light of the board is on.
 
 Installing the firmware, the same one again included, removes the program that was on
 the board. So does a visit of Nordic's program to the board's loader that ends without a

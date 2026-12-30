@@ -5817,7 +5817,7 @@ Run from repo root.
   masked (`irq_set_enabled`), so add calls only in `console.c`. BOOTSEL
   request = forced watchdog reset (the mark rule does the rest). Calls
   through a pointer: `arm-m/stack_targets.txt`. Linker script takes no orphan section. On
-  the host: `ioreg -r -c IOUSBHostDevice -n SML/M -l`
+  the host: `ioreg -r -c IOUSBHostDevice -n SML-M -l`
   -> `IOCalloutDevice`; ready line comes when the console is opened; leave
   w/ `picotool reboot -u -f`.
 * What runs from flash on the RP2040 is derived, never declared:
