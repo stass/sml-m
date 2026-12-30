@@ -44,9 +44,15 @@ item(id: :overlap_and_chance_names, title: "Screen.overlap and Random.below: two
        whose row moved on with the frames; without a game value there is nothing to stir it.
        a. A function of the Basis, as written above: nothing to declare and nothing to carry.
           Each firmware asks its chip once as it starts; on a computer the start comes from the
-          operating system, stands in the recording, and a replay draws the same numbers. It
-          costs one new instruction, two words in every firmware's engine, and a read at the
-          start in each port. One row serves all programs of a board. Not for secrets.
+          operating system, stands in the recording, and a replay draws the same numbers.
+          Each process draws a row of its own, so no program changes what another draws. It
+          costs one new instruction, a read at the start in each port, and one word (4 bytes)
+          in the record of every process on the board, whether it draws or not. Not for
+          secrets.
+       a2. As a, with that word only in a program that draws: the build then writes into the
+          image which of its processes draw, and loading gains a rule that refuses an image
+          whose code draws without it. A fact of the image and a rule more, to save 4 bytes a
+          process.
        b. A device: dice = "CHANCE" in the project file, a field dice of main, and
           Random.below (dice, 63). No instruction, and memory only for a program that names
           it; a line, a field and an argument more in each program that wants a die.
@@ -55,7 +61,7 @@ item(id: :overlap_and_chance_names, title: "Screen.overlap and Random.below: two
     Gone as well, since frame inside Screen needs no door for them: Screen.scene, Screen.same
     and Screen.rows. A picture keeps one source for each dot; only a frame lays things over
     one another.
-    Recommended: 1 as written, and 2a.
+    Recommended: 1 as written, and 2a; if a word for each process is too much, 2b before 2a2.
   """).
-  asks(question: "Are Screen.overlap (ball, bat), and Random.below 63 as a function that needs nothing declared, with the chip asked once at the start and one new instruction for it, what you want? Recommended: yes to both.").
+  asks(question: "Are Screen.overlap (ball, bat), and Random.below 63 as a function that needs nothing declared, with the chip asked once at the start, one new instruction and one word in each process's record for it, what you want? Recommended: yes to both.").
 }

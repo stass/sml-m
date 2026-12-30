@@ -4,10 +4,12 @@ item(id: :chance_sources_untried, title: "No port has read its chip's source of 
     Design 46, "Chance": what each chip offers is its maker's document, and nothing was read on
     a board. Not verified, each for its port's commit of plan row L4.6: whether the Alif port
     can ask the secure part's service without code under Alif's license, and until then its
-    chance begins alike; which call of the operating system each host has for the start; which
-    clock the ESP32-S3's port turns on so that its register is not pseudo-random; whether an
-    RP2040's bits, read apart in time at the start, differ from start to start.
+    chance begins alike; which clock the ESP32-S3's port turns on so that its register is not
+    pseudo-random; whether an RP2040's bits, read apart in time at the start, differ from start
+    to start; and the bound of each port's attempt, after which it hands its stated start: the
+    RP2350's and the nRF52's makers name a time that is not fixed. The hosts' call is
+    getentropy, which smlm has already.
   """).
-  idea(name: :ten_starts_differ, claim: "On each board with a source, ten starts log ten first draws that are not all alike (design 46, the test On a board)",
+  idea(name: :ten_starts_differ, claim: "On each board with a source, ten starts log first draws that are not all alike (design 46, the test On a board); evidence of the source and no gate, since two starts may rightly agree",
     verdict: :untested, evidence: "").
 }
