@@ -32,7 +32,7 @@
  */
 
 #if defined(__linux__)
-#define	_GNU_SOURCE		/* pipe2, CLOCK_BOOTTIME */
+#define	_GNU_SOURCE		/* getentropy, pipe2, CLOCK_BOOTTIME */
 #endif
 
 #include <errno.h>
@@ -46,6 +46,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <sys/random.h>
+#endif
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -413,14 +416,23 @@ create(smlm_posix_t **out, bool logical)
 int
 smlm_posix_create_real(smlm_posix_t **out)
 {
+	uint32_t chance;
 	int error;
 
+#ifndef SMLM_POSIX_SEED_CHANCE_STATED
+	if (getentropy(&chance, sizeof(chance)) != 0)
+		return (errno);
+#else
+	/* Seeded fault: chance begins alike at each start. */
+	chance = 0;
+#endif
 	error = create(out, false);
 	if (error != 0)
 		return (error);
 	(*out)->port.now = real_now;
 	(*out)->port.alarm = real_alarm;
 	(*out)->port.tick_hz = NS_PER_S;
+	(*out)->port.chance = chance;
 	return (0);
 }
 
@@ -455,7 +467,7 @@ schedule_valid(const smlm_posix_intake_t *intakes, size_t count)
 
 int
 smlm_posix_create_logical(smlm_posix_t **out, uint32_t tick_hz,
-    const smlm_posix_intake_t *intakes, size_t count)
+    uint32_t chance, const smlm_posix_intake_t *intakes, size_t count)
 {
 	int error;
 
@@ -468,6 +480,7 @@ smlm_posix_create_logical(smlm_posix_t **out, uint32_t tick_hz,
 	(*out)->port.alarm = logical_alarm;
 	(*out)->port.poll = logical_poll;
 	(*out)->port.tick_hz = tick_hz;
+	(*out)->port.chance = chance;
 	(*out)->intakes = intakes;
 	(*out)->count = count;
 	return (0);

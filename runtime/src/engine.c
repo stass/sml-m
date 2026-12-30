@@ -736,6 +736,11 @@ smlm_init(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 	e->port.trace = ports.trace;
 	e->port.poll = ports.poll;
 	e->port.tick_hz = ports.tick_hz;
+#ifndef SMLM_ENGINE_SEED_CHANCE_UNHEARD
+	e->port.chance = ports.chance;
+#else
+	/* Seeded fault: every engine draws alike. */
+#endif
 	e->poll_point.port = &e->port;
 	for (size_t i = 0; i < CLASSES; i++)
 		if (by_class[i] != NULL)
@@ -767,7 +772,7 @@ smlm_init(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 	 */
 	smlm_trace_writer_init(&e->trace, ports.trace, ports.ctx);
 	SMLM_TRACE_WRITE(&e->trace, init, e->fuel, SMLM_IMAGE_COST_PROFILE,
-	    ports.tick_hz, &config, arena_classes(by_class), 0);
+	    &ports, &config, arena_classes(by_class), 0);
 	write_result(e, SMLM_OK);
 	return (SMLM_OK);
 }
@@ -1021,6 +1026,7 @@ smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
 		admitted.peers->sched = &e->sched;
 		admitted.peers->clock = &e->clock;
 		admitted.peers->tick_hz = e->port.tick_hz;
+		admitted.peers->chance = e->port.chance;
 		admitted.peers->timers = &e->timers;
 		admitted.peers->timer_source = timer_source(e);
 		admitted.peers->watches = &e->watches;

@@ -52,7 +52,7 @@ let libraries_of ?(files = []) ?(shipped = Shipped_libraries.all) (manifest : Ma
   in
   Libraries.read reader ~shipped manifest.libraries
 
-let app ?(kinds = kinds) ?libraries ~step_bound (manifest : Manifest.t) text =
+let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0) ~step_bound (manifest : Manifest.t) text =
   let libraries =
     match libraries with
     | Some libraries -> libraries
@@ -61,7 +61,7 @@ let app ?(kinds = kinds) ?libraries ~step_bound (manifest : Manifest.t) text =
   let program = or_fail Parse.describe (Parse.program ~path:"p.sml" text) in
   let closed =
     or_fail Type_error.describe
-      (Infer.app ~basis:(Basis.declarations ()) ~kinds
+      (Infer.app ~basis:(basis ()) ~kinds
          ~libraries:(or_fail Parse.describe (Libraries.declarations libraries)) ~services:(List.filter_map service_of manifest.classes)
          program)
   in
@@ -97,7 +97,7 @@ let app ?(kinds = kinds) ?libraries ~step_bound (manifest : Manifest.t) text =
   or_fail Eval.describe_stop
     (App_run.app closed.typed
        (List.map class_of manifest.classes)
-       ~number:0 ~message_limit:manifest.max_message_bytes ~tick_hz:1000 ~step_bound)
+       ~number ~message_limit:manifest.max_message_bytes ~tick_hz:1000 ~chance ~step_bound)
 
 let manifest_at path text =
   match Manifest.read ~path text with

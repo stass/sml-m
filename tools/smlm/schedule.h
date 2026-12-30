@@ -74,7 +74,7 @@ typedef struct schedule_origin {
  */
 typedef struct schedule {
 	smlm_config_t		 config;
-	uint32_t		 tick_hz;
+	smlm_port_t		 port;	/* what init states: tick_hz, chance */
 	uint32_t		 arena_classes;	/* bit c for class code c */
 	uint64_t		 records;	/* sequence number past the last */
 	schedule_call_t		*calls;

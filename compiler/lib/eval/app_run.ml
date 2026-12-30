@@ -72,7 +72,7 @@ let in_slot_order classes =
   let started, spawned = List.partition (fun { start; _ } -> start > 0) classes in
   started @ spawned
 
-let app program classes ~number ~message_limit ~tick_hz ~step_bound =
+let app program classes ~number ~message_limit ~tick_hz ~chance ~step_bound =
   let outcome = Eval.program ~step_bound program in
   let ordered = in_slot_order classes in
   let services_of slot { name; start; slots; _ } =
@@ -82,7 +82,11 @@ let app program classes ~number ~message_limit ~tick_hz ~step_bound =
   let codec = Message_codec.of_program program ~services:(List.map fst services) in
   let seats_of of_class =
     let starts_as : Eval.start =
-      { app = number; codec; entry = of_class.entry.var; messages = messages_of of_class }
+      { app = number;
+        codec;
+        entry = of_class.entry.var;
+        messages = messages_of of_class;
+        chance }
     in
     List.init of_class.slots (fun _ -> { of_class; starts_as; handed = handed_of of_class })
   in

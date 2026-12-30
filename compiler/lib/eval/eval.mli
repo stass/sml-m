@@ -88,6 +88,7 @@ type start = {
   codec : Message_codec.t;
   entry : Value_var.t;
   messages : Types.t option;
+  chance : int;  (** the start of chance of its engine, a word *)
 }
 
 (** What a process is handed beside its mailbox. *)

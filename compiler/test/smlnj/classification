@@ -378,6 +378,7 @@ ListPair.unzip pair NJ.ListPair.unzip
 ListPair.zip pair NJ.ListPair.zip
 ListPair.zipEq pair NJ.ListPair.zipEq
 Log.line added SMLMicro's processes, which SML lacks
+Random.below added SMLMicro's processes, whose rows of chance SML lacks
 map pair NJ.List.map
 Math.atan2 unspecified SML fixes no bits for the functions of Math, whose oracle is reference values computed in exact and high-precision arithmetic
 Math.cos unspecified SML fixes no bits for the functions of Math, whose oracle is reference values computed in exact and high-precision arithmetic

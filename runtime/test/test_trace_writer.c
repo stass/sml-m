@@ -72,14 +72,14 @@ typedef struct field {
 static const struct {
 	smlm_trace_kind_t	kind;
 	size_t			count;
-	field_t			fields[15];
+	field_t			fields[16];
 } layouts[] = {
-	{ SMLM_TRACE_KIND_INIT, 15, { F(INIT, FORMAT_VERSION),
+	{ SMLM_TRACE_KIND_INIT, 16, { F(INIT, FORMAT_VERSION),
 	    F(INIT, COST_PROFILE), F(INIT, TICK_HZ), F(INIT, EVENT_BYTES),
 	    F(INIT, PERIOD), F(INIT, FAST_BYTES), F(INIT, NORMAL_BYTES),
 	    F(INIT, DMA_BYTES), F(INIT, APPS), F(INIT, QUEUES),
 	    F(INIT, QUEUE_RECORDS), F(INIT, SERVICE_CAP), F(INIT, OPTIONS),
-	    F(INIT, ARENA_CLASSES), F(INIT, BUILD_ID) } },
+	    F(INIT, ARENA_CLASSES), F(INIT, BUILD_ID), F(INIT, CHANCE) } },
 	{ SMLM_TRACE_KIND_START, 0, { { 0, 0 } } },
 	{ SMLM_TRACE_KIND_STOP_APP, 1, { F(STOP_APP, APP) } },
 	{ SMLM_TRACE_KIND_RESULT, 4, { F(RESULT, CODE), F(RESULT, ENTRY),
@@ -116,7 +116,7 @@ static const smlm_event_t events[] = {
 typedef struct step {
 	smlm_trace_kind_t	 kind;
 	uint64_t		 fuel;
-	uint64_t		 v[15];
+	uint64_t		 v[16];
 	const smlm_event_t	*event;
 } step_t;
 
@@ -131,7 +131,8 @@ static const step_t script[] = {
 	{ SMLM_TRACE_KIND_INIT, 0, { SMLM_TRACE_FORMAT_VERSION, COST_PROFILE,
 	    0x01020304u, sizeof(smlm_event_t), 0x0102030405060708u, 0x11223344u,
 	    0x21324354u, 0x31425364u, APPS, QUEUES, QUEUE_RECORDS, 0x41526374u,
-	    0x51627384u, 0x0000000Eu, 0x61728394u }, NULL },
+	    0x51627384u, 0x0000000Eu, 0x61728394u,
+	    0x718293A4u }, NULL },
 	{ SMLM_TRACE_KIND_RESULT, 0, { SMLM_OK, 0, 0, 0 }, NULL },
 	{ SMLM_TRACE_KIND_START, 1, { 0 }, NULL },
 	{ SMLM_TRACE_KIND_TRANCHE, 2, { SMLM_TRACE_TRANCHE_KIND_HALT,
@@ -179,7 +180,9 @@ write_step(smlm_trace_writer_t *w, const step_t *s)
 
 	switch (s->kind) {
 	case SMLM_TRACE_KIND_INIT:
-		SMLM_TRACE_WRITE(w, init, f, (uint32_t)v[1], (uint32_t)v[2],
+		SMLM_TRACE_WRITE(w, init, f, (uint32_t)v[1],
+		    &(smlm_port_t){ .tick_hz = (uint32_t)v[2],
+		    .chance = (uint32_t)v[15] },
 		    &(smlm_config_t){ .period = v[4], .fast_bytes = (uint32_t)v[5],
 		    .normal_bytes = (uint32_t)v[6], .dma_bytes = (uint32_t)v[7],
 		    .apps = (uint32_t)v[8], .queues = (uint32_t)v[9],

@@ -98,6 +98,18 @@ let speakers name text =
   program name [ class_ "first" "first" ~mailbox:false; class_ "second" "second" ~mailbox:false ]
     text
 
+(* Two processes that draw by chance: each says its numbers, one draws under counts of
+   which a third of all draws are thrown away, and draws a number that it does not read,
+   and the other ends at a count below one. *)
+let drawing =
+  speakers "two processes that draw by chance"
+    "fun say (_, 0) = ()\n\
+     | say (n, times) = (Log.line (Int.toString (Random.below n)); say (n, times - 1))\n\
+     fun first () =\n\
+     (say (1431655766, 12); ignore (Random.below 6); say (6, 3); say (1, 2);\n\
+     say (2147483647, 2))\n\
+     fun second () = (say (6, 5); say (0, 1))"
+
 (* Two processes that say a line in turn, more in all than their app's queue has room
    for: a short text made by the process, an empty one, longer ones than a line shows, cut
    between two characters and where a character begins within the bound and ends past it, a

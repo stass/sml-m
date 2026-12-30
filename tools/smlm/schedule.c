@@ -62,13 +62,14 @@ static uint64_t
 required(void *ctx, const uint8_t *init)
 {
 	smlm_config_t cfg;
-	uint32_t tick_hz, classes;
+	smlm_port_t port = { .tick_hz = 0 };
+	uint32_t classes;
 	smlm_arena_t arenas[3];
 	size_t count;
 	uint64_t sum;
 
 	(void)ctx;
-	smlm_trace_init_config(init, &cfg, &tick_hz, &classes);
+	smlm_trace_init_config(init, &cfg, &port, &classes);
 	if (!schedule_arenas(&cfg, classes, arenas, &count))
 		return (UINT64_MAX);
 	sum = 0;
@@ -94,7 +95,7 @@ take(walk_t *w, const smlm_trace_record_t *rec)
 	w->records = (uint64_t)rec->sequence + 1;
 	switch (rec->kind) {
 	case SMLM_TRACE_KIND_INIT:
-		smlm_trace_init_config(rec->payload, &s->config, &s->tick_hz,
+		smlm_trace_init_config(rec->payload, &s->config, &s->port,
 		    &s->arena_classes);
 		return ((schedule_verdict_t){ .kind = SCHEDULE_READ });
 	case SMLM_TRACE_KIND_LOAD:

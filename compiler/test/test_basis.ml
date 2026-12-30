@@ -606,6 +606,8 @@ let expected_types =
       "Service.send : 'a service * local 'a -> (unit, sendError) result";
       "Service.whereis : 'a service -> 'a pid option";
       "Log.line : local string -> unit";
+      "place : u32 -> u32";
+      "Random.below : int -> int";
       "Bluetooth.count : Bluetooth.characteristic -> int";
       "Bluetooth.read : Bluetooth.characteristic -> bytes";
       "Bluetooth.write : Bluetooth.characteristic * bytes -> (unit, error) result";

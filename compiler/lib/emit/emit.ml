@@ -498,7 +498,7 @@ let compute cx (instruction : Ssa_ir.instruction) selection
           | Message_step
               ( Send { destination = To_process _; _ } | Receive _ | Receive_by _ | Instant_after _
               | Sleep _ | Timer _ | Device_call _ | Watch _ | Monitor _ | Cancel _ | Say _ | Expect | Reply _
-              | Spawn _ | Own_address )
+              | Spawn _ | Own_address | Draw_number )
           | Match _
           | Decide _ | Region_block _ | Scoped_call _ )
       | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _ ->

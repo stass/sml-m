@@ -400,6 +400,9 @@ type message_step = private
           message as its argument.  Defines the number of an [Isa.spawn_outcome], then
           the address of the process, [address_leaves], zeros where none started *)
   | Own_address  (** defines the address of the process, [address_leaves] *)
+  | Draw_number
+      (** defines the number that the process draws next, a [u32], and counts it: so
+          a draw whose number nobody reads is still made *)
   | Service_address of operand
       (** defines the option of the address of the process that the service of
           this number has now, a datatype whose constructors are one of no
@@ -991,6 +994,7 @@ val reply :
   target:operand -> serial:operand -> message:message -> value:operand list -> computation
 
 val own_address : Core_name.authority -> computation
+val draw_number : Core_name.authority -> computation
 
 (** A [Device_call]. *)
 val device_call :

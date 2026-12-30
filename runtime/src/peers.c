@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "admission.h"
+#include "chance.h"
 #include "codec.h"
 #include "mailbox.h"
 #include "message_decode.h"
@@ -89,6 +90,28 @@ smlm_peers_self(const smlm_peers_t *peers, uint32_t slot, uint32_t *to)
 {
 	to[0] = peers != NULL ? slot : 0;
 	to[1] = peers != NULL ? peers->slots[slot].generation : 0;
+}
+
+uint32_t
+smlm_peers_chance(const smlm_peers_t *peers, uint32_t slot)
+{
+	smlm_process_slot_t *s;
+
+	if (peers == NULL)
+		return (0);
+	s = &peers->slots[slot];
+#ifdef SMLM_PEERS_SEED_DRAWS_SHARED
+	/* Seeded fault: a process moves what another of its app draws. */
+	return (smlm_chance_draw(peers->chance, peers->app, slot,
+	    s->generation, peers->slots[0].draws++));
+#elif defined(SMLM_PEERS_SEED_DRAWS_BY_SLOT)
+	/* Seeded fault: every process of a slot draws the same row. */
+	return (smlm_chance_draw(peers->chance, peers->app, slot, 0,
+	    s->draws++));
+#else
+	return (smlm_chance_draw(peers->chance, peers->app, slot,
+	    s->generation, s->draws++));
+#endif
 }
 
 void
@@ -1188,6 +1211,11 @@ smlm_peers_prepare(const smlm_peers_t *peers, uint32_t slot)
 #endif
 	smlm_process_again(s->home);
 	s->process = s->home;
+#ifndef SMLM_PEERS_SEED_DRAWS_GO_ON
+	s->draws = 0;
+#else
+	/* Seeded fault: what a process draws depends on the one before it. */
+#endif
 	/* A stack has fewer than 2^29 words. */
 	s->starting = SMLM_STARTING_ARGUMENT +
 	    (smlm_process_stack_words(s->home) + CLEARING_WORDS - 1) /

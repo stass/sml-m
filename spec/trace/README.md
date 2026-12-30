@@ -6,7 +6,7 @@ The program is `trace.dl` with two files of facts it shares: `spec/budget/policy
 
 ## Relations and the design they come from
 
-Part 1, the format: section 17, "The recorder and the replay trace"; the members of `init` from section 14, "Types" (`struct smlm_config`, `struct smlm_port`'s `tick_hz`).
+Part 1, the format: section 17, "The recorder and the replay trace"; the members of `init` from section 14, "Types" (`struct smlm_config`, `struct smlm_port`'s `tick_hz` and `chance`).
 
 | Relation | Content |
 |---|---|

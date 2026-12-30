@@ -217,6 +217,9 @@ type named =
   | Process_self
       (** ['a mailbox -> 'a pid]: [Process.self], the address of the process
           the mailbox belongs to *)
+  | Random_draw
+      (** [unit -> u32]: the number that the process draws next, any of the
+          2^32 *)
   | Time_due
       (** [u64 -> u64]: the instant, in ticks of the engine's clock, that lies
           so many microseconds after the clock's value *)

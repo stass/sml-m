@@ -41,6 +41,7 @@
 
 /* smlmicro.h's; named here so a reader's consumer needs no more of it. */
 struct smlm_config;
+struct smlm_port;
 
 /* What the bytes are: a trace, or a schedule, its input records alone. */
 typedef enum smlm_trace_mode {
@@ -287,13 +288,14 @@ const smlm_trace_reader_t *smlm_trace_either_reader(
 const char	*smlm_trace_refusal_name(smlm_trace_refusal_rule_t rule);
 
 /*
- * Init's configuration, tick rate and set of arena classes (bit c for class
- * code c), read back from an init payload the reader accepted
+ * Init's configuration, what the port states (its tick rate and its start
+ * of chance; nothing else of *port is written) and set of arena classes
+ * (bit c for class code c), read back from an init payload the reader accepted
  * (SMLM_TRACE_INIT_SIZE bytes), as the writer stored them (trace_writer.c):
  * what a replay makes its engine with.
  */
 void	smlm_trace_init_config(const uint8_t *init, struct smlm_config *cfg,
-	    uint32_t *tick_hz, uint32_t *classes);
+	    struct smlm_port *port, uint32_t *classes);
 
 /*
  * The unsigned little-endian field of size bytes (1 to 8) at offset in a

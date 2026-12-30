@@ -61,6 +61,7 @@ type form =
   | Reply
   | Spawn of { entry : Value_var.t }
   | Own_address
+  | Draw_number
   | Service_address
   | Service_number of { class_name : string }
   | Body of string
@@ -162,6 +163,7 @@ let form : Primitive.t -> form = function
   | Named (Process_send | Service_send) -> Send
   | Named (Process_receive { form; origin }) -> Receive { form; origin }
   | Named Process_self -> Own_address
+  | Named Random_draw -> Draw_number
   | Named Service_whereis -> Service_address
   | Named Time_due -> Instant_after
   | Named Process_sleep -> Sleep

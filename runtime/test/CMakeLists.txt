@@ -327,6 +327,20 @@ add_library(smlm_timer_vectors INTERFACE
 target_include_directories(smlm_timer_vectors INTERFACE
     ${smlm_timer_vectors_dir})
 
+# The draws of spec/isa (smlm_chance_vectors.h), for test_chance.
+set(smlm_chance_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/chance)
+add_custom_command(
+    OUTPUT ${smlm_chance_vectors_dir}/smlm_chance_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/chance_vectors.rb
+        ${smlm_chance_vectors_dir}
+    DEPENDS ${smlm_tables_inputs}
+    COMMENT "Generating the draws of spec/isa"
+    VERBATIM)
+add_library(smlm_chance_vectors INTERFACE
+    ${smlm_chance_vectors_dir}/smlm_chance_vectors.h)
+target_include_directories(smlm_chance_vectors INTERFACE
+    ${smlm_chance_vectors_dir})
+
 # The scheduler model's exported traces:
 # spec/tla/run.sh checks the trace rows, each of which writes its trace into
 # this build, and tools/gen/sched_traces.rb turns them into
@@ -2225,6 +2239,8 @@ target_link_libraries(test_run PRIVATE smlm_container_samples)
 target_link_libraries(test_messages PRIVATE smlm_container_samples)
 target_link_libraries(test_long_sends PRIVATE smlm_container_samples)
 target_link_libraries(test_long_receives PRIVATE smlm_container_samples)
+target_link_libraries(test_chance PRIVATE smlm_chance_vectors
+    smlm_container_samples)
 target_link_libraries(test_deadlines PRIVATE smlm_timer_vectors
     smlm_container_samples)
 target_link_libraries(test_own_timers PRIVATE smlm_timer_vectors
@@ -2954,9 +2970,10 @@ endforeach()
 # built over a writer compiled with one fault, which passes only if the named
 # case fails on a check of test_trace_writer.c: a field stored at a narrower
 # width (turn_end's credit), one stored at another offset (run's deadline),
-# records written after the overflow record, and an overflow record written
-# as the first.
+# records written after the overflow record, an overflow record written
+# as the first, and an init without the port's start of chance.
 foreach(seed_case IN ITEMS "width|test_round_trip" "offset|test_round_trip"
+    "chance|test_round_trip"
     "go_on|test_overflow" "first|test_overflow_first")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
@@ -3579,13 +3596,24 @@ set(end_seeds
     "ENGINE_SEED_RESETS_UNPOLLED|test_stop_between_visits"
     "ENGINE_SEED_DEADLINE_LEFT|test_halt|test_sleepers_ended"
     "ENGINE_SEED_SLEEP_LEFT|test_sleepers_ended")
+# And what processes draw (test_chance.c), with these: a constant of the method
+# that is another; a start that the engine does not hear; a count that the
+# processes of an app share; a name without its generation; a count that the
+# next process of a slot goes on with; and a trace whose init leaves the start out.
+set(chance_seeds
+    "CHANCE_SEED_ANOTHER_TURN|test_vectors"
+    "ENGINE_SEED_CHANCE_UNHEARD|test_start"
+    "PEERS_SEED_DRAWS_SHARED|test_apart"
+    "PEERS_SEED_DRAWS_BY_SLOT|test_next_process"
+    "PEERS_SEED_DRAWS_GO_ON|test_next_process"
+    "TRACE_WRITER_SEED_CHANCE|test_replay")
 function(smlm_deadline_test name source archive definition)
 	add_executable(${name} ${source}.c)
 	target_compile_definitions(${name} PRIVATE ${definition})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
 	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables
-	    smlm_vectors smlm_timer_vectors smlm_container_samples
-	    smlm_trace_readers ${archive})
+	    smlm_vectors smlm_timer_vectors smlm_chance_vectors
+	    smlm_container_samples smlm_trace_readers ${archive})
 	if(source STREQUAL test_scoped_ends)
 		target_link_libraries(${name} PRIVATE smlm_device_traces
 		    smlm_bus)
@@ -3606,7 +3634,8 @@ foreach(row IN LISTS deadline_variants)
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row suffix archive definition)
 	foreach(source IN ITEMS test_deadlines test_own_timers test_replies
-	    test_ends test_restarts test_spawns test_monitors test_text_queue)
+	    test_ends test_restarts test_spawns test_monitors test_text_queue
+	    test_chance)
 		smlm_deadline_test(${source}_${suffix} ${source} ${archive}
 		    ${definition})
 		smlm_deadline_case(${source}_${suffix} ${source}
@@ -3629,6 +3658,7 @@ function(smlm_deadline_seeds source)
 	endforeach()
 endfunction()
 smlm_deadline_seeds(test_deadlines ${deadline_seeds})
+smlm_deadline_seeds(test_chance ${chance_seeds})
 
 # The watches of devices (test_watches.c) run over an archive that calls the
 # test between the steps of an observation, with these faults: a flag that is

@@ -115,9 +115,10 @@ struct smlm_inbox {
  * end_pc the place of the instruction by which the last process ended; of one
  * that a fault ended, callers has the callers of that instruction, as far as a
  * clearing of the stack has come: the others are still in the stack, where
- * smlm_health_callers() reads them.  taken is one more than
- * the number of the slot whose cleanup the pending spawn of its process waits
- * for, or 0.  faults counts the slot's ends by a fault, which are fewer than the
+ * smlm_health_callers() reads them.  taken is one more than the number of the
+ * slot whose cleanup the pending spawn of its process waits for, or 0.  draws
+ * counts the numbers that its live process has drawn, and comes round at 2^32.
+ * faults counts the slot's ends by a fault, which are fewer than the
  * generations.
  */
 typedef struct smlm_process_slot smlm_process_slot_t;
@@ -132,6 +133,7 @@ struct smlm_process_slot {
 	smlm_held_t *const	*held;
 	uint32_t	 faults;
 	uint32_t	 registrations_end;
+	uint32_t	 draws;
 	uint64_t	 serial;
 	uint32_t	 generation;
 	uint32_t	 timers_end;
@@ -200,10 +202,11 @@ static_assert(SMLM_IMAGE_FIRST_GENERATION == 0,
  * its services; registrations, the most registration slots of a class of
  * the app, at least one; and what the engine sets once the app is loaded: the
  * app's number, the scheduler that wakes a receiver, the engine's clock, its
- * ticks a second, its due times, whose source is the scheduler's source
- * timer_source, and the watches of the engine's devices.  halted says that the
- * app has halted: no process of it runs from then on and nothing reaches one,
- * though the engine ends them one after another, until the app starts again.
+ * ticks a second, the start of chance that it was handed, its due times, whose
+ * source is the scheduler's source timer_source, and the watches of the
+ * engine's devices.  halted says that the app has halted: no process of it runs
+ * from then on and nothing reaches one, though the engine ends them one after
+ * another, until the app starts again.
  * generation counts the halts of an app that had started.  speaks says that the
  * app has a text queue, which lies before this record (text_queue.h).
  */
@@ -219,6 +222,7 @@ struct smlm_peers {
 	smlm_sched_t		*sched;
 	const uint64_t		*clock;
 	uint32_t		 tick_hz;
+	uint32_t		 chance;
 	smlm_timers_t		*timers;
 	uint32_t		 timer_source;
 	smlm_watches_t		*watches;
@@ -377,6 +381,12 @@ void	smlm_peers_wait_to_restart(const smlm_peers_t *peers, uint32_t slot);
  * waits for none.
  */
 void	smlm_peers_cancel_restart(const smlm_peers_t *peers, uint32_t slot);
+
+/*
+ * The number that the process in slot slot draws next, which counts it as
+ * drawn; 0 for one that is alone.
+ */
+uint32_t	smlm_peers_chance(const smlm_peers_t *peers, uint32_t slot);
 
 /*
  * Writes to the two words at to the address of the process in slot slot, zeros

@@ -85,7 +85,7 @@ constant(name: :first_generation, value: 0).
 # new digest. A digest restated beside the old version passes, so the two
 # stand on one line, where such an edit shows.
 relation instruction_set(minor: 0..255, table: string) one.
-instruction_set(minor: 37, table: "0f0455d90e348cd239b1f7e78c827365baaef380d7889dfe6b492cbd288ee332").
+instruction_set(minor: 38, table: "2ea607c3856ce048fda72d27498024116602f27866762ee584f540bc8028f4fb").
 
 # A fixed-size record layout: the header and the directory record.
 relation layout(name: symbol, bytes: integer) lone per name.

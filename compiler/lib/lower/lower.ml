@@ -1986,6 +1986,7 @@ and lower_primitive ~name cx builder (exp : Typed_tree.exp) result
       ignore (define cx builder name exp.span [] (Core_ir.cancel cx.state.authority ~token));
       []
   | Own_address, [] -> compute builder (Core_ir.own_address cx.state.authority)
+  | Draw_number, [] -> compute builder (Core_ir.draw_number cx.state.authority)
   | Service_address, [ service ] ->
       compute builder (Core_ir.service_address cx.state.authority ~service)
   | Same_place, [ owner; offset; _; other_owner; other_offset; _ ] ->
@@ -2105,7 +2106,7 @@ and lower_primitive ~name cx builder (exp : Typed_tree.exp) result
       | Receive { form = Waiting | Into_region | Until_instant | Closing_target; origin = _ }
       | Instant_after | Sleep | Timer _ | Device_operation _ | Device_watch | Monitor | Cancel
       | Say
-      | Own_address | Service_address
+      | Own_address | Draw_number | Service_address
       | Service_number _ ),
       _ ) ->
       Internal_error.at exp.span "a primitive's operand of another shape"

@@ -133,8 +133,8 @@ class TestBytes < Minitest::Test
   # octets, whose offsets it sums here); each fixture must give back every
   # record of its case and every value the case states: base, a run, and
   # load, a load with its entries, list elements and storage observations.
-  def test_trace_base = check_trace(:base, "trace_base.hex", 644)
-  def test_trace_load = check_trace(:load, "trace_load.hex", 644)
+  def test_trace_base = check_trace(:base, "trace_base.hex", 648)
+  def test_trace_load = check_trace(:load, "trace_load.hex", 648)
 
   def check_trace(id, hex, size)
     rules = Strata.program(files: [File.join(DIR, "..", "budget", "policy.dl"), File.join(DIR, "..", "image", "entry.dl"),

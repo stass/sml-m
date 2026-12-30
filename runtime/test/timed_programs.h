@@ -247,15 +247,17 @@ image_of(program_t *p, uint8_t *out)
 }
 
 /*
- * An engine at hz ticks a second with an app of each of the programs, whose
- * memory config completes; *loaded says whether it took them all.
+ * An engine at given's tick rate, from its start of chance and with its trace,
+ * with an app of each of the programs, whose memory config completes; *loaded
+ * says whether it took them all.
  */
 static inline void
-hosts_load(smlm_unit_t *unit, host_t *h, program_t *p, uint32_t apps,
-    uint32_t hz, smlm_config_t cfg, bool *loaded)
+hosts_load_on(smlm_unit_t *unit, host_t *h, program_t *p, uint32_t apps,
+    const smlm_port_t *given, smlm_config_t cfg, bool *loaded)
 {
 	const smlm_port_t port = { .ctx = h, .now = now, .alarm = alarm,
-	    .poll = polled, .tick_hz = hz };
+	    .poll = polled, .trace = given->trace, .tick_hz = given->tick_hz,
+	    .chance = given->chance };
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 	smlm_image_t image;
 
@@ -273,6 +275,15 @@ hosts_load(smlm_unit_t *unit, host_t *h, program_t *p, uint32_t apps,
 		*loaded = *loaded &&
 		    smlm_load(h->e, &image, NULL, NULL) == SMLM_OK;
 	}
+}
+
+/* The same at hz ticks a second, with no trace, for programs that draw nothing. */
+static inline void
+hosts_load(smlm_unit_t *unit, host_t *h, program_t *p, uint32_t apps,
+    uint32_t hz, smlm_config_t cfg, bool *loaded)
+{
+	hosts_load_on(unit, h, p, apps, &(smlm_port_t){ .tick_hz = hz }, cfg,
+	    loaded);
 }
 
 static inline void

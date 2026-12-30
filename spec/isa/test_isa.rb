@@ -130,7 +130,7 @@ class TestIsa < Minitest::Test
 
   def test_table_shape
     m = model
-    assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB5, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
+    assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x71, *0x80..0xAF, *0xB0..0xB5, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
                    region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
@@ -142,7 +142,7 @@ class TestIsa < Minitest::Test
     assert_equal %w[ALLOC ALLOCN ALLOCR ALLOCRN BUILD MONITOR PUTV PUTZ RECV RECVBY RECVR REPLY RESERVE SEND SENDS SLEEP SPAWN TIMER TRYALLOCRN WATCH], m.rows(:opcode, resumes: 1).map(&:mnemonic).sort
     assert_equal %w[RET TAILCALL TAILCALLC], m.rows(:opcode, pricing: :table_plus_count).map(&:mnemonic).sort
     assert_equal [0x09, 0x0A, 0x0B, *0x14..0x19, *0x30..0x34, 0x38, 0x39, 0x3A, 0x40, 0x52, 0x65, 0x83, 0x84, *0x88..0x8A, *0x94..0x97, *0xA0..0xA7, *0xAC..0xB3, 0xC9, 0xCC, 0xEB], m.rows(:opcode).select { _1.cost == 2 }.map(&:number).sort
-    assert_equal [0x35, 0x36, 0x37, 0x3B, 0x3C, 0x3F, 0x57, 0x67, 0x8B, 0x8C, *0xCD..0xD2, 0xE0, 0xE1, 0xE4, 0xE5], m.rows(:opcode).select { _1.cost == 4 }.map(&:number).sort
+    assert_equal [0x35, 0x36, 0x37, 0x3B, 0x3C, 0x3F, 0x57, 0x67, 0x71, 0x8B, 0x8C, *0xCD..0xD2, 0xE0, 0xE1, 0xE4, 0xE5], m.rows(:opcode).select { _1.cost == 4 }.map(&:number).sort
     assert_equal [0x56], m.rows(:opcode).select { _1.cost == 8 }.map(&:number).sort
     assert_equal [0x62, 0x63, 0x66], m.rows(:opcode, pricing: :record).select { _1.cost == 9 }.map(&:number).sort
     assert_equal 10, m.rows(:family).count
@@ -163,7 +163,7 @@ class TestIsa < Minitest::Test
     forms = m.rows(:opcode).map do |row|
       [[row.a, row.b].count { _1 != :none }, kinds.fetch(row.trailing), m.fetch(:length, mnemonic: row.mnemonic).bytes]
     end
-    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 12, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 23,
+    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 13, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 23,
                    [2, 3, 6] => 16, [2, 4, 7] => 5 }, forms.tally)
   end
 

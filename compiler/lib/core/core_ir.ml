@@ -164,6 +164,7 @@ type message_step =
   | Reply of { target : operand; serial : operand; message : message; value : operand list }
   | Spawn of { class_number : int; message : message; value : operand list }
   | Own_address
+  | Draw_number
   | Service_address of operand
 
 type counted = In_bits | In_bytes
@@ -400,6 +401,7 @@ let device_call (_ : Core_name.authority) ~device ~need ~operation ~arguments ~t
   Message_step (Device_call { device; need; operation; arguments; takes; answers })
 
 let own_address (_ : Core_name.authority) = Message_step Own_address
+let draw_number (_ : Core_name.authority) = Message_step Draw_number
 
 let spawn (_ : Core_name.authority) ~class_number ~message ~value =
   Message_step (Spawn { class_number; message; value })
@@ -426,7 +428,7 @@ let message_step_operands = function
   | Send { destination = To_process { slot; generation }; message = _; value } ->
       slot :: generation :: value
   | Send { destination = To_service service; message = _; value } -> service :: value
-  | Receive _ | Own_address | Expect -> []
+  | Receive _ | Own_address | Draw_number | Expect -> []
   | Service_address service -> [ service ]
   | Receive_by { deadline; closes; message = _; origin = _; given = _ } ->
       deadline :: Option.to_list closes
@@ -706,7 +708,7 @@ let map_operands f computation =
               | To_service service -> To_service (f service)
             in
             Send { destination; message; value = fs value }
-        | (Receive _ | Own_address | Expect) as step -> step
+        | (Receive _ | Own_address | Draw_number | Expect) as step -> step
         | Service_address service -> Service_address (f service)
         | Receive_by { deadline; closes; message; origin; given } ->
             Receive_by
@@ -776,7 +778,7 @@ let rec renamed_in ~from ~into block =
       | Build_step (Copy _ | Put _)
       | Message_step
           ( Send _ | Receive_by _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _
-          | Monitor _ | Cancel _ | Say _ | Expect | Reply _ | Spawn _ | Own_address | Service_address _ )
+          | Monitor _ | Cancel _ | Say _ | Expect | Reply _ | Spawn _ | Own_address | Draw_number | Service_address _ )
       | Scoped_call _ ) as computation ->
         computation
     | Operation _ | Integer_operation _ | Convert _ | Fault _ | Read_ref _ | Write_ref _

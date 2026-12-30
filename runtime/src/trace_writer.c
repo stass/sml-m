@@ -121,17 +121,22 @@ smlm_trace_writer_init(smlm_trace_writer_t *w, smlm_trace_sink_fn *sink,
 
 void
 smlm_trace_build_init(smlm_trace_writer_t *w, uint64_t fuel,
-    uint32_t cost_profile, uint32_t tick_hz, const smlm_config_t *config,
+    uint32_t cost_profile, const smlm_port_t *port, const smlm_config_t *config,
     uint32_t arena_classes, uint32_t build_id)
 {
 	uint8_t rec[SMLM_TRACE_HEADER_SIZE + SMLM_TRACE_INIT_SIZE];
 	smlm_trace_init_fields_t v = {
 		.format_version = SMLM_TRACE_FORMAT_VERSION,
 		.cost_profile = cost_profile,
-		.tick_hz = tick_hz,
+		.tick_hz = port->tick_hz,
 		.event_bytes = sizeof(smlm_event_t),
 		.arena_classes = arena_classes,
 		.build_id = build_id,
+#ifndef SMLM_TRACE_WRITER_SEED_CHANCE
+		.chance = port->chance,
+#else
+		/* Seeded fault: a replay draws other numbers. */
+#endif
 	};
 
 	/*
@@ -177,9 +182,9 @@ static_assert(sizeof(smlm_result_t) == RESULT(wake) + RESULT(reason) +
 static_assert(SMLM_TRACE_INIT_SIZE == 4 * sizeof(uint32_t) +
     sizeof(smlm_config_t) - CONFIG_TABLES +
     SMLM_TRACE_INIT_MANIFEST_DIGEST_SIZE +
-    2 * sizeof(uint32_t),
+    3 * sizeof(uint32_t),
     "init holds the writer's four fields, the configuration, the "
-    "manifest's digest and two more");
+    "manifest's digest and three more");
 static_assert(SMLM_TRACE_RETURN_SIZE == RESULT(wake) + RESULT(reason) +
     RESULT(spent) + RESULT(needed), "return holds what smlm_run returned");
 static_assert(SMLM_TRACE_RECORD_SIZE == SMLM_TRACE_RECORD_QUEUE_SIZE,

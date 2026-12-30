@@ -104,13 +104,14 @@ smlm_trace_has_reader(const smlm_trace_writer_t *w)
 /*
  * The record of smlm_init(): the format version, the size of an event
  * record and the members of config are the writer's to fill; the cost
- * profile, the port's tick_hz, the set of arena classes the host supplied
- * (bit c for the class whose SMLM_MEMORY_ code is c) and the build
- * identifier are the caller's.
+ * profile, the port, of which tick_hz and chance are written, the set of
+ * arena classes the host supplied (bit c for the class whose SMLM_MEMORY_
+ * code is c) and the build identifier are the caller's.
  */
 void	smlm_trace_build_init(smlm_trace_writer_t *w, uint64_t fuel,
-	    uint32_t cost_profile, uint32_t tick_hz, const smlm_config_t *config,
-	    uint32_t arena_classes, uint32_t build_id);
+	    uint32_t cost_profile, const smlm_port_t *port,
+	    const smlm_config_t *config, uint32_t arena_classes,
+	    uint32_t build_id);
 
 /* The record of smlm_start(), which has no payload. */
 void	smlm_trace_build_start(smlm_trace_writer_t *w, uint64_t fuel);

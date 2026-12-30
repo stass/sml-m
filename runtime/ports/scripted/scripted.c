@@ -207,12 +207,13 @@ required(void *ctx, const uint8_t *init)
 {
 	smlm_config_t cfg;
 	smlm_arena_t arenas[CLASSES];
-	uint32_t tick_hz, classes;
+	smlm_port_t port = { .tick_hz = 0 };
+	uint32_t classes;
 	size_t count;
 	uint64_t sum = 0;
 
 	(void)ctx;
-	smlm_trace_init_config(init, &cfg, &tick_hz, &classes);
+	smlm_trace_init_config(init, &cfg, &port, &classes);
 	if (!arenas_of(&cfg, classes, arenas, &count))
 		return UINT64_MAX;
 	for (size_t i = 0; i < count; i++)
@@ -440,7 +441,7 @@ follow(script_t *s, const uint8_t *bytes, size_t size)
 		say("refused: the second reading differs (a bug)");
 		return SMLM_SCRIPTED_REFUSED;
 	}
-	smlm_trace_init_config(s->rec.payload, &cfg, &port.tick_hz, &classes);
+	smlm_trace_init_config(s->rec.payload, &cfg, &port, &classes);
 	if (!arenas_of(&cfg, classes, arenas, &count)) {
 		say("refused: the configuration needs arenas this port does "
 		    "not place");

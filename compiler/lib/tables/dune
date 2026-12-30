@@ -15,7 +15,7 @@
  (name tables)
  (wrapped false)
  (modules_without_implementation isa_types image_types trace_types codec_types budget_types
-  library_types bluetooth_types slot_types))
+  library_types bluetooth_types slot_types chance_types))
 
 (rule
  (targets
@@ -42,7 +42,10 @@
   bluetooth.ml
   slot_types.mli
   slot.mli
-  slot.ml)
+  slot.ml
+  chance_types.mli
+  chance.mli
+  chance.ml)
  (deps
   (glob_files_rec %{workspace_root}/spec/*.dl)
   (source_tree %{workspace_root}/tools/gen)
@@ -77,4 +80,7 @@
     gen/slot_types.mli
     gen/slot.mli
     gen/slot.ml
+    gen/chance_types.mli
+    gen/chance.mli
+    gen/chance.ml
     .))))

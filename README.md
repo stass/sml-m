@@ -296,6 +296,7 @@ handed its pin.
   have each been tried with a kit's sensor.
 - **Air pressure.** The library `bme280` reads [a BME280](docs/language/climate.md#a-bme280-the-pressure-of-the-air-too). It has not been tried with a real part.
 - **Light.** The library `veml7700` reads [a VEML7700](docs/language/light.md). It has not been tried with a real part.
+- **Numbers by chance**, for a die or a game: [`Random.below 6`](docs/language/chance.md). On a computer each run draws others; on a board every start draws the same.
 - **The date and the time.** The library `ds3231` sets and reads [a DS3231](docs/language/clock.md). It has not been tried with a real part.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
   [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed

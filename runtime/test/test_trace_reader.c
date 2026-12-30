@@ -125,7 +125,7 @@ test_base_fixture(smlm_unit_t *unit)
 	size_t size = smlm_fixture_hex(SMLM_TRACE_BASE_HEX, bytes, sizeof(bytes));
 	size_t n = 0;
 
-	CHECK_U(unit, size, 644);
+	CHECK_U(unit, size, 648);
 	smlm_trace_reader_init(&r, SMLM_TRACE_MODE_TRACE, bytes, size, &limits,
 	    &engine);
 	while (n < 20 && smlm_trace_next(&r, &recs[n]) ==

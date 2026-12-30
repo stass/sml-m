@@ -41,6 +41,7 @@
    %{workspace_root}/basis/process.sml
    %{workspace_root}/basis/service.sml
    %{workspace_root}/basis/log.sml
+   %{workspace_root}/basis/random.sml
    %{workspace_root}/basis/bluetooth.sml))
  (action
   (with-stdout-to

@@ -1727,6 +1727,14 @@ each test's comment names its seed).
   held to `spec/mailbox` by `test/test_mailbox.ml` over `mailbox_facts.txt`
   (`mailbox_facts/render.rb`: 70 s, once per change of the spec). All orders of
   a send, a timer, a deadline: `every_order` in `test_app_run.ml`.
+  Chance: `Random.below` (basis/random.sml) = `Primitive.randomDraw` = `Core_ir.Draw_number`
+  = CHANCE (71), a step outside the loop -> `smlm_peers_chance` -> `smlm_chance_draw`
+  (runtime/src/chance.c). Number = f(start, app, slot, generation, count of draws); method +
+  vectors `spec/isa/chance.dl`, `chance_cases.dl` (a program apart from isa.dl; tables
+  `smlm_chance.h`, module `Chance`). Start = `smlm_port_t.chance`, recorded in `init`; posix =
+  getentropy, board ports 0 so far. Eval: `Draws` (`App_run.app ~chance ~number`; tests' default
+  0, as the app runners'): no act, no effect. A draw nobody reads is still made. Tests:
+  `runtime/test/test_chance.c`, `compiler/test/test_chance.ml`.
   Ends (M8.4c): each ended process owes `Clean`; a class w/ `restarts` also
   `Start` (first instruction; time alive counts from it) + `Begin` once the wait is
   over; a spent allowance or `Restart_app` -> `Halt` for each live process in slot order,
@@ -3676,7 +3684,7 @@ each test's comment names its seed).
   (OBSERVE/POST/STOP), departures -> stop + `schedule_status`; trace sink
   = buffer + `flush` from host loop, reserve = `SMLM_TRACE_SINK_RESERVE`
   (`smlmicro.h`; writer asserts = spec/trace overflow size; port sees no generated header); tests `ports/posix/test/test_posix.c`,
-  seeds `SMLM_POSIX_SEED_ALARM_{NEVER,EARLY}` (tests match the failing case
+  seeds `SMLM_POSIX_SEED_{ALARM_NEVER,ALARM_EARLY,CHANCE_STATED}` (tests match the failing case
   + check by regex, plain
   build only); trap: a firing = one stop request, every `smlm_run` return
   consumes it (STOP or not) -> test arming alarm outside a run re-arms
@@ -4057,7 +4065,8 @@ each test's comment names its seed).
   vector: RT start takes none); `timer_vectors.rb DIR` ->
   `smlm_timer_vectors.h` (`spec/mailbox/timer.dl`: instants, late timers,
   receives with a deadline; `mailbox.dl`: such a receive's steps on a ring;
-  `test_timers`, `test_deadlines`); `sched_vectors.rb DIR` ->
+  `test_timers`, `test_deadlines`); `chance_vectors.rb DIR` ->
+  `smlm_chance_vectors.h` (`spec/isa/chance_cases.dl`; `test_chance`); `sched_vectors.rb DIR` ->
   `smlm_sched_vectors.h` (every `spec/sched` case w/ processes, listed in
   its CASES, + `cap_sweep` per cap: config + every `reach` state
   projected on scheduler state + ghosts `l`, `q`, `ex`, sorted
@@ -4082,7 +4091,7 @@ each test's comment names its seed).
   reads the schedule (form from first byte: `SMLM_TRACE_KIND_INIT` ->
   binary, else text) w/ the RT readers (`trace_reader.h`, schedule
   mode; smlm includes `src/`) into a plan whole (two walks: count, fill)
-  = init's config + tick_hz + arena classes, calls (start, run w/ fuel +
+  = init's config + port (tick_hz, chance) + arena classes, calls (start, run w/ fuel +
   deadline), `smlm_posix_intake_t` + each one's record sequence;
   load/stop_app -> unsupported at the accepted record (`take()`; no loader
   to call); `follow()` checks after

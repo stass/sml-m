@@ -595,6 +595,9 @@ struct smlm_config {
  * the fuel that the run has spent, and may request a stop.  now(), trace() and
  * poll() must not read the engine or its apps: a process may be running, and
  * the state it has saved is then out of date.
+ * chance is what the host read once from its source of chance: every number
+ * that a program draws follows from it, so engines handed the same draw alike.
+ * A host without a source hands a word that it states, and none is secret.
  * The engine copies the structure at smlm_init() and keeps ctx without ever
  * following it.
  */
@@ -605,6 +608,7 @@ struct smlm_port {
 	bool		(*trace)(void *ctx, const void *bytes, size_t count);
 	void		(*poll)(void *ctx, uint32_t spent);
 	uint32_t	tick_hz;	/* 1,000 to 1,000,000,000 */
+	uint32_t	chance;		/* any word; the start of what is drawn */
 };
 
 /* What smlm_run() returns. */
@@ -902,8 +906,7 @@ SMLM_LAYOUT_CHECK(port_now, offsetof(smlm_port_t, now) == SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_poll, offsetof(smlm_port_t, poll) == 4 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_tick_hz,
     offsetof(smlm_port_t, tick_hz) == 5 * SMLM_PTR);
-SMLM_LAYOUT_CHECK(port_size, sizeof(smlm_port_t) ==
-    (5 * SMLM_PTR + 4 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
+SMLM_LAYOUT_CHECK(port_size, sizeof(smlm_port_t) == 5 * SMLM_PTR + 8);
 SMLM_LAYOUT_CHECK(result_reason, offsetof(smlm_result_t, reason) == 8);
 SMLM_LAYOUT_CHECK(result_unused, offsetof(smlm_result_t, unused) == 20);
 SMLM_LAYOUT_CHECK(result_size, sizeof(smlm_result_t) == 24);

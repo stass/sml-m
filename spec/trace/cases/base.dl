@@ -12,7 +12,7 @@ limit(trace: :base, name: :fuel, value: 1000).
 limit(trace: :base, name: :loads, value: 4).
 requires(trace: :base, bytes: 4096).
 
-rec(trace: :base, index: 0, kind: :init, zero: 0, length: 96, sequence: 0, fuel: 0).
+rec(trace: :base, index: 0, kind: :init, zero: 0, length: 100, sequence: 0, fuel: 0).
 value(trace: :base, index: 0, field: :format_version, value: 1).
 value(trace: :base, index: 0, field: :cost_profile, value: 1).
 value(trace: :base, index: 0, field: :event_bytes, value: 16).

@@ -504,7 +504,7 @@ smlm_board_device_image(smlm_unit_t *unit)
 	"dma_bytes=0 apps=1 queues=1 queue_records=2 service_cap=0 "	\
 	"options=0 arena_classes=4 manifest_digest="			\
 	"0000000000000000000000000000000000000000000000000000000000000000 " \
-	"build_id=0\n"
+	"build_id=0 chance=7\n"
 
 /* Two runs: the first admits a record, the second is stopped. */
 static const char schedule_text[] =
@@ -786,7 +786,7 @@ smlm_reports_partial_trace(smlm_unit_t *unit)
 	    "queue_records=65536 service_cap=0 options=0 arena_classes=4 "
 	    "manifest_digest="
 	    "0000000000000000000000000000000000000000000000000000000000000000 "
-	    "build_id=0\n"
+	    "build_id=0 chance=7\n"
 	    "start at=0\n"
 	    "run at=0 fuel=100 deadline=500\n"
 	    "observe at=0 clock=3\n"

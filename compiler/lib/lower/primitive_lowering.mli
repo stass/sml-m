@@ -142,6 +142,7 @@ type form =
       (** one spawn of the class whose processes start at [entry], handed the
           message, and a match on its outcome that gives the [result] *)
   | Own_address  (** the address of the process *)
+  | Draw_number  (** the number that the process draws next *)
   | Service_address  (** the option of the address of a service's process *)
   | Service_number of { class_name : string }
       (** a service, a value and no function: the constant number of the

@@ -1343,6 +1343,16 @@ opcode(number: 0xB5, mnemonic: "ADDJLT", trailing: :counted_branch, a: :write, b
 # the faults (fault_range_not_the_faults), so admission's
 # immediate_out_of_range refuses an n that names no language fault.
 opcode(number: 0x70, mnemonic: "FAULT", trailing: :none, a: :immediate, b: :none, low: 1, high: 11, flow: :end, faults: 1, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
+
+# CHANCE A writes to A the number that the process draws next and adds one to
+# the count of its draws. The number follows from the start that the host
+# handed the engine, the process's name and that count (chance.dl), so nothing
+# that another process does changes it, and no clock and no chip is asked. A
+# program cannot reach the start or keep the count itself: no value that a
+# program holds outlives its call without being handed on. It cannot fault, and
+# its work is the same for every start, name and count. The price is
+# provisional until a board measures it.
+opcode(number: 0x71, mnemonic: "CHANCE", trailing: :none, a: :write, b: :none, low: 0, high: 0, flow: :seq, faults: 0, cost: 4, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0xC0, mnemonic: "LT",  trailing: :none, a: :update, b: :read, low: 0, high: 0, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0xC1, mnemonic: "LTU",   trailing: :none, a: :update, b: :read, low: 0, high: 0, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0xC2, mnemonic: "SEXT",  trailing: :none, a: :update, b: :immediate, low: 1, high: 31, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).

@@ -334,6 +334,31 @@
  (modules test_lent_bytes)
  (libraries str exact syntax typing eval driver app_testing alcotest))
 
+; The draws that the specification of the instructions gives; test_chance asks the
+; evaluator for each.
+
+(rule
+ (targets chance_facts.txt)
+ (deps
+  chance_facts/render.rb
+  (glob_files %{workspace_root}/spec/isa/chance*.dl)
+  (source_tree %{workspace_root}/tools/strata/lib))
+ (action
+  (with-stdout-to
+   chance_facts.txt
+   (run
+    %{env:RUBY=ruby}
+    -I
+    %{workspace_root}/tools/strata/lib
+    chance_facts/render.rb
+    %{workspace_root}/spec/isa))))
+
+(test
+ (name test_chance)
+ (modules test_chance)
+ (deps chance_facts.txt)
+ (libraries str syntax typing basis eval ssa driver app_testing ssa_testing alcotest))
+
 (test
  (name test_app_run)
  (modules test_app_run)

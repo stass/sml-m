@@ -91,17 +91,19 @@ typedef struct smlm_posix_intake {
 					   is malformed */
 
 /*
- * Create a port in real time, or in logical time over count intakes at the
- * tick_hz that the schedule states.  The intakes are the host's and stay
+ * Create a port in real time, whose start of chance the operating system
+ * gives, or in logical time over count intakes at the tick_hz and from the
+ * start of chance that the schedule states.  The intakes are the host's and stay
  * valid until the port is destroyed.  Each returns 0 or an errno value; on
  * failure *out is unchanged.  A real-time port whose clock cannot be read is
- * refused with that clock's error; a schedule with an intake of no known
+ * refused with that clock's error, and one that gets no start of chance with
+ * getentropy()'s; a schedule with an intake of no known
  * kind, or a POST before the first OBSERVE or without its record, with
  * EINVAL.
  */
 int	smlm_posix_create_real(smlm_posix_t **out);
 int	smlm_posix_create_logical(smlm_posix_t **out, uint32_t tick_hz,
-	    const smlm_posix_intake_t *intakes, size_t count);
+	    uint32_t chance, const smlm_posix_intake_t *intakes, size_t count);
 
 /*
  * Write the replay trace to a file at path, which is created new and

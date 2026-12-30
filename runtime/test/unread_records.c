@@ -75,8 +75,8 @@ smlm_trace_writer_init(smlm_trace_writer_t *w, smlm_trace_sink_fn *sink,
 }
 
 void
-smlm_trace_build_init(smlm_trace_writer_t *w, uint64_t, uint32_t, uint32_t,
-    const smlm_config_t *, uint32_t, uint32_t)
+smlm_trace_build_init(smlm_trace_writer_t *w, uint64_t, uint32_t,
+    const smlm_port_t *, const smlm_config_t *, uint32_t, uint32_t)
 {
 	count_record(w);
 }

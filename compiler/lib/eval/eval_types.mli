@@ -12,6 +12,9 @@ type unsupported =
   | Device_outside_app
   | Text_outside_app
       (** a text said in a program evaluated by itself, where no process says it *)
+  | Chance_outside_app
+      (** a draw in a program evaluated by itself, where no process has a name to
+          draw under *)
   | Clock_outside_app
       (** a reading of the clock in a program evaluated by itself, where no
           schedule gives the clock a value *)

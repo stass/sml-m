@@ -62,7 +62,7 @@ Constraints (`forbid`): a RET below the entry frame that resumes anywhere but ju
 
 ## What generators should read
 
-`tools/gen` reads, from the checked model of `code_unit.dl` and `isa.dl`: `constant`, and as enumerations `operand_field`, `trailing`, `operand`, `flow`, `pricing`, `opcode`, `reason` (keyed by `rank`, so the C value is the place in the order), `fault` (keyed by `number`, so the C value is the number FAULT names it by), `result`, `status` and `role`. Read columns by name. Everything from `program` on is verification and test material, and `bound` is an exploration bound, not a design constant.
+`tools/gen` reads, from the checked model of `chance.dl`, `constant` (`chance_cases.dl` gives the vectors); from that of `code_unit.dl` and `isa.dl`: `constant`, and as enumerations `operand_field`, `trailing`, `operand`, `flow`, `pricing`, `opcode`, `reason` (keyed by `rank`, so the C value is the place in the order), `fault` (keyed by `number`, so the C value is the number FAULT names it by), `result`, `status` and `role`. Read columns by name. Everything from `program` on is verification and test material, and `bound` is an exploration bound, not a design constant.
 
 `tools/gen/vectors.rb` reads the program cases and the refused programs of `samples.rb`, and writes each program with its function words, its bytes and the verdict the model derives for it (`first_refusal`, or `instr` for an admitted one) as a vector of the runtime's admission test. The runtime's decoder is tested against these rows and against no verdict of its own.
 

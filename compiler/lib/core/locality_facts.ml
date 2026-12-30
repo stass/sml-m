@@ -720,6 +720,7 @@ and computation st place ~tail ({ defined; computation = c; span } : Core_ir.bin
   | Message_step (Spawn { class_number = _; message = _; value }) ->
       native_call st place ~tail ~defined ~name:"processSpawn" spawn_type [ value ]
   | Message_step Own_address -> native Process_self [ [] ]
+  | Message_step Draw_number -> native Random_draw []
   | Message_step (Service_address service) -> native Service_whereis [ [ service ] ]
   | Read_element { indexed; index; addend = _ } ->
       native (on_object indexed ~array:Array_sub ~vector:Vector_sub) [ [ indexed ]; [ index ] ]

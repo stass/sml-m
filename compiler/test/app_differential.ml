@@ -1250,6 +1250,7 @@ let and_taking runs =
 let texts_are_said ~runners ~work_dir =
   let tally = { runs = 0; events = 0; said = [] } in
   let compared runs = run_program ~runs ~runners ~work_dir ~builds:[ List.hd builds ] tally in
+  compared (runs @ every_grant @ every_collecting_grant) App_programs.drawing;
   compared (and_taking (every_grant @ every_collecting_grant)) App_programs.alternating;
   List.iter (compared (and_taking runs)) speaking;
   Printf.printf "app_differential: %d acts of processes that say texts compared in %d runs\n%!"
@@ -1392,7 +1393,7 @@ let () =
   let written =
     App_programs.written @ App_programs.timed @ App_programs.timers
     @ App_programs.origins @ App_programs.restarts @ App_programs.spawns
-    @ App_programs.replies @ speaking @ App_programs.kinds @ App_programs.lent
+    @ App_programs.replies @ (App_programs.drawing :: speaking) @ App_programs.kinds @ App_programs.lent
     @ App_programs.of_note (read_file note)
     @ App_programs.of_walkthrough (read_file walkthrough)
     @ List.concat_map of_directory directories

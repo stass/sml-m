@@ -163,7 +163,7 @@ let own_effects layout (computation : Core_ir.computation) : effect_ list =
   | Message_step (Sleep _) -> [ { kind = Waiting; built = Sleep } ]
   | Message_step
       ( Send _ | Instant_after _ | Timer _ | Device_call _ | Watch _ | Monitor _ | Cancel _ | Say _
-      | Expect | Reply _ | Spawn _ | Own_address | Service_address _ ) ->
+      | Expect | Reply _ | Spawn _ | Own_address | Draw_number | Service_address _ ) ->
       []
   | Scoped_call { operation; callback = _; device = _; need = _; arguments = _ } ->
       [ { kind = Region_allocation; built = Scope operation } ]

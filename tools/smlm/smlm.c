@@ -894,8 +894,8 @@ run_schedule(held_t *h, const options_t *o)
 		}
 	}
 
-	rc = smlm_posix_create_logical(&h->port, plan->tick_hz,
-	    plan->intakes, plan->intake_count);
+	rc = smlm_posix_create_logical(&h->port, plan->port.tick_hz,
+	    plan->port.chance, plan->intakes, plan->intake_count);
 	if (rc != 0) {
 		fprintf(stderr, TOOL ": cannot create the port: %s\n",
 		    strerror(rc));

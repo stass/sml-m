@@ -144,6 +144,25 @@ real_clock_counts_nanoseconds(smlm_unit_t *unit)
 	SMLM_CHECK(unit, b >= a + 2 * MS);
 }
 
+/*
+ * Ports in real time have the operating system's starts of chance: of so many,
+ * two alike would come once in 700 million runs.
+ */
+static void
+real_chance_varies(smlm_unit_t *unit)
+{
+	uint32_t starts[4];
+	smlm_posix_t *p;
+
+	for (size_t i = 0; i < 4; i++) {
+		SMLM_CHECK_EQ(unit, smlm_posix_create_real(&p), 0);
+		starts[i] = smlm_posix_port(p)->chance;
+		smlm_posix_destroy(p);
+		for (size_t j = 0; j < i; j++)
+			SMLM_CHECK(unit, starts[j] != starts[i]);
+	}
+}
+
 /* An alarm armed for a time that has passed fires at once. */
 static void
 alarm_past_fires(smlm_unit_t *unit)
@@ -500,11 +519,12 @@ logical_follows_schedule(smlm_unit_t *unit)
 	size_t next;
 	rig_t r;
 
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, schedule, 3),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 9, schedule, 3),
 	    0);
 	SMLM_CHECK(unit, rig_open(&r, p));
 	port = smlm_posix_port(p);
 	SMLM_CHECK_EQ(unit, port->tick_hz, 1000);
+	SMLM_CHECK_EQ(unit, port->chance, 9);
 	port->alarm(port->ctx, 0);
 	SMLM_CHECK(unit, port->now(port->ctx) == 100);
 	port->poll(port->ctx, 3);
@@ -534,7 +554,7 @@ logical_departures(smlm_unit_t *unit)
 	size_t next;
 	rig_t r;
 
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, schedule, 3),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, schedule, 3),
 	    0);
 	SMLM_CHECK(unit, rig_open(&r, p));
 	port = smlm_posix_port(p);
@@ -551,7 +571,7 @@ logical_departures(smlm_unit_t *unit)
 	    ECANCELED);
 	rig_close(&r);
 
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, schedule, 1),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, schedule, 1),
 	    0);
 	SMLM_CHECK(unit, rig_open(&r, p));
 	port = smlm_posix_port(p);
@@ -584,7 +604,7 @@ logical_post_refused(smlm_unit_t *unit)
 	size_t next;
 	rig_t r;
 
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, schedule, 3),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, schedule, 3),
 	    0);
 	SMLM_CHECK(unit, rig_open(&r, p));
 	port = smlm_posix_port(p);
@@ -609,13 +629,13 @@ logical_schedule_refused(smlm_unit_t *unit)
 	};
 	smlm_posix_t *p = NULL;
 
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, unknown, 1),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, unknown, 1),
 	    EINVAL);
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, early, 1),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, early, 1),
 	    EINVAL);
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, bare, 2),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, bare, 2),
 	    EINVAL);
-	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, NULL, 1),
+	SMLM_CHECK_EQ(unit, smlm_posix_create_logical(&p, 1000, 0, NULL, 1),
 	    EINVAL);
 	SMLM_CHECK(unit, p == NULL);
 }
@@ -623,6 +643,7 @@ logical_schedule_refused(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 
 	SMLM_UNIT_CASE(real_clock_counts_nanoseconds),
+	SMLM_UNIT_CASE(real_chance_varies),
 	SMLM_UNIT_CASE(alarm_past_fires),
 	SMLM_UNIT_CASE(alarm_waits_for_its_time),
 	SMLM_UNIT_CASE(alarm_never_early),

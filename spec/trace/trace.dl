@@ -110,7 +110,7 @@ kind(name: :overflow, code: 23, role: :end).
 # an event record, the configuration's members in the order of their
 # declaration at their declared widths (14, "Types": struct smlm_config),
 # the set of arena classes the host supplied, the digest of the board or
-# host manifest, and the build identifier.
+# host manifest, the build identifier, and the port's start of chance.
 layout(name: :init) {
   field(index: 0, name: :format_version, type: :u32, meaning: "The version of the trace format.").
   field(index: 1, name: :cost_profile, type: :u32, meaning: "The cost profile of the engine.").
@@ -128,6 +128,7 @@ layout(name: :init) {
   field(index: 13, name: :arena_classes, type: :u32, meaning: "Bit c set when the host supplied an arena of the memory class whose code is c.").
   field(index: 14, name: :manifest_digest, type: :sha256, meaning: "The SHA-256 digest of the board or host manifest the engine was initialized with.").
   field(index: 15, name: :build_id, type: :u32, meaning: "The identifier of the native build that wrote the trace.").
+  field(index: 16, name: :chance, type: :u32, meaning: "The start of chance of the port, from which every draw of a process follows.").
 }
 # 17: load holds the count of entries the host passed and whether the
 # selection was null; the records of what the load read follow it (Part 2,

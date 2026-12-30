@@ -284,6 +284,8 @@ module Gen
               EnumSource.new(relation: :role, name: :name)],
       layouts: false
     ),
+    # The row of numbers that a process draws, for the engine and the evaluator.
+    Source.new(spec: :chance, path: "spec/isa/chance.dl", uses: [], constants: :constant, enums: [], layouts: false),
     Source.new(
       spec: :image, path: "spec/image/image.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT, ENTRY],
       constants: :constant,

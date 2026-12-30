@@ -151,7 +151,12 @@ end)
 type running =
   | Build_time
   | Program_entry
-  | App_process of { app : int; codec : Message_codec.t; messages : Types.t option }
+  | App_process of {
+      app : int;
+      codec : Message_codec.t;
+      messages : Types.t option;
+      draws : Draws.t;
+    }
 
 (* One evaluation's state: its bound, the steps it may still take, and what it
    evaluates.  [open_regions] counts the scopes entered and not yet left, of
@@ -809,6 +814,7 @@ let at_build_time : Primitive.t -> build_time = function
   | Named (Process_send | Service_send) -> State "sending a message"
   | Spawn _ -> State "starting a process"
   | Named (Process_receive _) -> State "receiving a message"
+  | Named Random_draw -> State "drawing a number by chance"
   | Named Time_due -> State "reading the clock"
   | Named Process_sleep -> State "a sleep"
   | Named (Process_send_after | Process_send_every) -> State "registering a timer"
@@ -1026,7 +1032,7 @@ let build_error_constructor span (refusal : Writer.refusal) =
 (* The codec and the message type of the process that runs. *)
 let process_of run span =
   match run.running with
-  | App_process { app = _; codec; messages } -> (codec, messages)
+  | App_process { app = _; codec; messages; draws = _ } -> (codec, messages)
   | Build_time | Program_entry ->
       Internal_error.at span "Eval: an operation on processes outside a process"
 
@@ -1078,7 +1084,7 @@ let receive_by run span home ~origin ~deadline ~closes mailbox =
   match run.running with
   | Build_time | Program_entry | App_process { messages = None; _ } ->
       Internal_error.at span "Eval: a receive in a process without a mailbox"
-  | App_process { app; codec; messages = Some messages } ->
+  | App_process { app; codec; messages = Some messages; draws = _ } ->
       let received (item : Mailbox.item) : Value.t =
         let bytes =
           match item with
@@ -1184,6 +1190,11 @@ let call_device run ~apply span (call : Device_kind.call) arg : Value.t =
           | (Take | Take_prefix | Fill), (arguments, [ callback ]) ->
               call_in_scope run ~apply span device call arguments callback
           | (Call | Take | Take_prefix | Fill), _ -> not_a span "the operands of an operation"))
+
+let draw_number run span =
+  match run.running with
+  | App_process { draws; _ } -> number (Draws.next draws)
+  | Build_time | Program_entry -> stop_at span (Unsupported Chance_outside_app)
 
 let instant_after run span microseconds =
   match run.running with
@@ -1370,6 +1381,7 @@ let named_result run ~apply span (named : Primitive.named) arg : Value.t =
           let closes = Some (token_of span token) in
           option_value run (receive_by run span Global ~origin ~deadline ~closes mailbox)
       | _ -> not_a span "a triple")
+  | Random_draw -> draw_number run span
   | Time_due -> instant_after run span (integer_of span arg)
   | Process_sleep -> sleep_past run span (integer_of span arg)
   | Device_operation call -> call_device run ~apply span call arg
@@ -2237,14 +2249,16 @@ type start = {
   codec : Message_codec.t;
   entry : Value_var.t;
   messages : Types.t option;
+  chance : int;
 }
 
 type argument = Unit | Devices of int | Encoded of { ty : Types.t; bytes : string }
 
-let process (outcome : outcome) ~step_bound { app; codec; entry; messages } address argument =
+let process (outcome : outcome) ~step_bound { app; codec; entry; messages; chance } address argument =
   let span = Value_var.span entry in
   let run =
-    start (App_process { app; codec; messages }) { next_stamp = outcome.stamps_drawn } step_bound
+    let draws = Draws.row ~start:chance ~app address in
+    start (App_process { app; codec; messages; draws }) { next_stamp = outcome.stamps_drawn } step_bound
   in
   let argument =
     match argument with
@@ -2291,6 +2305,8 @@ let describe_unsupported (unsupported : unsupported) =
        region in the process that uses it)"
   | Device_outside_app -> "an operation of a device outside an app"
   | Text_outside_app -> "a text said outside the processes of an app"
+  | Chance_outside_app ->
+      "a draw by chance outside the processes of an app, where nobody has a row to draw from"
   | Clock_outside_app ->
       "a reading of the clock outside the processes of an app, where the clock has no value"
 

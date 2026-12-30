@@ -1,0 +1,10 @@
+item(id: :an547_script_reason_unchecked, title: "A scripted schedule that is refused passes whatever the refusal", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    script_check.rb holds a refused schedule to the two exit statuses alone. When a field was added
+    to init, malformed.sched, ring_full.sched and load.sched still passed though each was refused at
+    its first record for the missing field, and not for what it is there to show; follow.sched and
+    diverge.sched told of it. The check could take the rule and the record that the schedule is
+    refused with, which smlm and the firmware both print, and hold both to them.
+    """).
+}

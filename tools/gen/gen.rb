@@ -11,7 +11,7 @@
 #   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h,
 #                                     smlm_codec.h, smlm_sched.h, smlm_run.h,
 #                                     smlm_slot.h, smlm_budget.h,
-#                                     smlm_bluetooth.h,
+#                                     smlm_bluetooth.h, smlm_chance.h,
 #                                     smlm_ops.h, with which a test writes a
 #                                     program by hand, and smlm_loop.h, the
 #                                     loop that the Arm ports time
@@ -24,7 +24,8 @@
 #                                     (spec/budget/library.dl) and
 #                                     bluetooth_types.mli, bluetooth.mli,
 #                                     bluetooth.ml and slot_types.mli,
-#                                     slot.mli, slot.ml (spec/slot/slot.dl)
+#                                     slot.mli, slot.ml (spec/slot/slot.dl) and
+#                                     chance_types.mli, chance.mli, chance.ml
 #   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h and smlm_bluetooth.h for
 #                                     the one board whose slot is RAM and whose
 #                                     console is Bluetooth's, in place of the

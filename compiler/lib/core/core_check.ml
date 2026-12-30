@@ -395,6 +395,7 @@ let message_step_types (step : Core_ir.message_step) : Core_type.leaf list * def
       let read, unread = origin_defined origin in
       ([], Leaves (message.leaves @ read @ unread))
   | Own_address -> ([], Leaves words)
+  | Draw_number -> ([], Leaves [ Integer U32 ])
   | Service_address _ ->
       ([ service ], Option_then { payload = Core_ir.address_leaves; after = [] })
   | Receive_by { deadline = _; closes; message; origin; given } ->
@@ -1124,7 +1125,7 @@ and check_computation cx scope span ~result_types
       | Receive_by { origin; deadline = _; closes = _; message = _; given = _ } ->
           check_origin origin
       | Send _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Monitor _ | Cancel _
-      | Say _ | Expect | Reply _ | Spawn _ | Own_address
+      | Say _ | Expect | Reply _ | Spawn _ | Own_address | Draw_number
       | Service_address _ ->
           ());
       let operands, defined = message_step_types step in

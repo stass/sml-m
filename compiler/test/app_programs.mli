@@ -33,6 +33,10 @@ val ping_pong : t
     which runs the function of its name, [first] or [second]. *)
 val speakers : string -> string -> t
 
+(** Two processes that say what they draw by chance, under counts that throw draws
+    away among others, the second to its end at a count below one. *)
+val drawing : t
+
 (** Two processes that say a line in turn, some longer than a line shows and one
     empty, more in all than the queue of their app has room for. *)
 val alternating : t

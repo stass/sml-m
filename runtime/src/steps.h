@@ -4205,6 +4205,17 @@ meaning_self(smlm_hot_t *r, const smlm_operands_t *o,
 	return (SMLM_STEP_GO_ON);
 }
 
+/* CHANCE A: A becomes the number that the process draws next. */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_chance(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end SMLM_UNUSED)
+{
+	const smlm_process_t *process = r->call->process;
+
+	r->slots[o->a] = smlm_peers_chance(process->peers, process->slot);
+	return (SMLM_STEP_GO_ON);
+}
+
 /*
  * WHEREIS A,B: the three slots from A become 1 and the address of the live
  * process of the service that B names, or zeros.

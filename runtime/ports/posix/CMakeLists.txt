@@ -58,20 +58,21 @@ endif()
 # Each seed fails the case that shows it; the plain build runs them, where
 # a failure is the case's own and not a sanitizer's.
 if(NOT SMLM_SANITIZE AND NOT SMLM_TSAN)
-	foreach(seed IN ITEMS NEVER:alarm_past_fires:run_until_stop
-	    EARLY:alarm_never_early:result.reason)
+	foreach(seed IN ITEMS ALARM_NEVER:alarm_past_fires:run_until_stop
+	    ALARM_EARLY:alarm_never_early:result.reason
+	    CHANCE_STATED:real_chance_varies:starts)
 		string(REPLACE ":" ";" parts ${seed})
 		list(GET parts 0 fault)
 		list(GET parts 1 case)
 		list(GET parts 2 check)
 		string(TOLOWER ${fault} lower)
 		smlm_posix_library(smlm_posix_seed_${lower} SMLM_POSIX_TESTING
-		    SMLM_POSIX_SEED_ALARM_${fault})
+		    SMLM_POSIX_SEED_${fault})
 		smlm_posix_test(test_posix_seed_${lower}
 		    smlm_posix_seed_${lower})
-		add_test(NAME posix_seed_alarm_${lower}_caught
+		add_test(NAME posix_seed_${lower}_caught
 		    COMMAND test_posix_seed_${lower} ${case})
-		set_tests_properties(posix_seed_alarm_${lower}_caught
+		set_tests_properties(posix_seed_${lower}_caught
 		    PROPERTIES PASS_REGULAR_EXPRESSION
 		    "FAIL ${case}: [^\n]*${check}")
 	endforeach()

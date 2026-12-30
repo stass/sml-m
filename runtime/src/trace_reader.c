@@ -859,7 +859,7 @@ smlm_trace_refusal_name(smlm_trace_refusal_rule_t rule)
 
 void
 smlm_trace_init_config(const uint8_t *init, smlm_config_t *cfg,
-    uint32_t *tick_hz, uint32_t *classes)
+    smlm_port_t *port, uint32_t *classes)
 {
 	const smlm_trace_record_t rec = { .payload = init,
 	    .length = SMLM_TRACE_INIT_SIZE, .kind = SMLM_TRACE_KIND_INIT };
@@ -878,8 +878,10 @@ smlm_trace_init_config(const uint8_t *init, smlm_config_t *cfg,
 	cfg->kinds = NULL;
 	cfg->board = NULL;
 	cfg->kind_count = cfg->unused = 0;
-	*tick_hz = (uint32_t)smlm_trace_field(&rec,
+	port->tick_hz = (uint32_t)smlm_trace_field(&rec,
 	    SMLM_TRACE_INIT_TICK_HZ_OFFSET, SMLM_TRACE_INIT_TICK_HZ_SIZE);
+	port->chance = (uint32_t)smlm_trace_field(&rec,
+	    SMLM_TRACE_INIT_CHANCE_OFFSET, SMLM_TRACE_INIT_CHANCE_SIZE);
 	*classes = (uint32_t)smlm_trace_field(&rec,
 	    SMLM_TRACE_INIT_ARENA_CLASSES_OFFSET,
 	    SMLM_TRACE_INIT_ARENA_CLASSES_SIZE);

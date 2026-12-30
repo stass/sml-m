@@ -1,0 +1,14 @@
+item(id: :chance_step_cycles, title: "The price of a draw by chance is provisional", severity: :low) {
+  tag(name: :spec).
+  body(text: """
+    spec/isa prices CHANCE 4 with no board measurement. A draw is 20 rounds of additions, rotations
+    and exclusive ors and five additions of the key: an estimate from the compiled code on a
+    Cortex-M0+, which has no rotation by a constant in one instruction, is 300 to 400 cycles. An app
+    that only draws would then have more of the processor for its fuel than one that computes. The
+    work of a step is the same for every process and every count, so the excess is bounded.
+    """).
+  idea(name: :measure_a_draw, claim: """
+    On each board, the cycles of a CHANCE lie within the cycles per fuel unit that the other table
+    steps show at their prices; if not, its price is what makes them so.
+    """, verdict: :untested, evidence: "").
+}
