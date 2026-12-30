@@ -1,4 +1,4 @@
-item(id: :g8b_firmware_integration, title: "G8b: firmware integration", severity: :high) {
+item(id: :g8b_firmware_integration, title: "G8b: firmware integration", severity: :medium) {
   serves(criterion: "gates before M9c").
   tag(name: :gate).
   idea(name: :two_crash_records, claim: "Two retained crash records are written alternately, so a reset during an update leaves the previous record valid; a forced reset at each phase of publication on a board settles it",
@@ -42,5 +42,11 @@ item(id: :g8b_firmware_integration, title: "G8b: firmware integration", severity
     manifest, and a replay refuses a schedule with another; how the digest reaches smlm_init is
     G8b's: a member of smlm_port, a member of smlm_config, or a constant the build generates
     from the manifest. Until then the writer records zero (trace_manifest_digest_unset).
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1 with what it gates: health reports, sleep, the boot's recovery start, the crash
+    record and C endpoints (plan rows M9c.3 to M9c.5, M9d.4, C1). smlm's idle end (plan row
+    M9c.7, item 6) reads the process health that is built and waits for nothing here. The
+    severity was that of a gate before a milestone of 0.1.
     """).
 }

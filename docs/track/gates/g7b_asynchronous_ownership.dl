@@ -1,4 +1,5 @@
 item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous work", severity: :critical) {
+  serves(criterion: "0.1: critical and high items sorted").
   serves(criterion: "gates before M9b").
   needs(on: :g7a_devices_handles).
   needs(on: :ownership_model_before_drivers).
@@ -68,5 +69,13 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
     authority to release, which design 13 states. H7, one price for a registering operation: a watch
     is a registration of design 12, whose message is walked in the codec's steps and whose commit
     has one price, the crossing included.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 4, and is its first. The model, spec/ownership and spec/sched are aligned
+    (ownership_model_before_drivers, ownership_spec_lags_devices and sched_spec_lags_devices are
+    closed), the transaction unit and the serial drivers are built, so what is left is the
+    review of design 13 against points 2 to 10 above. The M55 board's reference driver follows
+    0.1, so the failure cases of plan row M9b.8a run on the serial lines of the fully supported
+    boards (plan rows M9b.7d, M9b.7e) before the gate closes.
     """).
 }

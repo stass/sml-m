@@ -1,4 +1,5 @@
 item(id: :execution_form, title: "The execution form: code in bytes", severity: :high) {
+  serves(criterion: "0.1: hardening, measurements, package").
   serves(criterion: "release targets hold").
   tag(name: :gate).
   body(text: """
@@ -123,6 +124,11 @@ item(id: :execution_form, title: "The execution form: code in bytes", severity: 
     operand in the opcode and any other new row are the instruction search's (design 26); E1
     measured none. Whether computed goto stays a strategy when no platform takes it is the
     owner's rule to change; X1.9 and X1.11 give its figures on both boards.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 12. The form is built; gate G10 closes on the measurement of the form as it ships on
+    each fully supported board (the idea built_form_holds_the_gain), reported with the package's
+    goal met or missed. No speed work beyond plan row M10.3 starts before 0.1.
     """).
   idea(name: :lean_steps, claim: "Steps over whole bytes that save no register, without the tests of an object, run at least 1.35 times as fast as today's steps made to save no register on the Alif and 1.2 times on the nRF54L15; E1 settles it",
        verdict: :confirmed, evidence: "records:measurements/2026-12-23-lean-steps.md@fe8ab38: 2.04 and 2.00 times; with the header's shape compared 1.92 and 1.85, with one bound beside it 1.84 and 1.77, with every test 1.47 and 1.45; six tuning programs").

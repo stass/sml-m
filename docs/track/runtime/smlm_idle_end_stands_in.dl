@@ -1,4 +1,5 @@
 item(id: :smlm_idle_end_stands_in, title: "smlm ends with success on an idle engine, which stands in for no live process", severity: :high) {
+  serves(criterion: "0.1: smlm's success means the program ended").
   tag(name: :residual).
   body(text: """
     Design 21 ends smlm with success when no app has a live process or a pending restart and
@@ -26,5 +27,12 @@ item(id: :smlm_idle_end_stands_in, title: "smlm ends with success on an idle eng
     (tools/smlm/test/test_smlm.c:818-835). smlm has no exit route and no health report, so nothing
     calls them but that test; they return with the exit route and the health report, each with
     its decision, test and seed. Design 21 keeps the outcomes.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 6, and is it. Still true in the code: host_loop_next (tools/smlm/host_loop.c) ends
+    at SMLM_RUN_IDLE with no wake time, and idle_status (tools/smlm/smlm.c) answers success
+    unless a fault or an escalation is recorded, so processes that all wait in a receive with no
+    timer end smlm with 0. The process health that the remedy reads is answered by the engine
+    today (smlm_health_process), so the row waits for neither M9c.3 nor M9c.5.
     """).
 }

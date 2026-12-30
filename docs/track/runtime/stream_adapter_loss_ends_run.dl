@@ -1,4 +1,5 @@
 item(id: :stream_adapter_loss_ends_run, title: "A stream adapter that drops held bytes must end the run and tell the program first", severity: :high) {
+  serves(criterion: "0.1: critical and high items sorted").
   needs(on: :g7b_asynchronous_ownership).
   tag(name: :security).
   tag(name: :design).
@@ -20,5 +21,12 @@ item(id: :stream_adapter_loss_ends_run, title: "A stream adapter that drops held
     them yields the frame.
     Sources: records:reviews/2026-12-17-opus-g9-simplicity.md@d154ff0 (H1) and
     records:reviews/2026-12-17-opus-max-g9-cross.md@e2ee940.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 4, with G7b. Read in the code: runtime/ports/serial/serial.c lends the bytes in
+    front of a loss and tells the loss once none of them is left, with the seeds
+    SEED_LOSS_CLOSES_UP and SEED_MISSED_UNCOUNTED. Not found: the decisive test above, a suffix
+    that completes a frame across the gap with the partial frame held by the program. G7b's
+    review runs it on a serial line that 0.1 lists, or closes this with the test that it finds.
     """).
 }

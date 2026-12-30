@@ -1,4 +1,5 @@
 item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a list of blocks in the flash can end recovery without a probe", severity: :high) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :residual).
   tag(name: :portability).
   body(text: """
@@ -54,6 +55,12 @@ item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a l
     read a flash, which the way with BOOT held does not make; a partition table, which the model
     refuses; a written one-time memory; that the chip's ROM is the published source, which only a
     board shows; a file that someone else made.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 3 for the Pico 2, a fully supported board whose chips in people's hands are of
+    revision A2 too. Before the Pico 2 is listed: the real file through the model's check, and
+    the page of the board saying which earlier contents of a flash the installation does not
+    exclude.
     """).
   idea(name: :cut_within_the_first_page,
        claim: "A cut within the write of the page that holds our block cannot make a link that closes a list on A2: a programmed word only loses one-bits, so every value that the link's word passes through can be listed and given to the model beside each earlier content of the flash; settled by adding those states to plan row P1.3b's model, which then finds no hang or names the earlier contents that give one",

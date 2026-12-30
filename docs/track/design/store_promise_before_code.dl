@@ -18,6 +18,9 @@ item(id: :store_promise_before_code, title: "What design 42's store promises is 
     changed first; a flash operation that returns to the loop within the watchdog's feeding
     time, which Zephyr's synchronized driver does not promise.
     Wear: a pace of seconds lets a loop spend 10,000 erases in 11 to 22 hours.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1 with the store (plan rows V1), as before.
   """).
   idea(name: :saves_from_an_allowance,
        claim: "An allowance of saves, earned by powered time, empty at each start, capped, and charged before every attempt, keeps a careless loop from wearing the memory out within a stated life and still saves a lamp's color soon after quiet use. Settled in the model with one balance and one rule, and by the arithmetic for each part's erases.",

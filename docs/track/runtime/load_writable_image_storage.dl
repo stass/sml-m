@@ -1,4 +1,5 @@
 item(id: :load_writable_image_storage, title: "Bind admitted images to host-designated stable storage", severity: :high) {
+  serves(criterion: "0.1: critical and high items sorted").
   tag(name: :security).
   tag(name: :residual).
   needs(on: :g8a_admission_activation).
@@ -17,5 +18,15 @@ item(id: :load_writable_image_storage, title: "Bind admitted images to host-desi
     device integration qualified against its memory map and writers (m55_image_storage_protection).
     A host test's own heap buffer is legitimate when the test owns and designates it: physical
     writability is not the criterion. Blocks release.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 4, as a security residual. Read in the code: G8a is closed, and smlm_load still
+    takes an image as bytes and a size alone (runtime/include/smlmicro.h, struct smlm_image), so
+    nothing binds an image to a range that a catalog designates. What 0.1 lists reaches the
+    loader in two ways: a ready-made firmware reads its one image from the slot, whose place its
+    chip's row of spec/slot states, and smlm reads a file into memory of its own. For the owner,
+    after a consult: whether 0.1 owes the qualification of each shipped firmware's slot against
+    whatever writes it while an engine lives, with the range's refusal following 0.1 beside the
+    catalog as a promise (recommended), or the range's refusal itself.
     """).
 }

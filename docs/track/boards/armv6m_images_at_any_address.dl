@@ -1,0 +1,14 @@
+item(id: :armv6m_images_at_any_address, title: "No image has run at an odd address on an Armv6-M board, and the audit of multi-byte accesses is owed", severity: :medium) {
+  tag(name: :residual).
+  body(text: """
+    From armv6m_runtime_constraints, which is closed. Still owed: the audit of every multi-byte
+    access of the runtime (bit-syntax reads, container fields, trace records) for natural
+    alignment or byte assembly, with admitted code kept on design 9's byte loads; and images run
+    at odd and two-mod-four addresses on the board, since UBSan's alignment check on the hosts
+    covers typed accesses only.
+
+    It follows 0.1: a ready-made firmware reads its image at the one address that its chip's row
+    of spec/slot gives, and every run of the board suite is a run at that address. An image at
+    any address is what a firmware of somebody's own designates.
+    """).
+}

@@ -11,5 +11,13 @@ item(id: :nrf54l15_float_steps_on_firmware, title: "The float vectors have not r
     the FPU and the real roundings to an i32 other than truncation are not yet run on this
     core. The test is shared and runs on the RP2040: arm-m/test_float_steps.c over
     arm-m/float_steps.cmake; this port needs its firmware and a line in the board's cases.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1. The firmware of this board that 0.1 releases is Zephyr's, on which the float
+    vectors ran through the runtime's steps as linked (tools/board/zephyr_nrf54l15_suite.rb, the
+    case float;
+    records:measurements/2026-12-25-floats-stack-and-speed-under-zephyr-on-the-nrf54l15.md@c17168f).
+    The bare-metal firmware is for development and test, and its line in the board's cases is
+    still owed.
     """).
 }

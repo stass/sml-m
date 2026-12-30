@@ -1,4 +1,5 @@
 item(id: :beats_wasm_interpreters, title: "Measure the interpreter against wasm3 and WAMR on the boards", severity: :high) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :hypothesis).
   idea(name: :beats_wasm_interpreters, claim: "The hand-assembled sum-down and byte-scan loops take fewer cycles per iteration on each measured board than the same C compiled to wasm and run on that board by wasm3 and by WAMR's fast interpreter; B1.6b settles it, board by board",
        verdict: :untested, evidence: "").
@@ -22,5 +23,9 @@ item(id: :beats_wasm_interpreters, title: "Measure the interpreter against wasm3
     The owner's speed goal (design README goal 6; section 16, baselines): 0.1 beats C compiled to
     wasm under the wasm interpreters; WAMR's ahead-of-time mode is reported as a reference, not a
     target. Approaching it needs the native back end that is later work (section 20).
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 12 as a measurement, not as a target: 0.1 reports the comparison for each fully
+    supported board (design 16), and the speed work that the losing legs ask for follows it.
     """).
 }

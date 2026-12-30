@@ -1,5 +1,4 @@
-item(id: :cost_floor_cold_cache, title: "The cost floor and the stop bound do not assume caches emptied by a neighbor", severity: :high) {
-  serves(criterion: "release targets hold").
+item(id: :cost_floor_cold_cache, title: "The cost floor and the stop bound do not assume caches emptied by a neighbor", severity: :medium) {
   tag(name: :hypothesis).
   body(text: """
     Design 11's cost floor prices every path at its worst cycles over R, and design 16 builds the
@@ -12,6 +11,11 @@ item(id: :cost_floor_cold_cache, title: "The cost floor and the stop bound do no
     if code falls back to flash. A core run with caches off is a configuration with its own
     figures. Fix in design 11's list of worst conditions ("with caches emptied before the
     path") and design 16's board measurement conditions.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1. A ready-made firmware loads one image, so no neighbor app exists on a board
+    that 0.1 lists; the floor under emptied caches is measured when several apps in one firmware
+    are promised. The figures that 0.1 publishes say that they were taken with one app.
     """).
   idea(name: :floor_measured_cold, claim: "Each path's worst cycles measured on the E8 with I- and D-cache invalidated before it, against warm, give a larger R; with R from the cold figures, the four-app workload plus one app that walks a buffer larger than the D-cache between turns keeps the longest observed poll-to-poll interval at most the cold-cache bound; the per-path cold and warm table and the four-app run on the E8 settle it", verdict: :untested, evidence: "").
 }

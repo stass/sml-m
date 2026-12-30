@@ -1,4 +1,5 @@
 item(id: :transport_view_lifetime_across_commit, title: "Views of a transport's input must stay true across commit and refill", severity: :high) {
+  serves(criterion: "0.1: critical and high items sorted").
   needs(on: :g7b_asynchronous_ownership).
   tag(name: :security).
   body(text: """
@@ -12,5 +13,10 @@ item(id: :transport_view_lifetime_across_commit, title: "Views of a transport's 
     learns of a loss from a value a decision may read (no decision reads the ring's loss count).
     G9 revision of 17 December 2026: the stream adapter's drop of held bytes is a loss under these
     rules; its mechanism and test are stream_adapter_loss_ends_run.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 4, with G7b and stream_adapter_loss_ends_run. The serial driver never touches the
+    bytes that a take was lent (runtime/ports/serial/serial.c, its head); the test that commits
+    and refills while a parse result is held was not found.
     """).
 }

@@ -1,4 +1,5 @@
 item(id: :stop_interval_fits_target, title: "Each board's stop bound and p99 latency are unmeasured", severity: :high) {
+  serves(criterion: "0.1: hardening, measurements, package").
   serves(criterion: "release targets hold").
   tag(name: :hypothesis).
   idea(name: :poll_32_is_enough, claim: "With POLL at 32 and Q at 128 the work of checking for stops stays within the overhead rule's ceiling on the benchmark set on every measured board, and the longest complete poll-to-poll interval stays within POLL x R + B there for every legal mix of step costs; the measurements of R1.6, N1.5 and B1.3 settle it, board by board",
@@ -47,5 +48,9 @@ item(id: :stop_interval_fits_target, title: "Each board's stop bound and p99 lat
     between two polls, and its gain on the Alif is 2.5 points against the rule of today at 96, not 4.0
     (records:reviews/2026-12-22-fuel-tested-at-jumps-opus-max.md@e6304ba, section 4). The RP2040 has no such table; when a plan row measures one, it goes to
     the owner beside the two.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 12: each fully supported board's stop bound enters its section and its suite. The
+    latency under the demonstration's load follows 0.1 with the demonstration.
     """).
 }

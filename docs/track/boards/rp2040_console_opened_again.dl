@@ -1,4 +1,5 @@
 item(id: :rp2040_console_opened_again, title: "On Linux and FreeBSD the RP2040's firmware may say nothing to the second smlm run", severity: :high) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :tooling).
   body(text: """
     Found by the review of the nRF52840 Dongle's ready-made firmware, whose console had the
@@ -18,5 +19,11 @@ item(id: :rp2040_console_opened_again, title: "On Linux and FreeBSD the RP2040's
     (rp2040_startup_seed_repetitions). Seen on the old firmware with the message that Linux sends
     while the line is held: no byte in 25 tries, and the whole report after the line fell and
     rose. It lands once the board suite has passed with it; the board needs BOOT and RST pressed first.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 12 for the archives of Linux and FreeBSD, which the download page lists only once
+    this is settled on a Pico at a Linux computer; the macOS archive does not wait for it. Still
+    true in the code: tud_cdc_line_state_cb (runtime/ports/rp2/console.c) counts an opening only
+    where the line's state changes to open.
     """).
 }

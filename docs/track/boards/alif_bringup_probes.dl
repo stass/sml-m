@@ -1,4 +1,4 @@
-item(id: :alif_bringup_probes, title: "The Alif DevKit port's bring-up probes", severity: :high) {
+item(id: :alif_bringup_probes, title: "The Alif DevKit port's bring-up probes", severity: :medium) {
   serves(criterion: "inputs for A1").
   tag(name: :hypothesis).
   idea(name: :compare_write_delay, claim: "A universal timer channel compare write takes effect within a bounded delay, and d_post, from a read of the counter issued after the write to the write taking effect, is bounded and far below the delta; also which of the channel's eight requests carries the compare and that writing its event bit clears it and lowers its line; settled by the compare probe of design 25: a firmware that writes compares at decreasing distances ahead of the counter and reports the nearest that still raises its event and the latest reading after the write at which it came",
@@ -22,5 +22,9 @@ item(id: :alif_bringup_probes, title: "The Alif DevKit port's bring-up probes", 
     the lock case on Linux and the attended
     qualification of design 25, which needs boot tables that release each core
     alone (writes by the toolkit) and a person at the Secure Enclave's UART.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1. The Alif DevKit is experimental, and A1 is no milestone of 0.1, which was the
+    reason for the higher severity.
     """).
 }

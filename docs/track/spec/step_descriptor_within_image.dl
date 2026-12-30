@@ -28,5 +28,9 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     (2) The numbers' fields in the quota section, with the rest
     of its layout (quota_section_rules_in_image_spec), and with the list of routes the rule that
     each route has one number: spec/image checks that for the mailboxes, whose classes it counts.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1 with plan row C1.2, as stated above; the severity is that of the hole a missing
+    comparison would be, and stays.
   """).
 }

@@ -1,4 +1,5 @@
 item(id: :macos_download_refused, title: "macOS refuses the programs of a downloaded archive", severity: :high) {
+  serves(criterion: "0.1: a macOS download that opens").
   tag(name: :question).
   tag(name: :tooling).
   body(text: """
@@ -31,6 +32,9 @@ item(id: :macos_download_refused, title: "macOS refuses the programs of a downlo
     (C) Stay unsigned with a link to click, and describe the way through System Settings.
         Up to five refusals before the first LED.
     Example: with B a person types curl -LO URL and tar -xzf FILE, then smlm new blink.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 1, on the owner's answer.
     """).
   asks(question: "How does a person get the unsigned macOS archive past Gatekeeper: sign and notarize with your developer account (A), a curl command on the download page (B), or System Settings (C)? Recommended: B for 0.1, and A once people who do not use a terminal are to have it.").
 }

@@ -26,5 +26,9 @@ item(id: :bangle_first_contact, title: "What only a Bangle.js 2 can show", sever
     Not to be tried on the owner's one watch, not even to see a protection hold: a write
     toward the loader's range, the Bluetooth stack's or the configuration memory, the deepest
     sleep, and a button held through the loader's bar after a transfer that broke off.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
+    follows 0.1 with the watch (plan rows J1). The severity is that of the owner's one watch,
+    and stays.
     """).
 }

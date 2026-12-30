@@ -1,4 +1,5 @@
 item(id: :zephyr_radio_beside_the_engine, title: "What the engine and Zephyr's Bluetooth both claim on the nRF54L15", severity: :high) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   serves(criterion: "inputs for Z1").
   tag(name: :design).
   idea(name: :no_fault_of_erratum_38, claim: "Zephyr v4.5.0 has no workaround for erratum 38 of Engineering B, so a Zephyr port on this board has to keep the peripheral power domain on itself; an hour's run that sleeps and wakes by the UART's DMA and the GRTC, with and without it, settles it", verdict: :inconclusive, evidence: "records:measurements/2026-12-25-advertising-beside-the-engine-on-the-nrf54l15.md@3b37c2b: 1.7 million sleeps in 59 minutes with the write and as many without it, advertising, and no reset in either; the wakes were the counter's, none by the UART's DMA, so the run without the write did not provoke the erratum").
@@ -24,5 +25,9 @@ item(id: :zephyr_radio_beside_the_engine, title: "What the engine and Zephyr's B
     owns no hardware; section 24 states the board's side under Zephyr, and plan rows Z1.N1
     to Z1.N10 build it. Left open here: erratum 38's run, the masked
     stretches of the engine thread's kernel calls, and settings writes under a connection.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 3 for Bluetooth on the nRF54L15-PDK, behind zephyr_bluetooth_connection_nrf54l15:
+    settings writes under a connection and erratum 38's run are what is left.
     """).
 }

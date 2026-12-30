@@ -44,4 +44,5 @@ item(id: :armv6m_runtime_constraints, title: "The runtime does not build for Arm
     the qualification of every soft-float helper the Armv6-M build links, before the first
     firmware with float steps runs; B2.3 measures their costs.
     """).
+  closed(as: :done, note: "The runtime builds for Armv6-M and runs on the RP2040: make check C=rp2040 builds and link-checks the archive (idea armv6m_archive_build), runtime/ports/cortex-m0plus/shared_words.c supplies the three access functions, the dispatch probe leaves musttail off there, runtime/src/soft_sqrt.h is the runtime's own square root, and the float vectors pass through the runtime's steps on the board (tools/board/rp2040_suite.rb, the case float_steps, with its seed). What is left is armv6m_images_at_any_address.").
 }

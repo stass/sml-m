@@ -1,4 +1,5 @@
 item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has gone from the archive to a blinking LED", severity: :high) {
+  serves(criterion: "0.1: a newcomer's trial").
   tag(name: :question).
   tag(name: :tooling).
   body(text: """
@@ -17,6 +18,10 @@ item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has 
     board has SMLMicro and when the light blinks; each place where the person stops, reads
     twice or asks, in their words; and no help until they give up, which is an answer too.
     What the rows of design 28's table say of a cable pulled during the copy is tried afterwards.
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 11, on the owner's answer and after items 1 and 2. A KB2040 is experimental in 0.1,
+    so the trial uses a Pico or a micro:bit V2.
     """).
   asks(question: "Who can try the archive for an hour, on a Mac with macOS 26 or later, and with which board: a KB2040 or a Pico with an LED to wire, or a micro:bit V2 with nothing to wire? Recommended: a Pico or a KB2040, since F1's gate names them, and somebody who has used a terminal before but no compiler.").
 }

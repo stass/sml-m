@@ -1,4 +1,5 @@
 item(id: :cost_profile_in_specs, title: "Cost profile 1 has no spec home beyond the bring-up instructions: engine costs, step sizes and planning figures", severity: :high) {
+  serves(criterion: "0.1: hardening, measurements, package").
   body(text: """
     Design section 11 hands cost profile 1 to specs: instruction costs, MAXSTEP, POLL and Q (and no R: a board's R is derived from its cycle
     table, which spec/budget is to declare, budget_spec_board_cycle_table) to
@@ -30,5 +31,9 @@ item(id: :cost_profile_in_specs, title: "Cost profile 1 has no spec home beyond 
     The price of a halt tranche, which visits one slot, is in spec/sched (README "The halt"); H and the mandatory figure remain spec/budget's. The checks that a
     tranche fits MAXSTEP read the MAXSTEP each spec/sched case states, not spec/isa's
     constant; when cost profile 1 has one home, check the figures against that MAXSTEP (low).
+
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    up item 12: plan row M10.7 freezes the cost profile, and a figure with no home in a spec
+    cannot be frozen.
     """).
 }
