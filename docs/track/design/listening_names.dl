@@ -8,5 +8,5 @@ item(id: :listening_names, title: "The words of a knob, a remote and a one-wire 
     Knob.position, which goes on past the end of a range; and the order knob, remote,
     thermometer, by how much each reuses of what is there.
   """).
-  asks(question: "Are these words right: Knob.encoder and Knob.turn, Remote.receiver and Remote.key, Ds18b20.sensor and Ds18b20.celsius, Led.set, and at = PULSES for all three? Recommended: yes.").
+  closed(as: :done, note: "Accepted by the owner on 29 December: Knob.encoder with turn and clicks, Remote.receiver with key and read, Ds18b20.sensor with celsius, fahrenheit and read, Led.set (light, percent), and at = PULSES for all three.").
 }

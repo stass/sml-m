@@ -424,6 +424,12 @@ target_include_directories(smlm_bus_vectors INTERFACE ${smlm_bus_vectors_dir})
 add_library(smlm_bus INTERFACE)
 target_sources(smlm_bus INTERFACE ${PROJECT_SOURCE_DIR}/ports/bus/bus.c)
 target_include_directories(smlm_bus INTERFACE ${PROJECT_SOURCE_DIR}/ports/bus)
+# The looks at pads that change, a source of the ports, with the model of a port.
+add_library(smlm_looks INTERFACE)
+target_sources(smlm_looks INTERFACE ${PROJECT_SOURCE_DIR}/ports/pins/looks.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/looks_model.c)
+target_include_directories(smlm_looks INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/pins)
 # The packets that the specification of Bluetooth makes of each of its boards,
 # for test_advertisement; and the advertisement itself, sources of the ports.
 set(smlm_advertisement_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/advertisement)
@@ -524,6 +530,7 @@ target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
     smlm_device_traces smlm_bus)
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
 target_link_libraries(test_bus_finish PRIVATE smlm_bus)
+target_link_libraries(test_looks PRIVATE smlm_looks)
 target_link_libraries(test_advertisement PRIVATE smlm_advertisement_vectors
     smlm_advertisement)
 target_link_libraries(test_timers PRIVATE smlm_timer_vectors
@@ -3915,6 +3922,34 @@ foreach(row IN ITEMS "QUIET_UNTESTED|test_scoped_ends|test_model_traces"
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*${source}\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The seeded faults of the looks (ports/pins/looks.c), each of which passes only if the
+# named case fails: a report with no change behind it that changes nothing; the pads'
+# interrupts left on while looks run; a time that is a number of looks; looks that a
+# late handler makes up for; a change told in place of the rest that it ends; and
+# a timer's handler that begins the looks again behind their end.  One more is the port's
+# (looks_model.c): an edge asked for with no look at the pad behind it.
+foreach(row IN ITEMS "NOTHING_FOUND|test_pulse_that_is_gone"
+    "ASKING_KEPT|test_wires_that_always_change"
+    "LOOKS_COUNTED|test_times_are_the_clocks"
+    "CATCH_UP|test_wires_that_always_change"
+    "CHANGE_FIRST|test_rest_is_told_before_the_change"
+    "STALE_TRUSTED|test_stop_with_handlers_due"
+    "EDGE|test_change_at_every_point")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row seed case)
+	string(TOLOWER "test_looks_seed_${seed}" name)
+	add_executable(${name} test_looks.c)
+	target_compile_definitions(${name} PRIVATE SMLM_LOOKS_SEED_${seed})
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_looks smlmicro)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_looks\\.c:[0-9]+")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")

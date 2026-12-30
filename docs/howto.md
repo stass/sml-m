@@ -4394,6 +4394,11 @@ Run from repo root.
   0.6 ms). Host test `zephyr_temperature` (both boards' tables, `host/fake_sensor.h`);
   tests that link a table and read none: `host/no_temperature.c`, `host/no_pads.c`. Board
   cases `temperature`, `radio_temperature` (`firmware/thermometer.c`).
+* Pads looked at at a fixed pace (a knob, a remote's receiver; no kind uses it yet, no
+  firmware links it): `ports/pins/looks.c`, contract + every figure in `looks.h` (125 us
+  apart, 20 ms of rest, 12 pads); port = `smlm_looks_port_t`. Host test
+  `runtime/test/test_looks.c` over `looks_model.h` (a chip w/ levels, one w/ latched
+  edges; late handlers), seeds `test_looks_seed_*`.
 * **Streams** (`Stream.reader`, `Stream.writer`, `basis/kinds/stream.toml`; design 13
   "A stream"): `runtime/test/stream_cases.{h,c}` = what every driver of either is held
   to, freestanding, over its `smlm_device_t` + a `smlm_stream_t` of functions that play

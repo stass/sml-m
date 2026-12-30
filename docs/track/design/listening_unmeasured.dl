@@ -4,7 +4,8 @@ item(id: :listening_unmeasured, title: "What looking at pads 8,000 times a secon
     Design 48 rests on figures that nothing has measured: a look's cost, how late one comes
     beside a radio or a panel, how a real knob bounces when it is turned fast, and whether a
     bought remote and a DS18B20 keep their documents' figures. Row W5.1 measures the first two
-    before a kind is built.
+    before a kind is built, over the unit of the looks (runtime/ports/pins/looks.c), whose
+    distance and number of pads are stated in looks.h alone.
   """).
   idea(name: :looks_at_a_fixed_pace, claim: "A handler that looks at 12 pads each 125 us takes under 5 % of the processor of an RP2040, an nRF52833 beside its radio and an ESP32-S3, and comes at most 150 us late in a million looks; settled by row W5.1's firmware, which counts cycles and lateness.",
        verdict: :untested, evidence: "").
