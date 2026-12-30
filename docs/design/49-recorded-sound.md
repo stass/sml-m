@@ -11,7 +11,7 @@
 - **One new kind of device serves a PWM pin and I2S:** `Samples.output`, a writer of samples with a room of a quarter of a second. The driver plays from the room by DMA. The program, or its library, only has to come by before the room is empty.
 - **Silence is what a late program sounds like.** The driver never repeats a block, and it goes to silence and from it by a short fade. When a holder that played ends, the pad is held low.
 
-This section is a proposal. It is built after the owner's answers (tracker `sound_names`, `sound_one_at_a_time`, `sound_room_in_flash`), beside 0.1 and as no part of it.
+The names, the two functions that play and the one sound at a time are the owner's decisions. How much flash a sound may have is open (tracker `sound_room_in_flash`). This is built beside 0.1 and as no part of it.
 
 ## Context and requirements
 
@@ -93,7 +93,7 @@ A pitch is held to 20 to 4,000 hertz, a length to 0 at the least. An effect is a
 
 **The table `[sounds]`.** A key is a name that a program can write, and its value the path of a file at or below the project file's directory. The build makes the structure `Sounds`, with one value of the type `Sound.sound` for each line, as it makes `Services` of the processes. The table without the library `sound` is refused with the line to add. A program that declares a `Sounds` of its own beside the table is refused, as one name declared twice.
 
-**What is read.** WAV: whole numbers of 8, 16, 24 or 32 bits and floats of 32, one channel or two, 8,000 to 48,000 samples a second. That is what a computer's recorder and the audio editors write without being asked. Two channels become their mean. The rate becomes 16,000 behind a low-pass filter, in whole-number arithmetic, so an image is the same on every host. Nothing makes the file louder or quieter by itself; two channels that are each other's opposite cancel, as in any mean. A float that is no number, or lies outside the full scale, is refused with its place. Anything else is refused with what the file is and one command that makes a WAV of it: an MP3 is named as one.
+**What is read.** WAV: whole numbers of 8, 16, 24 or 32 bits and floats of 32, one channel or two, 8,000 to 48,000 samples a second. That is what a computer's recorder and the audio editors write without being asked. Two channels become their mean. The rate becomes 16,000 behind a low-pass filter, in whole-number arithmetic, so an image is the same on every host. Nothing makes the file louder or quieter by itself; two channels that are each other's opposite cancel, as in any mean. A float that is no number, or lies outside the full scale, is refused with its place. Anything else is refused with what the file is and one command that makes a WAV of it: an MP3 is named as one. The command names no file, since a path that a stranger wrote is nothing to paste into a shell. Section 8 has how the compiler reads and converts ("Sound files").
 
 **The whole table has a bound.** A build converts at most as many samples as the largest slot of any board has bytes, over all lines of `[sounds]`, whether the program names them or not. The length of each result is computed from the file's head and held to that bound, and to the greatest length of a constant, before anything is converted. So no file and no list of files makes a build long or large.
 
@@ -167,7 +167,7 @@ One kind, `basis/kinds/samples.toml`, whose generated structure is `Samples`; on
 
 ## Security
 
-The sound file is untrusted input of the build. Its reader checks every length against what is left of the file and every product before it is made, takes files of at most 16 MiB, holds the work of the whole table to the bound above, and lands with a fuzz target. The words of a file's inner texts are never shown. A path is spelled without a parent directory and not from the root; a link inside the project's directory is trusted, as section 37 trusts it for the program's own files. On the board nothing parses: the samples are bytes of a constant, any byte is a sample, and admission judges the image as before. The driver gives no address to a program and takes none. A recording is part of the image, so whoever reads the flash can hear it.
+The sound file is untrusted input of the build. Its reader checks every length against what is left of the file and every product before it is made, takes files of at most 16 MiB together, holds the work of the whole table to the bound above, and lands with a fuzz target. The words of a file's inner texts are never shown. A path is spelled without a parent directory and not from the root; a link inside the project's directory is trusted, as section 37 trusts it for the program's own files. On the board nothing parses: the samples are bytes of a constant, any byte is a sample, and admission judges the image as before. The driver gives no address to a program and takes none. A recording is part of the image, so whoever reads the flash can hear it.
 
 ## Verification
 

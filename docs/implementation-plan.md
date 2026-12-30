@@ -1033,7 +1033,7 @@ Design §46, and design §44's mark. L4.2's `Screen.overlap` and all of L4.6 wai
 
 ### L5 · Recorded sound
 
-Design §49. It runs beside 0.1 and is no part of it. All rows wait for the owner's answers (`sound_names`, `sound_one_at_a_time`); L5.9 for `sound_room_in_flash` alone.
+Design §49. It runs beside 0.1 and is no part of it. The owner accepted its names and one sound at a time; L5.9 waits for `sound_room_in_flash`.
 
 | ID | Item | Track | Size |
 |---|---|---|---|

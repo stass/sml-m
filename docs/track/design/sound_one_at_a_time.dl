@@ -7,5 +7,5 @@ item(id: :sound_one_at_a_time, title: "A speaker plays one sound at a time, and 
     speaker; in the library, some 20 steps for each sample, an eighth of an RP2040 (computed).
     Recommended: one at a time, until a game that is written asks for two.
   """).
-  asks(question: "Is one sound at a time enough, the newest stopping the one before?").
+  closed(as: :done, note: "The owner accepted it on 29 December 2026: a speaker plays one sound at a time, and the newest stops the one before. Design 49.").
 }

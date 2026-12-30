@@ -15,5 +15,5 @@ item(id: :sound_names, title: "Recorded sound: the table [sounds], Sounds.doorbe
     program says what the bytes are, Sound.wav Files.doorbell, and a wrong file is found on the board.
     Recommended: [sounds], and later [pictures] beside it.
   """).
-  asks(question: "Are the table [sounds], the name Sounds.doorbell, and Sound.play (waits) and Sound.start (goes on) what you want?").
+  closed(as: :done, note: "The owner accepted them on 29 December 2026: the table [sounds], Sounds.doorbell, Sound.speaker, Sound.play, which waits, Sound.start, which goes on, Sound.tone, Sound.sweep and Sound.row. Design 49.").
 }
