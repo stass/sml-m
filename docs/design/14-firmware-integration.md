@@ -134,6 +134,8 @@ In every case the result carries the fuel spent, which is never more than the gr
 
 ## Calling a service from C
 
+This section is later work than 0.1, with the routes it rests on (section 2, "What 0.1 leaves out between apps"): 0.1 generates none of these functions and has no inbound queue, and a firmware's C and a program meet through a kind and its driver (section 13).
+
 Existing firmware talks to an app the way another app would: through a service and a route. For a service whose class the manifest opens to the host (section 12, "Routes between apps"), and for a route bound to a host endpoint, the build generates a C header from the message schema.
 
 | Generated function | May be called from | Use |

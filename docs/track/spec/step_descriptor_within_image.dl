@@ -20,8 +20,9 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     REPLY states and makes it with the mailbox of the process slot that its address names.
     SPAWN states it with the argument of the class that its word names, before a slot is looked
     at, and MONITOR as TIMER does; both make it.
-    Left: (1) the row of a route (M8.3f) with its comparison. An omitted comparison is a `bytes`
-    argument decoded as `string`, its text unchecked.
+    Left: (1) the row of a route (plan row C1.2, after 0.1) with its comparison. An omitted comparison is a `bytes`
+    argument decoded as `string`, its text unchecked. No image states a route before plan row C1.1, and no
+    step sends on one, so nothing of this part is open in 0.1; it holds up C1.2.
     The load judges the mailbox of a class again only where it
     starts its processes, so M8.8 judges a spawned class's in the copy that it keeps.
     (2) The numbers' fields in the quota section, with the rest

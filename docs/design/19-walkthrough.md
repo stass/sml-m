@@ -1,6 +1,6 @@
 # 19 Walkthrough · receive to report
 
-The parser process of the sensor app keeps one piece of state, a drop counter. The driver owns the bytes it receives and announces them with a message. `Stream.take` lends the bytes received and not yet used to a non-retaining callback, which returns how many it used. The callback parses one frame in place and sends a three-field summary along a route to the reporting app.
+The parser process of the sensor app keeps one piece of state, a drop counter. The driver owns the bytes it receives and announces them with a message. `Stream.take` lends the bytes received and not yet used to a non-retaining callback, which returns how many it used. The callback parses one frame in place and sends a three-field summary to the reporting process, `Services.samples`: a class of the sensor app's own in 0.1, and in the same words a process of another app once routes are bound (section 12, "A process of another app, named and used").
 
 ```sml
 datatype msg    = Arrived | Stop

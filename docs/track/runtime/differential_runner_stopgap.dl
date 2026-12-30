@@ -32,8 +32,8 @@ item(id: :differential_runner_stopgap, title: "The differential harness runs pro
     Replace at M4.8b: smlm takes the runner's place in the harness, with the grant sweep and
     the QEMU subset; the runner is deleted once smlm gives the same verdicts over the
     harness's corpus (parity). That needs more than M2.5c: an image that starts a process with
-    an object memory (G8a), and a result the harness can read and the grant sweep (M8.4 or
-    M9c.7).
+    an object memory (G8a), and a result the harness can read and the grant sweep (M8.4;
+    smlm's status carries no value of a program's own before plan row C1.3, after 0.1).
 
     Until then the runner's output protocol (exit statuses and the one result line,
     the header comment of runtime/test/differential_runner.c) is kept in step with its reader by a comment

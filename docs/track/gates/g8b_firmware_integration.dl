@@ -12,7 +12,10 @@ item(id: :g8b_firmware_integration, title: "G8b: firmware integration", severity
   idea(name: :store_record_has_one_holder, claim: "The store contract with several writers needs no rule: a record is a device with one holder, whose name is its kind's identity so that no second binding reaches its value; one program has the range; a write returns at once, with no revision, no Committed and no outcome but no bytes; and a product that must tell a lost calibration from a factory default binds the kind to a manager of its own (design 42, which replaces the contract that design 14 sketched); the gate's review of design 42 settles it, before plan V1.0a",
        verdict: :untested, evidence: "").
   body(text: """
-    Gate G8b, before M9c. Settles the inbound queue and when a service is resolved, the health
+    Gate G8b, before M9c. The inbound queue, when a service is resolved for a host's send and
+    how a firmware declares an endpoint are its part for the plan's rows C1, after 0.1 (the
+    owner, 30 December 2026; design 20), decided before plan row M9c.1 and holding up nothing
+    of M9c. Before M9c it settles the health
     policy with progress by process class, wake sources including transport reservations and driver
     maintenance, the secure crossing, classes of engine
     fault and recovery from an engine invariant failure, publication of the crash record, and the

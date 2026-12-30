@@ -47,6 +47,6 @@ item(id: :bench_set_ports, title: "Port the benchmark set to SMLMicro and C", se
     11) with 650 million calls, would spend more than 2^32 fuel and takes the evaluator many
     minutes, so Tak was checked on the evaluator and the VM at (18, 12, 6) and (24, 16, 8)
     only. `smlm IMAGE` does not report main's result (closed item host_learns_app_end: exit
-    statuses come with M9c.7), so it is not the check either.
+    statuses come with M9c.7, and a value of the program's own with C1.3, after 0.1), so it is not the check either.
     """).
 }

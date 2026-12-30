@@ -48,7 +48,8 @@ sleeps the time of the work is added.
 - `Service.send (Services.screen, 21)` sends to the process named `screen`,
   and `Process.self self` is the address at which others reach this one.
   A send does not wait: it answers `Ok ()`, or an `Err` such as the one for a
-  full mailbox.
+  full mailbox. The process is one of the program's own: a program cannot
+  send to a process of another program yet.
 
 ## One step
 

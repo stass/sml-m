@@ -111,6 +111,8 @@ Only then does it truncate a file opened to write, and it reads or writes a file
 
 The value of a message on the exit route is the status when it lies below the band, so a script reads a status below the band as the program's and one in the band as `smlm`'s. Any other value, negative, in the band or above it, ends `smlm` with **exit value out of range**, and the diagnostic names the value. The route maps such a value and does not refuse it, because the route is a send: no reply carries a refusal back to the sender, and ignoring the message would leave running a program that asked to end.
 
+The exit endpoint is later work than 0.1, as every route to a host endpoint is (section 2, "What 0.1 leaves out between apps"). In 0.1 `smlm` ends in the other four ways of "Ending" below: a program's status is success when its processes ended by returning and **failed** when a fault ended one that the engine did not start again, it carries no number of the program's own, and a program whose process waits forever ends by a signal alone.
+
 **Ending.** `smlm` ends in one of five ways.
 
 - A message on the exit route: the first that `smlm` takes sets the status, as above, and later ones are ignored.

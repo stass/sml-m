@@ -94,6 +94,17 @@ What is not there yet:
   [`smlmicro.h`](runtime/include/smlmicro.h) exists, but there is no example
   or package.
 
+One thing is planned for after version 0.1, and matters most to somebody who
+builds the runtime into a firmware: messages between two applications, and
+between an application and the C code of the firmware around it. The
+processes of one application
+send each other messages. Two applications on one board run side by side and
+send each other nothing, and the firmware's C can neither send an application
+a message nor take one from it. Until then the firmware's C and a program meet
+through a device: you write a kind and its driver in C, and the program calls
+it and is told by it. The [design](docs/design/README.md#release-scope) says
+what is planned.
+
 To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
 KB2040, and with another board at [its own page](#documents).
 

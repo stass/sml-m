@@ -1,0 +1,22 @@
+item(id: :connection_keys_refused_in_their_own_words, title: "smlmc refuses the lines that ask for another app's process without saying that they come after 0.1", severity: :medium) {
+  body(text: """
+    Design 2 ("What 0.1 leaves out between apps") and design 12 ("Security", "Without a route
+    nothing crosses apps"): 0.1 binds no route, and the build refuses the table [services] and
+    a class's keys open_to_apps and open_to_host where they are written. smlmc refuses them
+    today, by the refusal of every table and key that the project file does not have:
+    [services] gives "the project file has no such key, only ...", open_to_apps and
+    open_to_host give "[[process]] ...: the table has no such key, only ...", and [[route]]
+    gives "nothing in this smlmc acts on the key, so it is refused" (compiler/lib/driver/
+    manifest.ml, idle_tables). Two gaps.
+    (1) No test names [services], open_to_apps or open_to_host: compiler/test/test_cli.ml
+    tests the two refusals with [board] and with other keys of [[process]], and [[route]] by
+    its name. A reader that began to take one of the three would fail no test.
+    (2) The words say that the key does not exist, which is true of this smlmc and tells a
+    person who read design 12 nothing: that messages between apps come after 0.1, and that
+    the processes of one app reach each other as Services.NAME. The rule on a rejection for
+    scope asks for a diagnostic that names the replacement, with its negative test.
+    Do: one refusal for the three keys and [[route]], which says both, and a test for each.
+    [[route]] is no key of design 12 any more, so it may fall under the refusal of unknown
+    tables once [services] has its own words.
+    """).
+}

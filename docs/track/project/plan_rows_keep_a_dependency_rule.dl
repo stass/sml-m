@@ -10,4 +10,5 @@ item(id: :plan_rows_keep_a_dependency_rule, title: "Plan rows G8a, M8.3f and M9c
     decide a binding and the smaller of the two limits decide a send. Reword the four rows.
     Found while writing design 12, "A process of another app, named and used".
   """).
+  closed(as: :done, note: "Reworded with the move of the connections between apps after 0.1: G8a's row names a route to an app that was not admitted as closed, M8.3f the selected catalog alone, M9c.5 a subset checked as the whole catalog is, and M9c.1 equal forms for a binding and the smaller limit for a send.").
 }

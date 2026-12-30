@@ -1,7 +1,6 @@
 item(id: :services_of_other_apps_words, title: "The words for a process of another app: a line of [services], used as Services.NAME", severity: :medium) {
   tag(name: :design).
   tag(name: :question).
-  asks(question: "May a program reach a process of another app with one line of its project file, lamp = \"lamp\" under [services], which it then uses as Services.lamp with Service.send, while the lamp app's process says open_to_apps = true and each program declares the message type itself? Otherwise: (2) the project file gives only a name, used as Routes.NAME, and the host is told where it goes, on smlm's command line at every run; (3) a new file for the board that lists its apps and who reaches whom. Recommended: the one line.").
   body(text: """
     Design 12, "A process of another app, named and used". Plan rows M8.3d3, M8.3d4, M8.5g with
     M8.5h, M8.3f and M9c.1 read the answer; M8.3d3 is the first, and needs the key.
@@ -101,4 +100,15 @@ item(id: :services_of_other_apps_words, title: "The words for a process of anoth
     ready-made firmware runs two apps (design 28), so the pair runs in a product's firmware,
     and two programs of the console under smlm on a computer.
   """).
+  closed(as: :done, note: """
+    The owner, 30 December 2026, asked "Is [services] with lamp = \"lamp\" OK?" and whether
+    connections between separate programs move after 0.1: "ok to both". Option (1) stands as
+    design 12 has it, and design 20 records both answers in entries of that date, beside the
+    entry of 22 December 2026, which still says Routes. Connections between apps follow 0.1,
+    so what this item lists for a yes is on the rows that build it: plan row C1.1 takes
+    spec/budget's [[route]] and its route relation to the line and what it asks for, and
+    names Services.samples in compiler/test/corpus.ml where it has Routes.samples. The plan's
+    rows of C1 are M8.3d4, M8.5g, M8.5h, M9c.1 and M9c.2, moved whole, and C1.1, C1.2 and
+    C1.3, split from M8.3d3, M8.3f and M9c.7.
+    """).
 }
