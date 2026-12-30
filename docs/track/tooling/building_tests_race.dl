@@ -1,0 +1,14 @@
+item(id: :building_tests_race, title: "Tests that build in their own build directory break each other when CTest runs several at once", severity: :medium) {
+  body(text: """
+    A seeded firmware of a port is built by its test: cmake --build on the directory that the
+    test runs from. With CTEST_PARALLEL_LEVEL above 1 several of these write one Ninja log and
+    one library at once. check-nrf54l15 on FreeBSD with 12 failed 4 of 41 tests so, each a link
+    that did not find libsmlm_nrf54l15_seed_unrecorded.a, which another build was just writing;
+    a run on the Mac had failed one in the same way. The build log says "premature end of file;
+    recovering". The tests are in the CMakeLists.txt of nrf54l15, rp2 (with
+    rp2350/firmwares.cmake), riscv32 and alif-hp, and in runtime/test/profile_check.cmake.
+    The fix: each of them holds one RESOURCE_LOCK named for the build directory, set where the
+    test is added, best by one function that all the ports call. Until then the checks of these
+    ports run with CTEST_PARALLEL_LEVEL=1.
+  """).
+}
