@@ -1,0 +1,17 @@
+item(id: :page_first_with_ready_examples, title: "Whether the page is part of 0.1 before its compiler runs in it", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :question).
+  asks(question: "If the compiler does not yet run in the page when 0.1 is ready, is the page published with its examples as ready-built images (Run, the parts, the pause, no editing), with editing to follow? Recommended: yes; the page says that editing needs the download for now.").
+  body(text: """
+    The owner decided on 30 December 2026 that the compiler and the runtime both run in the page
+    as WebAssembly. What is asked is the order, should the compiler be late.
+    Design 51, "One build, one run"; plan Y1.6 and Y1.7. The engine runs in a page as it stands:
+    a probe ran examples/blink in it under Node. The compiler does not (gate
+    compiler_in_the_page). The page is designed so that its first example runs from an image
+    that the release's smlmc built, before the compiler's module has come; without that module
+    it runs every example and changes none. Options: (1) publish so, recommended, since a running
+    board on the first screen is most of what the page is for; (2) hold the page until editing
+    works, which ties the release's page to a gate of unknown length; (3) a server that
+    compiles, which costs money and care and was set aside.
+    """).
+}

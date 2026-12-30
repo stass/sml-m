@@ -1,0 +1,13 @@
+item(id: :page_parts_and_runner_parts, title: "The page's models of parts and the test runners' stand-in parts would be written twice", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :design).
+  tag(name: :simplify).
+  body(text: """
+    Design 51 and plan row Y1.4 make models in C of the SSD1306, the DHT11 and the DHT22 for the
+    page. The app runner has stand-ins of the same parts (runtime/test/runner_screen.h,
+    runtime/test/runner_pulse.c), and the scripted play of design 50's games (plan L6.1) reads
+    the glass of the first. Two models of one chip can differ, and then a game is right on the
+    desk and wrong on the page. Y1.4 says first whether the page's models take the stand-ins'
+    place in the runner, or the stand-ins become the page's models.
+    """).
+}

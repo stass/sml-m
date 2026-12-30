@@ -1,0 +1,18 @@
+item(id: :page_buzzer_is_a_light, title: "A buzzer on a PWM output is drawn as a light on the page, and the page says that it has no sound", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :design).
+  body(text: """
+    Design 51 places a part by the kind of its device: a PWM output is a light. It also says that
+    the drawn board's table has no entry for sound, so that a program that needs one is refused
+    at load. The games of design 50 on the kit's screen have a buzzer on a PWM output, by Tone,
+    and the page shows one of them. Such a program loads, and its buzzer is drawn as a light that
+    glows while a pitch sounds.
+
+    A. The page's rule tells a buzzer from a light, by what the build knows of the field's use or
+       by what the project file says, and draws a buzzer that shows its pitch and makes no sound.
+    B. As A, and the browser sounds the pitch once the visitor has turned sound on.
+    C. The game on the page is a form without a buzzer, and the page's table of differences says
+       that a buzzer is drawn as a light.
+    Plan row Y1.4 has the rule that places the parts, so it is settled there first.
+    """).
+}

@@ -1,0 +1,11 @@
+item(id: :page_probe_figures_unrecorded, title: "The figures of design 51's costs are a probe's, with no record", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  body(text: """
+    Design 51, "Costs", states sizes and times from a probe that was kept in no repository: the
+    board's module by clang for wasm32, richards and fannkuch in it against smlm, the three
+    dispatch strategies, the compiler's module by wasm_of_ocaml. Plan Y1.1 measures them again
+    from the tree's own build and writes the record, which the design then cites. The budget of
+    bytes there is a target until the editor's size is measured with it.
+    """).
+}

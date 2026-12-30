@@ -6444,6 +6444,18 @@ Run from repo root.
   DevKit guide open at `alifsemi.com/download/CODE`, reference manuals
   (`AHRM...`) redirect to `/no-access/` w/ status 200.
 
+* **In a page (design 51; nothing in tree yet, plan Y1).** RT builds for wasm as it
+  stands: `clang --target=wasm32-unknown-unknown` + RT's freestanding flags, `wasm-ld
+  --no-entry`; `switch` = fastest dispatch there. Traps: 128-bit products call
+  `__multi3` -> link compiler-rt's builtins for wasm32; `memcpy` + co. = the port's;
+  `smlm_verify` of `smlmicro.h` answers unsupported, the judging is hosted C
+  (`tools/smlm-verify/verdict.c`: malloc, stdio); `smlm IMAGE` on a host has no board's
+  table (`need_kind_unknown` for blink): acts at devices = `app_runner_*`. Compiler:
+  `Cli.run` is pure, so `wasm_of_ocaml` builds it whole (`(modes wasm)`, dune lang
+  3.17), but `int` = 31 bits there (32 under `js_of_ocaml`) and the compiler needs more
+  (tracker `compiler_in_the_page`); a deep recursion ends as a JS `RangeError`, not
+  `Stack_overflow`.
+
 ## Playbooks
 
 * **Write a test program by hand (C).** `runtime/test/assembly.h` (linked by

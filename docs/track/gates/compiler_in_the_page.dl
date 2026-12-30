@@ -1,0 +1,27 @@
+item(id: :compiler_in_the_page, title: "The compiler computes wrong in a page: OCaml's int has 31 bits there", severity: :high) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :gate).
+  tag(name: :hypothesis).
+  body(text: """
+    Design 51's open gate, plan Y1.7. wasm_of_ocaml 6.5.0 builds the compiler's library whole
+    (Cli.run with the shipped libraries) and the module fails at its first build:
+    "basis/kinds/color_led.toml:21:26: [kind.strip.parameters.pixels] least is not from 0 to 0".
+    js_of_ocaml fails at the same place, with an int of 32 bits. The tool warns of 32 integer
+    literals that it truncates (19 under js_of_ocaml): SHA-1's and the CRC's constants, the
+    container's magic, float patterns, masks of 32 bits, 2^32 and 2^62 - 1. Arithmetic that
+    overflows gives no warning: Exact multiplies digits of base 2^24 in an int. A census of
+    compiler/lib, 68,777 lines: 98 lines turn a wider value into an int or back, 117 shift or mask
+    an int, 25 hold a literal of 32 bits or more, in 12 directories; otoml reads a number into an
+    int as well, and the generated tables hold ranges up to 2^32 - 1.
+    The owner's answer of 30 December 2026 is that the compiler and the runtime both run in the
+    page as WebAssembly, so this gate holds up item 10 of the plan's section "The first
+    release", unless page_first_with_ready_examples is answered yes.
+    Two ways, design 51, "Risks and open questions". Until the gate closes the page runs shipped
+    images. A technical question: to the consult, not to the owner.
+    """).
+  idea(name: :wasm_of_ocaml_builds_the_compiler, claim: "wasm_of_ocaml builds smlmc's library whole into one module of a size a page can load", verdict: :confirmed, evidence: "Probe, OCaml 5.5.2, wasm_of_ocaml 6.5.0, Binaryen 133, release profile: built in 14 s; 1,983,453 bytes, 561,719 by gzip -9, 456,616 by brotli -q 11; ready in 36 ms under Node 26.13").
+  idea(name: :wasm_of_ocaml_computes_as_smlmc, claim: "The module makes the bytes that smlmc makes for examples/blink, thermometer and screen", verdict: :refuted, evidence: "The first build stops with the refusal quoted in the body; Sys.int_size is 31 and max_int 1073741823 in the module").
+  idea(name: :width_independent_compiler, claim: "The compiler computes the same with an int of 31 bits after edits in the places the census counts; a native build whose arithmetic refuses a result beyond 31 bits and the compiler's suite on the module find them all; settled when blink, thermometer and screen come out byte for byte and the whole corpus after them", verdict: :untested, evidence: "").
+  idea(name: :bytecode_runtime_at_64_bits, claim: "OCaml's bytecode runtime builds for WebAssembly with 64-bit words and runs the compiler's unchanged bytecode in every browser, within a few seconds for examples/screen; settled by building it and timing the three examples", verdict: :untested, evidence: "Natively the bytecode build takes 0.22 s for blink and 1.57 s for screen against 0.044 s and 0.258 s as native code; its code and data are 2.77 MB, 437 KB by brotli; whether the runtime builds so was not tried").
+  idea(name: :module_stack_depth, claim: "The examples and the shipped libraries build within the stack that a browser gives a module; settled by the deepest recursion of their builds against the depth at which the module fails", verdict: :untested, evidence: "A recursion that is no tail call returns at 10,000 frames and fails at 20,000 under Node 26.13, with a RangeError and no OCaml exception").
+}

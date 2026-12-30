@@ -1,0 +1,296 @@
+# 51 In the browser: a drawn board that runs a program
+
+## Decisions every reader needs
+
+- **The page is a board.** A visitor's program runs on the runtime itself, built by clang for WebAssembly, behind a port like any board's (section 14): `runtime/ports/page`. The drawn board has a table in C like every board's (section 13), with the contacts under the names that the real board prints, and the page starts a program as that board's ready-made firmware does (section 28): the same room for the program, the same policy, the same loader. So the project file of a program on the page is the one that the real board takes, and a refusal, a fault or a full heap comes out in the same place with the same words.
+- **A part is a model on the far side of a contact.** The drivers above the pin are the ones that every port shares (`runtime/ports/pins`, `runtime/ports/bus`). Where a board's port has registers, the page's port has the bench: the parts that are on the contacts, each a small model in C that reads what the program drives and answers what the part would. A screen's model reads the bytes of its chip's own protocol, and a thermometer's answers with the pulses of its data sheet, so a library runs unchanged down to the wire.
+- **The bench follows the program.** Each device that the loaded program holds gets the part that its kind and its library name, on the contact that the project file names. Nobody wires anything: change `led = "GP15"` to `"GP16"` and the light moves.
+- **The picture is told numbers, and tells numbers back.** The engine runs in a worker. At most once for each frame that the screen draws, it says what an eye would see of each part: how bright, which colors, which dots. The page sends what a hand does: a press, a turn, a slider's value. The kinds of part and the numbers of each stand in one specification, `spec/page`, from which the port's C and the page's TypeScript get their tables. No code crosses, and the look of the page is laid over these messages.
+- **The compiler in the page is `smlmc`'s own, and makes the same bytes.** It is the pure entry that `smlmc` is built on, as a WebAssembly module. An image that the page makes for a program is byte for byte the one that `smlmc` writes, the verifier judges it as it judges every image, and the gate compares the two on every program it has. How the module is made is an open gate ("Risks and open questions"): OCaml's `int` has 31 bits in the module that `wasm_of_ocaml` builds, and the compiler computes with more.
+- **Nothing leaves the browser, and nothing comes from elsewhere.** The page is a directory of static files. It loads no byte from another site, sets no cookie and counts no visitor. A shared program is text in the part of a link that no server is sent, and it is untrusted: shown as text, never run before the visitor presses Run, and compiled, verified and loaded as any other.
+- **The page has its own build, apart from the rest.** The owner allows any standard stack for a page, TypeScript, Tailwind or another, for the page alone (30 December 2026). This design takes TypeScript, HTML and CSS ("Costs"). They live in `web/` with a pinned lock file. The core build, the host suites of `make gate`, a firmware and the download need no Node and none of the page's packages.
+
+## Context and requirements
+
+The owner, 30 December 2026: "We should also build an nice landing page and on-page board emulator where you can run programs", and of how: "we should compile it into wasm", by which the owner means both the compiler and the runtime. It belongs to the first public release, which is for hobbyists. The page's tone is the owner's sentence: "clean and slick, but don't make it look like typical ai/startup pages. Make it clean/playful/hobbist-focused". This section settles what runs and what the picture is told; the look is drawn over it, in the direction that "The landing page" records.
+
+A visitor edits a small program, presses Run and sees it run on a drawn board, with nothing installed and with no server of ours. The requirements:
+
+- the board's own names and the same project file as on the real board (section 13; the yardstick of choosing a pin without C);
+- the parts of the first programs: a light, a button, a potentiometer, a strip of color LEDs, a panel of 64 by 32, a small screen, a thermometer with a slider, and what the program says;
+- time that a person can watch, a program that never waits, and a tab that is hidden;
+- a plain statement, on the page, of what is the same as on a real board and what is not;
+- a program shared by its link, treated as untrusted input;
+- errors at their line, in the words that `smlmc` and `smlm` use;
+- keyboard and touch;
+- a hostile program that cannot reach the page, the network or the visitor's machine;
+- no third-party script, no tracking, and use without a network after the first visit;
+- tests in our gate that compare the page with the native tools on the same programs.
+
+Three facts of the tree shape the design.
+
+- **The compiler's entry does no I/O.** `Cli.run` (`compiler/bin/cli.mli`) takes the arguments and one function that reads a file, and returns the files to write, the two texts and the status. `smlmc` is a small program around it that reads, writes and runs the verifier. The page is a second small program around the same entry.
+- **The runtime builds for WebAssembly as it stands.** It is freestanding C23 with no static state, and clang's `wasm32` target compiles every source of the runtime's archive unchanged. A probe ran `examples/blink` in it under Node: the host tools' verdict on the image, the loader, the shared driver of output pins, and a level that changes every 250 ms ("Costs").
+- **`smlm` on a host gives a program no board.** It loads an image with no table of devices, so `examples/blink` is refused there (`need_kind_unknown`). What compares a program's acts at its devices natively is the gate's app runner over a board's table (`runtime/test/app_runner.c`), and the page is compared with that. A program that holds no device is compared with `smlm` itself.
+
+## Overview
+
+### What runs where
+
+Three things run in a visitor's browser, and each is alone with its job.
+
+| Where | What | Made of |
+|---|---|---|
+| The page | The editor, the picture of the board, the controls, the console | TypeScript, HTML, CSS (`web/`) |
+| The compiler's worker | One build: the two texts in, an image or a diagnostic out | The compiler's OCaml as a WebAssembly module |
+| The board's worker | One engine with one program: verify, load, run; the bench | The runtime, the page's port, the parts' models: C as a WebAssembly module |
+
+The page holds no fact about the language, the image or a device. It passes texts to the first worker, bytes to the second, and draws what the second says. A worker is the browser's own separation: it has no access to the page's document, and the page can end it at any moment.
+
+### The drawn board
+
+**The Raspberry Pi Pico is drawn first.** It is the board that a hobbyist most likely has, and the one that the kit of the first programs is wired to (section 23; plan L4). Its table on the page lists what the Pico's own table lists (`runtime/ports/rp2/board_pico.c`): each contact as an output pin, an input pin, a PWM output and a strip; the three analog inputs; the pairs that carry I2C; the serial pins; the line of timed pulses; and the board's LED. The two tables are made from one list of contacts, so a name cannot exist on one and not on the other.
+
+The second drawn board is the Interstate 75 W (section 35), whose socket takes the panel of 64 by 32: a panel is plugged into a socket that a Pico does not have, so on the page it comes with the board that has one. The third is the micro:bit V2 (section 36), which needs no part at all: its lights and buttons are its own. Each further board is a table from the board's own list and a picture.
+
+**What a program gets.** The page starts the program as the board's ready-made firmware does: an engine for one app in an arena of the size that the board's firmware has for it, a policy by which a request may name any entry of the table, the load, the start. That figure is the board's, stated once and read by both builds. A program that does not fit the Pico does not fit the drawn Pico, and a heap that fills there fills here after the same allocations.
+
+**What the drawn board lacks.** No radio, no USB keyboard, no sound and no values kept without power in the first version. Its table has no entry for them, so a program that needs one is refused at load with the words that a board without the part says.
+
+### Parts
+
+| Part | On | The model reads | The model answers | The picture is told |
+|---|---|---|---|---|
+| Light | An output pin or a PWM output | The level, or the wave | Nothing | How bright, as the share of the frame that the pin was high |
+| Button | An input pin | The pull that the project file states | Its level: the pull's while up, the other while down | Nothing: the hand tells it |
+| Potentiometer | An analog input | Nothing | A voltage between ground and the supply | Nothing: the hand tells it |
+| Strip of color LEDs | A strip's entry | The colors that the driver sends | Nothing | The color of each LED |
+| Panel of 64 by 32 | The `HUB75` socket of a board that has one | The rows that the driver shows | Nothing | The color of each dot |
+| Small screen | An I2C pair, at the address of an SSD1306 | The bytes of the chip's commands and data | An acknowledgment, as the chip gives | Each dot of the 128 by 64 |
+| Thermometer | The line of timed pulses, under the library `dht11` or `dht22` | The start that the program drives | The pulses of the part's data sheet for the slider's two values | Nothing: the sliders tell it |
+| What the program says | No contact: `Log.line` (section 39) | The app's queue of lines | Nothing | The lines, and how many were not kept |
+
+**One rule places them.** After a load the engine knows each device that the program holds: its field, its kind, its contacts and what the project file states for it. The build adds the library whose type the field has (section 45). The part is a function of these: an output pin is a light; an input pin is a button; an analog input is a potentiometer; a strip's entry is a strip of as many LEDs as the file states; an I2C device at an address that a model has is that model; a pulse line under a library that a model has is that model. The table of this function is closed and stands in `spec/page`.
+
+**A device with no model is a contact with nothing on it.** The program runs, and the device answers as it does on a board where nothing is wired: an I2C address that does not acknowledge, a line that stays where its pull holds it. The page says which device has no part here, by the field's name. Nothing pretends.
+
+**A light shows what an eye would see.** For each frame the port keeps how long each driven pin was high. A light on a pin that a program switches a thousand times a second is dim, as it is on a desk, and so is one on a PWM output: brightness from a pin and from a wave are one number.
+
+**A model is a pure function** of what the program drove and what the visitor set, with the state that the part itself would keep (a screen's dots, its address pointer). It is C beside the port, with no clock and no page, so a host test runs it with no browser.
+
+**Serial pins** carry bytes to nobody in the first version: a writer accepts and the bytes are shown in the console as bytes from that pin; a reader has no input. A part that talks over them is later work.
+
+### Time
+
+**The page's clock.** The port's `now` is the browser's monotonic clock in the worker, less the time that the board was paused, in microseconds. It never decreases, as section 14 requires.
+
+**The loop** is section 14's: a bounded run, then a wait. A run is granted fuel for a few milliseconds of work. Between two runs the worker returns to the browser, which hands it the page's messages. When no process can run, the worker waits for the earlier of the wake time and a message. The port arms no alarm: a timer that falls due within a run is served at the next, so it is late by one run at most, which is the page's statement about timing.
+
+**A program that never waits** takes each grant whole. The worker still returns between runs, so a press, Stop and Pause arrive, the lights are told, and the page stays as it was. The page shows that the program is busy. Scheduling among the program's processes is the engine's, by fuel, as on a board (section 11).
+
+**A hidden tab pauses the board.** When the page is hidden the worker stops running and the clock stops; when it is shown again both go on, and a wait that had 200 ms left has 200 ms left. A real board does not pause, and the page says so. The reason is the visitor's battery, and that a browser gives a hidden page's timers no promptness that a design could state. The visitor's Pause is the same pause.
+
+**The start of chance** (section 14) is the browser's, asked once as the engine is made; a test states it.
+
+### The same, and not the same
+
+The page prints this table beside the board, in these words or shorter ones.
+
+| The same as on the real board | Not the same |
+|---|---|
+| The language, its results, floating point bit for bit, and its faults | Speed: the page is as fast as the visitor's computer, far faster than a board, and no figure of it says anything of a board |
+| The project file, the names of the contacts, and every refusal of a load | Timing: a wait ends up to a few milliseconds late, and a hidden tab pauses everything |
+| The memory a program gets, and the fault when it runs out | Electricity: a contact is high or low, never in between; nothing is damaged by a wrong wire; a part needs no supply |
+| The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself |
+| Processes, messages, restarts, what a program says | What the drawn board lacks: radio, USB keyboard, sound, values kept without power |
+
+### One build, one run
+
+**Run** takes the two texts of the editor, the project file and the program.
+
+1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries, or a diagnostic.
+2. The board's worker judges the image as `smlm-verify` does: the container reader, admission, the verifier's checks at build. This is the step that `smlmc` takes before it keeps an image, and a refusal here is a defect of the compiler, said as one.
+3. The same worker ends the engine that ran before, makes a new one in a cleared arena, loads and starts. A refusal of the load is shown at the line of the project file's entry that it concerns.
+4. The worker says which parts are on the bench, and the picture draws them. Then the loop runs.
+
+Stop ends the engine and clears the bench's lights. A new Run never reuses an engine.
+
+**The first example runs before the compiler arrives.** The examples' images are built by the release's `smlmc` when the site is built and ship beside their texts. The page shows its first example running as soon as the board's module is ready, and loads the compiler's module behind it. The site's build refuses an example whose shipped image is not the one that the page's compiler makes from the shipped texts.
+
+### Errors
+
+**One wording.** A diagnostic of the build is the text that `smlmc` prints, with its excerpt. The page adds the place as numbers, so that the editor marks the line and the columns, and adds no word. A refusal of a load, a fault, a restart and a full heap are said in `smlm`'s words, from the sources that `smlm` says them with, at the line that the image's own table of places gives. Those sources write through a sink that their caller hands them, so the board's module links them and no sentence is typed a second time in TypeScript.
+
+**What the page itself says** is short and its own: that the compiler is loading, that the program is busy, that the board is paused, that a device has no part here, that a link's program is not yet run, and the refusals of "Failure handling".
+
+### A shared program
+
+A link to a program holds the two texts in the fragment of the address, the part after `#`, which a browser sends to no server. The texts are written in the URL's alphabet, compressed where the browser has the means. A link holds no image and no setting of a part.
+
+Opening such a link puts the texts in the editor and runs nothing. The page says that the program came from a link and waits for Run. Reading is bounded: the fragment's length, the size of each text after decompression, which stops at the bound, and their encoding, which must be UTF-8. A fragment that fails any of these is dropped with one sentence, and the page opens with its first example.
+
+### Keyboard and touch
+
+Every control is the browser's own kind of control, a button, a slider, a list, so it takes the focus, has a name that a screen reader says, and works by key. A drawn button is pressed while a pointer is down on it, by mouse, finger or pen alike, and while Space or Enter is held when it has the focus. A knob and a thermometer are sliders. Run has a key of its own. The editor gives the Tab key back on Escape, so the keyboard is never caught in it. On a narrow screen the editor and the board are one above the other, and nothing needs a hover. What the parts show is also said as text for a screen reader, no more often than a person can follow.
+
+### The landing page
+
+One screen, with the emulator in it and running.
+
+1. **The name and one sentence**: a small typed language for microcontroller boards, in which a mistake stops one part of a program, says its line, and leaves the rest running.
+2. **The emulator**, showing `examples/blink` on the drawn Pico as soon as it can: the two texts in an editor, Run and Stop, the board, the console. Beside it a short list of examples: a button and a light, a knob that dims a light, a strip in the colors of the rainbow, the room's temperature on a small screen, a process that makes a mistake and is started again, a game on the small screen (section 50), and flames on a panel.
+3. **Three things to try**, each one line that changes the running example: move the light to another contact in the project file; make the mistake and read its line; share the program by its link.
+4. **The boards** that the release names, each with its picture, "runs this program", and whether it is fully supported or experimental. A drawn board whose real one is experimental, the Interstate 75 W among them, says so too.
+5. **The same, and not the same**: the table above.
+6. **Get it**: the download (`docs/download.md`), the first hour with a board, the source and its license.
+7. **Your data**: nothing leaves this page; no cookies; a shared link carries the program in the link itself.
+
+Below the first screen: the examples at length, and the language in a few short programs. The art is not this section's, but for its direction.
+
+**The direction of the look** is the owner's, of 30 December 2026: clean and playful, for hobbyists, and not like a typical startup's page. Its model is the cover of a printed journal of the 1970s: flat yellow, red-orange and black; heavy condensed type; one slanted shape, repeated. The page takes the principles of such a cover, few flat colors, large type and one shape that repeats, and none of its marks: no title, emblem, lettering or picture of a journal that exists is copied or imitated.
+
+**Hosting.** The site's build writes one directory of static files, which any host that serves a directory unchanged can publish. Nothing in it needs a header that a static host cannot set, a server's code or a database. The owner publishes it; which host and which address are the owner's.
+
+## Invariants
+
+- **An image reaches an engine only through the verdict and the loader.** *Why it holds:* the board's module has one way in for bytes, and it judges before it loads. *What would break it:* a second entry that loads. *How checked:* the module's exports are a closed list that the build compares; a seeded build that skips the verdict fails the forbidden samples.
+- **Every image that the page runs was made in the page or shipped with it, from text.** *Why:* a link carries text alone, and the page has no control that takes an image. *Checked:* a link that holds bytes which are no text is refused.
+- **The page's compiler and `smlmc` make the same bytes and the same diagnostics.** *Why:* they are one source, and the gate compares them on every program of its corpus. *What would break it:* a difference between the two ways the source is built. *Checked:* the differential of "Verification".
+- **The names on the picture are the table's.** *Why:* the picture's contacts are marked with printed names, and the site's build compares them with the table's, one for one.
+- **The page takes at most one message for each frame from the board's worker, of bounded size.** *Why:* the worker keeps what changed and says it when the page asks at a frame. So no program floods the page, however fast it switches a pin or speaks.
+- **The board's memory is fixed.** *Why:* the engine allocates nothing beyond its arena, the module's memory states its greatest size as its first size, and nothing grows it.
+- **No request leaves the page's own directory.** *Why:* the page's content policy allows only its own origin, and the build refuses a file that names another. *Checked:* by the build over the built directory, and in a browser by a test that counts the requests.
+- **The board's clock never decreases, and does not move while the board is paused.**
+
+## Interfaces
+
+- **The compiler's module**: one call, texts in, and out the status, the diagnostic text with its place, and on success the image and the places of the project file's entries. It reads no file but the two it is handed and writes none. It is typed OCaml over the `js_of_ocaml` library's typed interface.
+- **The board's module**: room for an image; judge, load and start, with the refusal in words; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said. Its imports are the clock and nothing else.
+- **`spec/page`**: the kinds of part, which kind and library place each, what each shows and takes, with their bounds; and the two workers' messages. It generates the C and the TypeScript tables. Neither side types a number of the other's.
+- **The link**: the form of the fragment, with its bounds, in `spec/page`.
+- **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
+
+## Failure handling
+
+| What happens | What the visitor is told | What the page does |
+|---|---|---|
+| The program does not build | `smlmc`'s diagnostic, marked at its line | Leaves the board as it was |
+| The build runs longer than its bound, or is nested too deep for the module's stack | That the program is too large for the page, and that `smlmc` builds it | Ends the compiler's worker and makes a new one |
+| The verdict refuses an image | That the compiler has a defect, with the rule | Runs nothing |
+| The load refuses | `smlm`'s words, at the project file's line | Runs nothing |
+| A process faults | `smlm`'s words, at the program's line | The engine goes on as the project file says (section 12) |
+| The board's worker does not answer | That the board was reset | Ends the worker, makes a new one |
+| A browser lacks what the compiler's module needs | That this browser runs the examples as they are, and what a newer one or the download adds | Runs shipped images; the editor is read-only |
+| A browser lacks WebAssembly or scripts | The page's text, a picture, the download | Nothing runs |
+| A link's fragment is refused | One sentence | Opens the first example |
+
+Nothing here is silent, and nothing shows a result that was not computed: a page that cannot build says so and never runs an older image under a newer text.
+
+## Security
+
+**Who is trusted with what.** The visitor's text, a link's text and every image are untrusted. The page's own files are trusted as the site that serves them is. The visitor's browser is the visitor's.
+
+**A hostile program.** It is an image like any other, and what holds it on a board holds it here: the verifier, the loader, its quotas, fuel. Beyond that it is inside a WebAssembly module, which can touch nothing but its own memory and the imports it was given, and those are the clock alone. It can name no address, no file, no other tab and no part of the page. It cannot use the network: the module has no import that could, and the worker's own code makes no request after it has loaded. Time is bounded by the grant of each run and by the page's power to end the worker; memory by the fixed arena; what it says by the queue's bound and the console's.
+
+**A hostile text.** The compiler takes untrusted source as it does on a host: bounded sizes, a diagnostic and no crash. The page adds a bound in time, and the worker's end as the remedy for a build that exceeds it or exhausts the stack.
+
+**Text on the page.** Every text that did not come from the page's own files, a field's name, a line that a program said, a diagnostic's excerpt, a link's program, reaches the document as text and never as markup, through one function. The editor and the console show control characters, direction overrides and invisible format characters as visible marks, since a shared program is read before it is run.
+
+**The page's content policy** allows scripts, styles, workers, images and requests from the page's own origin alone, the compiling of WebAssembly, and nothing inline. It is stated in the document itself, since a static host sets no header. Whether another site may show the page in a frame is a header's matter and so the host's; the page keeps nothing that such a frame could misuse.
+
+**What the page keeps.** The visitor's last texts, in the browser's storage for this site, so that a reload loses nothing. Nothing else, and nothing is sent anywhere.
+
+**The supply of the page's packages.** They are fetched only by the explicit step, each checked against the lock file's hash, and their scripts are not run at installation. What ships to a visitor is the editor and the page's own code; the build tools ship nothing.
+
+## Verification
+
+Each check is paired with a seeded fault that it must catch.
+
+| Check | Passes when | Seeded fault that it catches |
+|---|---|---|
+| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time |
+| The examples on the drawn board, natively, through the app runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
+| The table's names against the board's own | The two tables list the same names under the same kinds | A contact renamed in one list alone |
+| The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and for generated programs under a fixed seed; the same diagnostic for every refused program | A module built with one constant of the compiler changed |
+| The board's module against the native build (`make check-web`) | The same lines of acts for the same images, inputs and clock, under Node | A level inverted at the port; a run that ignores its wake time |
+| The verdict in the module | Every forbidden sample of the verifier's suites is refused with its rule | A build that loads without judging |
+| The clock | It does not move across a pause, and never decreases | A clock that runs while hidden |
+| Messages | One for a frame at most, under a program that switches a pin without rest and one that speaks without rest | A message for each change |
+| A link | The two texts come back as they went in; an oversized, truncated or non-text fragment is refused; nothing runs before Run | A reader with no bound after decompression |
+| No foreign byte | The built directory names no other origin; in a browser the page requests only its own files | A script tag that names another site |
+| The page in a browser | In three browser engines: the first example's light changes; an edit and Run change it; a mistake is marked at its line; a press and a slider arrive; the keyboard alone does all of it | An editor that keeps the Tab key |
+| The shipped images | Each is what the page's compiler makes from the shipped texts | A stale image |
+| The budget of bytes | The site's compressed size is within "Costs" | A module built without optimization |
+
+The differentials run under Node, which runs the modules as a browser does. The browser test is the last and the smallest: it proves the wiring of the page, not the language.
+
+## Costs
+
+Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The plan's first item measures them again into the records repository (tracker `page_probe_figures_unrecorded`).
+
+| What | Figure |
+|---|---|
+| The board's module: the runtime, the verdict, one driver, a table of outputs | 185 KB; 71 KB by gzip, 61 KB by Brotli |
+| Making the module, then judging, loading and starting `blink` | 2.6 ms, then 3.9 ms |
+| `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |
+| `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |
+| The same in runs of 100,000 units of fuel, about a quarter of a millisecond each | No difference that the probe could see |
+| The three dispatch strategies in the module, `richards` and `fannkuch` | `switch` 2.16 s and 3.89 s; computed goto 2.31 s and 4.23 s; tail calls 4.05 s and 6.79 s |
+| The compiler's module as `wasm_of_ocaml` builds it | 1.98 MB; 562 KB by gzip, 457 KB by Brotli; ready in 36 ms under Node; built in 14 s |
+| A recursion that is no tail call, in that module | Returns at 10,000 frames and fails at 20,000 under Node; the same function built natively reaches 134 million |
+| `smlmc`'s build of `blink`, `thermometer` and `screen`, natively | 44 ms, 46 ms and 258 ms |
+
+**The dispatch** of the board's module is `switch`, the fastest of the three there by the figures above.
+
+**The budget.** The site's first screen, running its first example, is within 300 KB compressed: the page, the board's module, the first image. The compiler's module and the editor come behind it and bring the whole to within 1 MB. The gate's check holds both figures.
+
+**A common path.** One Run is one build, one verdict, one load. One frame is one message. A press is one message and one store in the bench.
+
+**Upkeep.** A new kind of part is a model, a row of `spec/page` and a drawing. A new board is its list of contacts, which it has already, and a picture. The page's packages are few and pinned, and are raised by hand with the lock file. Each release builds the site from the release's own sources, so the page never runs a compiler that the download does not have.
+
+**The page's packages**, all for `web/` alone:
+
+| Package | For | License | Ships to a visitor |
+|---|---|---|---|
+| TypeScript | Types for the page's code | Apache-2.0 | No |
+| esbuild | One file from the page's modules | MIT | No |
+| CodeMirror 6 | The editor: lines marked for a diagnostic, touch, screen readers | MIT | Yes |
+| Playwright | The page in three browser engines, in a test | Apache-2.0 | No |
+| `wasm_of_ocaml`, the `js_of_ocaml` library, Binaryen | The compiler's module | GPL-2.0-or-later for the tool; LGPL-2.1-or-later with a linking exception for the library and runtime that are linked in; Apache-2.0 | The linked library and runtime |
+| LLVM's `wasm-ld` and compiler-rt builtins for `wasm32` | The board's module | Apache-2.0 with the LLVM exception | The builtins, as in every firmware |
+
+**Why these.** CodeMirror is small, works under a finger and with a screen reader, and marks a diagnostic at its place; the larger editors do not work on a phone. esbuild is one program with no packages beneath it. The owner's leave covers a framework for the page's elements and one for its styles, Tailwind among them, and the design takes neither: the page is one editor, one picture and a few controls, its picture is drawn by hand, and what a style framework offers ready-made is the look that the owner does not want. Node's own test runner runs the differentials.
+
+## Alternatives considered
+
+- **An emulator of the chip**, running the real firmware. It would be the same below the pin as well. It is a second machine to keep, several megabytes, one for each chip family, and it shows a visitor nothing more: the program sees the board through the table either way. Rejected.
+- **Devices written in TypeScript**, with the engine calling out for each operation. Then the page would hold facts about devices, the drivers above the pin would not run, and nothing could be tested without a browser. Rejected: the parts are C beside the port.
+- **A bench that the visitor wires.** A wire to the wrong contact teaches something, and costs an editor of wires, a second file to share and a way to be wrong before the first program runs. The bench follows the program; wiring by hand can be added over the same messages.
+- **The compiler on a server.** It costs the owner money and care, has to be defended, and ends the page's use without a network. Rejected while the compiler can run in the page.
+- **Examples only, with ready-built images and no compiler.** It is what the page does before the compiler's module has come and where a browser cannot run it. As the whole page it would not let a visitor change a program, which is the point.
+- **`js_of_ocaml` in place of `wasm_of_ocaml`.** It builds the compiler whole as well, to 1.67 MB, 391 KB by Brotli, and fails at the same place for the same reason, with an `int` of 32 bits. No gain.
+- **The engine on the page's own thread.** A program that never waits would stop the page. Rejected.
+- **One worker for both modules.** A build that must be ended would take the running board with it, and the board could not start before the compiler had come.
+- **Tail calls or computed goto in the board's module.** Measured slower than `switch` there ("Costs").
+- **Real time kept while hidden.** A hidden page's timers come late by amounts that no browser promises, so a program would see long gaps that no board has. Pausing is a plain difference that can be said.
+
+## Risks and open questions
+
+**The compiler computes wrong in a page (tracker `compiler_in_the_page`; this section's open gate).** `wasm_of_ocaml` builds the compiler's library whole, and the module fails at its first build: `basis/kinds/color_led.toml:21:26: [kind.strip.parameters.pixels] least is not from 0 to 0`. The cause is one fact. OCaml's `int` has 63 bits in `smlmc` and 31 in the module, as the tool's own page states [X1], and the compiler computes with more than 31: the digits of `Exact` are in base 2²⁴ and multiplied in an `int`, SHA-1 and the container's words are built in one, and a project file's numbers are read into one. The tool warns of 32 literals; arithmetic that overflows gives no warning. Of the compiler's 68,800 lines, 98 turn a wider value into an `int`, 117 shift or mask one and 25 hold a literal of 32 bits or more, in 12 directories. Two ways lead to a compiler in the page.
+
+1. *The compiler computes the same whatever the width of `int`.* A value that can pass 30 bits has a type of its own width, and the gate holds it: the compiler's whole suite and the differential run on the module, and a native build whose arithmetic refuses a result beyond 31 bits finds each place loudly. It changes the compiler, in many small places, and adds a rule that every later change keeps. It keeps the module small and fast and its tools maintained by others.
+2. *OCaml's own bytecode runtime, built for WebAssembly with 64-bit words, runs the unchanged bytecode of the compiler.* Nothing changes in the compiler and the results are the same by construction, in every browser. It needs Emscripten, a build of OCaml's runtime that nobody else keeps, and five to six times the time for a build before WebAssembly's own cost (natively `blink` 0.22 s and `screen` 1.6 s as bytecode). Whether that runtime builds so is not verified.
+
+Recommended: the first, proven on a branch before anything is built on it, and the second if the audit finds a place that is not small. Until the gate closes the page runs shipped images, which the rest of this design does not depend on.
+
+**A buzzer** is on a PWM output, so the one rule draws it as a light, and a game of section 50 on the small screen has one. Whether the page tells the two apart, and whether it sounds the pitch, is settled before the rule is written (tracker `page_buzzer_is_a_light`).
+
+**What a browser must have.** The board's module needs WebAssembly alone. The compiler's module as `wasm_of_ocaml` builds it needs garbage collection, tail calls and exception handling in WebAssembly: Chrome 119, Firefox 122 and Safari 18.2 by the tool's statement [X1]; Chrome's own page gives 119 for garbage collection [X2], Firefox's notes give it in 120 and tail calls in 121 [X3], and Safari's notes give both in 18.2 [X4]. Exception handling was not read at a browser's own document (unverified). A browser below these runs the examples and is told what it lacks ("Failure handling").
+
+**The depth of the module's stack.** A build recurses on the browser's stack, which is far shallower than a host's ("Costs"). A program nested that deep is refused, never built wrong; how deep the examples and the libraries go is measured with the gate.
+
+**Use without a network.** After a first visit the page works without one, from the browser's cache of the site's files, replaced whole by a new version. That is one more script, of a kind known for serving a stale page; it is the last item of the plan and can be left out.
+
+**Owner's questions** (each a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`); whether the library and runtime under the LGPL with a linking exception may be linked into the compiler's module, on the terms already accepted for MenhirLib (`page_compiler_lgpl_runtime`); and whether the page may be part of 0.1 with its examples ready-built, should the compiler's gate close later (`page_first_with_ready_examples`).
+
+**Later.** Loading a real board from the page (tracker `loading_from_a_browser`) needs this section's compiler module and nothing else of it.
