@@ -45,8 +45,9 @@ type unsupported =
           body of a [fn] or a [while] loop its [val] does not stand in *)
 
 (** One step of an instantiation path: an instance, named as listings
-    name it, and the use that reached it; an entry has no use. *)
-type step = { instance : string; reached_at : Span.t option }
+    name it, written where it is asked for, and the use that reached it; an
+    entry has no use. *)
+type step = { instance : string Lazy.t; reached_at : Span.t option }
 
 type reason =
   | Too_many_leaves  (** more than [max_leaves] leaves in one type *)

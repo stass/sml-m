@@ -570,24 +570,29 @@ let element t leaves =
   | [] | _ :: _ :: _ ->
       Run (List.concat_map (words t) leaves)
 
-module Subject_map = Map.Make (struct
+(* Tables and not ordered maps: a program can name thousands of object types
+   each made of the one before, and a hash walks a type once where the search of
+   a map walks it at each of its steps. *)
+module Subject_table = Hashtbl.Make (struct
   type t = subject
 
-  let compare a b =
+  let equal a b =
     match (a, b) with
-    | Constructor (d, n), Constructor (e, m) ->
-        let order = Core_type.compare_datatype d e in
-        if order <> 0 then order else Int.compare n m
-    | Object a, Object b -> Core_type.compare a b
-    | Closure a, Closure b -> Core_name.compare_func a b
-    | Constructor _, (Object _ | Closure _) | Object _, Closure _ -> -1
-    | Object _, Constructor _ | Closure _, (Constructor _ | Object _) -> 1
+    | Constructor (d, n), Constructor (e, m) -> Core_type.same_datatype d e && Int.equal n m
+    | Object a, Object b -> Core_type.equal a b
+    | Closure a, Closure b -> Core_name.same_func a b
+    | (Constructor _ | Object _ | Closure _), _ -> false
+
+  let hash = function
+    | Constructor (datatype, n) -> Hashtbl.hash (Core_type.hash (Datatype datatype), n)
+    | Object leaf -> Core_type.hash leaf
+    | Closure func -> Hashtbl.hash (Core_name.func_text func)
 end)
 
-module Leaf_set = Set.Make (struct
-  type t = Core_type.leaf
+module Leaf_table = Hashtbl.Make (struct
+  include Core_type
 
-  let compare = Core_type.compare
+  type t = leaf
 end)
 
 (* The shape of object type [leaf]; a vector's names its array type by the
@@ -623,26 +628,22 @@ let object_types roots =
     | Vector leaves -> leaves @ [ Core_type.Array leaves ]
     | Integer _ | Float _ | Bool | Char | Datatype _ | Owner | Writer | Function _ -> []
   in
-  let rec visit span (seen, order) (leaf : Core_type.leaf) =
+  let seen = Leaf_table.create 64 in
+  let rec visit span order (leaf : Core_type.leaf) =
     match leaf with
-    | Integer _ | Float _ | Bool | Char | Datatype _ | Owner | Writer | Function _ ->
-        (seen, order)
+    | Integer _ | Float _ | Bool | Char | Datatype _ | Owner | Writer | Function _ -> order
     | Ref _ | Array _ | Vector _ ->
-        if Leaf_set.mem leaf seen then (seen, order)
-        else
-          List.fold_left (visit span)
-            (Leaf_set.add leaf seen, (leaf, span) :: order)
-            (inside leaf)
+        if Leaf_table.mem seen leaf then order
+        else begin
+          Leaf_table.add seen leaf ();
+          List.fold_left (visit span) ((leaf, span) :: order) (inside leaf)
+        end
   in
-  List.rev
-    (snd
-       (List.fold_left
-          (fun found (leaf, span) -> visit span found leaf)
-          (Leaf_set.empty, []) roots))
+  List.rev (List.fold_left (fun order (leaf, span) -> visit span order leaf) [] roots)
 
 (* The shape of ID i is [by_index.(i - Image.builtin_shapes)], and [ids]
    maps its subject back to i: the one numbering of the program's shapes. *)
-type shapes = { by_index : shape array; ids : int Subject_map.t }
+type shapes = { by_index : shape array; ids : int Subject_table.t }
 
 (* The shape of the closures of closure code [func]: its payload is the
    words of its captured parameters, in order, which its code reads from
@@ -702,7 +703,7 @@ let shapes t ~messages checked =
   (* The one numbering: the constructors, the object types, then the
      closures, from the first ID after the built-in shapes. *)
   let ids =
-    Subject_map.of_seq
+    Subject_table.of_seq
       (List.to_seq
          (List.mapi
             (fun index subject -> (subject, Image.builtin_shapes + index))
@@ -713,7 +714,7 @@ let shapes t ~messages checked =
   let object_shapes =
     List.map
       (fun (leaf, _) ->
-        object_shape t (fun subject -> Subject_map.find subject ids) leaf)
+        object_shape t (fun subject -> Subject_table.find ids subject) leaf)
       objects
   in
   match
@@ -728,7 +729,7 @@ let shapes t ~messages checked =
 let shape_list shapes = Array.to_list shapes.by_index
 
 let shape_id shapes subject =
-  match Subject_map.find_opt subject shapes.ids with
+  match Subject_table.find_opt shapes.ids subject with
   | Some id -> id
   | None -> Internal_error.unlocated "a shape ID asked of a subject with no shape"
 

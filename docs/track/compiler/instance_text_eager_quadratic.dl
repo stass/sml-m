@@ -22,4 +22,15 @@ item(id: :instance_text_eager_quadratic, title: "Mono builds the text of every i
     instances allows twice as many links. Measured with smlmc of commit d175cb820 on an Apple
     computer.
     """).
+  closed(as: :done, note: """
+    The text of a type is written into one buffer and only where a refusal shows it, and of a
+    path only the eight steps shown. Three more walks of the same kind went: emission keyed a
+    function by the whole call chain of each construct (now a digest that each place makes once),
+    Layout compared the object types of a chain at every step of a map (now a hash), and equal
+    types that are one value are equal without a walk. The chain of 500 links: 1.5 s and 195 MB
+    before, 0.4 s and 34 MB after; of 1,000, 4.0 s and 725 MB, then 0.7 s and 58 MB; of 2,000,
+    a source of 54 KB, 25 s and 2,269 MB, then 2.7 s and 111 MB, and refused in 0.2 s once a
+    build has a limit (specialization_cap_counts_not_size). Test: test_work, by the bytes that
+    the build allocates.
+    """).
 }

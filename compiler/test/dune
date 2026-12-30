@@ -204,6 +204,13 @@
  (modules test_known_closures)
  (libraries syntax scalar core alcotest))
 
+; What a build takes: sources that ask for far more than they
+; are long, each built or refused within the bytes it states.
+(test
+ (name test_work)
+ (modules test_work)
+ (libraries core driver alcotest))
+
 (test
  (name test_simpler_builds)
  (modules test_simpler_builds)

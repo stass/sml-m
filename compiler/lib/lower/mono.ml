@@ -46,7 +46,7 @@ type unsupported =
 let revealed_abstract () =
   Internal_error.unlocated "an abstract type Mono did not reveal"
 
-type step = { instance : string; reached_at : Span.t option }
+type step = { instance : string Lazy.t; reached_at : Span.t option }
 
 type reason =
   | Too_many_leaves
@@ -696,23 +696,22 @@ let unsupported_text = function
 
 let step_text step =
   match step.reached_at with
-  | None -> step.instance
+  | None -> Lazy.force step.instance
   | Some span ->
-      Printf.sprintf "%s (used at %s)" step.instance (Span.describe span)
+      Printf.sprintf "%s (used at %s)" (Lazy.force step.instance) (Span.describe span)
 
-(* A path longer than [shown] steps keeps its first and last steps. *)
+(* A path longer than [shown] steps keeps its first and last steps, and only
+   those are written. *)
 let path_text steps =
   let shown = 8 in
   let count = List.length steps in
-  let texts = List.map step_text steps in
-  if count <= shown then String.concat " -> " texts
+  let texts kept = List.map step_text (List.filteri (fun index _ -> kept index) steps) in
+  if count <= shown then String.concat " -> " (texts (Fun.const true))
   else
-    let first = List.filteri (fun index _ -> index < shown / 2) texts in
-    let last =
-      List.filteri (fun index _ -> index >= count - (shown / 2)) texts
-    in
     String.concat " -> "
-      (first @ [ Printf.sprintf "... %d more ..." (count - shown) ] @ last)
+      (texts (fun index -> index < shown / 2)
+      @ [ Printf.sprintf "... %d more ..." (count - shown) ]
+      @ texts (fun index -> index >= count - (shown / 2)))
 
 let most_text most =
   String.concat ", "
@@ -940,10 +939,10 @@ let rec path ~instance origin later =
   match origin with
   | Root -> { instance; reached_at = None } :: later
   | Use { from; at } ->
-      path ~instance:(node_text from) (origin_of from)
+      path ~instance:(lazy (node_text from)) (origin_of from)
         ({ instance; reached_at = Some at } :: later)
 
-let path_to node = path ~instance:(node_text node) (origin_of node) []
+let path_to node = path ~instance:(lazy (node_text node)) (origin_of node) []
 
 (* The one place a refusal of a construct is raised: with the path to the
    instance whose walk met it.  The settled instances refuse nothing:
@@ -1013,7 +1012,9 @@ let most_instances state =
           (Counts.bindings counts)))
 
 (* A guard: one more instance stays within the cap.  [instance] names the
-   instance about to be made, for the path. *)
+   instance about to be made, for the path, and is written only by a refusal:
+   the text of a type can be as long as the source, and one is made for each
+   instance of a chain. *)
 let check_cap state ~instance origin span =
   if state.made >= max_instances then
     let reason =
@@ -1114,7 +1115,7 @@ let make_datatype state ~from span key =
   let { Datatype_key.tycon; arguments } = key in
   let name = Types.tycon_name tycon in
   check_cap state
-    ~instance:(datatype_instance_text name arguments)
+    ~instance:(lazy (datatype_instance_text name arguments))
     (Use { from; at = span })
     span;
   let declared =
@@ -1854,7 +1855,7 @@ let make_function state reached_from span call =
   in
   let name = Value_var.name key.var in
   check_cap state
-    ~instance:(made_text name key.arguments)
+    ~instance:(lazy (made_text name key.arguments))
     reached_from span;
   let inherited =
     match enclosing with Some outer -> place_assignment outer | None -> []
@@ -1917,7 +1918,7 @@ let value_key_of maker place span info ty =
 let make_value state reached_from span info ~declared_in key =
   let { Value_key.arguments; _ } = key in
   check_cap state
-    ~instance:(made_text (Value_var.name info.first) arguments)
+    ~instance:(lazy (made_text (Value_var.name info.first) arguments))
     reached_from span;
   let value =
     {
@@ -2438,7 +2439,7 @@ let laid_out declarations =
              reason = Object_too_large { constructor; words };
              span = Core_type.datatype_span datatype;
              path =
-               [ { instance = Core_type.datatype_text datatype; reached_at = None } ];
+               [ { instance = lazy (Core_type.datatype_text datatype); reached_at = None } ];
            })
 
 (* The instances of the program [written] reached from [roots]: with every

@@ -1322,7 +1322,7 @@ let stop t ~pc ~continuations =
    a library by the path that the compiler gives it, which is one wherever the
    library lies. *)
 let rec debug_place place : Debug_section.place =
-  let { Place.span; written_in; reached_by; entered_at = _ } = place in
+  let { Place.span; written_in; reached_by; _ } = place in
   let path = Source_text.escaped_path span.file in
   let source, file =
     match Source_text.owner span.file with

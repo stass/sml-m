@@ -15,5 +15,6 @@ item(id: :core_type_hash_long_types, title: "Core_type.hash: long function types
     last one, in a source of 270 KB, build in 2.3 s with 124 MB. Measured with smlmc of commit
     d175cb820 on an Apple computer.
     """).
-  idea(name: :hash_long_types, claim: "A program with many function types alike in their first parameters makes Effect_summary's type lookups linear in the number of types; settled by timing the summary of such a generated program before and after a wider hash", verdict: :untested, evidence: "").
+  idea(name: :hash_long_types, claim: "A program with many function types alike in their first parameters makes Effect_summary's type lookups linear in the number of types; settled by timing the summary of such a generated program before and after a wider hash", verdict: :implemented, evidence: "Core_type.hash takes every leaf of every list, one after the other; read, not timed").
+  closed(as: :done, note: "Core_type.hash takes every leaf of a list and not the first few, so types that differ in a later one land in buckets of their own. The tables of Layout, which now find object types by it, needed the same.").
 }

@@ -1,0 +1,16 @@
+item(id: :known_closures_nested_fn_time, title: "Known_closures takes minutes on functions of many nested fn", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
+  tag(name: :security).
+  body(text: """
+    Found by the review of the limit on a build's work (Work): one function of 200 fn, each
+    in the last, a source of 3.8 KB, builds in 2.2 s, and 20 such functions, 76 KB, in 58 s
+    with 718 MB; two samples were in Known_closures.judge, in its map updates and searches.
+    The image is right. No stage before it makes the program larger than its source, so the
+    build's work does not count it. A source from a stranger can so hold smlmc for a minute,
+    in a web page too.
+
+    First: whether judge can meet each captured variable once, where it now goes over the
+    facts of every level again. If it cannot, count its steps in the build's work. Test: the
+    generated source in test_work, by the bytes it allocates.
+    """).
+}

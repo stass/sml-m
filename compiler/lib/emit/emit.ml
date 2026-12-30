@@ -1813,33 +1813,22 @@ let encoded ~function_id form =
 
 (* Keys *)
 
-(* No two different forms have one key: every number is followed by a comma,
-   every path is preceded by its length, and an item is its place, a tag of
-   its kind and what it holds, an instruction being its bytes, whose count
+(* No two different forms have one text: every number is followed by a comma,
+   and an item is its place, two digests of one length, a tag of its kind and
+   what it holds, an instruction being its bytes, whose count
    the first gives; a newline ends every item, and a site that adds nothing
    is its place and that newline. *)
 let add_number buffer n =
   Buffer.add_string buffer (Int.to_string n);
   Buffer.add_char buffer ','
 
-let add_span buffer (span : Span.t) =
-  let path = Source_text.carried span.file in
-  add_number buffer (String.length path);
-  Buffer.add_string buffer path;
-  List.iter (add_number buffer)
-    [ span.start.line; span.start.column; span.stop.line; span.stop.column ]
-
-(* The spans of [place]'s chain, and of the calls it was reached by, which the
-   debug section gives and the chain does not.  The names of the functions its
-   constructs are written in stay out: two functions whose whole forms are
-   equal, spans included, come from the same constructs. *)
+(* The keys of the spans of [place]'s chain, and of the calls it was reached
+   by, which the debug section gives and the chain does not.  The names of the
+   functions its constructs are written in stay out: two functions whose whole
+   forms are equal, spans included, come from the same constructs. *)
 let add_place buffer place =
-  let add_links links =
-    add_number buffer (List.length links);
-    List.iter (fun link -> add_span buffer (Place.span link)) links
-  in
-  add_links (Place.chain place);
-  add_links (Place.reached place)
+  Buffer.add_string buffer (Place.chain_key place);
+  Buffer.add_string buffer (Place.reached_key place)
 
 let add_label buffer label =
   let letter, n = match label with Block n -> ('b', n) | Stub n -> ('s', n) | Upper n -> ('u', n) | Past n -> ('e', n) in
@@ -1927,14 +1916,15 @@ let add_item buffer ~callee (at, item) =
    with their slots, the root maps, the closure sites, and the shapes and
    constants the instructions name by number are all items, so two
    functions that differ only in what a closure counter reports at one of
-   their instructions are never merged. *)
+   their instructions are never merged.  The key is the digest of that text, so
+   the keys of a program, all held at once, take no more than its functions. *)
 let key layout form ~callee =
   let buffer = Buffer.create 1024 in
   add_layout buffer layout form.ssa;
   add_number buffer form.last_slot;
   Buffer.add_char buffer '\n';
   List.iter (add_item buffer ~callee) form.written;
-  Buffer.contents buffer
+  Digest.BLAKE256.string (Buffer.contents buffer)
 
 (* Programs *)
 

@@ -80,7 +80,11 @@ let unmarked ~parameters ~results =
     result_marks = List.map (Fun.const Plain) results;
   }
 
+(* One value is equal to itself without a walk of it: the types of a chain of
+   instances share what each holds of the one before. *)
 let rec equal a b =
+  a == b
+  ||
   match (a, b) with
   | Integer x, Integer y -> x = y
   | Float x, Float y -> x = y
@@ -99,7 +103,9 @@ let rec equal a b =
       false
 
 (* A datatype by its number, which its one instance holds, so equal
-   leaves hash alike. *)
+   leaves hash alike.  Every leaf of a list counts: Hashtbl.hash reads a few of
+   a list's and no more, so types that differ in a later one would meet in one
+   bucket. *)
 let rec hash leaf =
   match leaf with
   | Integer integer -> Hashtbl.hash (0, integer)
@@ -107,14 +113,16 @@ let rec hash leaf =
   | Bool -> 2
   | Char -> 3
   | Datatype datatype -> Hashtbl.hash (4, datatype.id)
-  | Ref leaves -> Hashtbl.hash (5, List.map hash leaves)
-  | Array leaves -> Hashtbl.hash (6, List.map hash leaves)
-  | Vector leaves -> Hashtbl.hash (7, List.map hash leaves)
+  | Ref leaves -> hash_list 5 leaves
+  | Array leaves -> hash_list 6 leaves
+  | Vector leaves -> hash_list 7 leaves
   | Owner -> 9
   | Writer -> 10
   | Function { passes_region; parameters; results; marks } ->
-      Hashtbl.hash
-        (8, passes_region, List.map hash parameters, List.map hash results, marks)
+      Hashtbl.hash (passes_region, hash_list 8 parameters, hash_list 11 results, marks)
+
+and hash_list tag leaves =
+  List.fold_left (fun found leaf -> Hashtbl.hash (found, hash leaf)) tag leaves
 
 let integer_rank : Types.integer -> int = function
   | I8 -> 0
@@ -146,60 +154,82 @@ let mark_rank = function Plain -> 0 | Local -> 1
 (* Leaf types of one constructor compare by what they carry; any other
    pair by rank, which differs between different constructors. *)
 let rec compare a b =
-  match (a, b) with
-  | Integer x, Integer y -> Int.compare (integer_rank x) (integer_rank y)
-  | Float x, Float y -> Int.compare (Float_pattern.width x) (Float_pattern.width y)
-  | Datatype x, Datatype y -> compare_datatype x y
-  | Ref x, Ref y | Array x, Array y | Vector x, Vector y ->
-      List.compare compare x y
-  | Function x, Function y -> (
-      let marks a b = List.compare (fun x y -> Int.compare (mark_rank x) (mark_rank y)) a b in
-      let first_nonzero orders = Option.value ~default:0 (List.find_opt (( <> ) 0) orders) in
-      first_nonzero
-        [
-          Bool.compare x.passes_region y.passes_region;
-          List.compare compare x.parameters y.parameters;
-          List.compare compare x.results y.results;
-          marks x.marks.parameter_marks y.marks.parameter_marks;
-          marks x.marks.result_marks y.marks.result_marks;
-        ])
-  | ( ( Integer _ | Float _ | Bool | Char | Datatype _ | Ref _ | Array _
-      | Vector _ | Owner | Writer | Function _ ),
-      _ ) ->
-      Int.compare (rank a) (rank b)
+  if a == b then 0
+  else
+    match (a, b) with
+    | Integer x, Integer y -> Int.compare (integer_rank x) (integer_rank y)
+    | Float x, Float y -> Int.compare (Float_pattern.width x) (Float_pattern.width y)
+    | Datatype x, Datatype y -> compare_datatype x y
+    | Ref x, Ref y | Array x, Array y | Vector x, Vector y ->
+        List.compare compare x y
+    | Function x, Function y -> (
+        let marks a b = List.compare (fun x y -> Int.compare (mark_rank x) (mark_rank y)) a b in
+        let first_nonzero orders = Option.value ~default:0 (List.find_opt (( <> ) 0) orders) in
+        first_nonzero
+          [
+            Bool.compare x.passes_region y.passes_region;
+            List.compare compare x.parameters y.parameters;
+            List.compare compare x.results y.results;
+            marks x.marks.parameter_marks y.marks.parameter_marks;
+            marks x.marks.result_marks y.marks.result_marks;
+          ])
+    | ( ( Integer _ | Float _ | Bool | Char | Datatype _ | Ref _ | Array _
+        | Vector _ | Owner | Writer | Function _ ),
+        _ ) ->
+        Int.compare (rank a) (rank b)
 
-let rec text = function
-  | Integer integer -> Types.integer_name integer
-  | Float F32 -> "f32"
-  | Float F64 -> "real"
-  | Bool -> "bool"
-  | Char -> "char"
-  | Datatype datatype -> datatype_text datatype
-  | Ref held -> held_text held ^ " ref"
-  | Array element -> held_text element ^ " array"
-  | Vector element -> held_text element ^ " vector"
-  | Owner -> "owner"
-  | Writer -> "writer"
+(* Into one buffer, so the text of a type of n nodes copies its bytes once
+   and not once for each level around them. *)
+let rec add_text buffer leaf =
+  let word = Buffer.add_string buffer in
+  let object_of held kind =
+    add_product buffer (List.map (Fun.flip add_text) held);
+    word kind
+  in
+  match leaf with
+  | Integer integer -> word (Types.integer_name integer)
+  | Float F32 -> word "f32"
+  | Float F64 -> word "real"
+  | Bool -> word "bool"
+  | Char -> word "char"
+  | Datatype datatype -> word (datatype_text datatype)
+  | Ref held -> object_of held " ref"
+  | Array element -> object_of element " array"
+  | Vector element -> object_of element " vector"
+  | Owner -> word "owner"
+  | Writer -> word "writer"
   | Function { passes_region; parameters; results; marks } ->
-      let region = if passes_region then [ "region" ] else [] in
-      "(" ^ marked_text region parameters marks.parameter_marks ^ " -> "
-      ^ marked_text [] results marks.result_marks ^ ")"
+      (* The region a function type passes comes first, as the source writes it. *)
+      let region = if passes_region then [ Fun.flip Buffer.add_string "region" ] else [] in
+      word "(";
+      add_product buffer (region @ List.map2 add_marked parameters marks.parameter_marks);
+      word " -> ";
+      add_product buffer (List.map2 add_marked results marks.result_marks);
+      word ")"
 
-(* The leaves an object holds, written before [ref], [array] or
-   [vector], or a function type's argument or result: [unit], one leaf,
-   or a parenthesized product. *)
-and held_text = function
-  | [] -> "unit"
-  | [ leaf ] -> text leaf
-  | leaves -> "(" ^ String.concat " * " (List.map text leaves) ^ ")"
+(* A leaf of a function type's argument or result, marked [local] written
+   so. *)
+and add_marked leaf mark buffer =
+  (match mark with Local -> Buffer.add_string buffer "local " | Plain -> ());
+  add_text buffer leaf
 
-(* A function type's argument or result, each leaf marked [local]
-   written so, after the components [first] (the region a function type
-   passes, written first as the source writes it): [unit], one
-   component, or a parenthesized product. *)
-and marked_text first leaves marks =
-  let one leaf = function Local -> "local " ^ text leaf | Plain -> text leaf in
-  match first @ List.map2 one leaves marks with
-  | [] -> "unit"
-  | [ one ] -> one
-  | parts -> "(" ^ String.concat " * " parts ^ ")"
+(* The leaves an object holds, written before [ref], [array] or [vector], or
+   a function type's argument or result, each part added by its function:
+   [unit], one part, or a parenthesized product. *)
+and add_product buffer = function
+  | [] -> Buffer.add_string buffer "unit"
+  | [ add ] -> add buffer
+  | first :: others ->
+      Buffer.add_char buffer '(';
+      first buffer;
+      List.iter
+        (fun add ->
+          Buffer.add_string buffer " * ";
+          add buffer)
+        others;
+      Buffer.add_char buffer ')'
+
+let text leaf =
+  let buffer = Buffer.create 64 in
+  add_text buffer leaf;
+  Buffer.contents buffer

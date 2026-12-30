@@ -26,6 +26,8 @@ type t = private {
   written_in : Core_name.func;
   entered_at : t option;
   reached_by : t option;
+  chain_key : string;
+  reached_key : string;
 }
 
 (** [reached_by] left out is [entered_at]. *)
@@ -40,6 +42,14 @@ val chain : t -> t list
 (** [reached place]: [place], then the calls it was reached by, innermost
     first, as the debug section gives them. *)
 val reached : t -> t list
+
+(** Digests of the spans of [chain place] and of [reached place], in order:
+    equal for equal lists of spans, and in practice for no others.  Each is
+    made with the place, from that of the next place of its list, so a program
+    costs two digests for each place at most, however long the chains. *)
+val chain_key : t -> string
+
+val reached_key : t -> string
 
 (** One construct in words, the calls it was entered by left out: its
     location as Span.describe writes it, and the function it is written

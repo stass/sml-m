@@ -614,7 +614,7 @@ let function_leaf_nodes () =
             ("main.0"
             :: List.init 11 (fun k -> Printf.sprintf "f%d.%d" (20 - k) (k + 1))
             )
-            (List.map (fun (step : Mono.step) -> step.instance) path);
+            (List.map (fun (step : Mono.step) -> Lazy.force step.instance) path);
           Alcotest.(check (pair int int))
             "at the use in f10" (11, 13)
             (span.start.line, span.start.column)
@@ -637,10 +637,10 @@ let doubling_chain wrap =
 let check_path_start (path : Mono.step list) =
   match path with
   | first :: second :: _ ->
-      Alcotest.(check string) "entry" "main.0" first.instance;
+      Alcotest.(check string) "entry" "main.0" (Lazy.force first.instance);
       Alcotest.(check bool)
         "entry unused" true (Option.is_none first.reached_at);
-      Alcotest.(check string) "first callee" "f12.1" second.instance
+      Alcotest.(check string) "first callee" "f12.1" (Lazy.force second.instance)
   | [] | [ _ ] -> Alcotest.fail "a path of two steps or more"
 
 (* [main] and [f12] to [f1] are 4,096 instances, so the first instance of
