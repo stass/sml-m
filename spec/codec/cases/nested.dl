@@ -47,7 +47,7 @@ entry(id: :b_u8, run: :b, ord: 0, type: :u8).
 entry(id: :b_u16, run: :b, ord: 1, type: :u16).
 
 # The canonical form the table describes.
-describes(descriptor: :nested, form: :nested_form).
+endpoint(id: :nested, descriptor: :nested, form: :nested_form).
 form(id: :nested_form, version: 1, root: :n_msg).
 node(id: :n_msg, kind: :datatype, name: "t.msg").
 node(id: :n_p, kind: :constructor, name: "P").

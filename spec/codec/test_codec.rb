@@ -21,7 +21,8 @@ class TestCodec < Minitest::Test
   # The bindings that name what a finding is about, per constraint.
   KEYS = {
     form_too_large: %i[f], children_count_differs: %i[x], child_gap: %i[p], leaf_type_unknown: %i[x],
-    vector_as_leaf: %i[x], constructor_misplaced: %i[x], name_differs: %i[x], label_differs: %i[p],
+    form_too_long: %i[f], name_unprintable: %i[t], tuple_as_record: %i[p], leaf_code_differs: %i[t],
+    constructor_misplaced: %i[x], name_differs: %i[x], label_differs: %i[p],
     labels_unordered: %i[p],
     entry_type_unknown: %i[e], datatype_entry_differs: %i[e], run_unreached: %i[r], entry_gap: %i[r],
     datatype_without_constructor: %i[e], entry_reads_nothing: %i[e], alternative_out_of_range: %i[e c],
@@ -121,10 +122,154 @@ class TestCodec < Minitest::Test
     db = database("forms")
     assert_findings [], db
     assert_equal [
-      %i[address_in_element address_on_route], %i[float_against_int forms_differ],
-      %i[numbers_differ forms_differ], %i[real_against_u64 forms_differ], %i[same_numbered binds],
-      %i[same_reply binds], %i[vector_against_bytes forms_differ]
+      %i[float_against_int forms_differ], %i[numbers_differ forms_differ],
+      %i[real_against_u64 forms_differ], %i[same_numbered binds], %i[same_reply binds], %i[vector_against_bytes forms_differ]
     ], rows(db, :binding)
+  end
+
+  # The byte that begins each node, written out here again: the reader below
+  # must not learn it from what it checks.
+  LEAF_BYTES = {
+    0x10 => "unit", 0x11 => "u8", 0x12 => "i8", 0x13 => "char", 0x14 => "u16", 0x15 => "i16", 0x16 => "u32", 0x17 => "i32",
+    0x18 => "u64", 0x19 => "i64", 0x1a => "f32", 0x1b => "real", 0x1c => "bytes", 0x1d => "string"
+  }.freeze
+
+  # A reader of a form's bytes that knows the codes and nothing of the
+  # specification's derivation. A node is [kind, name, [[label, node], ...]].
+  class FormReader
+    def initialize(hex)
+      @bytes = [hex].pack("H*").bytes
+    end
+
+    def read
+      form = [byte, node]
+      raise "#{@bytes.length} bytes left over" unless @bytes.empty?
+
+      form
+    end
+
+    private
+
+    def byte = @bytes.shift || raise("the form ends early")
+    def count = byte + (byte << 8)
+
+    def text
+      name = +""
+      while (code = byte) != 0
+        raise format("byte %02x in a name", code) unless code.between?(0x21, 0x7e)
+
+        name << code.chr
+      end
+      name
+    end
+
+    def children(number, labeled: false) = Array.new(number) { [labeled ? text : "", node] }
+
+    def node
+      case code = byte
+      when 1 then [:tuple, "", children(count)]
+      when 2 then [:record, "", children(count, labeled: true)]
+      when 3 then [:datatype, text, children(count)]
+      when 4 then [:constructor, text, []]
+      when 5 then [:constructor, text, children(1)]
+      when 6 then [:vector, "", children(1)]
+      else [:leaf, LEAF_BYTES.fetch(code), []]
+      end
+    end
+  end
+
+  # The tree of each form of a model from its facts, as the reader gives it.
+  def trees(model)
+    nodes = model.rows(:node).to_h { [_1.id, _1] }
+    children = model.rows(:child).group_by(&:parent)
+    numbers = model.rows(:number_label).to_h { [[_1.parent, _1.ord], _1.value.to_s] }
+    tree = lambda do |id|
+      below = children.fetch(id, []).sort_by(&:ord).map do |child|
+        [numbers.fetch([id, child.ord], child.label), tree.(child.node)]
+      end
+      [nodes.fetch(id).kind, nodes.fetch(id).name, below]
+    end
+    model.rows(:form).to_h { [_1.id, [_1.version, tree.(_1.root)]] }
+  end
+
+  # The bytes of every form of the cases can be read back, in one way, as
+  # the form.
+  def test_form_bytes_read_back
+    Dir.children(File.join(DIR, "cases")).sort.each do |file|
+      next if file == "receive.dl" # of nine.dl's message
+
+      model = database(File.basename(file, ".dl")).check!
+      written = model.rows(:form_bytes).to_h { [_1.form, FormReader.new(_1.hex).read] }
+      assert_equal trees(model), written, file
+    end
+  end
+
+  def form_bytes(text) = rows(database(text: text), :form_bytes).to_h
+
+  def test_form_bytes
+    forms = rows(database("forms"), :form_bytes).to_h
+    assert_equal "011a", forms[:temp_f32]
+    # datatype store.reply, two constructors: Data with a u16 vector, Missing.
+    assert_equal "01" "03" "73746f72652e7265706c7900" "0200" "05" "4461746100" "06" "14" "04" "4d697373696e6700", forms[:reply_a]
+    # Three fields: 2, 10 and id.
+    assert_equal "01" "02" "0300" "3200" "11" "313000" "14" "696400" "11", forms[:numbered_a]
+    # A number of children takes both of its bytes.
+    assert form_bytes(datatype_form(:d257, 257))[:d257].start_with?("01" "03" "742e6432353700" "0101" "04")
+  end
+
+  # Every leaf that may cross a route, each with a byte of its own.
+  def test_leaf_codes
+    leaves = LEAF_BYTES.values.to_h { [_1.to_sym, "form(id: :#{_1}, version: 1, root: :#{_1}).\nnode(id: :#{_1}, kind: :leaf, name: \"#{_1}\").\n"] }
+    assert_equal LEAF_BYTES.to_h { |code, leaf| [leaf.to_sym, format("01%02x", code)] }, form_bytes(leaves.values.join)
+    gone = patched("form_code(owner: :char, code: 19).\n", "")
+    assert_findings [%i[leaf_code_differs char]], database(program: gone)
+    address = patched("form_code(owner: :char, code: 19).\n", "form_code(owner: :char, code: 19).\nform_code(owner: :pid, code: 30).\n")
+    assert_findings [%i[leaf_code_differs pid]], database(program: address)
+  end
+
+  # What a name may hold: every byte from 33 to 126 is written as itself, and
+  # the space below them and a character above them are refused.
+  def test_name_unprintable
+    all = (33..126).map(&:chr)
+    all.each_slice(47) do |half|
+      name = half.join
+      assert_equal "01" "03" "7400" "0100" "04" + name.unpack1("H*") + "00", form_bytes(one_name(name))[:named]
+    end
+    ["!", "~", "::", "a\\b", "A.B.t'"].each { assert_findings [], database(text: one_name(_1)) }
+    [" ", "a b", "\u00e9"].each do |name|
+      assert_findings [[:name_unprintable, name]], database(text: one_name(name))
+    end
+    # A label.
+    assert_findings [[:name_unprintable, "t o"]], derived("forms", ['label: "to")', 'label: "t o")'])
+  end
+
+  def one_name(name)
+    text = name.gsub(/["\\]/) { "\\#{_1}" }
+    "form(id: :named, version: 1, root: :d).\nnode(id: :d, kind: :datatype, name: \"t\").\n" \
+      "node(id: :c, kind: :constructor, name: \"#{text}\").\nchild(parent: :d, ord: 0, node: :c, label: \"\")."
+  end
+
+  def test_form_too_long
+    fitting = long_form(16_384)
+    assert_equal 16_384, form_bytes(fitting)[:long].length / 2
+    assert_findings [], database(text: fitting)
+    assert_findings [%i[form_too_long long]], database(text: long_form(16_385))
+  end
+
+  # A datatype of 256 constructors with names of 57 bytes, its own name as
+  # long as brings the form to size bytes: beside the names there are the
+  # version, the datatype's code, the end of its name and its count of two
+  # bytes, and for each constructor a code and the end of its name.
+  def long_form(size)
+    ctors = 256
+    width = 57
+    path = "p" * (size - 5 - ctors * (width + 2))
+    lines = ["form(id: :long, version: 1, root: :long).", "node(id: :long, kind: :datatype, name: \"#{path}\")."]
+    ctors.times do |c|
+      lines << "node(id: :long_#{c}, kind: :constructor, name: \"C#{c.to_s.rjust(width - 1, '0')}\")."
+      lines << "child(parent: :long, ord: #{c}, node: :long_#{c}, label: \"\")."
+    end
+    lines.join("\n")
   end
 
   # A tuple of n u8 components: n + 1 nodes.
@@ -169,9 +314,9 @@ class TestCodec < Minitest::Test
     assert_findings [%i[child_gap fo]], derived("forms", ["child(parent: :fo, ord: 1,", "child(parent: :fo, ord: 2,"])
   end
 
-  # The comparison of two forms pairs children by position, so an element or
-  # a payload before the first would be compared with nothing, and a route of
-  # another type would bind. A numeric label is refused there as its field is.
+  # The bytes of a form hold a node's children from the first on, so an element
+  # or a payload before it would be in none, and a route of another type would
+  # bind. A numeric label is refused there as its field is.
   def test_position_before_the_first
     ["child(parent: :ra_vec, ord: 0, node: :ra_u16", "child(parent: :rc_data, ord: 0, node: :rc_bytes",
      "number_label(parent: :na, ord: 0"].each do |row|
@@ -182,16 +327,94 @@ class TestCodec < Minitest::Test
   end
 
   def test_leaf_type_unknown
-    assert_findings [%i[leaf_type_unknown tu]], derived("forms", ['name: "u32"', 'name: "u24"'])
-    assert_findings [%i[leaf_type_unknown tu]], derived("forms", ['name: "u32"', 'name: "u 32"'])
+    assert_findings [%i[leaf_type_unknown tu], %i[schema_wire_differs temp_u32]], derived("forms", ['name: "u32"', 'name: "u24"'])
+    assert_findings [%i[leaf_type_unknown tu], %i[schema_wire_differs temp_u32]], derived("forms", ['name: "u32"', 'name: "u 32"'])
     # A value of bits, which no message holds.
-    assert_findings [%i[leaf_type_unknown tu]], derived("forms", ['name: "u32"', 'name: "bits"'])
+    assert_findings [%i[leaf_type_unknown tu], %i[schema_wire_differs temp_u32]], derived("forms", ['name: "u32"', 'name: "bits"'])
+  end
+
+  # An address, which would name something of the sender's in the receiver:
+  # no form states one.
+  def test_address_in_a_form
+    %w[pid service reply_to].each do |address|
+      assert_findings [%i[leaf_type_unknown fo_to]], derived("forms", ['node(id: :fo_to, kind: :leaf, name: "u32")', "node(id: :fo_to, kind: :leaf, name: \"#{address}\")"])
+    end
+  end
+
+  # A table that sends an address behind a form of numbers of the same bytes,
+  # on both sides of a route: the leaf types differ, whatever the bytes.
+  def test_address_behind_numbers
+    { service: %w[u32], pid: %w[u32 u32], reply_to: %w[u32 u64] }.each do |address, numbers|
+      assert_findings [%i[schema_wire_differs near], %i[schema_wire_differs far]], database(text: hidden_address(address, numbers))
+    end
+  end
+
+  def hidden_address(address, numbers)
+    leaf = PROGRAM.database(text: "", name: "leaves").check!.rows(:leaf).find { _1.id == address }
+    sides = %w[near far].map do |side|
+      <<~DL
+        app(id: :#{side}_app, limit: 64).
+        descriptor(id: :#{side}, app: :#{side}_app, root: :#{side}_root, slots: #{leaf.slots.length}).
+        figures(descriptor: :#{side}, objects: 0, words: 0, smallest: #{leaf.bytes}, largest: #{leaf.bytes}).
+        entry(id: :#{side}_address, run: :#{side}_root, ord: 0, type: :#{address}).
+        endpoint(id: :#{side}, descriptor: :#{side}, form: :#{side}).
+        #{numbers_form(side, numbers)}
+      DL
+    end
+    sides.join + "route(id: :hidden, sender: :near, receiver: :far)."
+  end
+
+  # A form of one number, or of the tuple of several.
+  def numbers_form(id, numbers)
+    leaf = ->(name, number) { "node(id: :#{name}, kind: :leaf, name: \"#{number}\")." }
+    form = "form(id: :#{id}, version: 1, root: :#{id})."
+    return [form, leaf.(id, numbers.first)].join("\n") if numbers.one?
+
+    parts = numbers.each_with_index.flat_map do |number, k|
+      [leaf.("#{id}_#{k}", number), "child(parent: :#{id}, ord: #{k}, node: :#{id}_#{k}, label: \"\")."]
+    end
+    [form, "node(id: :#{id}, kind: :tuple, name: \"\").", *parts].join("\n")
+  end
+
+  # A route names endpoints: a form that none pairs with a table is no side
+  # of one, and an endpoint names a descriptor.
+  def test_route_without_an_endpoint
+    found = derived("forms", added: "route(id: :unpaired, sender: :numbered_a, receiver: :fanout).").check.findings
+    assert_equal [Strata::Dangling], found.map(&:class)
+    assert_match(/receiver/, found.first.to_s)
+    found = derived("forms", added: "endpoint(id: :untabled, descriptor: :none, form: :fanout).").check.findings
+    assert_equal [Strata::Dangling], found.map(&:class)
+    assert_match(/descriptor/, found.first.to_s)
+  end
+
+  # A record labeled 1 and 2 is the pair; one labeled 1 alone is no tuple.
+  def test_tuple_as_record
+    fields = ->(labels) { numbered_record(labels) }
+    assert_findings [%i[tuple_as_record rec]], database(text: fields.([1, 2]))
+    assert_findings [%i[tuple_as_record rec]], database(text: fields.([1, 2, 3]))
+    [[1], [2, 3], [1, 3]].each { assert_findings [], database(text: fields.(_1)) }
+  end
+
+  def numbered_record(labels)
+    lines = ["form(id: :rec, version: 1, root: :rec).", "node(id: :rec, kind: :record, name: \"\")."]
+    labels.each_with_index do |label, k|
+      lines << "node(id: :rec_#{k}, kind: :leaf, name: \"u8\")."
+      lines << "child(parent: :rec, ord: #{k}, node: :rec_#{k}, label: \"\")."
+      lines << "number_label(parent: :rec, ord: #{k}, value: #{label})."
+    end
+    lines.join("\n")
+  end
+
+  # A number and a name of one text, and a number that is no label.
+  def test_label_of_two_readings
+    assert_findings [%i[label_differs fo]], derived("forms", ['label: "n")', 'label: "2")'])
+    assert_findings [%i[label_differs rec]], database(text: numbered_record([0]))
   end
 
   # A vector written as a leaf, which would make a u8 vector and a u16
   # vector one form.
   def test_vector_as_leaf
-    assert_findings [%i[vector_as_leaf ra_vec]],
+    assert_findings [%i[leaf_type_unknown ra_vec]],
                     derived("forms", ['node(id: :ra_vec, kind: :vector, name: "")', 'node(id: :ra_vec, kind: :leaf, name: "vector")'],
                             ['child(parent: :ra_vec, ord: 0, node: :ra_u16, label: "").', ""],
                             ['node(id: :ra_u16, kind: :leaf, name: "u16").', ""])
@@ -201,6 +424,9 @@ class TestCodec < Minitest::Test
     # A constructor in a record.
     assert_findings [%i[constructor_misplaced fo_n]],
                     derived("forms", ['node(id: :fo_n, kind: :leaf, name: "u8")', 'node(id: :fo_n, kind: :constructor, name: "N")'])
+    # A constructor with a payload as the whole form.
+    assert_findings [%i[constructor_misplaced alone]],
+                    database(text: "form(id: :alone, version: 1, root: :alone).\nnode(id: :alone, kind: :constructor, name: \"A\").")
     # A datatype holding a leaf.
     assert_findings [%i[constructor_misplaced ra_missing]],
                     derived("forms", ['node(id: :ra_missing, kind: :constructor, name: "Missing")',
@@ -527,7 +753,7 @@ class TestCodec < Minitest::Test
     descriptor(id: :w, app: :w_app, root: :w_root, slots: 1).
     figures(descriptor: :w, objects: 0, words: 0, smallest: 1, largest: 1).
     entry(id: :w_u8, run: :w_root, ord: 0, type: :u8).
-    describes(descriptor: :w, form: :w_form).
+    endpoint(id: :w, descriptor: :w, form: :w_form).
     form(id: :w_form, version: 1, root: :w).
     node(id: :w, kind: :datatype, name: "t.w").
     node(id: :w_w, kind: :constructor, name: "W").
@@ -548,7 +774,7 @@ class TestCodec < Minitest::Test
   # A descriptor with no canonical form, as that of a type which crosses no
   # route.
   def test_no_form
-    assert_findings [], derived("nested", ["describes(descriptor: :nested, form: :nested_form).", ""])
+    assert_findings [], derived("nested", ["endpoint(id: :nested, descriptor: :nested, form: :nested_form).", ""])
   end
 
   # int and {a : int}: one table, so one descriptor, and two forms.
@@ -557,10 +783,10 @@ class TestCodec < Minitest::Test
     descriptor(id: :int, app: :int_app, root: :int_root, slots: 1).
     figures(descriptor: :int, objects: 0, words: 0, smallest: 4, largest: 4).
     entry(id: :int_i32, run: :int_root, ord: 0, type: :i32).
-    describes(descriptor: :int, form: :int_form).
+    endpoint(id: :int, descriptor: :int, form: :int_form).
     form(id: :int_form, version: 1, root: :in).
     node(id: :in, kind: :leaf, name: "i32").
-    describes(descriptor: :int, form: :field_form).
+    endpoint(id: :field, descriptor: :int, form: :field_form).
     form(id: :field_form, version: 1, root: :ia).
     node(id: :ia, kind: :record, name: "").
     node(id: :ia_a, kind: :leaf, name: "i32").
@@ -771,7 +997,7 @@ class TestCodec < Minitest::Test
   def box_chain(n)
     lines = ["app(id: :chain_app, limit: 64).", "descriptor(id: :chain, app: :chain_app, root: :chain_root, slots: 1).",
              "figures(descriptor: :chain, objects: #{n}, words: #{3 * n - 1}, smallest: #{n}, largest: #{n}).",
-             "describes(descriptor: :chain, form: :chain_form).",
+             "endpoint(id: :chain, descriptor: :chain, form: :chain_form).",
              "form(id: :chain_form, version: 1, root: :n#{n})."]
     run = :chain_root
     n.downto(1) do |k|
@@ -910,7 +1136,7 @@ class TestCodec < Minitest::Test
     datatype_entry(entry: :z, repr: :boxed, ctors: 1, layout: "n").
     alternative(entry: :z, ctor: 0, unused: 0).
     null_alternative(entry: :z, ctor: 0).
-    describes(descriptor: :zs, form: :zs_form).
+    endpoint(id: :zs, descriptor: :zs, form: :zs_form).
     form(id: :zs_form, version: 1, root: :zn).
     node(id: :zn, kind: :datatype, name: "t.z").
     node(id: :zc, kind: :constructor, name: "Z").

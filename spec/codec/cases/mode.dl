@@ -61,7 +61,7 @@ alternative(entry: :state, ctor: 0, unused: 0).
 alternative(entry: :state, ctor: 1, unused: 0).
 
 # The canonical form the table describes.
-describes(descriptor: :mode, form: :mode_form).
+endpoint(id: :mode, descriptor: :mode, form: :mode_form).
 form(id: :mode_form, version: 1, root: :f_root).
 node(id: :f_root, kind: :tuple, name: "").
 child(parent: :f_root, ord: 0, node: :f_m, label: "").

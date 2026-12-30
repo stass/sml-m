@@ -3952,9 +3952,12 @@ each test's comment names its seed).
   `number` extension (sign/zero/pattern: floats never canonicalized), tag
   widths; `text` + `judged`: UTF-8 of a sample's strings, checked by the
   sizing walk, never by a decode; canonical form (only types that cross a
-  route: `describes` = 0..n forms per descriptor) as `node`/`child` trees, `form_too_large` (4,096
-  nodes, 32 levels), route `binding` by tree comparison (`compared`/
-  `differs`, no rendered string: Strata strings stop at 64 KiB); descriptor
+  route) as `node`/`child` trees, `form_too_large` (4,096 nodes, 32 levels);
+  its bytes `form_bytes` in hex (`form_code` = the byte that begins a node:
+  none for an address), `form_too_long` (16,384: Strata strings stop at
+  64 KiB), `name_unprintable`; `endpoint` = one form + one descriptor
+  (`describes` derived: 0..n forms per descriptor), a `route` names two,
+  `binding` = equal bytes; descriptor
   table = runs of entries, `datatype_entry` states its `layout` (s/r/n),
   a `shape` its constructor's `tag`, each `alternative` its unused count, `end_mark` its `leaves`
   (inline/object); `writes` = what the codec writes per constructor, C1 =

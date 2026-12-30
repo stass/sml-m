@@ -53,7 +53,7 @@ entry(id: :to_u32, run: :to_far, ord: 1, type: :u32).
 
 # The canonical form the table describes: the datatype written out at each
 # use.
-describes(descriptor: :twice, form: :twice_form).
+endpoint(id: :twice, descriptor: :twice, form: :twice_form).
 form(id: :twice_form, version: 1, root: :tw).
 node(id: :tw, kind: :record, name: "").
 child(parent: :tw, ord: 0, node: :tw_from, label: "from").

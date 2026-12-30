@@ -71,7 +71,7 @@ entry(id: :pair_bytes, run: :pair, ord: 0, type: :bytes).
 entry(id: :pair_u32, run: :pair, ord: 1, type: :u32).
 
 # The canonical forms the two tables describe.
-describes(descriptor: :reply, form: :reply_form).
+endpoint(id: :reply, descriptor: :reply, form: :reply_form).
 form(id: :reply_form, version: 1, root: :rp).
 node(id: :rp, kind: :datatype, name: "t.reply").
 node(id: :rp_data, kind: :constructor, name: "Data").
@@ -83,7 +83,7 @@ child(parent: :rp, ord: 1, node: :rp_missing, label: "").
 child(parent: :rp_data, ord: 0, node: :rp_vec, label: "").
 child(parent: :rp_vec, ord: 0, node: :rp_u32, label: "").
 
-describes(descriptor: :lexes, form: :lexes_form).
+endpoint(id: :lexes, descriptor: :lexes, form: :lexes_form).
 form(id: :lexes_form, version: 1, root: :lx).
 node(id: :lx, kind: :tuple, name: "").
 child(parent: :lx, ord: 0, node: :lx_lex, label: "").

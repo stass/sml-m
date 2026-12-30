@@ -16,7 +16,7 @@ entry(id: :f7, run: :nine_root, ord: 7, type: :u32).
 entry(id: :f8, run: :nine_root, ord: 8, type: :u32).
 
 # The canonical form the table describes: {a .. i : u32}.
-describes(descriptor: :nine, form: :nine_form).
+endpoint(id: :nine, descriptor: :nine, form: :nine_form).
 form(id: :nine_form, version: 1, root: :g).
 node(id: :g, kind: :record, name: "").
 node(id: :g0, kind: :leaf, name: "u32").

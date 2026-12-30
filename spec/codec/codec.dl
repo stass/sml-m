@@ -2,7 +2,8 @@
 # message type, and the admission rules of a descriptor's representation.
 #
 # It states the wire form of every leaf type, the tag widths, the
-# canonical form and its bound, the slots a descriptor's codec table writes
+# canonical form, its bytes and its bounds, the endpoint a form belongs to
+# and what binds a route, the slots a descriptor's codec table writes
 # along every choice of constructors, which constructor a decode writes as
 # null and which as an image singleton, which object owns every slot it
 # writes and where that ownership ends, and the bounds of a receive's
@@ -32,6 +33,7 @@ bound(id: :receive_destination_slots, n: 13). # checked by destination_bound_dif
 bound(id: :call_argument_words, n: 12).     # the argument words of a call
 bound(id: :form_nodes, n: 4096).            # the nodes of a canonical form
 bound(id: :form_levels, n: 32).             # the levels of a canonical form
+bound(id: :form_bytes, n: 16384).           # the bytes of a canonical form
 bound(id: :table_slots, n: 128).            # the words a decode creates; no layout, shape payload or run holds more
 bound(id: :decoded_objects, n: 8).          # the objects a decode creates
 bound(id: :object_header_words, n: 1).      # an object's header
@@ -217,9 +219,10 @@ tag_bytes(ctors: n, bytes: b) if
 # The form is a tree in preorder: an integer or float names its leaf type,
 # f32 and real distinct from u32 and u64, char from u8, and string from
 # bytes; a tuple its components (at least two); a record its fields in label
-# order (at least one), each with its label; a datatype the path of its
-# declaration and its constructors (at least one) in declaration order, each
-# with its name and its payload if it has one; a vector its element.
+# order (at least one), each with its label, but one that the language takes
+# for a tuple is a tuple; a datatype the path of its declaration and its
+# constructors (at least one) in declaration order, each with its name and its
+# payload if it has one; a vector its element.
 
 relation node_kind(id: symbol, least: integer, most: integer) lone per id.
 
@@ -243,18 +246,18 @@ relation node(id: symbol, kind: node_kind, name: string) lone per id.
 
 # A child, with the label of a record field that is a name ("" for a
 # numeric label and for a child of anything else). No position is negative:
-# two forms are compared position by position from the first, and a child
-# before it would be compared with nothing.
+# the bytes of a form hold its children from the first on, so one before it
+# would be in no form's bytes.
 relation child(parent: node, ord: 0..4095, node: node, label: string)
   lone per (parent, ord), lone per node.
 
 # The numeric label of a record field, such as `2` in `{1 = x, 2 = y}`.
 relation number_label(parent: node, ord: 0..4095, value: integer) lone per (parent, ord).
 
-# A form: the version of the wire encoding and the root of its tree. It has
-# no name beside the tree's: a protocol that wants one wraps its message in
-# a datatype of one constructor, which adds no byte to an encoding.
-relation form(id: symbol, version: integer, root: node) lone per id.
+# A form: the version of the wire encoding, one byte, and the root of its
+# tree. It has no name beside the tree's: a protocol that wants one wraps its
+# message in a datatype of one constructor, which adds no byte to an encoding.
+relation form(id: symbol, version: 1..255, root: node) lone per id.
 
 # The nodes and levels of a form: a node is one level below the tuple,
 # record or constructor that holds it, and a constructor one level below
@@ -281,67 +284,160 @@ relation tag(node: node, bytes: integer).
 tag(node: d, bytes: b) if
   node(id: d, kind: :datatype), n = count { child(parent: d) }, tag_bytes(ctors: n, bytes: b).
 
-# Two forms agree when their bytes are equal, that is, when their versions
-# and trees are equal: node for node the same kind, name and number
-# of children, and child for child the same label. `compared` pairs the
-# nodes that a route's two forms hold at the same place; `differs` marks a
-# pair that is unequal there or below.
-relation compared(a: node, b: node).
+# The code byte that begins a node. Zero ends a text, so no node has it. A
+# leaf has a code of its own, but a pid, a service and a reply address have
+# none, since no message that holds one crosses a route. A vector is no leaf
+# of a form: its code begins a node that has an element. A constructor says by its code whether a payload
+# follows it.
+relation form_code(owner: symbol, code: 1..255) lone per owner, lone per code.
 
-compared(a: x, b: y) if route(sender: f, receiver: g), form(id: f, root: x), form(id: g, root: y).
-compared(a: x, b: y) if
-  compared(a: p, b: q), child(parent: p, ord: k, node: x), child(parent: q, ord: k, node: y).
+form_code(owner: :tuple, code: 1).
+form_code(owner: :record, code: 2).
+form_code(owner: :datatype, code: 3).
+form_code(owner: :nullary_constructor, code: 4).
+form_code(owner: :payload_constructor, code: 5).
+form_code(owner: :vector, code: 6).
+form_code(owner: :unit, code: 16).
+form_code(owner: :u8, code: 17).
+form_code(owner: :i8, code: 18).
+form_code(owner: :char, code: 19).
+form_code(owner: :u16, code: 20).
+form_code(owner: :i16, code: 21).
+form_code(owner: :u32, code: 22).
+form_code(owner: :i32, code: 23).
+form_code(owner: :u64, code: 24).
+form_code(owner: :i64, code: 25).
+form_code(owner: :f32, code: 26).
+form_code(owner: :real, code: 27).
+form_code(owner: :bytes, code: 28).
+form_code(owner: :string, code: 29).
 
-relation differs(a: node, b: node).
+relation leaf_code(leaf: symbol, code: integer) lone per leaf.
 
-differs(a: x, b: y) if compared(a: x, b: y), node(id: x, kind: k), node(id: y, kind: j), k != j.
-differs(a: x, b: y) if compared(a: x, b: y), node(id: x, name: m), node(id: y, name: n), m != n.
-differs(a: x, b: y) if
-  compared(a: x, b: y), m = count { child(parent: x) }, n = count { child(parent: y) }, m != n.
-differs(a: p, b: q) if
-  compared(a: p, b: q), child(parent: p, ord: k, label: l), child(parent: q, ord: k, label: m), l != m.
-differs(a: p, b: q) if
-  compared(a: p, b: q), number_label(parent: p, ord: k, value: m), number_label(parent: q, ord: k, value: n),
-  m != n.
-differs(a: p, b: q) if
-  compared(a: p, b: q), child(parent: p, ord: k, node: x), child(parent: q, ord: k, node: y), differs(a: x, b: y).
+leaf_code(leaf: t, code: c) if leaf(id: t), t != :vector, form_code(owner: t, code: c).
 
-relation forms_differ(route: route).
+# A leaf of the wire table that is no address and no vector has a code, and
+# an address has none. Prevents a type that crosses a route with no form, and
+# an address in one.
+forbid leaf_code_differs if leaf(id: t), t != :vector, not address(id: t), not form_code(owner: t).
+forbid leaf_code_differs if address(id: t), form_code(owner: t).
 
-forms_differ(route: r) if
-  route(id: r, sender: f, receiver: g), form(id: f, version: v), form(id: g, version: w), v != w.
-forms_differ(route: r) if
-  route(id: r, sender: f, receiver: g), form(id: f, root: x), form(id: g, root: y), differs(a: x, b: y).
+# What a node's code is looked up by.
+relation coded(node: node, owner: symbol).
 
-# A form holds an address at some depth.
-relation holds_address(form: form).
+coded(node: x, owner: t) if node(id: x, kind: :leaf, name: m), is_symbol(m) = 1, t = symbol(m), leaf_code(leaf: t).
+coded(node: x, owner: k) if node(id: x, kind: k), counts_children(kind: k).
+coded(node: x, owner: :vector) if node(id: x, kind: :vector).
+coded(node: x, owner: :nullary_constructor) if node(id: x, kind: :constructor), not child(parent: x).
+coded(node: x, owner: :payload_constructor) if node(id: x, kind: :constructor), child(parent: x).
 
-holds_address(form: f) if
-  level(form: f, node: x), node(id: x, kind: :leaf, name: m), is_symbol(m) = 1, a = symbol(m), address(id: a).
+# The kinds that state the number of their children, in two bytes, least
+# significant first.
+relation counts_children(kind: node_kind).
 
-# Binding a route: the sender's form and the destination mailbox's form
-# are compared byte for byte, and no form that holds an address at any
-# depth binds. A route names two forms, so a mailbox whose type carries none
-# is bound by no route. Equal forms say nothing about the two sides' tables
-# or figures, which are each image's own.
-relation route(id: symbol, sender: form, receiver: form) lone per id.
-# The outcomes of the decision. A load admits a binding only when it binds;
-# each other outcome is the rule its refusal names.
+counts_children(kind: :tuple).
+counts_children(kind: :record).
+counts_children(kind: :datatype).
+
+# The bytes a name may hold: the printable characters of ASCII without the
+# space, in the order of their codes, from 33 up.
+relation name_alphabet(chars: string).
+
+name_alphabet(chars: "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~").
+
+# The texts of forms: the names of datatypes and constructors, and the
+# labels of fields, a numeric one as its decimal digits.
+relation form_text(text: string).
+
+form_text(text: m) if node(kind: k, name: m), m != "", named(kind: k), k != :leaf.
+form_text(text: l) if child(label: l), l != "".
+form_text(text: t) if number_label(value: v), t = string(v).
+
+# The first n bytes of a text in hex. A character that no name may hold ends
+# it, so such a text has no bytes.
+relation text_prefix(text: string, n: integer, hex: string).
+
+text_prefix(text: t, n: 0, hex: "") if form_text(text: t).
+text_prefix(text: t, n: n + 1, hex: cat(h, hex(32 + i, 2))) if
+  text_prefix(text: t, n: n, hex: h), n < length(t), name_alphabet(chars: a), i = index(a, substr(t, n + 1, 1)), i > 0.
+
+# A text in a form: its bytes and a zero, which no name holds.
+relation text_bytes(text: string, hex: string) lone per text.
+
+text_bytes(text: t, hex: cat(h, "00")) if text_prefix(text: t, n: n, hex: h), n = length(t).
+
+# The bytes of a node before its children: its code, the name of a datatype
+# or a constructor, and the number of children where the kind states it.
+relation node_head(node: node, hex: string) lone per node.
+
+node_head(node: x, hex: cat(hex(c, 2), m, n)) if
+  coded(node: x, owner: o), form_code(owner: o, code: c), head_name(node: x, hex: m), head_count(node: x, hex: n).
+
+relation head_name(node: node, hex: string).
+
+head_name(node: x, hex: h) if node(id: x, kind: k, name: m), named(kind: k), k != :leaf, text_bytes(text: m, hex: h).
+head_name(node: x, hex: "") if node(id: x, kind: :leaf).
+head_name(node: x, hex: "") if node(id: x, kind: k), not named(kind: k).
+
+relation head_count(node: node, hex: string).
+
+head_count(node: x, hex: cat(hex(band(n, 255), 2), hex(shr(n, 8), 2))) if
+  node(id: x, kind: k), counts_children(kind: k), n = count { child(parent: x) }, n < 65536.
+head_count(node: x, hex: "") if node(id: x, kind: k), not counts_children(kind: k).
+
+# The bytes before a child: a field's label, and none for another child.
+relation label_bytes(parent: node, ord: integer, hex: string).
+
+label_bytes(parent: p, ord: k, hex: h) if child(parent: p, ord: k, label: l), l != "", text_bytes(text: l, hex: h).
+label_bytes(parent: p, ord: k, hex: h) if
+  child(parent: p, ord: k, label: ""), number_label(parent: p, ord: k, value: v), t = string(v), text_bytes(text: t, hex: h).
+label_bytes(parent: p, ord: k, hex: "") if child(parent: p, ord: k, label: ""), not number_label(parent: p, ord: k).
+
+# A node with everything below it, in preorder, and its first k children.
+relation node_bytes(node: node, hex: string).
+relation children_bytes(parent: node, k: integer, hex: string).
+
+children_bytes(parent: x, k: 0, hex: "") if node(id: x).
+children_bytes(parent: x, k: k + 1, hex: cat(s, l, h)) if
+  children_bytes(parent: x, k: k, hex: s), child(parent: x, ord: k, node: c), label_bytes(parent: x, ord: k, hex: l),
+  node_bytes(node: c, hex: h).
+node_bytes(node: x, hex: cat(h, s)) if
+  node_head(node: x, hex: h), n = count { child(parent: x) }, children_bytes(parent: x, k: n, hex: s).
+
+# The bytes of a form: its version, then its tree. They can be read in one
+# way only, so two forms of the same bytes are one type.
+relation form_bytes(form: form, hex: string) lone per form.
+
+form_bytes(form: f, hex: cat(hex(v, 2), h)) if form(id: f, version: v, root: r), node_bytes(node: r, hex: h).
+
+# ---------------------------------------------------------------- endpoints and binding
+
+# What an app exports: a route, or a mailbox that its manifest opens. It has
+# one form and one descriptor, and the form is held to the table of that
+# descriptor. The pair is the endpoint's: another type of the same table is
+# no endpoint for it, and nothing binds it.
+relation endpoint(id: symbol, descriptor: descriptor, form: form) lone per id.
+
+# A route names the endpoint that sends and the one that takes, so a form
+# that no table was held to binds nothing. Equal forms say nothing about the
+# two sides' tables or figures, which are each image's own.
+relation route(id: symbol, sender: endpoint, receiver: endpoint) lone per id.
+
+# The outcomes of the decision. A load admits a binding only when it binds.
 relation binding_outcome(name: symbol).
-binding_outcome(name: :address_on_route). binding_outcome(name: :forms_differ).
-binding_outcome(name: :binds).
+binding_outcome(name: :forms_differ). binding_outcome(name: :binds).
 relation binding(route: route, outcome: binding_outcome) lone per route.
 
-relation crosses_address(route: route).
+# A route whose two forms have the same bytes. One of which either form has
+# no bytes is not among them, so it does not bind.
+relation equal_forms(route: route).
 
-crosses_address(route: r) if route(id: r, sender: f), holds_address(form: f).
-crosses_address(route: r) if route(id: r, receiver: f), holds_address(form: f).
+equal_forms(route: r) if
+  route(id: r, sender: a, receiver: b), endpoint(id: a, form: f), endpoint(id: b, form: g),
+  form_bytes(form: f, hex: s), form_bytes(form: g, hex: s).
 
-binding(route: r, outcome: :address_on_route) if crosses_address(route: r).
-binding(route: r, outcome: :forms_differ) if
-  route(id: r), not crosses_address(route: r), forms_differ(route: r).
-binding(route: r, outcome: :binds) if
-  route(id: r), not crosses_address(route: r), not forms_differ(route: r).
+binding(route: r, outcome: :binds) if equal_forms(route: r).
+binding(route: r, outcome: :forms_differ) if route(id: r), not equal_forms(route: r).
 
 # ---------------------------------------------------------------- form rules
 #
@@ -354,6 +450,16 @@ forbid form_too_large if
 forbid form_too_large if
   level(form: f, n: k), bound(id: :form_levels, n: b), k > b.
 
+# A form is refused past its bound of bytes. Prevents a name as long as an
+# image, which the bounds on nodes and levels do not see.
+forbid form_too_long if
+  form_bytes(form: f, hex: h), n = length(h) / 2, bound(id: :form_bytes, n: b), n > b.
+
+# A name holds printable characters of ASCII other than the space. Prevents
+# a name that a terminal acts on or that looks like another, and two names
+# that one zero byte would join.
+forbid name_unprintable if form_text(text: t), not text_bytes(text: t).
+
 # A node has as many children as its kind allows. Prevents a reader that
 # expects a payload, a component or an element that is not there.
 forbid children_count_differs if
@@ -365,14 +471,13 @@ forbid children_count_differs if
 # stops at the gap and leaves the rest of the node unread.
 forbid child_gap if child(parent: p, ord: k), k > 0, j = k - 1, not child(parent: p, ord: j).
 
-# A leaf names a leaf type of the wire table. Prevents a form whose leaf no
-# codec can size.
+# A leaf names a leaf type that has a byte in a form. Prevents a form whose
+# leaf no codec can size; an address, which means something only in its own
+# app, carried into another; and a u8 vector and a u16 vector having one
+# form, as they would with a vector for a leaf.
 forbid leaf_type_unknown if node(id: x, kind: :leaf, name: m), is_symbol(m) = 0.
-forbid leaf_type_unknown if node(id: x, kind: :leaf, name: m), is_symbol(m) = 1, t = symbol(m), not leaf(id: t).
-
-# A vector is a node with its element, never a leaf. Prevents a u8 vector
-# and a u16 vector having one form.
-forbid vector_as_leaf if node(id: x, kind: :leaf, name: "vector").
+forbid leaf_type_unknown if
+  node(id: x, kind: :leaf, name: m), is_symbol(m) = 1, t = symbol(m), not leaf_code(leaf: t).
 
 # A datatype holds constructors and only constructors, and a constructor
 # sits only in a datatype. Prevents a constructor's name read as a type or
@@ -381,6 +486,7 @@ forbid constructor_misplaced if
   child(parent: p, node: x), node(id: p, kind: :datatype), not node(id: x, kind: :constructor).
 forbid constructor_misplaced if
   child(parent: p, node: x), node(id: x, kind: :constructor), not node(id: p, kind: :datatype).
+forbid constructor_misplaced if form(root: x), node(id: x, kind: :constructor).
 
 # A node has a name exactly when its kind carries one. Prevents two forms
 # that differ only in a name no reader looks at.
@@ -406,6 +512,20 @@ forbid label_differs if field_of(parent: p, ord: k), not labeled(parent: p, ord:
 forbid label_differs if child(parent: p, ord: k, label: l), l != "", number_label(parent: p, ord: k).
 forbid label_differs if child(parent: p, label: l), l != "", not node(id: p, kind: :record).
 forbid label_differs if number_label(parent: p, ord: k), not field_of(parent: p, ord: k).
+# A numeric label is a positive number, and no name begins with a digit.
+# Prevents a number and a name with the same bytes.
+forbid label_differs if number_label(parent: p, ord: k, value: v), v < 1.
+forbid label_differs if child(parent: p, label: l), l != "", index("0123456789", substr(l, 1, 1)) > 0.
+
+# A record field whose label is not its place as a tuple's component.
+relation label_off_place(parent: node, ord: integer).
+
+label_off_place(parent: p, ord: k) if field_of(parent: p, ord: k), v = k + 1, not number_label(parent: p, ord: k, value: v).
+
+# A record of two or more fields labeled 1, 2 and so on is a tuple to the
+# language, so it is written as one. Prevents one type having two forms.
+forbid tuple_as_record if
+  node(id: p, kind: :record), n = count { child(parent: p) }, n >= 2, not label_off_place(parent: p).
 
 # A record's fields are in label order, the order of the layout: numeric
 # labels first, by value, then names in byte order, so `{2 = a, 10 = b}`
@@ -908,10 +1028,12 @@ forbid nullable_payload_nullable if
 # its payload's entries alone, as a flat datatype of one constructor has no
 # entry; a vector one vector entry whose element run is its element.
 
-# A form of a type whose table is the descriptor's. A descriptor whose types
-# cross no route has none, and one table may have several: `int` and
-# `{a : int}` have one table and two forms.
+# A form held to a descriptor's table, by an endpoint that states both. A
+# descriptor of no endpoint has none, and one table may have several: `int`
+# and `{a : int}` have one table and two forms.
 relation describes(descriptor: descriptor, form: form).
+
+describes(descriptor: d, form: f) if endpoint(descriptor: d, form: f).
 
 # The nodes of described forms and the points between a run's entries.
 relation described(node: node).

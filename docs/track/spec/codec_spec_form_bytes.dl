@@ -1,4 +1,5 @@
 item(id: :codec_spec_form_bytes, title: "spec/codec does not state a canonical form's node codes and bytes, the bytes of a name or the endpoint a form belongs to", severity: :high) {
+  closed(as: :done, note: "spec/codec derives a form's bytes (form_bytes), bounds them (form_too_long), says what a name may hold (name_unprintable) and pairs a form with a descriptor in an endpoint, which a route names").
   tag(name: :spec).
   tag(name: :security).
   body(text: """
@@ -6,20 +7,8 @@ item(id: :codec_spec_form_bytes, title: "spec/codec does not state a canonical f
     M8's codec and binding rather than by the G6 decisions: the node codes and bytes of a
     canonical form, which binding compares byte for byte; that every name of a node and every
     label is printable ASCII without a space, and a named bound on the bytes of a form, each
-    with a forbidden sample (design 12, "Routes between apps"); a
-    sample per branch of the multi-branch rules (nullable_ctors_differ's constructor count,
-    constructor_unknown's run branch, shape_differs' box-without-run and run-without-box
-    branches, table_too_wide's run branch, with keys on table_too_wide); test names that still carry review-finding names (C1, H1).
-    From the review of the figures part: no sample covers a two-byte
-    tag, i8, a packed u8 or i8 vector, pid, service, u64 or i64 (medium); no sample per branch
-    of figure_differs (not figures, objects, smallest, largest), reply_target_differs (negative
-    slot, negative registration), vector_element_differs (element run on a non-vector),
-    element_holds_object (n), end_mark_differs (element run without end mark), root_run_reused
-    (element run), sample_differs and sample_outside_figures branches (medium); no corpus record
-    of a slot-element vector whose count times its slots wraps 32 bits, e.g. a (u8 * u8 * u8)
-    vector of count 0x55555556 refused as length_past_record (medium); visits_per_byte and
-    visits_per_object checked only by the test's decoder, not derived (low); sample tokens not
-    checked to be hex of eight characters, negative object numbers not refused (low).
+    with a forbidden sample (design 12, "Routes between apps"). The samples that rules of
+    several branches lack are item codec_spec_samples_per_branch.
     From records:reviews/2026-12-22-message-design-astra-max.md@73e421f (H3): `describes` holds
     any number of forms for a descriptor, but the pair belongs to an exported endpoint, a route
     or a mailbox that a route or the host may reach. State the endpoint with its descriptor and

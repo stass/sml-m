@@ -20,7 +20,7 @@ descriptor(id: :pair, app: :vectors_app, root: :pair_root, slots: 2).
 figures(descriptor: :pair, objects: 0, words: 0, smallest: 6, largest: 6).
 entry(id: :pair_u32, run: :pair_root, ord: 0, type: :u32).
 entry(id: :pair_i16, run: :pair_root, ord: 1, type: :i16).
-describes(descriptor: :pair, form: :pair_form).
+endpoint(id: :pair, descriptor: :pair, form: :pair_form).
 form(id: :pair_form, version: 1, root: :pr).
 node(id: :pr, kind: :tuple, name: "").
 node(id: :pr_u32, kind: :leaf, name: "u32").
@@ -39,7 +39,7 @@ descriptor(id: :floats, app: :vectors_app, root: :floats_root, slots: 3).
 figures(descriptor: :floats, objects: 0, words: 0, smallest: 12, largest: 12).
 entry(id: :floats_f32, run: :floats_root, ord: 0, type: :f32).
 entry(id: :floats_real, run: :floats_root, ord: 1, type: :real).
-describes(descriptor: :floats, form: :floats_form).
+endpoint(id: :floats, descriptor: :floats, form: :floats_form).
 form(id: :floats_form, version: 1, root: :fl).
 node(id: :fl, kind: :tuple, name: "").
 node(id: :fl_f32, kind: :leaf, name: "f32").
@@ -66,7 +66,7 @@ end_mark(run: :pick_b, leaves: :inline).
 entry(id: :pick_b_u16, run: :pick_b, ord: 0, type: :u16).
 entry(id: :pick_b_u8, run: :pick_b, ord: 1, type: :u8).
 alternative(entry: :pick, ctor: 2, unused: 2).
-describes(descriptor: :pick, form: :pick_form).
+endpoint(id: :pick, descriptor: :pick, form: :pick_form).
 form(id: :pick_form, version: 1, root: :pk).
 node(id: :pk, kind: :datatype, name: "t.pick").
 node(id: :pk_a, kind: :constructor, name: "A").
@@ -97,7 +97,7 @@ sample(id: :pick_tag, descriptor: :pick, wire: "03", outcome: :tag_out_of_range)
 descriptor(id: :blob, app: :vectors_app, root: :blob_root, slots: 3).
 figures(descriptor: :blob, objects: 1, words: 18, smallest: 4, largest: 508).
 entry(id: :blob_bytes, run: :blob_root, ord: 0, type: :bytes).
-describes(descriptor: :blob, form: :blob_form).
+endpoint(id: :blob, descriptor: :blob, form: :blob_form).
 form(id: :blob_form, version: 1, root: :bl).
 node(id: :bl, kind: :leaf, name: "bytes").
 
@@ -120,7 +120,7 @@ array_shape(id: :shorts_shape, kind: :vector, width: 2, kinds: "").
 element_run(entry: :shorts_vector, run: :shorts_element).
 end_mark(run: :shorts_element, leaves: :element).
 entry(id: :shorts_u16, run: :shorts_element, ord: 0, type: :u16).
-describes(descriptor: :shorts, form: :shorts_form).
+endpoint(id: :shorts, descriptor: :shorts, form: :shorts_form).
 form(id: :shorts_form, version: 1, root: :sh).
 node(id: :sh, kind: :vector, name: "").
 node(id: :sh_u16, kind: :leaf, name: "u16").
@@ -146,7 +146,7 @@ alternative(entry: :opts_option, ctor: 1, unused: 0).
 run_of(entry: :opts_option, ctor: 1, run: :opts_some).
 end_mark(run: :opts_some, leaves: :inline).
 entry(id: :opts_u8, run: :opts_some, ord: 0, type: :u8).
-describes(descriptor: :opts, form: :opts_form).
+endpoint(id: :opts, descriptor: :opts, form: :opts_form).
 form(id: :opts_form, version: 1, root: :op).
 node(id: :op, kind: :vector, name: "").
 node(id: :op_option, kind: :datatype, name: "basis.option").
@@ -164,13 +164,11 @@ decoded_object(sample: :opts_two, ord: 0, words: "00000000 00000000 00000001 000
 sample(id: :opts_tag, descriptor: :opts, wire: "0100000002", outcome: :tag_out_of_range).
 
 # ---------------------------------------------------------------- back
+# A reply address stays in its app, so no form can state the type.
 
 descriptor(id: :back, app: :vectors_app, root: :back_root, slots: 3).
 figures(descriptor: :back, objects: 0, words: 0, smallest: 12, largest: 12).
 entry(id: :back_reply, run: :back_root, ord: 0, type: :reply_to).
-describes(descriptor: :back, form: :back_form).
-form(id: :back_form, version: 1, root: :bk).
-node(id: :bk, kind: :leaf, name: "reply_to").
 
 sample(id: :back_value, descriptor: :back, wire: "2a0000000100000000000000", outcome: :decodes).
 decoded(sample: :back_value, slots: "0000002a 00000001 00000000").

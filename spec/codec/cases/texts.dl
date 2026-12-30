@@ -121,7 +121,7 @@ run_of(entry: :label, ctor: 0, run: :label_named).
 end_mark(run: :label_named, leaves: :inline).
 entry(id: :label_string, run: :label_named, ord: 0, type: :string).
 alternative(entry: :label, ctor: 1, unused: 3).
-describes(descriptor: :label, form: :label_form).
+endpoint(id: :label, descriptor: :label, form: :label_form).
 form(id: :label_form, version: 1, root: :lb).
 node(id: :lb, kind: :datatype, name: "t.label").
 node(id: :lb_named, kind: :constructor, name: "Named").

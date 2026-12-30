@@ -97,11 +97,10 @@ load_phase(id: :bindings, rank: 8).
 
 # Each rule of this specification that a load runs, with its phase and its
 # rank in the one order: an input breaking several rules gets the refusal
-# of the lowest rank. The binding decision tests both forms for an address
-# before it compares them. A rule
-# named after a constraint is that constraint; the others are declarations
-# (`entry`, `device_binding`, `binding`) or a fact of the call that no build
-# fact holds (`call_state`, `selection_null`). `capacity_exceeded` is the rule
+# of the lowest rank. A rule named after a constraint is that constraint; the
+# others are declarations (`entry`, `device_binding`, `binding`) or a fact of
+# the call that no build fact holds (`call_state`, `selection_null`).
+# `capacity_exceeded` is the rule
 # whose outcomes are `required_app_does_not_fit` and `optional_app_left_out`;
 # `setting_not_admitted` judges each need, the rules from `need_unbound` to
 # `requested_whole_has_other_values` are those that decide a need which policy leaves
@@ -113,9 +112,9 @@ load_phase(id: :bindings, rank: 8).
 # a case states a number, the length of a string of bytes and the pad that a
 # parameter names, and it states no end policy of its own, so none breaks
 # `requested_end_refused` here;
-# `forms_differ` and `address_on_route` are the outcomes of the binding
-# decision, which `route_forms_differ` checks at build for the first.
-relation load_rule(rule: symbol, phase: load_phase, rank: 1..40)
+# `forms_differ` is the outcome of the binding decision that refuses, which
+# `route_forms_differ` checks at build.
+relation load_rule(rule: symbol, phase: load_phase, rank: 1..39)
   lone per rule, lone per rank.
 load_rule(rule: :call_state, phase: :call, rank: 1).
 load_rule(rule: :selection_exceeds_app_slots, phase: :selection, rank: 2).
@@ -155,8 +154,7 @@ load_rule(rule: :unit_check_refused, phase: :policy, rank: 35).
 load_rule(rule: :process_block_too_large, phase: :capacity, rank: 36).
 load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 37).
 load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 38).
-load_rule(rule: :address_on_route, phase: :bindings, rank: 39).
-load_rule(rule: :forms_differ, phase: :bindings, rank: 40).
+load_rule(rule: :forms_differ, phase: :bindings, rank: 39).
 
 # The engine-wide reservations the board states in bytes.
 relation reservation_kind(id: symbol).

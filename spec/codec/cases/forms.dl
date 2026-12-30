@@ -1,17 +1,38 @@
-# Canonical forms and route binding.
+# Canonical forms, the endpoints they belong to and what binds a route
+# between two apps. An endpoint has the name of its form, and of its
+# descriptor where that serves no other.
+
+app(id: :sender, limit: 64).
+app(id: :taker, limit: 64).
 
 # f32 against u32, and real against u64: the same bytes on the wire, other
 # forms, no binding.
 form(id: :temp_f32, version: 1, root: :tf).
 node(id: :tf, kind: :leaf, name: "f32").
+descriptor(id: :temp_f32, app: :sender, root: :temp_f32_root, slots: 1).
+figures(descriptor: :temp_f32, objects: 0, words: 0, smallest: 4, largest: 4).
+entry(id: :temp_f32_f32, run: :temp_f32_root, ord: 0, type: :f32).
+endpoint(id: :temp_f32, descriptor: :temp_f32, form: :temp_f32).
 form(id: :temp_u32, version: 1, root: :tu).
 node(id: :tu, kind: :leaf, name: "u32").
+descriptor(id: :temp_u32, app: :taker, root: :temp_u32_root, slots: 1).
+figures(descriptor: :temp_u32, objects: 0, words: 0, smallest: 4, largest: 4).
+entry(id: :temp_u32_u32, run: :temp_u32_root, ord: 0, type: :u32).
+endpoint(id: :temp_u32, descriptor: :temp_u32, form: :temp_u32).
 route(id: :float_against_int, sender: :temp_f32, receiver: :temp_u32).
 
 form(id: :wide_real, version: 1, root: :wr).
 node(id: :wr, kind: :leaf, name: "real").
+descriptor(id: :wide_real, app: :sender, root: :wide_real_root, slots: 2).
+figures(descriptor: :wide_real, objects: 0, words: 0, smallest: 8, largest: 8).
+entry(id: :wide_real_real, run: :wide_real_root, ord: 0, type: :real).
+endpoint(id: :wide_real, descriptor: :wide_real, form: :wide_real).
 form(id: :wide_u64, version: 1, root: :wu).
 node(id: :wu, kind: :leaf, name: "u64").
+descriptor(id: :wide_u64, app: :taker, root: :wide_u64_root, slots: 2).
+figures(descriptor: :wide_u64, objects: 0, words: 0, smallest: 8, largest: 8).
+entry(id: :wide_u64_u64, run: :wide_u64_root, ord: 0, type: :u64).
+endpoint(id: :wide_u64, descriptor: :wide_u64, form: :wide_u64).
 route(id: :real_against_u64, sender: :wide_real, receiver: :wide_u64).
 
 # datatype reply = Data of u16 vector | Missing, written by two images.
@@ -25,6 +46,22 @@ child(parent: :ra, ord: 0, node: :ra_data, label: "").
 child(parent: :ra, ord: 1, node: :ra_missing, label: "").
 child(parent: :ra_data, ord: 0, node: :ra_vec, label: "").
 child(parent: :ra_vec, ord: 0, node: :ra_u16, label: "").
+descriptor(id: :reply_a, app: :sender, root: :reply_a_root, slots: 1).
+figures(descriptor: :reply_a, objects: 1, words: 17, smallest: 1, largest: 509).
+entry(id: :reply_a, run: :reply_a_root, ord: 0, type: :datatype).
+datatype_entry(entry: :reply_a, repr: :nullable, ctors: 2, layout: "n").
+alternative(entry: :reply_a, ctor: 0, unused: 0).
+run_of(entry: :reply_a, ctor: 0, run: :reply_a_data).
+end_mark(run: :reply_a_data, leaves: :inline).
+entry(id: :reply_a_vector, run: :reply_a_data, ord: 0, type: :vector).
+vector_shape(entry: :reply_a_vector, shape: :reply_a_shape).
+array_shape(id: :reply_a_shape, kind: :vector, width: 2, kinds: "").
+element_run(entry: :reply_a_vector, run: :reply_a_element).
+end_mark(run: :reply_a_element, leaves: :element).
+entry(id: :reply_a_u16, run: :reply_a_element, ord: 0, type: :u16).
+alternative(entry: :reply_a, ctor: 1, unused: 0).
+null_alternative(entry: :reply_a, ctor: 1).
+endpoint(id: :reply_a, descriptor: :reply_a, form: :reply_a).
 
 form(id: :reply_b, version: 1, root: :rb).
 node(id: :rb, kind: :datatype, name: "store.reply").
@@ -36,6 +73,22 @@ child(parent: :rb, ord: 0, node: :rb_data, label: "").
 child(parent: :rb, ord: 1, node: :rb_missing, label: "").
 child(parent: :rb_data, ord: 0, node: :rb_vec, label: "").
 child(parent: :rb_vec, ord: 0, node: :rb_u16, label: "").
+descriptor(id: :reply_b, app: :taker, root: :reply_b_root, slots: 1).
+figures(descriptor: :reply_b, objects: 1, words: 17, smallest: 1, largest: 509).
+entry(id: :reply_b, run: :reply_b_root, ord: 0, type: :datatype).
+datatype_entry(entry: :reply_b, repr: :nullable, ctors: 2, layout: "n").
+alternative(entry: :reply_b, ctor: 0, unused: 0).
+run_of(entry: :reply_b, ctor: 0, run: :reply_b_data).
+end_mark(run: :reply_b_data, leaves: :inline).
+entry(id: :reply_b_vector, run: :reply_b_data, ord: 0, type: :vector).
+vector_shape(entry: :reply_b_vector, shape: :reply_b_shape).
+array_shape(id: :reply_b_shape, kind: :vector, width: 2, kinds: "").
+element_run(entry: :reply_b_vector, run: :reply_b_element).
+end_mark(run: :reply_b_element, leaves: :element).
+entry(id: :reply_b_u16, run: :reply_b_element, ord: 0, type: :u16).
+alternative(entry: :reply_b, ctor: 1, unused: 0).
+null_alternative(entry: :reply_b, ctor: 1).
+endpoint(id: :reply_b, descriptor: :reply_b, form: :reply_b).
 route(id: :same_reply, sender: :reply_a, receiver: :reply_b).
 
 # The same datatype with a bytes payload: u16 vector against bytes.
@@ -47,19 +100,28 @@ node(id: :rc_missing, kind: :constructor, name: "Missing").
 child(parent: :rc, ord: 0, node: :rc_data, label: "").
 child(parent: :rc, ord: 1, node: :rc_missing, label: "").
 child(parent: :rc_data, ord: 0, node: :rc_bytes, label: "").
+descriptor(id: :reply_bytes, app: :taker, root: :reply_bytes_root, slots: 4).
+figures(descriptor: :reply_bytes, objects: 1, words: 17, smallest: 1, largest: 509).
+entry(id: :reply_bytes, run: :reply_bytes_root, ord: 0, type: :datatype).
+datatype_entry(entry: :reply_bytes, repr: :flat, ctors: 2, layout: "snss").
+alternative(entry: :reply_bytes, ctor: 0, unused: 0).
+run_of(entry: :reply_bytes, ctor: 0, run: :reply_bytes_data).
+end_mark(run: :reply_bytes_data, leaves: :inline).
+entry(id: :reply_bytes_bytes, run: :reply_bytes_data, ord: 0, type: :bytes).
+alternative(entry: :reply_bytes, ctor: 1, unused: 3).
+endpoint(id: :reply_bytes, descriptor: :reply_bytes, form: :reply_bytes).
 route(id: :vector_against_bytes, sender: :reply_a, receiver: :reply_bytes).
 
-# {n : u8, to : reply_to vector}: a reply address inside a vector element
-# keeps the type off every route.
+# {n : u8, to : u32 vector}: named labels, in the order of their bytes. A
+# form that no endpoint states, so no route can name it.
 form(id: :fanout, version: 1, root: :fo).
 node(id: :fo, kind: :record, name: "").
 node(id: :fo_vec, kind: :vector, name: "").
-node(id: :fo_to, kind: :leaf, name: "reply_to").
+node(id: :fo_to, kind: :leaf, name: "u32").
 node(id: :fo_n, kind: :leaf, name: "u8").
 child(parent: :fo, ord: 0, node: :fo_n, label: "n").
 child(parent: :fo, ord: 1, node: :fo_vec, label: "to").
 child(parent: :fo_vec, ord: 0, node: :fo_to, label: "").
-route(id: :address_in_element, sender: :fanout, receiver: :fanout).
 
 # {2 : u8, 10 : u16, id : u8}: numeric labels by value, so 2 before 10,
 # then names; written by two images, the same form. Byte order of the
@@ -74,6 +136,12 @@ child(parent: :na, ord: 1, node: :na_10, label: "").
 child(parent: :na, ord: 2, node: :na_id, label: "id").
 number_label(parent: :na, ord: 0, value: 2).
 number_label(parent: :na, ord: 1, value: 10).
+descriptor(id: :numbered_a, app: :sender, root: :numbered_a_root, slots: 3).
+figures(descriptor: :numbered_a, objects: 0, words: 0, smallest: 4, largest: 4).
+entry(id: :numbered_a_2, run: :numbered_a_root, ord: 0, type: :u8).
+entry(id: :numbered_a_10, run: :numbered_a_root, ord: 1, type: :u16).
+entry(id: :numbered_a_id, run: :numbered_a_root, ord: 2, type: :u8).
+endpoint(id: :numbered_a, descriptor: :numbered_a, form: :numbered_a).
 
 form(id: :numbered_b, version: 1, root: :nb).
 node(id: :nb, kind: :record, name: "").
@@ -85,9 +153,16 @@ child(parent: :nb, ord: 1, node: :nb_10, label: "").
 child(parent: :nb, ord: 2, node: :nb_id, label: "id").
 number_label(parent: :nb, ord: 0, value: 2).
 number_label(parent: :nb, ord: 1, value: 10).
+descriptor(id: :numbered_b, app: :taker, root: :numbered_b_root, slots: 3).
+figures(descriptor: :numbered_b, objects: 0, words: 0, smallest: 4, largest: 4).
+entry(id: :numbered_b_2, run: :numbered_b_root, ord: 0, type: :u8).
+entry(id: :numbered_b_10, run: :numbered_b_root, ord: 1, type: :u16).
+entry(id: :numbered_b_id, run: :numbered_b_root, ord: 2, type: :u8).
+endpoint(id: :numbered_b, descriptor: :numbered_b, form: :numbered_b).
 route(id: :same_numbered, sender: :numbered_a, receiver: :numbered_b).
 
-# {2 : u8, 11 : u16, id : u8}: another numeric label, another form.
+# {2 : u8, 11 : u16, id : u8}: another numeric label, another form, of the
+# same table: one descriptor serves two endpoints, and a route binds one.
 form(id: :numbered_c, version: 1, root: :nc).
 node(id: :nc, kind: :record, name: "").
 node(id: :nc_2, kind: :leaf, name: "u8").
@@ -98,4 +173,5 @@ child(parent: :nc, ord: 1, node: :nc_11, label: "").
 child(parent: :nc, ord: 2, node: :nc_id, label: "id").
 number_label(parent: :nc, ord: 0, value: 2).
 number_label(parent: :nc, ord: 1, value: 11).
+endpoint(id: :numbered_c, descriptor: :numbered_b, form: :numbered_c).
 route(id: :numbers_differ, sender: :numbered_a, receiver: :numbered_c).

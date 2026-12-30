@@ -48,7 +48,7 @@ entry(id: :fixed_five, run: :fixed, ord: 4, type: :u8).
 entry(id: :fixed_six, run: :fixed, ord: 5, type: :u8).
 entry(id: :fixed_seven, run: :fixed, ord: 6, type: :u8).
 
-describes(descriptor: :mixed, form: :mixed_form).
+endpoint(id: :mixed, descriptor: :mixed, form: :mixed_form).
 form(id: :mixed_form, version: 1, root: :mx).
 node(id: :mx, kind: :datatype, name: "t.mixed").
 node(id: :mx_parts, kind: :constructor, name: "Parts").

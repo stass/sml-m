@@ -52,7 +52,7 @@ entry(id: :q1_u32b, run: :q1, ord: 2, type: :u32).
 entry(id: :q1_u32c, run: :q1, ord: 3, type: :u32).
 
 # The canonical form the table describes.
-describes(descriptor: :boxes, form: :boxes_form).
+endpoint(id: :boxes, descriptor: :boxes, form: :boxes_form).
 form(id: :boxes_form, version: 1, root: :bx).
 node(id: :bx, kind: :datatype, name: "t.msg").
 node(id: :bx_p, kind: :constructor, name: "P").

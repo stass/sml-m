@@ -53,11 +53,25 @@ fun note (_ : string) = ()
 datatype label_message = Named of string | Unnamed
 fun label (_ : label_message) = ()
 
+fun temp_f32 (_ : f32) = ()
+fun temp_u32 (_ : u32) = ()
+fun wide_real (_ : real) = ()
+fun wide_u64 (_ : u64) = ()
+datatype samples = Data of u16 vector | Missing
+fun reply_a (_ : samples) = ()
+fun reply_b (_ : samples) = ()
+datatype samples_bytes = Data of bytes | Missing
+fun reply_bytes (_ : samples_bytes) = ()
+fun numbered_a (_ : { 2 : u8, 10 : u16, id : u8 }) = ()
+fun numbered_b (_ : { 2 : u8, 10 : u16, id : u8 }) = ()
+
 fun main () =
   let
     val first = (boxes, mode, nested, nine, reply, lexes, one, none)
     val second = (pair, floats, pick, blob, shorts, opts, mixed, wraps)
     val third = (twice, node, note, label)
+    val fourth = (temp_f32, temp_u32, wide_real, wide_u64)
+    val fifth = (reply_a, reply_b, reply_bytes, numbered_a, numbered_b)
   in
     ()
   end
