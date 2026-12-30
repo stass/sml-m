@@ -162,10 +162,10 @@ A dot is given no color but its old one or its new one, so nothing flickers. A t
 | nRF54L15 | A generator in the unit CRACEN, listed as a "NIST SP 800-90B random number generator" | [H26] 7, the list of security features, and 7.8.1 |
 | ESP32-S3: T-Deck | 32 bits at each read of `RNG_DATA_REG`, true while an analog converter or the clock `RC_FAST_CLK` is on, and else "pseudo-random numbers will be returned" | [H60] 25.3, 25.4 |
 | Alif Ensemble | A generator in the secure part of the chip, which the application's processor asks by a service | [H44] 3.6.3.3 |
-| A board under Zephyr | The entropy device of the board, by `entropy_get_entropy`, where the board has one | [H37] `include/zephyr/drivers/entropy.h` |
+| A board under Zephyr | The entropy device of the board, where it has one; section 30 says by which call | [H37] `include/zephyr/drivers/entropy.h` |
 | QEMU `mps3-an547` | None | |
 
-The RP2350 and the two nRF52 chips name a time that is not fixed, and the RP2040 gives a bit at a read. That is why the chip is asked at the start, where a wait costs nobody a frame, and never in a call. How a port reads its source, and which clocks it turns on for it, is its target's own section's to state when it is built.
+The RP2350 and the two nRF52 chips name a time that is not fixed, and the RP2040 gives a bit at a read. That is why the chip is asked at the start, where a wait costs nobody a frame, and never in a call. How a port reads its source, within which bound, and which clocks it turns on for it, is its target's own section's to state: section 23 for the RP2040, section 35 for the RP2350, and section 30 for the boards under Zephyr. The nRF54L15's firmwares without Zephyr are all of the tests, and they state their start.
 
 **A port asks within a stated time, and otherwise hands a stated start.** Each port bounds its attempt. A source that has not answered within the bound, one that reports a failure, and a port that has none all give the port's stated start, and the firmware starts as it would. Chance then begins alike, and the board's page says so of a port without a source. QEMU is such a port, and the Alif boards are until their port asks the service.
 

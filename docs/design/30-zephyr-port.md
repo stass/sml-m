@@ -101,6 +101,25 @@ What waits for a stop is less than on bare metal, since native work preempts the
 
 In logical time the scripted mode supplies the clock from its schedule, as on every port, and uses none of the three.
 
+### The start of chance
+
+A firmware that runs programs, the ready-made one or an application's, asks the board's entropy device once, before it makes the engine (section 46, "Chance"). The device is the one that the devicetree chooses as `zephyr,entropy`; the port's option for it is on where there is one and turns its driver on. A firmware of the tests states its start. Zephyr's own test generator is another interface's, `sys_rand_get`, and the port calls nothing of that; an entropy device is a chip's.
+
+**The port waits for no source without a bound.** `entropy_get_entropy` may wait for ever: the nRF52's driver waits on a semaphore that only the generator's interrupt gives [H37, `drivers/entropy/entropy_nrf5.c`]. So the port asks by `entropy_get_entropy_isr` without its flag for waiting, which gives the bytes that are there, and asks again until it has four or ten milliseconds have passed. Then it hands the stated start, 0. So it does too at a failure, on a board without a device, and with a driver that has no such call. The bound is generous: the driver collects from boot on, and a byte takes 30 microseconds as a rule, or 120 with the correction of bias, which a start does not need [H87, 6.19]. Two chips' drivers do not keep to that call:
+
+| Board | What answers | What the port does |
+|---|---|---|
+| micro:bit, nRF52840 Dongle, Bangle.js 2 | The generator from thermal noise, by the driver's store of bytes | The call above |
+| ESP32-S3 | `RNG_DATA_REG`, by a driver that has only the call that may wait | It makes that call. The wait there is for the processor's count of cycles, which ends within 0.1 ms [H37, `drivers/entropy/entropy_esp32.c`] |
+| nRF54L15 | CRACEN's generator. In both calls the driver waits for the unit's cipher with no bound, and at boot for the generator [H37, `drivers/entropy/entropy_nrf_cracen.c`; H33, `drivers/src/nrfx_cracen.c`] | It starts the generator itself and takes a word of its store, within the ten milliseconds. The option turns no driver on |
+| QEMU's Cortex-M4 | None | The stated start |
+
+A firmware of the nRF54L15 with Bluetooth has the driver all the same, for Zephyr's link layer. The driver then waits at boot, before any code of the port, for a generator that must answer: a chip whose generator is broken does not start such a firmware, with the port's reading or without it (tracker `cracen_seeding_unbounded`).
+
+On the ESP32-S3 the register is random only while a converter or the clock `RC_FAST_CLK` feeds it [H60, 25.4]. The converters rest without a radio. Zephyr's loader, which is a part of each firmware here, gives the digital part that clock at every start and leaves it on [H37, `soc/espressif/common/loader.c`; H62, `zephyr/esp32s3/src/soc_random.c` of the module `hal_espressif`], so the port turns nothing on.
+
+**What it costs.** A firmware without Bluetooth gains the driver of an nRF52: 0.9 KB of flash and 72 bytes of RAM. With Bluetooth the driver is there already.
+
 ### Posting, and drivers in threads
 
 `smlm_post_isr` and `smlm_request_stop` are called from Zephyr's contexts: a callback that one of Zephyr's drivers makes from its interrupt handler, the kernel timer's expiry, or a thread of a driver of ours. Each context that posts has a ring of its own, which section 14 gives every producer, so the port has no exclusion among producers to provide and masks nothing for a post. The port's post is one call that publishes the record and then rings the doorbell, so no driver can publish and leave the engine asleep; a post that finds the ring full rings nothing, since each record in the ring has rung. The ring masks interrupts for the semaphore's own short stretch and never waits.
