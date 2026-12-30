@@ -1,6 +1,5 @@
 item(id: :macos_download_refused, title: "macOS refuses the programs of a downloaded archive", severity: :high) {
   serves(criterion: "0.1: a macOS download that opens").
-  tag(name: :question).
   tag(name: :tooling).
   body(text: """
     The owner decided on 17 December 2026 that the macOS binaries are not signed or notarized
@@ -33,11 +32,17 @@ item(id: :macos_download_refused, title: "macOS refuses the programs of a downlo
         Up to five refusals before the first LED.
     Example: with B a person types curl -LO URL and tar -xzf FILE, then smlm new blink.
 
-    The owner has a paid developer account (30 December 2026), so (A) costs no purchase. It would
-    reverse the decision of 17 December.
+    The owner on 30 December 2026: (A), sign and notarize for 0.1, with the developer account that
+    the owner has. This replaces the decision of 17 December.
+
+    Left to do: the owner's Developer ID Application certificate and the credentials of notarytool
+    on the Mac that makes the release, neither in the tree; whether the download is a tar file,
+    whose first start asks Apple over the network, or a package, to which a ticket is attached;
+    the exception that picotool needs under the hardened runtime; signing as a step of its own
+    behind make archive, so that the archive builds without an account; docs/download.md, which
+    says that the programs are not signed.
 
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
-    up item 1, on the owner's answer.
+    up item 1.
     """).
-  asks(question: "How does a person get the unsigned macOS archive past Gatekeeper: sign and notarize with the developer account that you have, against the decision of 17 December 2026 (A), a curl command on the download page (B), or System Settings (C)? Recommended: B for 0.1, and A once people who do not use a terminal are to have it.").
 }

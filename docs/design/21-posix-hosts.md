@@ -173,7 +173,7 @@ What a person downloads is one file for each platform, which `make archive` make
 
 **The page of the download** is `docs/download.md`: which archive is for which computer, how it is fetched, compared with the SHA-256 digest that is published beside its address, and unpacked, which file is for which board and which page goes on from there, what to do after a copy of the firmware that was cut (section 28), and what macOS says of the programs. It goes with the archive too, so it can be read where the network is not.
 
-A person who downloads the archive with a browser meets macOS's refusal of programs that Apple does not know, since the binaries are not signed (section 20, "Decisions recorded"; tracker `macos_download_refused`).
+The macOS binaries are signed with a Developer ID and notarized by Apple, so a person who downloads them with a browser meets no refusal (section 20, "Decisions recorded"; tracker `macos_download_refused`). Making them needs the owner's certificate, which is not in the tree; a build from source needs none.
 
 ## Invariants
 
