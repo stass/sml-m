@@ -11,6 +11,8 @@ item(id: :zephyr_replaced_alarm_stops_early, title: "On the emulated ESP32-S3 a 
     emulator or in the test. A stop too early costs the engine one run in vain; the test
     stale_firing_costs_one_run allows that for a firing that had begun.
     """).
-  idea(name: :firing_left_pending, claim: "The core's timer interrupt that was pending when the alarm was replaced is served behind the unmask and takes the new alarm for due; the kernel's tick count and the timer's expiry, printed by the handler of the early stop, settle it", verdict: :untested, evidence: "").
+  idea(name: :firing_left_pending, claim: "The core's timer interrupt that was pending when the alarm was replaced is served behind the unmask and takes the new alarm for due; the kernel's tick count and the timer's expiry, printed by the handler of the early stop, settle it", verdict: :refuted, evidence: "A count of the alarm's firings, read before and behind the unmask: in 5 failures of 90 runs under load each had one firing under the mask, where no handler runs, and none behind it").
+  idea(name: :passed_before_it_was_set, claim: "The first alarm's time, one tick of 100 us ahead, ends between the test's reading of the clock and the alarm's own, which then stops the engine at once, as it has to for a passed time; a count of the firings under the mask settles it", verdict: :implemented, evidence: "All 5 failures of 90 runs had that one firing. With the reading moved over a tick, 358 of 24000 tries (1.5 percent) stopped early before the test's change and none of 24000 behind it").
   tag(name: :portability).
+  closed(as: :done, note: "The test's fault, not the port's, Zephyr's or the emulator's: its 32 us are a single tick at 10 kHz, which may end before the alarm reads the clock. The test now takes a time only when a reading behind the call still finds it ahead. A real ESP32-S3 with ticks this long would have failed it at times too; the nRF54L15 has 32 ticks there.").
 }

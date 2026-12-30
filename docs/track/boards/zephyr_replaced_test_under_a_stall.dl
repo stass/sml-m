@@ -1,0 +1,12 @@
+item(id: :zephyr_replaced_test_under_a_stall, title: "The Zephyr port's test of a replaced alarm can misjudge a run in which the emulator's host stands still for 5 ms", severity: :low) {
+  body(text: """
+    runtime/ports/zephyr/test_clock.c, test_replaced, on the emulated ESP32-S3 alone, whose clock
+    goes on while its host holds it up. Three cases, all read from the code and none seen: a stop
+    of the replaced alarm passes for the new one's when the first poll ends behind the new time; a
+    firing that falls into the end of that poll is consumed by it, and "the new time never fired"
+    is reported; a stop of the replaced alarm that comes only behind the first poll is taken for
+    the new one's. A test that polls until the new time and tries again where the host took too
+    long would close them. A board is not held up so.
+    """).
+  tag(name: :portability).
+}

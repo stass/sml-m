@@ -171,6 +171,27 @@ test_not_early(void)
 }
 
 /*
+ * Sets the alarm for a time close ahead, which it returns, and which was surely
+ * still to come when the alarm read the clock: a reading behind the call tells.
+ * Where the time is one long tick away, that tick may end between the reading
+ * here and the alarm's, or an emulator's host may stand still for longer.  The
+ * alarm may then have stopped at once, by no handler: it is disarmed, and any
+ * stop consumed, before another time is set.
+ */
+static uint64_t
+alarm_ahead(void)
+{
+	for (;;) {
+		uint64_t at = smlm_zephyr_now() + smlm_zephyr_ticks_of(32);
+
+		smlm_zephyr_alarm(at);
+		if (smlm_zephyr_now() < at)
+			return (at);
+		disarm();
+	}
+}
+
+/*
  * An alarm that came while interrupts were masked, its handler not yet run,
  * and was then replaced: no stop before the new time, and one at it.
  */
@@ -179,21 +200,18 @@ test_replaced(void)
 {
 	const char *name = "replaced";
 	uint32_t key = smlm_zephyr_mask();
-	/* Long enough that the call below still finds it to come. */
-	uint64_t at = smlm_zephyr_now() + smlm_zephyr_ticks_of(32);
-	bool stopped;
+	uint64_t at = alarm_ahead();
 
-	smlm_zephyr_alarm(at);
 	while (smlm_zephyr_now() < at +
 	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
 		;
 	at = smlm_zephyr_now() + 5 * smlm_port_test_ms;
 	smlm_zephyr_alarm(at);
 	smlm_zephyr_unmask(key);
-	stopped = poll_stop();
-	if (stopped && smlm_zephyr_now() < at)
-		return (smlm_port_test_fail(name, "the replaced time stopped",
-		    0));
+	/* A stop seen once the new time has passed may be its own. */
+	if (poll_stop())
+		return (smlm_zephyr_now() >= at ||
+		    smlm_port_test_fail(name, "the replaced time stopped", 0));
 	return (stops_by_itself(at) ||
 	    smlm_port_test_fail(name, "the new time never fired", 0));
 }
@@ -260,8 +278,7 @@ test_second_engine(void)
 		return (smlm_port_test_fail(name, "a second taken", 0));
 
 	key = smlm_zephyr_mask();
-	at = smlm_zephyr_now() + 1;
-	smlm_zephyr_alarm(at);
+	at = alarm_ahead();
 	while (smlm_zephyr_now() < at +
 	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
 		;

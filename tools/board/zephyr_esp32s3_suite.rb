@@ -20,10 +20,9 @@ module ZephyrEsp32s3Suite
   # For every case, since the host decides how fast the machine is.
   SECONDS = 120
 
-  # Two seeds that never end the first of their tests, which takes no second. The
-  # third that ends at its deadline, seed_window, is stuck in a sweep of some
-  # length, so it has the deadline by which the same sweep has to end unharmed.
-  STUCK_AT_ONCE = %w[seed_idle seed_post].freeze
+  # The seeds that are stuck in the first of their tests, or, seed_window, in the
+  # first steps of its sweep: neither takes a second.
+  STUCK_AT_ONCE = %w[seed_idle seed_post seed_window].freeze
   STUCK_SECONDS = 30
 
   S = Nrf54l15Suite

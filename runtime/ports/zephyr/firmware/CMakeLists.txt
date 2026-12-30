@@ -45,7 +45,7 @@ set(replaced_idle smlm_zephyr_idle_until)
 set(replaced_alarm smlm_zephyr_alarm)
 set(replaced_post smlm_zephyr_post)
 set(replaced_window smlm_zephyr_doorbell_ring smlm_zephyr_doorbell_clear
-    smlm_zephyr_idle_until)
+    smlm_zephyr_idle_until smlm_zephyr_source_at)
 set(replaced_registers smlm_zephyr_write_registers)
 set(replaced_modes smlm_zephyr_float_modes)
 set(replaced_headroom smlm_zephyr_stack_check)

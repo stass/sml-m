@@ -5186,7 +5186,7 @@ Run from repo root.
   only), `glue/identity.ld` (identity line = the image's first data). Trap: `zephyr_ld_options` drops an option
   that its trial link refuses, without a word: `-T FILE` goes by `zephyr_link_libraries`. ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
   interrupts up to ms late: a port test takes its allowance from `SMLM_ZEPHYR_TEST_LATER_US`,
-  `_PENDING_US` (CMake option `SMLM_ZEPHYR_HOST_CLOCK`, for the emulator alone: never in an archive for a board); `-icount` does not help (interrupts 100 ticks + more late). In the gate as
+  `_PENDING_US` (CMake option `SMLM_ZEPHYR_HOST_CLOCK`, for the emulator alone: never in an archive for a board); a tick there = 100 us, so a time "32 us ahead" is one tick and may pass before the next line reads the clock: test by a reading behind the call (`alarm_ahead`, test_clock.c); `seed_window` holds its window open there, so only a board + mps2 show that the sweep finds a short one; `-icount` does not help (interrupts 100 ticks + more late). In the gate as
   `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
   (FreeBSD) -> "not run: REASON", repeated in the gate's summary. Emulator from
   Ruby: `ZephyrEsp32s3::Emulator` (a `Machine`, `tools/board/machine.rb`: any
