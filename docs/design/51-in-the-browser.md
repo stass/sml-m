@@ -6,7 +6,7 @@
 - **A part is a model on the far side of a contact.** The drivers above the pin are the ones that every port shares (`runtime/ports/pins`, `runtime/ports/bus`). Where a board's port has registers, the page's port has the bench: the parts that are on the contacts, each a small model in C that reads what the program drives and answers what the part would. A screen's model reads the bytes of its chip's own protocol, and a thermometer's answers with the pulses of its data sheet, so a library runs unchanged down to the wire.
 - **The bench follows the program.** Each device that the loaded program holds gets the part that its kind and its library name, on the contact that the project file names. Nobody wires anything: change `led = "GP15"` to `"GP16"` and the light moves.
 - **The picture is told numbers, and tells numbers back.** The engine runs in a worker. At most once for each frame that the screen draws, it says what an eye would see of each part: how bright, which colors, which dots. The page sends what a hand does: a press, a turn, a slider's value. The kinds of part and the numbers of each stand in one specification, `spec/page`, from which the port's C and the page's TypeScript get their tables. No code crosses, and the look of the page is laid over these messages.
-- **The compiler in the page is `smlmc`'s own, and makes the same bytes.** It is the pure entry that `smlmc` is built on, as a WebAssembly module. An image that the page makes for a program is byte for byte the one that `smlmc` writes, the verifier judges it as it judges every image, and the gate compares the two on every program it has. How the module is made is an open gate ("Risks and open questions"): OCaml's `int` has 31 bits in the module that `wasm_of_ocaml` builds, and the compiler computes with more.
+- **The compiler in the page is `smlmc`'s own, and makes the same bytes.** It is the pure entry that `smlmc` is built on, as a WebAssembly module. An image that the page makes for a program is byte for byte the one that `smlmc` writes, the verifier judges it as it judges every image, and `make check-web` compares the two on every program of the tree. OCaml's `int` has 31 bits in that module and 63 in `smlmc`, so the compiler computes in 31 bits in both, and says so where a number does not fit ("The compiler's numbers").
 - **Nothing leaves the browser, and nothing comes from elsewhere.** The page is a directory of static files. It loads no byte from another site, sets no cookie and counts no visitor. A shared program is text in the part of a link that no server is sent, and it is untrusted: shown as text, never run before the visitor presses Run, and compiled, verified and loaded as any other.
 - **The page has its own build, apart from the rest.** The owner allows any standard stack for a page, TypeScript, Tailwind or another, for the page alone (30 December 2026). This design takes TypeScript, HTML and CSS ("Costs"). They live in `web/` with a pinned lock file. The core build, the host suites of `make gate`, a firmware and the download need no Node and none of the page's packages.
 
@@ -46,6 +46,20 @@ Three things run in a visitor's browser, and each is alone with its job.
 | The board's worker | One engine with one program: verify, load, run; the bench | The runtime, the page's port, the parts' models: C as a WebAssembly module |
 
 The page holds no fact about the language, the image or a device. It passes texts to the first worker, bytes to the second, and draws what the second says. A worker is the browser's own separation: it has no access to the page's document, and the page can end it at any moment.
+
+### The compiler's numbers
+
+`wasm_of_ocaml` makes the compiler's module, and OCaml's `int` has 31 bits there [X1]. A result that does not fit loses its high bits, and nothing says so. The compiler as it was would have made wrong images in a page, or refused right programs, by a rule that no reader of its code could see.
+
+**The compiler has one arithmetic, of 31 bits, in every build.** One module, `checked_int`, stands in the place of OCaml's own integers in every file of the compiler, in `smlmc` as in the page's module. Each of its operations is exact, or stops the build. So a number that does not fit is found by the first native test that reaches it, and a page gets the image that `smlmc` makes or none.
+
+**What can be greater has a type of its own width.** A word of an image is 32 bits. A count of bytes that a project file states, a position in bit data, a parameter of a device, a time, a sample of a sound and a cost that a loop multiplies are 64. A number of the program is of any size, as before. These widths are the same in both builds, so nothing is refused that was built before: a heap of 4 GiB in a project file and a bound of 2³¹ − 1 in a bit layout build in the page too.
+
+**What holds it.** The module's names hide OCaml's own, those whose value differs between the two builds among them, so a file cannot reach past it by accident. A number written too wide in the source is an error of the build of the page's module. The two compilers are compared on every program of the tree ("Verification").
+
+**What it costs.** An operation makes one or two comparisons more, which no build of an example shows ("Costs"). The digits of a number of any size are shorter, so a great decimal exponent costs more to read: 4,000 literals such as `1.0E~290` take 1.2 s natively, and took 0.8 s. Who writes a file of the compiler has one more question to answer, whether a number can pass 2³⁰, and is told by a test and not by a user when the answer was wrong.
+
+**Deep and long programs.** The stack in a page is far shorter than a host's. What walks the blocks of a function, its instructions, or the calls between functions keeps its way in a list, so a long program takes memory there and no stack. What walks an expression recurses, as deep as the program nests; the parser bounds the nesting that is written, but a run of declarations, a long list, or functions that each end in the next are nested to the stages that follow (tracker `page_stack_walks`). Where the stack ends, the engine ends the build at once, no OCaml code of the module can catch it, and the caller says that the program is too deep and that nothing is written. Then the worker is thrown away, since the module was cut off at any point; so it is after any other error that leaves the module. A long build is held by the work that a build may take (section 8), which is counted and so the same on both sides, and by the page's own bound in time.
 
 ### The drawn board
 
@@ -155,7 +169,7 @@ Below the first screen: the examples at length, and the language in a few short 
 
 - **An image reaches an engine only through the verdict and the loader.** *Why it holds:* the board's module has one way in for bytes, and it judges before it loads. *What would break it:* a second entry that loads. *How checked:* the module's exports are a closed list that the build compares; a seeded build that skips the verdict fails the forbidden samples.
 - **Every image that the page runs was made in the page or shipped with it, from text.** *Why:* a link carries text alone, and the page has no control that takes an image. *Checked:* a link that holds bytes which are no text is refused.
-- **The page's compiler and `smlmc` make the same bytes and the same diagnostics.** *Why:* they are one source, and the gate compares them on every program of its corpus. *What would break it:* a difference between the two ways the source is built. *Checked:* the differential of "Verification".
+- **The page's compiler and `smlmc` make the same bytes and the same diagnostics.** *Why:* they are one source with one arithmetic, and `make check-web` compares them on every program of its corpus. *What would break it:* a difference between the two ways the source is built. *Checked:* the differential of "Verification".
 - **The names on the picture are the table's.** *Why:* the picture's contacts are marked with printed names, and the site's build compares them with the table's, one for one.
 - **The page takes at most one message for each frame from the board's worker, of bounded size.** *Why:* the worker keeps what changed and says it when the page asks at a frame. So no program floods the page, however fast it switches a pin or speaks.
 - **The board's memory is fixed.** *Why:* the engine allocates nothing beyond its arena, the module's memory states its greatest size as its first size, and nothing grows it.
@@ -164,11 +178,11 @@ Below the first screen: the examples at length, and the language in a few short 
 
 ## Interfaces
 
-- **The compiler's module**: one call, texts in, and out the status, the diagnostic text with its place, and on success the image and the places of the project file's entries. It reads no file but the two it is handed and writes none. It is typed OCaml over the `js_of_ocaml` library's typed interface.
+- **The compiler's module**: one call, `smlmc`'s words and a function that gives a file's bytes, and out the status, the two texts and the files that `smlmc` would write, an image among them. It reads no file but those it is handed and writes none. Beside the call it holds the answer for a program that is too deep, which its caller gives, since the call cannot. It is one short file of OCaml over the `js_of_ocaml` library, with its types stated in TypeScript for the page's side; the comparison holds the two together.
 - **The board's module**: room for an image; judge, load and start, with the refusal in words; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said. Its imports are the clock and nothing else.
 - **`spec/page`**: the kinds of part, which kind and library place each, what each shows and takes, with their bounds; and the two workers' messages. It generates the C and the TypeScript tables. Neither side types a number of the other's.
 - **The link**: the form of the fragment, with its bounds, in `spec/page`.
-- **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
+- **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
 
 ## Failure handling
 
@@ -211,7 +225,7 @@ Each check is paired with a seeded fault that it must catch.
 | The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time |
 | The examples on the drawn board, natively, through the app runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
 | The table's names against the board's own | The two tables list the same names under the same kinds | A contact renamed in one list alone |
-| The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and for generated programs under a fixed seed; the same diagnostic for every refused program | A module built with one constant of the compiler changed |
+| The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and later for generated programs under a fixed seed (plan Y1.8); the same diagnostic for every refused program | One mended place put back: no image, and the words for a number too wide. The same with one operator let through: other bytes. A literal too wide for the module: no module |
 | The board's module against the native build (`make check-web`) | The same lines of acts for the same images, inputs and clock, under Node | A level inverted at the port; a run that ignores its wake time |
 | The verdict in the module | Every forbidden sample of the verifier's suites is refused with its rule | A build that loads without judging |
 | The clock | It does not move across a pause, and never decreases | A clock that runs while hidden |
@@ -226,7 +240,7 @@ The differentials run under Node, which runs the modules as a browser does. The 
 
 ## Costs
 
-Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The plan's first item measures them again into the records repository (tracker `page_probe_figures_unrecorded`).
+Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The plan's first item measures them again into the records repository (tracker `page_probe_figures_unrecorded`). The compiler's rows are of its module as the tree builds it (records:measurements/2026-12-30-compiler-in-a-page.md@cfccc1f).
 
 | What | Figure |
 |---|---|
@@ -236,9 +250,10 @@ Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6:
 | `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |
 | The same in runs of 100,000 units of fuel, about a quarter of a millisecond each | No difference that the probe could see |
 | The three dispatch strategies in the module, `richards` and `fannkuch` | `switch` 2.16 s and 3.89 s; computed goto 2.31 s and 4.23 s; tail calls 4.05 s and 6.79 s |
-| The compiler's module as `wasm_of_ocaml` builds it | 1.98 MB; 562 KB by gzip, 457 KB by Brotli; ready in 36 ms under Node; built in 14 s |
-| A recursion that is no tail call, in that module | Returns at 10,000 frames and fails at 20,000 under Node; the same function built natively reaches 134 million |
-| `smlmc`'s build of `blink`, `thermometer` and `screen`, natively | 44 ms, 46 ms and 258 ms |
+| The compiler's module | 2.13 MB; 581 KB by gzip, 467 KB by Brotli; ready in 30 to 46 ms under Node |
+| `blink`, `thermometer` and `screen`, built in the module, the first build of each | 54 to 81 ms, 58 to 72 ms, 371 to 405 ms |
+| The same by `smlmc` in its release build, with the arithmetic of 31 bits and before it | 72 ms, 73 ms, 277 ms; before it 72 ms, 73 ms, 276 ms |
+| How long a program may be in the module, in a worker with a stack of 0.5 MB | A chain of 4,000 short functions, one function of 1,500 tests, and a list of 1,500 elements build; of a list of 2,000, or 3,000 functions with a test each that end in the next, the answer is that the program is too deep. `smlmc` builds a list of 300,000, and either has its limit of 4,096 instances |
 
 **The dispatch** of the board's module is `switch`, the fastest of the three there by the figures above.
 
@@ -268,7 +283,10 @@ Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6:
 - **A bench that the visitor wires.** A wire to the wrong contact teaches something, and costs an editor of wires, a second file to share and a way to be wrong before the first program runs. The bench follows the program; wiring by hand can be added over the same messages.
 - **The compiler on a server.** It costs the owner money and care, has to be defended, and ends the page's use without a network. Rejected while the compiler can run in the page.
 - **Examples only, with ready-built images and no compiler.** It is what the page does before the compiler's module has come and where a browser cannot run it. As the whole page it would not let a visitor change a program, which is the point.
-- **`js_of_ocaml` in place of `wasm_of_ocaml`.** It builds the compiler whole as well, to 1.67 MB, 391 KB by Brotli, and fails at the same place for the same reason, with an `int` of 32 bits. No gain.
+- **OCaml's own bytecode runtime, built for WebAssembly with 64-bit words**, to run the compiler's unchanged bytecode. Nothing would change in the compiler. It needs a memory with addresses of 64 bits, which Safari has only since 27.3 of 14 December 2026 [X5], so the iPhones and Macs of most visitors would be told to update. It also needs a build of OCaml's runtime that nobody else keeps, and five to six times the time for a build before WebAssembly's own cost (natively `screen` takes 1.6 s as bytecode). Set aside.
+- **Numbers mended where a test found them wrong, and no arithmetic that checks.** It would be the same edits with nothing to say which are missing: a wrong image, on some program, in the page alone. Rejected.
+- **The arithmetic that checks in a test's build alone.** `smlmc` would then build programs that the page refuses, and a defect would show only where nobody can look into it. The check costs nothing that a measurement shows, so it ships.
+- **`js_of_ocaml` in place of `wasm_of_ocaml`.** It builds the compiler whole as well, to 1.67 MB, 391 KB by Brotli, with an `int` of 32 bits. No gain.
 - **The engine on the page's own thread.** A program that never waits would stop the page. Rejected.
 - **One worker for both modules.** A build that must be ended would take the running board with it, and the board could not start before the compiler had come.
 - **Tail calls or computed goto in the board's module.** Measured slower than `switch` there ("Costs").
@@ -276,21 +294,14 @@ Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6:
 
 ## Risks and open questions
 
-**The compiler computes wrong in a page (tracker `compiler_in_the_page`; this section's open gate).** `wasm_of_ocaml` builds the compiler's library whole, and the module fails at its first build: `basis/kinds/color_led.toml:21:26: [kind.strip.parameters.pixels] least is not from 0 to 0`. The cause is one fact. OCaml's `int` has 63 bits in `smlmc` and 31 in the module, as the tool's own page states [X1], and the compiler computes with more than 31: the digits of `Exact` are in base 2²⁴ and multiplied in an `int`, SHA-1 and the container's words are built in one, and a project file's numbers are read into one. The tool warns of 32 literals; arithmetic that overflows gives no warning. Of the compiler's 68,800 lines, 98 turn a wider value into an `int`, 117 shift or mask one and 25 hold a literal of 32 bits or more, in 12 directories. Two ways lead to a compiler in the page.
-
-1. *The compiler computes the same whatever the width of `int`.* A value that can pass 30 bits has a type of its own width, and the gate holds it: the compiler's whole suite and the differential run on the module, and a native build whose arithmetic refuses a result beyond 31 bits finds each place loudly. It changes the compiler, in many small places, and adds a rule that every later change keeps. It keeps the module small and fast and its tools maintained by others.
-2. *OCaml's own bytecode runtime, built for WebAssembly with 64-bit words, runs the unchanged bytecode of the compiler.* Nothing changes in the compiler and the results are the same by construction, in every browser. It needs Emscripten, a build of OCaml's runtime that nobody else keeps, and five to six times the time for a build before WebAssembly's own cost (natively `blink` 0.22 s and `screen` 1.6 s as bytecode). Whether that runtime builds so is not verified.
-
-Recommended: the first, proven on a branch before anything is built on it, and the second if the audit finds a place that is not small. Until the gate closes the page runs shipped images, which the rest of this design does not depend on.
-
 **A buzzer** is on a PWM output, so the one rule draws it as a light, and a game of section 50 on the small screen has one. Whether the page tells the two apart, and whether it sounds the pitch, is settled before the rule is written (tracker `page_buzzer_is_a_light`).
 
 **What a browser must have.** The board's module needs WebAssembly alone. The compiler's module as `wasm_of_ocaml` builds it needs garbage collection, tail calls and exception handling in WebAssembly: Chrome 119, Firefox 122 and Safari 18.2 by the tool's statement [X1]; Chrome's own page gives 119 for garbage collection [X2], Firefox's notes give it in 120 and tail calls in 121 [X3], and Safari's notes give both in 18.2 [X4]. Exception handling was not read at a browser's own document (unverified). A browser below these runs the examples and is told what it lacks ("Failure handling").
 
-**The depth of the module's stack.** A build recurses on the browser's stack, which is far shallower than a host's ("Costs"). A program nested that deep is refused, never built wrong; how deep the examples and the libraries go is measured with the gate.
+**The depth of the module's stack** is the browser's to choose. The figures of "Costs" are Node's, in a worker with a stack of 0.5 MB; other engines give a worker other amounts. The examples, the measured programs and the shipped libraries build within it, each compared by `make check-web`; what a phone's browser gives is measured with the page (plan Y1.8).
 
 **Use without a network.** After a first visit the page works without one, from the browser's cache of the site's files, replaced whole by a new version. That is one more script, of a kind known for serving a stale page; it is the last item of the plan and can be left out.
 
-**Owner's questions** (each a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`); whether the library and runtime under the LGPL with a linking exception may be linked into the compiler's module, on the terms already accepted for MenhirLib (`page_compiler_lgpl_runtime`); and whether the page may be part of 0.1 with its examples ready-built, should the compiler's gate close later (`page_first_with_ready_examples`).
+**Owner's questions** (each a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`); and whether the library and runtime under the LGPL with a linking exception may be linked into the compiler's module, on the terms already accepted for MenhirLib (`page_compiler_lgpl_runtime`).
 
 **Later.** Loading a real board from the page (tracker `loading_from_a_browser`) needs this section's compiler module and nothing else of it.
