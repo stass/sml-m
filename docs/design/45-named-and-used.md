@@ -177,7 +177,7 @@ Over the stand-in chips of section 44 and the kinds' fakes, in the evaluator and
 | One print onto a lit screen | 36 exchanges, those of a whole glass. About 37 ms on a Pico WH at 400 kHz with nothing else on the bus; more than 92 ms, the bytes alone, on a bus that a part holds to 100 kHz | Computed: section 44's measured 36.5 ms for a whole glass of `medium`, and two bytes |
 | One print onto a dark screen | 110 exchanges, about 0.11 s at 400 kHz | Computed |
 | A value that changes | A whole glass each time, where a field of eight characters through `show` is 5.2 ms. A count that must be fast, or a board on a battery, uses the field | Section 44, measured |
-| The Hello's image | 9,240 bytes; that of a Hello that starts the screen, shows a line as wide as the glass in `large` and logs what fails, 12,524 | The build |
+| The Hello's image | 9,256 bytes; that of a Hello that starts the screen, shows a line as wide as the glass in `large` and logs what fails, 12,524 | The build |
 | The steps of one print | At most 6,200 for a count and 15,200 for a full glass of ASCII, whatever the text's length; 46,500 for a glass full of `°`, since each character behind the font's ASCII is looked up by itself | "Counting" |
 | A program that prints | The app's text queue, 512 bytes and its record (section 39), as any program that reaches `Log.line`; and about 520 bytes of the heap in a print, of which nothing stays: a thousand prints of a count run in a heap space of 640 bytes, a stack of 640 and 64 of scratch | `spec/isa`; "Counting" |
 | A plain motion reading | A start at every call: a fifth of a second and its three exchanges before the reading | The library's source |

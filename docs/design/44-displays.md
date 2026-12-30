@@ -152,7 +152,7 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 | `Unexpected` | A one-color chip does not say that it is lit, or a color screen was not started: "the screen is not lit: it lost its power, or another part has this address" |
 | `RowsOfEight` | On a one-color glass, the picture's `y` or its height does not divide by eight. Nothing was sent and the screen is as it was: "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, and make it 8, 16, 24 dots high and so on; add rows of black" |
 
-**The mark.** A screen's value keeps one cell, which says what the library knows of the glass. Each function that sends leaves it saying what is then known:
+**The mark.** A screen's value keeps one mark, which says what the library knows of the glass. Each function that sends leaves it saying what is then known:
 
 | The mark says | Left so by |
 |---|---|
@@ -444,7 +444,7 @@ Each test stands over the stand-in chips that the runners have by their sheets, 
 | A picture and what a program allocates to make it | A text: its string, one object, and two for a field; where a character is not printing ASCII also a byte for each, and 12 for each while it is made. In two colors an object for each part and one of 128 bytes for each two colors that a text gets, with a list of 32 slices while that is made. The graph: its 64 readings stay live from one picture to the next; 11,700 bytes are allocated for each picture, garbage after the `show`, and a heap of 6,144 and a stack of 512 hold it | Counted | Counting, over a thousand pictures of the graph |
 | A device's place | An SPI part 320 bytes; an I2C part as section 13 states | Linked, on the KB2040 (tracker `spi_unmeasured`) | The boards' memory figures |
 | Fonts in the image | The dots of "Fonts" and some hundred bytes each, each only where it is used | Counted | The images of "Verification" |
-| The library's code in the image | About 4,500 for a program that starts a screen and shows a box, 6,000 with a text and the smallest font, and 1,000 more with `Screen.colors`; on a color screen about 6,100 and 7,500, a run of black and one of white dots of 256 bytes each among them, with a window's start and one `show`. The first program's image is 9,240 bytes, the knob's 13,284, the stopwatch's 8,452, the graph's 7,504 and that of the two processes 10,900 | Counted | The size report of each example; the color figures by no test, until an example has such a screen |
+| The library's code in the image | About 4,500 for a program that starts a screen and shows a box, 6,000 with a text and the smallest font, and 1,000 more with `Screen.colors`; on a color screen about 6,100 and 7,500, a run of black and one of white dots of 256 bytes each among them, with a window's start and one `show`. The first program's image is 9,256 bytes, the knob's 13,388, the stopwatch's 8,452, the graph's 7,504 and that of the two processes 10,960 | Counted | The size report of each example; the color figures by no test, until an example has such a screen |
 | A firmware | Nothing from the library; the T-Deck's table gains three entries (section 41) | By construction | |
 | A process for the screen, as the last example's | Its stated heap of 4,096, its stack as the build derives it, and the engine's records | Not loaded | The loader's figure for the example |
 
