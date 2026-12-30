@@ -10,4 +10,5 @@ item(id: :frame_free_programs_grow, title: "No test holds how much a program wit
     one column, and the maker of the small screen is copied to each of its three places.
     Each figure was taken by hand; a test that states the sizes would say so at the next growth.
   """).
+  closed(as: :done, note: "What a picture leaves known is settled once in each chip's drawing, and what a frame keeps is one function in the mark. The programs grow by 164 to 188 bytes for a chip, and the one with a screen of each by 392; a_program_without_frames_pays_little in compiler/test/end_to_end/libraries.rb holds each to 200 for a chip.").
 }

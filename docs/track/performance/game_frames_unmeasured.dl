@@ -2,13 +2,19 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on 
   serves(criterion: "0.1: games and Screen.frame").
   tag(name: :hypothesis).
   body(text: """
-    Design 46, "Costs": counted steps, modeled drawing and a computed wire, from a probe that is
-    not in the tree. The drawing on the color chip was counted there and not compared dot by dot.
-    The probe's programs and figures are to be filed in the records repo and cited in the section.
-    Plan rows L4.1, L4.3 and L4.4 settle the rest. Not measured either: what the mark of a
-    screen's value costs a heap, as a word of the value and as a cell of its own (L4.1); the
-    times of the returns of frames that follow one another, and of two screens in one loop,
-    whose rate the design does not promise (L4.3).
+    Design 46, "Costs": steps, bytes and exchanges are counted by a test over the library's own
+    frames; the drawing is modeled and the wire computed. Owed on a board:
+    Pico WH with the kit's SSD1306 at 400 kHz (plan L4.3), with compiler/test/end_to_end/screens/ball.sml
+    and the games of costs_of_frames in compiler/test/app_differential.ml: the time inside a frame, that is from its
+    call to the last exchange, of each game (modeled 4.2 ms for the ball, 6.8 for the bricks); the whole glass
+    behind a print (37 ms); how many frames return in ten seconds, 300 less what a wait ends late,
+    and so how late it ends; two screens in one loop, whose rate the design does not promise.
+    To look at there: the ball leaves no trail and nothing flickers, also over the score and at each
+    edge; a wire pulled in a game says one line, and the game goes on when it is back; the supply of the screen
+    alone taken away and given back.
+    T-Deck (plan L4.4): the time of a frame of the bricks in color, and of two colored
+    things over one another (tracker colors_over_one_another_dear), whose processor is not modeled;
+    colors at the edges of things over one another; a print between two frames.
   """).
   idea(name: :wall_of_bricks_within_eight_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of the wall of 32 bricks takes less than 8 ms (plan L4.3)",
     verdict: :untested, evidence: "").

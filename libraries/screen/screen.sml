@@ -105,6 +105,22 @@ structure Screen :> sig
      its mailbox.  Once it returns Ok, the picture is there. *)
   val show : screen * int * int * picture -> (unit, error) result
 
+  (* A picture and where its left top corner is, in the order of Screen.show. *)
+  type thing = int * int * picture
+
+  (* One step of a moving picture.  The glass then shows these things and no others, on
+     black: a later one lies over an earlier one, and the black dots of a thing are clear.  A
+     thing is at any place, on each screen.  The screen is started first where that is needed.
+     A frame returns no sooner than a thirtieth of a second after the frame before it did, so
+     a loop that calls this turns thirty times a second.  The first frame, and one behind a
+     print, a show or a clear, returns once it is drawn, which takes longer: it is the whole
+     glass, and any other frame is what changed.
+     Where the screen does not answer, this waits for it as print does. *)
+  val frame : screen * thing list -> unit
+
+  (* Whether the rectangles of two things share a dot. *)
+  val overlap : thing * thing -> bool
+
   (* Makes the glass black. *)
   val clear : screen -> (unit, error) result
 
@@ -555,11 +571,24 @@ end = struct
   fun putDown (room : local Buffer.writer, picture, x, y, count) =
     putDots (room, picture, whiteOnBlack, y, y + count, x, y, count)
 
+  type thing = int * int * picture
+
+  (* Whether two runs of places share one.  A place and a length are added only where the
+     place is before 0, and two places are taken from each other only where neither is. *)
+  fun meet (place, length, other, otherLength) =
+    let fun within (later, place, length) = if place < 0 then later < place + length else later - place < length
+    in
+      length > 0 andalso otherLength > 0
+      andalso (if place <= other then within (other, place, length) else within (place, other, otherLength))
+    end
+  fun overlap ((x, y, picture) : thing, (otherX, otherY, other) : thing) =
+    meet (x, widthOf picture, otherX, widthOf other) andalso meet (y, heightOf picture, otherY, heightOf other)
+
   (* Things over one another, for either chip.
 
-     A thing is a picture at a place of the glass.  A dot is that of the last thing whose own
-     dot there is not black.  Of a layer, which is a thing to draw, is known whether its
-     picture is black and white alone, and whether each color in it is black or lit. *)
+     A dot is that of the last thing whose own dot there is not black.  Of a layer, which is a
+     thing to draw, is known whether its picture is black and white alone, and whether each
+     color in it is black or lit. *)
   type layer = {left : int, top : int, picture : picture, plain : bool, bright : bool}
 
   fun isMadeOf (isTaken : u32 -> bool, picture) =
@@ -571,7 +600,7 @@ end = struct
     | Above {upper, lower, ...} => isMadeOf (isTaken, upper) andalso isMadeOf (isTaken, lower)
     | Part {whole, ...} => isMadeOf (isTaken, whole)
 
-  fun layer (left, top, picture) : layer =
+  fun layer ((left, top, picture) : thing) : layer =
     { left = left, top = top, picture = picture
     , plain = isMadeOf (fn color => color = black orelse color = white, picture)
     , bright = isMadeOf (fn color => color = black orelse isLit color, picture) }
@@ -626,18 +655,19 @@ end = struct
         | colorOf ({x, y, picture, ...} :: below, i) =
             let val color = if y >= heightOf picture - i then black else dot (picture, x, y + i)
             in if color = black then colorOf (below, i) else color end
-      fun from i =
-        if i = count then []
-        else
-          let
-            val color = colorOf (found, i)
-            fun stopOf i = if i < count andalso colorOf (found, i) = color then stopOf (i + 1) else i
-            val stop = stopOf (i + 1)
-          in
-            box (1, stop - i, color) :: from stop
-          end
+      (* From a dot of a color on.  What the search for the end of that color finds behind it is
+         where the next box begins. *)
+      fun boxes (i, color) =
+        let
+          fun next i =
+            if i = count then (i, black)
+            else let val found = colorOf (found, i) in if found = color then next (i + 1) else (i, found) end
+          val (stop, another) = next (i + 1)
+        in
+          box (1, stop - i, color) :: (if stop = count then [] else boxes (stop, another))
+        end
     in
-      above (from 0)
+      above (boxes (0, colorOf (found, 0)))
     end
 
   (* What to put for a run, from which place in it, and for how much of the run.  One layer
@@ -669,7 +699,7 @@ end = struct
   (* Puts so many places of a rectangle, from x, y on, into the room of an exchange, by the
      put of its chip: down each column and then the next, or along each row of eight and then
      the next, where an x past the last column is one of a later row. *)
-  type laying = putting * bool * local Buffer.writer * int * int * int -> (unit, Buffer.buildError) result
+  type laying = putting * local Buffer.writer * int * int * int -> (unit, Buffer.buildError) result
 
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
@@ -682,8 +712,11 @@ end = struct
 
   (* What is known of a screen from what was sent to it.
      Unknown: nothing, since nothing started it or something failed behind its start.
-     Lit: it was started, and all that was sent since then has arrived. *)
-  datatype mark = Unknown | Lit
+     Lit: it was started, and all that was sent since then has arrived.
+     Shows: the same, and the glass shows the things of a frame and no others.  What it holds
+     is the next frame: it takes the next things, draws what differs, and returns when its
+     instant has come.  So a program without frames has a word for them and none of their code. *)
+  datatype mark = Unknown | Lit | Shows of thing list -> (unit, error) result
 
   (* What each chip does its own way: begin sets the screen up and makes it black, and draw
      shows a picture.  A chip that tells whether it is lit is asked that by both, and draw
@@ -691,42 +724,39 @@ end = struct
   datatype screen =
     Screen of
       { width : int, height : int, mark : mark ref
-      , draw : mark * int * int * picture * laying option -> (unit, error) result
+      , draw : screen * int * int * picture * laying option -> (unit, error) result
       , begin : screen -> (unit, error) result }
 
   fun width (Screen {width, ...}) = width
   fun height (Screen {height, ...}) = height
 
+  (* What is known of a screen, of which this was known, behind exchanges with this outcome.
+     A picture that arrived says nothing of how a screen is set that nothing started; and it
+     may be no thing of a frame, so the glass no longer shows those alone. *)
+  fun settled (Screen {mark, ...}, known, outcome) =
+    ( case outcome of
+        Ok () => (case known of Unknown => () | _ => mark := Lit)
+      | Err _ => mark := Unknown
+    ; outcome )
+
   fun start (screen as Screen {mark, begin, ...}) =
-    let
-      val outcome = begin screen
-    in
-      mark := (case outcome of Ok () => Lit | Err _ => Unknown)
-    ; Result.map (fn () => screen) outcome
-    end
+    ( mark := Lit
+    ; case begin screen of
+        Ok () => Ok screen
+      | Err error => (mark := Unknown; Err error) )
 
-  (* Of a picture that was refused for its place nothing was sent. *)
-  fun failed (Screen {mark, ...}, error) = if error = RowsOfEight then () else mark := Unknown
-
-  (* A picture that arrived says nothing of how the screen is set, so it leaves the mark. *)
-  fun sent (screen as Screen {mark, draw, ...}, x, y, picture, over) =
-    let
-      val outcome = draw (!mark, x, y, picture, over)
-    in
-      case outcome of
-        Ok () => ()
-      | Err error => failed (screen, error)
-    ; outcome
-    end
-  fun show (screen, x, y, picture) = sent (screen, x, y, picture, NONE)
+  fun show (screen as Screen {draw, ...}, x, y, picture) = draw (screen, x, y, picture, NONE)
 
   (* Makes a rectangle of the glass, so wide and high from left, top on, what is there of the
-     things (x, y, picture), a later one over an earlier one, and black where none is.  The
-     rectangle lies on the glass and has a dot. *)
-  fun lay (screen, left, top, width, height, things) =
+     things, a later one over an earlier one, and black where none is.  The rectangle lies on
+     the glass and has a dot.  The screen takes so many rows at a time, and one that takes any
+     goes down each column. *)
+  fun lay (screen as Screen {draw, ...}, rows, left, top, width, height, things) =
     let
-      val layers = List.map layer things
-      fun laid (put : putting, isDown, room : local Buffer.writer, x, y, count) =
+      val ground = box (width, height, black)
+      val layers = List.map layer (List.filter (fn thing => overlap (thing, (left, top, ground))) things)
+      val isDown = rows = 1
+      fun laid (put : putting, room : local Buffer.writer, x, y, count) =
         let
           val (x, y) =
             if not isDown then (x mod width, y + x div width * 8) else if y = height then (x + 1, 0) else (x, y)
@@ -736,11 +766,11 @@ end = struct
           val* () = put (room, picture, right, down, now)
         in
           if now = count then Ok ()
-          else if isDown then laid (put, isDown, room, x, y + now, count - now)
-          else laid (put, isDown, room, x + now, y, count - now)
+          else if isDown then laid (put, room, x, y + now, count - now)
+          else laid (put, room, x + now, y, count - now)
         end
     in
-      sent (screen, left, top, box (width, height, black), SOME laid)
+      draw (screen, left, top, ground, SOME laid)
     end
 
   fun clear (screen as Screen {width, height, ...}) = show (screen, 0, 0, box (width, height, black))
@@ -816,8 +846,8 @@ end = struct
      it is lit. *)
   val lit = Bytes.buildHeap <<howShown:bytes, 0xAF:u8>>
 
-  (* Draws so many columns of a picture from left and so many rows of eight from top on,
-     to the glass from x and the row of eight y on.
+  (* Draws so many columns of a picture from left on and so many rows of eight from the row top
+     on, to the glass from x and the row of eight y on.
      The order of the bytes is said first, since another program can have left a lit screen
      that keeps to one row of eight.  Where such a command was cut off behind any byte, the
      screen takes these two for the values that it waits for, two at the most, and what they
@@ -842,8 +872,8 @@ end = struct
                   let val* () = Buffer.buildInto (room, <<memory:u8>>)
                   in
                     case over of
-                      NONE => putRows (room, picture, left, 8 * top, columns, sent, count)
-                    | SOME (laid : laying) => laid (put, false, room, sent, 0, count)
+                      NONE => putRows (room, picture, left, top, columns, sent, count)
+                    | SOME (laid : laying) => laid (put, room, sent, 0, count)
                   end) at r, fn _ => true)
               end
           in
@@ -864,7 +894,7 @@ end = struct
   val oledWidth = 128
   val oledHeight = 64
 
-  fun drawOled (device, x, y, picture, over) =
+  fun drawOled (screen as Screen {mark, ...}, device, x, y, picture, over) =
     if y mod 8 <> 0 orelse heightOf picture mod 8 <> 0 then Err RowsOfEight
     else
       let
@@ -873,12 +903,15 @@ end = struct
       in
         if columns = 0 orelse rows = 0 then Ok ()
         else
-          let
-            val* () =
-              drawPart (device, picture, over, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
-          in
-            isLitUp device
-          end
+          settled
+            ( screen
+            , !mark
+            , let
+                val* () =
+                  drawPart (device, picture, over, skipped, skippedRows, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
+              in
+                isLitUp device
+              end )
       end
 
   fun startOled device =
@@ -892,7 +925,7 @@ end = struct
 
   fun create device =
     let
-      fun draw (_, x, y, picture, over) = drawOled (device, x, y, picture, over)
+      fun draw (screen, x, y, picture, over) = drawOled (screen, device, x, y, picture, over)
       fun begin _ = startOled device
     in
       Screen {width = oledWidth, height = oledHeight, mark = ref Unknown, draw = draw, begin = begin}
@@ -960,7 +993,7 @@ end = struct
                   transfer (devices, false, (fn room =>
                     case over of
                       NONE => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)
-                    | SOME (laid : laying) => laid (putDown, true, room, x, y, count)) at r)
+                    | SOME (laid : laying) => laid (putDown, room, x, y, count)) at r)
                 end
               val passed = y - top + count
             in
@@ -1003,14 +1036,20 @@ end = struct
       val (across, high, firstAlong, firstDown) =
         if isExchanged then (height, width, row, column) else (width, height, column, row)
 
-      fun draw (Unknown, _, _, _, _) = Err Unexpected
-        | draw (Lit, x, y, picture, over) =
+      fun draw (screen as Screen {mark, ...}, x, y, picture, over) =
         let
           val (skipped, columns) = onGlass (x, widthOf picture, across)
           val (skippedRows, rows) = onGlass (y, heightOf picture, high)
         in
-          if columns = 0 orelse rows = 0 then Ok ()
-          else drawDots (devices, picture, over, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
+          case !mark of
+            Unknown => Err Unexpected
+          | _ =>
+              if columns = 0 orelse rows = 0 then Ok ()
+              else
+                settled
+                  ( screen
+                  , Lit
+                  , drawDots (devices, picture, over, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) )
         end
 
       fun wait milliseconds = Process.sleep (Time.fromMilliseconds milliseconds)
@@ -1018,7 +1057,7 @@ end = struct
       (* A chip that was just woken takes no reset for 120 ms, and one that slept is not
          woken for as long behind it.  The reset puts back every setting but how a dot is
          sent and in which order, and leaves the screen dark and the memory as it was. *)
-      fun begin (Screen {width, height, draw, ...}) =
+      fun begin (screen as Screen {width, height, draw, ...}) =
         let
           val () = wait 120
           val* () = tell (devices, 0wx01)
@@ -1028,7 +1067,7 @@ end = struct
           val* () = tellWith (devices, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
           val* () = tellWith (devices, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
           val* () = tell (devices, if inverted then 0wx21 else 0wx20)
-          val* () = draw (Lit, 0, 0, box (width, height, black), NONE)
+          val* () = draw (screen, 0, 0, box (width, height, black), NONE)
         in
           tell (devices, 0wx29)
         end
@@ -1062,24 +1101,153 @@ end = struct
       asHigh (left (width, above (lines (0, height div down))), height)
     end
 
-  fun print (screen as Screen {width, height, ...}, words) =
+  (* Tries until the outcome is Ok, with a start before the first attempt or without.  A screen
+     that is found dark is started at once, and behind any other failure one line says what to
+     look at, and each further attempt comes a second later and begins with a start: nobody
+     knows then what the screen has kept. *)
+  fun persist (screen, attempt, starts) =
     let
-      val whole = page (width, height, words)
-      (* The next attempt, with a start before it or without. *)
       fun until (starts, isSaid) =
         case
           let val* screen = if starts then start screen else Ok screen
-          in show (screen, 0, 0, whole) end
+          in attempt screen end
         of
           Ok () => ()
         | Err error =>
             if error = Unexpected andalso not starts then until (true, isSaid)
             else
-              (* Nobody knows now what the screen has kept, so it is started again. *)
               ( if isSaid then () else Log.line (explain error)
               ; Process.sleep (Time.fromSeconds 1)
               ; until (true, true) )
     in
-      until (false, false)
+      until (starts, false)
+    end
+
+  fun print (screen as Screen {width, height, ...}, words) =
+    let val whole = page (width, height, words)
+    in persist (screen, fn screen => show (screen, 0, 0, whole), false) end
+
+  (* Whether two pictures were made alike, and so have the same dots.  Cells are compared by
+     the dots of those that their codes name, so a text costs its own dots and not its font's. *)
+  fun alike (one, other) =
+    case (one, other) of
+      (Box a, Box b) => #width a = #width b andalso #height a = #height b andalso #color a = #color b
+    | (Cells a, Cells b) =>
+        let
+          val {dots, cellBytes, first, codes, ...} = a
+          val others = #dots b
+          fun cells i =
+            i = Bytes.length codes
+            orelse
+              let val start = (U8.toInt (Bytes.sub (codes, i)) - first) * cellBytes in
+                Bytes.equal (Bytes.slice (dots, start, cellBytes), Bytes.slice (others, start, cellBytes))
+                andalso cells (i + 1)
+              end
+        in
+          #width a = #width b andalso #height a = #height b andalso #wide a = #wide b andalso cellBytes = #cellBytes b
+          andalso first = #first b andalso Bytes.equal (codes, #codes b) andalso cells 0
+        end
+    | (Inked a, Inked b) => #ink a = #ink b andalso #paper a = #paper b andalso alike (#cells a, #cells b)
+    | (Beside a, Beside b) => alike (#left a, #left b) andalso alike (#right a, #right b)
+    | (Above a, Above b) => alike (#upper a, #upper b) andalso alike (#lower a, #lower b)
+    | (Part a, Part b) => #from a = #from b andalso #width a = #width b andalso alike (#whole a, #whole b)
+    | _ => false
+  fun isSame ((x, y, picture) : thing, (otherX, otherY, other) : thing) =
+    x = otherX andalso y = otherY andalso alike (picture, other)
+
+  (* Whether a thing is among the next few of a list. *)
+  fun isNear (thing, things) =
+    let
+      fun among (_, 0) = false
+        | among ([], _) = false
+        | among (next :: rest, few) = isSame (next, thing) orelse among (rest, few - 1)
+    in
+      among (things, 3)
+    end
+
+  (* The things, of two lists, outside of whose rectangles no dot differs between the glass
+     that shows the one list and the glass that shows the other, with those that were found.
+     What is left out are pairs of things that are the same, and those stand in both lists in
+     one order. *)
+  fun changed ([], things, found) = List.revAppend (things, found)
+    | changed (kept, [], found) = List.revAppend (kept, found)
+    | changed (kept as one :: olds, things as another :: news, found) =
+        if isSame (one, another) then changed (olds, news, found)
+        else if isNear (another, olds) then changed (olds, things, one :: found)
+        else if isNear (one, news) then changed (kept, news, another :: found)
+        else changed (olds, news, one :: another :: found)
+
+  (* A rectangle of the glass, which has a dot, up to the column right and the row bottom. *)
+  type area = {left : int, top : int, right : int, bottom : int}
+
+  (* What lies on the glass of a thing, if anything does, with whole rows where a screen takes
+     so many at a time. *)
+  fun areaOf (Screen {width, height, ...}, rows, (x, y, picture) : thing) =
+    let
+      val (_, columns) = onGlass (x, widthOf picture, width)
+      val (_, down) = onGlass (y, heightOf picture, height)
+      val left = Int.max (0, x)
+      val top = Int.max (0, y)
+    in
+      if columns = 0 orelse down = 0 then NONE
+      else
+        SOME ({left = left, top = top div rows * rows, right = left + columns, bottom = (top + down + rows - 1) div rows * rows} : area)
+    end
+
+  (* The areas with one more, where those that touch each other are one. *)
+  fun including (area : area, areas) =
+    let
+      fun touches ({left, top, right, bottom} : area) =
+        left <= #right area andalso #left area <= right andalso top <= #bottom area andalso #top area <= bottom
+      fun both ({left, top, right, bottom} : area, {left = otherLeft, top = otherTop, right = otherRight, bottom = otherBottom} : area) =
+        { left = Int.min (left, otherLeft), top = Int.min (top, otherTop)
+        , right = Int.max (right, otherRight), bottom = Int.max (bottom, otherBottom) } : area
+    in
+      case List.partition touches areas of
+        ([], _) => area :: areas
+      | (near, others) => including (List.foldl both area near, others)
+    end
+
+  (* How many rows a screen takes at a time, by what it says of a picture without a dot. *)
+  fun rowsAtATime (screen as Screen {draw, ...}) =
+    case draw (screen, 0, 1, box (0, 8, black), NONE) of Err RowsOfEight => 8 | _ => 1
+
+  fun layEach (_, _, [], _) = Ok ()
+    | layEach (screen, rows, ({left, top, right, bottom} : area) :: areas, things) =
+        let val* () = lay (screen, rows, left, top, right - left, bottom - top, things)
+        in layEach (screen, rows, areas, things) end
+
+  fun update (screen, kept, things) =
+    case changed (kept, things, []) of
+      [] => Ok ()
+    | changes =>
+        let
+          val rows = rowsAtATime screen
+          fun areas (thing, areas) = case areaOf (screen, rows, thing) of NONE => areas | SOME area => including (area, areas)
+        in
+          layEach (screen, rows, List.foldl areas [] changes, things)
+        end
+
+  (* Waits by sleeping so many thousandths of a second, and half of that where less is left. *)
+  fun waitUntil (due, milliseconds) =
+    if Time.reached due then ()
+    else if milliseconds > 1 andalso Time.compare (Time.deadline (Time.fromMilliseconds milliseconds), due) = GREATER then
+      waitUntil (due, milliseconds div 2)
+    else (Process.sleep (Time.fromMilliseconds milliseconds); waitUntil (due, milliseconds))
+
+  (* The next frame is due a thirtieth of a second after the return of this one. *)
+  fun frame (screen as Screen {width, height, mark, ...}, things) =
+    let
+      fun attempt screen =
+        case !mark of
+          Shows follow => follow things
+        | _ => lay (screen, rowsAtATime screen, 0, 0, width, height, things)
+      val () = persist (screen, attempt, case !mark of Unknown => true | _ => false)
+      val due = Time.deadline (Time.fromMicroseconds 33334)
+      fun follow next =
+        let val* () = update (screen, things, next)
+        in Ok (waitUntil (due, 16)) end
+    in
+      mark := Shows follow
     end
 end

@@ -922,7 +922,7 @@ let steps_of_pictures =
     (show "~49872" "0" "long", 2_100);
     (show "greatest" "0" "picture", 54);
     (show "~greatest - 1" "0" "picture", 58);
-    ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 27) ]
+    ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 23) ]
 
 (* A thousand pictures of a graph of the last readings, each made and shown, in a process
    that has room for little more than one: its sizes bound the most that is live, the
@@ -1082,15 +1082,15 @@ let of_a_small_glass =
    {bus = lcd, command = command})"
 
 (* The objects and the bytes that one takes: the cell, the screen, and what its chip
-   does to draw and to begin.  Whether it was started is a word of the screen.  A start adds
+   does to draw and to begin.  What is known of it is two words of the screen.  A start adds
    the answer that it gives and, in color, the black picture that it shows, which nothing
-   keeps.  Where refs are objects of their own, that is one more, of two words, and the
+   keeps.  Where refs are objects of their own, that is one more, of three words, and a
    word leads to it. *)
 let kept_of_a_screen =
-  [ (a_glass (), (of_one_part, "Screen.create part"), (4, 52));
-    (a_glass (), (of_one_part, "started (Screen.create part)"), (5, 60));
-    (a_color_glass (), (of_two_lines, of_a_small_glass), (4, 88));
-    (a_color_glass (), (of_two_lines, "started (" ^ of_a_small_glass ^ ")"), (6, 112)) ]
+  [ (a_glass (), (of_one_part, "Screen.create part"), (4, 56));
+    (a_glass (), (of_one_part, "started (Screen.create part)"), (5, 64));
+    (a_color_glass (), (of_two_lines, of_a_small_glass), (4, 92));
+    (a_color_glass (), (of_two_lines, "started (" ^ of_a_small_glass ^ ")"), (6, 116)) ]
 
 (* The builds, and what each adds. *)
 let builds_of_refs =
@@ -1113,7 +1113,7 @@ let taken_from_the_heap (built, lines) =
   in
   (List.fold_left (fun sum line -> sum + objects_of line) 0 lines, bytes_reserved (built, lines))
 
-let screens_keep_a_word ~runners ~work_dir =
+let screens_keep_two_words ~runners ~work_dir =
   let held (name, options, (more_objects, more_bytes)) (project, chip, (objects, bytes)) =
     let of_run times = taken_from_the_heap (counted_run ~runners ~work_dir ~project options (keeping_screens chip times)) in
     let few_objects, few_bytes = of_run 10 and all_objects, all_bytes = of_run 20 in
@@ -1123,6 +1123,239 @@ let screens_keep_a_word ~runners ~work_dir =
         (snd found) (objects + more_objects) (bytes + more_bytes)
   in
   List.iter (fun build -> List.iter (held build) kept_of_a_screen) builds_of_refs
+
+(* ---- What a frame costs ---- *)
+
+(* Games that play themselves for so many frames: each a loop over what it keeps. *)
+let on_the_small_screen = ("{oled : I2c.device}", "Screen.create oled")
+let on_the_t_deck =
+  ( "{lcd : Spi.device, command : Pin.output}",
+    "Screen.createColor (Screen.tdeck, {bus = lcd, command = command})" )
+
+let a_game (devices, screen) (clauses, start) frames =
+  Printf.sprintf
+    "val white = Color.rgb (255, 255, 255)\nval red = Color.rgb (255, 0, 0)\n%sfun main %s = play (%s, %s%d)\n" clauses
+    devices screen (if start = "" then "" else start ^ ", ") frames
+
+let that_stands =
+  ( "fun play (_, 0) = ()\n\
+    \  | play (screen, left) =\n\
+    \      ( Screen.frame (screen, [(0, 0, Screen.box (8, 8, white)), (9, 60, Screen.box (24, 3, white)), \
+     (50, 30, Screen.box (4, 4, white))])\n\
+    \      ; play (screen, left - 1) )\n",
+    "" )
+
+let with_a_ball =
+  ( "val round = Screen.picture [\"0110\", \"1111\", \"1111\", \"0110\"]\n\
+     val flat = Screen.box (24, 3, white)\n\
+     fun play (_, _, _, _, 0) = ()\n\
+    \  | play (screen, (place, score), (x, y), (dx, dy), left) =\n\
+    \      let\n\
+    \        val place = if x > place + 12 then Int.min (place + 3, 104) else Int.max (place - 3, 0)\n\
+    \        val ball = (x, y, round)\n\
+    \        val bat = (place, 60, flat)\n\
+    \        val hit = dy > 0 andalso Screen.overlap (ball, bat)\n\
+    \        val dx = if x <= 0 then 2 else if x >= 124 then ~2 else dx\n\
+    \        val dy = if y <= 0 then 1 else if hit then ~1 else dy\n\
+    \        val score = if hit then score + 1 else score\n\
+    \      in\n\
+    \        Screen.frame (screen, [(0, 0, Screen.text (Screen.small, Int.toString score)), bat, ball]);\n\
+    \        play (screen, (place, score), (x + dx, y + dy), (dx, dy), left - 1)\n\
+    \      end\n",
+    "(52, 0), (60, 0), (2, 1)" )
+
+let with_a_snake =
+  ( "val cell = Screen.box (7, 7, white)\n\
+     fun thing (x, y) = (8 * x, 8 * y, cell)\n\
+     fun next (x, y) =\n\
+    \  if y mod 2 = 0 then (if x = 15 then (x, y + 1) else (x + 1, y))\n\
+    \  else if x = 0 then (x, (y + 1) mod 8) else (x - 1, y)\n\
+     fun play (_, _, _, 0) = ()\n\
+    \  | play (screen, body, food, left) =\n\
+    \      let val body = next (List.hd body) :: List.take (body, List.length body - 1) in\n\
+    \        Screen.frame (screen, thing food :: List.map thing body);\n\
+    \        play (screen, body, food, left - 1)\n\
+    \      end\n\
+     fun grow (0, body) = body | grow (n, body) = grow (n - 1, next (List.hd body) :: body)\n",
+    "grow (19, [(0, 0)]), (5, 7)" )
+
+let that_runs =
+  ( "val man = Screen.picture [\"00111000\", \"00111000\", \"00010000\", \"01111100\", \"10111010\", \
+     \"10111010\", \"00111000\", \"00101000\", \"00101000\", \"01101100\"]\n\
+     val cactus = Screen.picture [\"0011000\", \"1011010\", \"1011010\", \"1111110\", \"0011000\", \
+     \"0011000\", \"0011000\", \"0011000\"]\n\
+     val ground = Screen.box (128, 1, white)\n\
+     fun play (_, _, _, _, 0) = ()\n\
+    \  | play (screen, (y, dy), first, score, left) =\n\
+    \      let\n\
+    \        val dy = if y = 46 then ~6 else dy + 1\n\
+    \        val y = Int.min (46, y + dy)\n\
+    \        val first = if first < ~8 then 128 else first - 2\n\
+    \      in\n\
+    \        Screen.frame (screen, [(0, 56, ground), (100, 0, Screen.text (Screen.small, Int.toString (score div 30))), \
+     (first, 48, cactus), (first + 64, 48, cactus), (12, y, man)]);\n\
+    \        play (screen, (y, dy), first, score + 1, left - 1)\n\
+    \      end\n",
+    "(46, 0), 60, 0" )
+
+(* A wall of four rows, of so many bricks each, of such a size and so far apart; the ball, the
+   bat and how high the glass is. *)
+let with_a_wall ~bricks:(columns, wide, high, gap, color) ~ball:(ball, size) ~bat ~glass:(across, down) start =
+  ( Printf.sprintf
+      "val round = Screen.picture [%s]\n\
+       val flat = Screen.box (%s, white)\n\
+       val bricks = List.concat (List.tabulate (4, fn row => List.tabulate (%d, fn column =>\n\
+      \  (column * %d, 8 + row * %d, Screen.box (%d - %d, %d, %s)))))\n\
+       fun play (_, _, _, _, _, 0) = ()\n\
+      \  | play (screen, wall, place, (x, y), (dx, dy), left) =\n\
+      \      let\n\
+      \        val ball = (x, y, round)\n\
+      \        val struck = List.exists (fn brick => Screen.overlap (ball, brick)) wall\n\
+      \        val wall = if struck then List.filter (fn brick => not (Screen.overlap (ball, brick))) wall else wall\n\
+      \        val place = if x > place then place + 2 else place - 2\n\
+      \        val dx = if x <= 0 then 2 else if x >= %d then ~2 else dx\n\
+      \        val dy = if y <= 0 orelse struck then 1 else if y >= %d then ~1 else dy\n\
+      \      in\n\
+      \        Screen.frame (screen, wall @ [(place, %d, flat), ball]);\n\
+      \        play (screen, wall, place, (x + dx, y + dy), (dx, dy), left - 1)\n\
+      \      end\n"
+      ball bat columns wide (high + gap) wide gap high color (across - size) (down - (2 * size)) (down - 4 - (if across > 128 then 6 else 0)),
+    start )
+
+let small_wall =
+  with_a_wall ~bricks:(8, 16, 4, 1, "white") ~ball:("\"0110\", \"1111\", \"1111\", \"0110\"", 4) ~bat:"24, 3"
+    ~glass:(128, 64) "bricks, 60, (60, 40), (2, ~1)"
+
+let color_wall =
+  with_a_wall ~bricks:(10, 32, 8, 2, "red")
+    ~ball:
+      ( "\"00111100\", \"01111110\", \"11111111\", \"11111111\", \"11111111\", \"11111111\", \"01111110\", \
+         \"00111100\"",
+        8 )
+    ~bat:"48, 6" ~glass:(320, 240) "bricks, 160, (160, 100), (2, ~1)"
+
+(* Sixteen dots by sixteen of two colors over as many of a third, which move by a dot each time. *)
+let with_colors_over_one_another =
+  ( "fun play (_, _, 0) = ()\n\
+    \  | play (screen, x, left) =\n\
+    \      ( Screen.frame (screen, [(x, 50, Screen.box (16, 16, red)), (x, 50, Screen.colors (Color.rgb (0, 200, 90), 0w0, \
+     Screen.text (Screen.medium, \"oo\")))])\n\
+    \      ; play (screen, if x > 200 then 0 else x + 1, left - 1) )\n",
+    "10" )
+
+(* A frame behind a show, which sends the whole glass, with that small show. *)
+let behind_a_show =
+  ( "fun play (_, 0) = ()\n\
+    \  | play (screen, left) =\n\
+    \      ( ignore (Screen.show (screen, 0, 0, Screen.box (8, 8, white)))\n\
+    \      ; Screen.frame (screen, [(0, 0, Screen.box (8, 8, white)), (9, 60, Screen.box (24, 3, white)), \
+     (50, 30, Screen.box (4, 4, white))])\n\
+    \      ; play (screen, left - 1) )\n",
+    "" )
+
+(* What one frame takes, as the mean of a hundred behind the first ten: the steps with those of
+   the program's own turn, the bytes that are sent and the exchanges, both for ten frames. *)
+type frame_cost = { steps : int; bytes_of_ten : int; exchanges_of_ten : int }
+
+let cost_of_frames ~run ~part devices game =
+  let of_run frames =
+    let lines = snd (run (a_game devices game frames)) in
+    let sent =
+      List.filter_map
+        (fun line ->
+          match String.split_on_char ' ' line with
+          | [ "0"; "0"; "closed"; device; "1"; "sent"; bytes ] when device = part ->
+              Some (String.fold_left (fun digits c -> if c = '-' then digits else digits + 1) 0 bytes / 2)
+          | _ -> None)
+        lines
+    in
+    (steps_in lines, List.fold_left ( + ) 0 sent, List.length sent)
+  in
+  let few_steps, few_bytes, few = of_run 10 and steps, bytes, all = of_run 110 in
+  { steps = (steps - few_steps) / 100; bytes_of_ten = (bytes - few_bytes) / 10; exchanges_of_ten = (all - few) / 10 }
+
+(* Each game with its frame's cost, of the steps the most, and the heap that it runs in. *)
+let costs_of_frames =
+  [ ("three things that stand still", on_the_small_screen, that_stands, 2_048, { steps = 204; bytes_of_ten = 0; exchanges_of_ten = 0 });
+    ("a ball, a bat and a score", on_the_small_screen, with_a_ball, 2_048, { steps = 4_262; bytes_of_ten = 549; exchanges_of_ten = 50 });
+    ("a snake of 20", on_the_small_screen, with_a_snake, 2_048, { steps = 4_394; bytes_of_ten = 360; exchanges_of_ten = 60 });
+    ("a runner", on_the_small_screen, that_runs, 2_048, { steps = 4_935; bytes_of_ten = 598; exchanges_of_ten = 73 });
+    ("a wall of 32 bricks", on_the_small_screen, small_wall, 3_072, { steps = 8_922; bytes_of_ten = 599; exchanges_of_ten = 52 });
+    ("the whole glass", on_the_small_screen, behind_a_show, 2_048, { steps = 13_115; bytes_of_ten = 10_870; exchanges_of_ten = 390 });
+    ("a wall in color", on_the_t_deck, color_wall, 4_096, { steps = 16_682; bytes_of_ten = 7_186; exchanges_of_ten = 136 });
+    ("two colors over one another", on_the_t_deck, with_colors_over_one_another, 4_096, { steps = 59_078; bytes_of_ten = 5_550; exchanges_of_ten = 80 }) ]
+
+let a_screen_with ~heap_space devices =
+  (if devices == on_the_small_screen then
+     "libraries = [\"screen\"]\n[devices]\noled = { at = \"I2C\", address = 0x3C }\n"
+   else
+     "libraries = [\"screen\"]\n[devices]\nlcd = { at = \"SPI\", select = \"SCREEN_CS\" }\n\
+      command = { at = \"SCREEN_DC\", end = \"hold\" }\n")
+  ^ Printf.sprintf "[[process]]\nentry = \"main\"\nheap_space_bytes = %d\n" heap_space
+
+(* A frame of a text of 1,500 letters, made anew each time, a thousand times; of which the
+   program itself keeps the last so many. *)
+let a_thousand_texts ~kept =
+  ( Printf.sprintf
+      "fun long n = Screen.text (Screen.small, String.concat (List.tabulate (n, fn _ => \"0123456789\")))\n\
+       fun play (_, _, 0) = ()\n\
+      \  | play (screen, kept, left) =\n\
+      \      let val text = long 150 in\n\
+      \        ( Screen.frame (screen, [(left mod 9, 0, text)])\n\
+      \        ; play (screen, List.take (text :: kept, Int.min (%d, List.length kept + 1)), left - 1) )\n\
+      \      end\n"
+      kept,
+    "[]" )
+
+(* A frame of a long text, then a call, and then a frame of as long a text again. *)
+let a_text_behind call =
+  ( "fun long n =\n\
+    \  let val part = String.concat (List.tabulate (n, fn _ => \"0123456789\"))\n\
+    \  in Screen.text (Screen.small, String.concat (List.tabulate (10, fn _ => part))) end\n\
+     fun play (screen, oled, n) =\n\
+    \  ( Screen.frame (screen, [(0, 0, long n)])\n\
+    \  ; " ^ call
+    ^ "\n\
+      \  ; Screen.frame (screen, [(1, 0, long n)]) )\n",
+    "oled" )
+
+let calls_that_free =
+  [ "Screen.print (screen, \"a\")"; "Screen.frame (screen, [])"; "ignore (Screen.show (screen, 0, 0, Screen.box (8, 8, white)))";
+    "ignore (Screen.start screen)";
+    (* A show of which an exchange fails, by the bytes that the runners' screen alone has. *)
+    "ignore (I2c.exchange (oled, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 130:u8, 3:u8, 0:u8>>)));\n\
+    \  (case Screen.show (screen, 0, 0, Screen.box (8, 8, white)) of Err Screen.Bus => () | _ => General.unreachable ())" ]
+
+let frames_are_cheap ~runners ~work_dir =
+  let run_on devices ~heap_space text =
+    counted_run ~runners ~work_dir ~project:(a_screen_with ~heap_space devices) Driver.chosen text
+  in
+  let ends what lines =
+    if not (List.mem "0 0 returned" lines) then
+      fail "%s: it does not end in its process: %s" what (String.concat "; " (List.filter (contains ~part:"faulted") lines))
+  in
+  let held (what, devices, game, heap_space, stated) =
+    (* The number of the device that takes the dots, by the order of the names. *)
+    let part = if devices == on_the_small_screen then "0" else "1" in
+    let found = cost_of_frames ~run:(run_on devices ~heap_space:65_536) ~part devices game in
+    if found.steps > stated.steps || found.steps < stated.steps * 9 / 10
+       || { found with steps = stated.steps } <> stated
+    then
+      fail "a frame of %s takes %d steps, and ten send %d bytes in %d exchanges, where %d, %d and %d are stated" what
+        found.steps found.bytes_of_ten found.exchanges_of_ten stated.steps stated.bytes_of_ten stated.exchanges_of_ten;
+    ends what (snd (run_on devices ~heap_space (a_game devices game 300)))
+  in
+  List.iter held costs_of_frames;
+  let on_small ~heap_space game times = snd (run_on on_the_small_screen ~heap_space (a_game on_the_small_screen game times)) in
+  let outgrows what lines =
+    if not (List.mem "0 0 faulted heap_limit" lines) then fail "%s is not found out" what
+  in
+  ends "a thousand frames of a text" (on_small ~heap_space:8_192 (a_thousand_texts ~kept:0) 1000);
+  outgrows "a program that keeps its last three texts" (on_small ~heap_space:8_192 (a_thousand_texts ~kept:3) 1000);
+  List.iter (fun call -> ends ("a frame behind " ^ call) (on_small ~heap_space:5_120 (a_text_behind call) 30)) calls_that_free;
+  outgrows "a list that a frame keeps" (on_small ~heap_space:5_120 (a_text_behind "()") 30);
+  Printf.printf "app_differential: the frames of %d games take the steps, bytes and exchanges stated, and keep one list\n"
+    (List.length costs_of_frames)
 
 let pictures_are_cheap ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;
@@ -1489,7 +1722,8 @@ let () =
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   (try pictures_are_cheap ~runners ~work_dir with Failed text -> failed "pictures" text);
-  (try screens_keep_a_word ~runners ~work_dir with Failed text -> failed "screens" text);
+  (try frames_are_cheap ~runners ~work_dir with Failed text -> failed "frames" text);
+  (try screens_keep_two_words ~runners ~work_dir with Failed text -> failed "screens" text);
   (try sounds_are_read_in_place ~runners ~work_dir with Failed text -> failed "sounds" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   (try

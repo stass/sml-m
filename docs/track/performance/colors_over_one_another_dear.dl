@@ -1,0 +1,14 @@
+item(id: :colors_over_one_another_dear, title: "Colored things over one another cost some 210 steps for each dot of a frame", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    On a color screen a thing over another is looked at dot by dot where the two are not black and white
+    alone. Sixteen dots by sixteen of letters in one color over a box in another, both moved by a
+    dot, are 59,078 steps a frame and 28.8 ms on the model of a Pico, where a ball over black is
+    some hundreds of steps. Counted by costs_of_frames in compiler/test/app_differential.ml.
+    A sprite of several colors over a colored ground is what a person on the T-Deck tries.
+  """).
+  idea(name: :cells_over_one_color, claim: "Where the upper thing's cells lie over one box alone for a whole run, they go out as the same cells with the box's color as their paper, whose sixteen runs of four dots are made once for a frame: the row of costs_of_frames falls below 15,000 steps",
+    verdict: :untested, evidence: "").
+  idea(name: :eight_dots_by_their_bits, claim: "The bits of the upper thing's eight dots say at once which of them are clear, so that only those look further down: the row falls by a third with no new case for a pair of kinds",
+    verdict: :untested, evidence: "").
+}

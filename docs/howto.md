@@ -67,15 +67,20 @@ M0 in progress (repo + skeletons). Today:
   `app_differential.ml`, no dots of `large` in its image = `fonts.rb`. Slow drawing: count pieces (looks at
   a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
   1,300, another step 35.
-  What the library knows of a glass = `mark` in the value `Screen`, set by `start` and `show`/`failed` alone, read by a color
-  chip's `draw`; `(!mark)` is a word of the object (`Flat_refs`): pass the screen on, never the ref. What each call leaves =
+  What the library knows of a glass = `mark` in the value `Screen`, set by `start`, `settled` (once in each chip's `draw`, behind
+  what was sent) + `frame`, read by a color chip's `draw`; `(!mark)` is two words of the object (`Flat_refs`): pass the screen on, never the ref. What each call leaves =
   `library_color_screen_mark.sml` (seen by a show beside the glass) and `end_to_end/screens/known_screen.sml`, which needs one
   more function of the library: `libraries.rb` builds it with a changed copy (`ASKED`). What a screen takes of the heap =
-  `screens_keep_a_word` in `app_differential.ml`.
+  `screens_keep_two_words` in `app_differential.ml`.
+  `Screen.frame` (design 46) = `persist` (print's tries) over `lay` of the whole glass, or `Shows follow` -> `update`: `changed` (the
+  two lists' walk), `areaOf` + `including` (rectangles, joined), `layEach`. Every dot on both glasses = `end_to_end/screens/frames.sml`,
+  `mixed_frames.sml` (evaluator too: `device_apps/library_frames.sml`) over `small_glass.sml`/`color_glass.sml` (the line GLASS), returns = `frame_times.sml`, design 46's game = `ball.sml`,
+  the image of programs with no frame = `FRAMELESS` in `libraries.rb`; steps, bytes, exchanges + heaps of games = `costs_of_frames` in
+  `app_differential.ml`. Bytes of a frameless program: the inliner copies `show` + `start` to each call, so put work in the chip's `draw`.
   Things over one another = `lay` (either chip): `covering` = which things lie at a place of a run and how far
   they stay the same, `pieceOf` = what to put for that; the chip hands its own put (`put`, `putDown`) and is handed `laid`
   beside the picture (`over`), NONE for a `show`. The rectangle lies on the glass. Every dot against `Screen.dot` of things
-  by chance = `end_to_end/screens/laid_*.sml` + `laid_things.sml`, seeds = `things_lie_over_one_another`.
+  by chance = `end_to_end/screens/laid_*.sml` + `laid_things.sml` + the glasses, seeds = `things_lie_over_one_another`.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `createColor` (a glass =
   data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
   a plain text keeps `Cells` and its path. ST7789 = `st7789_model.{h,c}` (the chip's memory + commands); the runners' = `runner_color_screen.{h,c}` over it, an SPI part whose select is

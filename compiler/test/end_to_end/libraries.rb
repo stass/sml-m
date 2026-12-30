@@ -92,8 +92,17 @@ class Acts
   # The lines that the process says.
   def said = found(/\A0 0 said ((?:\h\h)*)\z/).map { |(hex)| [hex].pack("H*") }
 
-  # The bytes of each exchange that went out, as hexadecimal digits.
-  def sent = found(/\A0 0 closed 0 1 sent (\S+)\z/).flatten
+  # The same, each with the clock's last reading before it.
+  def timed_words
+    clock = 0
+    @lines.filter_map do |line|
+      clock = $1.to_i if line =~ /\Aclock (\d+)\z/
+      [clock, [$1].pack("H*")] if line =~ /\A0 0 said ((?:\h\h)*)\z/
+    end
+  end
+
+  # The bytes of each exchange that went out to a part, as hexadecimal digits.
+  def sent(part = 0) = found(/\A0 0 closed #{part} 1 sent (\S+)\z/).flatten
 
   # The same, each with the clock's last reading before it.
   def timed_sent
@@ -330,7 +339,7 @@ class ShippedLibraries
       "a text in two colors that takes no others" => ["val ink = taken oldInk and paper = taken oldPaper", "val ink = oldInk and paper = oldPaper"],
       "a box that keeps white in two colors" => ["height = height, color = taken color", "height = height, color = color"],
       "a rectangle that is cleared first" =>
-        ["            val* () =\n              drawPart (device, picture,", "            val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n            val* () =\n              drawPart (device, picture,"],
+        ["                val* () =\n                  drawPart (device, picture,", "                val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n                val* () =\n                  drawPart (device, picture,"],
       "a picture that is moved to a row" => ["if y mod 8 <> 0 orelse", "if"],
       "a height that is not looked at" => [" orelse heightOf picture mod 8 <> 0", ""],
       "rows of eight asked for on the glass alone" => ["then Err RowsOfEight\n    else", "then (if x >= 128 then Ok () else Err RowsOfEight)\n    else"],
@@ -405,7 +414,7 @@ class ShippedLibraries
       "settings that failed passed over" => ["val* () = command (device, settings)", "val _ = command (device, settings)"],
       "the noise of the memory" => ["val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, oledWidth, oledHeight div 8, 0, 0)", "val () = ()"],
       "a start that asks nothing back" => ["lit)\n    in\n      isLitUp device", "lit)\n    in\n      Ok ()"],
-      "a show that asks nothing back" => ["          in\n            isLitUp device", "          in\n            Ok ()"],
+      "a show that asks nothing back" => ["              in\n                isLitUp device", "              in\n                Ok ()"],
       "a dark screen taken for a lit one" => ["0wx40) = 0w0", "0wx40) <> 0w0"],
       "dots that failed passed over" => ["val* () =\n              region r limit 128", "val _ =\n              region r limit 128"],
       "a part that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
@@ -438,15 +447,15 @@ class ShippedLibraries
       "red where blue is" => ["bits (0w8, 0wxF800)", "bits (0w16, 0wx001F)"],
       "a long run of a color cut short" => ["fill (count - 64)", "fill (count - 65)"],
       "a rectangle that is cleared first" =>
-        ["          else drawDots (devices, picture,", "          else let val* () = drawDots (devices, box (columns, rows, black), NONE, 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (devices, picture,",
-         "firstDown + Int.max (0, y))\n        end", "firstDown + Int.max (0, y)) end\n        end"],
+        ["                  , drawDots (devices, picture,", "                  , let val* () = drawDots (devices, box (columns, rows, black), NONE, 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (devices, picture,",
+         "firstDown + Int.max (0, y)) )\n        end", "firstDown + Int.max (0, y)) end )\n        end"],
       "the next exchange begun one dot on" => ["val passed = y - top + count", "val passed = y - top + count + 1"],
       "a glass turned the other way" => ["1 => (0wx40, true, true, false)", "1 => (0wx80, true, false, true)"],
       "a glass that begins at the chip's own end" => ["chipWidth - left - width else left", "left else left"],
       "a turned glass whose sides are not exchanged" => ["then (height, width, row, column)", "then (width, height, row, column)"],
       "red and blue as at power on" => ["if blueFirst then", "if false then"],
       "an inverted glass left as it is" => ["if inverted then 0wx21 else 0wx20", "0wx20"],
-      "a memory shown before it is black" => ["val* () = draw (Lit, 0, 0, box (width, height, black), NONE)", "val* () = tell (devices, 0wx29)\n          val* () = draw (Lit, 0, 0, box (width, height, black), NONE)"],
+      "a memory shown before it is black" => ["val* () = draw (screen, 0, 0, box (width, height, black), NONE)", "val* () = tell (devices, 0wx29)\n          val* () = draw (screen, 0, 0, box (width, height, black), NONE)"],
       "no wait before the reset" => ["val () = wait 120\n          val* () = tell (devices, 0wx01)", "val* () = tell (devices, 0wx01)"],
       "a wait of no length behind the reset" => ["val* () = tell (devices, 0wx01)\n          val () = wait 120", "val* () = tell (devices, 0wx01)"],
       "no wait behind the end of sleep" => ["val () = wait 5\n", "\n"] }.each do |what, change|
@@ -498,7 +507,7 @@ class ShippedLibraries
   def a_program_lays_for_its_own_chip
     laying, *coloring = ["fun covering (", "fun putBox (", "fun ended bus =", "fun bitsOf color ="].map { line_of("screen", _1) }
     source = File.join(__dir__, "screens/known_screen")
-    { "nothing over another" => [], "one thing over another" => [["knows (Screen.create part, false)", "ignore (Screen.lay (screen, 0, 0, 8, 8, [(0, 0, white), (2, 2, white)]))"]] }.each do |what, program|
+    { "nothing over another" => [], "one thing over another" => [["knows (Screen.create part, false)", "Screen.frame (screen, [(0, 0, white), (2, 2, white)])"]] }.each do |what, program|
       lines = acts_of(source, program:, libraries: { "screen" => ASKED }, lines: 0).lines_of("screen")
       has = ->(first) { lines.any? { (first..first + 3).cover?(_1) } }
       wrong(what, "it has #{has.(laying) ? "" : "not "}what lays, and lines #{coloring.select(&has)} of a color chip") unless has.(laying) == program.any? && coloring.none?(&has)
@@ -520,7 +529,7 @@ class ShippedLibraries
       "a full line and its newline two breaks" => ["(if isNewline stop then stop + 1 else stop,", "(if isNewline stop andalso stop - start < 16 then stop + 1 else stop,"],
       "a newline shown" => ["orelse isNewline i then i", "then i"],
       "a line cut inside a character" => ["else if goesOn (bytes, i) then stopOf (i + 1, room)", "else if false then i"],
-      "a screen lit at the end of a print" => ["          in\n            isLitUp device", "            val* () = command (device, lit)\n          in\n            isLitUp device"],
+      "a screen lit at the end of a print" => ["              in\n                isLitUp device", "                val* () = command (device, lit)\n              in\n                isLitUp device"],
       "a dark screen not started" => ["if starts then start", "if starts andalso isSaid then start"],
       "a window that a cut command takes for its values, and one row of eight" => ["0x20:u8, 0x00:u8, 0x21:u8", "0x21:u8"],
       "a dark screen lit without its settings" => ["<<howShown:bytes, 0xAF:u8>>", "<<0xAF:u8>>"] }.each do |what, change|
@@ -543,7 +552,7 @@ class ShippedLibraries
         acts.said == [NO_SCREEN]
     end
     holds("a print that waits", acts_of(source), &waits)
-    { "a lit screen started" => ["until (false, false)\n", "until (true, false)\n"],
+    { "a lit screen started" => ["show (screen, 0, 0, whole), false)", "show (screen, 0, 0, whole), true)"],
       "a line at each try" => ["if isSaid then ()", "if false then ()"],
       "a return behind the first failure" => ["; until (true, true) )", ")"],
       "tries without a pause" => ["; Process.sleep (Time.fromSeconds 1)", ""] }.each do |what, change|
@@ -571,12 +580,12 @@ class ShippedLibraries
   end
 
   # What only a test asks of the library, which its own copy says: whether a screen is known to
-  # be started, and the drawing of things over one another, which no program reaches yet.
+  # be started, and a rectangle of things over one another, which a frame alone chooses.
   ASKED = [["  val width : screen -> int\n",
             "  val width : screen -> int  val isStarted : screen -> bool  " \
-            "val lay : screen * int * int * int * int * (int * int * picture) list -> (unit, error) result\n"],
+            "val lay : screen * int * int * int * int * int * thing list -> (unit, error) result\n"],
            ["  fun width (Screen {width, ...}) = width\n",
-            "  fun width (Screen {width, ...}) = width  fun isStarted (Screen {mark, ...}) = !mark = Lit\n"]].freeze
+            "  fun width (Screen {width, ...}) = width  fun isStarted (Screen {mark, ...}) = case !mark of Unknown => false | _ => true\n"]].freeze
 
   # The resets of the color screen: one for each start of the program that reaches it, one for
   # the first print and one for each print behind a failure, and none for the others.
@@ -590,12 +599,12 @@ class ShippedLibraries
     holds("what is known of a small screen", acts_of(source, libraries: { "screen" => ASKED }, lines: SHOWN_LINES), &known)
     of_both = {
       "a screen that is not started taken for lit" => ["mark = ref Unknown", "mark = ref Lit"],
-      "a start that is not kept" => ["Ok () => Lit", "Ok () => Unknown"],
-      "a start that failed taken for a good one" => ["Err _ => Unknown)", "Err _ => Lit)"],
-      "a failure that leaves a screen lit" => ["then () else mark := Unknown", "then () else ()"],
+      "a start that is not kept" => ["    ( mark := Lit\n    ; case begin", "    ( ()\n    ; case begin"],
+      "a start that failed taken for a good one" => ["(mark := Unknown; Err error)", "Err error"],
+      "a failure that leaves a screen lit" => ["| Err _ => mark := Unknown", "| Err _ => ()"],
     }
-    { "a picture that arrived taken for a start" => ["        Ok () => ()\n      | Err error => failed", "        Ok () => mark := Lit\n      | Err error => failed"],
-      "a picture refused for its place taken for a failure" => ["if error = RowsOfEight then () else mark", "mark"] }.merge(of_both).each do |what, change|
+    { "a picture that arrived taken for a start" => ["(case known of Unknown => () | _ => mark := Lit)", "mark := Lit"],
+      "a picture refused for its place taken for a failure" => ["then Err RowsOfEight\n    else", "then settled (screen, Unknown, Err RowsOfEight)\n    else"] }.merge(of_both).each do |what, change|
       caught("#{what}, of a small screen", acts_of(source, libraries: { "screen" => [*ASKED, change] }, lines: SHOWN_LINES), &known)
     end
 
@@ -603,9 +612,15 @@ class ShippedLibraries
     resets = ->(acts) { acts.orders.count { |word, _| word == "01" } }
     known = ->(acts) { acts.ending == ["returned"] && acts.said.size == 1 && resets.(acts) == RESETS }
     holds("what is known of a color screen", acts_of(source, lines: SHOWN_LINES), &known)
-    { "a start at each print" => ["until (false, false)\n", "until (true, false)\n"] }.merge(of_both).each do |what, change|
+    { "a start at each print" => ["show (screen, 0, 0, whole), false)", "show (screen, 0, 0, whole), true)"] }.merge(of_both).each do |what, change|
       caught("#{what}, of a color screen", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &known)
     end
+  end
+
+  # What a program's line GLASS stands for: the screen of a chip, with the things by chance.
+  def glass_of(chip)
+    things, glass = ["laid_things", "#{chip}_glass"].map { File.read(File.join(__dir__, "screens/#{_1}.sml")) }
+    ["   GLASS *)\n", " *)\n#{changed(glass, [["   THINGS *)\n", " *)\n#{things}"]])}"]
   end
 
   # The windows of the color program: a start's, two for each round, one for each list of
@@ -615,7 +630,6 @@ class ShippedLibraries
   # Each fault leaves a dot that is found wrong, or more than one window for a rectangle.  A
   # fault of what one chip alone takes is sought on that one.
   def things_lie_over_one_another
-    things = ["   THINGS *)\n", " *)\n#{File.read(File.join(__dir__, "screens/laid_things.sml"))}"]
     chips = { "small" => ["laid_screen", ->(acts) { one_pass?(acts) }],
               "color" => ["laid_color_screen", ->(acts) { acts.orders.count { |word, _| word == "2c" } == LAID_WINDOWS }] }
     of_both = {
@@ -625,8 +639,8 @@ class ShippedLibraries
       "a thing that is still there behind its end" => ["Int.min (count, first - place + length)", "count"],
       "a thing that is not seen before its run is over" => ["then (found, Int.min (count, first - place))", "then (found, count)"],
       "a text of any colors taken for a plain one" => ["isTaken ink andalso isTaken paper", "true"],
-      "eight dots of one color where another begins" => ["andalso colorOf (found, i) = color then stopOf", "then stopOf"],
-      "a place added to a width" => ["first <= place - length", "first + length <= place"],
+      "eight dots of one color where another begins" => ["if found = color then next", "if true then next"],
+      "a place taken from the farthest one" => ["if place < 0 then later < place + length else later - place < length", "later - place < length"],
       "a rectangle that begins at the glass's corner" => ["covering (layers, isDown, left + x, top + y,", "covering (layers, isDown, x, y,"],
       "one of two plain dots dropped" => ["U8.orb (byte, if isDown", "U8.orb (0w0, if isDown"],
     }
@@ -637,11 +651,13 @@ class ShippedLibraries
         "a dark color taken for a bright one" => ["color = black orelse isLit color", "true"],
         "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
         "a dot behind the greatest int" => ["if y >= heightOf picture - i then black else", ""],
+        "a first frame of its things alone behind a start" => ["lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "update (screen, [], things)"],
         "the second row of eight begun where the first ended" => ["(x mod width, y + x div width * 8)", "(x mod width, y)"],
       },
       "color" => {
         "a second column that is the first again" => ["(x + 1, 0)", "(x, 0)"],
         "the next eight dots that are the first again" => ["y + 8 * i", "y"],
+        "a place added to a width" => ["first <= place - length", "first + length <= place"],
         "a color taken for a plain one" => ["color = black orelse color = white", "true"],
         "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
       },
@@ -649,11 +665,113 @@ class ShippedLibraries
     chips.each do |chip, (name, one_window)|
       source = File.join(__dir__, "screens", name)
       laid = ->(acts) { acts.ending == ["returned"] && one_window.(acts) }
-      holds("things on a #{chip} screen", acts_of(source, program: [things], libraries: { "screen" => ASKED }, lines: SHOWN_LINES), &laid)
+      holds("things on a #{chip} screen", acts_of(source, program: [glass_of(chip)], libraries: { "screen" => ASKED }, lines: SHOWN_LINES), &laid)
       of_both.merge(of_one.fetch(chip)).each do |what, change|
         caught("#{what}, on a #{chip} screen",
-               acts_of(source, program: [things], libraries: { "screen" => [*ASKED, change] }, lines: SHOWN_LINES), &laid)
+               acts_of(source, program: [glass_of(chip)], libraries: { "screen" => [*ASKED, change] }, lines: SHOWN_LINES), &laid)
       end
+    end
+  end
+
+  # Each fault leaves a dot that is found wrong, or a frame that never ends.
+  def frames_show_their_things
+    # Each failure of the bus is said once, and nothing else is, no line that was cut either.
+    frames = ->(failures) { ->(acts) { acts.ending == ["returned"] && acts.lines.count { _1.start_with?("0 0 said ") } == failures } }
+    of_chips = { "small" => "frames", "color" => "frames_color" }
+    of_one = {
+      "small" => {
+        "a rectangle that is not widened to rows of eight" => ["top = top div rows * rows", "top = top"],
+        "a screen that lost its power not started" => ["until (true, isSaid)", "until (false, isSaid)"],
+        "a start that leaves the glass known" => ["    ( mark := Lit\n    ; case begin", "    ( (case !mark of Unknown => mark := Lit | _ => ())\n    ; case begin"],
+      },
+      "color" => {},
+    }
+    of_frames = {
+      "a thing behind one that went taken for the same" => ["changed (olds, things, one :: found)", "changed (olds, things, found)"],
+      "a thing that came taken for the same" => ["changed (kept, news, another :: found)", "changed (kept, news, found)"],
+      "the place alone where a thing is now" => ["one :: another :: found", "another :: found"],
+      "a stack that grows with what changed" => ["else changed (olds, news, one :: another :: found)", "else one :: another :: changed (olds, news, found)"],
+      "a last thing that went forgotten" => ["changed (kept, [], found) = List.revAppend (kept, found)", "changed (kept, [], found) = found"],
+      "pictures of one size taken for the same" => ["andalso cells 0", ""],
+      "a color that is not compared" => ["andalso #color a = #color b", ""],
+      "an ink that is not compared" => ["(Inked a, Inked b) => #ink a = #ink b andalso", "(Inked a, Inked b) =>"],
+      "a cut that is not compared" => ["(Part a, Part b) => #from a = #from b andalso", "(Part a, Part b) =>"],
+      "a right part that is not compared" => [" andalso alike (#right a, #right b)", ""],
+      "a lower part that is not compared" => [" andalso alike (#lower a, #lower b)", ""],
+      "a cell's height that is not compared" => ["(Cells a, Cells b) =>", "(Cells a, Cells b) => let val b = {width = #width b, height = #height a, dots = #dots b, wide = #wide b, cellBytes = #cellBytes b, first = #first b, codes = #codes b} in", "andalso cells 0\n        end", "andalso cells 0\n        end end"],
+      "a font's first character that is not compared" => ["andalso first = #first b andalso", "andalso"],
+      "a cut's width that is not compared" => ["#from a = #from b andalso #width a = #width b andalso", "#from a = #from b andalso"],
+      "letters that are not compared" => ["andalso Bytes.equal (codes, #codes b) andalso", "andalso"],
+    }
+    of_mixed = {
+      "a show that failed and leaves the glass known" => ["| Err _ => mark := Unknown", "| Err _ => ()"],
+      "a show that leaves the glass known" => ["(case known of Unknown => () | _ => mark := Lit)", "()"],
+      "a first frame of its things alone" => ["lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "update (screen, [], things)"],
+    }
+    of_chips.each do |chip, sizes|
+      acts = ->(name, **changes) { acts_of(File.join(__dir__, "screens/#{name}"), sizes: File.join(__dir__, "screens/#{sizes}"), program: [glass_of(chip)], lines: SHOWN_LINES, **changes) }
+      { "frames" => [of_frames, 0], "mixed_frames" => [of_mixed.merge(of_one[chip]), 8] }.each do |name, (faults, failures)|
+        name_of_run = "#{name} on the #{chip} screen"
+        holds(name_of_run, acts.(name), &frames.(failures))
+        faults.each { |what, change| caught("#{what}, in #{name_of_run}", acts.(name, libraries: { "screen" => change.each_slice(2) }), &frames.(failures)) }
+      end
+    end
+  end
+
+  # Thirty frames behind one another take a second and at most a tenth more, a frame behind a
+  # late one waits its whole time, and one behind a print or a clear not at all.
+  def frames_keep_their_time
+    source = File.join(__dir__, "screens/frame_times")
+    in_time = lambda do |acts|
+      times = acts.timed_words
+      after = ->(word) { times.each_cons(2).find { |_, (_, said)| said == word }.then { |(before, _), (at, _)| at - before } }
+      frames = times.select { |_, said| said == "frame" }.map(&:first)
+      acts.ending == ["returned"] && frames.size == 30 && (frames.last - times.first.first).between?(1000, 1100) &&
+        ["behind a late one", "behind one, the same"].all? { after.(_1).between?(33, 40) } &&
+        ["behind a print", "behind a clear"].all? { after.(_1) < 10 }
+    end
+    holds("the times of frames", acts_of(source, lines: SHOWN_LINES), &in_time)
+    due = "      val due = Time.deadline (Time.fromMicroseconds 33334)\n"
+    starts = "      val () = persist (screen, attempt, case !mark of Unknown => true | _ => false)\n"
+    { "a return counted from the call before" => ["#{starts}#{due}", "#{due}#{starts}"],
+      "a frame that waits behind a print" => ["| _ => lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "| _ => Ok (waitUntil (Time.deadline (Time.fromMicroseconds 33334), 16))"],
+      "a frame that does not wait" => ["Ok (waitUntil (due, 16))", "Ok ()"] }.each do |what, change|
+      caught("#{what}, of the times of frames", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &in_time)
+    end
+  end
+
+  # A game whose ball falls beside its bat, again and again: each frame sends little, and
+  # the ball begins at places by chance.
+  def a_ball_is_played
+    acts = acts_of(File.join(__dir__, "screens/ball"), lines: 40_000)
+    windows = acts.sent(1).grep(/\A00200021/).map { |sent| sent.scan(/\A00200021(..)(..)22(..)(..)\z/).first.map(&:hex) }
+    starts = windows.select { |_, _, top, _| top.zero? }.map(&:first).uniq
+    small = windows.drop(2).map { |left, right, top, bottom| (right - left + 1) * (bottom - top + 1) }
+    wrong("the ball and its bat", "#{acts.ending}, #{windows.size} windows, #{starts.size} places, #{small.max} bytes") unless acts.ending.empty? && acts.said.empty? && windows.first(2) == [[0, 127, 0, 7]] * 2 && windows.size > 300 && starts.size > 3 && small.max < 100
+  end
+
+  # A list of things that lies in a region does not outlive it, and a frame keeps its list.
+  def things_are_kept
+    source = File.join(__dir__, "screens/frame_times")
+    said = said_of_a_build(source, program: [["  ; turns 0\n", "  ; region r limit 64 in Screen.frame (screen, [(0, 0, Screen.box (1, 1, white))] at r) end\n  ; turns 0\n"]])
+    wrong("a list in a region", said.empty? ? "it is built" : said) unless said.match?(/region/) && said.include?("frame")
+  end
+
+  # Programs that show no frame, with the bytes of their images where the library keeps nothing
+  # of what is known of a screen and has no way in for things over one another, and the
+  # chips of their screens.  A change of the compiler can move the first number.
+  FRAMELESS = { "screens/hello" => [9_092, 1], "screens/hello_color" => [10_524, 1], "screens/color_count" => [15_560, 1],
+                "examples/screen/screen" => [11_432, 1], "examples/fan/fan" => [9_644, 1],
+                "programs/tdeck/picture" => [22_388, 1], "programs/library_screens" => [19_080, 2] }.freeze
+  BYTES_FOR_FRAMES = 200
+
+  def a_program_without_frames_pays_little
+    FRAMELESS.each do |name, (without, chips)|
+      place, rest = name.split("/", 2)
+      source = File.join({ "screens" => File.join(__dir__, "screens"), "examples" => @examples, "programs" => @programs }[place], rest)
+      size = size_of(source)
+      most = without + BYTES_FOR_FRAMES * chips
+      wrong(name, "#{size} bytes, where #{most} are the most") if size > most
     end
   end
 
@@ -1048,8 +1166,17 @@ class ShippedLibraries
     Acts.new(run(runner, image, lines), File.read(listing), fields)
   end
 
-  # What the build of that program says, which is nothing where it leaves an image.
-  def said_of_a_build(source, program: [], project: [], libraries: {})
+  # The bytes of the image of that program, as a person builds it.
+  def size_of(source)
+    said = said_of_a_build(source, ways: [])
+    raise "#{source}: #{said}" unless said.empty?
+
+    File.size(File.join(@work, "program.img"))
+  end
+
+  # What the build of that program says, which is nothing where it leaves an image.  The project
+  # file is that of SIZES, or its own.
+  def said_of_a_build(source, sizes: source, program: [], project: [], libraries: {}, ways: ["--debug"])
     FileUtils.rm_rf(@work)
     FileUtils.mkdir_p(@work)
     libraries.each do |name, changes|
@@ -1058,9 +1185,9 @@ class ShippedLibraries
       File.write(path, changed(File.read(path), changes))
     end
     toml, sml, listing, image = %w[toml sml txt img].map { File.join(@work, "program.#{_1}") }
-    File.write(toml, changed(File.read("#{source}.toml"), project))
+    File.write(toml, changed(File.read("#{sizes}.toml"), project))
     File.write(sml, changed(File.read("#{source}.sml"), program))
-    said, status = Open3.capture2e(@smlmc, "build", "--debug", "--listing", listing, toml, sml, image, stdin_data: "")
+    said, status = Open3.capture2e(@smlmc, "build", *ways, "--listing", listing, toml, sml, image, stdin_data: "")
     raise "#{source}: a build that says nothing and fails" if said.empty? && !status.success?
 
     said
@@ -1107,6 +1234,11 @@ checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
 checked.a_screen_is_known
 checked.things_lie_over_one_another
+checked.frames_show_their_things
+checked.frames_keep_their_time
+checked.a_ball_is_played
+checked.things_are_kept
+checked.a_program_without_frames_pays_little
 checked.a_color_screen_comes_back
 checked.the_air_is_measured
 checked.the_light_is_measured

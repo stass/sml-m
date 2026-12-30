@@ -1,0 +1,6 @@
+libraries = ["button", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+left = { at = "GP14", pull = "up" }
+right = { at = "GP15", pull = "up" }
