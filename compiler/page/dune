@@ -1,0 +1,20 @@
+; The compiler as a WebAssembly module, for a page and for the comparison that holds
+; it to smlmc: the bytecode here, which wasm_of_ocaml makes the module of
+; (Makefile, page-compiler).  It is there in the profile page alone, since only it
+; needs js_of_ocaml.
+
+(executable
+ (name page_compiler)
+ (modules page_compiler)
+ (modes byte)
+ (enabled_if
+  (= %{profile} page))
+ (libraries checked_int cli shipped_libraries js_of_ocaml))
+
+(executable
+ (name checked_int_in_page)
+ (modules checked_int_in_page)
+ (modes byte)
+ (enabled_if
+  (= %{profile} page))
+ (libraries checked_int checked_int_cases))

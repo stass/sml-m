@@ -90,17 +90,8 @@ let successors (terminator : Ssa_ir.terminator) =
    that a switch whose case is known never goes to; liveness follows only
    the edges the code can take (Select.flow). *)
 let reverse_postorder (blocks : Ssa_ir.block array) =
-  let seen = Array.make (Array.length blocks) false in
-  let order = ref [] in
-  let rec visit label =
-    if not seen.(label) then begin
-      seen.(label) <- true;
-      List.iter visit (successors blocks.(label).terminator);
-      order := label :: !order
-    end
-  in
-  visit 0;
-  !order
+  Depth_first.from_first ~count:(Array.length blocks) ~successors:(fun label ->
+      successors blocks.(label).terminator)
 
 (* Liveness *)
 

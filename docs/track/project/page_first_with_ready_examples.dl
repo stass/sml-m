@@ -1,7 +1,6 @@
 item(id: :page_first_with_ready_examples, title: "Whether the page is part of 0.1 before its compiler runs in it", severity: :medium) {
   serves(criterion: "0.1: a landing page with a board in it").
   tag(name: :question).
-  asks(question: "If the compiler does not yet run in the page when 0.1 is ready, is the page published with its examples as ready-built images (Run, the parts, the pause, no editing), with editing to follow? Recommended: yes; the page says that editing needs the download for now.").
   body(text: """
     The owner decided on 30 December 2026 that the compiler and the runtime both run in the page
     as WebAssembly. What is asked is the order, should the compiler be late.
@@ -14,4 +13,5 @@ item(id: :page_first_with_ready_examples, title: "Whether the page is part of 0.
     works, which ties the release's page to a gate of unknown length; (3) a server that
     compiles, which costs money and care and was set aside.
     """).
+  closed(as: :superseded, note: "The question was what to publish should the compiler be late. It runs in a page now, with the bytes of smlmc (compiler_in_the_page), so nothing waits for an answer.").
 }

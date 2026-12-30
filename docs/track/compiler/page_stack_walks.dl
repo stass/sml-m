@@ -1,0 +1,14 @@
+item(id: :page_stack_walks, title: "Three stages of the compiler still take the page's stack on a long program", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    In a worker with a stack of 0.5 MB the compiler answers that a program is too deep where
+    smlmc builds it: a list or a sequence of 2,000 elements, 3,000 functions that each end in a
+    call of the one before under a test, 4,000 values at the top level. No image is wrong, and
+    each example builds. The places, seen in a module with names: the construction of blocks,
+    which builds a function entered by one jump inside the one that jumps; the constraints of a
+    long list, and the operands of a long sequence, walked as nested expressions; List.concat of
+    the standard library over the typed declarations of a program, which recurses (List.concat_map
+    does not). To do when a program that somebody writes in a page meets it: a list in place of
+    each recursion, as the walks over blocks have.
+    """).
+}

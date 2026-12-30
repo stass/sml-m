@@ -428,7 +428,13 @@ let entered cx facts label =
       if Key_map.is_empty facts.held then facts
       else { facts with held = unwritten cx.written (written_between cx label) facts.held }
 
-let rec walk cx facts label =
+(* The blocks still to walk, each with the facts of the one above it: a list, since
+   the tree is as deep as the function is long. *)
+let rec walk cx = function
+  | [] -> ()
+  | (label, facts) :: later -> walk cx (walk_block cx facts label @ later)
+
+and walk_block cx facts label =
   let facts = entered cx facts label in
   let block = cx.blocks.(label) in
   let facts, instructions =
@@ -442,7 +448,7 @@ let rec walk cx facts label =
   in
   let terminator = settled_jump cx facts (Ssa_operands.terminator (resolve cx) block.terminator) in
   cx.blocks.(label) <- { block with instructions = List.rev instructions; terminator };
-  List.iter (walk cx facts) cx.children.(label)
+  List.map (fun child -> (child, facts)) cx.children.(label)
 
 let func written (func : Ssa_ir.func) =
   let blocks = Array.of_list func.blocks in
@@ -480,7 +486,7 @@ let func written (func : Ssa_ir.func) =
       renamed = Var_map.empty;
     }
   in
-  walk cx nothing 0;
+  walk cx [ (0, nothing) ];
   Switch_folding.tidied { func with blocks = Array.to_list cx.blocks }
 
 let program switch objects checked =

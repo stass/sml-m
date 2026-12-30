@@ -1036,10 +1036,12 @@ let region_stacks (func : Ssa_ir.func) (blocks : Ssa_ir.block array) =
   entered_once func blocks;
   let base = Option.to_list func.region in
   let stacks = Array.make (Array.length blocks) None in
-  let rec visit label regions =
+  (* The edges still to follow, in a list and not on the host's stack. *)
+  let rec visit = function [] -> () | (label, regions) :: edges -> visit (entering label regions @ edges)
+  and entering label regions =
     let block = blocks.(label) in
     match stacks.(label) with
-    | Some known when List.equal Core_name.same_region known regions -> ()
+    | Some known when List.equal Core_name.same_region known regions -> []
     | Some known ->
         fail Region_stack (Place.span block.place)
           (Printf.sprintf "block %d is entered with %s open and with %s"
@@ -1060,11 +1062,9 @@ let region_stacks (func : Ssa_ir.func) (blocks : Ssa_ir.block array) =
                  (List.length regions - List.length base))
         | Jump _ | Exit _ | Switch _ | Compare_branch _ | Return _ | Tail_call _
         | Tail_call_with_environment _ | Tail_call_value _ | Fault _ ->
-            List.iter
-              (fun target -> visit target regions)
-              (successors block.terminator))
+            List.map (fun target -> (target, regions)) (successors block.terminator))
   in
-  visit 0 base;
+  visit [ (0, base) ];
   Array.map (Option.value ~default:base) stacks
 
 (* The open build *)
@@ -1122,10 +1122,11 @@ let open_build state (instruction : Ssa_ir.instruction) =
    or with none, and the function ends only where none is. *)
 let check_open_builds (blocks : Ssa_ir.block array) =
   let states = Array.make (Array.length blocks) None in
-  let rec visit label state =
+  let rec visit = function [] -> () | (label, state) :: edges -> visit (entering label state @ edges)
+  and entering label state =
     let block = blocks.(label) in
     match states.(label) with
-    | Some known when Option.equal same_placement known state -> ()
+    | Some known when Option.equal same_placement known state -> []
     | Some _ ->
         fail Open_build (Place.span block.place)
           (Printf.sprintf "block %d is entered with different states of the open build" label)
@@ -1138,9 +1139,9 @@ let check_open_builds (blocks : Ssa_ir.block array) =
             | Fault _ ) ) ->
             fail Open_build (Place.span block.place) "the function ends while a build is open"
         | Some _, (Jump _ | Exit _ | Switch _ | Compare_branch _) | None, _ ->
-            List.iter (fun target -> visit target state) (successors block.terminator))
+            List.map (fun target -> (target, state)) (successors block.terminator))
   in
-  visit 0 None
+  visit [ (0, None) ]
 
 (* [leaves_region block]: [block] leaves a region, its first instruction
    a leave. *)
@@ -1280,7 +1281,12 @@ let check_function cx (func : Ssa_ir.func) =
     (fun label ->
       if label <> 0 then children.(idom.(label)) <- label :: children.(idom.(label)))
     (List.rev order);
-  let rec walk scope label =
+  (* The blocks still to check, each with the scope of the one above it: a list,
+     since the tree is as deep as the function is long. *)
+  let rec walk = function
+    | [] -> ()
+    | (label, scope) :: later -> walk (checked scope label @ later)
+  and checked scope label =
     let block : Ssa_ir.block = blocks.(label) in
     let scope =
       List.fold_left (define cx (Place.span block.place))
@@ -1305,7 +1311,7 @@ let check_function cx (func : Ssa_ir.func) =
         scope block.instructions
     in
     check_terminator cx scope blocks func block;
-    List.iter (walk scope) children.(label)
+    List.map (fun child -> (child, scope)) children.(label)
   in
   (* closure code's captures are read from its closure on entry, before its
      entry block, which only a call enters (One_entry); so they are defined
@@ -1314,10 +1320,10 @@ let check_function cx (func : Ssa_ir.func) =
     match func.role with Direct -> [] | Closure { captures } -> captures
   in
   walk
-    (List.fold_left (define cx span)
-       { values = Var_map.empty; regions = base; built = Var_map.empty }
-       captures)
-    0
+    [ ( 0,
+        List.fold_left (define cx span)
+          { values = Var_map.empty; regions = base; built = Var_map.empty }
+          captures ) ]
 
 (* The program *)
 

@@ -426,16 +426,24 @@ let route_apart cx ~home work =
     if label <> home && meet cx ~home [ label ] then Above
     else Placed (Label_map.singleton label at)
   in
-  let rec from label =
-    match if label = home then None else stop work cx.blocks.(label) ~from:0 with
+  let below label = List.filter (fun child -> Label_set.mem child live) cx.children.(label) in
+  (* The blocks from [home] down to the first that stops the work, each before those
+     below it, with where it stops: lists, since the tree is as deep as the function
+     is long. *)
+  let rec down walked = function
+    | [] -> walked
+    | label :: later ->
+        let stopped = if label = home then None else stop work cx.blocks.(label) ~from:0 in
+        let next = if Option.is_none stopped then below label @ later else later in
+        down ((label, stopped) :: walked) next
+  in
+  let from known (label, stopped) =
+    match stopped with
     | Some 0 when leaves_first label -> Above
     | Some at -> here label at
     | None -> (
         let last () = here label (end_of cx.blocks.(label)) in
-        let below =
-          List.filter (fun child -> Label_set.mem child live) cx.children.(label)
-          |> List.map from
-        in
+        let below = List.map (fun child -> Label_map.find child known) (below label) in
         let places = List.filter_map (function Placed places -> Some places | Unread | Above -> None) below in
         if List.mem Above below then last ()
         else
@@ -450,13 +458,21 @@ let route_apart cx ~home work =
               if Var_set.mem work.result cx.pinned || meet cx ~home:label labels then last ()
               else Placed all)
   in
-  let places = match from home with Placed places -> places | Unread | Above -> Label_map.empty in
-  let rec under past label =
+  let known =
     List.fold_left
-      (fun past child -> if Label_set.mem child live then under (Label_set.add child past) child else past)
-      past cx.children.(label)
+      (fun known (label, stopped) -> Label_map.add label (from known (label, stopped)) known)
+      Label_map.empty (down [] [ home ])
   in
-  let past = Label_map.fold (fun label _ past -> under past label) places Label_set.empty in
+  let places =
+    match Label_map.find home known with Placed places -> places | Unread | Above -> Label_map.empty
+  in
+  let rec under past = function
+    | [] -> past
+    | label :: later ->
+        let next = below label in
+        under (List.fold_left (fun past child -> Label_set.add child past) past next) (next @ later)
+  in
+  let past = Label_map.fold (fun label _ past -> under past [ label ]) places Label_set.empty in
   { places; past; spared = true }
 
 (* Names *)

@@ -295,7 +295,13 @@ let step cx held instruction =
       (Leaf_map.add (ref, leaf) value held, None)
   | Makes _ | Reads _ | Writes _ | Other -> (held, Some instruction)
 
-let rec walk cx names held label =
+(* The blocks still to walk, each with what the one above it holds: a list, since the
+   tree is as deep as the function is long. *)
+let rec walk cx names = function
+  | [] -> ()
+  | (label, held) :: later -> walk cx names (walk_block cx names held label @ later)
+
+and walk_block cx names held label =
   let block = cx.blocks.(label) in
   let taken = cx.parameters.(label) in
   let held =
@@ -309,7 +315,7 @@ let rec walk cx names held label =
   in
   cx.blocks.(label) <-
     { block with instructions = List.filter_map Fun.id instructions; terminator };
-  List.iter (walk cx names held) cx.children.(label)
+  List.map (fun child -> (child, held)) cx.children.(label)
 
 (* A parameter for the leaf [leaf] of [ref]. *)
 let parameter names (ref, leaf) =
@@ -340,7 +346,7 @@ let with_values names (func : Ssa_ir.func) (blocks : Ssa_ir.block array) success
         (joins predecessors frontiers uses))
     (leaf_uses local blocks);
   let cx = { local; blocks; children; parameters; renamed = Var_map.empty; added = [] } in
-  walk cx names Leaf_map.empty 0;
+  walk cx names [ (0, Leaf_map.empty) ];
   let taking label (block : Ssa_ir.block) =
     { block with parameters = List.map snd parameters.(label) @ block.parameters }
   in

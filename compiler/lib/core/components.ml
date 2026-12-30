@@ -2,7 +2,9 @@
    order the walk reached a node in, and [low] the least index of a node
    still on the stack that the node reaches through nodes below it.  A node
    whose [low] is its own index is the first the walk reached of its
-   component, which is every node above it on the stack. *)
+   component, which is every node above it on the stack.  The walk's way back
+   is a list, each node with its successors still to come, so a long chain of
+   nodes takes none of the host's stack. *)
 
 let unreached = -1
 
@@ -22,23 +24,33 @@ let of_successors successors =
         on_stack.(top) <- false;
         if top = node then top :: component else popped_to node (top :: component)
   in
-  let rec visit node =
+  let enter node =
     index.(node) <- !reached;
     low.(node) <- !reached;
     incr reached;
     stack := node :: !stack;
     on_stack.(node) <- true;
-    List.iter
-      (fun next ->
-        if index.(next) = unreached then begin
-          visit next;
-          low.(node) <- min low.(node) low.(next)
-        end
-        else if on_stack.(next) then low.(node) <- min low.(node) index.(next))
-      successors.(node);
+    (node, successors.(node))
+  in
+  let reaches node index = low.(node) <- min low.(node) index in
+  let leave node =
     if low.(node) = index.(node) then found := popped_to node [] :: !found
   in
+  let rec go = function
+    | [] -> ()
+    | (node, []) :: outer ->
+        leave node;
+        (match outer with (before, _) :: _ -> reaches before low.(node) | [] -> ());
+        go outer
+    | (node, next :: later) :: outer ->
+        let way = (node, later) :: outer in
+        if index.(next) = unreached then go (enter next :: way)
+        else begin
+          if on_stack.(next) then reaches node index.(next);
+          go way
+        end
+  in
   for node = 0 to count - 1 do
-    if index.(node) = unreached then visit node
+    if index.(node) = unreached then go [ enter node ]
   done;
   List.rev !found

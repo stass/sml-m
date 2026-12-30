@@ -1269,7 +1269,7 @@ each test's comment names its seed).
   `Ast_gen`), `test/test_match_check.ml` (accepted matches, exact
   diagnostics w/ examples, char domain, bounds, QCheck).
   `lib/exact/` (lib `exact`, unwrapped, pure; below typing) = exact
-  numbers: `Exact` (integers of any size, digits base 2^24; floor
+  numbers: `Exact` (integers of any size, digits base 2^15; floor
   div/mod, shifts, bit length), `Float_pattern` (a float = format +
   bits; the formats `Types.float_format` re-exports), `Float_literal`
   (the compiler's own decimal conversion, design 4 Alternatives: exact
@@ -6470,17 +6470,30 @@ Run from repo root.
   DevKit guide open at `alifsemi.com/download/CODE`, reference manuals
   (`AHRM...`) redirect to `/no-access/` w/ status 200.
 
-* **In a page (design 51; nothing in tree yet, plan Y1).** RT builds for wasm as it
+* **In a page (design 51).** RT builds for wasm as it
   stands: `clang --target=wasm32-unknown-unknown` + RT's freestanding flags, `wasm-ld
   --no-entry`; `switch` = fastest dispatch there. Traps: 128-bit products call
   `__multi3` -> link compiler-rt's builtins for wasm32; `memcpy` + co. = the port's;
   `smlm_verify` of `smlmicro.h` answers unsupported, the judging is hosted C
   (`tools/smlm-verify/verdict.c`: malloc, stdio); `smlm IMAGE` on a host has no board's
-  table (`need_kind_unknown` for blink): acts at devices = `app_runner_*`. Compiler:
-  `Cli.run` is pure, so `wasm_of_ocaml` builds it whole (`(modes wasm)`, dune lang
-  3.17), but `int` = 31 bits there (32 under `js_of_ocaml`) and the compiler needs more
-  (tracker `compiler_in_the_page`); a deep recursion ends as a JS `RangeError`, not
-  `Stack_overflow`.
+  table (`need_kind_unknown` for blink): acts at devices = `app_runner_*`.
+* **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
+  `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
+  (typed; the answer for a stack that ended). `make check-page-compiler` (in `make
+  check-web`, never in `make gate`): `tools/check/page_compiler.rb` builds every
+  program of the tree with it and with `smlmc`, same status, words, bytes (~20 s), after
+  `Checked_int`'s cases run in WebAssembly;
+  times in `$BUILD/page-compiler/compared/runner.out`. Needs a switch with
+  `js_of_ocaml` + `wasm_of_ocaml` (`DUNE=`, `WASM_OF_OCAML=` with `opam exec
+  --switch=...`), Binaryen, Node (`NODE=`). Traps: `int` = 31 bits there and so
+  everywhere in the compiler (`lib/checked_int`, [OCaml guide](ocaml-style.md)): a
+  build that says "more than the 31 bits" = find it with `OCAMLRUNPARAM=b` in a test,
+  widen the type; a literal too wide fails only `make page-compiler`; the stack's end
+  is a JS `RangeError` that no OCaml handler sees, and the module is dead after it (a
+  second `import` gives the same one: end the worker); a walk over blocks, functions,
+  instructions -> a list, `Depth_first` or `Components`, never recursion or
+  `List.fold_right`. To see who recurses: build with `--debug-info`, raise
+  `Error.stackTraceLimit`, print the `RangeError`'s stack.
 
 ## Playbooks
 

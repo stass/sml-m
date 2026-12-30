@@ -71,7 +71,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts page-compiler check-page-compiler check-web fetch fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -463,6 +463,34 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/fonts.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' libraries/spleen compiler/test/end_to_end/fonts \
 	    '$(abspath $(BUILD))/fonts'
+
+# The compiler that a page runs: smlmc's own, as a WebAssembly module.  It needs
+# js_of_ocaml and wasm_of_ocaml in the opam switch and Binaryen in PATH.  A
+# number too wide for an int of the module fails the build, as an error of the tool.
+WASM_OF_OCAML ?= wasm_of_ocaml
+NODE ?= node
+PAGE_COMPILER = $(abspath $(BUILD))/page-compiler
+PAGE_COMPILE = $(WASM_OF_OCAML) compile --Werror --effects=disabled --opt=2
+PAGE_BYTECODE = $(PAGE_COMPILER)/dune/default/compiler/page
+
+page-compiler:
+	mkdir -p '$(PAGE_COMPILER)'
+	RUBY='$(RUBY)' $(DUNE) build --root . --profile page \
+	  --build-dir '$(PAGE_COMPILER)/dune' ./compiler/page/page_compiler.bc \
+	  ./compiler/page/checked_int_in_page.bc
+	$(PAGE_COMPILE) -o '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_BYTECODE)/page_compiler.bc'
+
+# The compiler's integers in the module, then the module against smlmc on every
+# program of the tree, under NODE.
+check-page-compiler: stage-smlmc page-compiler
+	$(PAGE_COMPILE) -o '$(PAGE_COMPILER)/checked_int.js' '$(PAGE_BYTECODE)/checked_int_in_page.bc'
+	'$(NODE)' '$(PAGE_COMPILER)/checked_int.js'
+	NODE='$(NODE)' $(RUBY) tools/check/page_compiler.rb \
+	    '$(PAGE_COMPILER)/page_compiler.js' '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(PAGE_COMPILER)/compared'
+
+# The checks of the page, which make gate does not run.
+check-web: check-page-compiler
 
 # The differential test: the generator's programs on the
 # evaluator and, compiled, on the differential test runner of the plain

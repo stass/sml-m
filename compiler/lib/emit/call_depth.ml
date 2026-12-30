@@ -30,8 +30,8 @@ type t = depth array
 (* The calls of a function's [code]; [entered] are the functions that its
    calls through a value may enter. *)
 let calls_of ~entered (code : Code_sections.func) =
-  let rec from pc =
-    if pc >= String.length code.code then []
+  let rec from found pc =
+    if pc >= String.length code.code then List.rev found
     else
       match Instruction.decode code.code ~pc with
       | Error _ -> Internal_error.unlocated "an emitted instruction does not decode"
@@ -49,9 +49,9 @@ let calls_of ~entered (code : Code_sections.func) =
             | Flow_seq | Flow_cond | Flow_opening | Flow_jump | Flow_end | Flow_pause | Flow_return | Flow_refusal
               -> []
           in
-          calls @ from (pc + Instruction.length instruction)
+          from (List.rev_append calls found) (pc + Instruction.length instruction)
   in
-  from 0
+  from [] 0
 
 (* The types of the function values that [func] calls. *)
 let called_types (func : Ssa_ir.func) =

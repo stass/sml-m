@@ -301,45 +301,24 @@ let encloses p ~outer inner =
   in
   up 0 inner
 
-(* The strongly connected component of each function, named by one of
-   its members: Tarjan's algorithm over the direct calls, from every
-   function that is code, so in time linear in the calls.  A native
+(* The strongly connected component of each function, by number, over the direct
+   calls: of every function that is code and of all that those call.  A native
    function or what a client calls through a contract has no call, so it
    is a component of its own. *)
 let components p =
   let callees f = List.filter_map (Hashtbl.find_opt p.direct) (all p.calls f) in
-  let order = Hashtbl.create 64 and low = Hashtbl.create 64 in
-  let component = Hashtbl.create 64 and on_stack = Hashtbl.create 64 in
-  let stack = ref [] in
-  let lower f n = Hashtbl.replace low f (min (Hashtbl.find low f) n) in
-  let rec visit f =
-    let n = Hashtbl.length order in
-    Hashtbl.replace order f n;
-    Hashtbl.replace low f n;
-    stack := f :: !stack;
-    Hashtbl.replace on_stack f ();
-    List.iter
-      (fun g ->
-        if not (Hashtbl.mem order g) then (
-          visit g;
-          lower f (Hashtbl.find low g))
-        else if Hashtbl.mem on_stack g then lower f (Hashtbl.find order g))
-      (callees f);
-    (* [f] is the first member of its component visited: pop the
-       component, which lies on the stack above and including [f]. *)
-    if Hashtbl.find low f = n then
-      let rec pop = function
-        | [] ->
-            Internal_error.unlocated
-              "Locality_check: a component's first member is off the stack"
-        | g :: rest ->
-            Hashtbl.remove on_stack g;
-            Hashtbl.replace component g f;
-            if String.equal g f then rest else pop rest
-      in
-      stack := pop !stack
-  in
-  List.iter (fun f -> if not (Hashtbl.mem order f) then visit f) p.functions;
+  let number = Hashtbl.create 64 in
+  let numbered f = if not (Hashtbl.mem number f) then Hashtbl.replace number f (Hashtbl.length number) in
+  List.iter numbered p.functions;
+  List.iter (fun f -> List.iter numbered (callees f)) p.functions;
+  let successors = Array.make (Hashtbl.length number) [] in
+  Hashtbl.iter (fun f n -> successors.(n) <- List.map (Hashtbl.find number) (callees f)) number;
+  let component_at = Array.make (Array.length successors) 0 in
+  List.iteri
+    (fun component -> List.iter (fun n -> component_at.(n) <- component))
+    (Components.of_successors successors);
+  let component = Hashtbl.create 64 in
+  Hashtbl.iter (fun f n -> Hashtbl.replace component f component_at.(n)) number;
   component
 
 (* Whether a block is the last thing its function does: it is last in the
@@ -384,14 +363,14 @@ let last_blocks p =
    computed over. *)
 let never_left_in_blocks p =
   let component = components p and last_block = last_blocks p in
-  (* Every code function is a root of [components] and every callee is
-     reached from its caller, so both have a component. *)
+  (* [components] numbers every code function and every callee of one, so both
+     have a component. *)
   let component_of f =
     match Hashtbl.find_opt component f with
     | Some c -> c
     | None -> integrity (f ^ " is in no component of the direct calls")
   in
-  let cycle fn callee = String.equal (component_of fn) (component_of callee) in
+  let cycle fn callee = component_of fn = component_of callee in
   let per_call fn call =
     match (Hashtbl.find_opt p.within call, Hashtbl.find_opt p.direct call) with
     | Some block, Some callee
@@ -633,15 +612,13 @@ let fixpoint p ~visits =
     if not (List.mem f (all readers g)) then Hashtbl.add readers g f;
     summary_of summaries g
   in
-  let visited = Hashtbl.create 64 and order = ref [] in
-  let rec visit f =
-    if not (Hashtbl.mem visited f) then begin
-      Hashtbl.replace visited f ();
-      List.iter visit (likely_reads p f);
-      order := f :: !order
-    end
+  let visited = Hashtbl.create 64 in
+  let enters f =
+    let first = not (Hashtbl.mem visited f) in
+    Hashtbl.replace visited f ();
+    first
   in
-  List.iter visit p.functions;
+  let order = Depth_first.reverse_postorder ~enters ~successors:(likely_reads p) p.functions in
   let queue = Queue.create () and queued = Hashtbl.create 64 in
   let push f =
     if not (Hashtbl.mem queued f) then begin
@@ -649,7 +626,7 @@ let fixpoint p ~visits =
       Queue.add f queue
     end
   in
-  List.iter push (List.rev !order);
+  List.iter push (List.rev order);
   let evaluations = ref 0 in
   while not (Queue.is_empty queue) do
     let f = Queue.pop queue in

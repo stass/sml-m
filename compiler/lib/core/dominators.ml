@@ -7,22 +7,9 @@
 
 type t = { order : int list; idom : int array }
 
-let reverse_postorder successors =
-  let seen = Array.make (Array.length successors) false in
-  let order = ref [] in
-  let rec visit node =
-    if not seen.(node) then begin
-      seen.(node) <- true;
-      List.iter visit successors.(node);
-      order := node :: !order
-    end
-  in
-  if Array.length successors > 0 then visit 0;
-  !order
-
 let of_successors successors =
   let count = Array.length successors in
-  let order = reverse_postorder successors in
+  let order = Depth_first.from_first ~count ~successors:(Array.get successors) in
   let position = Array.make count 0 in
   List.iteri (fun index node -> position.(node) <- index) order;
   let predecessors = Array.make count [] in
