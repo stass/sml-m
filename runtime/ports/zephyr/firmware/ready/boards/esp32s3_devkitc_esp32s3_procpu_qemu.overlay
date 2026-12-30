@@ -38,3 +38,7 @@
 smlm_console: &uart0 {
 	current-speed = <115200>;
 };
+
+&trng0 {
+	status = "okay";
+};

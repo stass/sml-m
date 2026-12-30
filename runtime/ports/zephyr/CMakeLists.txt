@@ -90,7 +90,7 @@ if(CONFIG_SMLMICRO)
 	endforeach()
 
 	zephyr_library_named(smlmicro_glue)
-	zephyr_library_sources(glue/clock.c glue/fatal.c glue/thread.c
+	zephyr_library_sources(glue/chance.c glue/clock.c glue/fatal.c glue/thread.c
 	    ${smlm_core_sources})
 	# A board whose slot is RAM has no range of flash but the firmware's, and the
 	# ready-made firmware for a loader in ROM has none that Zephyr knows.
@@ -267,6 +267,9 @@ if(CONFIG_SMLMICRO)
 		endif()
 		zephyr_library_sources(glue/boards/nrf54l15.c
 		    glue/boards/nrf54l15_start.c)
+		if(CONFIG_SMLMICRO_CHANCE)
+			zephyr_library_sources(glue/boards/nrf54l15_chance.c)
+		endif()
 		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nrf54l15)
 	elseif(CONFIG_BOARD_BANGLEJS2)
 		# Its other sources are above, beside the first code and with the slot.

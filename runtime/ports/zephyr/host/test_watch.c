@@ -201,6 +201,12 @@ smlm_zephyr_now(void)
 	return ((uint64_t)ticks);
 }
 
+uint32_t
+smlm_zephyr_chance(void)
+{
+	return (SMLM_ZEPHYR_CHANCE_STATED);
+}
+
 void
 smlm_zephyr_alarm(uint64_t at)
 {

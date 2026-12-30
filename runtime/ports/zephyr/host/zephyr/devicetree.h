@@ -22,6 +22,8 @@
 #include "../fake_recorder.h"
 #elif defined(SMLM_FAKE_SPIM)
 #include "../fake_spim.h"
+#elif defined(SMLM_FAKE_ENTROPY)
+#include "../fake_entropy.h"
 #elif defined(CONFIG_BOARD_BANGLEJS2)
 #include "../fake_banglejs2_ram.h"
 #else

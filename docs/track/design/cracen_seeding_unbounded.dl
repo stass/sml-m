@@ -1,0 +1,11 @@
+item(id: :cracen_seeding_unbounded, title: "An nRF54L15 whose random number generator is broken does not start a firmware with Bluetooth", severity: :low) {
+  body(text: """
+    Zephyr's entropy driver of the nRF54L15 seeds itself before the kernel runs, by nrfx's
+    nrfx_cracen_entropy_get, which asks the generator again and again with no bound. Zephyr's
+    link layer selects that driver, so each firmware of the port's with Bluetooth waits there,
+    before the port's own watchdog is on. The port's start of chance does not use the driver
+    and is bounded (design 30, "The start of chance"). It needs a chip whose generator fails;
+    none was seen. Options: a bound in Zephyr's driver, offered upstream; a watchdog that is on
+    before the drivers begin; or a sentence on the board's page.
+  """).
+}

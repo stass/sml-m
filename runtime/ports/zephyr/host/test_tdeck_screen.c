@@ -191,7 +191,8 @@ load(const char *path, smlm_engine_t **engine)
 	smlm_zephyr_start_parts();
 	CHECK(smlm_ready_config(sizeof(arena_bytes), smlm_kinds_table, SMLM_KINDS_COUNT,
 	    &smlm_board, &config));
-	CHECK(smlm_zephyr_init(engine, &arena, 1, &config) == SMLM_OK);
+	CHECK(smlm_zephyr_init(engine, &arena, 1, &config,
+	    SMLM_ZEPHYR_CHANCE_STATED) == SMLM_OK);
 	return (smlm_ready_load(*engine, &loaded));
 }
 

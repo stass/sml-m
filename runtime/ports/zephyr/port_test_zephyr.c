@@ -157,5 +157,6 @@ smlm_port_test_init(smlm_engine_t **out, const smlm_config_t *config)
 	arenas[0].bytes = fast;
 	arenas[1].base = range.base + fast;
 	arenas[1].bytes = range.bytes - fast;
-	return (smlm_zephyr_init(out, arenas, 2, config));
+	return (smlm_zephyr_init(out, arenas, 2, config,
+	    SMLM_ZEPHYR_CHANCE_STATED));
 }

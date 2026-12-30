@@ -20,12 +20,13 @@
 #include "smlmicro.h"
 
 /*
- * On the engine thread: smlm_init on the kernel's clock and alarm.  The port
- * serves one engine, and answers SMLM_ERR_PORT unless it is quiet.
+ * On the engine thread: smlm_init on the kernel's clock and alarm, from the start of
+ * chance that the caller read (smlm_zephyr_chance) or states.  The port serves one
+ * engine, and answers SMLM_ERR_PORT unless it is quiet.
  */
 smlm_err	smlm_zephyr_init(smlm_engine_t **out,
 		    const smlm_arena_t arenas[], size_t count,
-		    const smlm_config_t *cfg);
+		    const smlm_config_t *cfg, uint32_t chance);
 
 /* The same on a port of the caller's, in logical time: no alarm. */
 smlm_err	smlm_zephyr_init_scripted(smlm_engine_t **out,

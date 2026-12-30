@@ -3,3 +3,5 @@
 smlm_zephyr_watchdog_start: clock_control_esp32_on
 smlm_zephyr_usb_start: uart_esp32_irq_callback_set
 smlm_zephyr_usb_offer: uart_esp32_irq_tx_enable
+# The start of chance, from the entropy driver.
+smlm_zephyr_chance: entropy_esp32_get_entropy

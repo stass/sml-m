@@ -120,7 +120,8 @@ engine_of(const smlm_zephyr_range_t *range, const smlm_config_t *config)
 	    .memory_class = SMLM_MEMORY_NORMAL };
 	smlm_engine_t *engine;
 
-	if (smlm_zephyr_init(&engine, &arena, 1, config) != SMLM_OK)
+	if (smlm_zephyr_init(&engine, &arena, 1, config,
+	    smlm_zephyr_chance()) != SMLM_OK)
 		smlm_ready_fail();
 	return (engine);
 }

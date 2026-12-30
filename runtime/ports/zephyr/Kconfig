@@ -109,6 +109,18 @@ endif
 
 endif
 
+DT_CHOSEN_SMLMICRO_ENTROPY := zephyr,entropy
+
+config SMLMICRO_CHANCE
+	bool "Numbers by chance that differ at each start"
+	default y
+	depends on SOC_SERIES_NRF54L || $(dt_chosen_enabled,$(DT_CHOSEN_SMLMICRO_ENTROPY))
+	select ENTROPY_GENERATOR if !SOC_SERIES_NRF54L
+	help
+	  The firmware asks the entropy device that the devicetree chooses once,
+	  as it starts, and what programs draw by chance follows from the answer.
+	  Off, or on a board without that device, each start draws alike.
+
 config SMLMICRO_PINS
 	bool "Plain pins for programs"
 	select GPIO

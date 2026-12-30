@@ -27,6 +27,23 @@ uint64_t	smlm_zephyr_now(void);
 extern const uint32_t	smlm_zephyr_tick_hz;
 
 /*
+ * The start of what programs draw by chance, which a firmware asks once, before it
+ * makes the engine: another word at each start.  Within ten milliseconds, and the
+ * stated start where the board has no entropy device or it did not answer.
+ */
+#define	SMLM_ZEPHYR_CHANCE_STATED	0u
+uint32_t	smlm_zephyr_chance(void);
+
+/*
+ * The generator of a chip whose entropy driver may wait without end, for the start of
+ * chance alone.  read gives the count of the bytes that it had, at most room, and an
+ * error below 0 of a generator that failed.
+ */
+void	smlm_zephyr_generator_start(void);
+int	smlm_zephyr_generator_read(uint8_t *to, uint16_t room);
+void	smlm_zephyr_generator_stop(void);
+
+/*
  * The one alarm: smlm_zephyr_alarm_fired is called once the clock reaches at,
  * from the kernel's clock interrupt, or within this call for a time that has
  * passed.  A new time replaces the one before, and UINT64_MAX, as any time

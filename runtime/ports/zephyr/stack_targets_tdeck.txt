@@ -8,3 +8,5 @@ serial_esp32_usb_irq_tx_enable: serve
 serve: serial_esp32_usb_irq_update serial_esp32_usb_irq_tx_ready serial_esp32_usb_fifo_fill serial_esp32_usb_irq_tx_disable
 # The check of the screen's select, which asks for no binding.
 smlm_units_fit: refuse_output
+# The start of chance, from the entropy driver.
+smlm_zephyr_chance: entropy_esp32_get_entropy

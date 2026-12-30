@@ -149,7 +149,8 @@ test_table(smlm_unit_t *unit)
 
 	SMLM_CHECK(unit, smlm_ready_config(sizeof(arena_bytes), smlm_kinds_table,
 	    SMLM_KINDS_COUNT, &smlm_board, &config));
-	SMLM_CHECK(unit, smlm_zephyr_init(&engine, &arena, 1, &config) == SMLM_OK);
+	SMLM_CHECK(unit, smlm_zephyr_init(&engine, &arena, 1, &config,
+	    SMLM_ZEPHYR_CHANCE_STATED) == SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_board.pin_count, PADS);
 	for (uint32_t i = 0; i < smlm_board.unit_count; i++)
 		if (smlm_board.units[i].firmware != 0)

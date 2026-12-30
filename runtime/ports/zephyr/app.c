@@ -51,7 +51,8 @@ SMLM_ZEPHYR_APP_ENTRY(void)
 
 	if (!smlm_ready_config(range.bytes, smlm_kinds_table,
 	    SMLM_KINDS_COUNT, &smlm_board, &config) ||
-	    smlm_zephyr_init(&engine, &arena, 1, &config) != SMLM_OK)
+	    smlm_zephyr_init(&engine, &arena, 1, &config,
+	    smlm_zephyr_chance()) != SMLM_OK)
 		smlm_zephyr_app_failed(SMLM_ZEPHYR_APP_FIRMWARE);
 	if (smlm_ready_load(engine, &image) != SMLM_OK)
 		smlm_zephyr_app_failed(SMLM_ZEPHYR_APP_REFUSED);

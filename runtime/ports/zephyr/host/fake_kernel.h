@@ -37,6 +37,12 @@ typedef struct {
 #define	K_TIMEOUT_ABS_TICKS(t)	\
 	((k_timeout_t){ -2 - ((int64_t)(t) < 0 ? 0 : (int64_t)(t)) })
 
+static inline int64_t
+k_ms_to_ticks_ceil64(int64_t ms)
+{
+	return ((ms * CONFIG_SYS_CLOCK_TICKS_PER_SEC + 999) / 1000);
+}
+
 struct k_sem {
 	unsigned int	count;
 	unsigned int	limit;

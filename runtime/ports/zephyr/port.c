@@ -91,12 +91,13 @@ smlm_zephyr_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 
 smlm_err
 smlm_zephyr_init(smlm_engine_t **out, const smlm_arena_t arenas[],
-    size_t count, const smlm_config_t *cfg)
+    size_t count, const smlm_config_t *cfg, uint32_t chance)
 {
 	const smlm_port_t port = {
 		.now = port_now,
 		.alarm = port_alarm,
 		.tick_hz = smlm_zephyr_tick_hz,
+		.chance = chance,
 	};
 
 	return (smlm_zephyr_init_scripted(out, arenas, count, cfg, &port));

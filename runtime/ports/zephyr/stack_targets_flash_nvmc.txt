@@ -2,3 +2,5 @@
 # flash of Nordic's chips that erase it.
 flash_area_erase: flash_nrf_erase
 flash_area_write: flash_nrf_write
+# The start of chance, from the entropy driver.
+smlm_zephyr_chance: entropy_nrf5_get_entropy_isr

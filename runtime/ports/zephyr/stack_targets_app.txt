@@ -2,3 +2,5 @@
 # that shows a failure, on Zephyr's driver of the GPIO ports.
 smlm_zephyr_app_failed: gpio_nrfx_pin_configure
 z_impl_gpio_pin_set.isra.0: gpio_nrfx_port_set_bits_raw gpio_nrfx_port_clear_bits_raw
+# The start of chance, from the entropy driver.
+smlm_zephyr_chance: entropy_nrf5_get_entropy_isr

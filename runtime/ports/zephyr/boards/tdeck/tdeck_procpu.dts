@@ -67,6 +67,11 @@
 	status = "reserved";
 };
 
+/* The chip's random numbers, for the start of what programs draw by chance. */
+&trng0 {
+	status = "okay";
+};
+
 /* The serial port that the chip has in hardware, on the USB socket. */
 smlm_console: &usb_serial {
 	status = "okay";
