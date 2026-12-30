@@ -44,20 +44,23 @@ let fits operation = Kind.argument_words operation <= 3 && Kind.answer_words ope
 
 let limits integer =
   let { Types.bits; signed } = Types.integer_form integer in
-  let least = if signed then -(1 lsl (bits - 1)) else 0 in
-  (least, least + (1 lsl bits) - 1)
+  let least = if signed then Int64.neg (Int64.shift_left 1L (bits - 1)) else 0L in
+  (least, Int64.pred (Int64.add least (Int64.shift_left 1L bits)))
+
+let int64_range least greatest =
+  Gen.map Int64.of_int (Gen.int_range (Int64.to_int least) (Int64.to_int greatest))
 
 let integers_gen integer =
   let least, greatest = limits integer in
   Gen.(
-    int_range least greatest >>= fun least ->
-    map (fun greatest -> Kind.Integers { integer; least; greatest }) (int_range least greatest))
+    int64_range least greatest >>= fun least ->
+    map (fun greatest -> Kind.Integers { integer; least; greatest }) (int64_range least greatest))
 
 let default_gen (values : Kind.values) =
   match values with
-  | Flag -> Gen.option (Gen.int_range 0 1)
-  | Integers { least; greatest; _ } -> Gen.option (Gen.int_range least greatest)
-  | Words words -> Gen.option (Gen.int_range 0 (List.length words - 1))
+  | Flag -> Gen.option (int64_range 0L 1L)
+  | Integers { least; greatest; _ } -> Gen.option (int64_range least greatest)
+  | Words words -> Gen.option (int64_range 0L (Int64.of_int (List.length words - 1)))
   | Bytes _ | Pad _ -> Gen.pure None
 
 let bytes_gen =
@@ -134,27 +137,27 @@ let parameter_text { Kind.parameter; values; default } =
   let key name value = name ^ " = " ^ value in
   let stated, spelled =
     match values with
-    | Flag -> (Gen.pure [ key "type" (quoted "bool") ], fun number -> string_of_bool (number = 1))
+    | Flag -> (Gen.pure [ key "type" (quoted "bool") ], fun number -> string_of_bool (Int64.equal number 1L))
     | Integers { integer; least; greatest } ->
       let first, last = limits integer in
-      let unless whole name number = if number = whole then [] else [ key name (string_of_int number) ] in
+      let unless whole name number = if number = whole then [] else [ key name (Int64.to_string number) ] in
       ( Gen.pure
           ((key "type" (quoted_type (Integer integer)) :: unless first "least" least)
            @ unless last "greatest" greatest),
-        string_of_int )
+        Int64.to_string )
     | Words words ->
       ( Gen.pure [ key "words" (array (List.map quoted words)) ],
-        fun number -> quoted (List.nth words number) )
+        fun number -> quoted (List.nth words (Int64.to_int number)) )
     | Bytes { least; greatest } ->
       ( Gen.pure
           [ key "type" (quoted "bytes"); key "least" (string_of_int least);
             key "greatest" (string_of_int greatest) ],
-        string_of_int )
+        Int64.to_string )
     | Pad { left_at; pull; optional } ->
       let read = List.map (fun word -> key "pull" (quoted word)) (Option.to_list pull) in
       let left_out = if optional then [ key "optional" "true" ] else [] in
       ( Gen.pure ([ key "type" (quoted "pad"); key "end" (quoted left_at) ] @ read @ left_out),
-        string_of_int )
+        Int64.to_string )
   in
   let default = List.map (fun number -> key "default" (spelled number)) (Option.to_list default) in
   Gen.(stated >>= fun stated -> map (key parameter) (inline (stated @ default)))

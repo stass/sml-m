@@ -51,6 +51,11 @@ type outcome = {
   output : output;
 }
 
+(** The answer for a program too deep for the stack: nothing is written.  [run] gives
+    it where OCaml says so, and a caller whose stack ends in another way gives it
+    itself. *)
+val too_deep : outcome
+
 (** [run ~read ~shipped args] answers the arguments that follow the program name.
     [read ~path ~limit] is the contents of the file at [path] when it holds
     at most [limit] bytes. *)

@@ -59,7 +59,7 @@ type reason =
       most : (string * int) list;
     }
   | Object_too_large of { constructor : string; words : int }
-  | Build_too_long of { bits : int }
+  | Build_too_long of { bits : int64 }
   | Unsupported of unsupported
 
 type walk_error = { reason : reason; span : Span.t; path : step list }
@@ -768,7 +768,7 @@ let reason_text = function
         constructor words Layout.max_object_payload_words
   | Build_too_long { bits } ->
       Printf.sprintf
-        "this build makes a value of %d bits, more than the %d a `bytes` or \
+        "this build makes a value of %Ld bits, more than the %d a `bytes` or \
          `bits` value holds"
         bits Core_ir.string_bits_max
   | Unsupported unsupported -> unsupported_text unsupported
@@ -2060,11 +2060,11 @@ let build_refusal span (destination : _ Build_form.destination)
   | Bytes_in _ | Bits_in _ | Bytes_heap -> (
       let add length (segment : _ Typed_tree.build_segment) =
         match (length, segment.static_width) with
-        | Some length, Some width -> Some (length + width)
+        | Some length, Some width -> Some (Int64.add length width)
         | (Some _ | None), (Some _ | None) -> None
       in
-      match List.fold_left add (Some 0) segments with
-      | Some bits when bits > Core_ir.string_bits_max -> Some (Build_too_long { bits }, span)
+      match List.fold_left add (Some 0L) segments with
+      | Some bits when Int64.compare bits (Int64.of_int Core_ir.string_bits_max) > 0 -> Some (Build_too_long { bits }, span)
       | Some _ | None -> None)
 
 
@@ -2738,7 +2738,7 @@ let constant t place span ty value =
       | Some stamp -> (
           match
             Constant_table.find_opt t.settled_constants
-              { work = Work.fresh ~limit:max_int (); stamp; assignment = place_assignment place; ty }
+              { work = Work.fresh ~limit:largest_int (); stamp; assignment = place_assignment place; ty }
           with
           | Some constant -> constant
           | None ->

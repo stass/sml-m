@@ -433,9 +433,8 @@ let high_word facts ranges (source, target) operand =
    keeps the sum, which then costs what it did. *)
 let displaced facts ranges index addend =
   let split base at (number : Exact.t) =
-    match Exact.to_small_int number with
-    | Some number when at = Types.I32 && Core_check.signed_byte (addend + number) ->
-        Some (base, addend + number)
+    match Exact.to_small_int (Exact.add (Exact.of_int addend) number) with
+    | Some sum when at = Types.I32 && Core_check.signed_byte sum -> Some (base, sum)
     | Some _ | None -> None
   in
   let calculated =

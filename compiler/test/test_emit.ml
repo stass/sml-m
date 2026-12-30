@@ -1640,7 +1640,9 @@ let constant_section_bytes () =
   in
   Alcotest.(check string) "section" expected (Emit.constant_bytes layout placed);
   Alcotest.(check (list int)) "references" [ first; first + 16; first + 28; first + 40 ]
-    (List.map (Constant_section.reference placed) [ 0; 1; 2; 3 ])
+    (List.map
+       (fun id -> Int32.to_int (Constant_section.reference placed id) land 0xFFFF_FFFF)
+       [ 0; 1; 2; 3 ])
 
 (* A top-level vector whose elements are lists: its elements reference
    the lists' cells, constant objects written before it, and the program

@@ -14,7 +14,7 @@
    not one word for each bitmap word's bits of slots, is an argument
    error. *)
 
-type payload = { slots : int; bitmap : int list }
+type payload = { slots : int; bitmap : int32 list }
 type packed_width = One_byte | Two_bytes
 
 type entry =
@@ -33,15 +33,18 @@ let width_bytes = function One_byte -> 1 | Two_bytes -> 2
 let writer = "Shape_section.write"
 let placed field value = Image_word.placed ~writer field value
 
+(* Every operand below is a word of 32 bits or a field of one. *)
+let ( lor ) = Int32.logor
+
 let payload_of = function
   | Constructor { payload; _ } | Closure { payload; _ } | Cell payload | Run_array payload ->
       Some payload
   | Packed_array _ | Vector _ -> None
 
 module Bitmap_map = Map.Make (struct
-  type t = int list
+  type t = int32 list
 
-  let compare = List.compare Int.compare
+  let compare = List.compare Int32.compare
 end)
 
 (* Each distinct bitmap of [entries] with the index of its first word, in
@@ -89,7 +92,7 @@ let words indices entry =
   | Cell payload -> bitmap_payload Shape_kind_cell payload
   | Run_array payload -> bitmap_payload Shape_kind_array payload
   | Packed_array width ->
-      (kind_of Shape_kind_array lor placed Width (width_bytes width), 0)
+      (kind_of Shape_kind_array lor placed Width (width_bytes width), 0l)
   | Vector { array } -> (kind_of Shape_kind_vector, placed Link array)
 
 (* The head, its count where spec/image places it. *)

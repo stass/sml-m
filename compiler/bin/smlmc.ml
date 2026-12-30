@@ -1,8 +1,7 @@
 (* Smlmc: the compiler's command-line entry, and its only I/O.
 
-   Refuses a host whose OCaml int is narrower than 63 bits (the compiler's
-   arithmetic assumes a 64-bit host), then asks Cli what the arguments
-   mean, handing it [read_file].  It applies the answer: writes what the
+   Asks Cli what the arguments mean, handing it [read_file].  It applies
+   the answer: writes what the
    answer names, then its standard output, then its standard error, and
    exits with its status.  A write of a file or of standard output that
    fails replaces the rest of the answer with a failure and status 1, so
@@ -349,10 +348,6 @@ let print_stdout text =
   | () -> ()
 
 let () =
-  if Sys.int_size < 63 then begin
-    prerr_string "smlmc: unsupported host: smlmc needs a 64-bit host\n";
-    exit 2
-  end;
   let args =
     match Array.to_list Sys.argv with
     | [] -> []

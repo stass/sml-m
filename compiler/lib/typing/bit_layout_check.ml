@@ -13,8 +13,10 @@
    Nothing here raises; [check] gathers the findings field by field, and
    the one finding on the layout as a whole last. *)
 
+open Wide
+
 type name_type = Integer of Types.integer | Byte_string | Bit_string | Other
-type scope_name = { name_type : name_type; constant : int option }
+type scope_name = { name_type : name_type; constant : Exact.t option }
 type subject = Subject_bytes | Subject_bits
 
 type form =
@@ -301,17 +303,13 @@ let only_if condition finding = if condition then [ finding ] else []
    gives the innermost name, so a variable in scope that shadows a
    constant is no constant).  A literal outside [int] is refused at the
    literal and bounds nothing. *)
-type bound = Unbounded | Bounded of int | Bound_not_constant of Span.t
+type bound = Unbounded | Bounded of Exact.t | Bound_not_constant of Span.t
 
 let bound layout s =
   match s.max with
   | None -> Unbounded
   | Some { desc = Size_literal { negative; magnitude }; _ } -> (
-      match
-        Option.bind
-          (Integer_arithmetic.literal I32 ~negative magnitude)
-          Exact.to_small_int
-      with
+      match Integer_arithmetic.literal I32 ~negative magnitude with
       | Some m -> Bounded m
       | None -> Unbounded)
   | Some { desc = Size_name name; span } -> (
@@ -334,7 +332,7 @@ type due = Static | Due_at of int
 
 type schedule = {
   checks : (check * due) list array;
-  widths : int option array;
+  widths : int64 option array;
 }
 
 (* The later of two dues; a static one is the earliest. *)
@@ -396,13 +394,13 @@ let field_checks layout width_dues j =
    that is not valid, negative, above its [max] or failing in [int], with
    where it is written; or unknown, for a width that is not static or a
    size with a literal outside [int], which is refused at the literal. *)
-type length = Length of int | Invalid_size of Span.t | Length_unknown
+type length = Length of int64 | Invalid_size of Span.t | Length_unknown
 
 (* A static size's value in bits, with the constants it names. *)
 let static_length layout s (written : Ast.size) =
   let constant_value name =
     match constant layout name with
-    | Some v -> Exact.of_int v
+    | Some v -> v
     | None -> Internal_error.at written.span "a static size names no constant"
   in
   (* A refused [max] bounds nothing: the size is still checked. *)
@@ -412,21 +410,20 @@ let static_length layout s (written : Ast.size) =
     | Unbounded | Bound_not_constant _ -> None
   in
   let within v =
-    v >= 0 && Option.fold ~none:true ~some:(fun m -> v <= m) max
+    Exact.compare v Exact.zero >= 0
+    && Option.fold ~none:true ~some:(fun m -> Exact.compare v m <= 0) max
   in
-  let bits_per_unit = if s.kind = Bytes then byte_bits else 1 in
+  let bits_per_unit = if s.kind = Bytes then Int64.of_int byte_bits else 1L in
   match Bit_size.value constant_value (Bit_size.of_ast written) with
-  | Ok v -> (
-      match Exact.to_small_int v with
-      | Some v when within v -> Length (v * bits_per_unit)
-      | Some _ | None -> Invalid_size written.span)
+  | Ok v when within v -> Length (Exact.low_bits v *| bits_per_unit)
+  | Ok _ -> Invalid_size written.span
   | Error (Overflow | Divide_by_zero) -> Invalid_size written.span
   | Error Literal_beyond_int -> Length_unknown
 
 let length layout width_dues j =
   let s = layout.segs.(j) in
   match (width_dues.(j), s.size) with
-  | _ when is_integer s -> Length s.width
+  | _ when is_integer s -> Length (Int64.of_int s.width)
   | Static, Some size -> static_length layout s size
   | (Static | Due_at _), _ -> Length_unknown
 
@@ -440,18 +437,18 @@ let sum_before layout lengths keep j =
   List.fold_left
     (fun sum i ->
       if keep layout.segs.(i) then
-        Option.bind sum (fun sum -> Option.map (( + ) sum) (known lengths.(i)))
+        Option.bind sum (fun sum -> Option.map (( +| ) sum) (known lengths.(i)))
       else sum)
-    (Some 0) (List.init j Fun.id)
+    (Some 0L) (List.init j Fun.id)
 
 (* Where field [j] starts modulo a byte, where known; [j] may be the
    count of fields, for the end of the layout. *)
 let phase layout lengths j =
   Option.map
-    (fun n -> n mod byte_bits)
+    (fun n -> Int64.rem n (Int64.of_int byte_bits))
     (sum_before layout lengths moves_phase j)
 
-let off_byte = Option.fold ~none:false ~some:(fun p -> p <> 0)
+let off_byte = Option.fold ~none:false ~some:(fun p -> p <> 0L)
 
 (* ------------------------------------------------------------- rules *)
 
@@ -595,7 +592,7 @@ let static_findings layout lengths checks j =
         let beyond_int =
           match (start, known lengths.(j)) with
           | Some start, Some n ->
-              not (Integer_arithmetic.fits I32 (Exact.of_int (start + n)))
+              not (Integer_arithmetic.fits I32 (Exact.of_int64 (start +| n)))
           | None, _ | _, None -> false
         in
         only_if beyond_int (on_field j Static_end_beyond_int s.format_span)

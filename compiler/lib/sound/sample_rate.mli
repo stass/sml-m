@@ -22,4 +22,4 @@ val length : rate:int -> int -> int
     [per_second] a second: themselves where the rates are one.  Each lies within
     2^31 of zero, and a result can lie a little beyond the greatest of them.
     [rate] is from [least] to [most]. *)
-val converted : rate:int -> int iarray -> int iarray
+val converted : rate:int -> int64 iarray -> int64 iarray

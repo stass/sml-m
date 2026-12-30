@@ -15,6 +15,9 @@ val of_int : int -> t
     are written. *)
 val of_unsigned_int64 : Int64.t -> t
 
+(** [of_int64 n] is the integer [n]. *)
+val of_int64 : Int64.t -> t
+
 val negate : t -> t
 
 val add : t -> t -> t
@@ -47,9 +50,13 @@ val equal : t -> t -> bool
 val to_string : t -> string
 
 (** [to_small_int n] is [n] as an OCaml [int] when its magnitude is below
-    [2^48], else [None]: a character's ordinal, a shift count below a
+    [2^30], else [None]: a character's ordinal, a shift count below a
     width. *)
 val to_small_int : t -> int option
+
+(** [n] as an [int].
+    @raise Int_too_wide where [to_small_int] is [None]. *)
+val to_int : t -> int
 
 (** [low_bits n] is the low 64 bits of [n] in two's complement: [n]
     modulo [2^64], read as the bits of an [Int64]. *)

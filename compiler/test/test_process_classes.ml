@@ -33,7 +33,7 @@ let builds name classes text = diagnostics name classes text []
 (* A program that uses the mailboxes of its classes but those named [without]. *)
 let checked ?(without = []) name classes text =
   let with_ring (class_ : Manifest.process_class) =
-    if List.mem class_.name without then class_ else { class_ with mailbox_bytes = Some 128 }
+    if List.mem class_.name without then class_ else { class_ with mailbox_bytes = Some 128L }
   in
   builds name (List.map with_ring classes) text
 
@@ -298,6 +298,31 @@ let no_slot () =
     (code "fun main () = ()")
     (code "fun main ((), _ : (int * bytes) Process.mailbox) = ()")
 
+(* Quotas from 2^30 bytes to the most that a project file may state stand in the image
+   as they are stated. *)
+let great_quotas () =
+  let stack = 0x4000_0000 and heap = 0xFFFF_FFFC and scratch = 0x8000_0000 in
+  let stated =
+    App_fixture.process_class
+      (Printf.sprintf
+         "name = \"one\"\nentry = \"main\"\nstack_bytes = %d\nheap_space_bytes = %d\nscratch_bytes = %d\n"
+         stack heap scratch)
+  in
+  match build [ stated ] "fun main () = ()" with
+  | Error texts -> Alcotest.fail (String.concat "\n" texts)
+  | Ok built ->
+      let image = Result.get_ok (Driver.image built) in
+      let holds base =
+        List.for_all
+          (fun ((field : Image.field), bytes) ->
+            Int32.equal (String.get_int32_le image (base + field.offset)) (Int32.of_int bytes))
+          [ (Image.process_class_stack_bytes, stack);
+            (Image.process_class_heap_space_bytes, heap);
+            (Image.process_class_scratch_bytes, scratch) ]
+      in
+      let bases = List.init (String.length image - Image.process_class_size + 1) Fun.id in
+      Alcotest.(check bool) "a class of these quotas" true (List.exists holds bases)
+
 let () =
   Alcotest.run "process classes"
     [
@@ -308,5 +333,6 @@ let () =
         [
           Alcotest.test_case "no project file" `Quick without_a_project_file;
           Alcotest.test_case "a mailbox takes no slot" `Quick no_slot;
+          Alcotest.test_case "quotas from 1 GiB on" `Quick great_quotas;
         ] );
     ]

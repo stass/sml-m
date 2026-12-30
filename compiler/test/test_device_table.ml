@@ -142,7 +142,7 @@ let the_example () =
   | Ok requests ->
       Alcotest.(check bool)
         "the knob's request" true
-        (List.assoc "knob" requests = part_request Container.[ Number 0; Number 1_000_000; Text "GP17" ])
+        (List.assoc "knob" requests = part_request Container.[ Number 0L; Number 1_000_000L; Text "GP17" ])
 
 let asks () =
   let is what ?classes lines expected =
@@ -169,10 +169,10 @@ let asks () =
   is "a pad by its name"
     ~classes:[ ("a", [ part "x"; part "y" ]) ]
     "x = { at = \"SPI\", select = \"D7\" }\ny = { select = \"D8\", mode = 3, at = \"SPI\" }"
-    [ ("x", on_pad "D7" 0); ("y", on_pad "D8" 3) ];
+    [ ("x", on_pad "D7" 0L); ("y", on_pad "D8" 3L) ];
   is "a part's own clock and mode" ~classes:dial
     "knob = { at = \"SPI\", mode = 3, select = \"D7\", rate = 4000000 }\nled = \"D5\""
-    [ ("knob", part_request Container.[ Number 3; Number 4_000_000; Text "D7" ]);
+    [ ("knob", part_request Container.[ Number 3L; Number 4_000_000L; Text "D7" ]);
       ("led", released "D5") ];
   is "a timed line with its two pads" ~classes:sonar
     "sonar = { at = \"PULSES\", line = \"GP14\", trigger = \"GP15\" }\nlamp = \"GP16\""
@@ -195,21 +195,21 @@ let asks () =
   is "parameters and defaults" ~classes
     "x = { address = 8, at = \"I2C0\" }\n\"led'\" = \"D7\"\n\
      y = { at = \"I2C0\", address = 119, pull = \"up\", offset = 127, fast = true }"
-    [ ("x", request "I2C0" [ 8; 0; -2; 1 ]); ("led'", released "D7"); ("y", request "I2C0" [ 119; 1; 127; 2 ]) ];
+    [ ("x", request "I2C0" [ 8L; 0L; -2L; 1L ]); ("led'", released "D7"); ("y", request "I2C0" [ 119L; 1L; 127L; 2L ]) ];
   (* A line that talks both ways: one speed is stated, and one is the kind's. *)
   is "a speed and none"
     ~classes:[ ("a", [ device "Stream.reader" "gps"; device "Stream.writer" "log" ]) ]
     "gps = { at = \"GP5\", baud = 57600 }\nlog = \"GP4\""
-    [ ("gps", request "GP5" [ 57600 ]); ("log", request "GP4" [ 9600 ]) ];
+    [ ("gps", request "GP5" [ 57600L ]); ("log", request "GP4" [ 9600L ]) ];
   (* A part of a bus that states the clock that it bears, and one that leaves it to the kind. *)
   is "a bus's speed and none"
     ~classes:[ ("a", [ device "I2c.device" "screen"; device "I2c.device" "imu" ]) ]
     "screen = { at = \"I2C\", address = 0x3C, speed = 400000 }\nimu = { at = \"I2C\", address = 0x68 }"
-    [ ("screen", request "I2C" [ 0x3C; 400000 ]); ("imu", request "I2C" [ 0x68; 100000 ]) ];
+    [ ("screen", request "I2C" [ 0x3CL; 400000L ]); ("imu", request "I2C" [ 0x68L; 100000L ]) ];
   is "one name as two kinds"
     ~classes:[ ("a", [ bus "x"; pin "led" ]) ]
     "led = \"D7\"\nx = { at = \"D7\", address = 8 }"
-    [ ("led", released "D7"); ("x", request "D7" [ 8; 0; -2; 1 ]) ];
+    [ ("led", released "D7"); ("x", request "D7" [ 8L; 0L; -2L; 1L ]) ];
   Alcotest.(check bool) "no device and no table" true (asked ~classes:[ ("a", []) ] "" = Ok []);
   Alcotest.(check bool) "no device and an empty table" true (asked ~classes:[ ("a", []) ] (table "") = Ok [])
 
@@ -415,8 +415,8 @@ let answered lines =
     match (field, numbers) with
     | "led", [] -> end_policy >= 1 && end_policy <= 4
     | "x", [ address; fast; offset; pull ] ->
-        end_policy = 1 && address >= 8 && address <= 119 && (fast = 0 || fast = 1) && offset >= -128
-        && offset <= 127 && pull >= 0 && pull <= 2
+        end_policy = 1 && address >= 8L && address <= 119L && (fast = 0L || fast = 1L) && offset >= -128L
+        && offset <= 127L && pull >= 0L && pull <= 2L
     | _ -> false
   in
   let classes = [ ("a", [ pin "led"; bus "x" ]) ] in

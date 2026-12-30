@@ -1404,9 +1404,9 @@ let refused_by_the_stack () =
       start = 1;
       slots = 1;
       memory = Normal;
-      stack_bytes = Some 128;
-      heap_space_bytes = Some 1024;
-      scratch_bytes = 0; mailbox_bytes = None; registrations = None; restart = None; table = App_fixture.no_table;
+      stack_bytes = Some 128L;
+      heap_space_bytes = Some 1024L;
+      scratch_bytes = 0L; mailbox_bytes = None; registrations = None; restart = None; table = App_fixture.no_table;
     } ] }
   in
   falls_back
@@ -1421,7 +1421,7 @@ let refused_by_the_stack () =
                { manifest with
                  classes =
                    List.map
-                     (fun (c : Manifest.process_class) -> { c with stack_bytes = Some 1024 })
+                     (fun (c : Manifest.process_class) -> { c with stack_bytes = Some 1024L })
                      manifest.classes }
              ~path:"t" text)))
 

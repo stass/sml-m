@@ -15,4 +15,4 @@
  (name lower)
  (wrapped false)
  (modules_without_implementation sendable_types)
- (libraries syntax typing scalar tables core eval))
+ (libraries checked_int syntax typing scalar tables core eval))

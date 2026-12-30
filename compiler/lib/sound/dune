@@ -5,4 +5,5 @@
 
 (library
  (name sound)
- (wrapped false))
+ (wrapped false)
+ (libraries checked_int))

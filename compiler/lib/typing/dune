@@ -18,5 +18,5 @@
 (library
  (name typing)
  (wrapped false)
- (libraries syntax exact tables)
+ (libraries checked_int syntax exact tables)
  (modules_without_implementation bit_pattern typed_tree match_check_types))

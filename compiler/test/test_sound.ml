@@ -9,6 +9,26 @@ open Wav_files
 
 let check_text what expected actual = Alcotest.(check string) what expected actual
 
+(* The levels of a sound are [int]s here and [int64]s there. *)
+let wide = Iarray.map Int64.of_int
+let narrow = Iarray.map Int64.to_int
+
+module Mu_law = struct
+  let encoded samples = Mu_law.encoded (wide samples)
+end
+
+module Sample_rate = struct
+  include Sample_rate
+
+  let converted ~rate samples = narrow (Sample_rate.converted ~rate (wide samples))
+end
+
+module Wav = struct
+  include Wav
+
+  let samples file = Result.map narrow (Wav.samples file)
+end
+
 (* {1 The law} *)
 
 (* The place of a byte among the law's levels: 0 for rest, and one more for each

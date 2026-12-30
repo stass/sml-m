@@ -1,3 +1,10 @@
+; The tests judge the compiler, so their own numbers are the standard library's.
+
+(env
+ (_
+  (flags
+   (:standard \ -open Checked_int))))
+
 (test
  (name test_cli)
  (modules test_cli)
@@ -600,6 +607,11 @@
  (name test_loops)
  (modules test_loops)
  (libraries syntax core ssa alcotest))
+
+(test
+ (name test_checked_int)
+ (modules test_checked_int)
+ (libraries checked_int_cases alcotest))
 
 (test
  (name test_interval)

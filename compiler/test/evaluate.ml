@@ -47,7 +47,7 @@ let () =
       (checked ~describe:describe_all (Match_check.closed closed))
   in
   let outcome =
-    Eval.program ~step_bound:max_int
+    Eval.program ~step_bound:0x3FFF_FFFF
       ~entry:(main_of closed.environment)
       closed.typed
   in

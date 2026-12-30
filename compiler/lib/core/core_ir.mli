@@ -645,7 +645,7 @@ and pattern =
           pattern.  Match compilation makes its tests and loads those of
           the tree (Bit_column) or code of its rule (Bit_rule). *)
 
-and length_bound = Exactly of int | At_least of int
+and length_bound = Exactly of int64 | At_least of int64
 
 (** A bit pattern over a view of type [subject], whose leaves are
     [owner], [offset] and [length]: variables that patterns before it, or

@@ -8,4 +8,4 @@
 (library
  (name scalar)
  (wrapped false)
- (libraries syntax typing exact tables))
+ (libraries checked_int syntax typing exact tables))

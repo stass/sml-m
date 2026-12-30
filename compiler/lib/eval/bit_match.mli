@@ -44,7 +44,7 @@ type outcome =
       (** every check passed: [used] bits, the end of the last field, or
           the whole value after a final unsized field; [scope] is the
           scope given with the layout's binders added *)
-  | Need of int  (** at least that many more bits are needed *)
+  | Need of int64  (** at least that many more bits are needed *)
   | Bad of { reason : reason; offset : int }
       (** the first failed check, at the start of the last field it
           reads, in bits *)
@@ -79,4 +79,8 @@ val size :
   Value.env ->
   at:Span.t ->
   Bit_pattern.size ->
-  (int, Integer_arithmetic.fault) result
+  (Exact.t, Integer_arithmetic.fault) result
+
+(** Whether a run of the size [n] may stand where the layout gives [max]: [n] is not
+    negative, and at most [max] where there is one. *)
+val within : max:Exact.t option -> Exact.t -> bool

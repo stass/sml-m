@@ -40,6 +40,7 @@ let check cx builder span condition k = cx.choose builder span condition ~holds:
 let integer_constant integer value : Core_ir.operand = Constant (Integer { integer; value })
 
 let int_constant integer value = integer_constant integer (Exact.of_int value)
+let wide_constant integer value = integer_constant integer (Exact.of_int64 value)
 
 let define cx builder name span leaves computation : Core_ir.operand list =
   let defined = List.map (fun leaf -> Core_name.var cx.names name leaf span) leaves in
@@ -226,20 +227,20 @@ let cut_field cx builder span loaded ~distance ~width ~signed ~endian =
 (* Where a field starts in its subject: [delta] bits after [anchor], an
    [i64] computed at run time from a width known only then, or after the
    subject's start where there is none. *)
-type place = { anchor : Core_ir.operand option; delta : int }
+type place = { anchor : Core_ir.operand option; delta : int64 }
 
 (* The position [place] names, an [i64]. *)
 let position cx builder span { anchor; delta } =
   match anchor with
-  | None -> int_constant I64 delta
-  | Some anchor when delta = 0 -> anchor
-  | Some anchor -> arithmetic cx builder span I64 Add anchor (int_constant I64 delta)
+  | None -> wide_constant I64 delta
+  | Some anchor when Int64.equal delta 0L -> anchor
+  | Some anchor -> arithmetic cx builder span I64 Add anchor (wide_constant I64 delta)
 
 (* [place] as an [int], made only where the place is present, so it
    fits. *)
 let int_position cx builder span place =
   match place.anchor with
-  | None -> int_constant I32 place.delta
+  | None -> wide_constant I32 place.delta
   | Some _ -> low_bits cx builder span ~from:I64 ~into:I32 (position cx builder span place)
 
 (* The bit offset in the subject's owner of [place], an [int], made only
@@ -247,14 +248,14 @@ let int_position cx builder span place =
    offset, none at the subject's start. *)
 let owner_offset cx builder span ~offset place =
   match place with
-  | { anchor = None; delta = 0 } -> offset
+  | { anchor = None; delta = 0L } -> offset
   | { anchor = None | Some _; delta = _ } ->
       arithmetic cx builder span I32 Add offset (int_position cx builder span place)
 
 (* The length from [place] on of a subject [length] bits long. *)
 let rest_length cx builder span ~length place =
   match place with
-  | { anchor = None; delta = 0 } -> length
+  | { anchor = None; delta = 0L } -> length
   | { anchor = None | Some _; delta = _ } ->
       arithmetic cx builder span I32 Subtract length (int_position cx builder span place)
 
@@ -262,8 +263,8 @@ let rest_length cx builder span ~length place =
    holds a constant distance it has room for, the offset any other. *)
 let load_window cx builder span ~owner ~offset ~width start =
   let base, displacement =
-    if start.delta <= Isa.window_displacement_max then
-      (owner_offset cx builder span ~offset { start with delta = 0 }, start.delta)
+    if Int64.compare start.delta (Int64.of_int Isa.window_displacement_max) <= 0 then
+      (owner_offset cx builder span ~offset { start with delta = 0L }, Int64.to_int start.delta)
     else (owner_offset cx builder span ~offset start, 0)
   in
   let at = Core_ir.window_integer width in
@@ -304,7 +305,7 @@ let run_extent (run : run) =
     let _, width, _ = integer_format field.written.term_span field in
     (Int.min first distance, distance + width)
   in
-  List.fold_left bounds (max_int, 0) run
+  List.fold_left bounds (largest_int, 0) run
 
 let literal_value field =
   match field.written.term with

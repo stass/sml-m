@@ -1,0 +1,10 @@
+item(id: :too_much_work_said_as_too_wide, title: "Two refusals for too much work can be said as a number too wide", severity: :low) {
+  body(text: """
+    Match_check counts the rows of a column times its parts before it asks what is left of
+    its steps, and Eval adds up the bytes of a concatenation before it takes a step for each.
+    A match of 20,000 rows over a tuple of 54,000 parts, or a text of 5 MB listed 220 times,
+    passes 2^30 there, so the program, which is refused in either case, is refused with the
+    words for a number too wide and not with those for too much work. By reading, not run.
+    To mend: compare by division, or stop the sum at the steps that are left.
+    """).
+}

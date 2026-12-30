@@ -78,7 +78,7 @@ val app :
   number:int ->
   message_limit:int ->
   tick_hz:int ->
-  chance:int ->
+  chance:int64 ->
   step_bound:int ->
   (t, Eval.stopped) result
 
@@ -98,7 +98,7 @@ type spawned =
 type act =
   | Sent of { destination : destination; sent : sent }
   | Received of string  (** the bytes of a process's message *)
-  | Received_from_timer of { token : Mailbox.token; missed : int; bytes : string }
+  | Received_from_timer of { token : Mailbox.token; missed : int64; bytes : string }
       (** the message of a timer, which stands for [missed] firings beyond the
           first *)
   | Expected of { target : Value.reply_address; token : Mailbox.token }
@@ -155,7 +155,7 @@ type act =
 type event =
   | Acted of { process : Value.address; act : act }
   | Observed of Logical_time.ticks  (** the clock was read, with this value *)
-  | Fired of { process : Value.address; token : Mailbox.token; count : int }
+  | Fired of { process : Value.address; token : Mailbox.token; count : int64 }
       (** a timer of the process was served, for [count] of its due times *)
   | Signaled of { process : Value.address; device : int; token : Mailbox.token }
       (** a device of the process signaled, which fired its watch *)

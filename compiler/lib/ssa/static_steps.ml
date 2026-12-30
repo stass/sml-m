@@ -4,7 +4,7 @@
 module Var_set = Liveness.Var_set
 
 let word_loads : Select.constant_word -> int = function
-  | Number number -> if number < 1 lsl 16 then 1 else 2
+  | Number number -> if Int32.equal (Int32.shift_right_logical number 16) 0l then 1 else 2
   | Object_reference _ -> 2
 
 (* The steps that load the first [words] words of [constant]. *)
@@ -12,7 +12,7 @@ let first_loads layout words constant =
   List.filteri (fun at _ -> at < words) (Select.constant_words layout constant)
   |> List.fold_left (fun sum word -> sum + word_loads word) 0
 
-let loads layout constant = first_loads layout max_int constant
+let loads layout constant = first_loads layout largest_int constant
 
 (* The steps that put [operand] where a selection reads it. *)
 let placing layout (operand : Core_ir.operand) =
@@ -98,4 +98,7 @@ let blocks layout loops (blocks : Ssa_ir.block array) (slots : Slots_ir.func) =
     List.fold_left ( * ) 1 (List.init (min depth deepest) (fun _ -> passes))
   in
   Array.of_list
-    (List.mapi (fun label slots -> weight label * block layout blocks.(label) slots) slots.blocks)
+    (List.mapi
+       (fun label slots ->
+         Int64.mul (Int64.of_int (weight label)) (Int64.of_int (block layout blocks.(label) slots)))
+       slots.blocks)

@@ -59,11 +59,11 @@ type process_class = {
   start : int;
   slots : int;
   memory : Image.process_memory;
-  stack_bytes : int option;
+  stack_bytes : int64 option;
       (** where the table states it; one left out follows from the program's calls *)
-  heap_space_bytes : int option;
-  scratch_bytes : int;
-  mailbox_bytes : int option;
+  heap_space_bytes : int64 option;
+  scratch_bytes : int64;
+  mailbox_bytes : int64 option;
       (** of the ring of each process, where the table states it; the least it may
           follows from its messages, as does the value of one left out *)
   registrations : int option;  (** where the table states it *)

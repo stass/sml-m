@@ -17,7 +17,7 @@ module Source_map = Map.Make (Value_var)
 
 (* A field's width: known before the match runs, an [i64] computed at run
    time, or the rest of the subject. *)
-type width = Static_width of int | Computed_width of Core_ir.operand | Rest
+type width = Static_width of int64 | Computed_width of Core_ir.operand | Rest
 
 (* A pattern as its walk reads it: the walk takes the fields from [first],
    which starts at the constant position [start], on; [known] holds the
@@ -28,7 +28,7 @@ type subject = {
   pattern : Core_ir.bit_pattern;
   fields : Bit_code.field array;
   first : int;
-  start : int;
+  start : int64;
   known : Core_ir.operand Source_map.t;
   windows : Bit_windows.t list;
   length64 : Core_ir.operand option;
@@ -163,7 +163,7 @@ let sized cx subject (run : Ast.run) max k size builder =
     | None -> k builder
     | Some max ->
         Bit_code.check cx builder span
-          (Bit_code.ordering cx builder span I64 Less_or_equal size (Bit_code.int_constant I64 max))
+          (Bit_code.ordering cx builder span I64 Less_or_equal size (Bit_code.integer_constant I64 max))
           k
   in
   Bit_code.check cx builder span
@@ -189,10 +189,10 @@ let computed_width cx subject walk j k builder =
 let after cx builder subject (place : Bit_code.place) width : Bit_code.place =
   let span = subject.pattern.span in
   match width with
-  | Static_width width -> { place with delta = place.delta + width }
+  | Static_width width -> { place with delta = Int64.add place.delta width }
   | Computed_width width ->
       let start = Bit_code.position cx builder span place in
-      { anchor = Some (Bit_code.arithmetic cx builder span I64 Add start width); delta = 0 }
+      { anchor = Some (Bit_code.arithmetic cx builder span I64 Add start width); delta = 0L }
   | Rest -> Internal_error.at span "a field after the rest"
 
 let aligned cx subject place k builder =
@@ -253,7 +253,7 @@ let made_view cx builder { Core_ir.span; offset; length; _ } bound view =
   |> bind view.offset (fun () -> Bit_code.owner_offset cx builder span ~offset view.place)
   |> bind view.length (fun () ->
          match view.width with
-         | Static_width width -> Bit_code.int_constant I32 width
+         | Static_width width -> Bit_code.wide_constant I32 width
          | Computed_width width -> Bit_code.low_bits cx builder span ~from:I64 ~into:I32 width
          | Rest -> Bit_code.rest_length cx builder span ~length view.place)
 
@@ -283,7 +283,7 @@ let subject_of cx builder ~late (pattern : Core_ir.bit_pattern) =
          layout.fields pattern.fields)
   in
   let first, start =
-    if not late then (0, 0)
+    if not late then (0, 0L)
     else
       let test = Bit_test.read layout in
       let (Exactly end_ | At_least end_) = Bit_test.lengths test in

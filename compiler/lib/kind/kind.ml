@@ -250,15 +250,15 @@ let integers_of table integer =
   if words [ Integer integer ] > 1 then
     refuse_key table "type" ": a parameter's value has %d bits at most"
       Isa.slot_bits;
-  let first = if signed then -(1 lsl (bits - 1)) else 0 in
-  let last = first + (1 lsl bits) - 1 in
+  let first = if signed then Int64.neg (Int64.shift_left 1L (bits - 1)) else 0L in
+  let last = Int64.pred (Int64.add first (Int64.shift_left 1L bits)) in
   let least =
-    if states table "least" then between table "least" ~least:first ~most:last
+    if states table "least" then wide_between table "least" ~least:first ~most:last
     else first
   in
   let greatest =
     if states table "greatest" then
-      between table "greatest" ~least ~most:last
+      wide_between table "greatest" ~least ~most:last
     else last
   in
   Integers { integer; least; greatest }
@@ -319,12 +319,12 @@ let values_of table =
       values
 
 let value_at table key = function
-  | Flag -> Bool.to_int (flag table key)
-  | Integers { least; greatest; _ } -> between table key ~least ~most:greatest
+  | Flag -> if flag table key then 1L else 0L
+  | Integers { least; greatest; _ } -> wide_between table key ~least ~most:greatest
   | Words words -> (
     let word = text table key in
     match List.find_index (String.equal word) words with
-    | Some place -> place
+    | Some place -> Int64.of_int place
     | None ->
       refuse_key table key ": %s is none of the words %s" (shown word)
         (String.concat ", " words))

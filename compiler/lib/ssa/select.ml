@@ -405,23 +405,26 @@ let shift scratch kind integer ~left ~(count : Core_ir.operand) =
    word first, as many as the layout gives its type. *)
 let integer_words layout integer value =
   let bits = Exact.low_bits value in
-  let low = Int64.to_int (Int64.logand bits 0xFFFF_FFFFL) in
-  let high = Int64.to_int (Int64.shift_right_logical bits 32) in
+  let low = Int64.to_int32 bits and high = Int64.to_int32 (Int64.shift_right bits 32) in
   if Layout.count layout [ Integer integer ] = 2 then [ low; high ] else [ low ]
+
+(* A word read as an unsigned number. *)
+let unsigned_word word =
+  Exact.of_unsigned_int64 (Int64.logand (Int64.of_int32 word) 0xFFFF_FFFFL)
 
 (* What a bitwise operation does to one word of the other operand with
    one word of a constant: nothing where the word is the operation's
    identity (every bit for an and, none for an or or an exclusive or);
    for an and, a load of 0 where the word is 0 and ZEXT n where it is the
    low n bits (2^n - 1); else the operation itself. *)
-type word_step = Identity | Zero | Low_bits of int | Operation of int
+type word_step = Identity | Zero | Low_bits of int | Operation of int32
 
 let word_step (opcode : Isa.opcode) word =
-  let identity = if opcode = Opcode_and then 0xFFFF_FFFF else 0 in
-  let low_bits = word land (word + 1) = 0 in
-  if word = identity then Identity
-  else if opcode = Opcode_and && word = 0 then Zero
-  else if opcode = Opcode_and && low_bits then Low_bits (Exact.bit_length (Exact.of_int word))
+  let identity = if opcode = Opcode_and then -1l else 0l in
+  let low_bits = Int32.equal (Int32.logand word (Int32.succ word)) 0l in
+  if Int32.equal word identity then Identity
+  else if opcode = Opcode_and && Int32.equal word 0l then Zero
+  else if opcode = Opcode_and && low_bits then Low_bits (Exact.bit_length (unsigned_word word))
   else Operation word
 
 (* A bitwise operation, one step on each word.  A constant operand none of
@@ -454,7 +457,7 @@ let bitwise scratch opcode integer ~(left : Core_ir.operand) ~(right : Core_ir.o
         | Zero -> [ { opcode = Opcode_li; a = Result_word word; second = Immediate 0 } ]
         | Low_bits count -> [ { opcode = Opcode_zext; a = Result_word word; second = Immediate count } ]
         | Operation constant_word ->
-            let loaded = Core_ir.Constant (Integer { integer = U32; value = Exact.of_int constant_word }) in
+            let loaded = Core_ir.Constant (Integer { integer = U32; value = unsigned_word constant_word }) in
             [ { opcode; a = Result_word word; second = second scratch opcode loaded 0 } ]
       in
       selection scratch ~first:other (List.concat (List.mapi step (word_steps value)))
@@ -1607,7 +1610,7 @@ type switch =
 
 (* Constants *)
 
-type constant_word = Number of int | Object_reference of int
+type constant_word = Number of int32 | Object_reference of int
 
 let rec constant_words layout (constant : Core_ir.constant) =
   match constant with
@@ -1620,8 +1623,8 @@ let rec constant_words layout (constant : Core_ir.constant) =
       in
       let pattern = Exact.of_unsigned_int64 (Float_pattern.bits pattern) in
       List.map (fun word -> Number word) (integer_words layout integer pattern)
-  | Bool value -> [ Number (if value then 1 else 0) ]
-  | Char character -> [ Number (Source_text.ordinal character) ]
+  | Bool value -> [ Number (if value then 1l else 0l) ]
+  | Char character -> [ Number (Int32.of_int (Source_text.ordinal character)) ]
   | Constructed { constructor; payload } ->
       (match Layout.placement layout constructor.datatype constructor.index with
       | In_slots -> ()
@@ -1630,13 +1633,13 @@ let rec constant_words layout (constant : Core_ir.constant) =
             "selection met a constant of a constructor whose values are objects, which \
              lowering makes a constant object");
       let tag =
-        if tag_words layout constructor = 1 then [ Number constructor.index ] else []
+        if tag_words layout constructor = 1 then [ Number (Int32.of_int constructor.index) ] else []
       in
       let used = tag @ List.concat_map (constant_words layout) payload in
       let unused = Layout.count layout [ Datatype constructor.datatype ] - List.length used in
       if unused < 0 then
         Internal_error.unlocated "selection met a constant wider than its datatype";
-      used @ List.init unused (fun _ -> Number 0)
+      used @ List.init unused (fun _ -> Number 0l)
   | Object { object_id; _ } -> [ Object_reference object_id ]
 
 let number_word = function
@@ -1644,12 +1647,10 @@ let number_word = function
   | Object_reference _ ->
       Internal_error.unlocated "selection compared with a constant object's reference"
 
-(* A word read as a signed number. *)
-let signed_word word = if word >= 0x8000_0000 then word - 0x1_0000_0000 else word
-
-(* Whether a compare-and-branch instruction holds the constant: its
+(* The number of a word that a compare-and-branch instruction holds: its
    immediate is 0 to 255, never a sign-extended number. *)
-let held number = number >= 0 && number <= 255
+let held word =
+  if Int32.unsigned_compare word 255l <= 0 then Some (Int32.to_int word) else None
 
 (* Whether the values of a type are one word each and in the same order
    when their words are read signed: every one-word integer but a u32,
@@ -1707,7 +1708,7 @@ let switch layout (subject : Core_ir.operand) =
 let case_key layout (case : Ssa_ir.case) =
   match case with
   | Value_case { value; _ } -> List.map number_word (constant_words layout value)
-  | Constructor_case { constructor; _ } -> [ constructor.index ]
+  | Constructor_case { constructor; _ } -> [ Int32.of_int constructor.index ]
 
 type relation = Equal | Above
 
@@ -1720,11 +1721,14 @@ let key_words comparison = (Isa.operand_info (Isa.opcode_info comparison.equal).
 
 let key_test (branches : Slots_ir.branches) comparison relation key =
   match (branches, relation, key) with
-  | Compare_and_branch, Equal, [ word ] when key_words comparison = 1 ->
-      if held word then Held { opcode = Opcode_jeqi; number = word } else Fused Opcode_jeq
-  | Compare_and_branch, Above, [ word ] when comparison.orders_signed ->
-      let next = signed_word word + 1 in
-      if held next then Held { opcode = Opcode_jlti; number = next } else Fused Opcode_jlt
+  | Compare_and_branch, Equal, [ word ] when key_words comparison = 1 -> (
+      match held word with
+      | Some number -> Held { opcode = Opcode_jeqi; number }
+      | None -> Fused Opcode_jeq)
+  | Compare_and_branch, Above, [ word ] when comparison.orders_signed -> (
+      match held (Int32.succ word) with
+      | Some number -> Held { opcode = Opcode_jlti; number }
+      | None -> Fused Opcode_jlt)
   | (Compare_and_branch | Compare_then_branch), Equal, _ -> Apart comparison.equal
   | (Compare_and_branch | Compare_then_branch), Above, _ -> Apart comparison.below
 
@@ -1770,13 +1774,13 @@ let fuses layout (operation : Infix.operation) (at : Core_type.leaf) =
       | Function _ ->
           Layout.count layout [ at ] = 1)
 
-(* The word of a scalar constant, read signed, if it is one word. *)
-let signed_constant layout (operand : Core_ir.operand) =
+(* The word of a scalar constant, if it is one word. *)
+let constant_of_one_word layout (operand : Core_ir.operand) =
   match operand with
   | Var _ -> None
   | Constant constant -> (
       match constant_words layout constant with
-      | [ Number word ] -> Some (signed_word word)
+      | [ Number word ] -> Some word
       | [ Object_reference _ ] | [] | _ :: _ :: _ -> None)
 
 (* An ordering is one word below another, or not below it: that word below
@@ -1795,20 +1799,21 @@ let branch layout ({ operation; at; left; right; place } : Ssa_ir.comparison) =
     let a = from_slot scratch a 0 in
     { opcode; a; second = Immediate number; scratch = loaded scratch; taken_when_holds }
   in
+  let held_constant operand = Option.bind (constant_of_one_word layout operand) held in
   let below low high ~taken_when_holds =
-    match (signed_constant layout low, signed_constant layout high) with
-    | _, Some number when held number -> to_number Opcode_jlti low number ~taken_when_holds
-    | Some number, _ when held (number + 1) ->
-        to_number Opcode_jlti high (number + 1) ~taken_when_holds:(not taken_when_holds)
-    | _ -> to_slot Opcode_jlt low high ~taken_when_holds
+    let next_held low = Option.bind (constant_of_one_word layout low) (fun word -> held (Int32.succ word)) in
+    match (next_held low, held_constant high) with
+    | _, Some number -> to_number Opcode_jlti low number ~taken_when_holds
+    | Some next, None -> to_number Opcode_jlti high next ~taken_when_holds:(not taken_when_holds)
+    | None, None -> to_slot Opcode_jlt low high ~taken_when_holds
   in
   match operation with
   | Equality equality -> (
       let taken_when_holds = match equality with Equal_to -> true | Not_equal_to -> false in
-      match (signed_constant layout left, signed_constant layout right) with
-      | _, Some number when held number -> to_number Opcode_jeqi left number ~taken_when_holds
-      | Some number, _ when held number -> to_number Opcode_jeqi right number ~taken_when_holds
-      | _ -> to_slot Opcode_jeq left right ~taken_when_holds)
+      match (held_constant left, held_constant right) with
+      | _, Some number -> to_number Opcode_jeqi left number ~taken_when_holds
+      | Some number, None -> to_number Opcode_jeqi right number ~taken_when_holds
+      | None, None -> to_slot Opcode_jeq left right ~taken_when_holds)
   | Ordering Less_than -> below left right ~taken_when_holds:true
   | Ordering Greater_or_equal -> below left right ~taken_when_holds:false
   | Ordering Greater_than -> below right left ~taken_when_holds:true

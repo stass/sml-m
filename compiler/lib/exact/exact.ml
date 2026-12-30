@@ -1,15 +1,15 @@
 (* Exact: integers of any size, as a sign and a magnitude.
 
-   A magnitude is a natural number held as its digits in base 2^24, least
+   A magnitude is a natural number held as its digits in base 2^15, least
    significant first, with no zero digit at the most significant end: zero
    is the empty list and every number has one representation, so equal
-   numbers have equal digits.  Base 2^24 keeps the product of two digits
-   plus a carry well inside OCaml's 63-bit [int].  A zero is never
+   numbers have equal digits.  Base 2^15 keeps the product of two digits
+   plus a carry below 2^30, so inside an [int] of 31 bits.  A zero is never
    negative.
 
    The evaluator's integers are at most 64 bits wide and a product of two
    of them at most 128, so a digit list is a few digits long.  The longest
-   lists are Float_literal's, a few thousand bits, about 160 digits: the
+   lists are Float_literal's, a few thousand bits, about 250 digits: the
    plain recursive walks below nest at most that many frames, and the
    bit-by-bit long division takes a few dozen steps per digit.  This is
    the oracle's arithmetic, so it is written to be obviously right, not
@@ -19,7 +19,7 @@
    these exact results, and Float_literal, which rounds a decimal with
    them. *)
 
-let digit_bits = 24
+let digit_bits = 15
 
 let digit_base = 1 lsl digit_bits
 
@@ -105,12 +105,23 @@ let natural_multiply a b =
   in
   sum_of_rows a []
 
-(* Binary long division of [a] by a nonzero [b]: the bits of [a], most
-   significant first, shift into the remainder, and the quotient gains a 1
-   bit wherever the remainder reaches [b]. *)
+(* [split_at_place place digits]: the [place] least significant digits, the most
+   significant of them first, and the digits above them. *)
+let split_at_place place digits =
+  let rec split below place = function
+    | digit :: above when place > 0 -> split (digit :: below) (place - 1) above
+    | above -> (below, above)
+  in
+  split [] place digits
+
+(* Binary long division of [a] by a nonzero [b].  The digits of [a] that are fewer
+   than those of [b] are less than it, so they start as the remainder.  The bits of
+   the others, most significant first, shift into the remainder, and the quotient
+   gains a 1 bit wherever the remainder reaches [b]. *)
 let natural_divide a b =
+  let below, above = split_at_place (List.length a - List.length b + 1) a in
   let quotient = ref [] in
-  let remainder = ref [] in
+  let remainder = ref above in
   let shift_in_bits digit =
     for bit = digit_bits - 1 downto 0 do
       let next_bit = (digit lsr bit) land 1 in
@@ -122,7 +133,7 @@ let natural_divide a b =
       end
     done
   in
-  List.iter shift_in_bits (List.rev a);
+  List.iter shift_in_bits below;
   (!quotient, !remainder)
 
 (* Integers. *)
@@ -148,12 +159,13 @@ let of_unsigned_int64 bits =
 
 let negate n = signed ~negative:(not n.negative) n.magnitude
 
-(* An OCaml [int] fits an [Int64] and so does its negation, [min_int]'s
-   included. *)
-let of_int n =
-  let wide = Int64.of_int n in
-  if n >= 0 then of_unsigned_int64 wide
-  else negate (of_unsigned_int64 (Int64.neg wide))
+(* The magnitude of the least [Int64], which its negation leaves as it is, is read
+   right as an unsigned number. *)
+let of_int64 n =
+  if Int64.compare n 0L >= 0 then of_unsigned_int64 n
+  else negate (of_unsigned_int64 (Int64.neg n))
+
+let of_int n = of_int64 (Int64.of_int n)
 
 let one = of_int 1
 
@@ -219,7 +231,7 @@ let bit_length n =
 (* Short division by a nonzero one-digit [divisor], from the most
    significant digit down: one pass, where [natural_divide] takes one per
    bit.  A digit below the base shifted up by one digit, plus a remainder
-   below the divisor, stays below 2^48. *)
+   below the divisor, stays below 2^30. *)
 let natural_divide_digit digits divisor =
   let quotient, remainder =
     List.fold_left
@@ -257,6 +269,9 @@ let to_small_int n =
     | _ :: _ :: _ :: _ -> None
   in
   Option.map (fun m -> if n.negative then -m else m) magnitude
+
+let to_int n =
+  match to_small_int n with Some small -> small | None -> raise Int_too_wide
 
 let low_bits n =
   let magnitude =

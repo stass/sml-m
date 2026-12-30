@@ -14,6 +14,7 @@
 (library
  (name tables)
  (wrapped false)
+ (libraries checked_int)
  (modules_without_implementation isa_types image_types trace_types codec_types budget_types
   library_types bluetooth_types slot_types chance_types))
 

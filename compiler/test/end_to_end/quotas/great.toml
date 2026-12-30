@@ -1,0 +1,17 @@
+# Quotas from 1 GiB to the most that a project file may state, and a restart window as
+# long as one may be.
+[[process]]
+name = "states"
+entry = "main"
+start = 2
+stack_bytes = 1073741824
+heap_space_bytes = 4294967292
+scratch_bytes = 2147483648
+on_fault = "restart"
+restart_limit = 7
+restart_window_ms = 4294967295
+
+[[process]]
+name = "shares"
+entry = "main"
+scratch_bytes = 1073741824

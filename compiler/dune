@@ -1,0 +1,9 @@
+; Every OCaml file below reads its integers' arithmetic from Checked_int
+; (lib/checked_int): a sum, a shift or a conversion that 31 bits do not hold
+; is refused there, never wrapped.  The tests, which judge the compiler, take
+; the standard library's own (test/dune).
+
+(env
+ (_
+  (flags
+   (:standard -open Checked_int))))

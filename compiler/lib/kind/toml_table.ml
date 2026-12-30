@@ -1,13 +1,21 @@
 (* Toml_table: see toml_table.mli.  Otoml parses the text. *)
 
-(* OCaml reads the digits of another base as a pattern of bits, so a great
+(* The digits of another base are read as a pattern of bits, so a great
    number would be a negative one: an integer without a sign has none. *)
 module Number = struct
   include Otoml.Base.OCamlNumber
 
+  type int = int64
+
+  let int_to_string = Int64.to_string
+  let int_of_boolean truth = if truth then 1L else 0L
+  let int_to_boolean number = not (Int64.equal number 0L)
+  let float_of_int = Int64.to_float
+  let int_of_float = Int64.of_float
+
   let int_of_string text =
-    let number = int_of_string text in
-    if number < 0 && not (String.starts_with ~prefix:"-" text) then
+    let number = Int64.of_string text in
+    if Int64.compare number 0L < 0 && not (String.starts_with ~prefix:"-" text) then
       failwith "an integer is too great";
     number
 end
@@ -111,11 +119,14 @@ let flag table key =
   | flag -> flag
   | exception Otoml.Type_error _ -> refuse_key table key " is not true or false"
 
-let between table key ~least ~most =
+let wide_between table key ~least ~most =
   let number = number table key in
-  if number < least || number > most then
-    refuse_key table key " is not from %d to %d" least most;
+  if Int64.compare number least < 0 || Int64.compare number most > 0 then
+    refuse_key table key " is not from %Ld to %Ld" least most;
   number
+
+let between table key ~least ~most =
+  Int64.to_int (wide_between table key ~least:(Int64.of_int least) ~most:(Int64.of_int most))
 
 let texts table key =
   let string value = Otoml.get_string value in

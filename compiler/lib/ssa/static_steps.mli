@@ -20,4 +20,4 @@ val terminator_loads : Layout.t -> Ssa_ir.terminator -> int
 (** The steps of each of a function's blocks in its slots, those of a block in
     a loop counted eight times for each of the loops it is in, the switches'
     tests left out. *)
-val blocks : Layout.t -> Loops.loop list -> Ssa_ir.block array -> Slots_ir.func -> int array
+val blocks : Layout.t -> Loops.loop list -> Ssa_ir.block array -> Slots_ir.func -> int64 array

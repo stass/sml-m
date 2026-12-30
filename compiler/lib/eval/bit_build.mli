@@ -47,6 +47,6 @@ val build :
   operand:('exp -> Value.t) ->
   scope:Value.env ->
   whole_bytes:bool ->
-  reserve:(int -> (unit, 'refusal) result) ->
+  reserve:(int64 -> (unit, 'refusal) result) ->
   'exp Typed_tree.build_segment list ->
   'refusal outcome

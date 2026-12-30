@@ -116,14 +116,14 @@ let phone table =
 let first table ~bytes =
   if not (states table first_key) then ""
   else
-    let is_byte number = number >= 0 && number <= 0xFF in
+    let is_byte number = Int64.unsigned_compare number 0xFFL <= 0 in
     match numbers_or_none table first_key with
     | Some numbers when List.for_all is_byte numbers ->
       let count = List.length numbers in
       if count > bytes then
         refuse_key table first_key
           " has %d bytes, and the value has at most %d: write fewer, or raise bytes" count bytes;
-      String.of_seq (Seq.map Char.chr (List.to_seq numbers))
+      String.of_seq (Seq.map (fun number -> Char.chr (Int64.to_int number)) (List.to_seq numbers))
     | Some _ | None ->
       refuse_key table first_key
         " is not an array of bytes, each a number from 0 to 255: write it as in first = [100]"

@@ -49,7 +49,7 @@ val cancel : t -> token -> t
 (** [serve mailbox ~clock token] serves the timer of [token] at [clock]: how many
     times it fires, once for each due time that the clock has reached.  [None]
     where the token names no timer that is due. *)
-val serve : t -> clock:Logical_time.ticks -> token -> (int * t) option
+val serve : t -> clock:Logical_time.ticks -> token -> (int64 * t) option
 
 (** [watch mailbox ~device bytes] sets the watch of the process's device [device],
     which delivers [bytes] now and after each signal, in the slot of the watch that
@@ -93,7 +93,7 @@ val due : t -> clock:Logical_time.ticks -> token list
 
 type item =
   | Message of string
-  | Firing of { token : token; missed : int; bytes : string }
+  | Firing of { token : token; missed : int64; bytes : string }
       (** [missed] is the firings it stands for beyond the first *)
   | Answer of { token : token; bytes : string }  (** that of a reply target *)
   | Signal of { token : token; bytes : string }  (** that of a device's watch *)
@@ -118,4 +118,4 @@ val describe : t -> string
 
 (** The token that the slot [slot] gives after [token], or first after [slot]
     itself, in a class of [registrations] slots and a word of [bits] bits. *)
-val next_token : registrations:int -> bits:int -> token -> token
+val next_token : registrations:int -> bits:int -> int64 -> int64

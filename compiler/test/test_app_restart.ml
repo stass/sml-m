@@ -51,8 +51,8 @@ let faulted = "ends with the fault DivideByZero"
 let one_slot =
   [
     runs "each wait is twice the one before, from the cleanup on, and then the app halts" fails
-      [ start 0; turn 0; observe 3; clean 0; observe 4; begins 0 ~at:1; start 0 ~at:1;
-        turn 0 ~at:1; clean 0 ~at:1; observe 6; begins 0 ~at:2; start 0 ~at:2; turn 0 ~at:2;
+      [ start 0; turn 0; observe 3L; clean 0; observe 4L; begins 0 ~at:1; start 0 ~at:1;
+        turn 0 ~at:1; clean 0 ~at:1; observe 6L; begins 0 ~at:2; start 0 ~at:2; turn 0 ~at:2;
         clean 0 ~at:2 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "the clock is read: 3"; "process 0.0 is cleaned up, 0 discarded, the next begins at 4";
@@ -75,7 +75,7 @@ let one_slot =
         "process 0.0 is cleaned up, 0 discarded"; "quiet" ];
     (* The clock passes the window between the two lives, and in neither. *)
     runs "time that no process ran takes no restart out of the window" (failing ~limit:1 ())
-      [ start 0; turn 0; observe 50; clean 0; observe 100; begins 0 ~at:1; observe 150;
+      [ start 0; turn 0; observe 50L; clean 0; observe 100L; begins 0 ~at:1; observe 150L;
         start 0 ~at:1; turn 0 ~at:1; clean 0 ~at:1 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "the clock is read: 50"; "process 0.0 is cleaned up, 0 discarded, the next begins at 51";
@@ -84,7 +84,7 @@ let one_slot =
         "process 0.1 is cleaned up, 0 discarded"; "quiet" ];
     (* The second life is as long as the window. *)
     runs "a restart that has left the window is not counted" (failing ~limit:1 ())
-      [ start 0; turn 0; clean 0; observe 1; begins 0 ~at:1; start 0 ~at:1; observe 11;
+      [ start 0; turn 0; clean 0; observe 1L; begins 0 ~at:1; start 0 ~at:1; observe 11L;
         turn 0 ~at:1; clean 0 ~at:1 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
@@ -105,7 +105,7 @@ let refused =
       [ start 0 ] [ "choice 0: not owed" ];
     runs "a cleanup of a live process" fails [ clean 0 ] [ "choice 0: not owed" ];
     runs "a beginning before the cleanup" fails
-      [ start 0; turn 0; observe 9; begins 0 ~at:1 ]
+      [ start 0; turn 0; observe 9L; begins 0 ~at:1 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "the clock is read: 9"; "choice 3: not owed" ];
     runs "a beginning before the wait is over" fails
@@ -113,7 +113,7 @@ let refused =
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; "choice 3: not owed" ];
     runs "a beginning of the generation that ended" fails
-      [ start 0; turn 0; clean 0; observe 1; begins 0 ]
+      [ start 0; turn 0; clean 0; observe 1L; begins 0 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
         "choice 4: not owed" ];
@@ -159,7 +159,7 @@ let others =
   [
     runs "an address kept across a restart is closed, and the service names the next process"
       kept_address
-      (the_end @ [ clean 1; observe 1; begins 1 ~at:1 ] @ client 6 @ [ start 1 ~at:1; turn 1 ~at:1 ])
+      (the_end @ [ clean 1; observe 1L; begins 1 ~at:1 ] @ client 6 @ [ start 1 ~at:1; turn 1 ~at:1 ])
       (up_to_the_end
       @ [ "process 1.0 is cleaned up, 1 discarded, the next begins at 1"; "the clock is read: 1";
           "process 1.1 begins"; "process 0.0 is refused a send to process 1.0: Closed";
@@ -205,9 +205,9 @@ let targets ~first =
 let mailboxes =
   [
     runs "a mailbox is emptied and counted; its tokens and serials go on" registered
-      [ start 1; turn 1; turn 1; turn 1; turn 1; turn 0; turn 0; turn 0; observe 2;
+      [ start 1; turn 1; turn 1; turn 1; turn 1; turn 0; turn 0; turn 0; observe 2L;
         Fire { process = process 1; token = 4 }; turn 1 ~supplied:(Resource_fault Heap_limit);
-        turn 0; clean 1; observe 3; begins 1 ~at:1; start 1 ~at:1; turn 1 ~at:1; turn 1 ~at:1;
+        turn 0; clean 1; observe 3L; begins 1 ~at:1; start 1 ~at:1; turn 1 ~at:1; turn 1 ~at:1;
         turn 1 ~at:1; turn 1 ~at:1; turn 0; turn 0; turn 1 ~at:1 ]
       [ "process 1.0 runs its first instruction"; "process 1.0 registers timer 4, due at 1";
         "process 1.0 opens reply target 4.1 with token 5";
@@ -244,7 +244,7 @@ let beside =
      (ignore (Service.send (Services.waits, 3)); goes ((), self))"
 
 let until_the_halt =
-  [ start 0; turn 0; clean 0; start 2; turn 2; clean 2; turn 3; observe 1; begins 2 ~at:1;
+  [ start 0; turn 0; clean 0; start 2; turn 2; clean 2; turn 3; observe 1L; begins 2 ~at:1;
     start 2 ~at:1; turn 2 ~at:1 ]
 
 let halted_so_far =
@@ -272,7 +272,7 @@ let halts =
     runs "a later slot is not halted first" beside (until_the_halt @ [ halt 3 ])
       (halted_so_far @ [ "choice 11: not owed" ]);
     runs "a wait that a halt canceled never ends" beside
-      (until_the_halt @ [ halt 1; halt 3; observe 9; begins 0 ~at:1 ])
+      (until_the_halt @ [ halt 1; halt 3; observe 9L; begins 0 ~at:1 ])
       (halted_so_far
       @ [ "process 1.0 is ended by the halt of its app";
           "process 3.0 is ended by the halt of its app"; "the clock is read: 9";
@@ -281,7 +281,7 @@ let halts =
       (app
          (restarting "first" ^ restarting ~limit:1 "second")
          "fun first () = ignore (1 div 0)\nfun second () = ignore (1 div 0)")
-      [ start 1; turn 1; clean 1; observe 1; begins 1 ~at:1; start 1 ~at:1; turn 1 ~at:1; halt 0;
+      [ start 1; turn 1; clean 1; observe 1L; begins 1 ~at:1; start 1 ~at:1; turn 1 ~at:1; halt 0;
         start 0 ]
       [ "process 1.0 runs its first instruction"; "process 1.0 " ^ faulted;
         "process 1.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
@@ -292,7 +292,7 @@ let halts =
       (app
          (restarting "first" ^ restarting ~limit:1 "second")
          "fun first () = ignore (1 div 0)\nfun second () = ignore (1 div 0)")
-      [ start 1; turn 1; clean 1; observe 1; begins 1 ~at:1; start 1 ~at:1; start 0; turn 0;
+      [ start 1; turn 1; clean 1; observe 1L; begins 1 ~at:1; start 1 ~at:1; start 0; turn 0;
         turn 1 ~at:1; clean 0; clean 1 ~at:1 ]
       [ "process 1.0 runs its first instruction"; "process 1.0 " ^ faulted;
         "process 1.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
@@ -316,8 +316,8 @@ let of_app =
 
 (* The app's halt, once slots 2 and 3 have ended, to the wait that starts at 5. *)
 let until_the_wait =
-  [ turn 3; clean 3; start 2; turn 2; clean 2; start 1; turn 1; observe 3; halt 0; clean 0;
-    observe 5; clean 1 ]
+  [ turn 3; clean 3; start 2; turn 2; clean 2; start 1; turn 1; observe 3L; halt 0; clean 0;
+    observe 5L; clean 1 ]
 
 let waiting_so_far =
   [ "process 3.0 returns"; "process 3.0 is cleaned up, 0 discarded";
@@ -328,7 +328,7 @@ let waiting_so_far =
     "the clock is read: 5"; "process 1.0 is cleaned up, 0 discarded" ]
 
 let again = "the app, due at 6, starts again with process 0.1, process 1.1, process 2.1, process 3.1"
-let started_again = until_the_wait @ [ observe 6; Restart ]
+let started_again = until_the_wait @ [ observe 6L; Restart ]
 let started_so_far = waiting_so_far @ [ "the clock is read: 6"; again ]
 
 (* The same app from one restart to the next, its processes of generation [at]: the
@@ -342,7 +342,7 @@ let restarts_of_app =
     runs "the wait starts at the cleanup that leaves every slot empty" of_app until_the_wait
       (waiting_so_far @ [ "until 6, waiting: " ]);
     runs "no wait has begun before the last cleanup" of_app
-      (List.filteri (fun i _ -> i < 11) until_the_wait @ [ observe 50; Restart ])
+      (List.filteri (fun i _ -> i < 11) until_the_wait @ [ observe 50L; Restart ])
       (List.filteri (fun i _ -> i < 11) waiting_so_far
       @ [ "the clock is read: 50"; "choice 12: not owed" ]);
     runs "the app does not start before its wait is over" of_app (until_the_wait @ [ Restart ])
@@ -362,7 +362,7 @@ let restarts_of_app =
       (app
          (restarting "asks" ~policy:"restart-app" ^ restarting "itself")
          "fun asks () = ignore (1 div 0)\nfun itself () = ignore (1 div 0)")
-      [ start 0; turn 0; halt 1; clean 0; clean 1; observe 1; Restart; start 1 ~at:1; turn 1 ~at:1;
+      [ start 0; turn 0; halt 1; clean 0; clean 1; observe 1L; Restart; start 1 ~at:1; turn 1 ~at:1;
         clean 1 ~at:1 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "process 1.0 is ended by the halt of its app"; "process 0.0 is cleaned up, 0 discarded";
@@ -373,7 +373,7 @@ let restarts_of_app =
     Alcotest.test_case "the wait doubles, and then the app halts for good" `Quick (fun () ->
         let past_two =
           started_again
-          @ next_restart ~at:1 ~cleaned:9 ~due:11
+          @ next_restart ~at:1 ~cleaned:9L ~due:11L
           @ [ start 1 ~at:2; turn 1 ~at:2; halt 0 ~at:2; halt 2 ~at:2; halt 3 ~at:2; clean 0 ~at:2;
               clean 1 ~at:2; clean 2 ~at:2; clean 3 ~at:2 ]
         in
@@ -389,8 +389,8 @@ let restarts_of_app =
       (app
          (restarting ~limit:1 "often" ^ restarting "asks" ~policy:"restart-app")
          "fun often () = ignore (1 div 0)\nfun asks () = ignore (1 div 0)")
-      [ start 0; turn 0; clean 0; observe 1; begins 0 ~at:1; start 0 ~at:1; start 1; observe 7;
-        turn 1; halt 0 ~at:1; clean 0 ~at:1; clean 1; observe 8; Restart; start 0 ~at:2; observe 12;
+      [ start 0; turn 0; clean 0; observe 1L; begins 0 ~at:1; start 0 ~at:1; start 1; observe 7L;
+        turn 1; halt 0 ~at:1; clean 0 ~at:1; clean 1; observe 8L; Restart; start 0 ~at:2; observe 12L;
         turn 0 ~at:2; clean 0 ~at:2 ]
       [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
         "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
@@ -408,7 +408,7 @@ let stopped = "the host stops the app"
 let stops =
   [
     runs "a stop cancels the restart of an app that waits" of_app
-      (until_the_wait @ [ Stop; observe 9; Restart ])
+      (until_the_wait @ [ Stop; observe 9L; Restart ])
       (waiting_so_far @ [ stopped; "the clock is read: 9"; "choice 14: not owed" ]);
     runs "and of one whose halt is under way, which goes on" of_app
       [ start 1; turn 1; halt 0; Stop; halt 2; halt 3; clean 0; clean 1; clean 2; clean 3 ]
@@ -449,7 +449,7 @@ let every_run app ~last_clock =
   let rec extend clock reversed =
     let run = App_run.run app (List.rev reversed) in
     let later =
-      if clock < last_clock then extend (clock + 1) (observe (clock + 1) :: reversed) else []
+      if clock < last_clock then extend (Int64.succ clock) (observe (Int64.succ clock) :: reversed) else []
     in
     match run.ending with
     | Quiet _ -> [ run ]
@@ -465,7 +465,7 @@ let every_run app ~last_clock =
         @ later
     | Misfit _ | Evaluation_stopped _ -> Alcotest.fail (App_fixture.ending_text run.ending)
   in
-  extend 0 []
+  extend 0L []
 
 (* What reached the server's slot in one run, told from its events alone: each
    message, firing or, to the client, answer is received by the process that it
@@ -500,7 +500,7 @@ let check_kept (run : App_run.run) =
   List.iter step run.events
 
 let every_order () =
-  let runs = every_run (raced ()) ~last_clock:2 in
+  let runs = every_run (raced ()) ~last_clock:2L in
   List.iter check_kept runs;
   let some what text =
     let says run = List.exists (String.equal text) (text_of run) in
@@ -515,7 +515,7 @@ let every_order () =
 
 (* ---- A recorded run compared ---- *)
 
-let recorded_choices = the_end @ [ clean 1; observe 1; begins 1 ~at:1; turn 0 ]
+let recorded_choices = the_end @ [ clean 1; observe 1L; begins 1 ~at:1; turn 0 ]
 
 (* The verdict on the record of a run of [kept_address], cut at its end, with the
    event of the number [at] replaced by [events]. *)
@@ -543,11 +543,11 @@ let differs_at_the_cleanup text =
 let compared =
   [
     compares "the same run" ~at:11 [ closed ] "agrees as far as the record goes";
-    compares "another wait" ~at:8 [ cleaned (Some 2) ]
+    compares "another wait" ~at:8 [ cleaned (Some 2L) ]
       (differs_at_the_cleanup "1 discarded, the next begins at 2");
     compares "no restart" ~at:8 [ cleaned None ] (differs_at_the_cleanup "1 discarded");
     compares "another count" ~at:8
-      [ cleaned ~discarded:0 (Some 1) ]
+      [ cleaned ~discarded:0 (Some 1L) ]
       (differs_at_the_cleanup "0 discarded, the next begins at 1");
     compares "an address that names the next process" ~at:11
       [ Acted
@@ -572,7 +572,7 @@ let resource_fault =
       let app = failing ~limit:1 () () in
       let { events; ending } : App_run.run =
         App_run.run app
-          [ start 0; turn 0 ~supplied:(Resource_fault Stack_limit); clean 0; observe 1;
+          [ start 0; turn 0 ~supplied:(Resource_fault Stack_limit); clean 0; observe 1L;
             begins 0 ~at:1; start 0 ~at:1; turn 0 ~at:1; clean 0 ~at:1 ]
       in
       Alcotest.(check string) "the ending" "quiet" (App_fixture.ending_text ending);
@@ -605,18 +605,18 @@ let restarted ?(processes = [ 0; 1; 2; 3 ]) due : App_run.event =
 
 let compared_restarts =
   [
-    compares_restart "the same restart of the app" [ Observed 6; restarted 6 ]
+    compares_restart "the same restart of the app" [ Observed 6L; restarted 6L ]
       "agrees as far as the record goes";
-    compares_restart "a wait from the fault on" [ Observed 6; restarted 1 ]
+    compares_restart "a wait from the fault on" [ Observed 6L; restarted 1L ]
       ("differs at event 13: recorded: the app, due at 1, starts again with process 0.1, process \
         1.1, process 2.1, process 3.1; evaluated: " ^ again);
     compares_restart "a slot that is left out"
-      [ Observed 6; restarted 6 ~processes:[ 0; 1; 2 ] ]
+      [ Observed 6L; restarted 6L ~processes:[ 0; 1; 2 ] ]
       ("differs at event 13: recorded: the app, due at 6, starts again with process 0.1, process \
         1.1, process 2.1; evaluated: " ^ again);
     compares_restart "an app that never starts again" ~whole:true []
       "differs at event 12: recorded: nothing happens again; evaluated: something happens at 6";
-    compares_restart "a due restart of the app" ~whole:true [ Observed 6 ]
+    compares_restart "a due restart of the app" ~whole:true [ Observed 6L ]
       "differs at event 13: recorded: nothing happens again; evaluated: the app is to start again";
   ]
 
@@ -626,7 +626,7 @@ let too_early =
     quiet_too_early "before a cleanup" [ start 0; turn 0 ] "process 0.0 is to be cleaned up";
     quiet_too_early "while a slot waits" [ start 0; turn 0; clean 0 ] "something happens at 1";
     quiet_too_early "once the wait is over"
-      [ start 0; turn 0; clean 0; observe 1 ]
+      [ start 0; turn 0; clean 0; observe 1L ]
       "process 0.1 is to begin";
   ]
 

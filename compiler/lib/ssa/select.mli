@@ -343,7 +343,7 @@ val switch : Layout.t -> Core_ir.operand -> switch
 
 (** One word of a constant as its value occupies it in a slot: a number, or
     the image reference of the constant object it names. *)
-type constant_word = Number of int | Object_reference of int
+type constant_word = Number of int32 | Object_reference of int
 
 (** The words of a constant: an integer's or a float's pattern low word
     first, a bool as 0 or 1, a character's ordinal, and a constructor's
@@ -352,7 +352,7 @@ val constant_words : Layout.t -> Core_ir.constant -> constant_word list
 
 (** The number a case compares its subject's word or words with: its
     constant's words or its constructor's number. *)
-val case_key : Layout.t -> Ssa_ir.case -> int list
+val case_key : Layout.t -> Ssa_ir.case -> int32 list
 
 (** What a test of a switch asks of its subject and a key: whether they are
     equal, or whether the subject is above the key. *)
@@ -374,7 +374,7 @@ type key_test =
           above it for [Above] *)
 
 (** [key_test branches comparison relation key] *)
-val key_test : Slots_ir.branches -> comparison -> relation -> int list -> key_test
+val key_test : Slots_ir.branches -> comparison -> relation -> int32 list -> key_test
 
 (** The longest run of keys a switch tests one by one: splitting a run of
     four or more lowers its worst case by a test and never raises its
@@ -466,7 +466,7 @@ val flow :
 
 (** [integer_words layout integer value]: the words of an integer constant as
     its value occupies them in slots, the low word first. *)
-val integer_words : Layout.t -> Types.integer -> Exact.t -> int list
+val integer_words : Layout.t -> Types.integer -> Exact.t -> int32 list
 
 (** The leaf type of an operand. *)
 val operand_leaf : Core_ir.operand -> Core_type.leaf

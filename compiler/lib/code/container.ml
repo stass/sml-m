@@ -12,21 +12,28 @@
    final mask all ones, one bit at a time. *)
 let crc32_of_bytes bytes =
   let step crc =
-    if crc land 1 = 1 then (crc lsr 1) lxor 0xEDB88320 else crc lsr 1
+    let shifted = Int32.shift_right_logical crc 1 in
+    if Int32.equal (Int32.logand crc 1l) 1l then Int32.logxor shifted 0xEDB88320l else shifted
   in
   let add crc char =
-    let crc = ref (crc lxor Char.code char) in
+    let crc = ref (Int32.logxor crc (Int32.of_int (Char.code char))) in
     for _ = 1 to 8 do
       crc := step !crc
     done;
     !crc
   in
-  Bytes.fold_left add 0xFFFFFFFF bytes lxor 0xFFFFFFFF
+  Int32.lognot (Bytes.fold_left add 0xFFFFFFFFl bytes)
 
 let crc32 text = crc32_of_bytes (Bytes.of_string text)
 
 let put image ~base field value =
   Image_word.put image ~writer:"Container.write" ~base field value
+
+let put_wide image ~base field value =
+  Image_word.put_wide image ~writer:"Container.write" ~base field value
+
+let put_word image ~base field word =
+  Image_word.put_word image ~writer:"Container.write" ~base field word
 
 type mailbox = { descriptor : int; registrations : int }
 
@@ -34,26 +41,26 @@ type restart = {
   on_fault : Image.fault_policy;
   on_exit : Image.exit_policy;
   limit : int;
-  window_ms : int;
+  window_ms : int64;
 }
 
-type value = Number of int | Text of string
+type value = Number of int64 | Text of string
 type request = { device : string; values : value list; end_policy : int }
 type need = { kind : string; name : string; request : request option }
 
-type shared_heap = { share : int; least : int }
+type shared_heap = { share : int64; least : int64 }
 
 type process_class = {
   entry : int;
   start : int;
   slots : int;
   memory : Image.process_memory;
-  stack_bytes : int;
-  heap_space_bytes : int option;
-  scratch_bytes : int;
+  stack_bytes : int64;
+  heap_space_bytes : int64 option;
+  scratch_bytes : int64;
   mailbox : mailbox option;
   argument : int option;
-  mailbox_bytes : int;
+  mailbox_bytes : int64;
   restart : restart option;
   needs : need list;
 }
@@ -75,15 +82,17 @@ let request_text { device; values; end_policy } =
   put head ~base:0 Image.device_request_name_bytes (String.length device);
   let halves ~low ~high =
     let bytes = Bytes.make Image.request_value_size '\000' in
-    put bytes ~base:0 Image.request_value_low low;
-    put bytes ~base:0 Image.request_value_high high;
+    put_word bytes ~base:0 Image.request_value_low low;
+    put_word bytes ~base:0 Image.request_value_high high;
     Bytes.to_string bytes
   in
   let value = function
     | Number number ->
-      halves ~low:(number land 0xffff_ffff) ~high:((number asr 32) land 0xffff_ffff)
+      halves ~low:(Int64.to_int32 number) ~high:(Int64.to_int32 (Int64.shift_right number 32))
     | Text text when String.length text <= Image.greatest_string_bytes ->
-      halves ~low:(String.length text) ~high:Image.string_value
+      halves
+        ~low:(Int32.of_int (String.length text))
+        ~high:(Int32.of_int Image.string_value)
     | Text _ -> invalid_arg "Container: a string of more bytes than a request holds"
   in
   let bytes = function Number _ -> "" | Text text -> text in
@@ -99,7 +108,7 @@ let request_text { device; values; end_policy } =
 let quota_section ~message_limit ~shared_heap ~text_ring_bytes ~settings classes =
   (* A heap of no byte is the image's mark of a class that shares. *)
   if
-    List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = Some 0) classes
+    List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = Some 0L) classes
     || Option.is_some shared_heap
        <> List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = None) classes
   then invalid_arg "Container: a heap of no byte, or a range of no class's heap";
@@ -126,17 +135,18 @@ let quota_section ~message_limit ~shared_heap ~text_ring_bytes ~settings classes
   put section ~base:0 Image.app_quota_restart_count (List.length restarts);
   Option.iter
     (fun { share; least } ->
-      put section ~base:0 Image.app_quota_shared_heap_bytes share;
-      put section ~base:0 Image.app_quota_least_heap_bytes least)
+      put_wide section ~base:0 Image.app_quota_shared_heap_bytes share;
+      put_wide section ~base:0 Image.app_quota_least_heap_bytes least)
     shared_heap;
   List.iteri
     (fun index { entry; start; slots; memory; stack_bytes; heap_space_bytes; scratch_bytes; mailbox;
            argument; mailbox_bytes; restart = _; needs } ->
-      let put = put section ~base:(Image.app_quota_size + (index * Image.process_class_size)) in
+      let base = Image.app_quota_size + (index * Image.process_class_size) in
+      let put = put section ~base and put_bytes = put_wide section ~base in
       put Image.process_class_entry entry;
-      put Image.process_class_stack_bytes stack_bytes;
-      put Image.process_class_heap_space_bytes (Option.value heap_space_bytes ~default:0);
-      put Image.process_class_scratch_bytes scratch_bytes;
+      put_bytes Image.process_class_stack_bytes stack_bytes;
+      put_bytes Image.process_class_heap_space_bytes (Option.value heap_space_bytes ~default:0L);
+      put_bytes Image.process_class_scratch_bytes scratch_bytes;
       put Image.process_class_start start;
       put Image.process_class_slots slots;
       put Image.process_class_needs (List.length needs);
@@ -147,16 +157,17 @@ let quota_section ~message_limit ~shared_heap ~text_ring_bytes ~settings classes
           put Image.process_class_registrations registrations)
         mailbox;
       Option.iter (fun descriptor -> put Image.process_class_argument (descriptor + 1)) argument;
-      put Image.process_class_mailbox_bytes mailbox_bytes)
+      put_bytes Image.process_class_mailbox_bytes mailbox_bytes)
     classes;
   List.iteri
     (fun index (class_index, { on_fault; on_exit; limit; window_ms }) ->
-      let put = put section ~base:(restarts_at + (index * Image.class_restart_size)) in
+      let base = restarts_at + (index * Image.class_restart_size) in
+      let put = put section ~base in
       put Image.class_restart_class class_index;
       put Image.class_restart_on_fault (Image.fault_policy_info on_fault).id;
       put Image.class_restart_on_exit (Image.exit_policy_info on_exit).id;
       put Image.class_restart_restart_limit limit;
-      put Image.class_restart_restart_window_ms window_ms)
+      put_wide section ~base Image.class_restart_restart_window_ms window_ms)
     restarts;
   Option.iter (put section ~base:text_at Image.app_text_ring_bytes) text_ring_bytes;
   if settings <> [] then
@@ -216,7 +227,7 @@ let header image ~total ~count ~classes ~text_ring_bytes ~settings =
     lor if text_ring_bytes = None then 0 else Image.text_feature
   in
   let put = put image ~base:0 in
-  put Image.header_magic Image.magic;
+  put_wide image ~base:0 Image.header_magic Image.magic;
   put Image.header_major Image.major_version;
   put Image.header_minor Image.minor_version;
   put Image.header_header_bytes Image.header_size;
@@ -259,5 +270,5 @@ let write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap
   let image = Bytes.make total '\000' in
   header image ~total ~count ~classes:(List.length classes) ~text_ring_bytes ~settings;
   List.iteri (section image) records;
-  put image ~base:0 Image.header_crc32 (crc32_of_bytes image);
+  put_word image ~base:0 Image.header_crc32 (crc32_of_bytes image);
   Bytes.to_string image

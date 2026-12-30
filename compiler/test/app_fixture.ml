@@ -52,7 +52,7 @@ let libraries_of ?(files = []) ?(shipped = Shipped_libraries.all) (manifest : Ma
   in
   Libraries.read reader ~shipped manifest.libraries
 
-let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0) ?(sounds = []) ~step_bound (manifest : Manifest.t) text =
+let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0L) ?(sounds = []) ~step_bound (manifest : Manifest.t) text =
   let libraries =
     match libraries with
     | Some libraries -> libraries
@@ -134,7 +134,7 @@ let owed_text : App_run.choice -> string = function
 let ending_text : App_run.ending -> string = function
   | Quiet { waiting = [] } -> "quiet"
   | Quiet { waiting } -> "quiet, waiting: " ^ slots_text waiting
-  | Sleeps { waiting; wake } -> Printf.sprintf "until %d, waiting: %s" wake (slots_text waiting)
+  | Sleeps { waiting; wake } -> Printf.sprintf "until %Ld, waiting: %s" wake (slots_text waiting)
   | Schedule_ended { ready; due; owed } ->
       let due = List.map (fun ({ token; _ } : App_run.timer) -> string_of_int token) due in
       let part name = function [] -> "" | words -> "; " ^ name ^ ": " ^ String.concat ", " words in

@@ -83,7 +83,7 @@ let image_with_code () =
   Alcotest.(check string) "table" table (String.sub image table_at 8);
   Alcotest.(check int) "message limit" 200 (u32 image table_end);
   Alcotest.(check int)
-    "crc" (Container.crc32 (crc_field_zero image)) (u32 image crc_at)
+    "crc" (Int32.to_int (Container.crc32 (crc_field_zero image)) land 0xFFFF_FFFF) (u32 image crc_at)
 
 let largest_sections_fit () =
   let full = String.make Image.max_code_bytes '\000' in
@@ -92,8 +92,8 @@ let largest_sections_fit () =
   Alcotest.(check int) "total" (String.length image) (u32 image 8)
 
 let crc_check_value () =
-  Alcotest.(check int) "CRC-32 of 123456789" 0xCBF43926 (Container.crc32 "123456789");
-  Alcotest.(check int) "CRC-32 of nothing" 0 (Container.crc32 "")
+  Alcotest.(check int) "CRC-32 of 123456789" 0xCBF43926 (Int32.to_int (Container.crc32 "123456789") land 0xFFFF_FFFF);
+  Alcotest.(check int) "CRC-32 of nothing" 0 (Int32.to_int (Container.crc32 ""))
 
 let () =
   Alcotest.run "container"

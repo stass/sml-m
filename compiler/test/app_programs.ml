@@ -15,9 +15,9 @@ let class_ ?(start = 1) ?(ring = 128) ?(heap = 4096) ?(mailbox = true) ?registra
     slots = start;
     memory = Normal;
     stack_bytes = None;
-    heap_space_bytes = Some heap;
-    scratch_bytes = 1024;
-    mailbox_bytes = (if mailbox then Some ring else None);
+    heap_space_bytes = Some (Int64.of_int heap);
+    scratch_bytes = 1024L;
+    mailbox_bytes = (if mailbox then Some (Int64.of_int ring) else None);
     registrations;
     restart = None; table = App_fixture.no_table;
   }
@@ -931,7 +931,7 @@ let origins =
 let restarting ?(on_fault : Image.fault_policy = Fault_policy_restart)
     ?(on_exit : Image.exit_policy = Exit_policy_stop) ~limit
     ?(window_ms = 1000) (stated : Manifest.process_class) : Manifest.process_class =
-  { stated with restart = Some { on_fault; on_exit; limit; window_ms } }
+  { stated with restart = Some { on_fault; on_exit; limit; window_ms = Int64.of_int window_ms } }
 
 (* A client that sends each of [numbers] to the service [worker], whatever becomes of
    it, and waits with [pause] milliseconds between them. *)
@@ -1016,7 +1016,7 @@ let restarts =
        the restarts of a runtime that counts it. *)
     program "a process that begins long before it runs"
       [ class_ "counter" "counter";
-        { (restarting ~limit:2 ~window_ms:40 (class_ "worker" "worker")) with stack_bytes = Some 16384 } ]
+        { (restarting ~limit:2 ~window_ms:40 (class_ "worker" "worker")) with stack_bytes = Some 16384L } ]
       ~shows:[ "process 0.0 is ended by the halt of its app" ]
       "fun counter ((), self : int Process.pid Process.mailbox) : unit =\n\
        let fun answer n = (ignore (Process.send (Process.receive self, n)); if n = 0 then () else answer (n - 1))\n\

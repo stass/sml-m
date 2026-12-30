@@ -6,4 +6,4 @@
 (library
  (name driver)
  (wrapped false)
- (libraries syntax typing kind basis eval core lower ssa emit code sound tables))
+ (libraries checked_int syntax typing kind basis eval core lower ssa emit code sound tables))

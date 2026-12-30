@@ -25,7 +25,7 @@ type t = private {
 
 (** [check t place span ty ~limit]: the codec table of a message of type [ty]
     and its figures under a message limit of [limit] bytes, or the first
-    reason no message has that type (a limit below one or past an [int]
+    reason no message has that type (a limit below one
     stops as an internal error): a part it cannot hold, the first in the
     order the type is written, a record's fields in label order; else a
     figure past its bound, in the order of the fields of [figures].  [ty] is

@@ -74,8 +74,10 @@ let refuse_foreign bytes =
 
 (* {1 Numbers} *)
 
+open Wide
+
 let u16 = String.get_uint16_le
-let u32 bytes at = Int32.to_int (String.get_int32_le bytes at) land 0xFFFF_FFFF
+let u32 bytes at = Int64.logand (Int64.of_int32 (String.get_int32_le bytes at)) 0xFFFF_FFFFL
 
 (* {1 Chunks} *)
 
@@ -89,7 +91,7 @@ let refuse_damaged what = refuse "is damaged, since %s: save it again from the p
 
 let refuse_cut ~stated ~there =
   refuse
-    "is cut short, since it says that it has %d bytes and has %d: copy it again, or save it again \
+    "is cut short, since it says that it has %Ld bytes and has %d: copy it again, or save it again \
      from the program that made it"
     stated there
 
@@ -105,8 +107,10 @@ let rec chunks bytes ~at ~last found =
   if at = last then found
   else begin
     if last - at < chunk_head_bytes then refuse_damaged "it ends within the head of one of its parts";
-    let chunk = { at = at + chunk_head_bytes; size = u32 bytes (at + 4) } in
-    if chunk.size > last - chunk.at then refuse_damaged "one of its parts is longer than the file";
+    let first = at + chunk_head_bytes and size = u32 bytes (at + 4) in
+    if Int64.compare size (Int64.of_int (last - first)) > 0 then
+      refuse_damaged "one of its parts is longer than the file";
+    let chunk = { at = first; size = Int64.to_int size } in
     let found =
       if has_at bytes at "fmt " then
         { found with format = only found.format chunk ~what:"what its samples are" }
@@ -122,7 +126,7 @@ let rec chunks bytes ~at ~last found =
 
 (* A program that writes to a pipe cannot go back to the size at the beginning,
    and leaves this there, or 0. *)
-let unknown_size = 0xFFFF_FFFF
+let unknown_size = 0xFFFF_FFFFL
 
 (* Where the chunks end.  What follows is no part of the WAV. *)
 let end_of_chunks bytes =
@@ -131,11 +135,12 @@ let end_of_chunks bytes =
   if not is_wav then refuse_foreign bytes;
   if there < riff_head_bytes then refuse "is cut short: it has %d bytes" there;
   let size = u32 bytes 4 in
-  if size = 0 || size = unknown_size then
+  if List.exists (Int64.equal size) [ 0L; unknown_size ] then
     refuse_with_command
       "does not say how long it is, as one that a program wrote to a pipe and not to a file";
-  let stated = size + chunk_head_bytes in
-  if stated > there then refuse_cut ~stated ~there;
+  let stated = size +| Int64.of_int chunk_head_bytes in
+  if Int64.compare stated (Int64.of_int there) > 0 then refuse_cut ~stated ~there;
+  let stated = Int64.to_int stated in
   if stated < riff_head_bytes then refuse_damaged "it says that it is shorter than its own head";
   stated
 
@@ -180,7 +185,7 @@ let form_of ~coding ~bits =
 let sample_bytes = function Whole_8 -> 1 | Whole_16 -> 2 | Whole_24 -> 3 | Whole_32 | Float_32 -> 4
 
 let refuse_rate rate =
-  refuse_with_command "has %d samples a second, and from %d to %d are read" rate Sample_rate.least
+  refuse_with_command "has %Ld samples a second, and from %d to %d are read" rate Sample_rate.least
     Sample_rate.most
 
 (* The file whose chunks these are, or a refusal of what its format says or of
@@ -193,7 +198,11 @@ let judged_format bytes format data =
   if channels <> 1 && channels <> 2 then
     refuse_with_command "has %d channels, and one or two are read" channels;
   let rate = u32 bytes (format.at + 4) in
-  if rate < Sample_rate.least || rate > Sample_rate.most then refuse_rate rate;
+  if
+    Int64.compare rate (Int64.of_int Sample_rate.least) < 0
+    || Int64.compare rate (Int64.of_int Sample_rate.most) > 0
+  then refuse_rate rate;
+  let rate = Int64.to_int rate in
   let frame_bytes = channels * sample_bytes form in
   if u16 bytes (format.at + 12) <> frame_bytes then
     refuse_damaged "what it says of its samples does not agree";
@@ -218,44 +227,57 @@ let read bytes =
 let full_scale_bits = 31
 
 let refuse_float file ~frame what =
-  let thousandths = frame * 1000 / file.rate in
-  refuse "%s at %d.%03d seconds, sample %d" what (thousandths / 1000) (thousandths mod 1000) (frame + 1)
+  let seconds = frame / file.rate and rest = frame mod file.rate in
+  refuse "%s at %d.%03d seconds, sample %d" what seconds (rest * 1000 / file.rate) (frame + 1)
 
 (* The bits of the floats 1 and infinity.  Without the sign, the floats that are
    no number are above that of infinity, and the others stand in their order. *)
-let float_one = 0x3F80_0000
-let float_infinity = 0x7F80_0000
+let float_one = 0x3F80_0000l
+let float_infinity = 0x7F80_0000l
 let fraction_bits = 23
 
 (* A float is its fraction, with a leading 1, at the scale of its exponent.  One
    too small to have that 1 is nothing at this scale. *)
 let float_sample file ~frame bits =
-  let magnitude = bits land 0x7FFF_FFFF in
-  if magnitude >= float_infinity then
+  let magnitude = Int32.logand bits 0x7FFF_FFFFl in
+  if Int32.compare magnitude float_infinity >= 0 then
     refuse_float file ~frame "has a sample that is no number: save it again as 16-bit WAV. It stands";
-  if magnitude > float_one then
+  if Int32.compare magnitude float_one > 0 then
     refuse_float file ~frame
       "is louder than full scale: make it quieter in the program that made it. It is first so";
-  let exponent = magnitude lsr fraction_bits in
-  let fraction = magnitude land ((1 lsl fraction_bits) - 1) lor (1 lsl fraction_bits) in
+  let exponent = Int32.to_int (Int32.shift_right_logical magnitude fraction_bits) in
+  let leading = Int32.shift_left 1l fraction_bits in
+  let fraction =
+    Int64.of_int32 (Int32.logor (Int32.logand magnitude (Int32.pred leading)) leading)
+  in
   let shift = exponent - 127 - fraction_bits + full_scale_bits in
-  let level = if shift >= 0 then fraction lsl shift else fraction lsr min (-shift) full_scale_bits in
-  if bits > 0x7FFF_FFFF then -level else level
+  let level =
+    if shift >= 0 then Int64.shift_left fraction shift
+    else
+      let by = Int.min (-shift) full_scale_bits in
+      Int64.shift_right_logical fraction by
+  in
+  if Int32.compare bits 0l < 0 then Int64.neg level else level
+
+let scaled by number = Int64.shift_left number by
 
 (* Of whole numbers, those of 8 bits alone have no sign, and rest at 128. *)
 let sample file ~frame ~channel =
   let bytes = file.bytes in
   let at = file.start + (((frame * file.channels) + channel) * sample_bytes file.form) in
   match file.form with
-  | Whole_8 -> (Char.code bytes.[at] - 128) lsl 24
-  | Whole_16 -> String.get_int16_le bytes at lsl 16
-  | Whole_24 -> ((String.get_int8 bytes (at + 2) lsl 16) lor u16 bytes at) lsl 8
-  | Whole_32 -> Int32.to_int (String.get_int32_le bytes at)
-  | Float_32 -> float_sample file ~frame (u32 bytes at)
+  | Whole_8 -> Int64.of_int (Char.code bytes.[at] - 128) |> scaled 24
+  | Whole_16 -> Int64.of_int (String.get_int16_le bytes at) |> scaled 16
+  | Whole_24 -> Int64.of_int ((String.get_int8 bytes (at + 2) * 0x1_0000) lor u16 bytes at) |> scaled 8
+  | Whole_32 -> Int64.of_int32 (String.get_int32_le bytes at)
+  | Float_32 -> float_sample file ~frame (String.get_int32_le bytes at)
 
 let mean file frame =
   let first = sample file ~frame ~channel:0 in
-  if file.channels = 1 then first else (first + sample file ~frame ~channel:1) asr 1
+  if file.channels = 1 then first
+  else
+    let second = sample file ~frame ~channel:1 in
+    Int64.shift_right (first +| second) 1
 
 let samples file =
   match Iarray.init file.count (mean file) with

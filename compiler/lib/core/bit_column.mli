@@ -56,7 +56,7 @@ val loaded : window -> Bit_code.loaded
 val held : reads -> cell -> int -> window option
 
 (** A window to load, [start] bits from the view's first bit. *)
-type planned = { start : int; window : Bit_windows.t }
+type planned = { start : int64; window : Bit_windows.t }
 
 (** [plan reads first rows]: the windows of the fields the path has not
     read, as few as may be, over the layout of [first], whose length the
@@ -79,18 +79,18 @@ val with_cut : reads -> cell -> int -> Core_ir.operand -> reads
 (** [offset reads at] and [rest reads at]: the offset in the owner of the
     position [at], and the length of the view from it on, where the path
     computed them. *)
-val offset : reads -> int -> Core_ir.operand option
+val offset : reads -> int64 -> Core_ir.operand option
 
-val with_offset : reads -> int -> Core_ir.operand -> reads
-val rest : reads -> int -> Core_ir.operand option
-val with_rest : reads -> int -> Core_ir.operand -> reads
+val with_offset : reads -> int64 -> Core_ir.operand -> reads
+val rest : reads -> int64 -> Core_ir.operand option
+val with_rest : reads -> int64 -> Core_ir.operand -> reads
 
 (** {2 Values a row binds} *)
 
 (** What a variable of a cell's pattern is bound to: the value of an
     integer field, the owner's offset at a position, a constant length, or
     the length of the rest of the view from a position on. *)
-type binding = Field of int | Offset of int | Constant_length of int | Rest_from of int
+type binding = Field of int | Offset of int64 | Constant_length of int64 | Rest_from of int64
 
 (** [bindings cell]: each variable [cell] binds, in field order, a view's
     offset before its length. *)

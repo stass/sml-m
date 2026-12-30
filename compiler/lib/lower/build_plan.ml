@@ -7,6 +7,8 @@
    as no check that faults with Bounds comes before it: [settled] makes it
    there.  Entry point: [plan]. *)
 
+open Wide
+
 type term =
   | Integer of {
       value : Core_ir.operand;
@@ -17,7 +19,7 @@ type term =
   | Run of {
       run : Ast.run;
       size : Core_ir.operand option;
-      max : int option;
+      max : Exact.t option;
       view : (Core_ir.operand * Core_ir.operand * Core_ir.operand) option;
     }
 
@@ -27,10 +29,11 @@ type cx = { names : Core_name.supply; builder : Bit_code.builder }
 
 let unchecked cx = Bit_code.unchecked cx.names
 let int_constant = Bit_code.int_constant I32
-let greatest_int = (1 lsl 31) - 1
+let wide_constant = Bit_code.wide_constant I32
+let greatest_int = 0x7FFF_FFFFL
 
 (* The bits a size of [run] counts in. *)
-let unit_bits : Ast.run -> int = function Bytes_run -> 8 | Bits_run | Pad_run -> 1
+let unit_bits : Ast.run -> int64 = function Bytes_run -> 8L | Bits_run | Pad_run -> 1L
 
 let arithmetic cx span operation left right =
   Bit_code.arithmetic (unchecked cx) cx.builder span I32 operation left right
@@ -50,22 +53,22 @@ let require_order cx span ordering left right =
   require cx span Bounds (Bit_code.ordering (unchecked cx) cx.builder span I32 ordering left right)
 
 (* Where a field starts: [constant] bits, an [int], after [computed]. *)
-type place = { computed : Core_ir.operand option; constant : int }
+type place = { computed : Core_ir.operand option; constant : int64 }
 
 (* The walk before a field: its [start], and its place in its byte, the
    [phase], where the widths before it fix it. *)
-type state = { start : place; phase : int option }
+type state = { start : place; phase : int64 option }
 
-type width = Constant_width of int | Computed_width of Core_ir.operand
+type width = Constant_width of int64 | Computed_width of Core_ir.operand
 
 (* [state] with its start summed, so that it fits [int], and the sum. *)
 let summed cx span state =
   match state.start with
-  | { computed = None; constant } -> (state, int_constant constant)
-  | { computed = Some sum; constant = 0 } -> (state, sum)
+  | { computed = None; constant } -> (state, wide_constant constant)
+  | { computed = Some sum; constant = 0L } -> (state, sum)
   | { computed = Some sum; constant } ->
-      let sum = arithmetic cx span Add sum (int_constant constant) in
-      ({ state with start = { computed = Some sum; constant = 0 } }, sum)
+      let sum = arithmetic cx span Add sum (wide_constant constant) in
+      ({ state with start = { computed = Some sum; constant = 0L } }, sum)
 
 (* [state] before a check that faults with Bounds: every end so far is
    known to fit [int]. *)
@@ -79,19 +82,19 @@ let after cx span start width =
     | Some sum -> { start with computed = Some (arithmetic cx span Add sum bits) }
   in
   match width with
-  | Constant_width width when start.constant + width <= greatest_int ->
-      { start with constant = start.constant + width }
-  | Constant_width width -> add (int_constant width)
+  | Constant_width width when Int64.compare (start.constant +| width) greatest_int <= 0 ->
+      { start with constant = start.constant +| width }
+  | Constant_width width -> add (wide_constant width)
   | Computed_width bits -> add bits
 
 let phase_after phase = function
-  | Constant_width width -> Option.map (fun phase -> (phase + width) mod 8) phase
+  | Constant_width width -> Option.map (fun phase -> Int64.rem (phase +| width) 8L) phase
   | Computed_width _ -> None
 
 (* [state] where the start is a whole number of bytes. *)
 let on_a_byte cx span state =
   match state.phase with
-  | Some 0 -> state
+  | Some 0L -> state
   | Some _ ->
       let state = settled cx span state in
       require cx span Bounds (Constant (Bool false));
@@ -101,7 +104,7 @@ let on_a_byte cx span state =
       let phase = Bit_code.bitwise (unchecked cx) cx.builder span I32 And start (int_constant 7) in
       require cx span Bounds
         (Bit_code.equality (unchecked cx) cx.builder span I32 Equal_to phase (int_constant 0));
-      { state with phase = Some 0 }
+      { state with phase = Some 0L }
 
 (* Integers *)
 
@@ -114,23 +117,31 @@ let checked_integer cx state ~term_span ~format_span value at (field : Types.int
   in
   Bit_code.append cx.builder
     [ { defined = []; computation = Check_field { at; field; operand = value }; span = term_span } ];
-  let width = Constant_width field.bits in
+  let width = Constant_width (Int64.of_int field.bits) in
   { start = after cx format_span state.start width; phase = phase_after state.phase width }
 
 (* Runs *)
 
 (* The width of a run whose size is the constant [size], where it passes
    its check and is an [int]. *)
-let constant_width run ~max size =
-  let within = match max with Some max -> size <= max | None -> true in
-  let width = unit_bits run * size in
-  if size >= 0 && within && width <= greatest_int then Some width else None
+let constant_width run ~max (size : Core_ir.operand) =
+  match size with
+  | Constant (Integer { value; _ }) ->
+      let within = Option.fold max ~none:true ~some:(fun max -> Exact.compare value max <= 0) in
+      let width = Exact.multiply value (Exact.of_int64 (unit_bits run)) in
+      if
+        Exact.compare value Exact.zero >= 0
+        && within
+        && Exact.compare width (Exact.of_int64 greatest_int) <= 0
+      then Some (Exact.low_bits width)
+      else None
+  | Constant (Float _ | Bool _ | Char _ | Constructed _ | Object _) | Var _ -> None
 
 (* The size check: neither negative nor above [max]. *)
 let checked_size cx span state ~max size =
   let state = settled cx span state in
   require_order cx span Greater_or_equal size (int_constant 0);
-  Option.iter (fun max -> require_order cx span Less_or_equal size (int_constant max)) max;
+  Option.iter (fun max -> require_order cx span Less_or_equal size (Bit_code.integer_constant I32 max)) max;
   state
 
 (* [state] after a [run] of [size], its size, start, end and operand's
@@ -138,7 +149,7 @@ let checked_size cx span state ~max size =
    after the first two, since the Overflow of an end beyond [int] comes
    after them. *)
 let checked_sized cx state ~term_span ~format_span (run : Ast.run) ~max size length =
-  let constant = Option.bind (Core_ir.constant_integer size) (constant_width run ~max) in
+  let constant = constant_width run ~max size in
   let state =
     match constant with
     | Some _ -> state
@@ -151,7 +162,7 @@ let checked_sized cx state ~term_span ~format_span (run : Ast.run) ~max size len
   in
   let width, bits =
     match (constant, run) with
-    | Some width, _ -> (Constant_width width, int_constant width)
+    | Some width, _ -> (Constant_width width, wide_constant width)
     | None, Bytes_run ->
         let bits = arithmetic cx format_span Multiply size (int_constant 8) in
         (Computed_width bits, bits)
@@ -227,7 +238,7 @@ let plan names ~span fields =
   let bindings, (length, fields) =
     Bit_code.built (fun builder ->
         let cx = { names; builder } in
-        let first = { start = { computed = None; constant = 0 }; phase = Some 0 } in
+        let first = { start = { computed = None; constant = 0L }; phase = Some 0L } in
         let state, writes = List.fold_left_map (checked cx) first fields in
         let _, length = summed cx span state in
         (length, List.map (fun write -> write ()) writes))

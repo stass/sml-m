@@ -74,8 +74,7 @@ let base_name text =
 
 let constant_text (constant : Core_ir.constant) =
   match constant with
-  | Integer { value; _ } -> (
-      match Exact.to_small_int value with Some number -> string_of_int number | None -> "big")
+  | Integer { value; _ } -> Exact.to_string value
   | Bool value -> string_of_bool value
   | Char _ -> "char"
   | Float _ -> "float"
@@ -650,21 +649,21 @@ let key_tests () =
       | "apart EQ" | "apart LT" | "apart LTU" | "apart EQ64" | "apart LT64" | "apart LTU64" -> ()
       | off -> Alcotest.failf "off, a test is %s" off)
     [
-      (leaf_of I32, Select.Equal, [ 0 ], "held JEQI 0");
-      (leaf_of I32, Equal, [ 255 ], "held JEQI 255");
-      (leaf_of I32, Equal, [ 256 ], "fused JEQ");
-      (leaf_of I32, Equal, [ 0xFFFF_FFFF ], "fused JEQ");
-      (leaf_of I32, Above, [ 0xFFFF_FFFF ], "held JLTI 0");
-      (leaf_of I32, Above, [ 254 ], "held JLTI 255");
-      (leaf_of I32, Above, [ 255 ], "fused JLT");
-      (leaf_of I32, Above, [ 0x7FFF_FFFF ], "fused JLT");
-      (leaf_of U32, Equal, [ 3 ], "held JEQI 3");
-      (leaf_of U32, Above, [ 3 ], "apart LTU");
-      (Char, Above, [ 97 ], "held JLTI 98");
-      (Datatype colour.declared, Above, [ 1 ], "held JLTI 2");
-      (leaf_of I64, Equal, [ 0; 0 ], "apart EQ64");
-      (leaf_of I64, Above, [ 0; 0 ], "apart LT64");
-      (leaf_of U64, Above, [ 0; 0 ], "apart LTU64");
+      (leaf_of I32, Select.Equal, [ 0l ], "held JEQI 0");
+      (leaf_of I32, Equal, [ 255l ], "held JEQI 255");
+      (leaf_of I32, Equal, [ 256l ], "fused JEQ");
+      (leaf_of I32, Equal, [ 0xFFFF_FFFFl ], "fused JEQ");
+      (leaf_of I32, Above, [ 0xFFFF_FFFFl ], "held JLTI 0");
+      (leaf_of I32, Above, [ 254l ], "held JLTI 255");
+      (leaf_of I32, Above, [ 255l ], "fused JLT");
+      (leaf_of I32, Above, [ 0x7FFF_FFFFl ], "fused JLT");
+      (leaf_of U32, Equal, [ 3l ], "held JEQI 3");
+      (leaf_of U32, Above, [ 3l ], "apart LTU");
+      (Char, Above, [ 97l ], "held JLTI 98");
+      (Datatype colour.declared, Above, [ 1l ], "held JLTI 2");
+      (leaf_of I64, Equal, [ 0l; 0l ], "apart EQ64");
+      (leaf_of I64, Above, [ 0l; 0l ], "apart LT64");
+      (leaf_of U64, Above, [ 0l; 0l ], "apart LTU64");
     ];
   let case integer value : Ssa_ir.case =
     Value_case { value = Integer { integer; value = Exact.of_int value }; target = 1 }

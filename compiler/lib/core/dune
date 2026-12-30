@@ -21,4 +21,4 @@
 (library
  (name core)
  (wrapped false)
- (libraries syntax typing scalar tables))
+ (libraries checked_int syntax typing scalar tables))

@@ -111,7 +111,7 @@ let place shapes objects =
         let bytes = (Image.object_header_words + payload_words) * word_bytes in
         let next = offset + bytes in
         if payload_words > Image.element_payload_words
-           || next > Image.max_constant_bytes
+           || Int64.compare (Int64.of_int next) Image.max_constant_bytes > 0
         then Error (Too_large { span = constant.span; bytes = next })
         else
           go next
@@ -130,7 +130,8 @@ let place shapes objects =
 
 let reference t id =
   match t.(id) with
-  | placed -> (1 lsl Image.image_reference_bit) lor placed.offset
+  | placed ->
+      Int32.logor (Int32.shift_left 1l Image.image_reference_bit) (Int32.of_int placed.offset)
   | exception Invalid_argument _ ->
       Internal_error.unlocated
         "a reference to a constant object the program lacks"
@@ -160,18 +161,12 @@ let singleton t constructor =
   | None -> Internal_error.unlocated "an image singleton that the image lacks"
 
 (* Little-endian, as every word of the image. *)
-let put_word buffer word =
-  for i = 0 to word_bytes - 1 do
-    Buffer.add_char buffer (Char.chr ((word lsr (8 * i)) land 0xFF))
-  done
+let put_word = Buffer.add_int32_le
 
 let element_value span (constant : Core_ir.constant) =
   match constant with
-  | Integer { value; _ } -> (
-      match Exact.to_small_int value with
-      | Some value -> value
-      | None -> Internal_error.at span "a packed element of no small integer")
-  | Char character -> Source_text.ordinal character
+  | Integer { value; _ } -> Exact.low_bits value
+  | Char character -> Int64.of_int (Source_text.ordinal character)
   | Float _ | Bool _ | Constructed _ | Object _ ->
       Internal_error.at span "a packed element of no integer"
 
@@ -180,7 +175,7 @@ let element_value span (constant : Core_ir.constant) =
 let write_elements buffer ~words (constant : Core_ir.constant_object) elements
     (element : Layout.element) count_word =
   let count = List.length elements in
-  if count_word then put_word buffer count;
+  if count_word then put_word buffer (Int32.of_int count);
   match element with
   | Packed width ->
       let width = Layout.packed_bytes width in
@@ -191,9 +186,9 @@ let write_elements buffer ~words (constant : Core_ir.constant_object) elements
           | [ leaf ] ->
               let value = element_value constant.span leaf in
               for i = 0 to width - 1 do
-                Bytes.set data
+                Bytes.set_uint8 data
                   ((index * width) + i)
-                  (Char.chr ((value asr (8 * i)) land 0xFF))
+                  (Int64.to_int (Int64.logand (Int64.shift_right_logical value (8 * i)) 0xFFL))
               done
           | _ -> Internal_error.at constant.span "a packed element of several leaves")
         elements;
@@ -210,7 +205,8 @@ let write_elements buffer ~words (constant : Core_ir.constant_object) elements
 let write_object buffer ~words placed =
   let { constant; shape; payload; payload_words; offset = _ } = placed in
   put_word buffer
-    (payload_words lor (shape lsl Image.object_header_shape_shift));
+    (Int32.logor (Int32.of_int payload_words)
+       (Int32.shift_left (Int32.of_int shape) Image.object_header_shape_shift));
   match (payload, constant.contents) with
   | Vector_payload { element; count_word }, Elements elements ->
       write_elements buffer ~words constant elements element count_word
@@ -223,7 +219,7 @@ let write_object buffer ~words placed =
   | No_payload, (Singleton _ | Closure _) -> ()
   | Byte_payload, Byte_string bytes ->
       (* the padding after the last byte zero, as in every constant *)
-      put_word buffer (String.length bytes);
+      put_word buffer (Int32.of_int (String.length bytes));
       let data = Bytes.make ((payload_words - 1) * word_bytes) '\000' in
       Bytes.blit_string bytes 0 data 0 (String.length bytes);
       Buffer.add_bytes buffer data

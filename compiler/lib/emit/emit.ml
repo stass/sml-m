@@ -195,10 +195,10 @@ let slot_and_constant opcode slot k =
 (* A 32-bit word into [slot]: LI below 2^16, else LI of its low half and
    the load of its high half. *)
 let load_word cx ~at slot word =
-  let half = 1 lsl 16 in
-  add cx ~at (slot_and_constant Opcode_li slot (word land (half - 1)));
-  if word >= half then
-    add cx ~at (slot_and_constant Opcode_lih slot (word lsr 16))
+  let low = Int32.to_int (Int32.logand word 0xFFFFl) in
+  let high = Int32.to_int (Int32.shift_right_logical word 16) in
+  add cx ~at (slot_and_constant Opcode_li slot low);
+  if high > 0 then add cx ~at (slot_and_constant Opcode_lih slot high)
 
 let slot_pair opcode a b =
   made opcode (function
@@ -1610,13 +1610,13 @@ let side_by_side rewrite items =
     @ written
   in
   let instructions, written =
-    List.fold_right
-      (fun (at, item) (instructions, written) ->
+    List.fold_left
+      (fun (instructions, written) (at, item) ->
         match item with
         | Instruction instruction -> ((at, instruction) :: instructions, written)
         | Place _ | Call_named _ | Jump _ | Branch _ | Counted_branch _ | Root_map _ | Site _ ->
             ([], (at, item) :: flush instructions written))
-      items ([], [])
+      ([], []) (List.rev items)
   in
   flush instructions written
 
@@ -1642,14 +1642,14 @@ let counting_and_branching items =
   in
   (* the test that each label stands before *)
   let tests, _ =
-    List.fold_right
-      (fun (_, item) (tests, ahead) ->
+    List.fold_left
+      (fun (tests, ahead) (_, item) ->
         match (item, ahead) with
         | Place label, Some test -> (Label_map.add label test tests, ahead)
         | Place _, None -> (tests, None)
         | ( ( Branch _ | Counted_branch _ | Instruction _ | Jump _ | Root_map _ | Call_named _
             | Site _ ), (Some _ | None) ) -> (tests, test_of item))
-      items (Label_map.empty, None)
+      (Label_map.empty, None) (List.rev items)
   in
   let counted addition test =
     match addition with
@@ -1679,7 +1679,7 @@ let counting_and_branching items =
           | Call_named _ | Site _ ) )
         :: _ ) as rest -> rest
   in
-  let rec joined = function
+  let[@tail_mod_cons] rec joined = function
     | [] -> []
     | (at, addition) :: rest -> (
         let test, after =

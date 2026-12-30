@@ -4,9 +4,9 @@
 (library
  (name cli)
  (modules cli)
- (libraries code syntax driver))
+ (libraries checked_int code syntax driver))
 
 (executable
  (name smlmc)
  (modules smlmc)
- (libraries cli shipped_libraries host unix))
+ (libraries checked_int cli shipped_libraries host unix))

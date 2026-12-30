@@ -188,7 +188,7 @@ let () =
         [
           test "twenty are built" (builds ~megabytes:3100. (guards ~functions:20 ~rows:10 ()));
           test "two hundred are refused"
-            (refused ~megabytes:1300. ~at:"test.sml:2:17: " (guards ~functions:200 ~rows:10 ())
+            (refused ~megabytes:1600. ~at:"test.sml:2:17: " (guards ~functions:200 ~rows:10 ())
                ~parts:[ too_large ^ "its matches"; "in f1. A guard" ]);
           test "one past its own limit"
             (refused ~megabytes:800. ~at:"test.sml:2:17: " (guards ~functions:2 ~rows:14 ())

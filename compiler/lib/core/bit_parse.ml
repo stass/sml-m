@@ -80,7 +80,7 @@ let need cx state builder : Core_ir.tree =
     match (extent cx state, cx.subject.length64) with
     | { anchor = None; delta }, _ ->
         Bit_code.arithmetic bits builder span I32 Subtract
-          (Bit_code.int_constant I32 delta)
+          (Bit_code.wide_constant I32 delta)
           cx.subject.pattern.length
     | ({ anchor = Some _; _ } as extent), Some length64 ->
         Bit_code.low_bits bits builder span ~from:I64 ~into:I32
@@ -105,7 +105,7 @@ let reaches cx (place : Bit_code.place) ~short k builder =
     match (place, cx.subject.length64) with
     | { anchor = None; delta }, _ ->
         Bit_code.ordering bits builder span I32 Greater_or_equal cx.subject.pattern.length
-          (Bit_code.int_constant I32 delta)
+          (Bit_code.wide_constant I32 delta)
     | { anchor = Some _; _ }, Some length64 ->
         Bit_code.ordering bits builder span I64 Less_or_equal
           (Bit_code.position bits builder span place)
@@ -143,7 +143,7 @@ let phase cx state j bits builder =
     | Bit_run { run = Bits_run | Pad_run; _ } | Bit_integer _ ->
         after bits builder cx.subject place (width_of cx state i)
   in
-  List.fold_left moved { Bit_code.anchor = None; delta = 0 } (List.init j Fun.id)
+  List.fold_left moved { Bit_code.anchor = None; delta = 0L } (List.init j Fun.id)
 
 (* The size, start and end checks that fall due at a field. *)
 let later_checks cx d =
@@ -403,7 +403,7 @@ let placed_statically cx state =
     | Some width ->
         let start = start_of cx state j in
         let starts =
-          Int_map.add (j + 1) { start with delta = start.delta + width } state.starts
+          Int_map.add (j + 1) { start with delta = Int64.add start.delta width } state.starts
         in
         place
           { state with placed = j + 1; starts }
@@ -420,7 +420,7 @@ let tree names p arms =
       let start =
         {
           walk = { bound = Core_map.empty; values = subject.known; sizes = []; views = [] };
-          starts = Int_map.singleton 0 { Bit_code.anchor = None; delta = 0 };
+          starts = Int_map.singleton 0 { Bit_code.anchor = None; delta = 0L };
           widths = Int_map.empty;
           placed = 0;
           present = 0;
@@ -431,6 +431,6 @@ let tree names p arms =
       let state = placed_statically cx start in
       (* Fields of no bits are present in every input. *)
       let state =
-        if (extent cx state).delta = 0 then { state with present = state.placed } else state
+        if (extent cx state).delta = 0L then { state with present = state.placed } else state
       in
       take cx state 0 builder)

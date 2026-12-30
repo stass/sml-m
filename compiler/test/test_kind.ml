@@ -88,9 +88,9 @@ let canonical_form () =
             ends = [ "abort"; "cancel" ];
             default_end = "cancel";
             parameters =
-              [ { parameter = "address"; values = Integers { integer = U8; least = 8; greatest = 119 };
+              [ { parameter = "address"; values = Integers { integer = U8; least = 8L; greatest = 119L };
                   default = None };
-                { parameter = "pull"; values = Words [ "none"; "up" ]; default = Some 1 } ];
+                { parameter = "pull"; values = Words [ "none"; "up" ]; default = Some 1L } ];
             identity = [ "address" ];
             setting = false } ] }
   in
@@ -129,8 +129,9 @@ let bounds_of_bluetooth () =
       (fun ({ parameter; values; _ } : Kind.parameter) ->
         match values with
         | Flag -> None
-        | Integers { least; greatest; _ } | Bytes { least; greatest } ->
-          Some (parameter, (least, greatest))
+        | Integers { least; greatest; _ } ->
+          Some (parameter, (Int64.to_int least, Int64.to_int greatest))
+        | Bytes { least; greatest } -> Some (parameter, (least, greatest))
         | Words _ | Pad _ -> Alcotest.fail "a word or a pad")
       (declared kind).parameters
   in
@@ -361,7 +362,9 @@ let refusals =
     (swapped "least = 8" "least = -1", "k.toml:7:26: [kind.device.parameters.address] least is not from 0 to 255");
     (swapped "0x77" "0x100", "k.toml:7:37: [kind.device.parameters.address] greatest is not from 8 to 255");
     (swapped "0x77" "7", "k.toml:7:37: [kind.device.parameters.address] greatest is not from 8 to 255");
-    (swapped "\"u8\", least = 8" "\"i8\", least = 0x7FFFFFFFFFFFFF80", "k.toml:7:1: not TOML: ");
+    (swapped "\"u8\", least = 8" "\"i8\", least = 0xFFFFFFFFFFFFFF80", "k.toml:7:1: not TOML: ");
+    (swapped "\"u8\", least = 8" "\"i8\", least = 0x7FFFFFFFFFFFFF80",
+     "k.toml:7:26: [kind.device.parameters.address] least is not from -128 to 127");
     (swapped "0x77" "0x77, default = 120",
      "k.toml:7:54: [kind.device.parameters.address] default is not from 8 to 119");
     (swapped "\"u8\", least = 8, greatest = 0x77" "\"bool\", greatest = 1",

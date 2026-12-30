@@ -4,7 +4,7 @@ type reason = Types.parse_reason = Literal | Length | Alignment
 
 type outcome =
   | Done of { used : int; scope : Value.env }
-  | Need of int
+  | Need of int64
   | Bad of { reason : reason; offset : int }
 
 let internal (field : field) what =
@@ -18,6 +18,8 @@ let integer_of field (value : Value.t) =
       internal field "a pin or size names a value that is not an integer"
 
 (* --- Reading the value *)
+
+open Wide
 
 let power_of_two n = Exact.shift_left (Exact.of_int 1) n
 
@@ -57,7 +59,6 @@ let required_value scope field = function
 
 (* --- Sizes *)
 
-(* An [int] value is a host [int]: the evaluator runs on 64-bit hosts. *)
 let size scope ~at size =
   let name var =
     match Binder_map.find_opt var scope with
@@ -69,14 +70,16 @@ let size scope ~at size =
         Internal_error.at at "Bit_match: a size names no integer in scope"
   in
   match Bit_size.value name size with
-  | Ok n -> (
-      match Exact.to_small_int n with
-      | Some n -> Ok n
-      | None -> Internal_error.at at "Bit_match: an int beyond the host's")
+  | Ok n -> Ok n
   | Error Overflow -> Error Integer_arithmetic.Overflow
   | Error Divide_by_zero -> Error Integer_arithmetic.Divide_by_zero
   | Error Literal_beyond_int ->
       Internal_error.at at "Bit_match: a size literal beyond int"
+
+(* A run's size is neither negative nor above its [max]. *)
+let within ~max n =
+  Exact.compare n Exact.zero >= 0
+  && Option.fold ~none:true ~some:(fun max -> Exact.compare n max <= 0) max
 
 (* --- The order rule *)
 
@@ -88,7 +91,7 @@ type cx = {
   schedule : Bit_layout_check.schedule;
   value : Bit_string.t;
   home : Value.origin;
-  widths : int option array;
+  widths : int64 option array;
   mutable scope : Value.env;
 }
 
@@ -98,19 +101,19 @@ let width cx j =
   | None -> internal cx.layout.(j) "a field's width read before its size"
 
 let start cx j =
-  List.fold_left ( + ) 0 (List.init j (width cx))
+  List.fold_left ( +| ) 0L (List.init j (width cx))
 
-let field_end cx j = start cx j + width cx j
+let field_end cx j = start cx j +| width cx j
 
 (* Where field [j] starts modulo a byte: the widths of the fields before
    it but [bytes] fields, which hold whole bytes. *)
 let phase cx j =
   let moved i =
     match cx.layout.(i).format with
-    | Bit_run { run = Bytes_run; _ } -> 0
+    | Bit_run { run = Bytes_run; _ } -> 0L
     | Bit_run { run = Bits_run | Pad_run; _ } | Bit_integer _ -> width cx i
   in
-  List.fold_left ( + ) 0 (List.init j moved) mod 8
+  Int64.rem (List.fold_left ( +| ) 0L (List.init j moved)) 8L
 
 (* Makes the size, start or end check of field [j], which falls due at a
    field already taken: [Ok (Some width)] for a size that passes, the
@@ -123,19 +126,16 @@ let make cx j (check : Bit_layout_check.check) =
       match field.format with
       | Bit_run { run; size = Some written; max } -> (
           let unit =
-            match run with Bytes_run -> 8 | Bits_run | Pad_run -> 1
-          in
-          let within n =
-            n >= 0 && Option.fold ~none:true ~some:(( <= ) n) max
+            match run with Bytes_run -> 8L | Bits_run | Pad_run -> 1L
           in
           match size cx.scope ~at:field.format_span written with
-          | Ok n when within n -> Ok (Some (unit * n))
+          | Ok n when within ~max n -> Ok (Some (unit *| Exact.low_bits n))
           | Ok _ | Error _ -> Error Length)
       | Bit_run { size = None; _ } | Bit_integer _ ->
           internal field "a size check of a field with no size")
-  | Start -> if phase cx j = 0 then Ok None else Error Alignment
+  | Start -> if phase cx j = 0L then Ok None else Error Alignment
   | End ->
-      if Integer_arithmetic.fits I32 (Exact.of_int (field_end cx j)) then
+      if Integer_arithmetic.fits I32 (Exact.of_int64 (field_end cx j)) then
         Ok None
       else Error Length
   | Presence | Content -> internal field "a field's own check out of turn"
@@ -150,11 +150,11 @@ let known_extent cx taking =
     | End, Due_at d -> d < taking
     | (Presence | Content | Size | Start), _ -> false
   in
-  List.fold_left max 0
+  List.fold_left Int64.max 0L
     (List.init (Array.length cx.layout) (fun j ->
          if List.exists placed (Bit_layout_check.checks cx.schedule j)
          then field_end cx j
-         else 0))
+         else 0L))
 
 (* Binds field [j]'s binder, if it has one, to the field's value. *)
 let bind cx j ~at =
@@ -164,7 +164,7 @@ let bind cx j ~at =
       let n = integer_value cx.value ~at ~width ~signed ~endian in
       cx.scope <- Binder_map.add var (Value.Integer n) cx.scope
   | Bit_bind { var; _ }, Bit_run _ ->
-      let view = Bit_string.sub cx.value ~at ~length:(width cx j) in
+      let view = Bit_string.sub cx.value ~at ~length:(Int64.to_int (width cx j)) in
       cx.scope <-
         Binder_map.add var
           (Value.Bit_string { bits = view; home = cx.home })
@@ -187,8 +187,9 @@ let content cx j ~at =
    binding, then every check of a later field due at it.  The first that
    fails is the outcome. *)
 let take_field cx j =
-  let at = start cx j in
-  let length = Bit_string.length cx.value in
+  (* Every field before this one is present, so it starts within the value. *)
+  let at = Int64.to_int (start cx j) in
+  let length = Int64.of_int (Bit_string.length cx.value) in
   let own, later =
     List.partition
       (fun (field, _) -> field = j)
@@ -197,7 +198,7 @@ let take_field cx j =
   let own_check (_, (check : Bit_layout_check.check)) =
     match check with
     | Presence ->
-        if field_end cx j > length then Some (Need (known_extent cx j - length))
+        if Int64.compare (field_end cx j) length > 0 then Some (Need (known_extent cx j -| length))
         else None
     | Content ->
         if content cx j ~at then None
@@ -227,12 +228,12 @@ let parse scope ({ fields; schedule } : Bit_pattern.t) ~home value =
   let length = Bit_string.length value in
   let rec take j =
     if j = count then
-      let used = if count = 0 then 0 else field_end cx (count - 1) in
+      let used = if count = 0 then 0 else Int64.to_int (field_end cx (count - 1)) in
       Done { used; scope = cx.scope }
     else (
       (* A final unsized field takes the rest of the value. *)
       (match layout.(j).format with
-      | Bit_run { size = None; _ } -> widths.(j) <- Some (length - start cx j)
+      | Bit_run { size = None; _ } -> widths.(j) <- Some (Int64.of_int length -| start cx j)
       | Bit_run { size = Some _; _ } | Bit_integer _ -> ());
       match take_field cx j with
       | Some outcome -> outcome

@@ -61,7 +61,7 @@ let ten_constructors () =
         (Flat
            {
              slots = 2;
-             layout = [ 0 ];
+             layout = [ 0l ];
              alternatives =
                List.init 10 (fun _ : Schema_section.in_place ->
                    Run { run = [ Leaf I32 ]; unused = 0 });
@@ -83,7 +83,7 @@ let every_word () =
   let shapes : Shape_section.entry list =
     [
       Constructor { tag = 1; payload = { slots = 0; bitmap = [] } };
-      Constructor { tag = 2; payload = { slots = 2; bitmap = [ 0b10 ] } };
+      Constructor { tag = 2; payload = { slots = 2; bitmap = [ 0b10l ] } };
       Packed_array Two_bytes;
       Vector { array = 6 };
     ]
@@ -103,7 +103,7 @@ let every_word () =
     Flat
       {
         slots = 3;
-        layout = [ 0 ];
+        layout = [ 0l ];
         alternatives =
           [
             Empty { unused = 2 };
@@ -130,18 +130,18 @@ let every_word () =
      first and which takes no message, and whose heap is the shared one, of the
      widest range that the fields hold, and one that has both. *)
   let started : Container.process_class =
-    { entry = 0; start = 2; slots = 2; memory = Fast; stack_bytes = 256; heap_space_bytes = Some 1024;
-      scratch_bytes = 64; mailbox = Some { descriptor = 1; registrations = 3 }; argument = None;
-      mailbox_bytes = 88; restart = None; needs = [] }
+    { entry = 0; start = 2; slots = 2; memory = Fast; stack_bytes = 256L; heap_space_bytes = Some 1024L;
+      scratch_bytes = 64L; mailbox = Some { descriptor = 1; registrations = 3 }; argument = None;
+      mailbox_bytes = 88L; restart = None; needs = [] }
   in
   let spawned =
     { started with start = 0; slots = 5; memory = Normal; mailbox = None; argument = Some 0;
       heap_space_bytes = None;
-      mailbox_bytes = 20 }
+      mailbox_bytes = 20L }
   in
   let answering =
     { spawned with heap_space_bytes = started.heap_space_bytes; mailbox = started.mailbox;
-      argument = Some 1; mailbox_bytes = 88 }
+      argument = Some 1; mailbox_bytes = 88L }
   in
   let image () =
     Container.write
@@ -149,7 +149,7 @@ let every_word () =
       (Result.get_ok (Shape_section.write shapes))
       ~schemas:(Schema_section.write descriptors)
       ~constants:(Bytes.to_string singleton) ~message_limit:64
-      ~shared_heap:(Some { share = 0xffff_fffc; least = 4 }) ~text_ring_bytes:None ~settings:[]
+      ~shared_heap:(Some { share = 0xffff_fffcL; least = 4L }) ~text_ring_bytes:None ~settings:[]
       ~classes:[ started; spawned; answering ]
   in
   let hex text = List.map (fun c -> Printf.sprintf "%02X" (Char.code c)) (List.of_seq (String.to_seq text)) in

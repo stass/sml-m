@@ -99,15 +99,18 @@ val text : t -> string -> string
 (** [None] for a value that is no string. *)
 val text_or_none : t -> string -> string option
 
-val number : t -> string -> int
+val number : t -> string -> int64
 val flag : t -> string -> bool
 val between : t -> string -> least:int -> most:int -> int
+
+(** [between] of numbers that an [int] may not hold. *)
+val wide_between : t -> string -> least:int64 -> most:int64 -> int64
 
 (** An array of strings. *)
 val texts : t -> string -> string list
 
 (** An array of integers; [None] for another value. *)
-val numbers_or_none : t -> string -> int list option
+val numbers_or_none : t -> string -> int64 list option
 
 (** {1 What a table leaves out} *)
 

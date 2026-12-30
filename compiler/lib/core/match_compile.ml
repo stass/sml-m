@@ -66,6 +66,8 @@
    subtree, not by a search of it.
    Entry point: [program], at the end. *)
 
+open Wide
+
 type column_choice = Heuristic | Leftmost
 type bit_tests = Shared | Each_rule
 
@@ -126,7 +128,7 @@ module Var_set = Set.Make (struct
   let compare = Core_name.compare_var
 end)
 
-module Int_set = Set.Make (Int)
+module Length_set = Set.Make (Int64)
 
 (* What the matches written at one place took so far, one for each instance of
    the function [in_function]: how many there were and the steps of all. *)
@@ -176,7 +178,7 @@ type cell =
    length, in bits: at least [least], at most [most] where it is bound,
    and none of [excluded].  A column no length test has read knows
    nothing beyond a length's being at least 0. *)
-type lengths = { least : int; most : int option; excluded : Int_set.t }
+type lengths = { least : int64; most : int64 option; excluded : Length_set.t }
 
 (* A column: the operand it tests and what the path established of it,
    and, where that is a view's length, what the path read of the view. *)
@@ -284,39 +286,42 @@ let every_value (leaf : Core_type.leaf) heads =
 let new_column operand =
   {
     operand;
-    lengths = { least = 0; most = None; excluded = Int_set.empty };
+    lengths = { least = 0L; most = None; excluded = Length_set.empty };
     view = Bit_column.nothing_read;
   }
 
 (* The lengths in bits a view of type [subject] can have: whole bytes for
    a [bytes]. *)
 let length_unit (subject : Core_ir.view_type) =
-  match subject with Bytes_view -> 8 | Bits_view -> 1
+  match subject with Bytes_view -> 8L | Bits_view -> 1L
+
+(* How far [length] is past a multiple of [unit]. *)
+let past_unit unit length = Int64.rem (Int64.rem length unit +| unit) unit
 
 (* [admits unit lengths length]: a view whose length is a multiple of
    [unit] can have [length] on a path that established [lengths]. *)
 let admits unit lengths length =
-  length >= lengths.least
-  && Option.fold ~none:true ~some:(fun most -> length <= most) lengths.most
-  && Int.equal (((length mod unit) + unit) mod unit) 0
-  && not (Int_set.mem length lengths.excluded)
+  Int64.compare length lengths.least >= 0
+  && Option.fold ~none:true ~some:(fun most -> Int64.compare length most <= 0) lengths.most
+  && Int64.equal (past_unit unit length) 0L
+  && not (Length_set.mem length lengths.excluded)
 
 (* The smallest and the largest length [admits] gives, [None] for no
    bound: none at all where it gives none.  Each walks over the excluded
    lengths, at most one for each test the path made of the column. *)
 let admitted unit lengths =
   let rec up length =
-    if Option.fold ~none:false ~some:(fun most -> length > most) lengths.most then None
+    if Option.fold ~none:false ~some:(fun most -> Int64.compare length most > 0) lengths.most then None
     else if admits unit lengths length then Some length
-    else up (length + unit)
+    else up (length +| unit)
   in
   let rec down length =
-    if length < lengths.least then None
+    if Int64.compare length lengths.least < 0 then None
     else if admits unit lengths length then Some length
-    else down (length - unit)
+    else down (length -| unit)
   in
-  let floor length = length - (((length mod unit) + unit) mod unit) in
-  let ceiling length = floor (length + unit - 1) in
+  let floor length = length -| past_unit unit length in
+  let ceiling length = floor (length +| unit -| 1L) in
   match up (ceiling lengths.least) with
   | None -> None
   | Some smallest ->
@@ -334,8 +339,8 @@ type verdict = Holds | Fails | Open
 (* What a path's [lengths] admit for each type of view, computed once for
    all the rows an outcome decides. *)
 type admitted_by_type = {
-  bytes : (int * int option) option Lazy.t;
-  bits : (int * int option) option Lazy.t;
+  bytes : (int64 * int64 option) option Lazy.t;
+  bits : (int64 * int64 option) option Lazy.t;
 }
 
 let admitted_by_type lengths =
@@ -357,30 +362,30 @@ let decide (subject : Core_ir.view_type) (bound : Core_ir.length_bound) lengths 
   | Some (smallest, largest) -> (
       match bound with
       | At_least length ->
-          if smallest >= length then Holds
-          else if Option.fold ~none:false ~some:(fun largest -> largest < length) largest
+          if Int64.compare smallest length >= 0 then Holds
+          else if Option.fold ~none:false ~some:(fun largest -> Int64.compare largest length < 0) largest
           then Fails
           else Open
       | Exactly length ->
           if not (admits unit lengths length) then Fails
-          else if smallest = length && Option.equal Int.equal largest (Some length) then Holds
+          else if Int64.equal smallest length && Option.equal Int64.equal largest (Some length) then Holds
           else Open)
 
 let at_most most length =
-  Some (Option.fold ~none:length ~some:(Int.min length) most)
+  Some (Option.fold ~none:length ~some:(Int64.min length) most)
 
 (* What a length test of [bound] establishes where it passes, and where
    it fails. *)
 let passed (bound : Core_ir.length_bound) lengths =
   match bound with
-  | At_least length -> { lengths with least = Int.max lengths.least length }
+  | At_least length -> { lengths with least = Int64.max lengths.least length }
   | Exactly length ->
-      { lengths with least = Int.max lengths.least length; most = at_most lengths.most length }
+      { lengths with least = Int64.max lengths.least length; most = at_most lengths.most length }
 
 let failed (bound : Core_ir.length_bound) lengths =
   match bound with
-  | At_least length -> { lengths with most = at_most lengths.most (length - 1) }
-  | Exactly length -> { lengths with excluded = Int_set.add length lengths.excluded }
+  | At_least length -> { lengths with most = at_most lengths.most (Int64.pred length) }
+  | Exactly length -> { lengths with excluded = Length_set.add length lengths.excluded }
 
 (* Rows *)
 
@@ -816,7 +821,7 @@ and length_test cx columns rows index bound : built =
         operation;
         at = Integer integer;
         left = column.operand;
-        right = Constant (Integer { integer; value = Exact.of_int length });
+        right = Constant (Integer { integer; value = Exact.of_int64 length });
       }
   in
   let computation =
@@ -836,7 +841,7 @@ and length_test cx columns rows index bound : built =
     let columns = Array.copy columns in
     columns.(index) <- { column with lengths };
     (* Finding the admitted lengths walks the excluded ones once. *)
-    spend cx (Int_set.cardinal lengths.excluded + 1);
+    spend cx (Length_set.cardinal lengths.excluded + 1);
     let by_type = admitted_by_type lengths in
     compile cx columns (List.filter_map (decided cx index lengths by_type) rows)
   in
@@ -1003,7 +1008,7 @@ and with_binding cx columns ~rows first index bits (binding : Bit_column.binding
   in
   match binding with
   | Field j -> with_field cx columns ~rows first index bits j next
-  | Constant_length length -> next columns (Bit_code.int_constant I32 length)
+  | Constant_length length -> next columns (Bit_code.wide_constant I32 length)
   | Offset at ->
       position "offset" Bit_column.offset
         (fun code builder place ->

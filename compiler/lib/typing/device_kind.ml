@@ -15,12 +15,12 @@ type operation = {
 
 type values =
   | Flag
-  | Integers of { integer : Types.integer; least : int; greatest : int }
+  | Integers of { integer : Types.integer; least : int64; greatest : int64 }
   | Words of string list
   | Bytes of { least : int; greatest : int }
   | Pad of { left_at : string; pull : string option; optional : bool }
 
-type parameter = { parameter : string; values : values; default : int option }
+type parameter = { parameter : string; values : values; default : int64 option }
 
 let may_be_left_out { values; default; _ } =
   match values with

@@ -11,7 +11,7 @@
     parameter of its kind, in the order of their names; and an end policy, one
     more than its place in the order of the names of its kind's.  A parameter is a
     number, or a string of any bytes, [Image.greatest_string_bytes] at most. *)
-type value = Number of int | Text of string
+type value = Number of int64 | Text of string
 
 type request = { device : string; values : value list; end_policy : int }
 
@@ -33,12 +33,12 @@ type restart = {
   on_fault : Image.fault_policy;
   on_exit : Image.exit_policy;
   limit : int;
-  window_ms : int;
+  window_ms : int64;
 }
 
 (** The range of the heap of every process whose class shares the app's: the
     most bytes it has, which it gets wherever they fit, and the least. *)
-type shared_heap = { share : int; least : int }
+type shared_heap = { share : int64; least : int64 }
 
 (** A process class as an image states it: the function ID of its entry, and
     the processes that start with the app, its slots, the memory its blocks lie
@@ -49,14 +49,14 @@ type process_class = {
   start : int;
   slots : int;
   memory : Image.process_memory;
-  stack_bytes : int;
-  heap_space_bytes : int option;  (** [None] for a class whose heap is the app's shared one *)
-  scratch_bytes : int;
+  stack_bytes : int64;
+  heap_space_bytes : int64 option;  (** [None] for a class whose heap is the app's shared one *)
+  scratch_bytes : int64;
   mailbox : mailbox option;
   argument : int option;
       (** the number of the descriptor of what a spawn hands a process, [None] for
           a class that starts with the app *)
-  mailbox_bytes : int;
+  mailbox_bytes : int64;
       (** of the ring, in which the messages and the argument arrive: 0 for a
           class with neither *)
   restart : restart option;  (** [None] for a class whose processes stay ended *)
@@ -89,4 +89,4 @@ val write : ?debug:string -> Code_sections.t -> Shape_section.t ->
 
 (** [crc32 bytes] is the IEEE reflected CRC-32 of [bytes], the checksum of
     the header's CRC field. *)
-val crc32 : string -> int
+val crc32 : string -> int32

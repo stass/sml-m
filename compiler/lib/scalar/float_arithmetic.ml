@@ -37,11 +37,11 @@ let sign_bit format = Int64.shift_left 1L (Float_pattern.width format - 1)
 (* spec/isa states a real's canonical NaN by its high word, its low word
    0, so that every constant of the table is a word. *)
 let canonical_nan : Float_pattern.format -> Float_pattern.t = function
-  | F32 -> Float_pattern.of_bits F32 (Int64.of_int Isa.canonical_nan_f32)
+  | F32 -> Float_pattern.of_bits F32 Isa.canonical_nan_f32
   | F64 ->
       Float_pattern.of_bits
         F64
-        (Int64.shift_left (Int64.of_int Isa.canonical_nan_real_high) 32)
+        (Int64.shift_left Isa.canonical_nan_real_high 32)
 
 (* The bits of [pattern], which must be of [format]. *)
 let bits_at format pattern =

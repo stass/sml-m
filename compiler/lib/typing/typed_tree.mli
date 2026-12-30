@@ -71,7 +71,7 @@ type 'exp build_term =
 type 'exp build_segment = {
   operand : 'exp build_term;
   field_format : Bit_pattern.format;
-  static_width : int option;
+  static_width : int64 option;
   operand_span : Span.t;
   field_format_span : Span.t;
 }

@@ -25,6 +25,8 @@ class TestGen < Minitest::Test
   # The compiler flag set of the project's OCaml.
   OCAML_FLAGS = %w[-w @a-40-42-58 -strict-sequence -strict-formats
                    -short-paths -g].freeze
+  # How OCaml prints a constant, by its type.
+  OCAML_FORMATS = { "string" => "%s", "int" => "%d", "int64" => "%Ld" }.freeze
 
   Spec = Data.define(:source, :program, :model)
 
@@ -617,7 +619,8 @@ class TestGen < Minitest::Test
       m = s.to_s.capitalize
       constants = constant_rows(spec)
       [*constants.map do
-         "  Printf.printf \"#{s} constant #{_1.name} #{_1.value.is_a?(String) ? "%s" : "%d"}\\n\" #{m}.#{_1.name};\n"
+         format = OCAML_FORMATS.fetch(Gen::OCaml.constant_type(_1.value))
+         "  Printf.printf \"#{s} constant #{_1.name} #{format}\\n\" #{m}.#{_1.name};\n"
        end,
        *spec.source.enums.map { ocaml_enum_lines(spec, _1, m) },
        *layout_names(spec).map { ocaml_layout_lines(spec, _1, m) }]

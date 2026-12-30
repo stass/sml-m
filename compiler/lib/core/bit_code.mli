@@ -68,6 +68,7 @@ val check :
 
 val integer_constant : Types.integer -> Exact.t -> Core_ir.operand
 val int_constant : Types.integer -> int -> Core_ir.operand
+val wide_constant : Types.integer -> int64 -> Core_ir.operand
 
 val arithmetic :
   _ cx -> builder -> Span.t -> Types.integer -> Infix.arithmetic -> Core_ir.operand ->
@@ -107,7 +108,7 @@ val low_ones : int -> Exact.t
 (** Where a field starts in its subject: [delta] bits after [anchor], an
     [i64] computed at run time from a width known only then, or after the
     subject's start where there is none. *)
-type place = { anchor : Core_ir.operand option; delta : int }
+type place = { anchor : Core_ir.operand option; delta : int64 }
 
 (** [position cx builder span place]: [place] as an [i64]. *)
 val position : _ cx -> builder -> Span.t -> place -> Core_ir.operand

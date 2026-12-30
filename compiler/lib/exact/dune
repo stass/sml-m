@@ -8,4 +8,4 @@
 (library
  (name exact)
  (wrapped false)
- (libraries syntax))
+ (libraries checked_int syntax))

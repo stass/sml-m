@@ -188,8 +188,13 @@ definition), then exception + types, small helpers, walk. Inside `let rec
 
 ## Numbers and binary data
 
-* 64-bit hosts only (`int` 63 bits; `bin/` entry checks `Sys.int_size` at
-  start). `int` arithmetic wraps silently.
+* `int` = 31 bits in every build of the compiler, since it has no more in
+  the page's WebAssembly module: `checked_int` is opened in every file
+  (`compiler/dune`), its operators exact or `Int_too_wide`. A number that
+  can pass 2^30 -> type of its width: `int32` = word of an image, `int64`
+  = bytes a project file states, bit positions, times, weighted costs
+  (`open Wide` for its operators), `Exact.t` = number of the program.
+  Never `Stdlib.` or a cast around it. Tests keep the standard library's.
 * Input sizes, offsets, counts range-checked against format where they
   enter. Arithmetic producing one -> checked helpers (`None` past
   destination range; caller fails there).

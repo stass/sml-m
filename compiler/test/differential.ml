@@ -4456,7 +4456,7 @@ let field_seed_caught ?(fields = Emit.Fields_apart) runner ~(opcode : Isa.opcode
    the compiler writes too. *)
 let closure_shape ~slots function_id =
   match
-    Shape_section.write [ Closure { function_id; payload = { slots; bitmap = [ 0 ] } } ]
+    Shape_section.write [ Closure { function_id; payload = { slots; bitmap = [ 0l ] } } ]
   with
   | Ok section -> (section :> string)
   | Error _ -> failwith "a closure shape of the seed is not written"

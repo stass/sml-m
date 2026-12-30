@@ -2,6 +2,8 @@ open Typed_tree
 
 type failure = { fault : Isa.fault; at : Span.t option }
 
+open Wide
+
 type 'refusal outcome =
   | Built of Bit_string.t
   | Refused of 'refusal
@@ -15,12 +17,12 @@ type evaluated = {
   format_span : Span.t;
   operand_span : Span.t;
   value : Value.t option;
-  size : int option;
+  size : Exact.t option;
 }
 
 (* A field that passed its checks, with the bit it starts at in the value
    and its width in bits. *)
-type placed = { field : evaluated; start : int; width : int }
+type placed = { field : evaluated; start : int64; width : int64 }
 
 exception Failed of failure
 
@@ -87,14 +89,16 @@ let integer_operand (field : evaluated) =
   | None ->
       internal field "an integer field's operand"
 
+let operand_length field = Int64.of_int (Bit_string.length (operand_bits field))
+
 (* A field's width in bits once its size has passed: an integer's width,
    a sized run's size in its unit, an unsized run's operand's length. *)
 let width (field : evaluated) =
   match (field.format, field.size) with
-  | Bit_integer { width; _ }, _ -> width
-  | Bit_run { run = Bytes_run; _ }, Some n -> 8 * n
-  | Bit_run { run = Bits_run | Pad_run; _ }, Some n -> n
-  | Bit_run _, None -> Bit_string.length (operand_bits field)
+  | Bit_integer { width; _ }, _ -> Int64.of_int width
+  | Bit_run { run = Bytes_run; _ }, Some n -> 8L *| Exact.low_bits n
+  | Bit_run { run = Bits_run | Pad_run; _ }, Some n -> Exact.low_bits n
+  | Bit_run _, None -> operand_length field
 
 let power_of_two n = Exact.shift_left (Exact.of_int 1) n
 
@@ -112,19 +116,16 @@ let check_field (field : evaluated) ~start ~phase =
   let format_at = Some field.format_span in
   (match (field.format, field.size) with
   | Bit_run { max; _ }, Some n ->
-      let above_max =
-        Option.fold ~none:false ~some:(fun max -> n > max) max
-      in
-      if n < 0 || above_max then fail Bounds format_at
+      if not (Bit_match.within ~max n) then fail Bounds format_at
   | Bit_run _, None | Bit_integer _, _ -> ());
   (match field.format with
   | Bit_integer { endian = Little_endian; _ }
   | Bit_run { run = Bytes_run; _ } ->
-      if phase <> 0 then fail Bounds format_at
+      if phase <> 0L then fail Bounds format_at
   | Bit_integer { endian = Big_endian; _ }
   | Bit_run { run = Bits_run | Pad_run; _ } -> ());
   let width = width field in
-  if not (Integer_arithmetic.fits I32 (Exact.of_int (start + width))) then
+  if not (Integer_arithmetic.fits I32 (Exact.of_int64 (start +| width))) then
     fail Overflow format_at;
   (match field.format with
   | Bit_integer { signed; width; _ } ->
@@ -133,7 +134,7 @@ let check_field (field : evaluated) ~start ~phase =
   | Bit_run { size = Some _; _ } ->
       if
         Option.is_some field.value
-        && Bit_string.length (operand_bits field) <> width
+        && not (Int64.equal (operand_length field) width)
       then fail Bounds (Some field.operand_span)
   | Bit_run { size = None; _ } -> ());
   { field; start; width }
@@ -151,12 +152,12 @@ let check ~whole_bytes fields =
           match field.format with
           | Bit_run { run = Bytes_run; _ } -> phase
           | Bit_integer _ | Bit_run { run = Bits_run | Pad_run; _ } ->
-              (phase + placed.width) mod 8
+              Int64.rem (phase +| placed.width) 8L
         in
-        ((start + placed.width, phase), placed))
-      (0, 0) fields
+        ((start +| placed.width, phase), placed))
+      (0L, 0L) fields
   in
-  if whole_bytes && length mod 8 <> 0 then fail Bounds None;
+  if whole_bytes && Int64.rem length 8L <> 0L then fail Bounds None;
   (placed, length)
 
 (* --- Write *)
@@ -178,10 +179,13 @@ let integer_bit ~width ~(endian : Ast.endian) bits k =
   in
   Int64.(logand (shift_right_logical bits from_low) 1L) = 1L
 
+(* The value has been reserved, so its bits are counted by an [int]. *)
 let write placed ~length =
+  let length = Int64.to_int length in
   let store = Bytes.make ((length + 7) / 8) '\000' in
   List.iter
     (fun { field; start; width } ->
+      let start = Int64.to_int start and width = Int64.to_int width in
       match field.format with
       | Bit_integer { endian; _ } ->
           let bits = Exact.low_bits (integer_operand field) in

@@ -689,7 +689,7 @@ and view_constants state span nodes bits (home : Value.origin) :
 and owned_view state span bits : Core_ir.constant list =
   let owner = Bit_string.owner bits in
   (* every bit position of the owner fits the [int] of an offset *)
-  if Bit_string.owner_size owner > Int32.to_int Int32.max_int / 8 then
+  if Bit_string.owner_size owner > Int32.to_int (Int32.div Int32.max_int 8l) then
     refuse Constant_too_large span;
   let int value : Core_ir.constant =
     Integer { integer = I32; value = Exact.of_int value }
@@ -1378,8 +1378,10 @@ and lower_list cx builder (exp : Typed_tree.exp) elements =
     construction ~name:"list" ~placed:(Core_ir.heap cx.state.authority) cx builder exp.span list_leaf cons
       (element @ tail)
   in
-  List.fold_right cell lowered
+  List.fold_left
+    (fun tail element -> cell element tail)
     [ Core_ir.Constant (nullary_construction cx.state exp.span nil) ]
+    (List.rev lowered)
 
 and lower_apply ~name cx builder (exp : Typed_tree.exp) =
   let head, applied = spine exp [] in
@@ -2694,12 +2696,12 @@ and lower_bits cx env ~read (pat : Typed_tree.pat) (layout : Bit_pattern.t) subj
               let bound = fresh cx (Value_var.name var) field.term_span (Integer I32) in
               (Some bound, Core_ir.Var bound)
         in
-        let at_start = start = Some 0 in
+        let at_start = start = Some 0L in
         let bound_offset, offset = bind (if at_start then Some offset else None) in
         let bound_length, length =
           bind
             (match width with
-            | Some width -> Some (integer_constant I32 (Exact.of_int width))
+            | Some width -> Some (integer_constant I32 (Exact.of_int64 width))
             | None -> if Option.is_none size && at_start then Some length else None)
         in
         ( View { offset = bound_offset; length = bound_length },
@@ -2716,9 +2718,9 @@ and lower_bits cx env ~read (pat : Typed_tree.pat) (layout : Bit_pattern.t) subj
             ~some:(fun (var, leaves) -> Var_map.add var (Operands leaves) env)
             bound
         in
-        let after = Option.bind start (fun start -> Option.map (Int.add start) width) in
+        let after = Option.bind start (fun start -> Option.map (Int64.add start) width) in
         (j + 1, after, env, field :: fields))
-      (0, Some 0, env, []) layout.fields
+      (0, Some 0L, env, []) layout.fields
   in
   ( {
       Core_ir.subject = view_type pat;

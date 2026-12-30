@@ -347,7 +347,7 @@ let started = [ goes; goes; goes; declines 1 [] ]
 
 (* The clock at the second [n], its timer served and its message taken. *)
 let tick n : App_run.choice list =
-  [ Observe (1000 * n); Fire { process = slot 0; token = 2 }; goes ]
+  [ Observe (Int64.of_int (1000 * n)); Fire { process = slot 0; token = 2 }; goes ]
 
 let asked = [ room 4; goes ]
 let answered = [ signal 1; goes ]
@@ -439,7 +439,7 @@ let recorded =
       ~change:(fun _ ->
         Opened
           { device = 0; operation = 1; arguments = [ Exact.of_int 2 ];
-            opening = Lent (Room max_int) })
+            opening = Lent (Room 0x3FFF_FFFF) })
       "agrees";
     compares "a device lent twice" twice [ lends "abc"; declines 2 [ 0 ]; goes; goes; goes ] ~at:1
       ~change:(fun _ -> opened (Lent (Bytes "abc")))

@@ -7,12 +7,21 @@
 (** [placed ~writer field value] is [value] in the bits of [field], every
     other bit zero.
     @raise Invalid_argument when [value] does not fit [field]. *)
-val placed : writer:string -> Image.word_field -> int -> int
+val placed : writer:string -> Image.word_field -> int -> int32
 
-(** [add buffer ~bytes value] adds the [bytes] low bytes of [value]. *)
-val add : Buffer.t -> bytes:int -> int -> unit
+(** [add buffer ~bytes value] adds the [bytes] low bytes of [value], at
+    most four. *)
+val add : Buffer.t -> bytes:int -> int32 -> unit
 
 (** [put bytes ~writer ~base field value] writes [value] into [field] of the
     layout that starts at [base] in [bytes].
     @raise Invalid_argument when [value] does not fit [field]. *)
 val put : Bytes.t -> writer:string -> base:int -> Image.field -> int -> unit
+
+(** [put] of a value that an [int] may not hold. *)
+val put_wide : Bytes.t -> writer:string -> base:int -> Image.field -> int64 -> unit
+
+(** [put_word bytes ~writer ~base field word] writes the 32 bits of [word] into
+    [field], of four bytes, as [put] does.
+    @raise Invalid_argument when [field] has another size. *)
+val put_word : Bytes.t -> writer:string -> base:int -> Image.field -> int32 -> unit

@@ -1130,7 +1130,7 @@ let limit_unstated (app : Toml_table.t) (refusal : Sendable.refusal) =
 type ring = {
   mailbox : Container.mailbox option;
   argument : int option;
-  mailbox_bytes : int;
+  mailbox_bytes : int64;
   watches : int;
 }
 
@@ -1138,8 +1138,9 @@ type ring = {
    lets through. *)
 let record_bytes ~message_limit (figures : Sendable.figures) =
   let largest = min figures.largest message_limit in
-  Image.record_framing_bytes
-  + (Image.word_bytes * ((largest + Image.word_bytes - 1) / Image.word_bytes))
+  Int64.of_int
+    (Image.record_framing_bytes
+    + (Image.word_bytes * ((largest + Image.word_bytes - 1) / Image.word_bytes)))
 
 (* The ring of the class at the position [entry]: the descriptors of its messages
    and, for a spawned class, of its argument, and the bytes and registrations that
@@ -1156,7 +1157,7 @@ let ring_of messages ~message_limit entry (stated : Manifest.process_class)
   let refuse_key key format = Toml_table.refuse_key stated.table key format in
   let argument = App_messages.argument messages ~entry in
   let for_argument =
-    Option.fold ~none:0
+    Option.fold ~none:0L
       ~some:(fun ({ figures; _ } : App_messages.numbered) -> record_bytes ~message_limit figures)
       argument
   in
@@ -1176,7 +1177,7 @@ let ring_of messages ~message_limit entry (stated : Manifest.process_class)
             if bytes >= for_argument then bytes
             else
               refuse_key "mailbox_bytes"
-                " is %d, and the class needs %d, for the argument of a spawned process" bytes
+                " is %Ld, and the class needs %Ld, for the argument of a spawned process" bytes
                 for_argument
         | Some _ | None -> for_argument
       in
@@ -1192,7 +1193,8 @@ let ring_of messages ~message_limit entry (stated : Manifest.process_class)
           ~default:((if registers then Budget.default_registrations else 0) + watches)
       in
       let for_message = record_bytes ~message_limit figures in
-      let least = max for_message for_argument + (Image.marker_bytes * registrations) in
+      let markers = Int64.of_int (Image.marker_bytes * registrations) in
+      let least = Int64.add (Int64.max for_message for_argument) markers in
       let largest =
         if for_argument > for_message then "the largest argument of a spawned process"
         else "its largest message"
@@ -1201,23 +1203,23 @@ let ring_of messages ~message_limit entry (stated : Manifest.process_class)
         { mailbox = Some { descriptor = number; registrations }; argument; mailbox_bytes; watches }
       in
       (match stated_bytes with
-      | None -> of_bytes (max least Budget.default_mailbox_bytes)
+      | None -> of_bytes (Int64.max least (Int64.of_int Budget.default_mailbox_bytes))
       | Some bytes when bytes >= least -> of_bytes bytes
       | Some bytes when registrations = 0 ->
-          refuse_key "mailbox_bytes" " is %d, and the mailbox needs %d, for %s" bytes least largest
+          refuse_key "mailbox_bytes" " is %Ld, and the mailbox needs %Ld, for %s" bytes least largest
       | Some bytes ->
           refuse_key "mailbox_bytes"
-            " is %d, and the mailbox needs %d, for %s and the markers of %d registrations%s" bytes
+            " is %Ld, and the mailbox needs %Ld, for %s and the markers of %d registrations%s" bytes
             least largest registrations
             (if Option.is_some stated_registrations then ""
              else
                Printf.sprintf
-                 ", as many as a class has that states none: write mailbox_bytes = %d, or add \
+                 ", as many as a class has that states none: write mailbox_bytes = %Ld, or add \
                   registrations = COUNT, the most timers, monitors, reply targets and watches of \
                   devices that a process of it holds at once"
                  least))
 
-let bytes_of (depth : Call_depth.depth) = Image.word_bytes * depth.words
+let bytes_of (depth : Call_depth.depth) = Int64.of_int (Image.word_bytes * depth.words)
 
 (* The stack of a class: what its table states; or what the calls occupy, where
    that has a bound; or the default, or the part that is known where it is more. *)
@@ -1225,11 +1227,11 @@ let stack_of (stated : Manifest.process_class) (depth : Call_depth.depth) =
   match (stated.stack_bytes, depth.unbounded) with
   | Some bytes, _ -> bytes
   | None, None -> bytes_of depth
-  | None, Some _ -> max Budget.default_stack_bytes (bytes_of depth)
+  | None, Some _ -> Int64.max (Int64.of_int Budget.default_stack_bytes) (bytes_of depth)
 
 (* What a slot of a class takes beside its heap. *)
 let beside_heap (stated : Manifest.process_class) { mailbox_bytes; _ } depth =
-  stack_of stated depth + stated.scratch_bytes + mailbox_bytes
+  Int64.add (stack_of stated depth) (Int64.add stated.scratch_bytes mailbox_bytes)
 
 (* What to say of a stated stack that the deepest calls do not fit.  It is no
    refusal: the program may never make those calls. *)
@@ -1240,8 +1242,8 @@ let short_stack (stated : Manifest.process_class) (depth : Call_depth.depth) =
       match
         Toml_table.judged (fun () ->
             Toml_table.refuse_key stated.table key
-              " is %d, and the calls %s need %d: a process that gets that deep stops with \
-               StackLimit; write %s = %d, or remove the line and the build writes it"
+              " is %Ld, and the calls %s need %Ld: a process that gets that deep stops with \
+               StackLimit; write %s = %Ld, or remove the line and the build writes it"
               bytes (Project_listing.chain depth) needed key needed)
       with
       | Ok no_warning -> no_warning
@@ -1278,10 +1280,10 @@ let prepare ~kinds ~libraries ~sounds ~(manifest : Manifest.t) ~path text =
   let class_of (emitted : Emit.program) (stated : Manifest.process_class) ring needs entry depth =
     let frame = Image.word_bytes * ((List.nth emitted.functions entry).code.last_slot + 1) in
     (match stated.stack_bytes with
-    | Some bytes when bytes < frame ->
+    | Some bytes when Int64.compare bytes (Int64.of_int frame) < 0 ->
         refuse
           (Printf.sprintf
-             "process class %s: stack_bytes is %d, and the frame of its entry function alone needs %d"
+             "process class %s: stack_bytes is %Ld, and the frame of its entry function alone needs %d"
              stated.name bytes frame)
     | Some _ | None -> ());
     let built : Container.process_class =

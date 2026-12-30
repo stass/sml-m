@@ -186,15 +186,15 @@ let request values : Container.request = { device = "BLUETOOTH"; values; end_pol
 (* The parameters are bytes, description, first, identifier, notify, place, read,
    service and write. *)
 let of_characteristic ?(first = "") ?(place = 0) name ~length ~service ~identifier (read, write, notify) =
-  let flag flag = number (Bool.to_int flag) in
+  let flag flag = number (if flag then 1L else 0L) in
   ( name,
     request
-      [ number length; text name; text first; bytes identifier; flag notify; number place; flag read;
+      [ number (Int64.of_int length); text name; text first; bytes identifier; flag notify; number (Int64.of_int place); flag read;
         bytes service; flag write ] )
 
 (* The parameters are bytes, key, listed and name. *)
 let of_advertisement ~name ~listed ~key ~length =
-  request [ number length; text key; text listed; text name ]
+  request [ number (Int64.of_int length); text key; text listed; text name ]
 
 let lamp_service = "321630de24e15ba1918fd611654781c7"
 let brightness = "c329853705375a12836bd7fdfc04564a"
@@ -606,7 +606,7 @@ let answered text =
   let is_printable c = c >= ' ' && c <= '~' in
   let admits ({ values; _ } : Device_kind.parameter) (value : Container.value) =
     match (values, value) with
-    | Flag, Number number -> number = 0 || number = 1
+    | Flag, Number number -> number = 0L || number = 1L
     | Integers { least; greatest; _ }, Number number -> least <= number && number <= greatest
     | Bytes { least; greatest }, Text text -> least <= String.length text && String.length text <= greatest
     | (Words _ | Pad _), _ | (Flag | Integers _), Text _ | Bytes _, Number _ -> false

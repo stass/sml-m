@@ -36,13 +36,13 @@ let every_kind () =
   let section =
     written
       [
-        Constructor { tag = 1; payload = { slots = 2; bitmap = [ 0b10 ] } };
-        Cell { slots = 1; bitmap = [ 0b1 ] };
+        Constructor { tag = 1; payload = { slots = 2; bitmap = [ 0b10l ] } };
+        Cell { slots = 1; bitmap = [ 0b1l ] };
         Packed_array Two_bytes;
-        Run_array { slots = 2; bitmap = [ 0b10 ] };
+        Run_array { slots = 2; bitmap = [ 0b10l ] };
         Vector { array = 6 };
         Cell { slots = 0; bitmap = [] };
-        Cell { slots = 33; bitmap = [ 1; 1 ] };
+        Cell { slots = 33; bitmap = [ 1l; 1l ] };
       ]
   in
   Alcotest.(check (list int))
@@ -72,7 +72,7 @@ let closure () =
   let section =
     written
       [
-        Closure { function_id = 5; payload = { slots = 3; bitmap = [ 0b101 ] } };
+        Closure { function_id = 5; payload = { slots = 3; bitmap = [ 0b101l ] } };
         Closure { function_id = 0; payload = { slots = 0; bitmap = [] } };
       ]
   in

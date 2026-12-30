@@ -69,7 +69,7 @@ module Gen
       tables = cx.tables
       parts = "constants, enumerations and record layouts"
       parts = "constants and enumerations" if tables.layouts.empty?
-      constants = tables.constants.map { "val #{_1.name.snake} : #{_1.value.is_a?(String) ? "string" : "int"}\n" }.join
+      constants = tables.constants.map { "val #{_1.name.snake} : #{constant_type(_1.value)}\n" }.join
       [banner(tables),
        doc("The tables of #{tables.path}: its #{parts}, as the " \
            "specification states them."),
@@ -121,7 +121,7 @@ module Gen
     def ml(cx)
       tables = cx.tables
       constants = tables.constants.map do
-        "let #{_1.name.snake} = #{_1.value.is_a?(String) ? "\"#{_1.value}\"" : number(_1.value, hex: _1.hex)}\n"
+        "let #{_1.name.snake} = #{constant_value(_1)}\n"
       end
       layouts = tables.layouts.map do |layout|
         fields = layout.fields.map do |field|
@@ -191,6 +191,23 @@ module Gen
         constructor(cx, enum, Gen.target(cx.tables, type, cell).name)
       in Int[hex:] then number(cell, hex:)
       end
+    end
+
+    # An int of the compiler has 31 bits: a constant beyond them is an int64.
+    INT = (-(2**30)...(2**30))
+
+    def constant_type(value)
+      return "string" if value.is_a?(String)
+
+      INT.cover?(value) ? "int" : "int64"
+    end
+
+    def constant_value(constant)
+      value = constant.value
+      return "\"#{value}\"" if value.is_a?(String)
+
+      text = number(value, hex: constant.hex)
+      INT.cover?(value) ? text : "#{text}L"
     end
 
     def number(value, hex:)

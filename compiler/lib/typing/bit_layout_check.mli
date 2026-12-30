@@ -29,7 +29,7 @@ type name_type =
 (** A name in scope.  [constant] is the value of a top-level [val] of an
     integer type, and [None] for every other name; a value that does not
     fit [int] may be given as any value outside [int]'s range. *)
-type scope_name = { name_type : name_type; constant : int option }
+type scope_name = { name_type : name_type; constant : Exact.t option }
 
 type subject = Subject_bytes | Subject_bits
 
@@ -150,7 +150,7 @@ val due_at : schedule -> int -> (int * check) list
 
 (** [static_width schedule j] is field [j]'s width in bits when it is
     static, and [None] when it is known only at its due field. *)
-val static_width : schedule -> int -> int option
+val static_width : schedule -> int -> int64 option
 
 (** The name of a rule in the specification of bit syntax; for a refused
     pairing, the name of its diagnostic. *)

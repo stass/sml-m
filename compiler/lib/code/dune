@@ -6,4 +6,4 @@
 (library
  (name code)
  (wrapped false)
- (libraries tables))
+ (libraries checked_int tables))

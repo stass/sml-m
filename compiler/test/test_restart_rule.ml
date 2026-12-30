@@ -14,12 +14,12 @@ let limit, window_ms =
 (* A clock of a tick a millisecond, the wait of the specification's first
    restart. *)
 let rule on_fault =
-  Restart_rule.make ~hz:1000 { on_fault; on_return = Stay_ended; limit; window_ms }
+  Restart_rule.make ~hz:1000 { on_fault; on_return = Stay_ended; limit; window_ms = Int64.of_int window_ms }
 
 let decision_text : Restart_rule.decision -> string = function
   | Stays_ended -> "stays"
-  | Restarts_after wait -> string_of_int wait
-  | App_restarts_after wait -> "app " ^ string_of_int wait
+  | Restarts_after wait -> Int64.to_string wait
+  | App_restarts_after wait -> "app " ^ Int64.to_string wait
   | Allowance_spent -> "spent"
 
 (* What the last end decides of a slot whose processes ended by a fault when its
@@ -28,8 +28,8 @@ let decision_text : Restart_rule.decision -> string = function
 let decided on_fault times =
   let next (rule, before, _) time =
     let ran = time - before in
-    let rule = Restart_rule.halted rule ~ran:(ran / 2) in
-    let decision, rule = Restart_rule.ended rule By_fault ~ran:(ran - (ran / 2)) in
+    let rule = Restart_rule.halted rule ~ran:(Int64.of_int (ran / 2)) in
+    let decision, rule = Restart_rule.ended rule By_fault ~ran:(Int64.of_int (ran - (ran / 2))) in
     (rule, time, decision_text decision)
   in
   let _, _, decision = List.fold_left next (rule on_fault, 0, "nothing") times in
@@ -52,7 +52,7 @@ let every_end () =
     (List.sort_uniq String.compare (List.map wait_of (List.tl lines)))
 
 let policies () =
-  let decided how = decision_text (fst (Restart_rule.ended (rule Restart) how ~ran:1)) in
+  let decided how = decision_text (fst (Restart_rule.ended (rule Restart) how ~ran:1L)) in
   Alcotest.(check (list string)) "a fault, a return" [ "1"; "stays" ]
     [ decided By_fault; decided By_return ]
 
@@ -60,15 +60,15 @@ let policies () =
    spends it. *)
 let doubles () =
   let stated : Restart_rule.stated =
-    { on_fault = Restart; on_return = Restart; limit = 16; window_ms = 1 }
+    { on_fault = Restart; on_return = Restart; limit = 16; window_ms = 1L }
   in
   let rec waits rule =
-    match Restart_rule.ended rule By_return ~ran:0 with
+    match Restart_rule.ended rule By_return ~ran:0L with
     | Restarts_after wait, rule -> wait :: waits rule
     | (Stays_ended | App_restarts_after _ | Allowance_spent), _ -> []
   in
   Alcotest.(check (list int)) "the waits" (List.init 16 (fun n -> 33 * (1 lsl n)))
-    (waits (Restart_rule.make ~hz:32_768 stated))
+    (List.map Int64.to_int (waits (Restart_rule.make ~hz:32_768 stated)))
 
 let () =
   Alcotest.run "restart rule"

@@ -679,7 +679,8 @@ let bits_match env bound (bits : Core_ir.bit_pattern) =
     match (written, named) with
     | [], _ -> if start = length then Some bound else None
     | ({ term; format; _ } : Bit_pattern.field) :: written, named_here :: named -> (
-        match (Bit_layout_check.static_width bits.layout.schedule j, format) with
+        let width = Option.map Int64.to_int (Bit_layout_check.static_width bits.layout.schedule j) in
+        match (width, format) with
         | None, Bit_run { size = None; _ } ->
             if start <= length then Some (view bound named_here ~start ~width:(length - start))
             else None
@@ -728,8 +729,8 @@ let rec matches objects env bound (pattern : Core_ir.pattern)
   | Pat_length { bound = length_bound; subject = _ }, Integer { value; _ } ->
       let holds =
         match length_bound with
-        | Exactly length -> Exact.equal value (Exact.of_int length)
-        | At_least length -> Exact.compare value (Exact.of_int length) >= 0
+        | Exactly length -> Exact.equal value (Exact.of_int64 length)
+        | At_least length -> Exact.compare value (Exact.of_int64 length) >= 0
       in
       if holds then Some bound else None
   | Pat_length _, (Float _ | Bool _ | Char _ | Constructed _ | Object _) -> None
@@ -924,9 +925,9 @@ let rec scalars acc (pattern : Core_ir.pattern) =
 
 (* The length a pattern names and the next, for a view in a payload. *)
 and length_scalars (Exactly length | At_least length) subject =
-  let unit = match (subject : Core_ir.view_type) with Bytes_view -> 8 | Bits_view -> 1 in
-  let int n : Core_ir.constant = Integer { integer = I32; value = Exact.of_int n } in
-  [ int length; int (length + unit) ]
+  let unit = match (subject : Core_ir.view_type) with Bytes_view -> 8L | Bits_view -> 1L in
+  let int n : Core_ir.constant = Integer { integer = I32; value = Exact.of_int64 n } in
+  [ int length; int (Int64.add length unit) ]
 
 and constant_scalars acc (constant : Core_ir.constant) =
   match constant with
@@ -1005,8 +1006,8 @@ and payloads program named depth leaves =
 let length_samples subjects (rules : Core_ir.rule list) leaf :
     Core_ir.constant list =
   let around length (subject : Core_ir.view_type) =
-    let unit = match subject with Bytes_view -> 8 | Bits_view -> 1 in
-    [ length - unit; length; length + unit ]
+    let unit = match subject with Bytes_view -> 8L | Bits_view -> 1L in
+    [ Int64.sub length unit; length; Int64.add length unit ]
   in
   let rec named (pattern : Core_ir.pattern) =
     match pattern with
@@ -1026,11 +1027,11 @@ let length_samples subjects (rules : Core_ir.rule list) leaf :
     (fun (rule : Core_ir.rule) ->
       List.concat (List.map2 at_leaf subjects rule.patterns))
     rules
-  |> List.cons 0
-  |> List.filter (fun length -> length >= 0)
-  |> List.sort_uniq Int.compare
+  |> List.cons 0L
+  |> List.filter (fun length -> length >= 0L)
+  |> List.sort_uniq Int64.compare
   |> List.map (fun length : Core_ir.constant ->
-         Integer { integer = I32; value = Exact.of_int length })
+         Integer { integer = I32; value = Exact.of_int64 length })
 
 (* [differs program subjects rules decision] is a sampled subject value
    for which the decision's tree and first-match selection disagree. *)

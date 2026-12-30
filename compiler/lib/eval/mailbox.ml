@@ -8,7 +8,7 @@ type timer = {
   bytes : string;
   period : Logical_time.ticks option;
   due : Logical_time.ticks option;  (** [None] once a timer that fires once has *)
-  firings : int;  (** those that no delivery has taken *)
+  firings : int64;  (** those that no delivery has taken *)
 }
 
 (* A target is answered once, and then holds the answer until its delivery.  The
@@ -46,9 +46,9 @@ let stride registrations =
   from 1
 
 let next_token ~registrations ~bits token =
-  let stride = stride registrations in
-  let next = (token + stride) mod (1 lsl bits) in
-  if next < stride then next + stride else next
+  let stride = Int64.of_int (stride registrations) in
+  let next = Int64.rem (Int64.add token stride) (Int64.shift_left 1L bits) in
+  if next < stride then Int64.add next stride else next
 
 (* The slot and the registration that [token] names. *)
 let named { slots; _ } token =
@@ -70,7 +70,9 @@ let send mailbox bytes = { mailbox with ring = mailbox.ring @ [ Sent bytes ] }
    the mailbox. *)
 let hold_in mailbox registration (slot, { last; _ }) =
   let registrations = Slots.cardinal mailbox.slots in
-  let token = next_token ~registrations ~bits:token_bits last in
+  let token =
+    Int64.to_int (next_token ~registrations ~bits:token_bits (Int64.of_int last))
+  in
   let slots = Slots.add slot { last = token; held = Some registration } mailbox.slots in
   (slot, token, { mailbox with slots })
 
@@ -79,7 +81,7 @@ let hold mailbox registration =
   Option.map (hold_in mailbox registration) (Slots.min_binding_opt (free mailbox))
 
 let register mailbox ~due ~period bytes =
-  hold mailbox (Timer { bytes; period; due = Some due; firings = 0 })
+  hold mailbox (Timer { bytes; period; due = Some due; firings = 0L })
   |> Option.map (fun (_, token, mailbox) -> (token, mailbox))
 
 type target = { slot : int; serial : int }
@@ -124,7 +126,7 @@ let serve mailbox ~clock token =
   | Some (slot, Timer ({ due = Some due; _ } as timer)) when due <= clock ->
       let count, due =
         match timer.period with
-        | None -> (1, None)
+        | None -> (1L, None)
         | Some period ->
             let count, next = Logical_time.late ~clock ~due ~period in
             (count, Some next)
@@ -207,7 +209,7 @@ let due mailbox ~clock =
 
 type item =
   | Message of string
-  | Firing of { token : token; missed : int; bytes : string }
+  | Firing of { token : token; missed : int64; bytes : string }
   | Answer of { token : token; bytes : string }
   | Signal of { token : token; bytes : string }
   | End of { token : token; ended : Isa.end_kind; bytes : string }
@@ -217,8 +219,8 @@ type item =
 let pending { slots; _ } slot =
   match Slots.find_opt slot slots with
   | Some { last = token; held = Some (Timer ({ bytes; period; firings; _ } as timer)) }
-    when firings > 0 ->
-      let left = Option.map (fun _ -> Timer { timer with firings = 0 }) period in
+    when firings > 0L ->
+      let left = Option.map (fun _ -> Timer { timer with firings = 0L }) period in
       Some (Firing { token; missed = Logical_time.missed ~count:firings; bytes }, left)
   | Some { last = token; held = Some (Target { answer = Some bytes; serial = _ }) } ->
       Some (Answer { token; bytes }, None)
@@ -270,10 +272,10 @@ let describe { slots; ring; last_serial = _ } =
     match held with
     | None -> "free"
     | Some
-        ( Timer { firings = 0; _ } | Target { answer = None; _ } | Watch { fired = false; _ }
+        ( Timer { firings = 0L; _ } | Target { answer = None; _ } | Watch { fired = false; _ }
         | Monitor { ended = None; _ } ) ->
         "waits"
-    | Some (Timer { firings; _ }) -> string_of_int firings
+    | Some (Timer { firings; _ }) -> Int64.to_string firings
     | Some
         ( Target { answer = Some _; _ } | Watch { fired = true; _ } | Monitor { ended = Some _; _ } ) ->
         "1"

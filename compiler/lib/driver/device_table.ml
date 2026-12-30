@@ -28,7 +28,7 @@ let of_top top =
 let shown_value ({ parameter; values; _ } : Device_kind.parameter) =
   match values with
   | Flag -> "false"
-  | Integers { least; _ } -> string_of_int least
+  | Integers { least; _ } -> Int64.to_string least
   | Words _ | Bytes _ | Pad _ -> Printf.sprintf "\"%s\"" (String.uppercase_ascii parameter)
 
 let choice ({ parameter; values; _ } : Device_kind.parameter) =

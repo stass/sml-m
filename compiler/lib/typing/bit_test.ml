@@ -14,7 +14,7 @@
    Callers: the match check, and match compilation, which asks of each
    field and each content alone what [within] asks of all of them. *)
 
-type lengths = Exactly of int | At_least of int
+type lengths = Exactly of int64 | At_least of int64
 
 (* A size as a test reads it: a name that a binder of the pattern binds,
    by that binder's field; any other name, a constant, by its variable. *)
@@ -26,7 +26,7 @@ type size =
 
 type format =
   | Integer of { signed : bool; width : int; endian : Ast.endian }
-  | Run of { run : Ast.run; size : size option; max : int option }
+  | Run of { run : Ast.run; size : size option; max : Exact.t option }
 
 type check =
   | Presence
@@ -75,7 +75,7 @@ let equal_format a b =
   | Run a, Run b ->
       a.run = b.run
       && Option.equal equal_size a.size b.size
-      && Option.equal Int.equal a.max b.max
+      && Option.equal Exact.equal a.max b.max
   | (Integer _ | Run _), _ -> false
 
 let equal_check a b =
@@ -187,9 +187,9 @@ let static_prefix schedule count =
       if j < count then Bit_layout_check.static_width schedule j else None
     with
     | None -> (j, at)
-    | Some width -> go (j + 1) (at + width)
+    | Some width -> go (j + 1) (Int64.add at width)
   in
-  go 0 0
+  go 0 0L
 
 (* Field [j]'s tests; [end_tested]: its end is neither static nor the
    subject's, so that reaching it is a test; [last]: it is the last

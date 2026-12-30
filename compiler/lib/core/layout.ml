@@ -757,14 +757,14 @@ let describe_too_large_object { oversized; words; _ } =
    words or part of them. *)
 let bitmap words =
   let bits = Image.bitmap_word_bits in
-  let map = Array.make ((List.length words + bits - 1) / bits) 0 in
+  let map = Array.make ((List.length words + bits - 1) / bits) 0l in
   List.iteri
     (fun index word ->
       match word with
       | Scalar -> ()
       | Reference | Nullable_reference ->
           let k = index / bits in
-          map.(k) <- map.(k) lor (1 lsl (index mod bits)))
+          map.(k) <- Int32.logor map.(k) (Int32.shift_left 1l (index mod bits)))
     words;
   Array.to_list map
 
@@ -790,6 +790,6 @@ let rec element_slots shapes = function
 let capacity = function
   | Bitmap _ | Named_array _ -> None
   | Element (Packed width) ->
-      Some (Image.element_payload_bytes / packed_bytes width)
+      Some (Int64.of_int (Image.element_payload_bytes / packed_bytes width))
   | Element (Run []) -> Some Image.max_count
-  | Element (Run words) -> Some (Image.element_payload_words / List.length words)
+  | Element (Run words) -> Some (Int64.of_int (Image.element_payload_words / List.length words))

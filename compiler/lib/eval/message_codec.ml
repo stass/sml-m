@@ -141,7 +141,8 @@ let tag_bytes constructors =
 
 let put_number out ~bytes bits =
   for i = 0 to bytes - 1 do
-    Buffer.add_uint8 out (Int64.to_int (Int64.shift_right_logical bits (8 * i)) land 0xff)
+    Buffer.add_uint8 out
+      (Int64.to_int (Int64.logand (Int64.shift_right_logical bits (8 * i)) 0xFFL))
   done
 
 let put_int out ~bytes n = put_number out ~bytes (Int64.of_int n)

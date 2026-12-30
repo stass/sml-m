@@ -109,17 +109,18 @@ let ends_section kind =
       @ [ Printf.sprintf "%s = %d" (end_count kind) (List.length kind.ends) ])
 
 let limits = function
-  | Flag -> (0, 1)
-  | Integers { least; greatest; _ } | Bytes { least; greatest } -> (least, greatest)
-  | Words words -> (0, List.length words - 1)
-  | Pad _ -> (0, (1 lsl Isa.slot_bits) - 1)
+  | Flag -> (0L, 1L)
+  | Integers { least; greatest; _ } -> (least, greatest)
+  | Bytes { least; greatest } -> (Int64.of_int least, Int64.of_int greatest)
+  | Words words -> (0L, Int64.of_int (List.length words - 1))
+  | Pad _ -> (0L, Int64.pred (Int64.shift_left 1L Isa.slot_bits))
 
 let is_pad { Device_kind.values; _ } =
   match values with Pad _ -> true | Flag | Integers _ | Words _ | Bytes _ -> false
 
 let parameters_section kind =
   let name { Device_kind.parameter; _ } = parameter in
-  let value name number = line "#define\t%s\t\\\n\tINT64_C(%d)" name number in
+  let value name number = line "#define\t%s\t\\\n\tINT64_C(%Ld)" name number in
   let limits_and_default { Device_kind.parameter; values; default = of_none } =
     let first, last = limits values in
     value (least kind parameter) first
@@ -380,7 +381,8 @@ let verifier_table kinds =
     ^ lines row kind.operations
   in
   laid Image.kind_table_size (fun bytes ->
-      put bytes Image.kind_table_magic Image.kinds_magic;
+      Image_word.put_wide bytes ~writer:"Kinds_c.verifier_table" ~base:0 Image.kind_table_magic
+        Image.kinds_magic;
       put bytes Image.kind_table_kind_count (List.length kinds))
   ^ lines stated kinds
 

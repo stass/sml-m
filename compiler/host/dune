@@ -6,4 +6,4 @@
 (library
  (name host)
  (wrapped false)
- (libraries unix))
+ (libraries checked_int unix))

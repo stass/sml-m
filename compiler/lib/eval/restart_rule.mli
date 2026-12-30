@@ -14,7 +14,7 @@ type stated = {
   on_fault : policy;
   on_return : policy;
   limit : int;  (** at least one *)
-  window_ms : int;  (** at least one *)
+  window_ms : int64;  (** at least one *)
 }
 
 (** The rule of one slot, with its history. *)

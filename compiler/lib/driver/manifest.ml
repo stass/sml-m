@@ -11,10 +11,10 @@ type process_class = {
   start : int;
   slots : int;
   memory : Image.process_memory;
-  stack_bytes : int option;
-  heap_space_bytes : int option;
-  scratch_bytes : int;
-  mailbox_bytes : int option;
+  stack_bytes : int64 option;
+  heap_space_bytes : int64 option;
+  scratch_bytes : int64;
+  mailbox_bytes : int64 option;
   registrations : int option;
   restart : Container.restart option;
   table : Toml_table.t;
@@ -31,7 +31,7 @@ type t = {
 }
 
 let word_bytes = 4
-let size_end = 1 lsl 32
+let size_end = 0x1_0000_0000L
 
 (* A class's counts are two bytes each in an image. *)
 let max_count = 0xFFFF
@@ -54,9 +54,14 @@ let size table key ~least =
   if not (states table key) then None
   else begin
     let bytes = number table key in
-    if bytes < least || bytes >= size_end || bytes mod word_bytes <> 0 then
-      refuse_key table key " is not a whole number of %d-byte words from %d to %d bytes" word_bytes
-        least (size_end - word_bytes);
+    let word = Int64.of_int word_bytes in
+    if
+      Int64.compare bytes (Int64.of_int least) < 0
+      || Int64.compare bytes size_end >= 0
+      || not (Int64.equal (Int64.rem bytes word) 0L)
+    then
+      refuse_key table key " is not a whole number of %Ld-byte words from %d to %Ld bytes" word
+        least (Int64.sub size_end word);
     Some bytes
   end
 
@@ -114,12 +119,12 @@ let on_exit table : Image.exit_policy =
 (* The restart limit and window, stated together or not at all. *)
 let restart_bound table =
   let limit_key = "restart_limit" and window_key = "restart_window_ms" in
-  let read key ~least ~most =
+  let read between key ~least ~most =
     if states table key then Some (between table key ~least ~most) else None
   in
   match
-    ( read limit_key ~least:Image.least_restart_limit ~most:Image.greatest_restart_limit,
-      read window_key ~least:1 ~most:(size_end - 1) )
+    ( read between limit_key ~least:Image.least_restart_limit ~most:Image.greatest_restart_limit,
+      read wide_between window_key ~least:1L ~most:(Int64.pred size_end) )
   with
   | Some limit, Some window_ms -> Some (limit, window_ms)
   | None, None -> None
@@ -210,7 +215,7 @@ let process table =
     stack_bytes = size table "stack_bytes" ~least:word_bytes;
     heap_space_bytes = size table "heap_space_bytes" ~least:word_bytes;
     scratch_bytes =
-      Option.value (size table "scratch_bytes" ~least:0) ~default:Budget.default_scratch_bytes;
+      Option.value (size table "scratch_bytes" ~least:0) ~default:(Int64.of_int Budget.default_scratch_bytes);
     mailbox_bytes = size table "mailbox_bytes" ~least:word_bytes;
     registrations =
       (if states table "registrations" then Some (count table "registrations" ~least:0) else None);
@@ -240,12 +245,13 @@ let slots_told_apart tables classes =
   let registrations { registrations; _ } = Option.value registrations ~default:0 in
   let slots = List.fold_left (fun sum { slots; _ } -> sum + slots) 0 classes in
   let most = List.fold_left (fun most stated -> max most (registrations stated)) 0 classes in
-  if slots * most > size_end then
+  if Int64.compare (Int64.mul (Int64.of_int slots) (Int64.of_int most)) size_end > 0 then
     let table, _ =
       List.find (fun (_, stated) -> registrations stated = most) (List.combine tables classes)
     in
     refuse_key table "registrations"
-      " is %d, and the app has %d process slots: the two may multiply to at most %d" most slots size_end
+      " is %d, and the app has %d process slots: the two may multiply to at most %Ld" most slots
+      size_end
 
 let processes tables =
   let classes = List.map process tables in

@@ -11,8 +11,8 @@ val slots : Manifest.process_class list -> int
     Each class comes with the bytes that one slot of it takes beside its heap: its
     stack, its scratch and its ring.  [text_ring_bytes] is the ring of the app's text
     queue, where it has one, which is settled before a heap is shared too. *)
-val range : text_ring_bytes:int option -> (Manifest.process_class * int) list -> Container.shared_heap option
+val range : text_ring_bytes:int option -> (Manifest.process_class * int64) list -> Container.shared_heap option
 
 (** [most range built] is the heap that a class states, or the share of [range],
     the app's, for one that shares. *)
-val most : Container.shared_heap option -> Container.process_class -> int
+val most : Container.shared_heap option -> Container.process_class -> int64

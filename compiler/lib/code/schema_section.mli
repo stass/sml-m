@@ -19,7 +19,7 @@ and entry =
 (** The alternatives are those of the constructors in order, each of its
     representation, so none is written where no reader takes it. *)
 and datatype =
-  | Flat of { slots : int; layout : int list; alternatives : in_place list }
+  | Flat of { slots : int; layout : int32 list; alternatives : in_place list }
       (** [layout] is the reference bitmap of the [slots], the tag the first *)
   | Nullable of alternative_or_null list
   | Boxed of boxed list

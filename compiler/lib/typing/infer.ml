@@ -220,11 +220,10 @@ type cx = {
          of a known function or a primitive, each with that function's
          number of arguments: write-back makes each use of one a use of
          that function or primitive itself *)
-  mutable constants : int Var_map.t;
+  mutable constants : Exact.t Var_map.t;
       (* the binders of top-level [val]s whose definition is an integer or
          word literal, each with its value, which a bit layout reads as a
-         constant; a value beyond OCaml's [max_int] is held as [max_int],
-         which on a 64-bit host lies outside SMLMicro's [int] too *)
+         constant *)
   mutable matched_values : matched_value list;
       (* the value specifications that matching met since the marks were
          last solved, newest first, which [close_marks] reads *)
@@ -1116,16 +1115,21 @@ let fix_open cx env span name expected =
 let bit_size env earlier (size : Ast.size) : Bit_pattern.size =
   Bit_size.map (layout_var env earlier size.span) (Bit_size.of_ast size)
 
-(* The bound an accepted [max] gives: a literal or a constant. *)
+(* [value] or the end of [int] that is nearest to it. *)
+let nearest_int value =
+  let lowest, highest = Integer_arithmetic.form_bounds (Types.integer_form I32) in
+  if Exact.compare value lowest < 0 then lowest
+  else if Exact.compare value highest > 0 then highest
+  else value
+
+(* The bound an accepted [max] gives: a literal or a constant, whose type may hold
+   more than an [int].  A size is an [int], so the nearest one bounds it alike. *)
 let bit_max cx env (max : Ast.size) =
   match bit_size env [] max with
-  | Literal value -> (
-      match Exact.to_small_int value with
-      | Some value -> value
-      | None -> Internal_error.at max.span "an accepted max beyond int")
+  | Literal value -> value
   | Name var -> (
       match Var_map.find_opt var cx.constants with
-      | Some value -> value
+      | Some value -> nearest_int value
       | None -> Internal_error.at max.span "an accepted max is no constant")
   | Operation _ ->
       Internal_error.at max.span "an accepted max is an expression"
@@ -1192,13 +1196,9 @@ let note_constant cx (pattern : pending_pat) (definition : Ast.exp) =
   in
   match (pattern.desc, literal definition) with
   | Pat_bind var, Some (negative, magnitude) ->
-      let value =
-        if Int64.unsigned_compare magnitude (Int64.of_int max_int) > 0 then
-          max_int
-        else Int64.to_int magnitude
-      in
+      let value = Exact.of_unsigned_int64 magnitude in
       cx.constants <-
-        Var_map.add var (if negative then -value else value) cx.constants
+        Var_map.add var (if negative then Exact.negate value else value) cx.constants
   | ( ( Pat_wildcard | Pat_literal _ | Pat_bind _ | Pat_con _ | Pat_tuple _
       | Pat_record _ | Pat_list _ | Pat_as _ | Pat_bits _ ),
       _ ) ->

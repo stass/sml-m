@@ -1148,7 +1148,7 @@ let build_refusals () =
     {
       operand = Build_literal { negative = false; magnitude = 0L };
       field_format = Bit_integer { signed = false; width = 64; endian = Big_endian };
-      static_width = Some 64;
+      static_width = Some 64L;
       operand_span = span;
       field_format_span = span;
     }

@@ -8,7 +8,7 @@
 (** The payload of a shape read through a reference bitmap: its [slots]
     and the bitmap words of [Layout.bitmap], one for each 32 slots or part
     of them. *)
-type payload = { slots : int; bitmap : int list }
+type payload = { slots : int; bitmap : int32 list }
 
 (** The width of a packed array's element: one byte or two. *)
 type packed_width = One_byte | Two_bytes

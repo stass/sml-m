@@ -4,4 +4,4 @@
 (library
  (name kind)
  (wrapped false)
- (libraries syntax typing tables otoml))
+ (libraries checked_int syntax typing tables otoml))

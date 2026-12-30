@@ -58,7 +58,8 @@ let () =
       Bytes.blit image (start + entry) image start entry;
       Bytes.blit first 0 image (start + entry) entry;
       put image ~base:0 Image.header_crc32 0;
-      put image ~base:0 Image.header_crc32 (Container.crc32 (Bytes.to_string image));
+      put image ~base:0 Image.header_crc32
+        (Int32.to_int (Container.crc32 (Bytes.to_string image)) land 0xFFFF_FFFF);
       Out_channel.with_open_bin faulted (fun channel -> Out_channel.output_bytes channel image);
       Printf.printf "refused: %s, map entry 1\n"
         (Image.root_map_rule_info Map_keys_not_ascending).name

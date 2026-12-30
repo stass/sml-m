@@ -8,7 +8,7 @@ let facts () =
   let asks line =
     match List.map int_of_string (String.split_on_char ' ' line) with
     | [ start; app; slot; generation; count; number ] ->
-        Alcotest.(check int) line number (Draws.number ~start ~app { slot; generation } ~count)
+        Alcotest.(check int) line number (Int64.to_int (Draws.number ~start:(Int64.of_int start) ~app { slot; generation } ~count))
     | _ -> Alcotest.fail ("not a draw: " ^ line)
   in
   let lines = In_channel.with_open_text "chance_facts.txt" In_channel.input_lines in
@@ -58,7 +58,10 @@ let fitted ~start ~n times =
   let rec from count = function
     | 0 -> []
     | left ->
-        let drawn = Draws.number ~start ~app:0 { slot = 0; generation = 0 } ~count in
+        let drawn =
+          Int64.to_int
+            (Draws.number ~start ~app:0 { slot = 0; generation = 0 } ~count)
+        in
         if drawn < whole then (drawn mod n) :: from (count + 1) (left - 1)
         else from (count + 1) left
   in
@@ -67,10 +70,12 @@ let fitted ~start ~n times =
 (* The first start from 0 on whose first draws are as [right] says. *)
 let start_where right =
   let rec from start =
-    let drawn count = Draws.number ~start ~app:0 { slot = 0; generation = 0 } ~count in
-    if right drawn then (start, drawn 0) else from (start + 1)
+    let drawn count =
+      Int64.to_int (Draws.number ~start ~app:0 { slot = 0; generation = 0 } ~count)
+    in
+    if right drawn then (start, drawn 0) else from (Int64.succ start)
   in
-  from 0
+  from 0L
 
 (* A count of which a third of all draws are thrown away, the most for an [int]. *)
 let wasteful = (words / 3) + 1
@@ -97,9 +102,9 @@ let fits ?basis (start, n) =
 
 let fitting () =
   let holds (start, n) =
-    Alcotest.(check bool) (Printf.sprintf "start %d, count %d" start n) true (fits (start, n))
+    Alcotest.(check bool) (Printf.sprintf "start %Ld, count %d" start n) true (fits (start, n))
   in
-  List.iter holds (edges @ List.map (fun n -> (7, n)) counts)
+  List.iter holds (edges @ List.map (fun n -> (7L, n)) counts)
 
 (* The Basis with a fault in what it has for [part] of random.sml. *)
 let faulty ~part ~instead () : Infer.basis =
@@ -130,16 +135,16 @@ let faults_of_the_fitting () =
   caught "the last whole row is thrown away" ~part:limit ~instead:"number - left >= 0w0 - n - n"
     [ inside ];
   caught "a draw of 15 bits" ~part:"Primitive.randomDraw ()"
-    ~instead:"Primitive.andbU32 (Primitive.randomDraw (), 0wx7FFF)" [ (7, 1 lsl 30) ]
+    ~instead:"Primitive.andbU32 (Primitive.randomDraw (), 0wx7FFF)" [ (7L, 1 lsl 30) ]
 
 (* ---- Whose row it is ---- *)
 
 let two = class_ "first" ^ class_ "second"
 
-let beside text = app ~chance:5 ~classes:two (text ^ "\nfun first () = say (1000, 4)\n")
+let beside text = app ~chance:5L ~classes:two (text ^ "\nfun first () = say (1000, 4)\n")
 
-let row ?(chance = 5) ?(number = 0) address times =
-  List.init times (fun count -> Draws.number ~start:chance ~app:number address ~count mod 1000)
+let row ?(chance = 5L) ?(number = 0) address times =
+  List.init times (fun count -> Int64.to_int (Draws.number ~start:chance ~app:number address ~count) mod 1000)
 
 let apart () =
   let draws app turns =
@@ -153,18 +158,18 @@ let apart () =
   Alcotest.(check (list int))
     "another app's process"
     (row ~number:3 { slot = 0; generation = 0 } 4)
-    (numbers ~chance:5 ~number:3 "fun main () = say (1000, 4)" ~turns:4)
+    (numbers ~chance:5L ~number:3 "fun main () = say (1000, 4)" ~turns:4)
 
 (* The process that begins in the slot of an ended one draws a row of its own. *)
 let next_process () =
   let ends = "on_fault = \"restart\"\nrestart_limit = 2\nrestart_window_ms = 10\n" in
-  let app = app ~chance:5 ~classes:(class_ "main" ~more:ends) "fun main () = say (1000, 2) before say (0, 1)" in
+  let app = app ~chance:5L ~classes:(class_ "main" ~more:ends) "fun main () = say (1000, 2) before say (0, 1)" in
   let process generation : Value.address = { slot = 0; generation } in
   let life generation =
     let turn : App_run.choice = Turn { process = process generation; supplied = Nothing } in
     [ App_run.Start (process generation); turn; turn; turn; App_run.Clean (process generation) ]
   in
-  let run = App_run.run app (life 0 @ [ App_run.Observe 1; App_run.Begin (process 1) ] @ life 1) in
+  let run = App_run.run app (life 0 @ [ App_run.Observe 1L; App_run.Begin (process 1) ] @ life 1) in
   Alcotest.(check (list int)) "the first" (row (process 0) 2) (said_by "0.0" run.events);
   Alcotest.(check (list int)) "the next" (row (process 1) 2) (said_by "0.1" run.events)
 

@@ -9,11 +9,12 @@
  (name basis)
  (wrapped false)
  (modules basis basis_text kinds_text)
- (libraries syntax typing kind))
+ (libraries checked_int syntax typing kind))
 
 (executable
  (name embed)
- (modules embed))
+ (modules embed)
+ (libraries checked_int))
 
 (rule
  (target basis_text.ml)

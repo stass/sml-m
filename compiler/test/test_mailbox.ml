@@ -12,25 +12,26 @@ let lines = In_channel.with_open_text "mailbox_facts.txt" In_channel.input_lines
 let word text = Exact.of_unsigned_int64 (Int64.of_string ("0u" ^ text))
 
 let int = int_of_string
+let wide = Int64.of_string
 
 (* The row that the evaluator gives for the inputs of a recorded one. *)
 let evaluated = function
   | [ "ticks"; us; hz; _ ] -> Some [ Logical_time.ticks ~hz:(int hz) (word us) ]
   | [ "period"; us; hz; _ ] -> Some [ Logical_time.period ~hz:(int hz) (word us) ]
   | [ "instant"; clock; us; hz; _ ] ->
-      Some [ Logical_time.(after (int clock) (ticks ~hz:(int hz) (word us))) ]
+      Some [ Logical_time.(after (wide clock) (ticks ~hz:(int hz) (word us))) ]
   | [ "first_due"; clock; us; hz; _ ] ->
-      Some [ Logical_time.(after (int clock) (period ~hz:(int hz) (word us))) ]
+      Some [ Logical_time.(after (wide clock) (period ~hz:(int hz) (word us))) ]
   | [ "late"; clock; due; period; _; _ ] ->
       let count, next =
-        Logical_time.late ~clock:(int clock) ~due:(int due) ~period:(int period)
+        Logical_time.late ~clock:(wide clock) ~due:(wide due) ~period:(wide period)
       in
       Some [ count; next ]
   | [ "pending"; held; more; _; _ ] ->
-      let count = Logical_time.pending ~held:(int held) ~more:(int more) in
+      let count = Logical_time.pending ~held:(wide held) ~more:(wide more) in
       Some [ count; Logical_time.missed ~count ]
   | [ "next_token"; slots; bits; token; _ ] ->
-      Some [ Mailbox.next_token ~registrations:(int slots) ~bits:(int bits) (int token) ]
+      Some [ Mailbox.next_token ~registrations:(int slots) ~bits:(int bits) (wide token) ]
   | _ -> None
 
 let rec last count list =
@@ -52,10 +53,10 @@ let table name =
             | [ "receive_by"; head; clock; deadline; _ ] ->
                 [
                   decision
-                    (Logical_time.receive_by ~has_record:(head = "1") ~clock:(int clock)
+                    (Logical_time.receive_by ~has_record:(head = "1") ~clock:(wide clock)
                        ~deadline:(Logical_time.of_word (word deadline)));
                 ]
-            | _ -> List.map string_of_int (Option.get (evaluated row))
+            | _ -> List.map Int64.to_string (Option.get (evaluated row))
           in
           Alcotest.(check (list string)) (String.concat " " row) (last (List.length results) row) results)
         rows)
@@ -77,8 +78,8 @@ let set list index value = List.mapi (fun i old -> if i = index then value else 
 
 let register mailbox slot =
   let one is slot =
-    let period = if slot = 0 then Some 1 else None in
-    Option.get (Mailbox.register is ~due:1 ~period (if slot = 0 then "1" else "2"))
+    let period = if slot = 0 then Some 1L else None in
+    Option.get (Mailbox.register is ~due:1L ~period (if slot = 0 then "1" else "2"))
   in
   let registered (token, is) =
     { mailbox with is; tokens = set mailbox.tokens slot token; dues = set mailbox.dues slot 1 }
@@ -97,7 +98,7 @@ let expect mailbox ~serial =
   let first_held, is =
     match words (Mailbox.describe mailbox.is) with
     | [ _; "free"; _ ] ->
-        let token, is = Option.get (Mailbox.register mailbox.is ~due:1 ~period:None "1") in
+        let token, is = Option.get (Mailbox.register mailbox.is ~due:1L ~period:None "1") in
         (Some token, is)
     | _ -> (None, mailbox.is)
   in
@@ -110,8 +111,8 @@ let expect mailbox ~serial =
 
 let fire mailbox slot =
   let due = nth mailbox.dues slot in
-  match Mailbox.serve mailbox.is ~clock:due (nth mailbox.tokens slot) with
-  | Some (1, is) -> { mailbox with is; dues = set mailbox.dues slot (due + 1) }
+  match Mailbox.serve mailbox.is ~clock:(Int64.of_int due) (nth mailbox.tokens slot) with
+  | Some (1L, is) -> { mailbox with is; dues = set mailbox.dues slot (due + 1) }
   | Some _ | None -> Alcotest.fail "a timer that does not fire once at its due time"
 
 (* The scenarios count firings to 3, the evaluator to the greatest int. *)
@@ -127,7 +128,7 @@ let head mailbox =
   | Dead_marker rest -> ("dead", rest)
   | Item (Message bytes, rest) -> ("message " ^ bytes, rest)
   | Item (Firing { missed; _ }, rest) ->
-      ("firing " ^ string_of_int (counted (missed + 1)), rest)
+      ("firing " ^ string_of_int (counted (Int64.to_int missed + 1)), rest)
   | Item ((Answer _ | Signal _ | End _), rest) -> ("firing 1", rest)
 
 (* The mailbox after a step of the kind [kind] on the slot [src], none for 0. *)
@@ -250,10 +251,10 @@ let every_kind () =
    registration that waits. *)
 let undelivered () =
   let mailbox = Mailbox.empty ~registrations:4 in
-  let repeating, mailbox = Option.get (Mailbox.register mailbox ~due:1 ~period:(Some 1) "a") in
-  let canceled, mailbox = Option.get (Mailbox.register mailbox ~due:1 ~period:None "b") in
-  let _, mailbox = Option.get (Mailbox.register mailbox ~due:9 ~period:None "c") in
-  let fired token mailbox = snd (Option.get (Mailbox.serve mailbox ~clock:3 token)) in
+  let repeating, mailbox = Option.get (Mailbox.register mailbox ~due:1L ~period:(Some 1L) "a") in
+  let canceled, mailbox = Option.get (Mailbox.register mailbox ~due:1L ~period:None "b") in
+  let _, mailbox = Option.get (Mailbox.register mailbox ~due:9L ~period:None "c") in
+  let fired token mailbox = snd (Option.get (Mailbox.serve mailbox ~clock:3L token)) in
   let counts what expected mailbox =
     Alcotest.check Alcotest.int what expected (Mailbox.undelivered mailbox);
     mailbox

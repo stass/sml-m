@@ -406,6 +406,19 @@ let verifier_refused refusal =
 
 let no_verdict reason = refuse ("smlmc build: " ^ reason ^ "\n")
 
+let too_deep =
+  refuse
+    "smlmc: the program is nested or chained more deeply than smlmc can follow here, so nothing is \
+     written: break it into smaller functions\n"
+
+(* Nothing in a program that a board can hold needs such a number, but a size that a
+   program states may. *)
+let too_wide =
+  refuse
+    "smlmc: a number of this build has more than the 31 bits that smlmc computes with, so nothing \
+     is written: look for a very great size or count in the program, and if it has none, this is \
+     a defect of smlmc\n"
+
 let find_command word =
   List.find_opt (fun command -> String.equal command.name word) commands
 
@@ -422,4 +435,8 @@ let answer_command ~read ~shipped word arguments =
 let run ~read ~shipped args =
   match args with
   | [] -> refuse ("smlmc: missing command\n" ^ usage)
-  | word :: arguments -> answer_command ~read ~shipped word arguments
+  | word :: arguments -> (
+    match answer_command ~read ~shipped word arguments with
+    | outcome -> outcome
+    | exception Int_too_wide -> too_wide
+    | exception Stack_overflow -> too_deep)

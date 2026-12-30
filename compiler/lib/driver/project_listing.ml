@@ -7,6 +7,7 @@ let line table key value =
     (if Toml_table.states table key then "stated" else "default")
 
 let number table key value = line table key (string_of_int value)
+let bytes table key value = line table key (Int64.to_string value)
 let word table key value = line table key ("\"" ^ value ^ "\"")
 let unused key reason = Printf.sprintf "# %s: none, since %s\n" key reason
 
@@ -23,7 +24,7 @@ let on_exit : Image.exit_policy -> string = function
 
 let ring table ({ mailbox; mailbox_bytes; _ } : Container.process_class) =
   let reason = "no operation of the program uses a mailbox of the class" in
-  [ (if mailbox_bytes > 0 then number table "mailbox_bytes" mailbox_bytes
+  [ (if mailbox_bytes > 0L then bytes table "mailbox_bytes" mailbox_bytes
      else unused "mailbox_bytes" reason);
     (match mailbox with
     | Some { registrations; descriptor = _ } -> number table "registrations" registrations
@@ -34,7 +35,7 @@ let ends table : Container.restart option -> string list = function
       [ word table "on_fault" (on_fault restart.on_fault);
         word table "on_exit" (on_exit restart.on_exit);
         number table "restart_limit" restart.limit;
-        number table "restart_window_ms" restart.window_ms ]
+        line table "restart_window_ms" (Int64.to_string restart.window_ms) ]
   | None ->
       [ word table "on_fault" (on_fault Fault_policy_stop);
         word table "on_exit" (on_exit Exit_policy_stop);
@@ -63,7 +64,7 @@ let stack_origin ({ unbounded; _ } as depth : Call_depth.depth) bytes =
   | Some { caller; place; through_value } ->
       let at = Span.describe (Place.span place) and caller = Core_name.func_text caller in
       Printf.sprintf "%s, since nothing bounds the calls: %s"
-        (if bytes = Budget.default_stack_bytes then "default"
+        (if Int64.equal bytes (Int64.of_int Budget.default_stack_bytes) then "default"
          else "more than the default, for " ^ chain depth)
         (if through_value then
            Printf.sprintf
@@ -71,10 +72,10 @@ let stack_origin ({ unbounded; _ } as depth : Call_depth.depth) bytes =
              caller at
          else Printf.sprintf "the call at %s runs %s again before it returns" at caller)
 
-let stack table depth bytes =
+let stack table depth size =
   let key = "stack_bytes" in
-  if Toml_table.states table key then number table key bytes
-  else Printf.sprintf "%-32s # %s\n" (Printf.sprintf "%s = %d" key bytes) (stack_origin depth bytes)
+  if Toml_table.states table key then bytes table key size
+  else Printf.sprintf "%-32s # %s\n" (Printf.sprintf "%s = %Ld" key size) (stack_origin depth size)
 
 (* A heap that the file does not state is an equal share or the least heap, for
    each of [sharing] slots: a share is what a board with room gives, and the
@@ -85,15 +86,15 @@ let heap table ~sharing ~shared_heap (built : Container.process_class) =
   | None, Some { share; least } ->
     let shared = share > least in
     Printf.sprintf "%-32s # default, %s %d slot%s%s\n"
-      (Printf.sprintf "%s = %d" key share)
+      (Printf.sprintf "%s = %Ld" key share)
       (if shared then
          Printf.sprintf "%d bytes shared among" Budget.default_memory_bytes
        else "the least heap, for")
       sharing
       (if sharing = 1 then "" else "s")
-      (if shared then Printf.sprintf ", or down to %d on a board with less room" least
+      (if shared then Printf.sprintf ", or down to %Ld on a board with less room" least
        else "")
-  | Some _, _ | None, None -> number table key (Shared_heap.most shared_heap built)
+  | Some _, _ | None, None -> bytes table key (Shared_heap.most shared_heap built)
 
 let class_table ~sharing ~shared_heap (stated : Manifest.process_class) ((built : Container.process_class), depth) =
   let table = stated.table in
@@ -106,7 +107,7 @@ let class_table ~sharing ~shared_heap (stated : Manifest.process_class) ((built 
        word table "memory" (memory built.memory);
        stack table depth built.stack_bytes;
        heap table ~sharing ~shared_heap built;
-       number table "scratch_bytes" built.scratch_bytes ]
+       bytes table "scratch_bytes" built.scratch_bytes ]
     @ ring table built @ ends table built.restart)
 
 let text_queue = function

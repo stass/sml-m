@@ -50,6 +50,8 @@
    Entry point: [program], last.  Callers: the stage after Infer and
    the tests. *)
 
+open Wide
+
 type error = Match_check_types.error
 
 let max_depth = 100_000
@@ -95,7 +97,7 @@ type head =
    in every clause.  A pattern thus matches a subject of a length it
    admits on which its tests all pass. *)
 and bits = {
-  unit_bits : int;
+  unit_bits : int64;
   lengths : Bit_test.lengths;
   pattern : Bit_test.t option;
       (** [None] for the whole column, which makes no test *)
@@ -104,7 +106,7 @@ and bits = {
 (* A subject of [length] bits on which only the tests a vector's pattern
    makes pass; [tested]: the rows would match it, were every test to
    pass. *)
-and bit_value = { length : int; value_unit : int; tested : bool }
+and bit_value = { length : int64; value_unit : int64; tested : bool }
 
 (* A [Node] has as many [args] as its head takes ([arity]). *)
 type pattern = Any | Node of { head : head; args : pattern list }
@@ -248,8 +250,8 @@ let record_shape cx ty =
    [bits]. *)
 let unit_bits cx ty =
   match Types.view ty with
-  | Constructed { tycon = Builtin Bytes; _ } -> 8
-  | Constructed { tycon = Builtin Bits; _ } -> 1
+  | Constructed { tycon = Builtin Bytes; _ } -> 8L
+  | Constructed { tycon = Builtin Bits; _ } -> 1L
   | Constructed
       {
         tycon =
@@ -367,13 +369,12 @@ let literal_of_head cx = function
       Internal_error.at cx.span "patterns of different kinds in one column"
 
 (* How many values a literal type has: an integer type of [bits] bits has
-   2^bits.  A count that does not fit an OCaml int (a 64-bit type's, and
-   a 32-bit type's on a 32-bit OCaml) counts as unbounded: no match lists
-   that many literals. *)
+   2^bits.  From 30 bits on that counts as unbounded: no match lists that many
+   literals. *)
 let cardinality = function
   | Integer_type integer ->
       let { Types.bits; _ } = Types.integer_form integer in
-      if bits < Sys.int_size then Some (1 lsl bits) else None
+      if bits < 30 then Some (1 lsl bits) else None
   | Char_type -> Some 256
   | String_type -> None
 
@@ -455,11 +456,11 @@ let rebuild cx head example =
 (* Bit columns *)
 
 let admits (bits : bits) length =
-  length mod bits.unit_bits = 0
+  Int64.equal (Int64.rem length bits.unit_bits) 0L
   &&
   match bits.lengths with
-  | Exactly exact -> length = exact
-  | At_least least -> length >= least
+  | Exactly exact -> Int64.equal length exact
+  | At_least least -> Int64.compare length least >= 0
 
 (* [bits]' tests all pass on a subject where [wanted]'s do and no other. *)
 let tests_within cx (bits : bits) ~(wanted : bits) =
@@ -478,14 +479,14 @@ let tests_within cx (bits : bits) ~(wanted : bits) =
 let candidate_lengths (wanted : bits) cells =
   let bounds (bits : bits) =
     match bits.lengths with
-    | Exactly exact -> [ exact; exact + 1 ]
+    | Exactly exact -> [ exact; Int64.succ exact ]
     | At_least least -> [ least ]
   in
   let unit = wanted.unit_bits in
   List.concat_map bounds (wanted :: cells)
-  |> List.map (fun bound -> (bound + unit - 1) / unit * unit)
+  |> List.map (fun bound -> (bound +| unit -| 1L) /| unit *| unit)
   |> List.filter (admits wanted)
-  |> List.sort_uniq Int.compare
+  |> List.sort_uniq Int64.compare
 
 let bit_cell = function
   | Node { head = Head_bits bits; _ } :: _ -> Some bits
@@ -568,7 +569,7 @@ and useful_head cx ~depth head rows vector =
 and useful_any cx ~depth rows rest =
   match List.find_map bit_cell rows with
   | Some { unit_bits; _ } ->
-      let wanted = { unit_bits; lengths = At_least 0; pattern = None } in
+      let wanted = { unit_bits; lengths = At_least 0L; pattern = None } in
       useful_bits cx ~depth ~wanted rows rest
   | None -> (
       match signature cx (column_heads cx rows) with
@@ -702,9 +703,9 @@ let rec fields printer labels args =
 (* A bit string by its length: [<<>>] when empty, else as many units of
    its type as it has. *)
 let bit_value_text { length; value_unit; tested = _ } =
-  if length = 0 then "<<>>"
-  else if value_unit = 8 then Printf.sprintf "<<_:bytes(%d)>>" (length / 8)
-  else Printf.sprintf "<<_:bits(%d)>>" length
+  if Int64.equal length 0L then "<<>>"
+  else if Int64.equal value_unit 8L then Printf.sprintf "<<_:bytes(%Ld)>>" (length /| 8L)
+  else Printf.sprintf "<<_:bits(%Ld)>>" length
 
 let rec print printer position pattern =
   printer.nodes_left <- printer.nodes_left - 1;

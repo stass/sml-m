@@ -611,7 +611,7 @@ let val_star_loop () =
     "fun loop 0 = Ok 0 | loop n = let val* m = Ok (n - 1) in loop m end val \
      r : (int, int) result = loop 1000000"
   in
-  let outcome = Eval.program ~step_bound:max_int (checked_exn text) in
+  let outcome = Eval.program ~step_bound:0x3FFF_FFFF (checked_exn text) in
   Alcotest.(check (list string))
     "values"
     [ "loop = fn"; "r = Ok 0" ]

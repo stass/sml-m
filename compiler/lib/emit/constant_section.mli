@@ -25,7 +25,7 @@ val place : Layout.shapes -> Core_ir.constant_object list -> (t, refusal) result
 
 (** [reference t id] is the image reference word to the object numbered
     [id]. *)
-val reference : t -> int -> int
+val reference : t -> int -> int32
 
 (** [construction t id] is the constructor and payload constants of the
     object numbered [id], which holds a constructor: what a switch on a
@@ -44,4 +44,4 @@ val singleton : t -> Core_ir.constructor -> int
 (** [bytes t ~words] is the section: each object's header and payload,
     with [words] giving the words a run element's leaf constant occupies,
     as in slots. *)
-val bytes : t -> words:(Core_ir.constant -> int list) -> string
+val bytes : t -> words:(Core_ir.constant -> int32 list) -> string

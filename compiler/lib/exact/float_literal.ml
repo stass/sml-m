@@ -32,7 +32,7 @@
 
 let max_digits = 800
 
-let exponent_limit = 1_000_000_000
+let exponent_limit = 100_000_000
 
 (* The least power of ten that overflows both formats, and the power below
    which a magnitude rounds to zero in both (header). *)
@@ -160,9 +160,14 @@ let ten = Exact.of_int 10
 
 let times_ten n = Exact.multiply ten n
 
+(* Four tens at a time, since their product is still one digit of [Exact]. *)
+let ten_thousand = Exact.of_int 10_000
+
 let power_of_ten count =
   let rec raise_to count acc =
-    if count = 0 then acc else raise_to (count - 1) (times_ten acc)
+    if count = 0 then acc
+    else if count >= 4 then raise_to (count - 4) (Exact.multiply ten_thousand acc)
+    else raise_to (count - 1) (times_ten acc)
   in
   raise_to count Exact.(of_int 1)
 

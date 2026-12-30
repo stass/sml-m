@@ -114,7 +114,7 @@ type spawned =
 type act =
   | Sent of { destination : destination; sent : sent }
   | Received of string
-  | Received_from_timer of { token : Mailbox.token; missed : int; bytes : string }
+  | Received_from_timer of { token : Mailbox.token; missed : int64; bytes : string }
   | Expected of { target : Value.reply_address; token : Mailbox.token }
   | Replied of { target : Value.reply_address; sent : sent }
   | Received_answer of { token : Mailbox.token; bytes : string }
@@ -148,7 +148,7 @@ type act =
 type event =
   | Acted of { process : Value.address; act : act }
   | Observed of Logical_time.ticks
-  | Fired of { process : Value.address; token : Mailbox.token; count : int }
+  | Fired of { process : Value.address; token : Mailbox.token; count : int64 }
   | Signaled of { process : Value.address; device : int; token : Mailbox.token }
   | Started of Value.address
   | Told of { process : Value.address; token : Mailbox.token; ended : Isa.end_kind }
@@ -279,7 +279,7 @@ let first t =
     let empty = { seat; restarts; tenant = Empty { next; mailbox; begins_at = None } } in
     (number, started t empty next mailbox)
   in
-  { clock = 0; app = Runs; tenants = Slots.of_list (List.mapi slot_of t.seats) }
+  { clock = 0L; app = Runs; tenants = Slots.of_list (List.mapi slot_of t.seats) }
 
 let live_in = function
   | { tenant = Lives live; _ } -> Some live
@@ -420,7 +420,7 @@ let halted state app =
 
 (* How long a process has been alive, as far as its slot counts that. *)
 let time_alive state live =
-  match live.life with Since start -> state.clock - start | Uncounted | To_start -> 0
+  match live.life with Since start -> Int64.sub state.clock start | Uncounted | To_start -> 0L
 
 (* The state after an end, and after what the rule of the slot has follow it. *)
 let after_end state live how ended =
@@ -958,7 +958,7 @@ let wakes live =
     match live.next with
     | Receives { deadline = Some deadline; _ } when deadline < Logical_time.time_end ->
         Some deadline
-    | Sleeps_past { instant; _ } when instant < Logical_time.time_end - 1 -> Some (instant + 1)
+    | Sleeps_past { instant; _ } when instant < Int64.pred Logical_time.time_end -> Some (Int64.succ instant)
     | Receives _ | Sends _ | Looks_up _ | Makes_instant _ | Sleeps_past _ | Calls_device _
     | Opens_scope _ | Closes_scope _ | Registers _ | Watches _ | Spawns _ | Monitors _
     | Expects _ | Replies _ | Cancels _ | Says _ | Returned | Stopped _ ->
@@ -1222,7 +1222,7 @@ let act_text = function
         (Eval.refusal_name refusal)
   | Received bytes -> "receives " ^ bytes_text bytes
   | Received_from_timer { token; missed; bytes } ->
-      Printf.sprintf "receives %s from timer %d, %d missed" (bytes_text bytes) token missed
+      Printf.sprintf "receives %s from timer %d, %Ld missed" (bytes_text bytes) token missed
   | Expected { target; token } ->
       Printf.sprintf "opens %s with token %d" (target_text target) token
   | Replied { target; sent = Delivered bytes } ->
@@ -1245,9 +1245,9 @@ let act_text = function
   | Closed { device; operation; commit } ->
       Printf.sprintf "closes operation %d of device %d and %s" operation device
         (commit_text commit)
-  | Made_instant instant -> Printf.sprintf "makes the instant %d" instant
+  | Made_instant instant -> Printf.sprintf "makes the instant %Ld" instant
   | Slept -> "ends a sleep"
-  | Registered { token; due } -> Printf.sprintf "registers timer %d, due at %d" token due
+  | Registered { token; due } -> Printf.sprintf "registers timer %d, due at %Ld" token due
   | Watched { device; token } -> Printf.sprintf "watches device %d by token %d" device token
   | Took_slot slot -> Printf.sprintf "waits to start a process in slot %d" slot
   | Spawned { class_name; spawned = Began_with { process; bytes } } ->
@@ -1272,9 +1272,9 @@ let act_text = function
 
 let describe_event = function
   | Acted { process; act } -> address_text process ^ " " ^ act_text act
-  | Observed clock -> Printf.sprintf "the clock is read: %d" clock
+  | Observed clock -> Printf.sprintf "the clock is read: %Ld" clock
   | Fired { process; token; count } ->
-      Printf.sprintf "timer %d of %s fires %d times" token (address_text process) count
+      Printf.sprintf "timer %d of %s fires %Ld times" token (address_text process) count
   | Signaled { process; device; token } ->
       Printf.sprintf "device %d of %s signals its watch %d" device (address_text process) token
   | Started process -> address_text process ^ " runs its first instruction"
@@ -1282,11 +1282,11 @@ let describe_event = function
       Printf.sprintf "monitor %d of %s is told: %s" token (address_text process) (end_text ended)
   | Cleaned { process; discarded; begins_at } ->
       Printf.sprintf "%s is cleaned up, %d discarded%s" (address_text process) discarded
-        (Option.fold ~none:"" ~some:(Printf.sprintf ", the next begins at %d") begins_at)
+        (Option.fold ~none:"" ~some:(Printf.sprintf ", the next begins at %Ld") begins_at)
   | Began process -> address_text process ^ " begins"
   | Halted process -> address_text process ^ " is ended by the halt of its app"
   | Restarted { due; processes } ->
-      Printf.sprintf "the app, due at %d, starts again with %s" due
+      Printf.sprintf "the app, due at %Ld, starts again with %s" due
         (String.concat ", " (List.map address_text processes))
   | Stopped_by_host -> "the host stops the app"
 
@@ -1335,7 +1335,7 @@ let describe_verdict = function
         | Cannot_act misfit -> misfit_text misfit
         | Timer_due { owner; token } ->
             Printf.sprintf "timer %d of %s is due" token (address_text owner)
-        | Wakes_at time -> Printf.sprintf "something happens at %d" time
+        | Wakes_at time -> Printf.sprintf "something happens at %Ld" time
         | Owes choice -> owed_text choice
         | Stops stopped -> Eval.describe_stop stopped
       in

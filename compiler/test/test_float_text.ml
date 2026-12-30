@@ -14,7 +14,7 @@ let result_of text =
     | Ok typed -> typed
     | Error error -> Alcotest.fail (Type_error.describe error)
   in
-  let outcome = Eval.program ~step_bound:max_int typed in
+  let outcome = Eval.program ~step_bound:0x3FFF_FFFF typed in
   match (outcome.stopped, List.rev (Basis_fixture.program_bindings outcome.bindings)) with
   | Some stopped, _ -> Alcotest.fail (Eval.describe_stop stopped)
   | None, result :: _ -> Value_text.describe result.value

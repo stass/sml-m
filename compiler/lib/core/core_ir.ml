@@ -235,7 +235,7 @@ and pattern =
   | Pat_bind of { var : Core_name.var; pattern : pattern }
   | Pat_length of { bound : length_bound; subject : view_type }
   | Pat_bits of bit_pattern
-and length_bound = Exactly of int | At_least of int
+and length_bound = Exactly of int64 | At_least of int64
 and bit_pattern = {
   subject : view_type;
   owner : operand;

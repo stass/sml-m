@@ -110,7 +110,7 @@ let nearest ~name candidates =
       (fun candidate -> Option.map (fun edits -> (edits, candidate)) (distance ~name candidate))
       candidates
   in
-  let least = List.fold_left (fun least (edits, _) -> min least edits) max_int near in
+  let least = List.fold_left (fun least (edits, _) -> min least edits) largest_int near in
   let names =
     List.filter_map
       (fun (edits, candidate) -> if Int.equal edits least then Some candidate else None)

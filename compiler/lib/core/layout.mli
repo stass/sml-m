@@ -216,7 +216,7 @@ val shape_of_id : shapes -> int -> shape
 (** [bitmap words] is the reference bitmap of a payload, bitmap word 0
     first: bit i mod 32 of word i div 32 set where payload word i holds a
     reference; one bitmap word for each 32 payload words or part of them. *)
-val bitmap : word list -> int list
+val bitmap : word list -> int32 list
 
 (** [object_bytes words] is the bytes of an object of these payload words,
     its header included. *)
@@ -237,4 +237,4 @@ val element_slots : shapes -> description -> int option
     holds (Limits): bytes over the packed width, words over the run's, the
     largest count for elements of no slot; none for a bitmap shape and a
     vector, which takes its array's. *)
-val capacity : description -> int option
+val capacity : description -> int64 option

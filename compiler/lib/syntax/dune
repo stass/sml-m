@@ -13,7 +13,7 @@
 (library
  (name syntax)
  (wrapped false)
- (libraries menhirLib)
+ (libraries checked_int menhirLib)
  (modules_without_implementation ast lexer_types parse_types))
 
 (ocamllex lexer)

@@ -56,17 +56,17 @@ let unknown kind parameter =
 
 let of_characteristic (service : Bluetooth_lines.service)
     ({ name; identifier; bytes; first; phone; place; _ } : Bluetooth_lines.characteristic) =
-  let may (right : Bluetooth.right) = Container.Number (Bool.to_int (List.mem right phone)) in
+  let may (right : Bluetooth.right) = Container.Number (if List.mem right phone then 1L else 0L) in
   function
   | "service" -> Container.Text (service.service_identifier :> string)
   | "identifier" -> Text (identifier :> string)
-  | "bytes" -> Number bytes
+  | "bytes" -> Number (Int64.of_int bytes)
   | "first" -> Text first
   | "description" -> Text name
   | "read" -> may Read
   | "write" -> may Write
   | "notify" -> may Notify
-  | "place" -> Number place
+  | "place" -> Number (Int64.of_int place)
   | parameter -> unknown characteristic_kind parameter
 
 let of_advertisement ({ board_name; listed; data; _ } : Bluetooth_lines.t) = function
@@ -80,7 +80,8 @@ let of_advertisement ({ board_name; listed; data; _ } : Bluetooth_lines.t) = fun
     let key ({ key; _ } : Bluetooth_lines.data) = Bluetooth_advertisement.key_bytes key in
     Text (Option.fold data ~none:"" ~some:key)
   | "bytes" ->
-    Number (Option.fold data ~none:0 ~some:(fun ({ data_bytes; _ } : Bluetooth_lines.data) -> data_bytes))
+    Number (Option.fold data ~none:0L
+              ~some:(fun ({ data_bytes; _ } : Bluetooth_lines.data) -> Int64.of_int data_bytes))
   | parameter -> unknown advertisement_kind parameter
 
 let request_of lines kind = function

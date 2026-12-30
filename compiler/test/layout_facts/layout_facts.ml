@@ -292,7 +292,7 @@ let shape_results buffer table naming (shape : Layout.shape) =
         (fun index bits ->
           Printf.bprintf buffer "bitmap(shape: :%s, index: %d, bits: %d).\n" name
             index bits)
-        (Layout.bitmap words)
+        (List.map (fun word -> Int32.to_int word land 0xFFFF_FFFF) (Layout.bitmap words))
   | Element element ->
       element_results buffer name element;
       if Layout.count_word element then
@@ -305,7 +305,7 @@ let shape_results buffer table naming (shape : Layout.shape) =
     (Printf.bprintf buffer "element_slots(shape: :%s, slots: %d).\n" name)
     (Layout.element_slots table shape.description);
   Option.iter
-    (Printf.bprintf buffer "capacity(shape: :%s, count: %d).\n" name)
+    (Printf.bprintf buffer "capacity(shape: :%s, count: %Ld).\n" name)
     (Layout.capacity shape.description)
 
 let results layout table =

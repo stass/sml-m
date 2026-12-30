@@ -4,7 +4,7 @@
     [time_end], and every sum of them saturates there.  An engine runs nothing
     at [time_end], so a time that is [time_end] never comes. *)
 
-type ticks = int
+type ticks = int64
 
 val time_end : ticks
 
@@ -24,15 +24,15 @@ val of_word : Exact.t -> ticks
 (** [late ~clock ~due ~period] serves a repeating timer that was due at [due], at
     or before [clock]: how many of its due times the clock has reached, and the
     first one later. *)
-val late : clock:ticks -> due:ticks -> period:ticks -> int * ticks
+val late : clock:ticks -> due:ticks -> period:ticks -> int64 * ticks
 
 (** [pending ~held ~more] counts the firings that one delivery stands for, once
     [more] join the [held] ones, saturating so that [missed] fits an [int] of the
     language. *)
-val pending : held:int -> more:int -> int
+val pending : held:int64 -> more:int64 -> int64
 
 (** The firings that a delivery of [count] of them reports beyond the first. *)
-val missed : count:int -> int
+val missed : count:int64 -> int64
 
 (** What a receive with a deadline does: it takes the first record whatever the
     clock says, and gives up only where there is none. *)

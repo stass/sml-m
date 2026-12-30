@@ -1,0 +1,8 @@
+; The arithmetic that every other OCaml file of the compiler reads (../../dune);
+; it alone is written over the standard library's own.
+
+(library
+ (name checked_int)
+ (wrapped false)
+ (flags
+  (:standard \ -open Checked_int)))

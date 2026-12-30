@@ -29,17 +29,10 @@ type t = {
    in the message. *)
 let placed ~word field value =
   let info = Image.word_field_info field in
-  if value < 0 || value >= 1 lsl info.width then
+  if value < 0 || value lsr info.width <> 0 then
     invalid_arg
       (Printf.sprintf "Code_sections.write: %s %d does not fit %s" info.name value word);
-  value lsl info.shift
-
-(* [value] as [bytes] bytes, least significant byte first, as every
-   multibyte integer of the format is. *)
-let add_word buffer ~bytes value =
-  for i = 0 to bytes - 1 do
-    Buffer.add_uint8 buffer ((value lsr (8 * i)) land 0xFF)
-  done
+  Int32.shift_left (Int32.of_int value) info.shift
 
 (* The function table: one word for each function, its entry and its last
    slot, in the order of the list. *)
@@ -56,8 +49,10 @@ let function_table functions =
   let table = Buffer.create (word_bytes * List.length functions) in
   let placed = placed ~word:"the function word" in
   let add entry { last_slot; _ } =
-    add_word table ~bytes:word_bytes
-      (placed Image_types.Entry entry lor placed Image_types.Last_slot last_slot)
+    Image_word.add table ~bytes:word_bytes
+      (Int32.logor
+         (placed Image_types.Entry entry)
+         (placed Image_types.Last_slot last_slot))
   in
   List.iter2 add (entries functions) functions;
   Buffer.contents table
@@ -66,9 +61,9 @@ let bitmap_of_window slots window =
   List.fold_left
     (fun bitmap slot ->
       if slot / Image.bitmap_word_bits = window then
-        bitmap lor (1 lsl (slot mod Image.bitmap_word_bits))
+        Int32.logor bitmap (Int32.shift_left 1l (slot mod Image.bitmap_word_bits))
       else bitmap)
-    0 slots
+    0l slots
 
 (* The root-map table: for each function in order, each of its maps at
    its entry plus its PC, as one entry for each window holding a slot of
@@ -94,9 +89,11 @@ let map_entries table ~entry { code; last_slot; root_maps } =
            pc);
     List.iter
       (fun window ->
-        add_word table ~bytes:key_bytes
-          (placed Image_types.Map_pc (entry + pc) lor placed Image_types.Map_window window);
-        add_word table ~bytes:bitmap_bytes (bitmap_of_window slots window))
+        Image_word.add table ~bytes:key_bytes
+          (Int32.logor
+             (placed Image_types.Map_pc (entry + pc))
+             (placed Image_types.Map_window window));
+        Image_word.add table ~bytes:bitmap_bytes (bitmap_of_window slots window))
       (List.sort_uniq Int.compare
          (List.map (fun slot -> slot / Image.bitmap_word_bits) slots));
     pc

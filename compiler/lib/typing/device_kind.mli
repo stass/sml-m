@@ -23,7 +23,7 @@ type operation = {
     where it is [optional]. *)
 type values =
   | Flag
-  | Integers of { integer : Types.integer; least : int; greatest : int }
+  | Integers of { integer : Types.integer; least : int64; greatest : int64 }
   | Words of string list
   | Bytes of { least : int; greatest : int }
   | Pad of { left_at : string; pull : string option; optional : bool }
@@ -31,7 +31,7 @@ type values =
 (** A parameter of a kind, and the number of the value that a build states where
     a program's project file states none: a flag's is 0 or 1, and a word's its
     place in its list.  A string of bytes has none, nor has a pad. *)
-type parameter = { parameter : string; values : values; default : int option }
+type parameter = { parameter : string; values : values; default : int64 option }
 
 (** Whether a line may leave the parameter out: it has a default, or is an optional
     pad. *)

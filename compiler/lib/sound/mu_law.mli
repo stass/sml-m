@@ -4,4 +4,4 @@
 (** [encoded samples] is a byte for each of [samples], as the standard sends it.
     Full scale is 2^31, and what lies beyond the greatest level of the law, a
     little below that, is that level. *)
-val encoded : int iarray -> string
+val encoded : int64 iarray -> string

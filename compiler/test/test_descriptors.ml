@@ -172,8 +172,6 @@ let misuses =
           (Descriptors.number ~limit:64
              [ one_message ~limit:64; another_programs ~limit:64 ]));
     stops "a limit of no bytes" (fun () -> ignore (one_message ~limit:0));
-    stops "a limit past an int" (fun () ->
-        ignore (one_message ~limit:(1 lsl 31)));
     stops "a message type that was not numbered" (fun () ->
         ignore
           (Descriptors.number_of (Descriptors.number ~limit:64 [])

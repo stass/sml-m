@@ -368,7 +368,7 @@ let manifests_refused () =
   in
   let source = "fun main () = 7\n" in
   (match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~path:"p.sml" source
-           ~manifest:(with_stack 0) with
+           ~manifest:(with_stack 0L) with
    | Error (Refused refused) ->
      Alcotest.(check (list string)) "a stack below the entry's frame"
        [ "process class sum: stack_bytes is 0, and the frame of its entry function alone needs 4" ]
@@ -393,9 +393,9 @@ let manifests_refused () =
   in
   let apart : Driver.options = { Driver.chosen with branches = Compare_then_branch } in
   Alcotest.(check (pair bool bool)) "a stack of the smaller frame" (true, true)
-    (built Driver.chosen 24, built apart 24);
+    (built Driver.chosen 24L, built apart 24L);
   Alcotest.(check (pair bool bool)) "a stack below it" (false, false)
-    (built Driver.chosen 20, built apart 20);
+    (built Driver.chosen 20L, built apart 20L);
   check_outcome ~status:1 ~stdout:"" ~stderr:"smlmc build: cannot read the manifest: No such file or directory\n"
     (run [ ("p.sml", source) ] [ "build"; "app.toml"; "p.sml"; "p.img" ])
 
@@ -537,13 +537,14 @@ let image (outcome : Cli.outcome) =
    whose calls are as deep as [depth]: its heap is the shared one. *)
 let default_class (depth : Call_depth.depth) : Container.process_class =
   let stack_bytes =
-    if Option.is_none depth.unbounded then 4 * depth.words else Budget.default_stack_bytes
+    Int64.of_int
+      (if Option.is_none depth.unbounded then 4 * depth.words else Budget.default_stack_bytes)
   in
   { entry = 0; start = 1; slots = 1; memory = Normal; mailbox = None; argument = None;
-    mailbox_bytes = 0; restart = None;
+    mailbox_bytes = 0L; restart = None;
     stack_bytes;
     heap_space_bytes = None;
-    scratch_bytes = Budget.default_scratch_bytes; needs = [] }
+    scratch_bytes = Int64.of_int Budget.default_scratch_bytes; needs = [] }
 
 (* What a listing opens with for such a program, [stack] its line of the stack and
    [heap] the bytes of its heap. *)
@@ -583,11 +584,12 @@ let sections text =
   | Ok compiled ->
     let sections = Driver.sections compiled in
     let built = default_class (List.hd (Driver.depths compiled)) in
-    let share = Budget.default_memory_bytes - built.scratch_bytes - built.stack_bytes in
+    let beside = Int64.add built.scratch_bytes built.stack_bytes in
+    let share = Int64.sub (Int64.of_int Budget.default_memory_bytes) beside in
     Alcotest.(check string)
       "the image is the sections in their container"
       (Container.write sections (Result.get_ok (Shape_section.write [])) ~schemas:Schema_section.empty ~constants:"" ~message_limit:64
-         ~shared_heap:(Some { share; least = Budget.least_heap_space_bytes }) ~text_ring_bytes:None ~settings:[] ~classes:[ built ])
+         ~shared_heap:(Some { share; least = Int64.of_int Budget.least_heap_space_bytes }) ~text_ring_bytes:None ~settings:[] ~classes:[ built ])
       (image (build_text text));
     (sections.function_table, sections.code_section)
 

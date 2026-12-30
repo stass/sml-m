@@ -104,7 +104,7 @@ let take_fields cx subject bound k builder =
     match List.find_opt (fun window -> Bit_windows.last window = j) subject.windows with
     | None -> onward walk builder
     | Some window ->
-        let start = { next with Bit_code.delta = next.delta - window.width } in
+        let start = { next with Bit_code.delta = Int64.sub next.delta (Int64.of_int window.width) } in
         present next (take_window cx subject window start walk onward) builder
   in
   take subject.first
@@ -138,7 +138,7 @@ let rec map_bits f (pattern : Core_ir.pattern) : Core_ir.pattern =
 let length_only ({ subject; layout; _ } : Core_ir.bit_pattern) : Core_ir.pattern =
   match Bit_test.lengths (Bit_test.read layout) with
   | Exactly length -> Pat_length { bound = Exactly length; subject }
-  | At_least 0 -> Pat_wildcard
+  | At_least 0L -> Pat_wildcard
   | At_least length -> Pat_length { bound = At_least length; subject }
 
 (* The guard that takes the fields of [patterns], makes their checks and

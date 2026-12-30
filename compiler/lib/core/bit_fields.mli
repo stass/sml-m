@@ -14,7 +14,7 @@ module Source_map : Map.S with type key = Value_var.t
 
 (** A field's width in bits: known before the program runs, an [i64]
     computed at run time, or the rest of the subject. *)
-type width = Static_width of int | Computed_width of Core_ir.operand | Rest
+type width = Static_width of int64 | Computed_width of Core_ir.operand | Rest
 
 (** A pattern as its walk reads it: the walk takes the fields from [first],
     which starts at the constant position [start], on; [known] holds the
@@ -25,7 +25,7 @@ type subject = private {
   pattern : Core_ir.bit_pattern;
   fields : Bit_code.field array;
   first : int;
-  start : int;
+  start : int64;
   known : Core_ir.operand Source_map.t;
   windows : Bit_windows.t list;
   length64 : Core_ir.operand option;

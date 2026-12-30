@@ -7,6 +7,7 @@
    Bit_windows number them. *)
 
 module Int_map = Map.Make (Int)
+module Place_map = Map.Make (Int64)
 module Int_set = Set.Make (Int)
 
 (* [starts.(j)] is where field [j] starts, for each of the [static] first
@@ -17,7 +18,7 @@ type cell = {
   test : Bit_test.t;
   fields : Bit_code.field array;
   static : int;
-  starts : int array;
+  starts : int64 array;
   length : Core_ir.length_bound option;
   undecided : Int_set.t;
 }
@@ -38,14 +39,14 @@ let cell (bits : Core_ir.bit_pattern) =
          (fun written named : Bit_code.field -> { written; named })
          bits.layout.fields bits.fields)
   in
-  let starts = Array.make (static + 1) 0 in
+  let starts = Array.make (static + 1) 0L in
   for j = 0 to static - 1 do
-    starts.(j + 1) <- starts.(j) + static_width bits j
+    starts.(j + 1) <- Int64.add starts.(j) (static_width bits j)
   done;
   let length : Core_ir.length_bound option =
     match Bit_test.lengths test with
     | Exactly length -> Some (Exactly length)
-    | At_least 0 -> None
+    | At_least 0L -> None
     | At_least length -> Some (At_least length)
   in
   let undecided =
@@ -76,11 +77,11 @@ type window = {
 
 type reads = {
   windows : window list;
-  offsets : Core_ir.operand Int_map.t;
-  rests : Core_ir.operand Int_map.t;
+  offsets : Core_ir.operand Place_map.t;
+  rests : Core_ir.operand Place_map.t;
 }
 
-let nothing_read = { windows = []; offsets = Int_map.empty; rests = Int_map.empty }
+let nothing_read = { windows = []; offsets = Place_map.empty; rests = Place_map.empty }
 let loaded window = window.loaded
 
 let holds window cell j =
@@ -103,7 +104,7 @@ let all_held reads cell =
   in
   List.rev (snd (List.fold_left holding ([], []) reads.windows))
 
-type planned = { start : int; window : Bit_windows.t }
+type planned = { start : int64; window : Bit_windows.t }
 
 (* Whether [cell] gives field [j] a value: tests its content or binds it. *)
 let gives_value cell j =
@@ -152,14 +153,14 @@ let with_cut reads cell j value =
   in
   { reads with windows = List.map cut_from reads.windows }
 
-let offset reads at = Int_map.find_opt at reads.offsets
-let with_offset reads at value = { reads with offsets = Int_map.add at value reads.offsets }
-let rest reads at = Int_map.find_opt at reads.rests
-let with_rest reads at value = { reads with rests = Int_map.add at value reads.rests }
+let offset reads at = Place_map.find_opt at reads.offsets
+let with_offset reads at value = { reads with offsets = Place_map.add at value reads.offsets }
+let rest reads at = Place_map.find_opt at reads.rests
+let with_rest reads at value = { reads with rests = Place_map.add at value reads.rests }
 
 (* Values a row binds *)
 
-type binding = Field of int | Offset of int | Constant_length of int | Rest_from of int
+type binding = Field of int | Offset of int64 | Constant_length of int64 | Rest_from of int64
 
 let bindings cell =
   let field j ({ named; _ } : Bit_code.field) =
@@ -219,7 +220,8 @@ let literal_value cell run =
   | [ j ] -> Bit_code.literal_value cell.fields.(j)
   | [] | _ :: _ :: _ ->
       let start = cell.starts.(first_field run) in
-      Bit_code.literal_run (List.map (fun j -> (cell.fields.(j), cell.starts.(j) - start)) run)
+      let past j = Int64.to_int (Int64.sub cell.starts.(j) start) in
+      Bit_code.literal_run (List.map (fun j -> (cell.fields.(j), past j)) run)
 
 type contents = (int * Bit_test.content) list
 

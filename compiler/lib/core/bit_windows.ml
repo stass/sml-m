@@ -6,16 +6,17 @@ type t = { fields : (int * int) list; width : int }
 
 (* A window being formed: its fields so far, last first, and the distance
    from its start to the start of the next field. *)
-type forming = { members : (int * int) list; distance : int }
+type forming = { members : (int * int) list; distance : int64 }
 
 let divide ({ fields; schedule } : Bit_pattern.t) ~has_value =
   let width j = Bit_layout_check.static_width schedule j in
+  let widest = Int64.of_int Isa.window_bits_max in
   let close windows = function
     | None | Some { members = []; _ } -> windows
     | Some { members = (last, offset) :: _ as members; _ } -> (
         match width last with
         | Some last_width ->
-            { fields = List.rev members; width = offset + last_width } :: windows
+            { fields = List.rev members; width = offset + Int64.to_int last_width } :: windows
         | None -> Internal_error.unlocated "a field with a value of no static width")
   in
   let step (windows, forming) j =
@@ -24,12 +25,13 @@ let divide ({ fields; schedule } : Bit_pattern.t) ~has_value =
        constant distance from those before. *)
     | None, _ -> (close windows forming, None)
     | Some w, Some { members; distance }
-      when has_value j && distance + w <= Isa.window_bits_max ->
-        (windows, Some { members = (j, distance) :: members; distance = distance + w })
+      when has_value j && Int64.compare (Int64.add distance w) widest <= 0 ->
+        ( windows,
+          Some { members = (j, Int64.to_int distance) :: members; distance = Int64.add distance w } )
     | Some w, _ when has_value j ->
         (close windows forming, Some { members = [ (j, 0) ]; distance = w })
     | Some w, Some { members; distance } ->
-        (windows, Some { members; distance = distance + w })
+        (windows, Some { members; distance = Int64.add distance w })
     | Some _, None -> (windows, None)
   in
   let windows, forming =

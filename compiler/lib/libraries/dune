@@ -7,7 +7,7 @@
  (name shipped_libraries)
  (wrapped false)
  (modules shipped_libraries shipped_text)
- (libraries driver))
+ (libraries checked_int driver))
 
 (rule
  (target spleen.sml)

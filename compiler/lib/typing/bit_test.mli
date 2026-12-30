@@ -24,8 +24,8 @@
 (** The lengths a pattern admits, in bits, before the subject's type is
     read: a [bytes] subject has only whole bytes. *)
 type lengths =
-  | Exactly of int  (** this one length *)
-  | At_least of int  (** every length from this one up *)
+  | Exactly of int64  (** this one length *)
+  | At_least of int64  (** every length from this one up *)
 
 (** A bit pattern as read. *)
 type t

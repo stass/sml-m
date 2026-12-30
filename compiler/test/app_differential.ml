@@ -101,11 +101,11 @@ let act_of_line classes line =
   in
   match String.split_on_char ' ' line with
   | [ "stopped" ] -> { event = Stopped_by_host; found_no_room = None }
-  | [ "clock"; value ] -> { event = Observed (number value); found_no_room = None }
+  | [ "clock"; value ] -> { event = Observed (Int64.of_int (number value)); found_no_room = None }
   | [ "fired"; slot; generation; token; count ] ->
       { event =
           Fired
-            { process = address slot generation; token = number token; count = number count };
+            { process = address slot generation; token = number token; count = Int64.of_int (number count) };
         found_no_room = None }
   | [ "told"; slot; generation; token; kind ] ->
       { event =
@@ -126,7 +126,7 @@ let act_of_line classes line =
         | [ "halted" ] -> Halted process
         | [ "cleaned"; count ] -> Cleaned { process; discarded = number count; begins_at = None }
         | [ "cleaned"; count; ticks ] ->
-            Cleaned { process; discarded = number count; begins_at = Some (number ticks) }
+            Cleaned { process; discarded = number count; begins_at = Some (Int64.of_int (number ticks)) }
         | _ -> bad ()
       in
       { event; found_no_room = None }
@@ -136,7 +136,7 @@ let act_of_line classes line =
         | [] -> []
         | [ _ ] -> bad ()
       in
-      { event = Restarted { due = number due; processes = addresses processes };
+      { event = Restarted { due = Int64.of_int (number due); processes = addresses processes };
         found_no_room = None }
   | slot :: generation :: words ->
       let act =
@@ -150,7 +150,7 @@ let act_of_line classes line =
         | [ "tick"; token; missed; hex ] -> (
             match bytes_of_hex hex with
             | Some bytes ->
-                Received_from_timer { token = number token; missed = number missed; bytes }
+                Received_from_timer { token = number token; missed = Int64.of_int (number missed); bytes }
             | None -> bad ())
         | [ "expected"; target; serial; token ] ->
             Expected
@@ -181,7 +181,7 @@ let act_of_line classes line =
             | None -> bad ())
         | [ "removed" ] -> Removed_marker
         | [ "registered"; token; due ] ->
-            Registered { token = number token; due = number due }
+            Registered { token = number token; due = Int64.of_int (number due) }
         | [ "watched"; device; token ] ->
             Watched { device = number device; token = number token }
         | [ "canceled"; token ] -> Canceled (number token)
@@ -222,7 +222,7 @@ let act_of_line classes line =
               | _ -> bad ()
             in
             Closed { device = number device; operation = number operation; commit }
-        | [ "instant"; ticks ] -> Made_instant (number ticks)
+        | [ "instant"; ticks ] -> Made_instant (Int64.of_int (number ticks))
         | [ "whereis"; named; "none" ] ->
             Looked_up { class_name = service named; found = None }
         | [ "whereis"; named; "1"; slot; generation ] ->
@@ -359,7 +359,7 @@ let rings classes =
   List.concat_map
     (fun (stated : Manifest.process_class) ->
       let aside = Image.marker_bytes * Option.value stated.registrations ~default:0 in
-      List.init stated.slots (fun _ -> Option.value stated.mailbox_bytes ~default:0 - aside))
+      List.init stated.slots (fun _ -> Int64.to_int (Option.value stated.mailbox_bytes ~default:0L) - aside))
     (in_slot_order classes)
 
 let record_bytes message = Image.record_framing_bytes + ((message + 3) / 4 * 4)
@@ -462,7 +462,7 @@ let orders (events : App_run.event list) =
     | Stopped_by_host ->
         state
   in
-  let _, _, _, said = List.fold_left step (0, 0, None, []) events in
+  let _, _, _, said = List.fold_left step (0L, 0L, None, []) events in
   said
 
 (* Said of a run in which the host stops the app while nothing but its wait before it

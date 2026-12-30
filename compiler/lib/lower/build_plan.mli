@@ -22,7 +22,7 @@ type term =
   | Run of {
       run : Ast.run;
       size : Core_ir.operand option;  (** an [int], in the unit of [run] *)
-      max : int option;
+      max : Exact.t option;
       view : (Core_ir.operand * Core_ir.operand * Core_ir.operand) option;
           (** the owner, offset and length of a [bytes] or [bits] operand;
               [None] for a [pad], which has a size *)

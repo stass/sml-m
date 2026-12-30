@@ -625,12 +625,13 @@ let elements_of span (value : Value.t) =
   | Ref _ | Array _ | Function _ | Process _ | Region _ | Writer _ | Bit_string _ ->
       not_a span "a vector"
 
-(* An [int] index or length as a host integer; typing gave it [int], so
-   it fits one. *)
+(* An [int] index or length as a host integer.  One that this does not hold is
+   beyond every object and every step bound, and so is the nearest that it does. *)
 let int_of span value =
-  match Exact.to_small_int (integer_of span value) with
+  let number = integer_of span value in
+  match Exact.to_small_int number with
   | Some n -> n
-  | None -> Internal_error.at span "Eval: an int outside the host's integers"
+  | None -> if Exact.compare number Exact.zero < 0 then -largest_int else largest_int
 
 (* [index] when it lies inside [length] elements; else the [Bounds] fault
    of SML's [Subscript]. *)
@@ -1065,7 +1066,8 @@ let origin_of run span ~app (item : Mailbox.item) =
   let of_kind kind parts = of_parts kind (List.map number parts) in
   match item with
   | Message _ -> of_kind Origin_kind_peer [ app ]
-  | Firing { token; missed; bytes = _ } -> of_kind Origin_kind_timer [ missed; token ]
+  | Firing { token; missed; bytes = _ } ->
+      of_parts Origin_kind_timer [ Integer (Exact.of_int64 missed); number token ]
   | Answer { token; bytes = _ } -> of_kind Origin_kind_reply [ token ]
   | Signal { token; bytes = _ } -> of_kind Origin_kind_device [ token ]
   | End { token; ended; bytes = _ } ->
@@ -1194,12 +1196,12 @@ let call_device run ~apply span (call : Device_kind.call) arg : Value.t =
 
 let draw_number run span =
   match run.running with
-  | App_process { draws; _ } -> number (Draws.next draws)
+  | App_process { draws; _ } -> Value.Integer (Exact.of_unsigned_int64 (Draws.next draws))
   | Build_time | Program_entry -> stop_at span (Unsupported Chance_outside_app)
 
 let instant_after run span microseconds =
   match run.running with
-  | App_process _ -> number (Effect.perform (Make_instant { microseconds }))
+  | App_process _ -> Value.Integer (Exact.of_unsigned_int64 (Effect.perform (Make_instant { microseconds })))
   | Build_time | Program_entry -> stop_at span (Unsupported Clock_outside_app)
 
 let sleep_past run span instant =
@@ -1406,7 +1408,7 @@ let named_result run ~apply span (named : Primitive.named) arg : Value.t =
       let region, list = operands span arg in
       concatenated_bytes run span (Local (region_of span region)) list
   | Bytes_from_list ->
-      let byte value = Int64.to_int (Exact.low_bits (integer_of span value)) in
+      let byte value = Int64.to_int (Int64.logand (Exact.low_bits (integer_of span value)) 0xFFL) in
       bytes_of_list run span ~byte arg
   | Bytes_from_chars ->
       bytes_of_list run span ~byte:(fun c -> Source_text.ordinal (char_of span c)) arg
@@ -1792,7 +1794,7 @@ and build run depth env span destination segments =
       ~whole_bytes:(Build_form.whole_bytes destination)
       ~reserve:(fun length ->
         let room = reserve length in
-        if Result.is_ok room then charge run span ((length + 7) / 8);
+        if Result.is_ok room then charge run span (Int64.to_int (Int64.div (Int64.add length 7L) 8L));
         room)
       segments
   in
@@ -1810,7 +1812,7 @@ and build run depth env span destination segments =
       let writer = writer_of writer.span (evaluate run (depth + 1) env writer) in
       match
         evaluate_and_write (fun length ->
-            Writer.room writer ~bytes:(length / 8))
+            Writer.room writer ~bytes:(Int64.to_int (Int64.div length 8L)))
       with
       | Built bits ->
           Writer.append writer bits;
@@ -1841,7 +1843,7 @@ and parse_form run depth env subject ~home (layout : Typed_tree.pat) arms =
   | Done { used; scope } ->
       evaluate run depth (bind arms.used (integer used) scope) arms.on_done
   | Need k ->
-      evaluate run depth (bind arms.need (integer k) env) arms.on_need
+      evaluate run depth (bind arms.need (Value.Integer (Exact.of_int64 k)) env) arms.on_need
   | Bad { reason; offset } ->
       let reason = constructor_value run (Constructor.of_parse_reason reason) in
       let env =
@@ -2250,7 +2252,7 @@ type start = {
   codec : Message_codec.t;
   entry : Value_var.t;
   messages : Types.t option;
-  chance : int;
+  chance : int64;
 }
 
 type argument = Unit | Devices of int | Encoded of { ty : Types.t; bytes : string }

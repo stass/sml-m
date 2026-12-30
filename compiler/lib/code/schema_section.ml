@@ -14,7 +14,7 @@ and entry =
   | Datatype of datatype
 
 and datatype =
-  | Flat of { slots : int; layout : int list; alternatives : in_place list }
+  | Flat of { slots : int; layout : int32 list; alternatives : in_place list }
   | Nullable of alternative_or_null list
   | Boxed of boxed list
 
@@ -40,6 +40,9 @@ type t = string
 let empty = ""
 let writer = "Schema_section.write"
 let placed field value = Image_word.placed ~writer field value
+
+(* Every operand below is a word of 32 bits or a field of one. *)
+let ( lor ) = Int32.logor
 
 (* The words of a table reached so far; a place is an index in it. *)
 let here = Dynarray.length
@@ -76,13 +79,13 @@ let null_number is_null alternatives =
   | None -> 0
   | Some constructor -> constructor + 1
 
-let rec run (words : int Dynarray.t) (entries : run) : unit = List.iter (entry words) entries
+let rec run (words : int32 Dynarray.t) (entries : run) : unit = List.iter (entry words) entries
 
 and entry words = function
   | Leaf leaf -> add words (run_word Run_kind_leaf ~names:(Image.table_leaf_info leaf).id)
   | Vector { shape; element } ->
       let at = here words in
-      add words 0;
+      add words 0l;
       object_run words ~entry:at Table_leaving_element ~shape element;
       Dynarray.set words at (run_word Run_kind_vector ~names:(here words))
   | Datatype (Flat { slots; layout; alternatives }) ->
@@ -101,21 +104,21 @@ and entry words = function
    alternative that has one and is the alternative's word. *)
 and datatype :
     'a.
-    int Dynarray.t ->
+    int32 Dynarray.t ->
     Image.table_representation ->
     slots_or_null:int ->
-    layout:int list ->
-    (int Dynarray.t -> entry:int -> 'a -> int) ->
+    layout:int32 list ->
+    (int32 Dynarray.t -> entry:int -> 'a -> int32) ->
     'a list ->
     unit =
  fun words representation ~slots_or_null ~layout write_alternative alternatives ->
   let at = here words in
-  add words 0;
+  add words 0l;
   add words
     (placed Constructors (List.length alternatives) lor placed Slots_or_null slots_or_null);
   List.iter (add words) layout;
   let first = here words in
-  List.iter (fun _ -> add words 0) alternatives;
+  List.iter (fun _ -> add words 0l) alternatives;
   List.iteri
     (fun number alternative ->
       let word = write_alternative words ~entry:at alternative in
@@ -132,7 +135,7 @@ and inline_run words ~entry ~unused entries =
   alternative_word Run start
 
 and object_run :
-    int Dynarray.t -> entry:int -> Image.table_leaving -> shape:int -> run -> unit =
+    int32 Dynarray.t -> entry:int -> Image.table_leaving -> shape:int -> run -> unit =
  fun words ~entry leaving ~shape entries ->
   add words (run_word Run_kind_object ~names:shape);
   run words entries;

@@ -1,27 +1,30 @@
 (* Shared_heap: see shared_heap.mli. *)
 
-let sum bytes_of classes = List.fold_left (fun sum stated -> sum + bytes_of stated) 0 classes
+open Wide
 
 let slots classes =
-  sum
-    (fun (stated : Manifest.process_class) ->
-      if Option.is_none stated.heap_space_bytes then stated.slots else 0)
-    classes
+  List.fold_left
+    (fun sum (stated : Manifest.process_class) ->
+      if Option.is_none stated.heap_space_bytes then sum + stated.slots else sum)
+    0 classes
 
 let range ~text_ring_bytes classes : Container.shared_heap option =
   let settled =
-    Option.value text_ring_bytes ~default:0
-    + sum
-        (fun ((stated : Manifest.process_class), beside_heap) ->
-          stated.slots * (beside_heap + Option.value stated.heap_space_bytes ~default:0))
-        classes
+    List.fold_left
+      (fun sum ((stated : Manifest.process_class), beside_heap) ->
+        let slot = beside_heap +| Option.value stated.heap_space_bytes ~default:0L in
+        sum +| (Int64.of_int stated.slots *| slot))
+      (Int64.of_int (Option.value text_ring_bytes ~default:0))
+      classes
   in
   match slots (List.map fst classes) with
   | 0 -> None
   | slots ->
-      let words = (Budget.default_memory_bytes - settled) / (slots * Image.word_bytes) in
-      let least = Budget.least_heap_space_bytes in
-      Some { share = max least (words * Image.word_bytes); least }
+      let word = Int64.of_int Image.word_bytes in
+      let left = Int64.of_int Budget.default_memory_bytes -| settled in
+      let words = left /| (Int64.of_int slots *| word) in
+      let least = Int64.of_int Budget.least_heap_space_bytes in
+      Some { share = Int64.max least (words *| word); least }
 
 let most range (built : Container.process_class) =
   match (built.heap_space_bytes, (range : Container.shared_heap option)) with

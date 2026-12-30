@@ -289,7 +289,9 @@ let given_copies state bindings =
   let bindings = with_callees ~in_blocks:Core_ir.map_bodies own_copy bindings in
   (bindings, List.rev !given)
 
-let within_rule figures ~spread ~sites size = sites * max (size - figures.small) 0 <= spread
+let within_rule figures ~spread ~sites size =
+  let over = size - figures.small in
+  over <= 0 || sites <= spread / over
 
 let takes_region state name =
   List.exists (fun ((func : Core_ir.func), _, _) -> Option.is_some func.region) (group state name)
@@ -320,15 +322,15 @@ let counted_by_callee callees =
 (* The functions built in place in each function, by the verdicts of
    [continuations]. *)
 let built_inside continuations functions =
-  List.fold_right
-    (fun (func : Core_ir.func) inside ->
+  List.fold_left
+    (fun inside (func : Core_ir.func) ->
       match One_continuation.parent continuations func.name with
       | Some parent ->
           Func_map.update parent
             (fun others -> Some (func.name :: Option.value others ~default:[]))
             inside
       | None -> inside)
-    functions Func_map.empty
+    Func_map.empty (List.rev functions)
 
 let validated program =
   match Core_check.check program with

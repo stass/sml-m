@@ -38,7 +38,7 @@ type cx = {
   live : Liveness.t;
   tries : int ref;  (* the holds that may still be tried *)
   tries_of_some : int ref;  (* those of them for constants of some passes *)
-  steps_of : Ssa_ir.block array -> int array option;
+  steps_of : Ssa_ir.block array -> int64 array option;
       (* those of each block in its slots; [None] where the frame is full *)
 }
 
@@ -204,7 +204,7 @@ let hold cx (blocks : Ssa_ir.block array) (loop : Loops.loop) constant =
     blocks
   |> Loop_entry.pass loop ~held (Constant constant)
 
-let sum = Array.fold_left ( + ) 0
+let sum = Array.fold_left Int64.add 0L
 
 (* Whether blocks that take [held] steps are better than those that take
    [steps]: they take fewer, and where only some passes read what [loop]

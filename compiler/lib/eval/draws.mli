@@ -6,10 +6,10 @@ type t
 
 (** The row of the process at [address] of the app numbered [app], from its first
     number on, where the engine was handed [start]. *)
-val row : start:int -> app:int -> Value.address -> t
+val row : start:int64 -> app:int -> Value.address -> t
 
 (** The next number, 0 to 2^32 - 1. *)
-val next : t -> int
+val next : t -> int64
 
 (** The number behind [count] others of a row. *)
-val number : start:int -> app:int -> Value.address -> count:int -> int
+val number : start:int64 -> app:int -> Value.address -> count:int -> int64

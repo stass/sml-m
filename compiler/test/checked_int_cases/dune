@@ -1,0 +1,8 @@
+; The cases of Checked_int, for the native test (..) and for the program that asks
+; them in WebAssembly, where the integers have 31 bits (../../page).
+
+(library
+ (name checked_int_cases)
+ (flags
+  (:standard -open Checked_int))
+ (libraries checked_int))

@@ -28,7 +28,7 @@ val app :
   ?basis:(unit -> Infer.basis) ->
   ?libraries:Libraries.t ->
   ?number:int ->
-  ?chance:int ->
+  ?chance:int64 ->
   ?sounds:Sound_table.sound list ->
   step_bound:int ->
   Manifest.t ->

@@ -9,7 +9,7 @@ type size = Value_var.t Bit_size.t
 
 type format =
   | Bit_integer of { signed : bool; width : int; endian : Ast.endian }
-  | Bit_run of { run : Ast.run; size : size option; max : int option }
+  | Bit_run of { run : Ast.run; size : size option; max : Exact.t option }
       (** [size] is [None] for an unsized last field *)
 
 type term =

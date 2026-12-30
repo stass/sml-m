@@ -7,22 +7,25 @@
 
    Entry point: [encoded].  Caller: Sound_table. *)
 
+open Wide
+
 let scale_bits = 16
-let bias = 132 lsl scale_bits
-let greatest = (32_767 lsl scale_bits) - bias
+let bias = Int64.shift_left 132L scale_bits
+let greatest = Int64.shift_left 32_767L scale_bits -| bias
 
 (* The highest bit of a level in the first segment, and the bits of a step. *)
 let first_segment_bit = scale_bits + 7
 let step_bits = 4
 
 let byte sample =
-  let level = min (abs sample) greatest + bias in
+  let level = Int64.min (Int64.abs sample) greatest +| bias in
+  let from bit = Int64.shift_right_logical level bit in
   let rec segment_of segment =
-    if level lsr (first_segment_bit + segment + 1) = 0 then segment else segment_of (segment + 1)
+    if Int64.equal (from (first_segment_bit + segment + 1)) 0L then segment else segment_of (segment + 1)
   in
   let segment = segment_of 0 in
-  let step = (level lsr (first_segment_bit + segment - step_bits)) land 0xF in
-  let sign = if sample < 0 then 0x80 else 0 in
+  let step = Int64.to_int (Int64.logand (from (first_segment_bit + segment - step_bits)) 0xFL) in
+  let sign = if Int64.compare sample 0L < 0 then 0x80 else 0 in
   Char.chr (lnot (sign lor (segment lsl step_bits) lor step) land 0xFF)
 
 let encoded samples = String.init (Iarray.length samples) (fun index -> byte (Iarray.get samples index))

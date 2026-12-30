@@ -26,4 +26,4 @@ val count : t -> int
 (** [samples file] is the [count file] samples, of two channels their mean, with
     full scale 2^31; or the refusal of a float that is no number or lies beyond
     full scale, with its place. *)
-val samples : t -> (int iarray, string) result
+val samples : t -> (int64 iarray, string) result

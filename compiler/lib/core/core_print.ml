@@ -168,7 +168,7 @@ let bit_field_text cx (field : Bit_pattern.field) (named : Core_ir.bit_field) =
           (match endian with Big_endian -> "" | Little_endian -> "le")
     | Bit_run { run; size; max } ->
         let run = match run with Bytes_run -> "bytes" | Bits_run -> "bits" | Pad_run -> "pad" in
-        let max = Option.fold ~none:"" ~some:(Printf.sprintf " max %d") max in
+        let max = Option.fold ~none:"" ~some:(fun max -> " max " ^ Exact.to_string max) max in
         run ^ Option.fold ~none:"" ~some:(fun size -> "(" ^ bit_size_text size ^ max ^ ")") size
   in
   term ^ ":" ^ format
@@ -187,8 +187,8 @@ let rec pattern_text cx (pattern : Core_ir.pattern) =
   | Pat_length { bound; subject } ->
       let bound =
         match bound with
-        | Exactly length -> Printf.sprintf "= %d" length
-        | At_least length -> Printf.sprintf ">= %d" length
+        | Exactly length -> Printf.sprintf "= %Ld" length
+        | At_least length -> Printf.sprintf ">= %Ld" length
       in
       Printf.sprintf "(%s length %s)" (view_text subject) bound
   | Pat_bits bits ->

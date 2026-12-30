@@ -8,8 +8,8 @@
 type 'reason settled = { cost : int; reason : 'reason }
 type 'reason derived = { fact : int; cost : int; reason : 'reason }
 
-(* A sum of a few costs stays far from the largest integer. *)
-let highest_cost = 1 lsl 40
+(* A sum of a few costs stays within the integers. *)
+let highest_cost = 1 lsl 26
 
 (* The derivations that wait, by cost and arrival. *)
 module Waiting = Map.Make (struct

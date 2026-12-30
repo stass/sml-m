@@ -68,7 +68,7 @@ type reason =
       (** a constructor of a boxed datatype instance whose object needs
           [words] payload words, more than [Layout.max_object_payload_words];
           refused at the datatype's declaration, its path the instance alone *)
-  | Build_too_long of { bits : int }
+  | Build_too_long of { bits : int64 }
       (** a build whose fields' constant widths make a value of [bits] bits,
           more than [Core_ir.string_bits_max] *)
   | Unsupported of unsupported

@@ -8,5 +8,5 @@
 (library
  (name eval)
  (wrapped false)
- (libraries syntax typing exact scalar tables core)
+ (libraries checked_int syntax typing exact scalar tables core)
  (modules_without_implementation eval_types))

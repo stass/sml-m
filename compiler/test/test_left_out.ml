@@ -87,7 +87,7 @@ let stating image =
   set bytes least 0;
   let crc = Image.header_crc32.offset in
   set bytes crc 0;
-  set bytes crc (Container.crc32 (Bytes.to_string bytes));
+  Bytes.set_int32_le bytes crc (Container.crc32 (Bytes.to_string bytes));
   (Bytes.to_string bytes, List.length sharing)
 
 (* The image of [file], in which [sharing] classes leave their heap out, is that

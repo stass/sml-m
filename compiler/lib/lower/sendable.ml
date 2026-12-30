@@ -251,11 +251,8 @@ let derived cx ty ~limit =
   let figures = within_bounds slots table ~limit in
   { program = cx.settled; ty; span = cx.span; limit; table; figures }
 
-(* A count is an [int], so no encoding is longer. *)
-let largest_limit = Int32.to_int Int32.max_int
-
 let check program at span ty ~limit : (t, error) result =
-  if limit < 1 || limit > largest_limit then
+  if limit < 1 then
     Internal_error.at span "a message limit that no app has";
   match derived { settled = program; at; span; nodes = 0 } ty ~limit with
   | message -> Ok message

@@ -81,7 +81,7 @@ let read_record_line current line =
         if integer_type ty = None then None else Some (int_of_string value)
       in
       { current with
-        scope = current.scope @ [ in_scope name ty constant ];
+        scope = current.scope @ [ in_scope name ty (Option.map Exact.of_int constant) ];
         written_scope = current.written_scope @ [ (name, ty, Some value) ] }
   | "source" :: _ -> { current with source = rest_after "source " }
   | "finding" :: _ ->
@@ -315,11 +315,11 @@ let static_context () =
   let expect source constant expected =
     Alcotest.check Alcotest.(list string) source expected (rules source constant)
   in
-  expect "<<n:u8, x:bits(n), y:u16le>>" 3
+  expect "<<n:u8, x:bits(n), y:u16le>>" (Exact.of_int 3)
     [ "binder_reuses_other_integer_type"; "static_misaligned" ];
-  expect "<<n:u8, x:bits(n)>>" (-1)
+  expect "<<n:u8, x:bits(n)>>" (Exact.of_int (-1))
     [ "binder_reuses_other_integer_type"; "static_size_invalid" ];
-  expect "<<x:bits((1 div 0) + 99999999999)>>" 0
+  expect "<<x:bits((1 div 0) + 99999999999)>>" Exact.zero
     [ "size_literal_out_of_int"; "static_size_invalid" ]
 
 let pairs () =
@@ -522,7 +522,7 @@ let goldens () =
     [ "layout.sml:1:21: a `max` is a constant: an integer literal or a \
        top-level `val` of an integer type" ]
     (diagnostic pattern [ ("m", int) ] "<<p:bytes(4 max m)>>");
-  let k = { name_type = Integer I32; constant = Some 1 } in
+  let k = { name_type = Integer I32; constant = Some (Exact.of_int 1) } in
   Alcotest.check
     Alcotest.(list string)
     "a refused max bounds nothing, and the size is still checked"

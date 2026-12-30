@@ -128,7 +128,7 @@ let outcome_text (pattern : Bit_pattern.t)
       String.concat " "
         (("done " ^ string_of_int used)
         :: List.map binding (Typed_tree_walk.bit_binders pattern.fields))
-  | Need k -> "need " ^ string_of_int k
+  | Need k -> "need " ^ Int64.to_string k
   | Bad { reason; offset } ->
       Printf.sprintf "bad %s %d" (reason_text reason) offset
 
@@ -764,7 +764,7 @@ let input_lines vector =
   let scope = given_scope vector scope pins in
   let input = written_view vector (one_line vector "owner") in
   match Bit_match.parse scope pattern ~home:Global input with
-  | Need k -> [ Printf.sprintf "expect need %d none" k ]
+  | Need k -> [ Printf.sprintf "expect need %Ld none" k ]
   | Bad { reason; offset } ->
       [ Printf.sprintf "expect bad %d %s" offset (reason_text reason) ]
   | Done { used; scope } ->
@@ -972,7 +972,7 @@ let extension =
         | Bad { reason; offset }, Bad later ->
             reason = later.reason && offset = later.offset
         | Bad _, (Need _ | Done _) -> false
-        | Need k, Done _ -> q - p >= k
+        | Need k, Done _ -> Int64.of_int (q - p) >= k
         | Need _, (Need _ | Bad _) -> true
         | Done _, Done { used; _ } -> used = q
         | Done _, (Need _ | Bad _) -> false
