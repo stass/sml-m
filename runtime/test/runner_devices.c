@@ -8,6 +8,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "devices.h"
@@ -222,25 +223,82 @@ pin_set(void *state, uint32_t on, uint32_t b, uint32_t c)
 }
 
 /*
- * A button that joins its pin to ground, pulled up: pressed behind the first read,
- * let go behind the second, and so on for five changes, each of which signals.
+ * A button that joins its pin to ground, pulled up.  Where no hand is stated
+ * for it, it is pressed behind the first read, let go behind the second, and so
+ * on for five changes.
  */
+static const char	*hands = "";
+
+bool
+runner_hands(const char *text)
+{
+	const char *at = text;
+	bool counts = false;
+
+	hands = text;
+	for (;; at++) {
+		const size_t digits = strspn(at, "0123456789");
+
+		at += digits;
+		if (digits == 0)
+			return (false);
+		if (*at == '\0')
+			return (counts);
+		if (*at != (counts ? ',' : ':') && !(counts && *at == '/'))
+			return (false);
+		counts = *at != '/';
+	}
+}
+
+/* The counts of the hand on this button, by its place in the first process. */
+static const char *
+counts_of(const runner_device_state_t *device)
+{
+	const char *hand;
+	char *counts;
+
+	for (hand = hands; hand != NULL && device->slot == 0;
+	    hand = strchr(counts, '/')) {
+		hand += *hand == '/';
+		if (strtoul(hand, &counts, 10) == device->place &&
+		    *counts == ':')
+			return (counts + 1);
+	}
+	return ("1,1,1,1,1");
+}
+
+/* Whether the button is held at a look, the first being number 0. */
+static bool
+is_held(const char *counts, uint32_t look)
+{
+	unsigned long before = 0;
+	bool held = false;
+	char *end;
+
+	for (;; held = !held, counts = end + 1) {
+		before += strtoul(counts, &end, 10);
+		if (look < before)
+			return (held);
+		if (*end != ',')
+			return (!held);
+	}
+}
+
 static uint64_t
 input_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 {
 	runner_device_state_t *device = state;
-	const uint32_t high = device->serial % 2 == 0;
+	const char *counts = counts_of(device);
+	const bool held = is_held(counts, device->serial++);
 
 	(void)a;
 	(void)b;
 	(void)c;
 	print_call(state, 0);
-	printf(" = %" PRIu32 "\n", high);
-	if (device->serial < 5) {
-		device->serial++;
+	printf(" = %d\n", !held);
+	if (is_held(counts, device->serial) != held)
 		smlm_device_ready(device->ready);
-	}
-	return (high);
+	return (!held);
 }
 
 /*

@@ -1,0 +1,452 @@
+# A small game on a small screen
+
+A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
+step is a whole program that shows something. Behind them come a second game, a snake, and what to
+know of a moving picture.
+
+You have made [an LED blink](../first-blink.md), and you have
+
+- a Raspberry Pi Pico,
+- a breadboard and wires,
+- a small screen of 128 by 64 dots with the chip SSD1306, as many kits have it
+  ([which screen](screens.md)),
+- two push buttons.
+
+Nobody has played these games on a board yet. They are played on a computer that stands in for the
+screen and the buttons, each time that SMLMicro is tested.
+
+## The wiring
+
+Unplug the USB cable first.
+
+**Read the words beside the screen's pins before you join them.** On some of these screens `GND` and
+`VCC` are the other way round from the picture in the kit's book, and a screen that gets its power
+backwards can be destroyed.
+
+**The screen's power comes from `3V3`, never from `VBUS` or `VSYS`.** Those two carry about 5 V from the
+USB cable, and 5 V on the screen can destroy the Pico.
+
+| Part | Raspberry Pi Pico |
+|---|---|
+| `GND` of the screen | `GND`, pin 38: right side, third from the top |
+| `VCC` or `VDD` of the screen | `3V3`, pin 36: right side, fifth from the top |
+| `SDA` of the screen | `GP4`, pin 6: left side, sixth from the top |
+| `SCL` or `SCK` of the screen | `GP5`, pin 7: left side, seventh from the top |
+| The left button, one leg | `GP14`, pin 19: left side, second from the bottom |
+| The right button, one leg | `GP15`, pin 20: left side, the bottom one |
+| The other leg of each button | `GND`, pin 18: left side, third from the bottom |
+
+The top of the Pico is its USB socket. A button with four legs has two pairs that are always joined:
+use two legs that stand cornerwise, which is right however the button is turned.
+
+## 1. A ball that moves
+
+Make a project:
+
+```sh
+smlm new catch
+cd catch
+```
+
+Open `catch.toml`, the project file. Take out what is there and put this in:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+Do the same with `catch.sml`, the program:
+
+```sml
+(* A ball that crosses the screen, again and again. *)
+val ballPicture = Screen.picture ["0110", "1111", "1111", "0110"]
+
+fun play (screen, x, y) =
+  ( Screen.frame (screen, [(x, y, ballPicture)])
+  ; play (screen, (x + 2) mod 128, (y + 1) mod 64) )
+
+fun main {oled : I2c.device} = play (Screen.create oled, 0, 0)
+```
+
+Type `smlm run`. A ball crosses the screen from the left top corner downward, and comes in again on the
+other side.
+
+**What the words mean.**
+
+- `Screen.picture` makes a picture of rows of dots: `1` is a lit dot and `0` a dark one.
+- A moving picture is many still ones, one after another. Each is called a frame, and `Screen.frame`
+  shows one. You hand it a list of things, and the screen then shows these things and nothing else. So
+  you never wipe anything away.
+- A thing is `(x, y, picture)`: how many dots the picture is from the left, how many from the **top**,
+  and the picture. When `y` grows, the thing goes down.
+- `Screen.frame` also keeps the time: it comes back a thirtieth of a second after the last time. So
+  `play` goes round thirty times a second, and the ball moves 60 dots to the right in that time.
+- `mod` is what remains of a division. `(x + 2) mod 128` is `x + 2` as long as that is under 128, and then
+  begins at 0 again.
+
+## 2. A bat that follows two buttons
+
+The project file gets the library `button` and the two pins:
+
+```toml
+libraries = ["button", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+left = { at = "GP14", pull = "up" }
+right = { at = "GP15", pull = "up" }
+```
+
+It stays like this for steps 3 and 4. The program:
+
+```sml
+(* A bat that follows two buttons, and a ball that takes no notice of it. *)
+val white = Color.rgb (255, 255, 255)
+val ballPicture = Screen.picture ["0110", "1111", "1111", "0110"]
+val batWidth = 24
+val batPicture = Screen.box (batWidth, 3, white)
+
+fun play (screen, left, right, batX, (x, y)) =
+  let
+    (* A button that is held moves the bat, as far as the edge. *)
+    val batX = if Button.down left then Int.max (batX - 3, 0) else batX
+    val batX = if Button.down right then Int.min (batX + 3, 128 - batWidth) else batX
+  in
+    Screen.frame (screen, [(batX, 60, batPicture), (x, y, ballPicture)]);
+    play (screen, left, right, batX, ((x + 2) mod 128, (y + 1) mod 64))
+  end
+
+fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  play (Screen.create oled, left, right, 52, (0, 0))
+```
+
+Hold a button, and the bat moves. The ball flies through it.
+
+- `Screen.box (24, 3, white)` is a picture too: a filled box, 24 dots wide and 3 high.
+- `Button.down left` is true while you hold the left button. The program asks once in each frame.
+- `Int.max (batX - 3, 0)` is the larger of the two numbers, so the bat never goes past 0.
+- `val batX = ...` gives the name `batX` to the new place. From there on the name means that one.
+
+If the bat goes the wrong way, exchange `"GP14"` and `"GP15"` in the project file.
+
+## 3. The ball bounces
+
+```sml
+(* A ball that bounces off the bat, the sides and the top. *)
+val white = Color.rgb (255, 255, 255)
+val ballPicture = Screen.picture ["0110", "1111", "1111", "0110"]
+val batWidth = 24
+val batPicture = Screen.box (batWidth, 3, white)
+
+fun play (screen, left, right, batX, (x, y), (dx, dy)) =
+  let
+    (* A button that is held moves the bat, as far as the edge. *)
+    val batX = if Button.down left then Int.max (batX - 3, 0) else batX
+    val batX = if Button.down right then Int.min (batX + 3, 128 - batWidth) else batX
+    val ball = (x, y, ballPicture)
+    val bat = (batX, 60, batPicture)
+    val isHit = Screen.overlap (ball, bat)
+    (* The ball is 4 dots wide, so at 124 it is at the right edge. *)
+    val dx = if x <= 0 then 2 else if x >= 124 then ~2 else dx
+    val dy = if y <= 0 then 1 else if isHit then ~1 else dy
+  in
+    Screen.frame (screen, [bat, ball]);
+    if y < 64 then play (screen, left, right, batX, (x + dx, y + dy), (dx, dy))
+    else play (screen, left, right, batX, (60, 0), (dx, dy))
+  end
+
+fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  play (Screen.create oled, left, right, 52, (60, 0), (2, 1))
+```
+
+Now you can play. A ball that you miss falls out of the screen, and the next one comes from the top.
+
+- `(dx, dy)` is how far the ball goes in each frame, to the right and down. `~2` is minus 2, so the
+  ball goes to the left.
+- `Screen.overlap (ball, bat)` is true when the two things share a dot. It looks at the box around each
+  picture, so the dark corners of the ball count too.
+
+## 4. A score, and one game after another
+
+```sml
+(* Keep the ball in the air.  Two buttons move the bat, and each hit is a point. *)
+
+val white = Color.rgb (255, 255, 255)
+val ballPicture = Screen.picture ["0110", "1111", "1111", "0110"]
+val batWidth = 24
+val batPicture = Screen.box (batWidth, 3, white)
+
+(* One frame, and then the next.  Once the ball is lost, this gives the score. *)
+fun play (screen, left, right, batX, (x, y), (dx, dy), score) =
+  let
+    (* A button that is held moves the bat, as far as the edge. *)
+    val batX = if Button.down left then Int.max (batX - 3, 0) else batX
+    val batX = if Button.down right then Int.min (batX + 3, 128 - batWidth) else batX
+    val ball = (x, y, ballPicture)
+    val bat = (batX, 60, batPicture)
+    (* A ball on its way up may still touch the bat.  That is no second hit. *)
+    val isHit = dy > 0 andalso Screen.overlap (ball, bat)
+    val score = if isHit then score + 1 else score
+    (* The ball is 4 dots wide, so at 124 it is at the right edge. *)
+    val dx = if x <= 0 then 2 else if x >= 124 then ~2 else dx
+    val dy = if y <= 0 then 1 else if isHit then ~1 else dy
+  in
+    Screen.frame (screen, [(0, 0, Screen.text (Screen.small, Int.toString score)), bat, ball]);
+    if y < 64 then play (screen, left, right, batX, (x + dx, y + dy), (dx, dy), score)
+    else score
+  end
+
+(* One game after another.  The ball comes from the top, at a place by chance. *)
+fun games (screen, left, right) =
+  let val score = play (screen, left, right, 52, (Random.below 125, 0), (2, 1), 0) in
+    Screen.print (screen, "Game over\nscore " ^ Int.toString score);
+    Process.sleep (Time.fromSeconds 2);
+    games (screen, left, right)
+  end
+
+fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  games (Screen.create oled, left, right)
+```
+
+This is [`examples/catch`](../../examples/catch/catch.sml). What is new:
+
+- The score is a thing of the frame, as the bat and the ball are. `Screen.text` makes a picture of a
+  text, and `Screen.small` are its letters, 5 dots wide.
+- `play` gives the score back when the ball is lost. `games` shows it for two seconds and begins again.
+  `Screen.print` makes the whole screen a text, and the next frame takes the whole screen back.
+- `Random.below 125` is one of the numbers from 0 to 124, [by chance](chance.md). On a board it gives the
+  same numbers after each start for now, so the first ball always falls from the same place.
+
+## What makes a frame dear
+
+`Screen.frame` compares your things with those of the frame before. It sends the screen only the places
+where a thing came, went, moved or changed. The wires to the screen are slow, so what is sent is what
+costs time:
+
+| In a frame | What it costs |
+|---|---|
+| A thing that stands still | Nothing is sent |
+| A small thing that moves a little: the ball, the bat | Little. A frame of this game takes about an eighth of its time, by our reckoning |
+| The whole screen | 32 to 41 thousandths of a second, by what is on it, measured on a Pico. A frame has 33 |
+
+So keep what moves small, and as many small things as you like may stand still. A background that slides
+along is the whole screen in each frame, and is too slow. The first frame, and one behind a
+`Screen.print`, a `Screen.show` or a `Screen.clear`, sends the whole screen as well. That happens once,
+and nobody notices.
+
+Two more things that make it dear:
+
+- **A list that changes its order.** Things are compared one after the other, so hand them over in the
+  same order each time. A new thing goes to the front or to the end.
+- **A slow bus.** Without `speed = 400000` in the project file, sending takes four times as long.
+
+When a frame takes too long, the game runs slower. Nothing jumps and nothing is left out.
+
+**How to see it.** This program counts its frames. It has no buttons, so its project file is that of the
+first step:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+```sml
+(* How many frames does a second have? *)
+val picture = Screen.box (8, 8, Color.rgb (255, 255, 255))
+
+(* Counts frames until the second is over.  The picture moves by one dot, to and fro. *)
+fun count (screen, second, frames) =
+  if Time.reached second then frames
+  else
+    ( Screen.frame (screen, [(frames mod 2, 0, picture)])
+    ; count (screen, second, frames + 1) )
+
+fun run screen =
+  let val frames = count (screen, Time.deadline (Time.fromSeconds 1), 0) in
+    Log.line (Int.toString frames ^ " frames in this second");
+    run screen
+  end
+
+fun main {oled : I2c.device} = run (Screen.create oled)
+```
+
+`smlm run` shows a line each second. It says 30, or one or two less: that is the most, and the picture is
+cheap. Now write `Screen.box (128, 64, ...)` for `Screen.box (8, 8, ...)`. The whole screen moves, and by
+our reckoning 25 to 28 frames are left. Put your own picture there to see whether it is cheap enough.
+
+## Change it for fun
+
+Each of these is a change of the game of step 4. Take out the lines with a `-` and put in those with a
+`+`, without the sign. A line without a sign stays as it is, and shows you the place.
+
+**A smaller bat.**
+
+```diff
+-val batWidth = 24
++val batWidth = 12
+```
+
+**A bat that aims.** The ball flies to the left from the left end of the bat, to the right from the
+right end, and straight up from the middle. `x + 2` is the middle of the ball. A ball that goes
+straight up comes down on the same place, so move the bat to send it elsewhere.
+
+```diff
+-    val dx = if x <= 0 then 2 else if x >= 124 then ~2 else dx
++    val dx =
++      if x <= 0 then 2 else if x >= 124 then ~2
++      else if isHit then 5 * (x + 2 - batX) div batWidth - 2 else dx
+```
+
+**A beep at each hit.** Put a passive piezo buzzer between `GP16`, pin 21, the bottom one of the right
+side, and `GND`. Read [what to wire](tones.md#what-to-wire) first: another small black buzzer has a coil
+inside, and must not go straight on a pin. In the project file:
+
+```diff
+-libraries = ["button", "screen"]
++libraries = ["button", "screen", "tone"]
+
+ right = { at = "GP15", pull = "up" }
++speaker = { at = "GP16", end = "low" }
+```
+
+And in the program, where `speaker` is handed on beside the buttons:
+
+```diff
+-fun play (screen, left, right, batX, (x, y), (dx, dy), score) =
++fun play (screen, left, right, speaker, batX, (x, y), (dx, dy), score) =
+
+   in
++    Tone.set (speaker, if isHit then 880 else 0);
+
+-    if y < 64 then play (screen, left, right, batX, (x + dx, y + dy), (dx, dy), score)
++    if y < 64 then play (screen, left, right, speaker, batX, (x + dx, y + dy), (dx, dy), score)
+
+-fun games (screen, left, right) =
+-  let val score = play (screen, left, right, 52, (Random.below 125, 0), (2, 1), 0) in
++fun games (screen, left, right, speaker) =
++  let val score = play (screen, left, right, speaker, 52, (Random.below 125, 0), (2, 1), 0) in
+
+-    games (screen, left, right)
++    games (screen, left, right, speaker)
+
+-fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+-  games (Screen.create oled, left, right)
++fun main {oled : I2c.device, left : Pin.input, right : Pin.input, speaker : Pwm.output} =
++  games (Screen.create oled, left, right, speaker)
+```
+
+`Tone.set` starts a tone of 880 hertz, and the next frame makes it silent again.
+
+## A snake
+
+The snake goes on by itself, and each apple makes it longer. The left button turns it to its left and the
+right one to its right, as if you sat on its head. The wires are those of the game above. Make a
+project of its own for it with `smlm new snake`, whose project file is that of the game again:
+
+```toml
+libraries = ["button", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+left = { at = "GP14", pull = "up" }
+right = { at = "GP15", pull = "up" }
+```
+
+And the program:
+
+```sml
+(* A snake that grows with each apple.  It goes on by itself.  One button turns it to its
+   left and the other to its right.  The game ends when it bites itself
+   or fills the screen. *)
+
+val white = Color.rgb (255, 255, 255)
+
+(* The screen is 16 squares wide and 8 high, and a square has 8 by 8 dots.  The pictures
+   have 7 by 7, which leaves a gap between two squares. *)
+val squarePicture = Screen.box (7, 7, white)
+val applePicture = Screen.picture
+  ["0001000", "0011100", "0111110", "1111111", "0111110", "0011100", "0001000"]
+
+fun isOn (snake, thing) = List.exists (fn part => Screen.overlap (part, thing)) snake
+
+(* A new apple lies in a square by chance, but not on the snake. *)
+fun newApple snake =
+  let val apple = (8 * Random.below 16, 8 * Random.below 8, applePicture) in
+    if isOn (snake, apple) then newApple snake else apple
+  end
+
+(* One frame, and then the next.  The snake is a list of its squares, the head first.
+   When the game is over, this gives the whole snake. *)
+fun play (screen, left, right, snake, (dx, dy), apple, frames, (wasLeft, wasRight)) =
+  let
+    val isLeft = Button.down left
+    val isRight = Button.down right
+    (* One press is one turn, however long the button is held. *)
+    val turnsLeft = isLeft andalso not wasLeft
+    val turnsRight = isRight andalso not wasRight
+    val (dx, dy) =
+      if turnsLeft then (dy, ~dx) else if turnsRight then (~dy, dx) else (dx, dy)
+  in
+    Screen.frame (screen, apple :: snake);
+    (* The snake goes on after six frames, and at once when it turns. *)
+    if frames < 6 andalso not (turnsLeft orelse turnsRight) then
+      play (screen, left, right, snake, (dx, dy), apple, frames + 1, (isLeft, isRight))
+    else
+      let
+        (* What leaves the screen on one side comes in on the other: that is mod. *)
+        val (x, y, _) = List.hd snake
+        val head = ((x + dx) mod 128, (y + dy) mod 64, squarePicture)
+        val isEaten = Screen.overlap (head, apple)
+        (* The last square goes away, but not when there was an apple: so the snake grows. *)
+        val rest = if isEaten then snake else List.take (snake, List.length snake - 1)
+        val grown = head :: rest
+        (* A snake on all 128 squares leaves no place for an apple. *)
+        val isOver = isOn (rest, head) orelse List.length grown = 128
+      in
+        if isOver then grown
+        else
+          play (screen, left, right, grown, (dx, dy), if isEaten then newApple grown else apple,
+                1, (isLeft, isRight))
+      end
+  end
+
+(* One game after another.  A snake begins with three squares and goes to the right.  Both
+   buttons count as held before, so one still held from the last game does not turn it. *)
+fun games (screen, left, right) =
+  let
+    val snake = [(32, 32, squarePicture), (24, 32, squarePicture), (16, 32, squarePicture)]
+    val snake = play (screen, left, right, snake, (8, 0), newApple snake, 1, (true, true))
+  in
+    Screen.print (screen, "Game over\n" ^ Int.toString (List.length snake - 3) ^ " apples");
+    Process.sleep (Time.fromSeconds 2);
+    games (screen, left, right)
+  end
+
+fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  games (Screen.create oled, left, right)
+```
+
+This is [`examples/snake`](../../examples/snake/snake.sml).
+
+- **The snake is a list of things**, and so is the frame: `apple :: snake` is the apple with the whole
+  snake behind it. The snake moves by a new head at the front and a last square less at the end. Only
+  these two places are sent, for a long snake as for a short one.
+- **A press counts once.** `wasLeft` and `wasRight` say whether each button was down in the frame before.
+  Only a button that is down now, and was not then, turns the snake.
+- **The snake is slower than the frames.** It goes on after six of them, but the buttons are asked in each
+  one. A press turns the snake at once. Only a tap that is over between two frames is missed.
+
+To change it: write a smaller number for the `6`, and the snake is faster.
+
+## When it does not work
+
+| What you see | What to look at |
+|---|---|
+| A line such as `no screen answers: look at its four wires, then at its address` | [The page on screens](screens.md#when-it-does-not-work) has each of these lines. The game waits, and goes on when the screen answers |
+| The bat or the snake never moves to one side | The wire of that button: one leg goes to its pin and the other to `GND` |
+| The bat goes to one side by itself | The two legs of that button are always joined. Use two that stand cornerwise |
+| One press turns the snake twice | The button's contacts bounce for longer than a frame. Try another button |

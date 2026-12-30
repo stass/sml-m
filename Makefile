@@ -419,7 +419,8 @@ stage-smlmc: kinds-c
 # Then the programs of compiler/test/end_to_end/apps.rb, built with their
 # manifests and run through smlm_load, compared with the private runner.
 # Then smlm run on projects, and smlm new, whose program is built and run.
-# Then the Bluetooth programs of examples/, built and run on a desk
+# Then the Bluetooth programs of examples/, its two games and the programs that
+# docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
 # Then every cell of the fonts against its file, and the images of programs that
@@ -431,7 +432,7 @@ check-end-to-end: stage-smlmc
 	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
-	    app_runner_switch app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
+	    app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'

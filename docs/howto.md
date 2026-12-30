@@ -58,7 +58,7 @@ M0 in progress (repo + skeletons). Today:
   (every dot of the runners' glass against `Screen.dot`), `library_screen_wires.sml` (cuts, failures), their
   seeds + the exchanges of a picture in `end_to_end/libraries.rb`; steps, allocations, a thousand graphs
   in a small process = `pictures_are_cheap` in `app_differential.ml`; page `docs/language/screens.md`;
-  what a person reads on the examples' glass = `screen_lines` in `desk.rb`, by the file of `medium` (`examples/screen` = print,
+  what a person reads on the examples' glass = `glasses` in `desk.rb`, by the file of `medium` (`examples/screen` = print,
   `examples/fan` = the checked functions).
   `Screen.create` + `print` (design 45): letters = the one word `printed`, the page = `page`; a dark screen = the page's last
   answer; a cut window = the first two bytes of the next (`drawPart`). What a chip does its own way = the functions in `Screen`. Tests:
@@ -4837,6 +4837,11 @@ Run from repo root.
   against the evaluator: `runtime/test/device_apps/NAME.{sml,toml}`, which must end,
   and the kind in `runtime/test/runner_devices.c`, whose devices print each call
   (`rainbow` for `ColorLed.strip`).
+* Games: `examples/catch` + `snake`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
+  program that the page prints, from its text (`sml` w/ the `toml` last before it; `diff` = a change of `catch`), so
+  a new block there needs its play. Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
+  turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
+  `catch` + `snake` print in the page byte for byte: change both.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
   `compiler/test/end_to_end/apps.rb` builds every one. Six of Bluetooth are the blocks of

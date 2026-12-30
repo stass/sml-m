@@ -10,7 +10,7 @@
  * image's requests bind and check as on a board (runner_bluetooth.h).  Their
  * driver keeps little and has no clock: a strip's frame is on the wire until a call
  * is refused for it, a button is pressed or let go behind each of its first five
- * reads, and an operation without a result or an argument asks a probe for its
+ * reads or as runner_hands() states, and an operation without a result or an argument asks a probe for its
  * signal.  It prints each call,
  *
  *	S G called DEVICE OPERATION ARGUMENTS = ANSWERS
@@ -80,5 +80,15 @@ typedef struct {
  */
 bool	runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_config_t *cfg);
+
+/*
+ * States the hands on the buttons of the first process, for a run that plays a
+ * program: PLACE:COUNT,COUNT,... for a button at a place among the process's
+ * devices, and a slash between two of them.  The counts are of its reads by
+ * turns, let go and held, and behind the last it changes once more and stays
+ * so.  A button without a hand changes behind each of its first five reads.
+ * The text is kept.  False where it is not of this form.
+ */
+bool	runner_hands(const char *text);
 
 #endif /* !SMLM_RUNNER_DEVICES_H */

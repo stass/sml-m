@@ -1,0 +1,14 @@
+# On a Raspberry Pi Pico:
+#   a screen of 128 by 64 dots with the chip SSD1306: its VCC to 3V3, GND to GND, SDA to
+#   GP4 and SCL to GP5.  Read the words beside its pins first: on some of these screens
+#   GND and VCC are the other way round.
+#   two buttons, each with one leg to GND: the other leg of the left one to GP14 and of
+#   the right one to GP15.
+# Never VCC to VBUS or VSYS: a part fed 5 V can put them on a pin, which can destroy the
+# board.
+libraries = ["button", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+left = { at = "GP14", pull = "up" }  # held high until a press joins it to ground
+right = { at = "GP15", pull = "up" }

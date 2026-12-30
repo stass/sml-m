@@ -7,7 +7,9 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The lines that RUNNER prints must say what the program is for,
+# (runner_bluetooth.h). The two games, and each program that the page docs/language/games.md
+# prints, are played by hands on the runner's buttons, and the page's games are the
+# examples to the byte. The lines that RUNNER prints must say what the program is for,
 # and none that a process faulted. A seeded fault is a program, a project file or a
 # library with one change, which must be found out by the same words.
 #
@@ -60,12 +62,12 @@ class Desk
     wrong("#{name}, #{what}", said || "not found out")
   end
 
-  private
-
   def wrong(what, message)
     @failures += 1
     puts "#{what}: #{message}"
   end
+
+  private
 
   def against(name, project:, program:, how:, library: {})
     acts, refused = acts_of(name, project, program, library, how)
@@ -103,9 +105,11 @@ class Desk
 
   # The first LINES lines of a run, whose clock moves on by PACE at each reading, or
   # with 0 only once every process waits; and whether there were as many or it ended as
-  # a run does.
-  def run(image, pace: 0, lines: LINES)
-    output = IO.popen([@runner, image, "1000000", "0", pace.to_s], in: File::NULL)
+  # a run does.  The host stops it at the time STOP, if there is one.  HANDS has the counts
+  # of a button's looks, let go and held by turns, by the button's number.
+  def run(image, pace: 0, lines: LINES, stop: "-", hands: {})
+    held = hands.map { |button, counts| "#{button}:#{counts.join(",")}" }.join("/")
+    output = IO.popen([@runner, image, "1000000", "0", pace.to_s, stop.to_s, "0", held], in: File::NULL)
     read = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(lines) }
     output.close
     [read, read.size == lines || ($?.success? && %w[quiet cut].include?(read.last))]
@@ -181,9 +185,17 @@ class Acts
     end
   end
 
+  # The steps of the whole run, which a runner that counts prints at its end.
+  def steps = @lines.sum { |line| line[/\Astarted \d+ (\d+)\z/, 1].to_i }
+
   # The bytes that a device lent, or those that it took.
   def lent(device) = found(/\A0 0 opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
   def sent(device) = found(/\A0 0 closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
+
+  # What a device took before each wait of the first process, where it took anything.
+  def sent_before_waits(device)
+    @lines.slice_after("0 0 slept").map { |lines| Acts.new(lines).sent(device) }.reject(&:empty?)
+  end
 
   # What a device lent and the calls of another, in the order in which they came:
   # [:lent, BYTES] and [OPERATION, ARGUMENTS, ANSWERS].
@@ -385,50 +397,75 @@ end
 desk.holds("climate", &says_climate)
 desk.caught("a sum that is not held to the bits", "climate", library: { "dht" => { "= sum\n" => "= sum orelse true\n" } }, &says_climate)
 
-# The cells of the screen's medium font, each by its sixteen rows of eight dots as its
-# file writes them.  fonts.rb holds the library's cells to that file.
-MEDIUM = File.read(File.expand_path("../../../libraries/spleen/spleen-8x16.bdf", __dir__))
-             .scan(/^ENCODING (\d+)$.*?^BITMAP\n(.*?)^ENDCHAR$/m)
-             .select { |code, _| [*32..126, 176].include?(code.to_i) }
-             .to_h { |code, rows| [rows.split.map { _1.to_i(16) }, code.to_i.chr(Encoding::UTF_8)] }
-
-# The four lines of sixteen characters that a glass of 128 by 64 dots shows, whose memory
-# is eight rows of 128 bytes, the lowest bit of each the upper dot.
-def read_lines(glass)
-  glass.each_slice(2).map do |upper, lower|
-    upper.zip(lower).each_slice(8).map do |columns|
-      rows = (0...16).map { |y| columns.reduce(0) { |row, pair| 2 * row + pair[y / 8][y % 8] } }
-      MEDIUM.fetch(rows, "?")
-    end.join.rstrip
-  end
+# The characters of these codes in a font of the screen, each by its rows of dots as its file
+# writes them.  fonts.rb holds the library's cells to that file.
+def font(name, codes)
+  File.read(File.expand_path("../../../libraries/spleen/#{name}.bdf", __dir__))
+      .scan(/^ENCODING (\d+)$.*?^BITMAP\n(.*?)^ENDCHAR$/m)
+      .select { |code, _| codes.include?(code.to_i) }
+      .to_h { |code, rows| [rows.split.map { _1.to_i(16) }, code.to_i.chr(Encoding::UTF_8)] }
 end
+MEDIUM = font("spleen-8x16", [*32..126, 176])
+DIGITS = font("spleen-5x8", [32, *48..57])
 
-# What a person reads on the screen at each question that ends a show, from what the part
-# was sent: a window of the memory, the bytes that fill it, and the question whether the
-# screen is lit.  A page sent before any start shows nothing, and the question of a start,
-# behind the word that lights the screen, ends none.
-def screen_lines(sent)
-  glass = Array.new(8) { Array.new(128, 0) }
-  window = nil
-  lit = lights = false
-  filled = 0
-  sent.filter_map do |exchange|
-    first, *rest = exchange
-    asked = exchange == [0] && lit && !lights
-    lights = first == 0 && exchange.last == 0xAF
-    lit ||= lights
-    if first == 0x40
-      left, right, top = window
-      rest.each do |byte|
-        row, column = filled.divmod(right - left + 1)
-        glass[top + row][left + column] = byte
-        filled += 1
+# The glass of the screen, of 128 by 64 dots: the picture's memory, eight rows of 128 bytes,
+# the lowest bit of each the upper dot.
+class Glass
+  def initialize
+    @memory = Array.new(8) { Array.new(128, 0) }
+  end
+
+  def initialize_copy(other)
+    @memory = other.memory.map(&:dup)
+  end
+
+  # Takes what the part was sent: a window of the memory, or bytes that fill it.
+  def take(exchange)
+    if exchange.first == 0x40
+      left, right, top = @window
+      exchange.drop(1).each do |byte|
+        row, column = @filled.divmod(right - left + 1)
+        @memory[top + row][left + column] = byte
+        @filled += 1
       end
     elsif exchange.size == 9 && exchange.values_at(0, 3, 6) == [0, 0x21, 0x22]
-      window = exchange.values_at(4, 5, 7)
-      filled = 0
+      @window = exchange.values_at(4, 5, 7)
+      @filled = 0
     end
-    read_lines(glass) if asked
+  end
+
+  def lit?(x, y) = @memory.fetch(y / 8).fetch(x)[y % 8] == 1
+
+  # The dots of a rectangle, as Screen.picture has them.
+  def dots(x, y, width, height)
+    (y...y + height).map { |down| (x...x + width).map { |along| lit?(along, down) ? "1" : "0" }.join }
+  end
+
+  # One of the four lines of sixteen characters of the medium font, and all of them.
+  def line(number)
+    (0...128).step(8).map { |x| MEDIUM.fetch(dots(x, 16 * number, 8, 16).map { _1.to_i(2) }, "?") }.join.rstrip
+  end
+
+  def lines = [*0..3].map { line(_1) }
+
+  protected
+
+  attr_reader :memory
+end
+
+# What a person sees on the screen at each question that ends a show, a print or a frame,
+# from what the part was sent; the question is whether the screen is lit.  A page sent before
+# any start shows nothing, and the question of a start, behind the word that lights the
+# screen, ends none.
+def glasses(sent)
+  glass = Glass.new
+  lit = lights = false
+  sent.filter_map do |exchange|
+    asked = exchange == [0] && lit && !lights
+    lights = exchange.first == 0 && exchange.last == 0xAF
+    lit ||= lights
+    glass.take(exchange)
+    glass.dup if asked
   end
 end
 
@@ -441,7 +478,7 @@ UNANSWERED = "no screen answers: look at its four wires, then at its address"
 # What is wrong with the pages on the screen that DEVICE is, how often it was started, and
 # which lines were said first.
 pages_differ = lambda do |acts, device, pages, starts, told|
-  lines = screen_lines(acts.sent(device))
+  lines = glasses(acts.sent(device)).map(&:lines)
   expected = pages.map { |page| [*page, "", "", ""].first(4) }
   begun = acts.sent(device).count { |bytes| bytes.first.zero? && bytes.include?(0xAE) }
   if lines.first(expected.size) != expected then "it shows #{lines.first(expected.size)}"
@@ -746,5 +783,234 @@ desk.holds("gps", program: hears, &lights)
 desk.caught("a damaged line believed", "gps", program: { **hears, "if not (whole line) then NONE" => "if false then NONE" }, &lights)
 desk.caught("a line kept that no room holds", "gps", program: { **hears, "= room then room else 0" => "= room then 0 else 0" }, &lights)
 
-exit 1 if desk.failures.positive?
+# What is on the glass of a game each time that it waits, where it sent anything since the
+# last time: at a frame that changed something, and at a print.  The first frame of a screen,
+# and one behind a print, does not wait, so the one after it is the first that is seen.
+def seen(acts, device)
+  glass = Glass.new
+  acts.sent_before_waits(device).map do |sent|
+    sent.each { glass.take(_1) }
+    glass.dup
+  end
+end
+
+# The score in the left top corner, or nil while the ball flies over it.
+def score_on(glass)
+  [0, 5].map { |x| DIGITS.fetch(glass.dots(x, 0, 5, 8).map { _1.to_i(2) << 3 }, "?") }.join[/\A\d+(?= *\z)/]
+end
+
+# Where the ball is, if nothing lies over its four rows and all of it is seen.
+BALL = %w[0110 1111 1111 0110].freeze
+def ball_on(glass)
+  rows = glass.dots(0, 0, 128, 64)
+  (0..60).each do |y|
+    (0..124).each { |x| return [x, y] if BALL.each_with_index.all? { |dots, down| rows[y + down][x, 4] == dots } }
+  end
+  nil
+end
+
+# The first and the last lit dot of the bat's middle row, which are the bat's but where the ball
+# is beside it.
+def bat_on(glass) = glass.dots(0, 61, 128, 1).first.then { |row| [row.index("1"), row.rindex("1")] }
+
+# What a game prints when it is over, and the glasses before that and behind it.
+def one_game(glasses)
+  over = glasses.index { |glass| glass.line(0) == "Game over" } or return [nil, glasses, []]
+  [glasses[over].line(1), glasses.first(over), glasses.drop(over + 1)]
+end
+
+# A game's play from its start to the print behind it takes no more steps, bytes and
+# exchanges for each frame, all of it counted, than one frame of a game like it is stated to.
+def dear(acts, steps:, bytes:, exchanges:)
+  frames = acts.calls(0, 0).size
+  sent = acts.sent(1)
+  { steps => acts.steps, bytes => sent.sum(&:size), exchanges => sent.size }.each do |most, all|
+    return "#{frames} frames take #{all}, where #{most} are the most for each" if all.zero? || all > most * frames
+  end
+  nil
+end
+
+# The games are run by the runner that counts.  Of both games: 0 left, 1 oled, 2 right.
+counting = { smlmc:, runner: File.join(File.dirname(runner), "app_runner_counts"), work: }
+games = Desk.new(examples:, **counting)
+
+# Hands that keep the ball in the air: the bat goes to the left edge and then to where the ball
+# comes down, four times.  The fifth time it comes from the side, onto the ball, and goes on to
+# the right edge.  So the hits are five, though the ball then touches the bat in four frames.
+CATCHES = { 0 => [0, 20, 550, 30, 9999], 2 => [25, 5, 70, 10, 90, 8, 92, 8, 206, 40, 9999] }.freeze
+SCORES = %w[0 1 2 3 4 5].freeze
+catches = lambda do |acts|
+  said, game, behind = one_game(seen(acts, 1))
+  scores = game.filter_map { score_on(_1) }.uniq
+  starts, ends = game.map { bat_on(_1) }.transpose
+  if said != "score 5" then "the game ends with #{said.inspect}"
+  elsif scores != SCORES then "it shows the scores #{scores}"
+  elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
+  elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
+  else dear(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
+  end
+end
+played = { hands: CATCHES, lines: 60_000, stop: 26_500 }
+games.holds("catch", **played, &catches)
+{ "a ball that touches the bat on its way up hit again" => { "dy > 0 andalso " => "" },
+  "a bat that leaves the screen" => { "Int.max (batX - 3, 0)" => "batX - 3" },
+  "a ball that flies through the bat" => { "else if isHit then ~1 else dy" => "else dy" },
+  "a score that is not shown" => { "Int.toString score)), bat" => "\"0\")), bat" },
+  "a list that is turned round at each frame" => { "(screen, [(0" => "(screen, (if y mod 2 = 0 then List.rev else fn things => things) [(0" } }.each do |what, change|
+  games.caught(what, "catch", program: change, **played, &catches)
+end
+
+# The screen in squares of 8 by 8 dots: # for one of the snake, o for the apple.
+SQUARES = { ["11111110"] * 7 + ["00000000"] => "#", ["00000000"] * 8 => ".",
+            %w[00010000 00111000 01111100 11111110 01111100 00111000 00010000 00000000] => "o" }.freeze
+def squares_on(glass)
+  [*0...8].map { |y| [*0...16].map { |x| SQUARES.fetch(glass.dots(8 * x, 8 * y, 8, 8), "?") }.join }
+end
+
+# Hands that turn the snake to its left before the second and the third apple, and twice more, so
+# that it bites itself.  The last press goes on into the next game, where it turns nothing, and
+# there the right button is held for 40 frames, which is one turn, down to the apple.  Before it is
+# let go the left one is pressed, which is a turn of its own.
+TURNS = { 0 => [50, 2, 14, 2, 13, 2, 1, 2, 1, 2, 51, 5, 9999], 2 => [110, 40, 9999] }.freeze
+BITTEN = %w[................
+            .........####...
+            .........##.....
+            ................
+            ................
+            ................
+            ................
+            ................].freeze
+bites = lambda do |acts|
+  said, game, behind = one_game(seen(acts, 1))
+  maps = game.map { squares_on(_1) }
+  lengths = maps.map { |map| map.join.count("#") }.uniq
+  apples = maps.map { |map| map.join.index("o") }.uniq
+  rows = behind.map { |glass| squares_on(glass).map { _1.count("#") } }
+  across = rows.take_while { |row| row.count(&:positive?) == 1 }
+  down = rows.count { |row| row.count(&:positive?) == 4 }
+  if said != "3 apples" then "the game ends with #{said.inspect}"
+  elsif lengths != [3, 4, 5, 6] then "the snake is #{lengths} squares long"
+  elsif apples.size != 4 || apples.include?(nil) then "the apples lie at #{apples}"
+  elsif maps.last.map { _1.tr("o", ".") } != BITTEN then "at the end it is #{maps.last}"
+  elsif across.size < 4 then "the next snake turns at its step #{across.size}"
+  elsif down.zero? || rows.last.max != 4 then "the next snake goes down #{down} times and then lies in the rows #{rows.last}"
+  else dear(acts, steps: 4_394, bytes: 36, exchanges: 6)
+  end
+end
+played_too = { hands: TURNS, lines: 40_000, stop: 9_000 }
+games.holds("snake", **played_too, &bites)
+{ "a snake that does not grow" => { "if isEaten then snake else" => "if false then snake else" },
+  "a press that turns at each frame" => { "isRight andalso not wasRight" => "isRight" },
+  "a press lost while the other button is held" => { "isLeft andalso not wasLeft" => "isLeft andalso not (wasLeft orelse wasRight)" },
+  "a press of the last game that turns the next snake" => { "(true, true)" => "(false, false)" },
+  "an apple that is not eaten" => { "then newApple grown else apple" => "then apple else apple" },
+  "a list that is turned round at each frame" => { "apple :: snake" => "if frames mod 2 = 0 then List.rev (apple :: snake) else apple :: snake" } }.each do |what, change|
+  games.caught(what, "snake", program: change, **played_too, &bites)
+end
+
+# A snake on all squares but one, which are the rows by turns to the right and to the left, takes the
+# last apple, and the game is over.
+nearly = { "[(32, 32, squarePicture), (24, 32, squarePicture), (16, 32, squarePicture)]" =>
+             "List.tabulate (127, fn i => let val row = (126 - i) div 16 val x = (126 - i) mod 16 in (8 * (if row mod 2 = 0 then x else 15 - x), 8 * row, squarePicture) end)",
+           "(8, 0), newApple" => "(~8, 0), newApple" }
+fills = lambda do |acts|
+  said, = one_game(seen(acts, 1))
+  "the game ends with #{said.inspect}" if said != "125 apples"
+end
+filled = { hands: { 0 => [9999], 2 => [9999] }, stop: 3_000 }
+games.holds("snake", program: nearly, **filled, &fills)
+games.caught("an apple sought where no square is free", "snake", program: { **nearly, " orelse List.length grown = 128" => "" }, **filled, &fills)
+
+# The programs that the page prints, each with the project file that stands last before it,
+# as examples of their own, and the changes that it prints for the game.
+PAGE = File.read(File.expand_path("../../../docs/language/games.md", __dir__))
+PRINTED = %w[moves follows bounces catch counts snake].freeze
+project = nil
+programs = PAGE.scan(/^```(toml|sml)\n(.*?)^```$/m).filter_map do |kind, text|
+  kind == "toml" ? (project = text) && nil : [project, text]
+end
+printed = File.join(work, "printed")
+abort "desk.rb: the page prints #{programs.size} programs, where #{PRINTED.size} are played" if programs.size != PRINTED.size
+PRINTED.zip(programs) do |name, texts|
+  directory = File.join(printed, name)
+  FileUtils.mkdir_p(directory)
+  %w[toml sml].zip(texts) { |kind, text| File.write(File.join(directory, "#{name}.#{kind}"), text) }
+end
+page = Desk.new(examples: printed, smlmc:, runner: counting[:runner], work: File.join(work, "page"))
+uncommented = ->(text) { text.gsub(/ *#.*$/, "").lines.reject { _1.strip.empty? } }
+same = %w[catch snake].all? do |name|
+  toml, sml = programs[PRINTED.index(name)]
+  sml == File.read(File.join(examples, name, "#{name}.sml")) &&
+    uncommented.(toml) == uncommented.(File.read(File.join(examples, name, "#{name}.toml")))
+end
+page.wrong("the page", "a game that it prints is not the example") unless same
+
+# The ball crosses the screen, down and to the right, and begins again: 0 oled.
+crosses = lambda do |acts|
+  balls = seen(acts, 0).first(200).map { ball_on(_1) }
+  expected = (1..200).map { |frame| [2 * frame % 128, frame % 64] }.map { |x, y| x > 124 || y > 60 ? nil : [x, y] }
+  "the ball is at #{balls.first(70)}" if balls != expected
+end
+page.holds("moves", lines: 20_000, &crosses)
+page.caught("a ball that does not fall", "moves", program: { "(y + 1) mod 64" => "y" }, lines: 20_000, &crosses)
+
+# The bat goes to each edge and stops there.
+follows = lambda do |acts|
+  starts, ends = seen(acts, 1).map { bat_on(_1) }.transpose
+  "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}" if [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127]
+end
+to_the_edges = { hands: { 0 => [5, 20, 9999], 2 => [30, 40, 9999] }, lines: 5_000 }
+page.holds("follows", **to_the_edges, &follows)
+page.caught("a bat that no button moves to the right", "follows", program: { "if Button.down right" => "if false" }, **to_the_edges, &follows)
+
+# The ball falls onto the bat, flies up to the top, falls beside the bat and begins again.
+bounces = lambda do |acts|
+  balls = seen(acts, 1).map { ball_on(_1) }.compact
+  downs = balls.map(&:last)
+  flight = [*1..56, *56.downto(0), *1..60]
+  "the ball is at #{balls.first(180)}" if downs.first(flight.size) != flight || balls[flight.size] != [60, 0]
+end
+untouched = { hands: { 0 => [9999], 2 => [9999] }, lines: 20_000 }
+page.holds("bounces", **untouched, &bounces)
+page.caught("a ball that flies through the bat", "bounces", program: { "else if isHit then ~1" => "" }, **untouched, &bounces)
+
+page.holds("catch", **played, &catches)
+page.holds("snake", **played_too, &bites)
+
+# A cheap picture leaves the most frames that a second can have, behind the first second, which
+# has the start.
+thirty = lambda do |acts|
+  counts = acts.said.map(&:last).drop(1)
+  "it says #{counts.uniq}" if counts.size < 3 || counts.any? { |line| ![28, 29, 30].map { "#{_1} frames in this second" }.include?(line) }
+end
+page.holds("counts", lines: 10_000, &thirty)
+page.caught("a second that is two", "counts", program: { "Time.fromSeconds 1" => "Time.fromSeconds 2" }, lines: 10_000, &thirty)
+
+# The changes for fun: whole lines, each time those without a sign and with a -, and those that are there
+# then.
+smaller, aiming, wired, beeping = PAGE.scan(/^```diff\n(.*?)^```$/m).map do |(text)|
+  text.split("\n\n").to_h do |change|
+    lines = change.lines(chomp: true)
+    before, after = ["+", "-"].map { |sign| lines.reject { _1.start_with?(sign) }.map { "#{_1[1..]}\n" }.join }
+    [/^#{Regexp.escape(before)}/, after]
+  end
+end
+page.holds("catch", program: smaller, **played) do |acts|
+  first, last = bat_on(seen(acts, 1).first)
+  "the bat is from #{first} to #{last}" if last - first != 11
+end
+
+# The ball comes down with its middle in the middle fifth of the bat, at 27, and goes straight up.
+page.holds("catch", program: aiming, **played) do |acts|
+  balls = seen(acts, 1).map { ball_on(_1) }[57, 3]
+  "the ball is at #{balls}" if balls != [[27, 56], [27, 55], [27, 54]]
+end
+
+# Each hit sounds for one frame: 3 speaker.
+page.holds("catch", project: wired, program: beeping, **played) do |acts|
+  tones = acts.calls(3, 0).map { |(period, high), _| high.zero? ? 0 : period }
+  "it sounds #{tones.tally}" if tones.count(1_000_000_000 / 880) != 5 || tones.uniq.size != 2 || tones.each_cons(2).any? { |pair| pair.min.positive? } || tones.last != 0
+end
+
+exit 1 if [desk, games, page].sum(&:failures).positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

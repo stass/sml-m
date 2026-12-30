@@ -145,7 +145,7 @@ This is [`examples/screen`](../../examples/screen/screen.sml). The sensor has
 - The letters, digits and signs of an English keyboard are there, and `°`, `±`, `µ`, `²` and `³`. Any other
   character is an empty box.
 
-Each print sends the whole screen. On a Pico at `speed = 400000` that should take about 40 thousandths of a
+Each print sends the whole screen. On a Pico at `speed = 400000` that takes about 36 thousandths of a
 second. `speed` makes the wires faster. All parts on the same two wires must state that speed, or the wires
 run at the usual one ([more](i2c.md#a-faster-bus)), and a print takes about a tenth of a second.
 

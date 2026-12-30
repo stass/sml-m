@@ -315,6 +315,10 @@ handed its pin.
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
   shows the room's temperature and humidity on the small one, and the library draws bars
   and small pictures too.
+- **Small games.** `Screen.frame` shows moving things thirty times a second, and
+  [a page](docs/language/games.md) builds a game with a ball and a bat step by step.
+  [examples/catch](examples/catch/catch.sml) is that game and
+  [examples/snake](examples/snake/snake.sml) another. Nobody has played them on a board yet.
 - **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
   [a sensor of distance](docs/language/distance.md) and
   [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`
@@ -363,6 +367,7 @@ handed its pin.
   [measuring light](docs/language/light.md),
   [the date and the time](docs/language/clock.md),
   [text and pictures on a small screen](docs/language/screens.md),
+  [a small game](docs/language/games.md),
   [reading a keyboard](docs/language/keyboard.md),
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),

@@ -9,6 +9,10 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on 
     call to the last exchange, of each game (modeled 4.2 ms for the ball, 6.8 for the bricks); the whole glass
     behind a print (37 ms); how many frames return in ten seconds, 300 less what a wait ends late,
     and so how late it ends; two screens in one loop, whose rate the design does not promise.
+    Of examples/catch and examples/snake too, played by hand for some minutes: the page docs/language/games.md
+    says that nobody has, and that 25 frames a second are left where the whole glass moves, which is computed;
+    its program that counts frames gives both numbers. Whether a press turns the snake once with the
+    kit's buttons, whose bounce is taken to be shorter than a frame.
     To look at there: the ball leaves no trail and nothing flickers, also over the score and at each
     edge; a wire pulled in a game says one line, and the game goes on when it is back; the supply of the screen
     alone taken away and given back.
