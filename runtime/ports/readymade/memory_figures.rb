@@ -29,10 +29,12 @@
 #   other source is held as before, so what the kind costs is what its lines state.
 #
 #   ruby memory_figures.rb --cc CLANG --qemu QEMU --include DIR...
-#       --arena SYMBOL|START,END [--copied FROM,START,END] --board SYMBOL...
+#       --arena SYMBOL|START,END [--floor SYMBOL] [--copied FROM,START,END] --board SYMBOL...
 #       --list FILE [--take FUNCTION,START,END,FROM] [--without KIND] [--report FILE] ELF MAP
 #
-# --arena is the arena's object, or the symbols of its start and end; --copied the symbols of
+# --arena is the arena's object, or the symbols of its start and end; --floor the symbol whose
+# value is the least arena that the link admits, and the report then says how much is above it,
+# which is what the firmware may still grow by; --copied the symbols of
 # what the startup copies from flash; --take the function by which a firmware that copies
 # only the drivers of its program makes the arena, with the symbols of their code: where it
 # runs, its end, and where it lies in flash.  The report then has what is left to a program that
@@ -167,13 +169,14 @@ module MemoryFigures
     found
   end
 
-  def self.report(name, link, list, starts)
+  def self.report(name, link, list, starts, floor)
     kinds = (list.kinds - [FIRMWARE]).push(FIRMWARE)
     data, code = [link.data, link.code].map do |inputs|
       inputs.group_by { list.line_of(_1)&.kind || FIRMWARE }.transform_values { |of| of.sum(&:bytes) }
     end
     rest = link.outside - data.values.sum - code.values.sum
     rows = [["outside the arena", link.outside]]
+    rows.push(["the arena at its least", link.arena_bytes], ["  above its floor of #{floor}", link.arena_bytes - floor]) if floor
     starts.each do |board, left|
       of = starts.size > 1 ? " of #{board}" : ""
       rows.push(["the engine's tables#{of}", left[:tables]], ["left to a program#{of}", left[:none]])
@@ -265,7 +268,7 @@ module MemoryFigures
   def self.parse(argv)
     options = { include: [], board: [] }
     parser = OptionParser.new do |o|
-      %i[cc qemu list without report].each { |name| o.on("--#{name} VALUE") { options[name] = _1 } }
+      %i[cc qemu list floor without report].each { |name| o.on("--#{name} VALUE") { options[name] = _1 } }
       %i[include board].each { |name| o.on("--#{name} VALUE") { options[name] << _1 } }
       %i[arena copied take].each { |name| o.on("--#{name} SYMBOLS", Array) { options[name] = _1 } }
     end
@@ -284,9 +287,10 @@ module MemoryFigures
     without = options[:without]
     raise Error, "the list has no line of #{without}" unless without.nil? || list.kinds.include?(without)
 
+    floor = options[:floor] && elf.fetch_symbol(options[:floor]).value
     link = Link.new(elf, LinkMap.inputs(File.binread(map)), arena(elf, options[:arena]))
     start = Start.new(options, elf_path, elf, link.arena_bytes)
-    text = report(File.basename(elf_path), link, list, options[:board].to_h { [_1, start.left(_1)] })
+    text = report(File.basename(elf_path), link, list, options[:board].to_h { [_1, start.left(_1)] }, floor)
     puts text
     found = findings(link, list, without)
     found.each { warn "memory figures: #{QemuRun.escape(_1)}" }

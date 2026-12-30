@@ -5754,7 +5754,7 @@ Run from repo root.
   Library `smlm_rp2_engine`, seeds `passed_unseen`, `lap_unseen`,
   `sleep_unbounded` (ends in BOOTSEL w/o a result), `exchange_unmasked`. Link: images +
   schedules (`.images`, app_images.c) and the code that no engine run and no
-  interrupt reaches (list derived by the build) stay in flash; arena = SRAM left after
+  interrupt reaches, but by USB's seldom answers (list derived by the build), stay in flash; arena = SRAM left after
   `.bss`, floor `SMLM_ARENA_BYTES` (128 KiB; ready-made 163; scripted 32: the mode holds 64
   KB of records). Trap: the boot ROM leaves IRQs 6, 15, 16 pending, so
   "quiet" reads enabled lines + the alarms', never all of ISPR. Firmware:
@@ -5795,7 +5795,10 @@ Run from repo root.
   `once_code_rp2040_*`) = the list missed a function. Arena of a firmware:
   `llvm-nm X.elf | grep arena_`. Code between
   two runs (`pass` of ready.c, the report) may lie in flash; code between two polls
-  may not. Runtime = profile of goto (`make runtime-profile` first), `-Os` but
+  may not. `SELDOM smlm_rp2_usb:...` (`smlm_rp2_usb_asked`, rp2/CMakeLists.txt) = what TinyUSB does only as a
+  host sets the device up or opens the console, + what only that reaches: in flash too, though a
+  handler enters it; on any other way it is running code. "function X is not linked" from
+  once_code.rb = TinyUSB or the compiler has it no more: find what took its place. Runtime = profile of goto (`make runtime-profile` first), `-Os` but
   interp.c. "leave the arena less than its floor" at link: running code grew;
   `SMLM_ARENA_BYTES` in `smlm_rp2_ready`. Its stack = `SMLM_CHIP_READY_STACK`
   (`CHIP/chip.cmake`), = the greatest bound of the ready-made firmwares + their
@@ -5827,7 +5830,8 @@ Run from repo root.
   out: `rp2040_ready_without_KIND` (`rp2/board_without.c`; a new kind: its rows there + its
   name in `smlm_rp2_figures_without`; a constant of a `board_*.c` that its driver reads: a line
   `board_*.c:NAME` of its kind). Seed `rp2040_ready_seed_static_room`. By hand:
-  `ninja rp2040_ready_memory`. The code column is not held.
+  `ninja rp2040_ready_memory`. The code column is not held. `above its floor` = how much the
+  firmware may still grow before "leave the arena less than its floor".
 * KB2040 runner (`tools/board/rp2040.rb`, one run; macOS): `make board
   RP2040_CONFIG=FILE BUILD=DIR ...` = `check-rp2040`, then
   `rp2040_suite.rb` (some 6 min; stops at a board that needs a

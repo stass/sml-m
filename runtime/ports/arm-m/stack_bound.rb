@@ -54,7 +54,8 @@
 #                        the code that runs once, which a function named as
 #                        running or a handler other than the reset's reaches:
 #                        by the graph above, so through a pointer too; but not
-#                        by way of one whose name starts with a --spared prefix.
+#                        by way of one whose name starts with a --spared prefix, nor
+#                        by way of a --seldom function that its handler enters.
 #
 # The port says which sections of its link hold code (--code), in RRAM, flash
 # or RAM alike, and the image must agree: the disassembly reads those sections
@@ -96,7 +97,8 @@
 # Usage: stack_bound.rb --objdump PATH --mcpu CPU --nm PATH --vectors SYM
 #   [--interrupts ENTRY,TABLE] --code SECTION,... [--boundaries SYMBOL,...] --stack LIMIT,TOP
 #   [--switch HANDLER,LIMIT,TOP] [--targets FILE]... [--archive FILE]...
-#   [--once SECTION --running FUNCTION,... [--spared PREFIX,...]]
+#   [--once SECTION --running FUNCTION,... [--spared PREFIX,...]
+#    [--seldom HANDLER:FUNCTION,...]]
 #   [--report FILE] ELF [IR...]
 
 require "open3"
@@ -625,15 +627,15 @@ module StackBound
     def flow(start) = @flows.fetch(start)
 
     # The functions that code entered at the functions starts can reach, each
-    # with the one it was first reached from, nil for a start.  A function whose
-    # name starts with one of spared is not entered.
-    def reached(starts, spared = [])
-      from = starts.to_h { |start| [start, nil] }
-      queue = starts.dup
+    # with the one it was first reached from, nil for a start.  Neither a function whose
+    # name starts with one of spared is entered, nor one of closed.
+    def reached(starts, spared = [], closed = [])
+      from = (starts - closed).to_h { |start| [start, nil] }
+      queue = from.keys
       until queue.empty?
         at = queue.shift
         edges(at).each do |to, _|
-          next if from.key?(to) || name(to).start_with?(*spared)
+          next if from.key?(to) || closed.include?(to) || name(to).start_with?(*spared)
 
           from[to] = at
           queue << to
@@ -941,14 +943,20 @@ module StackBound
 
   # The functions that run while a program runs: what the functions named as
   # running and every handler but the reset's reach, each with the one it was
-  # reached from, but for the functions spared.  A name that is not linked is an
-  # error, unless absent allows it.
+  # reached from, but for the functions spared, and for those that only a seldom step of
+  # an interrupt runs: where the core enters the handler named with them, the walk does not
+  # go into them.  It does on every other way, one that calls the handler too.  A name that
+  # is not linked is an error, unless absent allows it.
   def self.running(firmware, options, absent: false)
     linked = firmware.code.functions.group_by(&:name)
-    names = options.fetch(:running)
-    names = names.select { |name| linked.key?(name) } if absent
-    entered = names.map { |name| firmware.program.fetch_function(name).start }
-    firmware.program.reached((entered + firmware.entries.handlers + firmware.entries.ways).uniq, options.fetch(:spared, []))
+    starts = lambda do |names|
+      names = names.select { |name| linked.key?(name) } if absent
+      names.map { |name| firmware.program.fetch_function(name).start }
+    end
+    handler, seldom = options.fetch(:seldom, [[], []]).map(&starts)
+    entered = (starts.call(options.fetch(:running)) + firmware.entries.handlers).uniq - handler
+    walk = ->(from, closed) { firmware.program.reached(from, options.fetch(:spared, []), closed) }
+    walk.call(handler, seldom).merge(walk.call(firmware.entries.ways, handler), walk.call(entered, []))
   end
 
   # A finding for each function that runs while a program runs and lies in the
@@ -1024,6 +1032,7 @@ module StackBound
       end
       o.on("--running FUNCTIONS", Array) { |v| options[:running] = v }
       o.on("--spared PREFIXES", Array) { |v| options[:spared] = v }
+      o.on("--seldom HANDLER:FUNCTIONS", /\A([^:,]+):([^:]+)\z/) { |_, handler, names| options[:seldom] = [[handler], names.split(",")] }
       o.on("--targets FILE") { |v| options[:targets] << v }
       o.on("--archive FILE") { |v| options[:archives] << v }
       yield o, options

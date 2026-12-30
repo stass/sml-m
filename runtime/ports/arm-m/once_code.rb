@@ -11,6 +11,10 @@
 # which knows the targets of the calls through a pointer or refuses the firmware.
 # So no code between two polls of a stop is fetched from flash.
 #
+# What a handler enters by one of the functions that --seldom names with it, and in no
+# other way, is taken for code that no interrupt reaches: work so rare that the handler
+# may wait for flash.  While flash cannot be read, the line of that handler must be masked.
+#
 # With --write it writes two parts of a memory script, which name the input
 # section of each such function, and of each such constant of the firmware's
 # archives.
@@ -47,7 +51,7 @@
 # Usage: once_code.rb --objdump PATH --mcpu CPU --nm PATH --vectors SYM
 #   [--interrupts ENTRY,TABLE] --code SECTION,... [--boundaries SYMBOL,...] [--targets FILE]...
 #   [--archive FILE]... --running FUNCTION,... --map FILE
-#   [--spared PREFIX,...]
+#   [--spared PREFIX,...] [--seldom HANDLER:FUNCTION,...]
 #   [--constants SECTION,...]
 #   (--write FILE --write-constants FILE | --placed SECTION,...) ELF [IR...]
 

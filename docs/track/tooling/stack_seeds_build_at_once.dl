@@ -1,0 +1,12 @@
+item(id: :stack_seeds_build_at_once, title: "The nRF54L15's stack seeds fail when ctest runs them at once, for each builds the same library", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    Each test nrf54l15_seed_stack_* runs `cmake --build` for its own target, and all of them build
+    libsmlm_nrf54l15_seed_unrecorded.a first. With CTEST_PARALLEL_LEVEL=12 on the FreeBSD host two
+    builds make it at the same time, one removes what the other links ("llvm-ranlib: error: unable
+    to load"), and four to six of the tests do not find their finding. Seen in two runs of
+    different trees; with the tests one after another all 41 pass. A test that builds in the
+    build's own directory needs a lock with the others of its kind (RESOURCE_LOCK), on every port
+    that has such seeds, or the shared library among the targets built before the tests.
+  """).
+}

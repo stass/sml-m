@@ -1,8 +1,10 @@
-item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has little over a kilobyte left above the arena that it promises", severity: :medium) {
+item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has two kilobytes left above the arena that it promises", severity: :medium) {
   body(text: """
-    Read from the linked firmwares: they promise 166,912 bytes. The KB2040's
-    leaves the arena 168,448, 1,536 above it, and the Pico's 168,496, 1,584 above it, with a stack
-    of 2,448 bytes for a bound of 2,420, and 2,424 in the variant that watches a pin. The deepest
+    Read from the linked firmwares: they promise 166,912 bytes. The KB2040's and the Feather's
+    leave the arena 168,864, 1,952 above it, and the Pico's 168,928, 2,016 above it, with a stack
+    of 2,448 bytes for a bound of 2,428 (Pico 2,436). The build prints the bytes above the floor
+    (`rp2040_ready.elf.memory`). Before USB's seldom answers left SRAM (2,056 bytes, by the variant
+    that watches a pin) the KB2040's was 104 short and did not link. The deepest
     path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`),
     whose frames keep the figures of the app, and 40 bytes under it that of a run that collects.
     A commit that adds more than the margin to what a run reaches is refused by the link; the
@@ -17,6 +19,9 @@ item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware ha
     collection's state), `smlm_run` 160, `goto_call` and `create_at` 144 each; the load's
     `smlm_load` 448, of which its record is 228 and the refusal that it reports 156.
   """).
+  idea(name: :control_transfers_from_flash, claim: "With what carries a control transfer (usbd_control_xfer_cb, tud_control_xfer, tud_control_status, usbd_control_set_request and what only they reach) named as seldom asked beside the answers, SRAM falls by some 620 bytes more, by the lists derived from the firmware with all its code in RAM, and each request of a host waits for as many bytes more of flash", verdict: :untested, evidence: "").
+  idea(name: :usb_answers_from_flash, claim: "What USB's handler does only as a host sets the device up or opens the console, left in flash, gives programs over 1.5 KB and slows no program", verdict: :implemented,
+       evidence: "By the links of the variant that watches a pin: 2,056 bytes of SRAM; none of the functions is on a way of the engine's run, the idle or a handler but USB's, which the stack bound checks. The time on a board is owed (usb_answers_from_flash_unmeasured).").
   idea(name: :serial_end_apart, claim: "With what the port's quiesce does to a UART called by a pointer of its own (runtime/ports/rp2/uart.c, end apart from look), end lies in flash in a ready-made firmware, which never quiesces, and SRAM falls by some 60 bytes; the rest of the serial driver is reached by a run or a handler and has to stay", verdict: :untested, evidence: "").
   idea(name: :report_built_from_the_engine, claim: "The report asked of the engine line by line, in place of a copy of 64 processes, frees over 3 KB on every board with the ready-made firmware", verdict: :confirmed,
        evidence: "The report takes 584 bytes for 3,592: SRAM falls by 3,008 bytes on the RP2040 and the nRF54L15 and by 3,072 on the nRF52840 Dongle. What it says of each process is of one moment, and no longer the whole report: no reader rests on that.").

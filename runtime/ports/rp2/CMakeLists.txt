@@ -302,9 +302,14 @@ include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
 # no engine, the interpreter's entry and what stands between two of its calls.  The
 # pass of the ready-made firmware's loop between two runs may wait for flash.  So
 # may the functions that write a trace: no bound on a stop is stated for an engine
-# that traces.
+# that traces.  And so may what TinyUSB does in USB's interrupt when the host asks what
+# the device is, sets it up or a program there opens or closes the console, each once or a few
+# times, and none of it for the bytes of the console: its functions for those are named, and
+# what only they reach follows.  A name that is no longer linked fails the lists' derivation.
 # The vector table is the core's, or the table of handlers that the core's entry of the
 # interrupts calls by.
+set(smlm_rp2_usb_asked process_get_descriptor process_set_config configuration_reset
+    class_open class_request cdcd_init cdcd_open cdcd_reset cdcd_control_xfer_cb)
 set(smlm_rp2_entries VECTORS smlm_rp2_vectors CODE .boot,.load,.drivers,.text)
 if(SMLM_CORE_INTERRUPT)
 	set(smlm_rp2_entries VECTORS ${SMLM_CORE_TRAPS}
@@ -315,12 +320,13 @@ set(smlm_rp2_image MCPU ${SMLM_CORE_MCPU} ${smlm_rp2_entries}
     BOUNDARIES smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_arena_end,smlm_rp2_sram_start,smlm_rp2_sram_load,smlm_rp2_stack_top,smlm_rp2350_image_start)
 set(smlm_rp2_stack STACK smlm_rp2_stack_limit,smlm_rp2_stack_top
     PRIORITIES smlm_rp2_priorities)
-set(smlm_rp2_running RUNNING smlm_run,smlm_rp2_idle_until
-    SPARED smlm_trace_)
+list(JOIN smlm_rp2_usb_asked , smlm_rp2_seldom)
+set(smlm_rp2_spared SPARED smlm_trace_ SELDOM smlm_rp2_usb:${smlm_rp2_seldom})
+set(smlm_rp2_running RUNNING smlm_run,smlm_rp2_idle_until ${smlm_rp2_spared})
 function(smlm_rp2_bound name)
 	set(bound ${smlm_rp2_image} ${smlm_rp2_stack} ONCE .load
 	    RUNNING smlm_run,smlm_rp2_idle_until,smlm_interpret,smlm_measure_between_calls
-	    SPARED smlm_trace_)
+	    ${smlm_rp2_spared})
 	if(ARGC EQUAL 1)
 		smlm_stack_bound(${name} ${bound})
 		return()
@@ -384,10 +390,16 @@ function(smlm_rp2_derive_once list tables board)
 	set_tests_properties(once_code_${name} PROPERTIES
 	    PASS_REGULAR_EXPRESSION
 	    "once_in_ram: nothing that runs reaches [*]/ready[.]c[.]obj.*once_in_ram: nothing that runs reaches [*]:")
+	# A function named as seldom called that is linked no more fails the derivation.
+	smlm_once_code_test(once_code_${name}_seldom_gone ${name} ${smlm_rp2_image}
+	    RUNNING smlm_run SELDOM smlm_rp2_usb:class_open,class_opened
+	    PLACED .boot,.load)
+	set_tests_properties(once_code_${name}_seldom_gone PROPERTIES
+	    PASS_REGULAR_EXPRESSION "function class_opened is not linked")
 endfunction()
 
 # The check that a ready-made firmware keeps in flash all that runs once, and that
-# no interrupt reads a constant there.
+# no interrupt reads a constant there, but for USB's descriptors.
 function(smlm_rp2_once_test name)
 	smlm_once_code_test(once_code_${SMLM_CHIP}_${name} ${SMLM_CHIP}_${name}
 	    ${smlm_rp2_image} ${smlm_rp2_running} PLACED .boot,.load
@@ -480,7 +492,7 @@ function(smlm_rp2_figures name)
 		list(APPEND ARGN TAKE smlm_rp2_take_drivers,smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_drivers_load)
 	endif()
 	smlm_memory_figures(${name} LIST ${smlm_chip_dir}/driver_data.txt
-	    ARENA smlm_rp2_arena_start,smlm_rp2_arena_end
+	    ARENA smlm_rp2_arena_start,smlm_rp2_arena_end FLOOR SMLM_RP2_ARENA_BYTES
 	    COPIED smlm_rp2_sram_load,smlm_rp2_sram_start,smlm_rp2_sram_end
 	    ${ARGN})
 endfunction()
@@ -892,6 +904,12 @@ target_link_libraries(rp2040_ready_seed_rechecks PRIVATE smlm_readymade)
 set_target_properties(rp2040_ready_seed_rechecks PROPERTIES SMLM_READY_MADE ON)
 smlm_rp2_bound(rp2040_ready_seed_rechecks
     "running_from_flash: smlm_ready_start lies in .load")
+# And one with an interrupt other than USB's that calls USB's handler, whose seldom steps
+# lie there for USB's own interrupt alone.
+smlm_rp2_ready_for_check(rp2040_ready_seed_seldom_elsewhere engine board_kb2040.c
+    "KB2040" SMLM_READY_SEED_SELDOM_ELSEWHERE)
+smlm_rp2_bound(rp2040_ready_seed_seldom_elsewhere
+    "running_from_flash: process_set_config lies in .load, and runs while a program does: smlm_rp2_device_irq > smlm_rp2_usb > ")
 smlm_rp2_handler_seeds(board_kb2040.c "KB2040")
 smlm_rp2_link(rp2040_seed_app_slot ready.c engine SMLM_NEVER
     "SMLM_READY_BOARD=\"KB2040\""

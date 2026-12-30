@@ -1,0 +1,21 @@
+item(id: :usb_answers_from_flash_unmeasured, title: "A board has not yet been set up over USB by code that runs from flash while a program runs", severity: :medium) {
+  needs(on: :rp2040_ready_at_its_floor).
+  body(text: """
+    What TinyUSB does as a host asks what the device is, sets it up or opens the console runs
+    from flash on the RP2040 and the RP2350 (design 23, "What a host seldom asks"). The lists, the
+    links and the stack's bounds are checked; no board ran it. Owed, on a Pico with the ready-made
+    firmware and a program that prints and blinks: USB unplugged and plugged again while the
+    program runs, on power from elsewhere, ten times, after which the console opens and the program
+    has not started anew; the console opened and closed a hundred times beside it; the computer's
+    sleep and wake; and a load by smlm run while the program runs. And the figure: the longest time
+    of USB's handler in cycles as the device is set up, with the cache emptied before, against the
+    0.1 ms that is calculated from 60 cycles for each eight bytes missed. The same figure on a
+    Pico 2, whose flash the ROM leaves at a slower clock and with a read command that was not
+    looked up; no figure is stated for it.
+
+    The names by which the answers begin (smlm_rp2_usb_asked in runtime/ports/rp2/CMakeLists.txt)
+    are a judgment: one of the console's data path, put there by mistake, passes every check.
+    """).
+  idea(name: :answers_within_a_tenth_of_a_millisecond, claim: "With an empty flash cache the handler of USB takes at most 0.1 ms more, 12,500 cycles, in its longest answer than the same code in SRAM takes, by the cycle counts of the two builds on a Pico", verdict: :untested, evidence: "").
+  idea(name: :data_path_stays_running, claim: "A check that cdcd_xfer_cb, _prep_out_transaction and tud_cdc_n_write_flush are among the running functions refuses a list that names the console's data path, for one line of the build", verdict: :untested, evidence: "").
+}

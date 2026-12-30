@@ -25,7 +25,8 @@
  * refuses SMLM_READY_SEED_READS, which takes what the console has received,
  * SMLM_READY_SEED_WAITS, whose writer waits for the console's reader, and
  * SMLM_READY_SEED_IDENTITY, whose identity line is none; the stack bound refuses
- * SMLM_READY_SEED_RECHECKS, which checks the slot again in an interrupt.  With
+ * SMLM_READY_SEED_RECHECKS, which checks the slot again in an interrupt, and
+ * SMLM_READY_SEED_SELDOM_ELSEWHERE, whose device interrupt does USB's work.  With
  * SMLM_READY_WATCH_PIN the firmware leaves in the witness how often the pin's
  * level has changed since the start, for a board with nothing wired to it, and as
  * its progress the bytes that an app can have.
@@ -174,6 +175,15 @@ smlm_rp2_device_irq(void)
 	    SMLM_CHIP_SLOT(ERASE_BYTES),
 	    (const uint8_t *)SMLM_CHIP_SLOT(IMAGE_ADDRESS),
 	    SMLM_CHIP_SLOT(CAPACITY));
+}
+#endif
+
+#ifdef SMLM_READY_SEED_SELDOM_ELSEWHERE
+/* Seeded fault: an interrupt other than USB's that does what USB's alone may. */
+void
+smlm_rp2_device_irq(void)
+{
+	smlm_rp2_usb();
 }
 #endif
 

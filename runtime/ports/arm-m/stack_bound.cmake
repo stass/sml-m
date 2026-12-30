@@ -63,13 +63,17 @@ macro(smlm_firmware_arguments out)
 	if(arg_SPARED)
 		list(APPEND ${out} --spared ${arg_SPARED})
 	endif()
+	if(arg_SELDOM)
+		list(APPEND ${out} --seldom ${arg_SELDOM})
+	endif()
 endmacro()
 
 # smlm_stack_bound(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
 #     [INTERRUPTS <entry>,<table>] [BOUNDARIES <symbol>,...]
 #     STACK <limit>,<top> [SWITCH <handler>,<limit>,<top>]
 #     [PRIORITIES <symbol>]
-#     [ONCE <section> RUNNING <function>,... [SPARED <prefix>,...]]
+#     [ONCE <section> RUNNING <function>,... [SPARED <prefix>,...]
+#      [SELDOM <handler>:<function>,...]]
 #     [IR <target>...] [SEED])
 # CODE names the sections of the port's memory script that hold code,
 # and BOUNDARIES the symbols that lie where code starts and are no code: where
@@ -83,10 +87,12 @@ endmacro()
 # evidence, smlmicro unless given.  ONCE names the section of the code that no
 # running program may reach, and RUNNING the functions that run it; the handlers
 # are added to them, and a name the firmware does not link is skipped.  SPARED
-# starts the names of functions that may lie there though they are reached.  A
+# starts the names of functions that may lie there though they are reached.  SELDOM
+# names a function of an interrupt, and those that it calls so seldom that they and
+# what only they reach may lie there; on every other way they may not.  A
 # SEED's check is built only by its test.
 function(smlm_stack_bound firmware)
-	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;STACK;SWITCH;PRIORITIES;ONCE;RUNNING;SPARED"
+	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;STACK;SWITCH;PRIORITIES;ONCE;RUNNING;SPARED;SELDOM"
 	    "IR")
 	if(NOT arg_IR)
 		set(arg_IR smlmicro)
@@ -134,14 +140,14 @@ endfunction()
 
 # smlm_once_code(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
 #     [INTERRUPTS <entry>,<table>] [BOUNDARIES <symbol>,...] RUNNING <function>,... [SPARED <prefix>,...]
-#     [CONSTANTS <section>,...] WRITE <file> WRITE_CONSTANTS <file>)
+#     [SELDOM <handler>:<function>,...] [CONSTANTS <section>,...] WRITE <file> WRITE_CONSTANTS <file>)
 # Writes the parts of the memory script that place the code that runs once and the
 # constants that only such code reads, or that only the sections CONSTANTS hold, which
 # every link leaves in flash (once_code.rb), from a firmware whose link writes
 # <its file>.map and places all its code in RAM.
 function(smlm_once_code firmware)
 	cmake_parse_arguments(PARSE_ARGV 1 arg ""
-	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;CONSTANTS;WRITE;WRITE_CONSTANTS" "")
+	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;SELDOM;CONSTANTS;WRITE;WRITE_CONSTANTS" "")
 	smlm_stack_ir(smlmicro)
 	target_link_options(${firmware} PRIVATE -Wl,--emit-relocs)
 	smlm_firmware_arguments(arguments)
@@ -170,7 +176,7 @@ endfunction()
 # outside the sections PLACED; its other arguments are smlm_once_code's.
 function(smlm_once_code_test name firmware)
 	cmake_parse_arguments(PARSE_ARGV 2 arg ""
-	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;PLACED;CONSTANTS" "")
+	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;SELDOM;PLACED;CONSTANTS" "")
 	smlm_firmware_arguments(arguments)
 	if(arg_CONSTANTS)
 		list(APPEND arguments --constants ${arg_CONSTANTS})
