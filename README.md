@@ -30,8 +30,8 @@ calls it `led`. A second file, the project file, says which pin of the board tha
 led = "D7"
 ```
 
-With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)), and with another name of
-a pin on the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) or the
+With SMLMicro's firmware on a KB2040, and with another name of a pin on a
+[Raspberry Pi Pico](docs/guide/README.md), the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) or the
 [micro:bit](docs/microbit.md):
 
 ```sh
@@ -128,8 +128,8 @@ The [design](docs/design/README.md#release-scope) says what is planned, and
 the [plan](docs/implementation-plan.md#the-first-release) what is left before
 the release.
 
-To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
-KB2040, and with another board at [its own page](#documents).
+To see an LED blink on a board, start at [the guide](docs/guide/README.md) with a
+Raspberry Pi Pico, and with another board at [its own page](#documents).
 
 ## Features
 
@@ -344,11 +344,11 @@ handed its pin.
 ## Documents
 
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.
-- [docs/download.md](docs/download.md): SMLMicro on a computer, which file is for which
-  board, and what to do when the way there was cut.
+- [docs/guide/](docs/guide/README.md): the guide, for somebody new to all this: from a
+  Raspberry Pi Pico in its box to a button, a sensor and a screen.
+- [docs/download.md](docs/download.md): which computers SMLMicro runs on, which file is for
+  which board, and what to do when the way there was cut.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
-- [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
-  blinking LED, for somebody new to all this.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.

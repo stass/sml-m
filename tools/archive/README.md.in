@@ -4,18 +4,19 @@ This directory has what you need to put programs of your own on a small board, s
 as a Raspberry Pi Pico or a micro:bit. It was made from commit @COMMIT@ and is no
 release: names, commands and files can still change.
 
-**Start at the page of your board.** It takes you from the board in its box to a light that
-your program switches:
+**With a Raspberry Pi Pico, start at [the guide](docs/guide/README.md).** Its eight short pages go from
+the board in its box to a screen that shows the temperature of your room. Another board has a page of
+its own, which takes you to a light that your program switches:
 
 | Board | Page |
 |---|---|
-| Raspberry Pi Pico, Pico W, Adafruit KB2040, Feather RP2040 DVI | [Blink an LED](docs/first-blink.md) |
+| Adafruit KB2040, Feather RP2040 DVI, both experimental | [The guide, with a few changes](docs/download.md#the-guide-with-a-kb2040-or-a-feather) |
 | BBC micro:bit V2 | [The micro:bit](docs/microbit.md) |
 | Nordic nRF52840 Dongle | [The Dongle, and a lamp that a phone sets](docs/dongle.md) |
 | Nordic nRF54L15-PDK | [The nRF54L15-PDK](docs/nrf54l15.md) |
-| Raspberry Pi Pico 2, Pimoroni Interstate 75 W | [The Pico 2 and the Interstate 75 W](docs/rp2350.md), not yet tried |
+| Raspberry Pi Pico 2, Pimoroni Interstate 75 W | [The Pico 2 and the Interstate 75 W](docs/rp2350.md), little tried yet |
 
-With no board yet, take a KB2040: the most was tried on that one.
+With no board yet, take a Raspberry Pi Pico: the guide is written for it.
 
 It runs on macOS @SYSTEM@ or later, on a Mac with the processor @MACHINE@ (`uname -m`
 says which yours has). If macOS refuses to start the programs,
@@ -30,9 +31,9 @@ export PATH="$PWD/bin:$PATH"
 | Here | What it is |
 |---|---|
 | `bin/` | `smlm`, which runs your program, on a board or here; `smlmc`, the compiler, and `smlm-verify`, which checks what it makes; `picotool`, which `smlm` uses to reach the boards of Raspberry Pi's chips |
-| `firmware/` | the file for each board, which puts SMLMicro on it once ([which one](docs/download.md#3-take-the-file-for-your-board)), and `SHA256SUMS` |
+| `firmware/` | the file for each board, which puts SMLMicro on it once ([which one](docs/download.md#which-file-is-for-your-board)), and `SHA256SUMS` |
 | `examples/` | programs to try and to change |
-| [`docs/language/`](docs/language/devices.md) | pages about pins, lights, buttons, tones, sensors and waiting |
+| [`docs/language/`](docs/guide/8-where-to-go-next.md) | pages about pins, lights, buttons, tones, sensors and waiting |
 | `libraries/` | the source of the libraries that a project file can name |
 | `basis/` | the source of the modules that every program has, such as `Process` |
 | `licenses/`, `NOTICE`, `LICENSE` | who holds what, and what you pass on with a product |

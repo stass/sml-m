@@ -1,0 +1,11 @@
+item(id: :guide_test_leaves_unread, title: "What the test of the guide reads past", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    compiler/test/end_to_end/guide.rb holds each block of the guide and each message in a table to
+    what the programs do. It does not see: a message in running text, such as "not TOML: unexpected
+    character" in docs/guide/when-it-does-not-work.md; an indented block; and whether a message of a
+    table stands in a comment of the sources alone, or is as short as a pin's name. Its work
+    directory must have no blank in its path, which becomes a file:// address. Closes with
+    the messages of that page moved into its tables, or with the test reading them where they are.
+    """).
+}

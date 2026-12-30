@@ -21,10 +21,6 @@ class NewProject
   REFUSED = 118
   NEXT = "Made blink/blink.sml, the program, and blink/blink.toml, which names the LED's pin.\n" \
          "To put it on your board: cd blink && smlm run\n"
-  # What a newcomer gets wrong first, each a change of the program, whose message
-  # the page for newcomers quotes.
-  PAGE = File.expand_path("../../../docs/first-blink.md", __dir__)
-  SLIPS = [["Pin.set", "Pin.Set"], ["Milliseconds 250", "Milliseconds 2.5"], ["250);", "250)"], ["blink led)", "blink led"]].freeze
   # What smlm run says after the build, on a computer without boards or while
   # another command has the board.
   NO_BOARD = /\A(Another command is using the board|No board found\. )/
@@ -59,7 +55,6 @@ class NewProject
   def builds
     out, err, = smlm("run", chdir: File.join(@work, "blink"))
     check("the build", out.match?(/\ABuilt blink, (\d,)?\d{3} bytes\.\n\z/), out)
-    check("the page's size of the program", page.include?(out.strip), out)
     check("the run with no board", err.match?(NO_BOARD), err)
   end
 
@@ -96,16 +91,6 @@ class NewProject
     check("the longest name", status.success? && out.start_with?("Built #{name}, "), out)
   end
 
-  def is_quoted
-    SLIPS.each do |right, wrong|
-      program = File.join(@work, "blink.sml")
-      File.write(program, File.read("#{EXAMPLE}.sml").sub(right, wrong))
-      _, err, = run(@smlmc, "build", "#{EXAMPLE}.toml", program, File.join(@work, "slip.img"))
-      said = err.lines.first.to_s.delete_prefix("smlmc build: ").sub(/\A.*(?=blink\.sml:)/, "").strip
-      check("the page does not quote", said.start_with?("blink.sml:") && page.include?(said), err)
-    end
-  end
-
   # A file that cannot be written: nothing of the project is left.
   def cleans_up
     previous = trap("XFSZ", "IGNORE")
@@ -117,8 +102,6 @@ class NewProject
   end
 
   private
-
-  def page = File.read(PAGE).split.join(" ")
 
   # The time and the level of the first changes of the pin.
   def changes_of(lines)
@@ -162,7 +145,6 @@ cases.builds
 cases.blinks
 cases.refuses
 cases.cleans_up
-cases.is_quoted
 cases.takes_the_longest_name
 puts "new_project: #{cases.failures} failures" if cases.failures.positive?
 exit(cases.failures.zero? ? 0 : 1)

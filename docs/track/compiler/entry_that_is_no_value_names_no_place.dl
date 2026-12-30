@@ -1,0 +1,9 @@
+item(id: :entry_that_is_no_value_names_no_place, title: "A process whose entry is misspelled is refused without a file or a hint", severity: :low) {
+  body(text: """
+    entry = "listen" in the project file, with fun listener in the program, gives "process class
+    listen: its entry listen names no value": no file, no line, no near name, and the words process
+    class and value, which a beginner has not met. Page 5 of the guide says "The name behind entry is
+    not that of a fun in the program". What removes it: together.toml:LINE: the program has no function
+    `listen`: did you mean `listener`?
+    """).
+}

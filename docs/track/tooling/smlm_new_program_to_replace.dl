@@ -1,0 +1,11 @@
+item(id: :smlm_new_program_to_replace, title: "Every project after the first begins with a program to delete", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    smlm new writes the blinking program into every directory, whatever it is for. From page 4 of the
+    guide on, each page says "smlm new writes the blinking program into every new directory. Replace
+    all of it", in both files, in an editor of the terminal. What removes it: examples in the archive
+    that are the guide's own programs, with a Pico's pins, and smlm new NAME --from EXAMPLE, which
+    the owner refused on 24 December 2026 while the first example fitted every board (item
+    smlm_new_rainbow); or a project file and a program with nothing in them but main.
+    """).
+}

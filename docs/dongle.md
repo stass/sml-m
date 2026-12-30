@@ -17,7 +17,7 @@ any step on Linux.
   on the computer, once, for the firmware.
 - Nordic's app [nRF Connect for Mobile](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile)
   on a phone.
-- SMLMicro's directory for your computer: [Get SMLMicro](download.md). In it is the file for the
+- SMLMicro's directory for your computer: [Get SMLMicro](guide/1-first-blink.md#1-get-smlmicro). In it is the file for the
   board, `firmware/smlmicro-0.1-dev-nrf52840-dongle.hex`. Open a terminal in the directory, and
   type this in every new window:
 
@@ -139,7 +139,7 @@ smlm run
 
 `smlm` finds the board, loads the program in the place of the one before, and says that it
 runs. Ctrl-C ends `smlm` and not the program. `smlm stop` removes the program. With several
-boards attached it asks which one you mean: see [Several boards](first-blink.md#several-boards).
+boards attached it asks which one you mean: see [More than one board](guide/when-it-does-not-work.md#more-than-one-board).
 
 `examples/` has more programs with Bluetooth: `lamp` sets the brightness of one light, and
 runs here with `led = "LD2B"` in the place of `"LED1"`; `beacon` and `thermometer` tell a

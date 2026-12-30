@@ -315,6 +315,9 @@ say_checked(const char *tag, uint64_t number, const char *rest)
 	const int count = snprintf(line, sizeof(line), "%s 00000000 %016" PRIx64
 	    "%s\n", tag, number, rest);
 
+	/* The texts of a desk fit in a line: it cuts none as a board does. */
+	if (count < 0 || (size_t)count >= sizeof(line))
+		abort();
 	snprintf(check, sizeof(check), "%08" PRIx32, smlm_line_check(
 	    (const uint8_t *)line, (size_t)count - 1, strlen(tag)));
 	memcpy(line + strlen(tag) + 1, check, SMLM_CHECK_DIGITS);
@@ -326,11 +329,16 @@ static void
 say_speech(bool in_report)
 {
 	desk_speech_t *const s = &desk.speech;
-	char rest[64];
+	char rest[SMLM_SLOT_ANSWER_LINE_BYTES];
 
 	for (size_t i = 0; i < s->kept_count; i++) {
-		snprintf(rest, sizeof(rest), " %08x =line %" PRIu64,
-		    (unsigned)(s->kept[i] % 2), s->kept[i]);
+		if (s->texts != NULL)
+			snprintf(rest, sizeof(rest), " %08" PRIx32 " =%s",
+			    s->texts[s->kept[i]].process,
+			    s->texts[s->kept[i]].spelled);
+		else
+			snprintf(rest, sizeof(rest), " %08x =line %" PRIu64,
+			    (unsigned)(s->kept[i] % 2), s->kept[i]);
 		say_checked("text", s->kept[i], rest);
 		s->told = s->kept[i] + 1;
 	}

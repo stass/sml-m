@@ -532,16 +532,20 @@ if(NOT CMAKE_CROSSCOMPILING)
 	add_executable(smlm)
 	add_executable(smlm_no_boards EXCLUDE_FROM_ALL
 	    ${smlm_root}/tools/smlm/test/no_usb_devices.c)
-	foreach(program IN ITEMS smlm smlm_no_boards)
+	# program is smlm with what board_command() is in the library command.
+	function(smlm_be_smlm program command)
 		target_sources(${program} PRIVATE
 		    ${smlm_root}/tools/smlm/smlm.c
 		    ${smlm_root}/tools/smlm/schedule.c)
-		target_include_directories(${program} PRIVATE src)
-		target_link_libraries(${program} PRIVATE smlm_board_command
+		target_include_directories(${program} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/src)
+		target_link_libraries(${program} PRIVATE ${command}
 		    smlm_host_loop smlm_section_file smlm_kinds
 		    smlm_verdict smlm_trace_readers smlm_posix smlmicro
 		    smlm_tables)
-	endforeach()
+	endfunction()
+	smlm_be_smlm(smlm smlm_board_command)
+	smlm_be_smlm(smlm_no_boards smlm_board_command)
 	if(TARGET smlm-bluetooth)
 		add_dependencies(smlm smlm-bluetooth)
 	endif()
@@ -601,21 +605,32 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# The same over a serial port: a desk whose board is the ready-made
 	# firmware's load mode, behind two wires, or the watch's, which has a loader of
 	# its own.
-	set(smlm_desk ${smlm_root}/tools/smlm/test/serial_desk.c
+	add_library(smlm_desk STATIC EXCLUDE_FROM_ALL
+	    ${smlm_root}/tools/smlm/test/serial_desk.c
 	    ${smlm_root}/tools/smlm/test/port_loader.c
 	    ${smlm_root}/tools/smlm/test/watch_loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
 	    ${CMAKE_CURRENT_SOURCE_DIR}/test/loader_board.c)
-	add_executable(test_serial_board
-	    ${smlm_root}/tools/smlm/test/test_serial_board.c ${smlm_desk})
-	target_include_directories(test_serial_board PRIVATE test
+	target_include_directories(smlm_desk PUBLIC test
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
-	target_link_libraries(test_serial_board PRIVATE smlm_fuzz_serial_board
-	    smlm_board smlm_unit)
+	target_link_libraries(smlm_desk PUBLIC smlm_board)
+	add_executable(test_serial_board
+	    ${smlm_root}/tools/smlm/test/test_serial_board.c)
+	target_link_libraries(test_serial_board PRIVATE smlm_desk
+	    smlm_fuzz_serial_board smlm_unit)
 	target_compile_definitions(test_serial_board PRIVATE
 	    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
 	add_test(NAME test_serial_board COMMAND ${CMAKE_COMMAND} -E env
 	    TMPDIR=/nonexistent $<TARGET_FILE:test_serial_board>)
+	# smlm with that desk's board in the place of the computer's: what a person sees
+	# who follows the guide.
+	add_library(smlm_desk_command STATIC EXCLUDE_FROM_ALL
+	    ${smlm_root}/tools/smlm/test/desk_command.c)
+	target_compile_definitions(smlm_desk_command PRIVATE
+	    SMLM_RELEASE="${SMLM_RELEASE}")
+	target_link_libraries(smlm_desk_command PRIVATE smlm_desk smlm_host_loop)
+	add_executable(smlm_on_a_desk EXCLUDE_FROM_ALL)
+	smlm_be_smlm(smlm_on_a_desk smlm_desk_command)
 	# The same through the loader in an ESP32-S3's ROM: a desk with two modeled chips.
 	add_executable(test_rom_board
 	    ${smlm_root}/tools/smlm/test/test_rom_board.c)
@@ -859,7 +874,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		list(GET seed_case 2 check)
 		string(TOUPPER "${seed}" seed_macro)
 		set(name test_serial_board_seed_${seed})
-		add_executable(${name} ${smlm_desk}
+		add_executable(${name}
 		    ${smlm_root}/tools/smlm/test/test_serial_board.c
 		    ${smlm_root}/tools/smlm/board.c
 		    ${smlm_root}/tools/smlm/board_console.c
@@ -867,8 +882,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		    ${smlm_root}/tools/smlm/serial_board.c)
 		target_include_directories(${name} PRIVATE test
 		    ${PROJECT_SOURCE_DIR}/ports/readymade)
-		target_link_libraries(${name} PRIVATE smlm_fuzz_serial_board
-		    smlm_board smlm_unit)
+		target_link_libraries(${name} PRIVATE smlm_desk
+		    smlm_fuzz_serial_board smlm_unit)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_BOARD_SEED_${seed_macro}
 		    SMLM_SERIAL_SEED_${seed_macro}

@@ -1,0 +1,15 @@
+item(id: :smlm_new_names_a_pin_of_another_board, title: "smlm new names a pin that the first supported board does not have", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    The project that smlm new writes says led = "D7", a pin of the KB2040, which is experimental in
+    0.1. On a Pico the first smlm run is refused, so page 1 of the guide has to teach an editor, a
+    project file and a change of it before the first light: "It names the pin D7, which another board
+    has and yours has not, so change it". The rainbow and the other examples have the same pins, so
+    page 8 says "Many are written for an Adafruit KB2040: write a pin of your Pico there".
+
+    What removes it: GP15 in examples/blink and in what smlm new writes, and the pins of a Pico in
+    the examples that a Pico can run, each with the KB2040's in its note. A better one later: smlm
+    new asks the attached board for its name, or takes --board pico. A page of the guide loses its
+    section on nano with the first.
+    """).
+}

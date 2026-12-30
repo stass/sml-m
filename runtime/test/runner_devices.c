@@ -250,15 +250,14 @@ runner_hands(const char *text)
 	}
 }
 
-/* The counts of the hand on this button, by its place in the first process. */
+/* The counts of the hand on this button, by its place in its process. */
 static const char *
 counts_of(const runner_device_state_t *device)
 {
 	const char *hand;
 	char *counts;
 
-	for (hand = hands; hand != NULL && device->slot == 0;
-	    hand = strchr(counts, '/')) {
+	for (hand = hands; hand != NULL; hand = strchr(counts, '/')) {
 		hand += *hand == '/';
 		if (strtoul(hand, &counts, 10) == device->place &&
 		    *counts == ':')

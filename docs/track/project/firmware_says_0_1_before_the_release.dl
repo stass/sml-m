@@ -10,7 +10,7 @@ item(id: :firmware_says_0_1_before_the_release, title: "The firmware of every co
     is loaded wrongly by it.
     Options: (A) every build but the release's says 0.1-dev; (B) the commit follows, as
     0.1-dev+bcf269975, which tells two boards apart and changes every firmware with every commit;
-    (C) leave it as it is until the release. The page docs/first-blink.md has the names either way.
+    (C) leave it as it is until the release. The pages of docs/guide have the names either way.
     The owner chose A on 27 December 2026. Closes with the version changed in its one place and the
     page's file names with it.
     """).

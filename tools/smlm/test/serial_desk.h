@@ -71,15 +71,23 @@ typedef enum desk_mode {
 	DESK_HUNG,
 } desk_mode_t;
 
+/* A text that a process says, as the firmware spells it. */
+typedef struct desk_text {
+	uint32_t	process;
+	const char	*spelled;
+} desk_text_t;
+
 /*
- * A program that says "line N", N from 0, count times and every_us apart, from the
- * process numbered N % 2; count 0 for one that never speaks.  Its queue keeps DESK_QUEUE
- * texts, kept_count of them in kept, and refuses more: said of them so far, of which
- * the firmware has told up to told.
+ * A program that says count texts, every_us apart; count 0 for one that never speaks.
+ * With texts NULL the one numbered N, from 0, is "line N", from the process N % 2;
+ * otherwise it is texts[N], short enough for a line.  Its queue keeps DESK_QUEUE texts,
+ * kept_count of them in kept, and refuses more: said of them so far, of which the
+ * firmware has told up to told.
  */
 #define	DESK_QUEUE	20
 
 typedef struct desk_speech {
+	const desk_text_t	*texts;
 	uint64_t	count;
 	int64_t		every_us;
 	uint64_t	said;

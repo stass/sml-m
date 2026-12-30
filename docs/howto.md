@@ -6044,12 +6044,24 @@ Run from repo root.
   them rebuilds smlm). Test `compiler/test/end_to_end/new_project.rb`
   (end-to-end): files, refusals, `smlm run`'s build, the pin's changes from
   `app_runner_switch`'s `called` lines (its clock counts ms, so a pause
-  of 250 shows as 252). The page a
-  newcomer follows, `docs/first-blink.md`, quotes messages of
+  of 250 shows as 252). The guide
+  a newcomer follows, `docs/guide/` (what its test does: next bullet), quotes messages of
   `board_words.c`, `program_words.c`, `new_project.c` and smlmc: change
-  one -> change the page. `docs/dongle.md` + `docs/nrf54l15.md` quote `bluetooth_words.c`
+  one -> `guide.rb` fails, change the page. `docs/dongle.md` + `docs/nrf54l15.md` quote `bluetooth_words.c`
   too, and the size + identifiers of `examples/rgb_lamp`, `examples/lamp`
   (`smlmc build --listing`).
+* The guide (`docs/guide/`): `compiler/test/end_to_end/guide.rb` (in `make check-end-to-end`)
+  follows its pages in order in a home of its own: runs each `sh` line, writes each file,
+  holds each `text` block to what the last command shows. Block words (`sml FILE`, `sml from`
+  / `to`, bare `sml` = a passage as it stands, `text`, `text glass`) = the script's head
+  comment; a block with another word fails. `smlm` there = `smlm_on_a_desk` (`smlm.c` +
+  `tools/smlm/test/desk_command.c` for `board_command.c`): the board of `serial_desk.h`,
+  named Raspberry Pi Pico, which says what `app_runner_switch` had the same program say. What
+  a program must DO = one lambda per `smlm run` in `PROMISES`; new page or run -> add one;
+  a new device or pin -> `DEVICES`. The runner's button is pressed a second time there
+  (`app_runner`'s last argument, AGAIN). Not checked: the picotool step, a message in
+  running text. A page whose
+  program does not fit the runners' parts: change the numbers the page prints, not the runner.
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +

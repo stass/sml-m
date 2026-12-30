@@ -22,7 +22,7 @@ memory.
 
 - A micro:bit V2 and a USB cable that carries data.
 - For the second example, an LED with a resistor of 220 ohms or more, and two crocodile clips.
-- SMLMicro's directory for your computer: [Get SMLMicro](download.md). Open a terminal in it,
+- SMLMicro's directory for your computer: [Get SMLMicro](guide/1-first-blink.md#1-get-smlmicro). Open a terminal in it,
   and type this in every new window:
 
 ```sh

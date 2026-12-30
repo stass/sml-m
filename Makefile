@@ -419,6 +419,8 @@ stage-smlmc: kinds-c
 # Then the programs of compiler/test/end_to_end/apps.rb, built with their
 # manifests and run through smlm_load, compared with the private runner.
 # Then smlm run on projects, and smlm new, whose program is built and run.
+# Then the guide for newcomers, followed from its first page to its last, on a computer
+# whose one board is played (compiler/test/end_to_end/guide.rb).
 # Then the Bluetooth programs of examples/, its two games and the programs that
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
@@ -432,7 +434,7 @@ check-end-to-end: stage-smlmc
 	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
-	    app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
+	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -451,6 +453,10 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/new_project.rb '$(abspath $(BUILD))/bin-no-boards' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' \
 	    '$(abspath $(BUILD))/new-project'
+	$(RUBY) compiler/test/end_to_end/guide.rb '$(abspath $(BUILD))/bin' \
+	    '$(abspath $(BUILD))/runtime/plain/smlm_on_a_desk' \
+	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/guide \
+	    '$(abspath $(BUILD))/guide'
 	$(RUBY) compiler/test/layout_facts/admitted.rb \
 	    '$(abspath $(BUILD))/compiler/default/compiler/test/layout_facts/shape_image.exe' \
 	    '$(abspath $(BUILD))/bin/smlm-verify' compiler/test/layout_facts \

@@ -8,9 +8,9 @@ item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has 
 
     What it needs: the person, for about an hour; a Mac with macOS 26 or later and the
     processor of the archive (uname -m), best with an account that was made for this, so that no
-    tool of ours is on its PATH; a KB2040 or a Pico with its cable, for which docs/first-blink.md
+    tool of ours is on its PATH; a KB2040 or a Pico with its cable, for which docs/guide/1-first-blink.md
     is written, an LED, a resistor and two wires, or a micro:bit V2 with its cable alone; the
-    archive, which make archive makes, and docs/download.md. Nothing is published yet, so the
+    archive, which make archive makes, and docs/guide. Nothing is published yet, so the
     archive reaches the computer by a file server or a stick: a stick leaves no mark of a
     download, and only a browser's download shows what macOS says of the programs.
 

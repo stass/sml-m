@@ -1,0 +1,7 @@
+item(id: :hints_name_pins_of_other_boards, title: "The line to write names D7 and I2C0, which a Pico does not have", severity: :low) {
+  body(text: """
+    A project file without a device is refused with 'under it led = "NAME", where NAME is the name
+    that the board prints beside it, such as D7 or I2C0' (compiler/lib/driver/device_table.ml). A Pico
+    prints GP15, and its bus is I2C. What removes it: names of the first supported board.
+    """).
+}

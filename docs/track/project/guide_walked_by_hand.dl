@@ -1,0 +1,14 @@
+item(id: :guide_walked_by_hand, title: "Nobody has followed the guide on a Pico from its first page to its last", severity: :medium) {
+  serves(criterion: "0.1: a guide and a language reference").
+  tag(name: :tooling).
+  body(text: """
+    Item 2 of the first release asks for the guide to be walked once by hand, on a Pico, from the
+    first page to the sensor and the screen. The tests follow its text on a computer whose board is
+    played, so what they cannot see is owed to a person: the picotool step; that the places of the
+    pins in its tables are right (GP15 at pin 20, GND 18, GP14 19, GND 13, GP17 22, GND 23, 3V3 36,
+    GND 38, GP4 6, GP5 7); that the 3V3 row of a breadboard has room for two parts; that the light of
+    page 1 and the button of pages 4 and 5 work, which no board has run yet, the library button
+    among them; and the words of a Pico W, whose name differs. Closes with the walk, and with "What
+    was tried" in docs/guide/README.md saying so.
+    """).
+}

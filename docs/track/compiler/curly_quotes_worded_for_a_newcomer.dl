@@ -1,0 +1,9 @@
+item(id: :curly_quotes_worded_for_a_newcomer, title: "A curly quote in a project file is answered with the number of a byte", severity: :medium) {
+  body(text: """
+    TextEdit, the editor of every Mac, turns straight quotes into curly ones. A project file with one
+    gives "blink.toml:2:7: not TOML: unexpected character '\\\\226'". The guide has to say "Do not take
+    TextEdit" on page 1 and to explain the message in its last page. What removes it: the message
+    names the sign and what to type, as in "a curly quote stands here: write a straight one, which is
+    the key beside Return". The program file has the same case, for a text between quotes.
+    """).
+}

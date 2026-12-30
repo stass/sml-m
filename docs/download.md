@@ -1,13 +1,10 @@
-# Get SMLMicro
+# The download, and the file for each board
 
-SMLMicro is one file for your computer. Unpacked, it is a directory with the programs
-that you type in the terminal, the file for each board, examples and these pages. Nothing
-is installed, and to be rid of it you delete the directory.
+How to fetch SMLMicro and unpack it is told on [the first page of the guide](guide/1-first-blink.md#1-get-smlmicro).
+This page has the rest: which computers it runs on, which file is for which board, what to do when the way to the
+board was cut, and what macOS says of the programs.
 
-**There is no download yet.** Until there is one, somebody who has built programs before
-[makes the file](#make-the-file-yourself). From step 2 on, everything is the same.
-
-## 1. Is there one for your computer?
+## Is there one for your computer?
 
 | Your computer | |
 |---|---|
@@ -16,39 +13,7 @@ is installed, and to be rid of it you delete the directory.
 | Linux, FreeBSD | Not yet. The programs can be [built from source](#on-linux) |
 | Windows | No |
 
-## 2. Fetch it and unpack it
-
-Do this in the terminal and not with a browser, for a reason that is
-[below](#what-macos-says-of-the-programs). Put the address of the file in the place of
-`ADDRESS`, and the file's own name, which the address ends in, in the place of `FILE`:
-
-```sh
-cd ~
-curl -fLO ADDRESS
-shasum -a 256 FILE
-```
-
-The last line prints 64 digits and letters. Compare them with those that stand beside the address:
-if they differ, the file is not the one that we made, so delete it. Then unpack it and go into the
-directory, which has the file's name without `.tar.gz`:
-
-```sh
-tar -xzf FILE
-cd DIRECTORY
-export PATH="$PWD/bin:$PATH"
-```
-
-The last line tells the terminal where the programs are. Type it again, in the same
-directory, in every new window. Then try one:
-
-```sh
-smlm new hello
-```
-
-It says `Made hello/hello.sml`, and you are ready for a board. If the terminal says
-`command not found: smlm`, type the line with `PATH` again, in SMLMicro's directory.
-
-## 3. Take the file for your board
+## Which file is for your board
 
 A board gets SMLMicro once, by a file from the directory `firmware`. Your own programs come
 after that with `smlm run`. Each page takes you from the board in its box to a light that
@@ -56,9 +21,9 @@ your program switches.
 
 | Board | File in `firmware/` | Go on at |
 |---|---|---|
-| Adafruit KB2040 | `smlmicro-0.1-dev-kb2040.uf2` | [Blink an LED](first-blink.md) |
-| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [Blink an LED](first-blink.md) |
-| Adafruit Feather RP2040 DVI | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | [Blink an LED](first-blink.md) |
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) |
+| Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) |
+| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same |
 | BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) |
 | BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) |
 | Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) |
@@ -67,8 +32,7 @@ your program switches.
 | Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
 
 **The Interstate 75 W is not yet tried with its file, and the Pico 2 with a blinking program
-only.** They have a second file each, whose name ends in `-riscv`: their page says what it is for. With no board at hand take a
-KB2040: the most was tried on that one. How much was tried on yours, its page says.
+only.** They have a second file each, whose name ends in `-riscv`: their page says what it is for. How much was tried on yours, its page says.
 
 Take the file of your own board and no other. Boards that look alike have their pins in
 other places, and a file for another board may drive a pin that is joined to something
@@ -79,6 +43,14 @@ To see that the files are whole, type this in SMLMicro's directory. It says `OK`
 ```sh
 (cd firmware && shasum -a 256 -c SHA256SUMS)
 ```
+
+### The guide with a KB2040 or a Feather
+
+The steps are those of the guide, with this board's file in the place of the Pico's. The pins have other names and
+places: take those that are printed beside them, on the KB2040 `D7` and `D5` for the light and the button, on the
+Feather `9` and `5`. On the KB2040 the button to hold is printed BOOT. A screen goes to the pads `SDA` and `SCL`, and
+its power is `3V`. For the sensor of page 6 take another pad that is free, such as `D6` on the KB2040 and `6` on the
+Feather, and write its name for `GP17`; for the buzzer of page 8 one more, for `GP16`.
 
 ## When the copy to the board was cut
 
@@ -108,7 +80,7 @@ signature. It does not say that something was found in the program.
 
 A file that `curl` fetched has no mark, and its programs start.
 
-If you used the browser, delete the file and the directory, and do step 2 in the terminal. The other
+If you used the browser, delete the file and the directory, and [fetch it in the terminal](guide/1-first-blink.md#1-get-smlmicro). The other
 way is through macOS's settings: start the program, let macOS refuse it, open System Settings, then
 Privacy & Security, press Open Anyway, and give your password. You may have to do it for each
 of the four programs and once more for a library. We have not tried that way. Apple
@@ -147,5 +119,5 @@ make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
     ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
 ```
 
-The last line that this prints has the 64 digits and letters of step 2 and the file's name,
-`smlmicro-...tar.gz`. Copy the file to the home directory, and go on at step 2 without its line `curl`.
+The last line that this prints has 64 digits and letters and the file's name, `smlmicro-...tar.gz`. Copy the file to
+the home directory, and go on [in the guide](guide/1-first-blink.md#1-get-smlmicro) behind its line `curl`.

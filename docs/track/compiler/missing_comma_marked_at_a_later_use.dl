@@ -1,0 +1,10 @@
+item(id: :missing_comma_marked_at_a_later_use, title: "A forgotten comma is marked where the function is used, not where it was forgotten", severity: :medium) {
+  body(text: """
+    On page 3 of the guide, flash (led 100) for flash (led, 100) in beat makes led a function of a
+    number, so the message is about line 15, "type mismatch in the argument of `beat`: expected int ->
+    Pin.output * int, found Pin.output", where nothing is wrong. It is one of the first slips of
+    somebody who types a program. The guide can only say: "A type mismatch that is long and makes no
+    sense: look for a missing ; or , ... in a line above it". What removes it: where a name that a
+    function takes as a parameter is applied to a literal, the message names that place and the comma.
+    """).
+}
