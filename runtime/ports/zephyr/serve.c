@@ -15,9 +15,6 @@
  *
  * With SMLM_ZEPHYR_ROM_LOADER a loader in the chip's ROM writes the slot, so nothing is
  * read and no start answers a command (rom_ready.c).
- *
- * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
- * SMLM_ZEPHYR_SEED_HALT has the processor fault.
  */
 
 #ifdef SMLM_ZEPHYR_BLUETOOTH
@@ -232,14 +229,6 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 #endif
 #endif
 	for (;;) {
-#ifdef SMLM_ZEPHYR_SEED_FAULT
-		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)
-			smlm_ready_fail();
-#endif
-#ifdef SMLM_ZEPHYR_SEED_HALT
-		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)
-			__builtin_trap();
-#endif
 		look = feed(restart);
 		smlm_zephyr_doorbell_clear();
 		wake = engine == NULL ? SMLM_NEVER :

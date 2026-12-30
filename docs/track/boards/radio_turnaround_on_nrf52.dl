@@ -1,0 +1,16 @@
+item(id: :radio_turnaround_on_nrf52, title: "How near the nRF52 firmwares come to missing the radio's turn-around is estimated, not measured", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
+  tag(name: :security).
+  idea(name: :measured_on_the_nrf52, claim: "On the micro:bit V2 and the nRF52840 Dongle, too, the radio's interrupt is done well within the 145 us behind a packet; the longest masked stretch and the handler's end, measured on one of them as test_masked.c and the radio's test firmware measure them on the nRF54L15, settle it", verdict: :untested, evidence: "").
+  body(text: """
+    The controller stops the board when its interrupt has not told the radio where to receive within
+    145 us of a packet's end, and that check cannot be turned off. It runs behind each advertising packet
+    that the board itself sends and behind each that it answers, so a firmware that is late stops with
+    nobody near, and a board alone can be measured.
+    On the nRF54L15 at 128 MHz the interrupt was done after at most 63 us, and the engine's thread kept
+    it out for at most 15 us. The micro:bit V2 and the Dongle run at 64 MHz, and neither figure was
+    taken there. Estimated from the code: the longest stretch of ours is the copy of one line of 160
+    bytes to the console with interrupts masked (glue/uart.c, glue/usb.c), some 36 us at 64 MHz, and
+    some 82 us with the handler's own work. If the measurement comes near 145, the copy leaves the lock.
+    """).
+}

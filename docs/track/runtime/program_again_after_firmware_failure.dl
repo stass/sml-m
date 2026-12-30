@@ -1,0 +1,18 @@
+item(id: :program_again_after_firmware_failure, title: "After a failure of the firmware the program does not start again by itself", severity: :medium) {
+  idea(name: :again_with_a_limit, claim: "After 0.1: a start behind the watchdog runs the program again, up to a small count of failures in a row, and then waits in the load mode; a count in RAM that a check guards, read behind a hundred watchdog resets of each board, settles whether the count can live there", verdict: :untested, evidence: "").
+  body(text: """
+    On Nordic's boards a hang, a fault or a halt of the radio's controller ends in the watchdog's reset,
+    and the start behind it has no program (design 28), so that a program which brings the firmware down
+    can always be replaced. A lamp in a cupboard then stays dark until somebody comes. For 0.1 that
+    stands.
+    What a limit needs is a count that outlives the reset. The nRF52833's product specification v1.7,
+    section 5.3.6.8, marks RAM and the retained registers as reset by the watchdog and by the reset pin, and adds that RAM is
+    never reset but may be corrupted; a reset by software and a lockup keep it. So a record in RAM needs
+    a check, and one that cannot be read means the load mode. The tables of the nRF52840 and of the
+    nRF54L15 were not read for this. Another way: the handler of a fatal error keeps the count and
+    resets by software, which a hang never reaches, and which design 28 rejects.
+    Either changes spec/slot, where a watchdog's reset never starts the program (watchdog_starts_normal).
+    The same record could tell smlm whether the firmware hung, faulted or was stopped by the
+    controller, which nothing tells now.
+    """).
+}

@@ -117,7 +117,8 @@ say_seen(FILE *to, const board_seen_t *seen)
 		fputs(seen->failed ? " with SMLMicro " : " running SMLMicro ",
 		    to);
 		put(to, seen->identity.version.untrusted);
-		fputs(seen->failed ? ", which failed and waits for a program\n" :
+		fputs(seen->failed ? ", which failed and started again without a "
+		    "program\n" :
 		    "\n", to);
 		break;
 	case BOARD_KIND_UNNAMED:
@@ -314,8 +315,8 @@ board_say_found(FILE *to, const smlm_slot_identity_t *identity, bool failed)
 	put(to, identity->board.untrusted);
 	fputs(failed ? " with SMLMicro " : " running SMLMicro ", to);
 	put(to, identity->version.untrusted);
-	fputs(failed ? ", which failed there and waits for a program: please "
-	    "report it.\n" : ".\n", to);
+	fputs(failed ? ", which failed there and started again without a "
+	    "program: please report it.\n" : ".\n", to);
 }
 
 static void
@@ -467,7 +468,9 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		if (o->serial) {
 			fputs("The program was written, and SMLMicro itself "
 			    "failed when the board started: please report it. The "
-			    "board waits for another program.\n", to);
+			    "board started again by itself and did not start the "
+			    "program. To try it again, type the same command "
+			    "again.\n", to);
 			return;
 		}
 		fputs("The board went back to its loader instead of starting. "
@@ -548,6 +551,13 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "the board has power.\n", to);
 		return;
 	case BOARD_FELL_BACK:
+		if (o->serial) {
+			fputs("SMLMicro itself failed on the board: please report it. "
+			    "The board started again by itself and did not start "
+			    "the program. To start it, type the same command "
+			    "again.\n", to);
+			return;
+		}
 		fputs("The board went into its loader. If nobody pressed a "
 		    "button, SMLMicro itself failed: please report it. Run "
 		    "this again.\n", to);

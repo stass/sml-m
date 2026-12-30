@@ -177,5 +177,7 @@ The file without Bluetooth has room for more processes, but not for any number.
 - **No board found.** The cable may carry power alone. The drive MICROBIT must appear.
 - **The drive is named MAINTENANCE.** The board was plugged in with its button held. Unplug it and
   plug it in again.
+- **`SMLMicro itself failed`.** Please report it. The board started again by itself
+  and did not start your program. Type the same `smlm run` again.
 - **`smlm run` finds the port and hears nothing.** The firmware is not on the board, or a serial
   terminal has the port open.

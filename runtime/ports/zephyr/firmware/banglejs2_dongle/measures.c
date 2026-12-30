@@ -11,7 +11,7 @@
  * the watch.
  *
  *   lll_preempt_calc   the controller asks it at the end of each preparation of an event of
- *                      the radio whether that came too late, and asserts where it did.  It
+ *                      the radio whether that came too late, and leaves it out where it did.  It
  *                      goes by the event's begin, which lies nine ticks of the slow clock
  *                      ahead of the radio's: a preparation that ends up to seven behind
  *                      it is in time

@@ -218,6 +218,16 @@ if(CONFIG_SMLMICRO)
 				    "configuration turns on")
 			endif()
 		endforeach()
+		# A ready-made firmware leaves out two sorts of the controller's checks, each of
+		# which would stop a board that nobody is near: of its own development,
+		# and of an event prepared too late.
+		foreach(option IN ITEMS DEBUG OVERHEAD_START)
+			if(CONFIG_SMLMICRO_READY AND CONFIG_BT_CTLR_ASSERT_${option})
+				message(FATAL_ERROR "SMLMicro's Bluetooth excludes "
+				    "CONFIG_BT_CTLR_ASSERT_${option}, which the "
+				    "resolved configuration turns on")
+			endif()
+		endforeach()
 		# The driver knows one phone at a time: Zephyr does not say whose a
 		# changed subscription is.
 		if(NOT CONFIG_BT_MAX_CONN EQUAL 1 OR

@@ -1,24 +1,38 @@
 item(id: :radio_controller_assertion_stops_board, title: "A peer that provokes an assertion of Zephyr's radio controller stops the board", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
-  idea(name: :without_development_assertions, claim: "With CONFIG_BT_CTLR_ASSERT_DEBUG off the firmware goes on where such a check fails, as the option's help says of these checks alone, and what a peer can still provoke is an assertion that guards the controller's state; reading which checks of each sort depend on a received packet settles whether to turn it off", verdict: :untested, evidence: "").
+  idea(name: :without_development_assertions, claim: "With CONFIG_BT_CTLR_ASSERT_DEBUG off the firmware goes on where such a check fails, as the option's help says of these checks alone, and what a peer can still provoke is an assertion that guards the controller's state; reading which checks of each sort depend on a received packet settles whether to turn it off", verdict: :implemented, evidence: "Read in Zephyr v4.5.0's source, not seen on a board: the 164 development checks that microbit_bluetooth compiled, with the code behind those in a peripheral's paths. The claim does not hold for every check: behind hci_driver.c line 1046 the controller can stay silent for good, which only a driver that closes it too early reaches. A ready-made firmware has the option and CONFIG_BT_CTLR_ASSERT_OVERHEAD_START off, and its build refuses either; the driver's tests have both on.").
   body(text: """
     The controller's checks end in a halt of the system, where the watchdog brings the ready-made
-    firmware into its load mode. The program then stands still until someone loads one or takes the
-    power away. Zephyr v4.5.0 has the development checks on unless told otherwise (option
-    BT_CTLR_ASSERT_DEBUG, subsys/bluetooth/controller/Kconfig line 1213), and the firmware's
-    configuration leaves them so. No packet is known that reaches one. One check
-    was reached without a peer's packet: the controller closed while the timer of its last event ran
-    (nRF54L15, 3 of 25 runs of the board case advertises). The driver now brings the controller to rest first,
-    which matters for a peer too: a phone whose link Bluetooth does not allow has the driver end the host and
-    start it again, so it could have tried that moment as often as it liked. A handler of ours for the
-    controller's failure could instead start the program again.
+    firmware into its load mode, and the program stands still until someone loads one or takes the
+    power away. That start stays without the program, as design 28 and item 5 of "The first release"
+    have it; another way after 0.1 is program_again_after_firmware_failure.
 
-    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item
-    12. Anybody in range of a Nordic board that runs a Bluetooth program, with nothing paired,
-    may be able to end the program until a person comes to the board; no packet that does it is
-    known, and nobody has looked. runtime/ports/zephyr/firmware/bluetooth.conf still leaves the
-    development checks on. Owed: the checks off, the others read for what a packet reaches, and
-    a decision whether such a halt starts the program again.
+    Owed on a board: the firmware without the development checks stays up through what the test's
+    peer does to it, and the time of the longest gap between two turns of its program.
+
+    The checks that stay, LL_ASSERT_ERR, 85 of them in that firmware, and one LL_ASSERT_INFO2 at
+    ull_conn.c line 1869. Read: those of lll.c, ull.c, lll_common.c, ull_peripheral.c,
+    lll_peripheral.c, lll_conn.c, lll_adv.c, ull_conn.c and ull_adv.c, and those of the ticker and the
+    counter where they stand. A packet leads to two: that the radio's interrupt came within the
+    turn-around (lll_conn.c lines 394, 547 and 749; lll_adv.c lines 1189, 1598 and 1674; the first of
+    lll_adv.c runs behind the board's own packets, with nobody near), and that a decryption had ended by
+    then (lll_conn.c line 1232). They fail if our firmware is late and not by what the packet holds
+    (radio_turnaround_on_nrf52). The others guard the queues, the tickers and the order of events; no
+    packet was found that fails one, and that none can is not shown. Not read beyond their list: hci.c
+    and hci_driver.c. Not looked for: races between the controller's own interrupts inside ticker.c.
+    Not compiled, so not read: the central, the scanner, the periodic and the isochronous parts.
+
+    With the second option off an event that is prepared too late is left out and counted nowhere: if
+    every event were late, a dead link would never be told as ended (Kconfig.ll_sw_split line 780), and
+    with one connection the board would not advertise again. No way was found for a peer to bring that
+    about.
+
+    One check was reached without a peer's packet: the controller closed while the timer of its last
+    event ran (nRF54L15, 3 of 25 runs of the board case advertises). The driver brings the controller to
+    rest first.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item 12 until
+    the peer above was met on a board.
     """).
 }

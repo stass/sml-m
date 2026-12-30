@@ -686,8 +686,9 @@ static K_WORK_DEFINE(last_work, do_nothing);
 /*
  * With each event of the radio the controller sets a timer, which measures the start of
  * the board's crystal.  A reset calls the event off and leaves the timer running, and a
- * controller that is closed under it takes that for a fault of its own and stops the
- * board.
+ * controller that is closed under it loses the timer.  Its checks for development then stop
+ * the board; without them it can wait for that timer for good once it is opened again, and
+ * send nothing.
  */
 #define	TIMER_ENDS_MS	5
 BUILD_ASSERT(DT_PROP_OR(DT_NODELABEL(hfxo), startup_time_us, 0) <

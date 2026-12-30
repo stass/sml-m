@@ -196,7 +196,7 @@ module Nrf54l15Ready
   # The cases, in their order; each raises Failed.
   class Suite
     CASES = %i[installed five_runs over_a_program stopped resets flash_kept cut_off noise radio beside_programs one_holder
-               whole_loads hangs halts].freeze
+               whole_loads hangs halts asserts].freeze
     # Programs that wait, never yield, fail at every start, have ended, and use the radio.
     BESIDE = %w[pdk_blink spin fault pdk_nothing pdk_lamp].freeze
 
@@ -328,8 +328,9 @@ module Nrf54l15Ready
       stop
     end
 
-    def hangs = failing("_hangs")
-    def halts = failing("_halts")
+    def hangs = failing("_busy")
+    def halts = failing("_halted")
+    def asserts = failing("_asserts")
 
     private
 

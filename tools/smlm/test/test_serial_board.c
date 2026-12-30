@@ -754,13 +754,14 @@ test_failing_program(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_BACK_IN_LOADER);
 	SMLM_CHECK_EQ(unit, desk.loads, 2);
 	SMLM_CHECK(unit, says("The program was written, and SMLMicro itself failed "
-	    "when the board started: please report it. The board waits for "
-	    "another program.\n"));
+	    "when the board started: please report it. The board started again "
+	    "by itself and did not start the program. To try it again, type the "
+	    "same command again.\n"));
 	/* The board that waits is found, and stopped or loaded as usual. */
 	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
 	SMLM_CHECK(unit, strcmp(desk.said, "Found: Some board, rev 2 with "
-	    "SMLMicro 0.1.0, which failed there and waits for a program: please "
-	    "report it.\n") == 0);
+	    "SMLMicro 0.1.0, which failed there and started again without a "
+	    "program: please report it.\n") == 0);
 	desk_clear();
 
 	/* The same with the first tries lost. */
@@ -875,9 +876,9 @@ test_stay(smlm_unit_t *unit)
 	desk.event_at = 4500;
 	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 	    sizeof(words)), BOARD_FELL_BACK);
-	SMLM_CHECK(unit, says("The board went into its loader. If nobody pressed a "
-	    "button, SMLMicro itself failed: please report it. Run this "
-	    "again.\n"));
+	SMLM_CHECK(unit, says("SMLMicro itself failed on the board: please report "
+	    "it. The board started again by itself and did not start the "
+	    "program. To start it, type the same command again.\n"));
 	desk_clear();
 }
 

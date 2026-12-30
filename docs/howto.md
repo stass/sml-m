@@ -5393,8 +5393,11 @@ Run from repo root.
   reset`; its glue `glue/uart.c` (`CONFIG_SMLMICRO_READY_UART`; ctest `zephyr_uart`),
   `glue/boards/nrf54l15.c`, chip figures `glue/chip_slot.h`, `stack_targets_ready_uart.txt`. Cases:
   `make board-nrf54l15-ready NRF54L15_CONFIG=` (`tools/board/nrf54l15_ready_suite.rb`, log
-  `nrf54l15_ready.log`; one: `--cases`), among them `nrf54l15_ready_{hangs,halts}` = firmwares
-  that must come back in the load mode. Traps: the J-Link gives a newly opened port bytes
+  `nrf54l15_ready.log`; one: `--cases`), among them `nrf54l15_ready_{busy,halted,asserts}` = firmwares
+  that must come back in the load mode. Such firmwares for the three Nordic boards: `make
+  zephyr-ready-fails`, one: `make zephyr-microbit_ready_busy`; ways:
+  `firmware/ready/arm/seed_fails.c`. Traps: a conf file's `BT_CTLR_ASSERT_OVERHEAD_START=n` is
+  ignored with a warning w/o `BT_CTLR_ADVANCED_FEATURES=y`; the J-Link gives a newly opened port bytes
   from before, so drop the first (`smlm`: `KEPT_MS`, `serial_board.c`); the runner's
   `SerialConsole` has the port for itself (`TIOCEXCL`), so close it before starting `smlm`; `probe-rs verify` of the ELF fails on a good board,
   verify the `.hex`; `probe-rs reset --connect-under-reset` = the reset pin, exits 1

@@ -5,10 +5,10 @@ item(id: :bangle_speed_of_the_small_build, title: "The cycles of the watch's sma
     port built for size, and Zephyr's controller too. QEMU counted the instructions of programs
     and of messages, which stay the same, and of a load, which takes up to 1.8 times as many. It
     knows neither the flash's wait states, with the chip's instruction cache off on this board, nor
-    the radio's times. A handler of the controller that comes too late before an event of the
-    radio is not only a missed event: Zephyr asserts there (LL_ASSERT_OVERHEAD, 275 us before
-    the event, CONFIG_BT_CTLR_ASSERT_OVERHEAD_START), the firmware halts, and the watchdog's
-    reset ends the loaded program or the load. The way back to the maker's loader stands. The
+    the radio's times. A handler of the controller that comes later than 275 us before an event of
+    the radio misses that event, and one that comes too late behind a packet halts the firmware
+    (radio_turnaround_on_nrf52), whose watchdog then ends the loaded program or the load. The way
+    back to the maker's loader stands. The
     nRF52840 Dongle, whose chip this is, runs the watch's firmware (make zephyr-rehearsal-loads)
     and has shown the radio's times; the programs' cycles are open.
     """).

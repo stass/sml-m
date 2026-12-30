@@ -215,40 +215,34 @@ if(SMLM_BENCH_PROGRAMS)
 		    ${SMLM_CMSIS}/CMSIS/Core/Include)
 	endforeach()
 endif()
-# The ready-made firmware of the nRF54L15-PDK, and two that fail a second after the
-# start of their normal mode: one whose loop hangs and one whose processor faults.
-foreach(name IN ITEMS ready ready_hangs ready_halts)
-	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
-	    ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c ${smlm_zephyr}/port.c
-	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
-	    ${smlm_zephyr}/nrf54l15/board.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
-	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
-	    -ffunction-sections -fdata-sections)
-	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=75
-	    "SMLM_READY_BOARD=\"nRF54L15-PDK\""
-	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
-	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
-	    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/readymade)
-	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
-	    smlm_slot)
-	smlm_zephyr_with_temperature(smlm_zephyr_${name})
-	smlm_zephyr_with_spi(smlm_zephyr_${name})
-	smlm_zephyr_with_pulses(smlm_zephyr_${name})
-	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
-endforeach()
-target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
-    SMLM_ZEPHYR_SEED_FAULT)
-target_compile_definitions(smlm_zephyr_ready_halts PRIVATE
-    SMLM_ZEPHYR_SEED_HALT)
+# The ready-made firmware of the nRF54L15-PDK.
+add_library(smlm_zephyr_ready STATIC EXCLUDE_FROM_ALL
+    ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c ${smlm_zephyr}/port.c
+    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
+    ${smlm_zephyr}/nrf54l15/board.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+target_compile_options(smlm_zephyr_ready PRIVATE ${SMLM_FREESTANDING}
+    -ffunction-sections -fdata-sections)
+target_compile_definitions(smlm_zephyr_ready PRIVATE SMLM_PINS=75
+    "SMLM_READY_BOARD=\"nRF54L15-PDK\""
+    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
+target_include_directories(smlm_zephyr_ready PRIVATE ${smlm_zephyr}
+    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins
+    ${PROJECT_SOURCE_DIR}/ports/readymade)
+target_link_libraries(smlm_zephyr_ready PRIVATE smlmicro smlm_kinds
+    smlm_slot)
+smlm_zephyr_with_temperature(smlm_zephyr_ready)
+smlm_zephyr_with_spi(smlm_zephyr_ready)
+smlm_zephyr_with_pulses(smlm_zephyr_ready)
+smlm_zephyr_with_bluetooth(smlm_zephyr_ready)
+
 # The ready-made firmware of a chip whose loader is in its ROM: the archive's name, the
 # board's by the identity line, and the board's sources.  The emulated board has two; the
 # second's seed takes a flash part of any size for one that has the slot.

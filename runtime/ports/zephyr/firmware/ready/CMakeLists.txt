@@ -30,12 +30,22 @@ endif()
 # What the emulator of the ESP32-S3 cannot show by itself, or a fault: `small_flash` and
 # `own_watchdog` give the chip's answer in place of the port's function that the link then
 # calls by it, and `deep` is an engine that reaches the end of its stack.  `busy`, `masked`
-# and `halted` are ways to fail that a board alone shows.
+# and `halted` are ways to fail that a board alone shows, and so are `asserts` and
+# `unwatched` on Nordic's.
 if(SMLM_READY_SEED)
 	set(source ${SMLM_READY_SEED})
-	if(SMLM_READY_SEED MATCHES "^(busy|masked|halted)$")
+	if(SMLM_READY_SEED MATCHES "^(busy|masked|halted|asserts|unwatched)$")
 		set(source fails)
 		set(replaced_${SMLM_READY_SEED} smlm_zephyr_watchdog_feed)
+		if(ARCH STREQUAL "arm")
+			list(APPEND replaced_${SMLM_READY_SEED} smlm_zephyr_arena)
+			target_include_directories(app PRIVATE
+			    ${CMAKE_CURRENT_SOURCE_DIR}/../..
+			    ${CMAKE_CURRENT_SOURCE_DIR}/../../../../include)
+		endif()
+		if(SMLM_READY_SEED STREQUAL "unwatched")
+			list(APPEND replaced_unwatched smlm_zephyr_watchdog_start)
+		endif()
 		string(TOUPPER SMLM_FAILS_${SMLM_READY_SEED} fails)
 		target_compile_definitions(app PRIVATE ${fails})
 	endif()
@@ -43,7 +53,9 @@ if(SMLM_READY_SEED)
 	set(replaced_small_flash smlm_zephyr_flash_identity)
 	set(replaced_own_watchdog smlm_zephyr_reset_reason)
 	set(replaced_deep smlm_zephyr_usb_start)
-	zephyr_ld_options(-Wl,--wrap=${replaced_${SMLM_READY_SEED}})
+	foreach(replaced IN LISTS replaced_${SMLM_READY_SEED})
+		zephyr_ld_options(-Wl,--wrap=${replaced})
+	endforeach()
 	if(SMLM_READY_SEED STREQUAL "deep")
 		zephyr_ld_options(-Wl,--undefined=smlm_seed_erases)
 	endif()

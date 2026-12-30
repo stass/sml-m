@@ -186,6 +186,8 @@ unplug the board and plug it in. `smlm run` and `smlm stop` need no button.
   Nordic's loader: choose another speed.
 - **The board does not answer.** Unplug it, plug it in and try again. If that does not
   help, install the firmware again.
+- **`SMLMicro itself failed`.** Please report it. The board started again by itself
+  and did not start your program. Type the same `smlm run` again.
 - **The radio did not start.** Unplug the board, plug it in and run `smlm run` again. The
   board gives no reason; if it stays so, please report it.
 
