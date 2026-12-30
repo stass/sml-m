@@ -173,20 +173,26 @@ test_not_early(void)
 /*
  * Sets the alarm for a time close ahead, which it returns, and which was surely
  * still to come when the alarm read the clock: a reading behind the call tells.
+ * It returns with interrupts masked, and the caller unmasks them with key.
  * Where the time is one long tick away, that tick may end between the reading
  * here and the alarm's, or an emulator's host may stand still for longer.  The
- * alarm may then have stopped at once, by no handler: it is disarmed, and any
- * stop consumed, before another time is set.
+ * alarm may then have stopped at once, or its handler runs at the unmask: it is
+ * disarmed, and any stop consumed, before another time is set.  Interrupts are
+ * served between two tries, so a clock too slow for every try holds a handler
+ * back for one try at most.
  */
 static uint64_t
-alarm_ahead(void)
+alarm_ahead(uint32_t *key)
 {
 	for (;;) {
-		uint64_t at = smlm_zephyr_now() + smlm_zephyr_ticks_of(32);
+		uint64_t at;
 
+		*key = smlm_zephyr_mask();
+		at = smlm_zephyr_now() + smlm_zephyr_ticks_of(32);
 		smlm_zephyr_alarm(at);
 		if (smlm_zephyr_now() < at)
 			return (at);
+		smlm_zephyr_unmask(*key);
 		disarm();
 	}
 }
@@ -199,8 +205,8 @@ static bool
 test_replaced(void)
 {
 	const char *name = "replaced";
-	uint32_t key = smlm_zephyr_mask();
-	uint64_t at = alarm_ahead();
+	uint32_t key;
+	uint64_t at = alarm_ahead(&key);
 
 	while (smlm_zephyr_now() < at +
 	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
@@ -277,8 +283,7 @@ test_second_engine(void)
 	    second != NULL)
 		return (smlm_port_test_fail(name, "a second taken", 0));
 
-	key = smlm_zephyr_mask();
-	at = alarm_ahead();
+	at = alarm_ahead(&key);
 	while (smlm_zephyr_now() < at +
 	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
 		;
