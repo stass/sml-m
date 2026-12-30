@@ -5,4 +5,5 @@ item(id: :measured_program_that_faults_is_called_wrong, title: "The measuring fi
     whose heap needs 73,760, ends the run with it, and nothing says that memory ran out. The check
     can name the fault, and a set can go on after a program that does not fit.
     """).
+  closed(as: :done, note: "The firmware says which end a program had: another value, with both words; a fault by its name; or another result, each after the fuel spent. splay on the nRF54L15 ends by heap_limit after 1,140,602 fuel, as on a host with the same heap of 128 KiB. That a set goes on after such a program is measured_set_ends_at_a_program_that_does_not_fit.").
 }

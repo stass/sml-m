@@ -2037,8 +2037,8 @@ board-rp2040: check-rp2040 firmware board-host-smlm
 # that RP2040_CONFIG names.  Each board's
 # programs and their counts are its _PROGRAMS, each a directory of bench/; the
 # nRF54L15's RAM holds a heap of 128 KiB and the RP2040's, which holds the
-# runtime's code too, one of 96 KiB, both too small for what storage keeps
-# alive.  In build directories of their own, so that no check builds any of
+# runtime's code too, one of 96 KiB, both too small for what storage and splay
+# keep alive.  In build directories of their own, so that no check builds any of
 # it.
 ALIF_HP_PROGRAMS ?= richards=1 bounce=1 list=1 permute=1 queens=1 towers=1 storage=1 binary-trees=10
 NRF54L15_PROGRAMS ?= richards=1 bounce=1 list=1 permute=1 queens=1 towers=1 binary-trees=10

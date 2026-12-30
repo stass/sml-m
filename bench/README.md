@@ -43,6 +43,12 @@ with the result and the step count of a run on the host
 measure-nrf54l15` and `make measure-rp2040` the seven of them their heaps
 hold).
 
+`splay` is left out for the nRF54L15 (a heap of 128 KiB) and the RP2040
+(96 KiB): it keeps a tree of 100 nodes and their payloads alive, which 352 KiB
+do not hold and 384 KiB do. At 128 KiB it stops with the fault `heap_limit`, on
+the board as on a host. The Alif board's 512 KiB hold it: name it in
+`ALIF_HP_PROGRAMS` to run it there.
+
 `starts.rb` writes how often each instruction of a tuning program starts, one
 line for each. It refuses a held-out program. `tools/isa-search` ranks
 instruction patterns by these counts, and `tools/avoidable-work` traces the same

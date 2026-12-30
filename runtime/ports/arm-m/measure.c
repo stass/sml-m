@@ -155,6 +155,17 @@ smlm_measure_write_figure(const char *name, const char *unit, uint32_t per,
 }
 
 void
+smlm_measure_write_value(const char *name, uint32_t value)
+{
+	line_t line = { .length = 0 };
+
+	append(&line, "value ");
+	append(&line, name);
+	append_hex(&line, value, 8);
+	smlm_measure_write(line.text);
+}
+
+void
 smlm_measure_stack_paint_below(uintptr_t sp)
 {
 	uint32_t primask = __get_PRIMASK();

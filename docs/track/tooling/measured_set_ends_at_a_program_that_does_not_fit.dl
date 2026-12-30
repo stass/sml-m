@@ -1,0 +1,9 @@
+item(id: :measured_set_ends_at_a_program_that_does_not_fit, title: "One program that does not fit a board's heap ends the measurement of all the others", severity: :low) {
+  body(text: """
+    A measuring firmware holds a set of programs and gives the run up at the first that does not
+    return its word, so a program that faults with heap_limit takes the figures of the later ones with
+    it. The set could go on and report that program as one that the board's heap does not hold.
+    Until then such programs are left out of the board's list by hand (splay and storage on the
+    nRF54L15 and the RP2040).
+    """).
+}

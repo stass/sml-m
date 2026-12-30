@@ -128,11 +128,47 @@ run(smlm_process_t *process, uint32_t quantum, uint32_t *spent)
 	}
 }
 
-static void
-check(const smlm_measure_program_t *program, smlm_call_t end)
+/* How a program that did not return one word ended, a fault by its name. */
+static const char *
+other_end(smlm_call_t end)
 {
-	require(end.result == SMLM_ISA_RESULT_RETURNED && end.words == 1 &&
-	    stack[0] == program->returned, "the program's result is wrong");
+#define	RETURN_FAULT(enumerator, name)					\
+	case enumerator: return ("the program faulted: " #name);
+#define	RETURN_RESULT(enumerator, name)					\
+	case enumerator: return ("the program did not return: " #name);
+	if (end.result == SMLM_ISA_RESULT_RETURNED)
+		return ("the program returned no word, or several");
+	if (end.result == SMLM_ISA_RESULT_FAULTED) {
+		switch (end.fault) {
+		SMLM_ISA_FAULT_LIST(RETURN_FAULT)
+		}
+	}
+	switch (end.result) {
+	SMLM_ISA_RESULT_LIST(RETURN_RESULT)
+	}
+#undef RETURN_FAULT
+#undef RETURN_RESULT
+	return ("the program ended in a way without a name");
+}
+
+/*
+ * Gives the run up unless the program returned the word it should, after the
+ * fuel it had spent, and with both words when it returned another.
+ */
+static void
+check(const smlm_measure_program_t *program, smlm_call_t end, uint32_t spent)
+{
+	bool word = end.result == SMLM_ISA_RESULT_RETURNED && end.words == 1;
+
+	if (word && stack[0] == program->returned)
+		return;
+	smlm_measure_write_value("fuel_spent", spent);
+	if (!word)
+		smlm_measure_give_up(SMLM_MEASURE_IMPOSSIBLE, other_end(end));
+	smlm_measure_write_value("returned", stack[0]);
+	smlm_measure_write_value("expected", program->returned);
+	smlm_measure_give_up(SMLM_MEASURE_IMPOSSIBLE,
+	    "the program returned another value");
 }
 
 /* PROGRAM_SUFFIX in name. */
@@ -164,7 +200,7 @@ time_program(const smlm_measure_program_t *program, const smlm_code_t *code,
 
 	smlm_measure_sample(&figure, smlm_measure_cycles() - from);
 	smlm_measure_window_close(name, open);
-	check(program, end);
+	check(program, end, spent);
 	smlm_measure_write_figure(name, "cycles", program->steps, &figure);
 	return (spent);
 }
@@ -194,7 +230,7 @@ count_events(const smlm_measure_program_t *program, const smlm_code_t *code)
 		smlm_measure_event_start(e);
 		end = run(process, SMLM_ISA_TURN_SIZE, &spent);
 		smlm_measure_sample(&figure, smlm_measure_event_stop());
-		check(program, end);
+		check(program, end, spent);
 		smlm_measure_write_figure(join(name, program->name, event), "events",
 		    program->steps, &figure);
 	}

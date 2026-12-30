@@ -48,10 +48,22 @@ class TestPrograms < Minitest::Test
     end
   end
 
+  # What a firmware writes last of a program that did not return its word.
+  ENDS = [["value fuel_spent 00000064", "value returned 00000001", "value expected 00000002", "the program returned another value"],
+          ["value fuel_spent 00000064", "the program faulted: heap_limit"],
+          ["value fuel_spent 00000064", "the program did not return: halted"]].freeze
+
+  def test_the_lines_of_an_end_are_no_measurement
+    ENDS.flatten.each do |line|
+      assert_nil Measurements::Figure.parse(line)
+      refute Measurements::MEASURED.key?(line[/\A\w+/])
+    end
+  end
+
   def test_a_failed_or_incomplete_run_adds_nothing
     Programs::BOARDS.each_value do |suite|
       all = records(suite)
-      [report(suite, :failed, all, extra: ["the program's result is wrong"]), report(suite, :interrupted, all.first(5)),
+      [*ENDS.map { report(suite, :failed, all, extra: _1) }, report(suite, :interrupted, all.first(5)),
        report(suite, :passed, all.drop(2))].each do |bad|
         verdict, added = judged(suite, bad)
         refute_nil verdict

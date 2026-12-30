@@ -5524,7 +5524,11 @@ Run from repo root.
   `programs` case in its `test_figures.c`; the board's suite gives `BOARD`, `STRATEGIES`, `EVENTS`,
   `plain_case`, `on_board`. Programs + counts = `ALIF_HP_PROGRAMS`,
   `NRF54L15_PROGRAMS`, `RP2040_PROGRAMS` (`NAME=COUNT`; only binary-trees collects; its fuel depends on the heap: a host figure to compare
-  w/ needs `RUNNER_HEAP_WORDS` of the board's size). A run of
+  w/ needs `RUNNER_HEAP_WORDS` of the board's size). A program that does not
+  return its word fails the run: `value fuel_spent` (hex), then `the program faulted: FAULT`, or
+  `value returned` + `value expected` + `the program returned another value`, or `the program did
+  not return: RESULT`; `heap_limit` = the board's heap is too small: the host's counter built w/
+  that heap stops w/ the same fault after the same fuel. A run of
   other steps than the first's is refused. Trap: on the nRF54L15 figures
   move by some percent w/ the link's layout (code in RRAM behind a small
   cache): compare strategies over several layouts: an object holding one

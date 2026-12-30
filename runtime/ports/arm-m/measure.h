@@ -121,6 +121,8 @@ void	smlm_measure_sample(smlm_measure_figure_t *figure, uint32_t value);
  */
 void	smlm_measure_write_figure(const char *name, const char *unit,
 	    uint32_t per, const smlm_measure_figure_t *figure);
+/* Writes "value NAME VALUE", eight hex digits: no figure, no table's row. */
+void	smlm_measure_write_value(const char *name, uint32_t value);
 
 /*
  * The main stack's high-water mark.  paint fills the stack below the
