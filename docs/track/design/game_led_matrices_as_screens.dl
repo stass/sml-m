@@ -12,5 +12,5 @@ item(id: :game_led_matrices_as_screens, title: "LED matrices as screens, so that
     b. Leave them apart: a game on LEDs is written with Grid.show and Strip.draw, without Game.
     Recommended: a.
   """).
-  asks(question: "Shall the micro:bit's LEDs and an LED panel become screens, Screen.grid and Screen.panel?").
+  closed(as: :done, note: "The owner accepted (a) on 29 December 2026: Screen.grid and Screen.panel. Design 46, The other screens; plan row L4.5 builds them, with design 44 first.").
 }

@@ -383,6 +383,8 @@ Read as data for section 44 on 28 December 2026; nothing of them is run, and the
 - **D11** · Racket · [2htdp/universe](https://docs.racket-lang.org/teachpack/2htdpuniverse.html), as served on 29 December 2026 (SHA-256 `c6eb7c52f26d3a5e4da861a92e4f5fc892d028d1c44ba0502b227490d0d09f59`): `big-bang`, a state with a function for each tick and one to a picture. Read as data for section 46.
 - **D12** · Questions of beginners, by search summaries alone and not read whole: [Slow I2C OLED display](https://forum.arduino.cc/t/solved-slow-i2c-oled-display/1268794) and [SSD1306 and buttons](https://forum.arduino.cc/t/using-ssd1306-oled-and-buttons-u8g2-ezbutton/1151690) on the Arduino forum, and threads of the PICO-8 forum on `btn`, `cls` and collision. For what people get stuck on in section 46.
 
+Section 46's table of what each chip offers for chance cites the makers' documents under "Platform", each read on 29 December 2026 as the text of the copy whose hash its entry gives: [H16] 2.17.5 and the table of `ROSC: RANDOMBIT`; [H18] `src/rp2_common/pico_rand/rand.c` (SHA-256 `03ff3129ef1d50a8d971b45d0b35e61388bbbdc9773dbf4118945e25c6261c97`); [H71] 12.12.1 and 12.12.4; [H87] 6.19 with 6.19.4.1; [H88] 6.21; [H26] 7 and 7.8.1; [H60] 25.3 and 25.4; [H44] 3.6.3.3; [H37] `include/zephyr/drivers/entropy.h` (SHA-256 `9ac65cf182d2a2e2e8b0c40765481452ab3b96b84b0e8b400a2f754e71e8a51a`).
+
 ## USB keyboards
 
 Read as data for section 47 on 29 December 2026; nothing of them is copied or run. Section 47 also reads [H19].

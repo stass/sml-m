@@ -1,0 +1,13 @@
+item(id: :chance_sources_untried, title: "No port has read its chip's source of chance", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    Design 46, "Chance": what each chip offers is its maker's document, and nothing was read on
+    a board. Not verified, each for its port's commit of plan row L4.6: whether the Alif port
+    can ask the secure part's service without code under Alif's license, and until then its
+    chance begins alike; which call of the operating system each host has for the start; which
+    clock the ESP32-S3's port turns on so that its register is not pseudo-random; whether an
+    RP2040's bits, read apart in time at the start, differ from start to start.
+  """).
+  idea(name: :ten_starts_differ, claim: "On each board with a source, ten starts log ten first draws that are not all alike (design 46, the test On a board)",
+    verdict: :untested, evidence: "").
+}

@@ -15,5 +15,5 @@ item(id: :game_library_names, title: "The library game: its four names, its rate
     Recommended: these names, thirty frames a second with no number to state, and beside 0.1
     (plan L4). A whole game of 27 lines compiles over a probe of the libraries.
   """).
-  asks(question: "Are Game.create, frame, touch and random, at thirty frames a second and beside 0.1, what you want for small games?").
+  closed(as: :done, note: "The owner on 29 December 2026: the names are fine, and of the four functions none is a game's alone, so they move. Design 46 has no library game: Game.create is gone, frame is Screen.frame over the mark of design 44, touch is Screen.overlap and random is Random.below, which overlap_and_chance_names asks. Thirty frames a second with no number to state, and beside 0.1, stand. The name game stays free for what only a game needs.").
 }

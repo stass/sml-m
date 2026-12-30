@@ -10,5 +10,5 @@ item(id: :game_chance_source, title: "Chance is the same at each start until som
        library of its own over it.
     Recommended: a now, and b later under the same name when a program other than a game asks.
   """).
-  asks(question: "Is chance that begins alike until the first press good enough for games now?").
+  closed(as: :superseded, note: "Without a game value there are no frames to stir a row, so (a) cannot be built. Design 46, Chance, has Random.below over a row that the chip starts once, and overlap_and_chance_names asks it with the two other ways.").
 }

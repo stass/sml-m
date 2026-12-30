@@ -2,16 +2,16 @@
 
 ## Decisions every reader needs
 
-- **A picture is a value, and every dot of its rectangle has exactly one source.** A text, a box of one color and a picture of dots are pictures; `beside` and `above` set pictures next to each other. Nothing lays one picture over another and nothing is transparent, so what a picture means is a pure function from a place to a color, `Screen.dot`, which a test runs with no device.
+- **A picture is a value, and every dot of its rectangle has exactly one source.** A text, a box of one color and a picture of dots are pictures; `beside` and `above` set pictures next to each other. No picture lays one over another and none is transparent, so what a picture means is a pure function from a place to a color, `Screen.dot`, which a test runs with no device. Only `Screen.frame` lays pictures over one another, as the things of a list (section 46).
 - **`Screen.show (screen, x, y, picture)` replaces that rectangle in one pass, and erases nothing first.** No dot is given a color that is neither its old one nor its new one, so the flicker of erasing and then drawing cannot be written. A value that changes is the same field shown again, and alignment is a picture of a stated width.
-- **One surface for both kinds of screen, with no frame and no copy on either.** The chip holds the only copy of what is on it, and a started screen remembers nothing of the glass. A one-color chip takes eight dots of a column in a byte, so on its glass a picture's `y` and height both divide by eight; `show` refuses any other with `RowsOfEight` and never moves a picture. A color glass takes every place. That is the whole difference, and a `show` that answers `Ok` means the same on both.
+- **One surface for both kinds of screen, with no frame and no copy on either.** The chip holds the only copy of what is on it. A screen's value holds no dot of the glass: it keeps one mark, which says what the library knows of it ("The mark"). A one-color chip takes eight dots of a column in a byte, so on its glass a picture's `y` and height both divide by eight; `show` refuses any other with `RowsOfEight` and never moves a picture. A color glass takes every place. That is the whole difference, and a `show` that answers `Ok` means the same on both.
 - **After an error of the bus or the chip the screen is started again**, as every part of section 37 is ("The holder's duty").
 - **Nothing is native, and the library adds no byte to a firmware.** It is written in the language over `I2c`, `Spi` and `Pin`. The dearest leg that was measured, bytes from an array into a lent room, does not exist: every byte comes from an immutable value by the builder's own copy.
 - **Between two exchanges of a run the library sleeps for no length**, where section 37's libraries sleep a thousandth of a second: measured, and the one case with its own length ("Showing").
 - **A screen is made of the devices that the program holds**, by `Screen.create` for an SSD1306 and `Screen.st7789` for a color glass, which is a record of data; and it is one type, before its start and after it (section 45).
 - **Four fonts of fixed cells come with it**, from Spleen under the BSD-2-Clause license: `small`, `medium`, `large` and `digits`. A font that no entry reaches costs no byte.
 - **One process holds the screen**, as it holds any device, and another process sends it a message of the program's own type. The library has no process, no entry and no mailbox.
-- **`oled` goes, and `screen` is what a program names.** Its four lines of text are `Screen.text` in the font `medium`. `Grid` and the LED panels stay apart, and `Screen.dot` is the bridge where a panel is to show a text.
+- **`oled` goes, and `screen` is what a program names.** Its four lines of text are `Screen.text` in the font `medium`. `Grid` and `Strip` stay the libraries of their parts, and section 46 makes the micro:bit's LEDs and a panel screens as well.
 
 ## Context and requirements
 
@@ -134,10 +134,12 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 
 | Function | When it returns |
 |---|---|
-| `Screen.start : screen -> (screen, error) result` | `Ok`: every exchange of the setting up was accepted and ended, and a one-color chip then said that it is lit. They are, in this order: bytes that end a command that a cut left open, every setting that the library relies on, the memory made black while the screen is dark, and the settings once more with the word that turns the screen on. It wants a module that has its power and has come out of its own reset. The value holds the devices and the glass's size, and nothing of what is on the glass |
+| `Screen.start : screen -> (screen, error) result` | `Ok`: every exchange of the setting up was accepted and ended, and a one-color chip then said that it is lit. They are, in this order: bytes that end a command that a cut left open, every setting that the library relies on, the memory made black while the screen is dark, and the settings once more with the word that turns the screen on. It wants a module that has its power and has come out of its own reset. The value is the one that was handed in: the devices, the glass's size and the mark, and no dot of the glass |
 | `Screen.show : screen * int * int * picture -> (unit, error) result` | `Ok`: every exchange of the picture was accepted and ended, and a one-color chip, asked last, said that it is lit; or nothing of the picture lies on the glass, and nothing was sent or asked. Where the holder's duty is kept, on a chip that is there and has kept its power, each dot of the picture's rectangle on the glass then has its color in the chip's memory, and every other dot what it had. It waits for each exchange of its run |
 | `Screen.clear : screen -> (unit, error) result` | `show` of a black box of the glass's size |
 | `Screen.print : screen * string -> unit` | The whole glass is the text, and a one-color chip, asked last, said that it is lit (section 45, "`Screen.print`"). Until then it says one line and tries again each second |
+| `Screen.frame : screen * thing list -> unit` | The glass shows these things, a later one over an earlier one, and no others, and the rest of a thirtieth of a second has passed (section 46) |
+| `Screen.overlap : thing * thing -> bool` | At once: whether the rectangles of two things share a dot (section 46) |
 | `Screen.width`, `Screen.height : screen -> int` | The glass's size in dots, as it is turned |
 | `Screen.explain : error -> string` | A sentence for `Log.line` that says what to do |
 
@@ -149,6 +151,22 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 | `Bus` | The bus failed, or did not end an exchange in its time: "the screen's wires fail: one is loose or touches another" |
 | `Unexpected` | A one-color chip does not say that it is lit, or a color screen was not started: "the screen is not lit: it lost its power, or another part has this address" |
 | `RowsOfEight` | On a one-color glass, the picture's `y` or its height does not divide by eight. Nothing was sent and the screen is as it was: "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, and make it 8, 16, 24 dots high and so on; add rows of black" |
+
+**The mark.** A screen's value keeps one cell, which says what the library knows of the glass. Each function that sends leaves it saying what is then known:
+
+| The mark says | Left so by |
+|---|---|
+| Nothing is known | `Screen.create` and the word that makes a color screen; any function that met `NoAnswer`, `Bus` or `Unexpected` |
+| The screen was started and is lit, and what it shows is not known as things | A `show` or a `print` that ended well where the mark knew of a start; a `print` that started the screen itself |
+| The glass shows these things | A `start` or a `clear` that ended well, with no things, since the glass is then black; a `frame`, with its things and the time of its end (section 46) |
+
+No function raises the mark by what it finds: a `show` that a one-color chip took though nothing started it leaves the mark where it was. `RowsOfEight` sends nothing and leaves it too. Three functions read it. `frame` always does, and section 46 says what it does at each reading. A color chip tells nothing, so its `show` answers `Unexpected` and sends nothing where the mark knows of no start, and its `print` starts the screen where the mark knows of none and otherwise sends its page alone: a text that changes does not set the screen up at each call. A one-color chip is asked, by `show` and by `print`, as the table above has it, and its functions only lower the mark.
+
+`print` keeps no text. It sends its whole page each time, on a color glass too, where a page is 0.2 to 0.6 s ("Costs"). Sending only the lines that changed would have every first program keep its last text and carry the comparing. A value that changes is a `show` of its field, or a frame of one text, and either sends that rectangle alone.
+
+What the mark cannot know is a color screen that lost its power alone after its start. Nothing on SPI says so, and it stays dark until `Screen.start` or a new start of the program, for `print` and `frame` as it always did for `show`. That is accepted: a start at each `print` would cost a quarter of a second and a black glass each time on every screen that kept its power, and would repair nothing for `show`. The screen's page says it.
+
+The mark holds no dot. In this section a frame is a copy of the glass in memory, which the library has none of; `Screen.frame` is named for one step of a moving picture, and what it keeps is the list of pictures that the program handed it.
 
 **Any place is a place.** `x` and `y` are any `int`. The part of the rectangle that lies on the glass is found by comparing before anything is added, so no place faults, and it is cut in the picture's own columns: at `x = ~2` the picture's third column is the glass's first.
 
@@ -207,7 +225,7 @@ A text is UTF-8, as every `string` is (section 4): one cell for each character, 
 
 ### Processes
 
-A screen is held by the process whose entry's record has its devices (section 13), and the started `screen` holds them, so it cannot be sent. A second `start` of the same screen clears the glass. What `start` gives is the screen to go on with: of an SSD1306 it is an equal value, and of an ST7789 the one that shows, where the one that was not started answers `Unexpected`. Where a second process has something to show, it sends the holder a message of a type that the program declares, and the holder makes the picture, which is not sendable; a message is 64 bytes unless the class states more (section 12). The library ships no entry and no type of commands ("Alternatives considered").
+A screen is held by the process whose entry's record has its devices (section 13), and the started `screen` holds them, so it cannot be sent. A second `start` of the same screen clears the glass. What `start` gives is the screen that it was handed, with its mark set. Where a second process has something to show, it sends the holder a message of a type that the program declares, and the holder makes the picture, which is not sendable; a message is 64 bytes unless the class states more (section 12). The library ships no entry and no type of commands ("Alternatives considered").
 
 ### The programs
 
@@ -345,7 +363,8 @@ fun main {climate : Dht11.sensor} = measure climate
 | Every dot of a picture has one source | The type is abstract and its functions only tile; none takes a place inside another picture | A function that lays one picture over another | `Screen.dot` answers for every place of every test picture; no such function is in the signature |
 | After an `Ok`, where the holder's duty is kept and the chip has kept its power, each dot of the rectangle on the glass has its color and every other dot what it had | The window is the rectangle on the glass, on a one-color glass always whole bytes; the run has exactly its bytes | A window larger than that; a picture that is moved; bits joined to what was there in place of replacing it | The stand-in chip's memory against its bits of `Screen.dot`'s color, with a black picture over a white one among the cases |
 | Each byte or pixel of the rectangle is sent once | One window, one run | An erase before the run | As many windows went out as pictures were shown, and as many bytes behind each as it holds |
-| A screen's value holds nothing of the glass | It is devices and sizes, and no dot | A copy of the glass in the library | The signature and the objects that `start` leaves |
+| A screen's value holds no dot of the glass | It is devices, sizes and the mark, and the mark holds pictures only after a `frame`, and then the program's own | A copy of the glass in the library; a text kept by `print` | The signature and the objects that `start`, `show` and `print` leave: none beyond the value |
+| The mark says no more than the last call that sent left true | Each function that sends sets it, and none raises it by what it finds | A `show` that leaves the mark at things; an error that leaves it at lit | A frame behind each other function, and behind each error, on both stand-ins (section 46, "Mixing") |
 | The data or command line changes only between two exchanges of the screen | One function of the library sets it, inside the callback of the exchange that it qualifies (section 38) | A set outside a callback | The stand-in records the line's level at each byte |
 | No place faults | Places are compared before they are added | A sum of a place and a width | Places at both ends of `int` |
 | A program pays for the font and the chip that it names | Each is reached only through the value that names it (section 37) | A `show` that chooses the chip by a case over both; one table of all fonts | The images of "Verification" |
@@ -387,6 +406,7 @@ Each test stands over the stand-in chips that the runners have by their sheets, 
 | Meaning | For pictures of every function, nested, at places inside the glass, across each edge and wholly outside, a black one over a white one and a text in two colors among them: every dot in the stand-in's memory is its chip's bits of `Screen.dot`'s color, and every dot outside the rectangle is as before | A `beside` that begins its second part one column early; a text made lit by another rule than a box; a glyph whose top row is dropped |
 | One pass | For each picture the stand-in saw one window and each byte or pixel of the rectangle once, and nothing for a picture that is outside or has no size | A `show` that clears its rectangle first |
 | Rows of eight | On the one-color stand-in a picture whose `y` or height does not divide by eight answers `RowsOfEight` and no byte goes out, inside the glass, across its edge and outside it; the color stand-in takes each | A picture that is moved to a row; the check made after the glass has cut the picture |
+| The mark | On the color stand-in a second `print` sends its page and no reset, a `show` before any start answers `Unexpected` and sends nothing, and a `print` behind a failed exchange starts the screen again; on both stand-ins a `start` gives back the value that it was handed | A `print` that starts at each call; an error that leaves the mark at lit |
 | A changed value | A shorter text, and the empty one, shown in the field of a longer one leaves no dot of the longer | `right` that adds nothing; an empty text of no height |
 | Text | A degree sign of two bytes is one cell; a character that the font lacks, and a control character, is one box | A text read byte by byte |
 | Failures | An unplugged part, a failed bus and a chip that is not lit answer their three cases. After a `start` and a `show` that were cut behind each byte of each command, a new `start` leaves the stand-in set up and black, and a `show` then is right. A stand-in that loses its power behind any exchange of a `start` before the word that lights it is set up all the same | A `start` without its first bytes; a screen that is lit without its settings; an exchange whose refusal is ignored |
@@ -435,7 +455,7 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 - **The first version** is what the owner's small screen needs: the pictures of "Pictures", the four fonts, `Screen.create`, `print`, `start`, `show`, `clear`, `explain`, and the examples and page that `oled`'s were. It replaces `oled`.
 - **The second** is color: `Screen.st7789`, a `glass`, `Screen.colors`, the T-Deck's three entries (section 41) and its page.
 - **Next, each when a program asks**: `Screen.center`; a `show` in steps for a program's own receive loop and its watch; more chips, each after a board (SH1106, 128 by 32, ILI9341, GC9A01, ST7735); `Screen.font` and a converter that writes a font or a picture from a file as a library of the project, which names `screen` in its own file, with the converter's home and formats decided then; a picture of dots made by a function of the place, for a line, a circle or a curve; pictures of a few colors; characters of their own widths, as long as their boxes do not overlap.
-- **Never in this library**: a frame for a color screen; a scene that is kept and redrawn; layers, transparency and blending; widgets and layout; fonts of outlines or of gray; decoding a compressed picture on a board; a moving whole picture on a color screen. Electronic paper, whose glass takes two seconds, and touch are parts of their own.
+- **Never in this library**: a copy of a color screen's glass in memory; things that stay on the screen and are changed in place; colors that mix, and an order of drawing that a person sees; widgets and layout; fonts of outlines or of gray; decoding a compressed picture on a board; a moving whole picture on a color screen. Electronic paper, whose glass takes two seconds, and touch are parts of their own.
 
 ## Alternatives considered
 
@@ -449,7 +469,8 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 | A chip | A function, in one library | *A library for each chip*: a second name in a first program's line. *A record of data for every chip*: the SH1106 already differs in more than data |
 | Who holds the screen | One process; messages of the program's type | *An entry of the library with a type of commands*: a second vocabulary beside pictures. *Pictures as messages*: a tree is not sendable |
 | `oled` | Goes | *Stays as the text part*: two ways to write a line, and two fonts. *Stays as the SSD1306's library under `screen`*: a second name for what `Screen.create` says |
-| LED matrices | Apart | *One picture type*: `Grid`'s picture is 25 bits and a message; a panel's frame is its driver's, set a pixel at a call (section 29). `Strip.draw (panel, fn i => Screen.dot (picture, i mod 64, i div 64))` shows a text on a panel with nothing shared but that function |
+| LED matrices | Screens of their own making, `Screen.grid` and `Screen.panel`, beside `Grid` and `Strip` (section 46) | *Apart, with `Screen.dot` as the bridge*, as `Strip.draw (panel, fn i => Screen.dot (picture, i mod 64, i div 64))`: a program that animates would have a second set of functions for each, or a second type of thing. *One picture type with `Grid`*: `Grid`'s picture is 25 bits and a message; a panel's frame is its driver's, set a pixel at a call (section 29) |
+| What a screen's value remembers | One mark, and no text and no dot | *Nothing*: a color screen's `print` then starts the screen at each call, a quarter of a second and a black glass each time, and a moving picture needs a second value beside the screen. *The last text of `print`*: memory and code in every first program |
 
 ## Risks and open questions
 
