@@ -1,4 +1,5 @@
 item(id: :specialization_cap_counts_not_size, title: "The specialization cap counts instances, not their size, and every later stage is whole-program", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
   body(text: """
     Found by the M5 security review (Opus, Medium M2,
@@ -24,5 +25,12 @@ item(id: :specialization_cap_counts_not_size, title: "The specialization cap cou
     through Mono, lowering and match compilation (see match_compile_program_budget). The
     figure of the budget is settled the way specialization_cap_measurement settles the count.
     Related: specialized_leaf_structural_bound (growth inside one type).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item
+    12. Reproduced: a source from a stranger takes the memory of the computer that builds it. A
+    function of 1,000 declarations used at 100 types builds in 5.7 s with 320 MB, at 400 types
+    in 19 s with 1.2 GB; the memory grows with both, 4,096 types are allowed, and nothing
+    refuses. Measured with smlmc of commit d175cb820 on an Apple computer. One budget of work
+    for the whole build would settle this item and match_compile_program_budget.
     """).
 }

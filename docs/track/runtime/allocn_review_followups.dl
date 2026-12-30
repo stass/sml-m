@@ -20,5 +20,11 @@ item(id: :allocn_review_followups, title: "Findings on the heap allocation of co
     smlm_process_region/depth/mark only wrap smlm_region_now/depth/mark, and process->regions
     always equals &process->regions_storage. Formatting: lines past 80 columns in object.c's
     header and prototypes and steps.h's create_in comment; object.h's header not reflowed.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. Two
+    findings are done: a length above the payload bound is ObjectTooLarge for ALLOCN, ALLOCRN
+    and TRYALLOCRN, and 0x1ABCD fills halves (both in runtime/test/test_object.c). The rest is
+    one rule read in two places, whose mismatch is refused with Bounds, and tidying; no image
+    gains anything by it.
     """).
 }

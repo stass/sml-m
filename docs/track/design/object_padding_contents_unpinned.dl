@@ -18,5 +18,11 @@ item(id: :object_padding_contents_unpinned, title: "Nothing states or tests what
     a 3-byte string, a 33-bit string and a 3-element u16 vector checking their padding is zero
     (design 8 or design 6 Verification). Review of the design commit recording the padding
     decision (deep reviewer, findings 2 and 3).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    byte of the build's computer gets into an image: the compiler makes each constant, section
+    and image from bytes that are zero (Bytes.make in compiler/lib/emit/constant_section.ml and
+    compiler/lib/code/container.ml). In the runtime no step's result depends on padding, and one
+    board holds one program. The tests are owed.
     """).
 }

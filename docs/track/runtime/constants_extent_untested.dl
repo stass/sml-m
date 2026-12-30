@@ -10,4 +10,5 @@ item(id: :constants_extent_untested, title: "No test refuses a constant whose he
     prefix accepts a global defined in two runtime objects (an object-memory smlm_load beside
     the loader's public smlm_load linked by archive order alone): make it reject duplicates.
     """).
+  closed(as: :done, note: "Stale. The section's bytes have another bound than the resolver: admission refuses a constant that runs past the section (constant_incomplete; runtime/src/admission.c, the seed extent_one_past at line 1465), test_constant_vectors of runtime/test/test_admission.c runs every sample of the rule, and the build has the seed as a test that must fail (runtime/test/CMakeLists.txt line 919). resolve_image in runtime/src/object.c rests on that and has no test of its own to break. What is left, a global defined twice, is link_check_takes_a_global_twice.").
 }

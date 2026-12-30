@@ -32,5 +32,9 @@ item(id: :field_positions_review_followups, title: "Field positions: unchecked p
     lookup (used at decide.ml:93, :110, :113); delete field_position and take the position from
     field_positions (drift review 3, records:reviews/2026-12-17-opus-drift-review-3-compiler.md@d49fb11,
     finding 4). It also removes the scan of the selection item above.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    source is known that breaks the invariant, which typing holds; what a hostile source gains
+    is some seconds, under typing's bound on steps.
     """).
 }

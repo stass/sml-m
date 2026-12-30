@@ -12,5 +12,9 @@ item(id: :tla_runner_tmp_defaults, title: "spec/tla/run.sh defaults its logs and
     default (no TLA_CACHE_DIR, no cache). Fix: no default for either (a bare run keeps logs in
     a per-run mktemp directory and prints it), or a per-user directory created with umask 077
     and refused when not owned by the user.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    Only a bare run of spec/tla/run.sh from a checkout, on a computer that other people use too,
+    is exposed; no archive carries the runner, and make sets both directories.
     """).
 }

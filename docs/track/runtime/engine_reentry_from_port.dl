@@ -12,5 +12,11 @@ item(id: :engine_reentry_from_port, title: "Port callbacks run inside a run and 
     state in include/smlmicro.h which calls a callback may make, and make re-entry fail
     loudly (an engine "in a call" state each entry point checks, trapping or refusing).
     From the deep review of M2.5c3b, which first calls port.poll and port.trace mid-run.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    Only the C of a port can do it, and no program: the ports of the release give no poll or
+    trace that enters the engine, but for smlm's poll, which asks for a stop (logical_poll in
+    runtime/ports/posix/port.c), and that is allowed. 0.1 promises nothing to somebody who
+    writes a port.
     """).
 }

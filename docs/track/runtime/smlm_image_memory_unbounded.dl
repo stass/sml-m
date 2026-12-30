@@ -1,4 +1,5 @@
-item(id: :smlm_image_memory_unbounded, title: "An image of a few hundred bytes can make smlm take almost 4 GiB of memory", severity: :low) {
+item(id: :smlm_image_memory_unbounded, title: "An image of a few hundred bytes can make smlm take almost 4 GiB of memory", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
   body(text: """
     tools/smlm/smlm.c sizes its engine from what each image states, so one small image whose
@@ -9,5 +10,12 @@ item(id: :smlm_image_memory_unbounded, title: "An image of a few hundred bytes c
     hole. Decide with the host manifest (H1) whether smlm has a stated limit with a diagnostic,
     as --limit-memory is one for a schedule, or documents the figure. Found by the review of
     M8.3a.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item
+    12. An image from a stranger that a person runs with smlm can take the computer's memory.
+    Tried: an image of 208 bytes whose process asks for a heap of 1,000,000,000 bytes makes smlm
+    hold 1.1 GB. Measured with smlmc of commit d175cb820 on an Apple computer. Design 21 says
+    that the user vouches for the image, but a release for hobbyists shares programs. Owed: a
+    limit that smlm states, an option that raises it, and a refusal that names both figures.
     """).
 }

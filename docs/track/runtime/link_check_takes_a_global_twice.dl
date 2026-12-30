@@ -1,0 +1,10 @@
+item(id: :link_check_takes_a_global_twice, title: "The link check takes a runtime global that two objects define", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    From constants_extent_untested, which is closed. runtime/test/link_check.rb reads the
+    symbols of every member of the runtime's archive and judges each one alone (broken_rules):
+    a global with the prefix smlm_ that two members define passes, and which of the two a
+    program gets follows the archive's order. Make the check refuse a global that is defined
+    twice, with a seed of two members. It is hygiene of our own build and follows 0.1.
+    """).
+}

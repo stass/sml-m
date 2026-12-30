@@ -33,5 +33,11 @@ item(id: :tdeck_keyboard_update_window, title: "Only the room of an exchange kee
     its scan until the program ends the update or the keyboard gives it up after 30 s.
     Not known: which firmware the owner's keyboard has, and whether the binary of June 2025
     that the maker publishes takes an update at all (tdeck_first_run).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    program can write the keyboard's firmware: an update begins with one write of 41 bytes, and
+    the build refuses a room with which even a joined write would reach that (static_assert in
+    runtime/ports/zephyr/tdeck/board.c; the room is 8 bytes). What a program can do is stop the
+    keys for 30 s where a key was held at the start.
   """).
 }

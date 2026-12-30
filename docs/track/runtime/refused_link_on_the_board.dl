@@ -1,4 +1,5 @@
-item(id: :refused_link_on_the_board, title: "What many links that Bluetooth does not allow cost a board is not measured", severity: :low) {
+item(id: :refused_link_on_the_board, title: "What many links that Bluetooth does not allow cost a board is not measured", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :security).
   body(text: """
     The driver ends such a link by an end and a start of Zephyr's host (radio_link_without_timeout).
@@ -10,5 +11,11 @@ item(id: :refused_link_on_the_board, title: "What many links that Bluetooth does
     To measure still: a hundred such links in a row,
     and what the engine and a watchdog's feed lose meanwhile. The driver's part can go once Zephyr's
     controller checks a connection's request as it checks an update (ull_peripheral.c line 160).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item 3
+    for Bluetooth on the micro:bit, the nRF52840 Dongle and the nRF54L15-PDK. Anybody in range
+    can ask for such links one after another. Fourteen were survived; it is not known whether a
+    hundred delay the engine, or the feed of the watchdog, whose reset ends the program. A
+    measurement on one board settles it.
     """).
 }

@@ -11,6 +11,11 @@ item(id: :spawn_process_group, title: "Spawn kills only the program it started, 
     do: one killed at its deadline leaves its runner, which its own fuel cap ends, and a
     coordinator killed alone leaves its workers, each until its job ends. Options: fork +
     setpgid + execv in Spawn (one domain), or change the style rule; owner's call on the rule.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    smlmc starts one program, the smlm-verify that lies beside it, which starts nothing; smlm
+    ends the whole group of what it starts (end_group in tools/smlm/tool_run.c). No downloaded
+    program chooses either.
     """).
   tag(name: :security).
   tag(name: :tooling).

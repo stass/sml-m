@@ -7,5 +7,8 @@ item(id: :origin_app_number, title: "Peer {app} gives the app's slot in the engi
     and nothing is told of another app; a program that compares the number with its catalog is wrong.
     The first routed message must carry the catalog number, which comes with the catalog at the load.
     `App_run.app ~number` then takes the same number, and `test_sender` expects it.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    message crosses apps, and a ready-made firmware holds one.
   """).
 }

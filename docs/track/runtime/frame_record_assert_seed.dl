@@ -7,6 +7,10 @@ item(id: :frame_record_assert_seed, title: "No negative compile test proves the 
     checked by hand; the control without the redefinition compiles. Add it as a
     runtime/test/compile_seeds entry registered in runtime/test/CMakeLists.txt like
     advance_below_poll, expecting "does not fit the frame record".
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    assertion stands in runtime/src/steps.h and is judged in every build; only the test that it
+    can fail is owed.
     """).
   tag(name: :security).
 }

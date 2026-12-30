@@ -19,5 +19,9 @@ item(id: :line_speed_before_policy, title: "Until policy's claims are read for t
     Closes with plan row M9a.3b, by one case more and no code for a speed: a request for one
     half, in an app judged before the one whose other half policy binds at another speed, is
     refused with the binding named.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. It
+    takes two apps and a maker's policy; a ready-made firmware loads one image and binds
+    nothing.
     """).
 }

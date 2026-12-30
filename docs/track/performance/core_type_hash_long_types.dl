@@ -9,6 +9,11 @@ item(id: :core_type_hash_long_types, title: "Core_type.hash: long function types
     its whole type. Inferred, not measured. Fix: hash with Hashtbl.hash_param and a larger
     limit, or intern types to ids once. From the deep review of the effect summaries' value
     type node (LOW).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    cap of 4,096 instances bounds it: 1,000 function types of ten parameters that differ in the
+    last one, in a source of 270 KB, build in 2.3 s with 124 MB. Measured with smlmc of commit
+    d175cb820 on an Apple computer.
     """).
   idea(name: :hash_long_types, claim: "A program with many function types alike in their first parameters makes Effect_summary's type lookups linear in the number of types; settled by timing the summary of such a generated program before and after a wider hash", verdict: :untested, evidence: "").
 }

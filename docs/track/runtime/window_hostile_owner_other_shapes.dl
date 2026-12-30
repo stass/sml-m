@@ -7,5 +7,9 @@ item(id: :window_hostile_owner_other_shapes, title: "The hostile-owner draw meet
     runtime/src/object_access.h) shows only in test_window_owner_refused's fixed words, not
     under the random draw. Owed: a heap object of another shape beside the strings, its
     header word among the drawn owners and absent from the model.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    refusal of another shape is tested with fixed words (test_window_owner_refused); what is
+    owed is a wider draw.
   """).
 }

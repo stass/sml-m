@@ -8,11 +8,16 @@ item(id: :posix_port_pipe_cloexec_window, title: "On macOS the POSIX port's bell
     and FreeBSD create them with pipe2(O_CLOEXEC | O_NONBLOCK), but the macOS SDK has no pipe2
     (macOS 26.6.2 SDK headers), so the port calls pipe() and then fcntl(FD_CLOEXEC), and an
     exec in another thread of an embedding program between the two inherits the pipe. The pipes
-    are created in smlm_posix_create_*, before any engine runs; smlm starts no child, so only an
-    embedding program that starts children while it creates a port is exposed. A child holding
+    are created in smlm_posix_create_*, before any engine runs; only an embedding program
+    that starts children while it creates a port is exposed. A child holding
     the pipe can write spurious wake bytes or read them; neither loses a ring, because the flag
     is set before the byte and every wait tests the flag first, but a byte the child reads can
     delay the parent's wake by up to one wait slice (a second).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    smlm makes a port only where it runs an image itself, and starts a child, smlmc for one,
+    only in the commands for a board, which make no port (tools/smlm/tool_run.c). An embedding
+    program is not promised.
     """).
   idea(name: :kqueue_user_event_bell, claim: "a bell on macOS built from a kqueue with an EVFILT_USER event has no window, since a kqueue is not inherited by a child; settled by reading kqueue(2) of the pinned macOS release and a test that a child started during port creation holds no port descriptor",
        verdict: :untested, evidence: "").

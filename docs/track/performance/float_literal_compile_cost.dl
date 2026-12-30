@@ -10,5 +10,10 @@ item(id: :float_literal_compile_cost, title: "Typing converts each float literal
     literals still costs an estimated tens of seconds of compile time (unmeasured since the
     change; the earlier estimate counted two conversions per literal). Found by the review of
     the typing_resolves_once change.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    cost is a wait and it is bounded: 100,000 literals of the form 1E~320, a source of 800 KB,
+    build in 13.6 s with 112 MB, and a source ends at 1 MiB. Measured with smlmc of commit
+    d175cb820 on an Apple computer.
     """).
 }

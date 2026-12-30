@@ -11,5 +11,11 @@ item(id: :eval_step_charges_by_construction, title: "The evaluator's step charge
     construction: one function giving each typed node and function binding its work weight,
     charged where every expression and pattern is counted; and adversarial cases, each shown
     failing with its charge removed (a long string-literal pattern, a large fun group, a curried function of many parameters).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    charges are there today: a literal's work, a group's size, held arguments, arity and each
+    walk of a list or a text (charge in compiler/lib/eval/eval.ml), under one bound of
+    10,000,000 steps. No source is known that works without a charge; what is owed is that a
+    later change cannot lose one.
     """).
 }

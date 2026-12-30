@@ -51,6 +51,9 @@ item(id: :reference_bit_proof, title: "A checked bit for each word in place of a
       does not validate the path that ships without them;
     - the gain measured with the accesses to regions and loans under every test.
     Dropping a test is a security decision and the owner's, asked when such a proposal exists.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. It
+    is a proposal that was not adopted: every test of an access is in the code that is released.
     """).
   idea(name: :one_bit_a_word, claim: "One bit a word at joins proves that at least 99% of the object steps started reach a live object or null; the check run over the tuning programs settles it.",
        verdict: :inconclusive, evidence: "records:measurements/2026-12-23-slot-types.md@3dd7d60: 99.95% of the starts of the tuning programs, 99.8% of their object steps, 0.9 to 5.2% more image; but the check that ran keeps a group of functions for each closure beside the bit, only the certificate of full types was checked in the form an image would carry, and the sizes leave out the signature of each closure shape (records:reviews/2026-12-23-execution-form-astra-max.md@fdf02f0). A one-bit certificate in its bytes, checked by a bounded pass, settles it").

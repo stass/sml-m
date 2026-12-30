@@ -28,5 +28,13 @@ item(id: :block_tail_never_transmitted, title: "A driver must send nothing beyon
     sends 20 bytes and nothing of the other 44; a block reused after a successful transfer for a
     shorter one sends nothing of the earlier bytes. Seeded fault: a driver that pads from the block
     itself fails the truncated case.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1,
+    behind g7b_asynchronous_ownership, which holds up item 4 and states the obligation. No
+    driver of a listed board pads a transfer: each hands its controller the writer's count
+    (runtime/ports/zephyr/spi.c, the notification in runtime/ports/zephyr/glue/bluetooth.c,
+    runtime/ports/rp2/console.c, the DMA counts of runtime/ports/nrf54l15/console.c). A
+    ready-made firmware holds one program, so a tail could only be that program's own bytes. The
+    three tests are owed with the first driver that pads.
     """).
 }

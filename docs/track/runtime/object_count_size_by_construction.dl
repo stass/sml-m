@@ -11,5 +11,10 @@ item(id: :object_count_size_by_construction, title: "Element bounds rest on ever
     kernel lands: a bound in the funnels (put_word and payload_word take index < the object's
     size from the writable_t / report), or the size test back in element_count, with a seeded
     fault a test catches.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    image reaches it: a creation derives the size from the count, admission refuses a constant
+    of another size (constant_size_mismatch), and no instruction writes a count or a header. It
+    is owed before a new writer of objects.
     """).
 }

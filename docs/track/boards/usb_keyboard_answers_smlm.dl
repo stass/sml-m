@@ -8,5 +8,9 @@ item(id: :usb_keyboard_answers_smlm, title: "A board that types can answer smlm'
     into the question of smlm run and smlm stop, or change a command as it is typed, and another
     board then loses its program. Nothing on the board can prevent that. The guide's answer is
     to unplug such a board first and to start it by its boot button.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1 with
+    the USB keyboard (plan rows U1): no firmware has a driver for it, so no board of the release
+    types.
     """).
 }

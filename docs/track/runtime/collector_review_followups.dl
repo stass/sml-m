@@ -73,5 +73,11 @@ item(id: :collector_review_followups, title: "Findings of the review of the coll
     contracts a reader must learn. M3 (per-word bitmap decode) is now
     collector_pointer_free_runs; L3 (stage ordering) is done together with
     allocation_resume_request.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1, but
+    for the fuzzing that M2 asks for: that is collector_fuzz_target, which holds up item 12 and
+    names the refusals of M2, now in top_frame, frame_unit and scratch_unit of
+    runtime/src/object.c. What stays here is simplification and wording, and refusals of states
+    that no caller makes.
   """).
 }

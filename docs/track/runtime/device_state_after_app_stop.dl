@@ -15,5 +15,14 @@ item(id: :device_state_after_app_stop, title: "What a device is left in when its
     is unavailable with its reason in the health report. An output that must be off within a
     physical deadline needs protection outside the engine, which the driver guide must say
     (records:reviews/2026-12-23-devices-proposal-1-astra-max.md@e726bd3, C2).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. A
+    pin comes to its end policy on the boards after a return, a fault and an engine that is
+    given up (runtime/ports/arm-m/test_blink.c, for the RP2040 and the nRF54L15), and a fault
+    with the last of the fuel resets the holder's devices in runtime/test/test_devices.c.
+    docs/language/devices.md says when the policy does nothing, that a program that hangs leaves
+    its pin as it is, and that what can hurt somebody needs a protection that does not depend on
+    the board. What is left is a device that stays busy, and the health report, which 0.1 does
+    not promise.
     """).
 }

@@ -14,5 +14,9 @@ item(id: :exit_chokepoint_word, title: "The Ssa_region.exit chokepoint is a qual
     is, and plant the open and alias spellings in test_region_authority.rb. Lands as a rule of
     one_chokepoint_tool if that is done first. Related: block_result_keeps_operands_not_value (a
     separate hole in what defines the result). Found by drift review 8 (records:reviews/2026-12-21-opus-drift-review-8a.md@bbeddaf).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. It
+    is a check of our own sources: the one maker is still Ssa_build alone, and no program
+    changes that.
     """).
 }

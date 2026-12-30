@@ -10,4 +10,5 @@ item(id: :security_items_sorted_for_the_release, title: "The open items of the t
     and the USB keyboard are not exposed. Whatever is exposed and not fixed goes to the owner as
     a published limitation or holds the release.
     """).
+  closed(as: :done, note: "The 36 items were read with their code and each has its answer in its body. One is stale and closed: constants_extent_untested. Eight hold the release up and serve the criterion of their item: collector_fuzz_target, radio_controller_assertion_stops_board, refused_link_on_the_board, instance_text_eager_quadratic, specialization_cap_counts_not_size, match_compile_program_budget, smlm_image_memory_unbounded and constant_walk_before_count; five of them were reproduced on a computer. The other 27 follow 0.1, since nothing that it lists exposes them.").
 }

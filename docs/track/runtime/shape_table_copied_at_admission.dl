@@ -18,5 +18,9 @@ item(id: :shape_table_copied_at_admission, title: "Image-resident shape and cons
     writes past the checked span and reads past the constant section, not just wrong answers.
     Code bytes already ride on the same contract, so this is not a regression; M5 widens what
     rides on it. Related: shape_table_identity (done).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1, for
+    the reason of image_bytes_changing_under_admission: no released program or firmware changes
+    an image under an engine.
     """).
 }

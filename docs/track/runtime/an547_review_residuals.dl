@@ -51,5 +51,9 @@ item(id: :an547_review_residuals, title: "Review findings on the AN547 port's fi
     (11) Low, readability. clock.c holds the engine's lifecycle on this port (init, quiesce,
     post, the one engine pointer) under a name that says clock: move them to a file of their
     own or retitle; clock.c:28 is 126 columns.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. The
+    port is for QEMU in our own tests: no archive and no listed board has it, and the suite runs
+    only images that this tree builds, so no downloaded file reaches the calls of finding 2.
   """).
 }

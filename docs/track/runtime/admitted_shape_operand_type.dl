@@ -20,5 +20,11 @@ item(id: :admitted_shape_operand_type, title: "Field and element accesses trust 
     step decode produces, taken by these functions, with a negative compile seed passing a raw
     smlm_shape_id_t. Then the element accesses' table and writable tests can go too. The host
     tests need a way to make one for the shapes the fixture admits.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1. No
+    image reaches it: admission refuses a shape that the row does not accept
+    (shape_not_accepted) and a field outside of it, and each access compares the object's shape
+    first (holds_shape in runtime/src/object_access.h). What is owed is a type in the place of a
+    comment, for whoever changes the runtime.
     """).
 }

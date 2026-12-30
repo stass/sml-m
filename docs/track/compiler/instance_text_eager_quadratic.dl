@@ -1,4 +1,5 @@
 item(id: :instance_text_eager_quadratic, title: "Mono builds the text of every instance it makes, and type text is quadratic in depth", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
   body(text: """
     Code review of the fix of specialized_leaf_structural_bound (inferred, not reproduced).
@@ -13,5 +14,12 @@ item(id: :instance_text_eager_quadratic, title: "Mono builds the text of every i
     Fix: write type text into one Buffer; pass check_cap the name and arguments and format
     them only when refusing; format only the steps a path shows. Test: the ref chain above
     built or refused with a counting check (bytes of text formatted), not a deadline.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item
+    12. Reproduced: a source from a stranger takes the memory of the computer that builds it.
+    The chain fun gk x = g(k-1) (ref x) of 500 links builds in 0.9 s with 194 MB, of 1,000 in
+    4.4 s with 744 MB, and of 2,000, a source of 54 KB, in 27 s with 2.2 GB; the bound on
+    instances allows twice as many links. Measured with smlmc of commit d175cb820 on an Apple
+    computer.
     """).
 }

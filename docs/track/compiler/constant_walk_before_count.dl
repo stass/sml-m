@@ -1,4 +1,5 @@
 item(id: :constant_walk_before_count, title: "Mono's walk of a top-level value's use compares its type before counting it", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
   body(text: """
     Code review of the fix of specialized_leaf_structural_bound (reachability depends on
@@ -14,5 +15,14 @@ item(id: :constant_walk_before_count, title: "Mono's walk of a top-level value's
     Fix: count exp.ty before constant_atoms in that case, and count the payload type in
     new_constant before its atoms are walked, so a type is counted before it is compared
     here as it is in spread. First settle reachability with the abbreviation-sharing input.
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): holds up item
+    12. Reached, though not by the type of the value itself, which typing's bound refuses first:
+    by the payload of a constructor. With datatype 'a d = D of ('a * ... * 'a) e, 'a 400 times,
+    and a list of 1,000 values D v, v one shared value and 'a a type of some 2,000 nodes, a
+    source of 4,799 bytes holds smlmc for 45 s before it is refused; each further value takes as
+    long again, up to the 65,536 that the bound on constants allows, near an hour. A list of
+    20,000 did not end in 60 s. Measured with smlmc of commit d175cb820 on an Apple computer.
+    Owed: the counts of the fix above, and this source as the test.
     """).
 }

@@ -17,5 +17,11 @@ item(id: :image_bytes_changing_under_admission, title: "No test changes an image
     counts any more is refused. The loader hands a process its devices from one read of its class's
     count and gives no device twice, so a split or a name that changed is refused
     (test_changed_needs in changed_classes.c, with its seed).
+
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    Nothing that is released changes an image while it is read: smlm reads each file into memory
+    of its own, and the ready-made firmware writes its slot in the load mode alone, which has no
+    engine (runtime/ports/zephyr/ready.c). It is a question for a host program of somebody's
+    own.
     """).
 }
