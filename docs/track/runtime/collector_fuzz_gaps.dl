@@ -1,0 +1,25 @@
+item(id: :collector_fuzz_gaps, title: "What the collector's fuzz target does not reach", severity: :low) {
+  tag(name: :security).
+  body(text: """
+    fuzz_collector.c (collector_program.c) leaves out, with none of it known to be wrong:
+    1. Writer records in the scratch and appends (OPEN of a fill, BUILDW, TRUNCW). It needs a
+       second callback whose slots are a writer number, and a driver that lends room.
+    2. Messages: no peers but the process itself, so no received or decoded object lies in the
+       heap that is collected, and a send's bytes never stand in the mark stack. fuzz_decode
+       and fuzz_messages collect over code of their own.
+    3. Frames of fewer than 104 slots, so of a root map of one or two windows.
+    4. Compiled programs with bits changed. Their admitted shapes, code and maps are the
+       differential runner's, which changes none.
+    Seeded faults of object.c that it does not find, each with a unit test that does:
+    create_under_build and source_kept leave a heap that is whole and a program that ends
+    alike; whole_bitmap, stretch_one, chunk_one and whole_payload change only the work of a
+    step. no_element_bound and write_image, faults of one instruction's access
+    (object_access.h), were not found in 100 seconds each: a stray write to another word of
+    the process's own heap shows only where it breaks a header, a map or a reference. no_older was
+    not found by libFuzzer in 60 seconds; run without the engine, 20,000 numbered hostile
+    inputs found it once, at the 3,577th. range_one_past took 77 seconds and scratch_end 50.
+    Speed: 300 to 450 inputs a second under libFuzzer with ASan, 1,400 without the engine; the
+    engine's own bookkeeping takes the difference. A part of make soak that runs numbered
+    inputs without the engine, as test_schedules does, would try more programs a second.
+  """).
+}

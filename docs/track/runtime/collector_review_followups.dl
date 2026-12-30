@@ -2,11 +2,8 @@ item(id: :collector_review_followups, title: "Findings of the review of the coll
   tag(name: :security).
   body(text: """
     Review of M5.6 (deep reviewer); none Critical or High. Open:
-    M2 (security): the frame walk's refusals in runtime/src/object.c (visit_frames: a record
-    slot at or above its base, a top frame past the stack, a PC past the code; visit_scratch's
-    size test) have no test, seed or fuzz coverage. Add tests with a hand-made record and a top
-    frame past the stack, a seed that drops the record-slot test, and give fuzz_admission an
-    object memory under collect-always so admitted images that allocate reach the collector.
+    M2 closed: test_collect_refuses_frames puts each refusal before the collector (seed
+    any_record), and fuzz_collector.c runs admitted hostile programs under collect-always.
     L1 (simplify): create_in's collects flag and meaning_reserve restate spec/isa's
     collection_point column; derive it from the generated opcode info.
     L4: test_layout_refused does not cover the new layout fields (no mark stack entry with a
@@ -74,10 +71,8 @@ item(id: :collector_review_followups, title: "Findings of the review of the coll
     collector_pointer_free_runs; L3 (stage ordering) is done together with
     allocation_resume_request.
 
-    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1, but
-    for the fuzzing that M2 asks for: that is collector_fuzz_target, which holds up item 12 and
-    names the refusals of M2, now in top_frame, frame_unit and scratch_unit of
-    runtime/src/object.c. What stays here is simplification and wording, and refusals of states
-    that no caller makes.
+    Sorted for the first release (30 December 2026; plan, "The first release"): follows 0.1.
+    The fuzzing that M2 asked for is there (collector_fuzz_target). What stays here is
+    simplification and wording, and refusals of states that no caller makes.
   """).
 }

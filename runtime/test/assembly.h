@@ -31,10 +31,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The most bytes of code, labels and branches of one program. */
+/*
+ * The most bytes of code, labels and branches of one program.  A test program
+ * whose build gives other figures compiles assembly.c itself.
+ */
+#ifndef SMLM_ASM_BYTES
 #define	SMLM_ASM_BYTES		1024
 #define	SMLM_ASM_LABELS		32
 #define	SMLM_ASM_BRANCHES	32
+#endif
 
 /* A program being written; begins zeroed, and stays where its labels are made. */
 typedef struct smlm_asm smlm_asm_t;

@@ -1,6 +1,15 @@
 item(id: :collector_fuzz_target, title: "No fuzz target runs the collector on an admitted hostile image", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :security).
+  closed(as: :done, note: """
+    runtime/test/fuzz_collector.c makes a program from its input (collector_program.c), well
+    typed or hostile, has admission judge it and runs it three times in a small heap, under
+    collect-always for most inputs, with the areas of the block guarded from one another. In
+    make soak as collector; the gate replays 400 inputs (fuzz_collector_replay, seeds
+    top_frame_only, updated_twice, header_reread). The refusals of M2 are
+    test_collect_refuses_frames in test_object.c. No defect of the runtime was found. What it
+    does not reach is collector_fuzz_gaps.
+  """).
   body(text: """
     Found by the M5 security review (Opus, Low L6, test coverage,
     records:reviews/2026-12-19-opus-5.5-max-security-m5.md@087ee10). runtime/test/fuzz_shapes.c

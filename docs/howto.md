@@ -3780,6 +3780,17 @@ each test's comment names its seed).
   more where the window does not hold the pending step, the draws);
   random tests = seeds 1-2000, failure prints its seed + strategy,
   `SMLM_SEED=<n>` reruns one, `SMLM_SEED=<a>-<b>` a range: `make soak`),
+  `fuzz_collector.{h,c}` (fuzz target of the collector: input = 8 bytes of
+  header (hostile, heap that moves, lent bytes, sizes, schedule) + the bytes
+  that `collector_program.{h,c}` makes a program from. Well typed program: one
+  slot per reference type, must be admitted, never faults Bounds, ends as in a
+  heap that never collects (`compare`: same objects behind the last frame).
+  Hostile: forged words, any instruction, other bits in maps, shapes,
+  constants; NOPs over what admission refuses. New reference type or statement:
+  `shapes[]` + `collector_field` / a function in `plain[]`. Archive
+  `smlmicro_differential` (stress collect), so not a `test_*.c`:
+  gate = ctest `fuzz_collector_replay` + `_seed_*` (three planted faults, each
+  found by the corpus `collector_seeds.h` alone); findings `fuzz/collector/`),
   `fuzz_admission.{h,c}` (fuzz target, `LLVMFuzzerTestOneInput`; input
   format (header byte 3 = shape section bytes) + schedule in header; admits, then runs function 0 under the
   input's quanta, one process per strategy side by side

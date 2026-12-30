@@ -5363,6 +5363,59 @@ test_collection_contract(smlm_unit_t *unit)
 }
 
 /*
+ * Marking refuses frames that no process has, and a scratch object that passes
+ * the scratch's frontier, each with Bounds and before a word of the stack, the
+ * heap or the scratch has changed: a PC that names no function, a base beyond
+ * the stack, a top frame whose last slot is, a record whose slot is not below
+ * its own place, and a header of too many words.  The frames of the first case
+ * are right, two of them one above the other, and are collected.
+ */
+static void
+test_collect_refuses_frames(smlm_unit_t *unit)
+{
+	enum { ACCEPTED, PC_PAST, BASE_PAST, TOP_PAST, RECORD_PAST, SCRATCH_PAST,
+	    CASES };
+	enum { BOTH_FRAMES = 2 * STEP_SLOTS };
+	/* The place of the record between the frames, and of its slot. */
+	enum { LINK_AT = STEP_SLOTS - 1, TOP_AT = STEP_SLOTS };
+	uint32_t block[HEAP_AT + HEAP_WORDS], changed, stack[BOTH_FRAMES];
+	uint32_t before[BOTH_FRAMES], own[STEP_SLOTS], scratch;
+	smlm_room_outcome_t ended;
+	smlm_frames_t frames;
+	fixture_t *f;
+
+	for (int c = ACCEPTED; c < CASES; c++) {
+		smlm_asm_t p = { .size = 0 };
+		maps_t m = { .count = 0 };
+
+		f = slicing_fixture(unit, &p, &m, own, &frames);
+		memset(stack, 0, sizeof(stack));
+		memcpy(stack + TOP_AT, own, sizeof(own));
+		stack[LINK_AT] = (uint32_t)(c == RECORD_PAST ? TOP_AT :
+		    LINK_AT) << SMLM_ISA_RECORD_PC_BITS;
+		frames.stack = stack;
+		frames.words = c == TOP_PAST ? BOTH_FRAMES - 1 : BOTH_FRAMES;
+		frames.base = c == BASE_PAST ? BOTH_FRAMES + 1 : TOP_AT;
+		if (c == PC_PAST)
+			frames.pc = smlm_code_length(f->code).raw;
+		if (c == SCRATCH_PAST)
+			f->block[SCRATCH_AT] |= 0x80;
+		scratch = f->block[SCRATCH_AT];
+		memcpy(before, stack, sizeof(stack));
+		memcpy(block, f->block, sizeof(block));
+		SMLM_CHECK(unit, begin_collection(f, &frames));
+		(void)finish_collection(f, &ended);
+		changed = memcmp(before, stack, sizeof(stack)) != 0 ||
+		    memcmp(block, f->block, sizeof(block)) != 0 ||
+		    scratch != f->block[SCRATCH_AT];
+		SMLM_CHECK_EQ(unit, ended, c == ACCEPTED ? SMLM_ROOM_THERE :
+		    SMLM_ROOM_BOUNDS);
+		SMLM_CHECK_EQ(unit, changed, c == ACCEPTED);
+		release(f);
+	}
+}
+
+/*
  * Tries every change but the collector's on slicing_fixture()'s object
  * memory, whose collection is under way, a region open: a creation in the
  * heap and one in the scratch, a store, an element store and a freeze of
@@ -6191,6 +6244,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_step_closure_call_faults),
 	SMLM_UNIT_CASE(test_step_closure_call_stack_limit),
 	SMLM_UNIT_CASE(test_collect_in_steps),
+	SMLM_UNIT_CASE(test_collect_refuses_frames),
 	SMLM_UNIT_CASE(test_collect_units_bounded),
 	SMLM_UNIT_CASE(test_collect_sparse),
 	SMLM_UNIT_CASE(test_collect_no_heap),

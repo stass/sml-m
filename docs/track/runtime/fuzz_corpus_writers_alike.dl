@@ -1,7 +1,7 @@
 item(id: :fuzz_corpus_writers_alike, title: "Each fuzz target's corpus writer has its own copy of the function that writes a file", severity: :low) {
   tag(name: :simplify).
   body(text: """
-    Ten of runtime/test/fuzz_*_seeds.c define write_seed, which opens DIR/NAME, writes the
+    Eleven of runtime/test/fuzz_*_seeds.c define write_seed or its like, which opens DIR/NAME, writes the
     bytes and closes the file, each in nearly the same words. Owed: one writer that takes a
     table of names, bytes and sizes, as fuzz_characteristic.h has one, and prints the usage;
     a corpus is then its table alone.

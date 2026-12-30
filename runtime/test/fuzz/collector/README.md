@@ -1,0 +1,3 @@
+# Fuzz findings: collector
+
+Inputs that made the collector's fuzz target (`runtime/test/fuzz_collector.c`, input format in `fuzz_collector.h`) break a promise or report under ASan and UBSan, one raw file each, kept after the fix. `fuzz_collector_replay` replays every file here in the gate. An input is what a program is made from (`collector_program.c`), so a change of that file or of the instruction set gives an old input another program: a finding that must stay is also written as a test of its own beside its fix. The seed corpus is not here: it is made from numbers (`collector_seeds.h`), and `make soak` writes it into its build directory before each run.

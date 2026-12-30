@@ -947,6 +947,7 @@ foreach(seed_case IN ITEMS
     "object|call_any_object|test_object|test_step_closure_call_faults|test_object\.c:[0-9]+"
     "object|scratch_end|test_object|test_step_region_ceiling|test_object\.c:[0-9]+"
     "object|top_frame_only|test_object|test_collect_survivors|test_object\.c:[0-9]+"
+    "object|any_record|test_object|test_collect_refuses_frames|test_object\.c:[0-9]+"
     "object|destination_past|test_object|test_collect_survivors|test_object\.c:[0-9]+"
     "object|no_walk|test_object|test_collect_walk|test_object\.c:[0-9]+"
     "object|no_scratch_walk|test_object|test_collect_region_reference|test_object\.c:[0-9]+"
@@ -1393,6 +1394,67 @@ foreach(seed IN ITEMS "" _seed_operand _seed_last_call)
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 endforeach()
+
+# The fuzz target of the collector (fuzz_collector.h), for fuzz_collector_replay,
+# which runs the seed corpus and the committed findings, for
+# fuzz_collector_seeds, which writes the corpus out for a fuzzing engine, and
+# for the engine itself.  Its archive is the differential runner's, whose object
+# memory has another layout than the test libraries' archive, and its programs
+# are longer than a test's: it compiles the test support itself.
+set(fuzz_collector_sources
+    ${CMAKE_CURRENT_SOURCE_DIR}/fuzz_collector.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/collector_program.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/assembly.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/support.c)
+set(fuzz_collector_limits SMLM_ASM_BYTES=8192 SMLM_ASM_LABELS=512
+    SMLM_ASM_BRANCHES=512)
+function(smlm_fuzz_collector name archive)
+	add_executable(${name} ${ARGN} ${fuzz_collector_sources})
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_compile_definitions(${name} PRIVATE SMLM_EVERY_DISPATCH
+	    ${fuzz_collector_limits})
+	if(SMLM_SANITIZE)
+		target_compile_definitions(${name} PRIVATE SMLM_SANITIZED)
+	endif()
+	target_link_libraries(${name} PRIVATE ${archive} smlm_tables)
+endfunction()
+
+# The replay, and one of the runtime with each of three faults of the collector,
+# which the seed corpus alone must find: the frames below the top one are no
+# roots, a slot is given the destination of its object twice, and an object's
+# size is read again after a move has written over its header.
+foreach(seed IN ITEMS "" top_frame_only updated_twice header_reread)
+	set(name fuzz_collector_replay)
+	set(archive smlmicro_differential)
+	if(seed)
+		string(APPEND name "_seed_${seed}")
+		set(archive smlmicro_collector_seed_${seed})
+		string(TOUPPER ${seed} seed_macro)
+		smlm_runtime_archive(${archive} ${SMLM_DISPATCH_DEFINITION}
+		    SMLM_EVERY_DISPATCH SMLM_STRESS_COLLECT
+		    SMLM_OBJECT_SEED_${seed_macro})
+		target_compile_definitions(${archive} INTERFACE
+		    SMLM_STRESS_COLLECT)
+	endif()
+	smlm_fuzz_collector(${name} ${archive} fuzz_collector_replay.c unit.c)
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_FUZZ_COLLECTOR_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/collector\"")
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION
+		    "fuzz_collector: a promise broke: ")
+	endif()
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+add_executable(fuzz_collector_seeds fuzz_collector_seeds.c)
+target_include_directories(fuzz_collector_seeds PRIVATE
+    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
+target_compile_definitions(fuzz_collector_seeds PRIVATE SMLM_EVERY_DISPATCH)
+target_link_libraries(fuzz_collector_seeds PRIVATE smlm_tables)
 
 # The engine runner (engine_runner.c), which runs an image through the load
 # and the engine and prints what its process returned, for the end-to-end
@@ -4465,6 +4527,10 @@ set_tests_properties(counter_chokepoint_seed_refused PROPERTIES
 # the strict sanitizer options of the tests, and its bounds from make soak
 # through the environment.
 if(SMLM_FUZZER)
+	# An input is what the collector's program is made from, not bytes that the
+	# runtime compares: telling the engine of comparisons takes half the time.
+	target_compile_options(smlmicro_differential PRIVATE
+	    -fno-sanitize-coverage=trace-cmp)
 	add_executable(fuzz_admission fuzz_admission.c)
 	target_include_directories(fuzz_admission PRIVATE
 	    ${PROJECT_SOURCE_DIR}/src)
@@ -4472,6 +4538,10 @@ if(SMLM_FUZZER)
 	    smlmicro_counting smlm_tables)
 	target_compile_definitions(fuzz_admission PRIVATE SMLM_EVERY_DISPATCH)
 	target_link_options(fuzz_admission PRIVATE -fsanitize=fuzzer)
+	smlm_fuzz_collector(fuzz_collector smlmicro_differential)
+	target_compile_options(fuzz_collector PRIVATE
+	    -fno-sanitize-coverage=trace-cmp)
+	target_link_options(fuzz_collector PRIVATE -fsanitize=fuzzer)
 	add_executable(fuzz_shapes fuzz_shapes.c)
 	target_include_directories(fuzz_shapes PRIVATE
 	    ${PROJECT_SOURCE_DIR}/src)
@@ -4571,6 +4641,7 @@ if(SMLM_FUZZER)
 	        --fuzz admission:$<TARGET_FILE:fuzz_admission>:$<TARGET_FILE:fuzz_admission_seeds>
 	        --fuzz container:$<TARGET_FILE:fuzz_container>:$<TARGET_FILE:fuzz_container_seeds>
 	        --fuzz trace:$<TARGET_FILE:fuzz_trace>:$<TARGET_FILE:fuzz_trace_seeds>
+	        --fuzz collector:$<TARGET_FILE:fuzz_collector>:$<TARGET_FILE:fuzz_collector_seeds>
 	        --fuzz shapes:$<TARGET_FILE:fuzz_shapes>:$<TARGET_FILE:fuzz_shapes_seeds>
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
@@ -4592,6 +4663,7 @@ if(SMLM_FUZZER)
 	    USES_TERMINAL VERBATIM)
 	add_dependencies(soak fuzz_admission fuzz_admission_seeds
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
+	    fuzz_collector fuzz_collector_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
 	    fuzz_slot fuzz_slot_seeds fuzz_loader fuzz_loader_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds

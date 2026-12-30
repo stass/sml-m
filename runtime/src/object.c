@@ -2349,7 +2349,10 @@ top_frame(collector_t *c)
  * Bounds for a record whose slot reaches below the stack.  The seeded
  * fault SMLM_OBJECT_SEED_TOP_FRAME_ONLY visits the top frame alone, and
  * SMLM_OBJECT_SEED_SLOT_KEPT marks from the last slot of a word of a map but
- * leaves it as it is in the update.
+ * leaves it as it is in the update; SMLM_OBJECT_SEED_UPDATED_TWICE takes a
+ * slot's destination for the word of an object again, and
+ * SMLM_OBJECT_SEED_ANY_RECORD takes the frame of a record that it should refuse
+ * for the bottom one.
  */
 static unit_outcome_t
 frame_unit(collector_t *c)
@@ -2369,6 +2372,9 @@ frame_unit(collector_t *c)
 			return (UNIT_MORE);
 #endif
 		*word = destination(c, *word);
+#ifdef SMLM_OBJECT_SEED_UPDATED_TWICE
+		*word = destination(c, *word);
+#endif
 		return (UNIT_MORE);
 	}
 	if (s->map_word < smlm_start_map_words(s->bound)) {
@@ -2385,6 +2391,10 @@ frame_unit(collector_t *c)
 		return (UNIT_MORE);
 	}
 	record = smlm_frame_record_read(c->frames->stack[s->base - 1]);
+#ifdef SMLM_OBJECT_SEED_ANY_RECORD
+	if (record.slot >= s->base)
+		record.slot = s->base - 1;
+#endif
 	if (record.slot >= s->base)
 		return (UNIT_BOUNDS);
 	s->base -= 1 + record.slot;

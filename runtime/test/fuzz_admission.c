@@ -51,6 +51,7 @@
 #include "instr.h"
 #include "interp.h"
 #include "least_quotas.h"
+#include "needs_quotas.h"
 #include "sample_devices.h"
 #include "support.h"
 #include "units.h"
@@ -106,41 +107,6 @@ static bool	 walk_admitted(const smlm_code_t *code, bool *starts);
 
 /* The scratch size of every process, a number with no memory behind it. */
 #define	SCRATCH_BYTES	64
-
-/* The quota section of a class with a need of each kind, of one-byte names. */
-#define	QUOTAS_WITH_NEEDS						\
-	(SMLM_IMAGE_APP_QUOTA_SIZE + SMLM_IMAGE_PROCESS_CLASS_SIZE +	\
-	    SAMPLE_KINDS * (SMLM_IMAGE_PROCESS_NEED_SIZE + 1))
-
-/*
- * Writes that section to out and returns its size.  The stack of the class
- * holds any frame, and its process no more than the figures admission reads.
- */
-static size_t
-quotas_with_needs(uint8_t out[QUOTAS_WITH_NEEDS])
-{
-	uint8_t *class = out + SMLM_IMAGE_APP_QUOTA_SIZE;
-	uint8_t *need = class + SMLM_IMAGE_PROCESS_CLASS_SIZE;
-
-	memset(out, 0, QUOTAS_WITH_NEEDS);
-	memcpy(out, smlm_least_quotas, sizeof(smlm_least_quotas));
-	class[SMLM_IMAGE_PROCESS_CLASS_STACK_BYTES_OFFSET + 2] = 0x10;
-	class[SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET] = 64;
-	class[SMLM_IMAGE_PROCESS_CLASS_START_OFFSET] = 1;
-	class[SMLM_IMAGE_PROCESS_CLASS_SLOTS_OFFSET] = 1;
-	class[SMLM_IMAGE_PROCESS_CLASS_MEMORY_OFFSET] =
-	    SMLM_IMAGE_PROCESS_MEMORY_NORMAL;
-	class[SMLM_IMAGE_PROCESS_CLASS_NEEDS_OFFSET] = SAMPLE_KINDS;
-	for (uint8_t i = 0; i < SAMPLE_KINDS; i++) {
-		memcpy(need + SMLM_IMAGE_PROCESS_NEED_KIND_OFFSET,
-		    sample_kinds[i].identification, SMLM_KIND_IDENTIFICATION);
-		need[SMLM_IMAGE_PROCESS_NEED_NAME_END_OFFSET] = i + 1;
-		need += SMLM_IMAGE_PROCESS_NEED_SIZE;
-	}
-	for (uint8_t i = 0; i < SAMPLE_KINDS; i++)
-		need[i] = 'a' + i;
-	return (QUOTAS_WITH_NEEDS);
-}
 
 smlm_admission_outcome_t
 smlm_fuzz_admission(const uint8_t *data, size_t size,
