@@ -1,0 +1,9 @@
+item(id: :live_callers_read_twice, title: "Two functions walk the stack of a live process for its callers", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    smlm_health_place (runtime/src/engine.c) and put_callers (runtime/src/snapshot.c) each read
+    where a live process goes on and who called it from its stack. The snapshot also counts the
+    callers it leaves out and says a run of equal ones once. One walk that both use, with no byte
+    added to a firmware that takes no snapshot, would leave one place to be wrong in.
+    """).
+}
