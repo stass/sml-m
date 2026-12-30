@@ -81,9 +81,25 @@ type reason =
     the program that reached it. *)
 type walk_error = { reason : reason; span : Span.t; path : step list }
 
-(** A refusal of [program]: an entry, refused before any walk, or a
-    refusal a walk met. *)
-type error = Entry of entry_error | Walk of walk_error
+(** A program that takes more than a build may (Work): of the [declarations]
+    reached, functions and polymorphic local values with [instances] in all,
+    [declaration], declared at [declared_at], took the most, [steps], which are
+    [percent] of the limit, for its [compiled] instances.  [last] is the path
+    to the last of them. *)
+type too_large = {
+  declaration : string;
+  declared_at : Span.t;
+  compiled : int;
+  steps : int;
+  percent : int;
+  declarations : int;
+  instances : int;
+  last : step list;
+}
+
+(** A refusal of [program]: an entry, refused before any walk, a refusal a
+    walk met, or the program's size. *)
+type error = Entry of entry_error | Walk of walk_error | Too_large of too_large
 
 (** [build_refusal span destination segments]: why the build at [span] is
     refused, and where, if it is: it makes a value whose length is static
@@ -136,9 +152,10 @@ type value_instance
     of the work list.  An entry is looked up only in the program it
     settles, so no entry can name a binder of another elaboration.  [spawned],
     none where it is left out, are the positions of the entries at which spawns
-    start processes and the app starts none. *)
+    start processes and the app starts none.  [work] counts the nodes of every
+    instance, those of its types included; left out, it is a build's own. *)
 val program :
-  ?spawned:int list -> Core_name.supply -> Write_back.t -> Ast.long_name list -> (t, error) result
+  ?work:Work.t -> ?spawned:int list -> Core_name.supply -> Write_back.t -> Ast.long_name list -> (t, error) result
 
 (** {1 Functions as code}
 
@@ -207,15 +224,21 @@ val given : instance -> given list
 (** [with_code names figures ~expanded written]: the program of [written],
     the program as written that [program] settled, with functions as code,
     named from [names], a supply of its own.  [expanded] tells the functions
-    whose calls are expanded in place, which take a value.  Or a refusal,
+    whose calls are expanded in place, which take a value; [work] is that of
+    the build [written] was settled in, or a new one.  Or a refusal,
     which the program as written need not share: this one has more
     instances. *)
 val with_code :
+  ?work:Work.t ->
   Core_name.supply ->
   figures ->
   expanded:(Value_var.t -> bool) ->
   t ->
   (t, error) result
+
+(** [too_large work t]: what settling [t] took, as the refusal of a program
+    whose [work] a later stage ended. *)
+val too_large : Work.t -> t -> too_large
 
 (** What declined a function: the [versions] of [figures]; its [leaves], with
     the leaves the function holds; or that the call stands in the callee, so

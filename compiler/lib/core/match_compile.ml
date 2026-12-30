@@ -47,8 +47,9 @@
    ([decision]).  So a match costs at most the limit twice, and a shared
    tree is kept only where it takes little more work than the rules' own;
    the matches in its rules' blocks have counts of their own and are
-   compiled once, before it.  A match past the limit both ways is the
-   module's one refusal, caught by [program].
+   compiled once, before it.  A match past the limit both ways is
+   refused, caught by [program].  The same cells count toward the work of
+   the program's build (Work), and a program past that is the other refusal.
 
    The rest of the work is bounded by that count up to logarithmic
    factors (sorts, map lookups, set unions), but for the fields of a bit
@@ -82,17 +83,30 @@ let max_work = 65_536
    forty literals no window joins pass 2 though their tree is the smaller. *)
 let max_growth = 2
 
-type error = { span : Span.t; limit : int }
+type error =
+  | Match_too_large of { span : Span.t; limit : int }
+  | Program_too_large of { span : Span.t; in_function : string; compiled : int; steps : int }
 
 exception Too_large of Span.t
 
-let describe_error error =
-  Printf.sprintf
-    "the match takes more than %d cells to compile to a decision tree, \
-     counting the code of each guard once for each path that reaches its \
-     rule; split it into nested matches, or move a large guard into a \
-     function so that each copy is one call"
-    error.limit
+let describe_error = function
+  | Match_too_large { limit; span = _ } ->
+      Printf.sprintf
+        "the match takes more than %d cells to compile to a decision tree, \
+         counting the code of each guard once for each path that reaches its \
+         rule; split it into nested matches, or move a large guard into a \
+         function so that each copy is one call"
+        limit
+  | Program_too_large { span = _; in_function; compiled; steps = _ } ->
+      Printf.sprintf
+        "the program is too large to compile: its matches need more tests than a build may \
+         take, and the largest is this one, in %s%s. A guard, the `if` after a pattern, is \
+         copied to every path of tests that reaches its rule; to make the program smaller, test \
+         in the body of a rule what its guard tests, or split the match into nested ones"
+        in_function
+        (if compiled > 1 then
+           Printf.sprintf ", compiled %d times, once for each type its function is used at" compiled
+         else "")
 
 module Datatype_map = Map.Make (struct
   type t = Core_type.datatype
@@ -114,6 +128,10 @@ end)
 
 module Int_set = Set.Make (Int)
 
+(* What the matches written at one place took so far, one for each instance of
+   the function [in_function]: how many there were and the steps of all. *)
+type compiled = { in_function : string; times : int; steps : int }
+
 (* What the pass knows of the program: the supply of new variables, the
    settings of its two switches, the work limit and the constructors of
    each datatype, in declaration order. *)
@@ -121,6 +139,9 @@ type env = {
   names : Core_name.supply;
   choice : column_choice;
   bit_tests : bit_tests;
+  work : Work.t;  (* the program's *)
+  func : Core_name.func;  (* whose code is compiled *)
+  compiled : (Span.t, compiled) Hashtbl.t;  (* by where a match is written *)
   limit : int;
   datatypes : Core_ir.constructor_declaration array Datatype_map.t;
 }
@@ -196,6 +217,7 @@ type built_case = { case : Core_ir.case; case_reads : Var_set.t }
 
 let spend cx amount =
   cx.budget.spent <- cx.budget.spent + amount;
+  Work.code cx.env.work amount;
   if cx.budget.spent > cx.budget.limit then raise (Too_large cx.budget.owner)
 
 (* Types and declarations *)
@@ -1279,6 +1301,24 @@ and binding env ~budget (binding : Core_ir.binding) : Core_ir.binding =
   | Call_with_environment _ | Fn _ | Call_value _ | Scoped_call _ | Decide _ | Region_block _ ->
       { binding with computation = Core_ir.map_sub_blocks (bindings env ~budget) binding.computation }
 
+(* [compile ()], which compiles the match at [span], its steps added to those of
+   the matches written there, also where the program's run out. *)
+and noted : 'a. env -> Span.t -> (unit -> 'a) -> 'a =
+ fun env span compile ->
+  let before = Work.spent env.work in
+  let add () =
+    let earlier =
+      Option.value
+        (Hashtbl.find_opt env.compiled span)
+        ~default:{ in_function = Core_name.func_name env.func; times = 0; steps = 0 }
+    in
+    Hashtbl.replace env.compiled span
+      { earlier with
+        times = earlier.times + 1;
+        steps = earlier.steps + Work.spent env.work - before }
+  in
+  Fun.protect ~finally:add compile
+
 (* [decision env ~budget span subjects rules]: a rule's block holds no part
    of its match's tree, so its own matches are compiled first, once.  A
    match inside a guard copy counts toward [budget], the copying match's,
@@ -1300,6 +1340,7 @@ and decision env ~budget span subjects rules : Core_ir.computation =
       let compiled (rule : Core_ir.rule) body = { rule with body } in
       selection { env; at = span; budget } subjects (List.map2 compiled rules blocks)
   | None -> (
+      noted env span @@ fun () ->
       let within limit taken =
         let budget = { owner = span; limit; spent = 0 } in
         let compiled rule body = Bit_rule.rule env.names taken rule ~body in
@@ -1345,10 +1386,28 @@ and selection cx subjects rules : Core_ir.computation =
   let columns = Array.of_list (List.map new_column subjects) in
   Decide { joins; tree = (compile cx columns rows).tree }
 
+(* The match the program spent the most on, the first written of equal ones,
+   where its work ran out. *)
+let largest compiled : error =
+  let more (span, a) (at, b) =
+    a.steps > b.steps || (a.steps = b.steps && Span.compare span at < 0)
+  in
+  let most =
+    Hashtbl.fold
+      (fun span found -> function
+        | Some most when not (more (span, found) most) -> Some most
+        | Some _ | None -> Some (span, found))
+      compiled None
+  in
+  match most with
+  | Some (span, { in_function; times; steps }) ->
+      Program_too_large { span; in_function; compiled = times; steps }
+  | None -> Internal_error.unlocated "the work of a build ran out in no match"
+
 let func env (func : Core_ir.func) =
   Core_ir.updated func ~bindings:(bindings env ~budget:None func.body.bindings)
 
-let program names choice bit_tests ~limit checked =
+let program ?(work = Work.fresh ()) names choice bit_tests ~limit checked =
   let program = Core_check.program checked in
   let datatypes =
     List.fold_left
@@ -1358,7 +1417,9 @@ let program names choice bit_tests ~limit checked =
           datatypes)
       Datatype_map.empty program.datatypes
   in
-  let env = { names; choice; bit_tests; limit; datatypes } in
-  match List.map (func env) program.functions with
+  let compiled = Hashtbl.create 16 in
+  let env_of func = { work; func; compiled; names; choice; bit_tests; limit; datatypes } in
+  match List.map (fun (f : Core_ir.func) -> func (env_of f.name) f) program.functions with
   | functions -> Ok { program with functions }
-  | exception Too_large span -> Error { span; limit }
+  | exception Too_large span -> Error (Match_too_large { span; limit })
+  | exception Work.Exhausted -> Error (largest compiled)

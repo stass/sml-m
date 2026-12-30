@@ -24,4 +24,12 @@ item(id: :match_compile_program_budget, title: "Match compilation has a per-matc
     commit d175cb820 on an Apple computer. Match_check does not stop them. One budget with
     specialization_cap_counts_not_size.
     """).
+  closed(as: :done, note: """
+    Match compilation counts its cells in the work of the build (Work), and a program past it is
+    refused at the match that took the most. Most of the time was no match's: One_continuation
+    counted the functions of the program again for each function, and the trees were made again
+    for each build after a refused one; both are gone. 20 functions of ten guarded rows: 3.1 s
+    before, 1.7 s after; 40: 9.9 s, then refused in 3.8 s; 80, a source of 40 KB: 34 s
+    and 515 MB, then refused in 0.4 s and 50 MB; 200 are refused in 0.5 s. Test: test_work.
+    """).
 }

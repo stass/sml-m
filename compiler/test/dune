@@ -204,7 +204,7 @@
  (modules test_known_closures)
  (libraries syntax scalar core alcotest))
 
-; What a build takes: sources that ask for far more than they
+; What a build may take: the counter, and sources that ask for far more than they
 ; are long, each built or refused within the bytes it states.
 (test
  (name test_work)

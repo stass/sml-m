@@ -53,7 +53,7 @@ let lowered (closed : Match_check.checked) =
   let mono =
     match Mono.program names written [ { qualifiers = []; name = "main" } ] with
     | Error (Entry _ as error) -> Error (Mono.describe_error error)
-    | Error (Walk _ as error) ->
+    | Error ((Walk _ | Too_large _) as error) ->
         Error ("monomorphization: " ^ Mono.describe_error error)
     | Ok mono -> Ok mono
   in

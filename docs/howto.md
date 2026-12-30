@@ -536,7 +536,7 @@ M0 in progress (repo + skeletons). Today:
   two of source (`stat`), outputs + partials (`lstat`) = one file (dev + inode;
   `named_twice`) refused, the source before anything is written; a
   stale partial named by role (`Cli.role`); a failed write = exit 1).
-  `lib/driver/` (lib `driver`, pure; M4.6c) = `Driver.program Driver.chosen ~path text`; many builds of one program: `Driver.prepared`, then `Driver.build options` (`Driver.options` = `search` + `order` + `merging` + `arity` + `value_calls` + `switches` + `ranges` + `sinking` + `coalescing` + `bit_tests` + `closures` + `branches` + `additions` + `calls`, each w/ its off switch: `Compare_chain`, `Ssa_order`, `Emit_every`, `Keep_arity`, `Known_names`, `Keep_switches`, `Ignore_ranges`, `Keep_places`, `Keep_moves`, `Each_rule`, `Keep_closures` (`Give_code`, the choice, compiles the program w/ functions as code, made after the program as written passed every check: `first_build`, `with_functions_as_code`; `Driver.gives_code t` = that one was compiled; the listing's last part = its instances, + the refusal where it was given up), `Compare_then_branch`, `Load_constant`, `Keep_calls`; a program refused in or after match compilation is built again by one rule (`in_order`) over `Driver.choices_given_up`: all on, then w/o each alone, then the same w/o the first; first w/ its code + copies, as far as `repeats`, then as written w/ every call kept; new switch that can take slots or code = one entry at the FRONT (then every build of the compiler w/o it is still tried) + its off setting in `Driver.plainest` (every option named: compiler asks); `test_simpler_builds` holds the two together + has programs that fill a frame; `first_accepted` runs the builds (an app's `stack_bytes` is held inside: `classes`); all refused = the refusal of the first as written; combinator expansion has none: part of the core program)
+  `lib/driver/` (lib `driver`, pure; M4.6c) = `Driver.program Driver.chosen ~path text`; many builds of one program: `Driver.prepared`, then `Driver.build options` (`Driver.options` = `search` + `order` + `merging` + `arity` + `value_calls` + `switches` + `ranges` + `sinking` + `coalescing` + `bit_tests` + `closures` + `branches` + `additions` + `calls`, each w/ its off switch: `Compare_chain`, `Ssa_order`, `Emit_every`, `Keep_arity`, `Known_names`, `Keep_switches`, `Ignore_ranges`, `Keep_places`, `Keep_moves`, `Each_rule`, `Keep_closures` (`Give_code`, the choice, compiles the program w/ functions as code, made after the program as written passed every check: `first_build`, `with_functions_as_code`; `Driver.gives_code t` = that one was compiled; the listing's last part = its instances, + the refusal where it was given up), `Compare_then_branch`, `Load_constant`, `Keep_calls`; a program refused in or after match compilation is built again by one rule (`in_order`) over `Driver.choices_given_up`: all on, then w/o each alone, then the same w/o the first; first w/ its code + copies, as far as `repeats`, then as written w/ every call kept; new switch that can take slots or code = one entry at the FRONT (then every build of the compiler w/o it is still tried) + its off setting in `Driver.plainest` (every option named: compiler asks); `test_simpler_builds` holds the two together + has programs that fill a frame; `first_accepted` runs the builds (an app's `stack_bytes` is held inside: `classes`); all refused, or the `Work` of the program at its end = the refusal of the first as written; `decided` keeps the trees of a program for the builds after; combinator expansion has none: part of the core program)
   = source -> abstract `Driver.t` (`Driver.sections`; `Driver.listing`,
   made only on request, M4.9), every stage in order (Basis first, entry
   `main`, self tail call `Jump_to_entry`, `Heuristic` columns), each
@@ -1551,7 +1551,8 @@ each test's comment names its seed).
   choice of their own); no bit pattern + no guard = one build; `Driver.compiled` builds a program
   a later stage refuses w/ sharing again by `Each_rule`; trap: any other per-step charge makes the count disagree w/
   design 8 (work count test); coverage never re-decided: empty row set =
-  `Internal_error`). Tests:
+  `Internal_error`); each cell also counts in the build's `Work`, whose end =
+  `Program_too_large` at the match that took the most. Tests:
   `test/test_core.ml` (one program using every form, printed exactly;
   each invariant broken once), `test/test_match_compile.ml` (listings,
   checker samples for decisions, generator property both modes: first
@@ -2614,7 +2615,15 @@ each test's comment names its seed).
   (lowering's `leaves`/`callee`/`value_used`: lookup only, miss =
   `Internal_error`). Cap `max_instances` 4,096 datatype +
   function + value together; refusal = counts per kind + 3 declarations
-  w/ most instances. Every `Walk` error has `path` entry -> instance.
+  w/ most instances. Size of the program: `lib/core/work.ml` (`Work`) = one
+  count of steps for the whole build (`limit` 2^23; code node 16, in a build made again 8, type node 1):
+  `counted`/`spread_node` here, `spend` in Match_compile, each build
+  after a refused one in `Driver.built`'s `run` (`Work.again`); end =
+  `Too_large` here, `Program_too_large` there; in the driver the program w/ functions
+  as code is given up (its count dropped), retries skip to the first as written, then the plainest (own count, a warning).
+  New stage or pass that makes code from few lines -> spend there. Largest real
+  program ~220,000 steps (hostile corpus: <= ~13 s, 300 MB). `test_work` = hostile sources, each held to the bytes it
+  allocates: a new quadratic text or walk shows there. Every `Walk` error has `path` entry -> instance.
   Datatypes listed in dependency order (DFS, explicit stack). Function
   position of `Apply` never spread (call/constructor/operation); any
   other function-typed node refused `Unsupported Function_type`.

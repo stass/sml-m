@@ -45,9 +45,15 @@ type bit_tests = Shared | Each_rule
     limit. *)
 val max_work : int
 
-(** A refusal: the match the binding at [span] makes takes more than
-    [limit] to compile, its bit tests shared or not (tracker [match_tree_limit]). *)
-type error = { span : Span.t; limit : int }
+(** A refusal, at the match [span] covers: a match whose tree passes the limit
+    on one, its bit tests shared or not (tracker [match_tree_limit]); or a
+    program whose matches, with the rest of its build, take more than a build
+    may (Work): [in_function] is the function of the match that took the most,
+    [compiled] how many instances of the function had it compiled, and [steps]
+    what they took. *)
+type error =
+  | Match_too_large of { span : Span.t; limit : int }
+  | Program_too_large of { span : Span.t; in_function : string; compiled : int; steps : int }
 
 (** [describe_error error] is the refusal as one line, without its span. *)
 val describe_error : error -> string
@@ -56,10 +62,13 @@ val describe_error : error -> string
     replaced by a decision, or the first match, in program order, whose
     work passes [limit].  A program is built with [max_work], the compiler's
     limit; any other figure is for a test that reads a match's count
-    (compiled at its count, refused one below it).  [names] is the supply
+    (compiled at its count, refused one below it).  The work of every match
+    counts in [work], the build's, a new one where it is left out; where it
+    runs out, the match that took the most is refused.  [names] is the supply
     the program's variables come from; the payload variables of the
     switches are new ones from it. *)
 val program :
+  ?work:Work.t ->
   Core_name.supply ->
   column_choice ->
   bit_tests ->

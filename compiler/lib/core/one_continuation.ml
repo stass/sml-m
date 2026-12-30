@@ -99,13 +99,13 @@ let rec calls_in graph nodes ~holder ~tail ~guarded (block : Core_ir.block) =
 
 let derive checked =
   let program = Core_check.program checked in
+  (* Node 0 is the root. *)
   let nodes =
-    List.fold_left
-      (fun nodes (func : Core_ir.func) ->
-        Func_map.add func.name (1 + Func_map.cardinal nodes) nodes)
-      Func_map.empty program.functions
+    Func_map.of_list
+      (List.mapi (fun index (func : Core_ir.func) -> (func.name, index + 1)) program.functions)
   in
-  let graph = { edges = []; next = 1 + Func_map.cardinal nodes; site_holders = [] } in
+  let functions = List.length program.functions in
+  let graph = { edges = []; next = 1 + functions; site_holders = [] } in
   List.iter (fun entry -> add_edge graph root (node nodes entry)) program.entries;
   (* Closure code is entered through a closure, which any function may
      call, so from the root: a [Fn] or a constant closure names it. *)
@@ -125,7 +125,7 @@ let derive checked =
     (fun (from, target) -> successors.(from) <- target :: successors.(from))
     (List.rev graph.edges);
   let itself node = List.mem node successors.(node) in
-  let loops = Array.init (1 + Func_map.cardinal nodes) itself in
+  let loops = Array.init (1 + functions) itself in
   List.iteri
     (fun back holder ->
       if List.mem holder successors.(graph.next - 1 - back) then loops.(holder) <- false)

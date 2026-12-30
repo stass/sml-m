@@ -43,6 +43,10 @@ val uses : Core_ir.block -> (Core_ir.operand * bool) list
     before the ones nested in it, nested ones in [sub_blocks] order. *)
 val bindings : Core_ir.block -> Core_ir.binding list
 
+(** The code of [block], nested blocks and trees included: a node for each
+    binding, variable it defines and operand read. *)
+val size : Core_ir.block -> int
+
 (** [opens_region block]: [block], or a block nested in it, holds a
     [Region_block]. *)
 val opens_region : Core_ir.block -> bool

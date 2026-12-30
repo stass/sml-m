@@ -33,4 +33,15 @@ item(id: :specialization_cap_counts_not_size, title: "The specialization cap cou
     refuses. Measured with smlmc of commit d175cb820 on an Apple computer. One budget of work
     for the whole build would settle this item and match_compile_program_budget.
     """).
+  closed(as: :done, note: """
+    One count of work for the whole build, Work: 2^23 steps, each expression and pattern of
+    each instance 16 and each node of its type 1, and each build after a refused one 8 for
+    each node of its code. 400 instances of 1,000 declarations: 19 s and 1,203 MB before,
+    refused in 0.4 s and 29 MB after, naming the function, its line and how often it was
+    compiled; 1,000 of 2,000: 107 s and 6,243 MB, then 0.4 s and 41 MB; 40 of 1,000 beside a
+    function that no frame holds, whose builds did not end in 100 s, 6 s. The most that a
+    hostile source found by hand took is 13 s, for five matches beside such a function. The largest real
+    program, 217,545 steps, is 2.6% of the limit, and the images of 184 programs are the same
+    to the byte. Design 8 states the limit.
+    """).
 }

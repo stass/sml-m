@@ -129,6 +129,15 @@ let rec bindings (block : Core_ir.block) =
       b :: List.concat_map (fun (_, nested) -> bindings nested) (sub_blocks b.computation))
     block.bindings
 
+let rec size (block : Core_ir.block) =
+  List.fold_left
+    (fun sum (b : Core_ir.binding) ->
+      List.fold_left
+        (fun sum (_, nested) -> sum + size nested)
+        (sum + 1 + List.length b.defined + List.length (own_uses b.computation))
+        (sub_blocks b.computation))
+    (List.length block.result) block.bindings
+
 let opens_region block =
   List.exists
     (fun (b : Core_ir.binding) ->

@@ -137,6 +137,10 @@ let chosen =
 
 let refuse_each refused = raise (Stopped (Refused refused))
 
+(* The program takes more than a build may.  It says nothing of the build that
+   was tried, as a stage's own refusal does, so [unless_refused] lets this pass. *)
+exception Out_of_work of refused list
+
 let without_place text = { text; place = None }
 
 let refuse text = refuse_each [ without_place text ]
@@ -358,6 +362,8 @@ let sendable ~message_limit ~on_limit ~class_names mono =
 let settled : (Mono.t, Mono.error) result -> Mono.t = function
   | Ok mono -> mono
   | Error (Entry _ as error) -> refuse (Mono.describe_error error)
+  | Error (Too_large { declared_at; _ } as error) ->
+      refuse_at declared_at (Mono.describe_error error)
   | Error (Walk walk as error) ->
       refuse_at walk.span (Mono.describe_error error)
 
@@ -432,13 +438,25 @@ let lowered authority expansion ~services messages mono =
           let (_ : Layout.shapes) = shapes_of (Mono.layout mono) descriptors checked in
           accepted))
 
-let decided bit_tests names checked =
+(* [mono] is the program as written.  Where the work runs out in the matches and
+   the functions' own instances took more of it than any match, it is the
+   largest function that is refused and not the match. *)
+let with_trees work mono bit_tests names checked =
   match
-    Match_compile.program names Heuristic bit_tests ~limit:Match_compile.max_work
+    Match_compile.program ~work names Heuristic bit_tests ~limit:Match_compile.max_work
       checked
   with
   | Ok decided -> validated (Core_check.check decided)
-  | Error error -> refuse_at error.span (Match_compile.describe_error error)
+  | Error (Program_too_large { span; steps; _ } as error) ->
+      let largest = Mono.too_large work mono in
+      let refused =
+        if largest.steps > steps then
+          refused_at largest.declared_at (Mono.describe_error (Too_large largest))
+        else refused_at span (Match_compile.describe_error error)
+      in
+      raise (Out_of_work [ refused ])
+  | Error (Match_too_large { span; _ } as error) ->
+      refuse_at span (Match_compile.describe_error error)
 
 let validated_ssa stage (verdict : (Ssa_check.t, Ssa_check.failure) result) =
   match verdict with
@@ -633,11 +651,11 @@ let source options names mono messages accepted =
 
 (* The program with functions as code within [figures], made from the program
    as written [mono]: its instances, and its names with the authority to lower it. *)
-let with_functions_as_code figures expansion mono =
+let with_functions_as_code work figures expansion mono =
   let names, authority = Core_name.program_names () in
   let coded =
     settled
-      (Mono.with_code names figures
+      (Mono.with_code ~work names figures
          ~expanded:(Combinator_expansion.expands expansion)
          mono)
   in
@@ -802,20 +820,68 @@ let builds_as_written options =
     (in_order choices_given_up
        { options with closures = Keep_closures; calls = Keep_calls; first_tests = Test_in_callee })
 
-(* [first_accepted run ~refused builds]: [run ~refused build from] of the first
-   of [builds] that no stage refuses, where [refused] holds each build refused
-   before it with its diagnostics, the last first.  Where every build is
-   refused, the refusal is that of the first of the program as written with its
-   calls kept: the one the program has with both choices off. *)
-let rec first_accepted run ~refused = function
-  | (build, from) :: rest -> (
-      match unless_refused (fun () -> run ~refused build from) with
-      | Ok built -> built
-      | Error diagnostics -> first_accepted run ~refused:((build, diagnostics) :: refused) rest)
+let built_plainest =
+  "the program is so large that it was built in the plainest way alone: its image can be much \
+   larger, and run slower, than that of a smaller program; split it, or use its largest \
+   functions with fewer types"
+
+(* What the builds tried so far leave to the next: the [work] they count in, each
+   build [refused] with its diagnostics, the last first, whether one was [made]
+   since the work was fresh, and, once the work has run out, what took it where
+   no stage had refused a build before. *)
+type tried = {
+  work : Work.t;
+  refused : (options * refused list) list;
+  made : bool;
+  ran_out : refused list option option;
+}
+
+(* How a build is made: [Again] after a refused one, which counts in the work;
+   [Plainest_left], the last there is once the work has run out. *)
+type turn = First | Again | Plainest_left
+
+(* [first_accepted ~afresh run tried builds]: [run turn tried build from] of the
+   first of [builds] that no stage refuses.  Where the work runs out, what is
+   left is the first build of the program as written with its calls kept, if it
+   was not tried yet, and the last build, the plainest and likeliest to fit; the
+   work [afresh] gives is for them.  Where no build is made, the refusal is that
+   of the first of the program as written: the one the program has with functions
+   as code and copies off; where none of those was refused, that of the first
+   build; and where no stage refused any before the work ran out, what took
+   it. *)
+let rec first_accepted ~afresh run tried = function
   | [] -> (
-      match List.find_opt (fun (build, _) -> as_written build) (List.rev refused) with
-      | Some (_, diagnostics) -> refuse_each diagnostics
-      | None -> Internal_error.unlocated "Driver: no build is of the program as written")
+      let in_order = List.rev tried.refused in
+      match (tried.ran_out, List.find_opt (fun (build, _) -> as_written build) in_order, in_order) with
+      | Some (Some took), _, _ -> refuse_each took
+      | _, Some (_, diagnostics), _ | _, None, (_, diagnostics) :: _ -> refuse_each diagnostics
+      | _, None, [] -> Internal_error.unlocated "Driver: a program with no build")
+  | (build, from) :: rest -> (
+      let turn =
+        if Option.is_some tried.ran_out && List.is_empty rest then Plainest_left
+        else if tried.made then Again
+        else First
+      in
+      match unless_refused (fun () -> run turn tried build from) with
+      | Ok built -> built
+      | Error diagnostics ->
+          let refused = (build, diagnostics) :: tried.refused in
+          first_accepted ~afresh run { tried with refused; made = true } rest
+      | exception Out_of_work took ->
+          let ran_out =
+            match tried.ran_out with
+            | Some _ as before -> before
+            | None -> Some (if List.is_empty tried.refused then Some took else None)
+          in
+          let left =
+            match List.rev rest with
+            | [] -> []
+            | plainest :: earlier when not (as_written build) ->
+                let written = List.find_opt (fun (build, _) -> as_written build) (List.rev earlier) in
+                Option.to_list written @ [ plainest ]
+            | plainest :: _ -> [ plainest ]
+          in
+          first_accepted ~afresh run { tried with work = afresh (); made = false; ran_out } left)
 
 (* What the listing says of the choices that the program as written has no
    part in: what was made for the first build, and, where [built] is of the
@@ -870,6 +936,7 @@ let text_ring (emitted : Emit.program) =
    which no option changes.  A build takes further names from [names], which
    only grows, so the builds of one program do not meet. *)
 type prepared = {
+  work : Work.t;  (* what preparing it took, which its builds go on from *)
   names : Core_name.supply;
   mono : Mono.t;
   sendable : Mono.t -> App_messages.t;
@@ -897,9 +964,10 @@ type prepared = {
    source. *)
 let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings
     ~libraries ~sounds ~manifest ~path text =
+  let work = Work.fresh () in
   let names, authority = Core_name.program_names () in
   let elaborated = checked (typed (parsed ~path text)) in
-  let mono = settled (Mono.program ~spawned names (written elaborated) entries) in
+  let mono = settled (Mono.program ~work ~spawned names (written elaborated) entries) in
   let classes = classes mono in
   let sendable = sendable ~message_limit ~on_limit ~class_names in
   let messages = sendable mono in
@@ -908,8 +976,8 @@ let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit 
   let (_ : classes_of_program) = classes messages in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
-  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds; expansion;
-    accepted }
+  { work; names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds;
+    expansion; accepted }
 
 (* Whether [objects], the constants of an image, hold the bytes of [sound].  A sound
    that no code of the image reads leaves no constant, and two of the same bytes are
@@ -924,14 +992,23 @@ let holds (objects : Core_ir.constant_object list) ({ bytes; _ } : Recorded_soun
 
 (* The build of a prepared program with [options]. *)
 let built options
-    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds; expansion;
-      accepted } =
+    { work; names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds;
+      expansion; accepted } =
+  let afresh () = Work.copy work in
   let written = lazy (source options names mono messages accepted) in
+  let with_code = afresh () in
   let coded =
     match options.closures with
     | Keep_closures -> None
     | Give_code figures ->
-        Some (unless_refused (fun () -> with_functions_as_code figures expansion mono))
+        Some (unless_refused (fun () -> with_functions_as_code with_code figures expansion mono))
+  in
+  (* Where no function is given as code the program is built as written, and what
+     settling it again took does not count. *)
+  let work =
+    match coded with
+    | Some (Ok (_, _, coded)) when Mono.gives_code coded -> with_code
+    | Some (Ok _ | Error _) | None -> afresh ()
   in
   let instances =
     match coded with
@@ -939,12 +1016,32 @@ let built options
     | Some (Error _) | None -> None
   in
   let first = unless_refused (fun () -> first_build options expansion ~services ~sendable ~written coded) in
-  let run ~refused build from =
-    let { names; layout; captures; messages; core } = Lazy.force from in
+  (* A build after a refused one mostly has the program and the bit tests of the
+     one before, so the trees of its matches, and the size of the program with
+     them, are kept and not made again. *)
+  let decided = ref [] in
+  let decide work build ({ names; core; _ } : source) =
+    let same (bit_tests, program, _) = bit_tests = build.bit_tests && program == core in
+    match List.find_opt same !decided with
+    | Some (_, _, made) -> made
+    | None ->
+        let program = with_trees work mono build.bit_tests names core in
+        let size =
+          List.fold_left
+            (fun size (func : Core_ir.func) -> size + Core_tree.size func.body)
+            0 (Core_check.program program).functions
+        in
+        decided := (build.bit_tests, core, (program, size)) :: !decided;
+        (program, size)
+  in
+  let run turn { work; refused; _ } build from =
+    let ({ names; layout; captures; messages; core } as source) = Lazy.force from in
     let descriptors = App_messages.descriptors messages in
-    let decided, in_guards =
-      Inlining.program build.calls names layout (decided build.bit_tests names core)
-    in
+    let program, size = decide work build source in
+    (match turn with
+    | First | Plainest_left -> ()
+    | Again -> ( try Work.again work size with Work.Exhausted -> raise (Out_of_work [])));
+    let decided, in_guards = Inlining.program build.calls names layout program in
     (* A closure's shape goes with its code, which the passes drop where
        nothing reaches it. *)
     let built, layout = ssa build layout names captures decided in
@@ -971,7 +1068,11 @@ let built options
       classes = List.map (fun { built; _ } -> built) classes;
       depths = List.map (fun { depth; _ } -> depth) classes;
       settings;
-      warnings = List.concat_map (fun { cautions; _ } -> cautions) classes;
+      warnings =
+        (match turn with
+        | First | Again -> []
+        | Plainest_left -> [ built_plainest ])
+        @ List.concat_map (fun { cautions; _ } -> cautions) classes;
       manifest;
       libraries;
       sounds =
@@ -985,15 +1086,16 @@ let built options
       choices = choices_of options instances first ~built:build ~in_guards ~refused;
     }
   in
+  let tried = { work; refused = []; made = false; ran_out = None } in
   let of_program from builds = List.map (fun build -> (build, from)) builds in
   let as_written_from from = of_program from (builds_as_written options) in
   match first with
   | Ok { build; from; _ } when as_written build ->
-      first_accepted run ~refused:[] (as_written_from (lazy from))
+      first_accepted ~afresh run tried (as_written_from (lazy from))
   | Ok { build; from; _ } ->
-      first_accepted run ~refused:[]
+      first_accepted ~afresh run tried
         (of_program (lazy from) (distinct (in_order given_up_first build)) @ as_written_from written)
-  | Error refused -> first_accepted run ~refused:[ (options, refused) ] (as_written_from written)
+  | Error refused -> first_accepted ~afresh run { tried with refused = [ (options, refused) ] } (as_written_from written)
 
 (* The module's one exit: a refusal or the internal-error funnel's stop as
    its [refusal]. *)
@@ -1001,6 +1103,7 @@ let caught run =
   match run () with
   | result -> Ok result
   | exception Stopped refusal -> Error refusal
+  | exception Out_of_work refused -> Error (Refused refused)
   | exception Internal_error.Stop { span = Some span; what } ->
       Error (Internal (at span what))
   | exception Internal_error.Stop { span = None; what } ->

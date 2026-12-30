@@ -60,7 +60,7 @@ let refusal ?basis text =
   match settle ?basis text with
   | _, Ok t -> Alcotest.fail ("accepted:\n" ^ Mono.describe t)
   | _, Error (Walk error) -> error
-  | _, Error (Entry _ as error) -> Alcotest.fail (Mono.describe_error error)
+  | _, Error ((Entry _ | Too_large _) as error) -> Alcotest.fail (Mono.describe_error error)
 
 let check_listing ?basis ?entries text expected =
   Alcotest.check Alcotest.string
@@ -83,7 +83,7 @@ let entries_refusal text entries =
   match settle ~entries text with
   | _, Ok _ -> Alcotest.fail "accepted the entries"
   | _, Error (Entry _ as error) -> Mono.describe_error error
-  | _, Error (Walk _ as error) ->
+  | _, Error ((Walk _ | Too_large _) as error) ->
       Alcotest.fail ("refused past the entries: " ^ Mono.describe_error error)
 
 let entry_refusal text name = entries_refusal text [ name ]
@@ -605,7 +605,7 @@ let function_leaf_nodes () =
   in
   match settle text with
   | _, Ok _ -> Alcotest.fail "the chain was accepted"
-  | _, Error (Entry _ as error) -> Alcotest.fail (Mono.describe_error error)
+  | _, Error ((Entry _ | Too_large _) as error) -> Alcotest.fail (Mono.describe_error error)
   | _, Error (Walk ({ reason; path; span } as error)) -> (
       match reason with
       | Too_many_nodes ->

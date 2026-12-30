@@ -49,7 +49,7 @@ let lower_with_names (closed : Match_check.checked) =
   let names, authority = Core_name.program_names () in
   match Mono.program names written [ { qualifiers = []; name = "main" } ] with
   | Error (Entry _ as error) -> Error (Mono.describe_error error)
-  | Error (Walk _ as error) ->
+  | Error ((Walk _ | Too_large _) as error) ->
       Error ("monomorphization: " ^ Mono.describe_error error)
   | Ok mono -> (
       match
@@ -220,7 +220,7 @@ let refusal ?basis ~call text =
   let names, authority = Core_name.program_names () in
   match Mono.program names written [ { qualifiers = []; name = "main" } ] with
   | Error (Walk walk as error) -> (Mono.describe_error error, walk.span)
-  | Error (Entry _ as error) -> Alcotest.fail (Mono.describe_error error)
+  | Error ((Entry _ | Too_large _) as error) -> Alcotest.fail (Mono.describe_error error)
   | Ok mono -> (
       match Lower.program authority
           (Combinator_expansion.of_checked closed)

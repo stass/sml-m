@@ -72,9 +72,21 @@ type entry_refusal =
 
 type entry_error = { entry_name : string; refusal : entry_refusal }
 
-type error = Entry of entry_error | Walk of walk_error
+type too_large = {
+  declaration : string;
+  declared_at : Span.t;
+  compiled : int;
+  steps : int;
+  percent : int;
+  declarations : int;
+  instances : int;
+  last : step list;
+}
+
+type error = Entry of entry_error | Walk of walk_error | Too_large of too_large
 
 exception Refused of walk_error
+exception Past_work of too_large
 
 let max_leaves = 256
 
@@ -579,9 +591,17 @@ module Message_set = Set.Make (struct
     | order -> order
 end)
 
+(* What settling the instances of one declaration took: how many there were, the
+   steps of all and the last of them.  The program with functions as code goes
+   on from what the program as written took, whose instances of the declaration
+   were [as_written]. *)
+type taken = { as_written : int; compiled : int; steps : int; last : node }
+
 (* The state of one collection; only [program] and the walks it starts
    change it. *)
 type state = {
+  work : Work.t;
+  mutable taken : taken Var_map.t;  (* by a function's name, or a value's first *)
   names : Core_name.supply;
   datatype_names : Core_type.supply;
   registry : registry;
@@ -618,6 +638,7 @@ type state = {
 type root = { entry : Process_entry.t; spawned : bool }
 
 type t = {
+  settled_taken : taken Var_map.t;
   settled_registry : registry;
   settled_datatypes : datatype_instance Datatype_map.t;
   settled_functions : instance Function_map.t;
@@ -648,7 +669,7 @@ let datatypes t = List.map snd t.in_order
 
 let layout t = t.layout
 
-let functions t = t.instances
+let functions (t : t) = t.instances
 let entries t = t.entries
 
 let needs t =
@@ -746,6 +767,34 @@ let reason_text = function
         bits Core_ir.string_bits_max
   | Unsupported unsupported -> unsupported_text unsupported
 
+let too_large_text
+    { declaration; declared_at = _; compiled; steps = _; percent; declarations; instances; last = _ } =
+  let grew =
+    if percent < 10 && instances >= 2 * declarations then
+      Printf.sprintf
+        "its %d functions are compiled %d times, once for each type or function they are used \
+         with, and the largest is %s, %d times; use them with fewer, or split the program into \
+         smaller ones"
+        declarations instances declaration compiled
+    else if percent < 10 then
+      Printf.sprintf
+        "its %d functions and their types are together more than a build may take, and the \
+         largest is %s; make its types smaller, or split the program into smaller ones"
+        declarations declaration
+    else if compiled > 1 then
+      Printf.sprintf
+        "%d%% of all that a build may take is %s, which is compiled once for each type or \
+         function it is used with, %d times so far; use it with fewer, or move the part of it \
+         that is the same for all into a function of its own, which is compiled once"
+        percent declaration compiled
+    else
+      Printf.sprintf
+        "%d%% of all that a build may take is %s, whose code, values or types are very large; \
+         make them smaller, or split the program into smaller ones"
+        percent declaration
+  in
+  "the program is too large to compile: " ^ grew
+
 let entry_text entry_name = function
   | Entry_unbound -> Printf.sprintf "the entry %s names no value" entry_name
   | Entry_not_function ->
@@ -769,6 +818,7 @@ let with_path text = function
 let describe_error = function
   | Entry { entry_name; refusal } -> entry_text entry_name refusal
   | Walk { reason; span = _; path } -> with_path (reason_text reason) path
+  | Too_large too_large -> with_path (too_large_text too_large) too_large.last
 
 (* Registering the declarations *)
 
@@ -1092,17 +1142,21 @@ and count_type assignment span tally ty =
   if leaves > max_leaves && Option.is_none tally.over then
     tally.over <- Some Too_many_leaves
 
-(* The bound that [ty] at [assignment] is past, if it is. *)
-let past_bound assignment span ty =
+(* The nodes of [ty] at [assignment], and the bound it is past, if it is. *)
+let tallied assignment span ty =
   let tally = { nodes = 0; over = None } in
   count_type assignment span tally ty;
-  tally.over
+  tally
+
+let past_bound assignment span ty = (tallied assignment span ty).over
 
 (* A guard: [ty] at [assignment] is within both bounds. *)
 let counted maker assignment span ty =
-  match past_bound assignment span ty with
-  | None -> ()
-  | Some reason -> refuse maker reason span
+  let { nodes; over } = tallied assignment span ty in
+  (match maker with
+  | Make { state; from = _ } -> Work.types state.work nodes
+  | Find _ -> ());
+  Option.iter (fun reason -> refuse maker reason span) over
 
 (* Datatype instances *)
 
@@ -1989,6 +2043,7 @@ type cx = { state : state; place : place; from : node; code : code }
 let maker cx = Make { state = cx.state; from = cx.from }
 
 let spread_node cx span ty =
+  Work.code cx.state.work 1;
   ignore (spread (maker cx) (place_assignment cx.place) span ty)
 
 let build_refusal span (destination : _ Build_form.destination)
@@ -2255,7 +2310,55 @@ and walk_pat cx (pat : Typed_tree.pat) =
         (fun (var, ty) -> walk_exp cx { desc = Var var; ty; span = pat.span })
         (Typed_tree_walk.bit_pins fields)
 
+(* [walk ()], the walk of the instance [node] of the declaration of [var], its
+   steps added to what that declaration took, also where they run out. *)
+let taking state var node walk =
+  let before = Work.spent state.work in
+  let add () =
+    let steps = Work.spent state.work - before in
+    state.taken <-
+      Var_map.update var
+        (fun taken ->
+          let none = { as_written = 0; compiled = 0; steps = 0; last = node } in
+          let earlier = Option.value taken ~default:none in
+          Some
+            { earlier with
+              compiled = earlier.compiled + 1; steps = earlier.steps + steps; last = node })
+        state.taken
+  in
+  Fun.protect ~finally:add walk
+
+(* The instances of a declaration in the program settled last, or as written
+   where the program with functions as code has not got as far. *)
+let compiled { as_written; compiled; steps = _; last = _ } = Int.max as_written compiled
+
+(* The refusal of a program whose steps ran out, at the declaration that took
+   the most of them, with the path to its last instance. *)
+let largest work taken_by =
+  let more (a : taken) (b : taken) = a.steps > b.steps in
+  let largest =
+    Var_map.fold
+      (fun var taken -> function
+        | Some (_, most) as largest when not (more taken most) -> largest
+        | Some _ | None -> Some (var, taken))
+      taken_by None
+  in
+  match largest with
+  | None -> Internal_error.unlocated "the work of a build ran out before a function was reached"
+  | Some (var, taken) ->
+      {
+        declaration = Value_var.name var;
+        declared_at = Value_var.span var;
+        compiled = compiled taken;
+        steps = taken.steps;
+        percent = Work.percent work taken.steps;
+        declarations = Var_map.cardinal taken_by;
+        instances = Var_map.fold (fun _ taken sum -> sum + compiled taken) taken_by 0;
+        last = path_to taken.last;
+      }
+
 let walk_instance state instance =
+  taking state instance.info.binding.var (Function_node instance) @@ fun () ->
   let cx =
     {
       state;
@@ -2274,6 +2377,7 @@ let walk_instance state instance =
 (* A value instance's definition and pattern, at the instance, in the code
    its [val] stands in. *)
 let walk_value state value =
+  taking state value.value_info.first (Value_node value) @@ fun () ->
   walk_binding
     {
       state;
@@ -2444,10 +2548,12 @@ let laid_out declarations =
 
 (* The instances of the program [written] reached from [roots]: with every
    key a value, or keyed by the code [giving] lets its calls give. *)
-let collect names written roots giving =
+let collect work taken names written roots giving =
   let program = Write_back.typed written in
   let state =
     {
+      work;
+      taken;
       names;
       datatype_names = Core_type.supply ();
       registry = register program;
@@ -2479,8 +2585,15 @@ let collect names written roots giving =
       messages_met = Message_set.empty;
     }
   in
-  let entries = List.mapi (make_root state) roots in
-  settle state;
+  let entries =
+    match
+      let entries = List.mapi (make_root state) roots in
+      settle state;
+      entries
+    with
+    | entries -> entries
+    | exception Work.Exhausted -> raise (Past_work (largest state.work state.taken))
+  in
   let values_made = List.rev state.made_values in
   let in_order = dependency_order (List.rev state.made_datatypes) in
   let instances = List.rev state.made_functions in
@@ -2494,6 +2607,7 @@ let collect names written roots giving =
              (List.map binding instances))
   in
   {
+    settled_taken = state.taken;
     settled_registry = state.registry;
     settled_datatypes = state.datatype_table;
     settled_functions = state.function_table;
@@ -2525,21 +2639,29 @@ let rec roots written ~is_spawned position = function
           Result.map (List.cons { entry; spawned })
             (roots written ~is_spawned (position + 1) rest))
 
-let settled names written roots giving =
-  match collect names written roots giving with
+let settled work taken names written roots giving =
+  match collect work taken names written roots giving with
   | t -> Ok t
   | exception Refused error -> Error (Walk error)
+  | exception Past_work too_large -> Error (Too_large too_large)
 
-let program ?(spawned = []) names written entries =
+let program ?(work = Work.fresh ()) ?(spawned = []) names written entries =
   match roots written ~is_spawned:(fun position -> List.mem position spawned) 0 entries with
   | Error error -> Error (Entry error)
-  | Ok roots -> settled names written roots None
+  | Ok roots -> settled work Var_map.empty names written roots None
 
 let captures (t : t) = Lazy.force t.captures
 
-let with_code names figures ~expanded (t : t) =
-  settled names t.written t.roots
+let with_code ?(work = Work.fresh ()) names figures ~expanded (t : t) =
+  let taken =
+    Var_map.map
+      (fun (taken : taken) -> { taken with as_written = taken.compiled; compiled = 0 })
+      t.settled_taken
+  in
+  settled work taken names t.written t.roots
     (Some { captures = captures t; expanded; figures })
+
+let too_large work (t : t) = largest work t.settled_taken
 
 (* Lowering's questions *)
 
