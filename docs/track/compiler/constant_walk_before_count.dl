@@ -25,4 +25,12 @@ item(id: :constant_walk_before_count, title: "Mono's walk of a top-level value's
     20,000 did not end in 60 s. Measured with smlmc of commit d175cb820 on an Apple computer.
     Owed: the counts of the fix above, and this source as the test.
     """).
+  closed(as: :done, note: """
+    A type is one value where it is shared, so two keys of a constant whose types are one are
+    equal without a walk, and what a search does walk counts in the work of the build (Work). A
+    count of the payload before its atoms, as proposed above, would have refused types that
+    compile, whose nodes stand inside the arguments of datatypes. The source of 4,799 bytes: 45 s
+    before, 0.2 s after, refused for the same leaves; the list of 20,000 is refused in 0.8 s and
+    49 MB for its size. Test: test_work.
+    """).
 }

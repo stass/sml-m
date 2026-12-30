@@ -2617,7 +2617,7 @@ each test's comment names its seed).
   function + value together; refusal = counts per kind + 3 declarations
   w/ most instances. Size of the program: `lib/core/work.ml` (`Work`) = one
   count of steps for the whole build (`limit` 2^23; code node 16, in a build made again 8, type node 1):
-  `counted`/`spread_node` here, `spend` in Match_compile, each build
+  `counted`/`spread_node` + `Constant_key` here, `spend` in Match_compile, each build
   after a refused one in `Driver.built`'s `run` (`Work.again`); end =
   `Too_large` here, `Program_too_large` there; in the driver the program w/ functions
   as code is given up (its count dropped), retries skip to the first as written, then the plainest (own count, a warning).

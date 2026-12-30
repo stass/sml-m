@@ -435,9 +435,11 @@ type constant =
    structure and each type variable stands for the same argument, so a
    function value at either is one instance of its code. Equal leaves are
    not enough: ['a * 'b -> 'b * 'a] lays out alike at ['a = int * int, 'b =
-   int] and at ['a = int, 'b = int * int], two instances of its code. *)
+   int] and at ['a = int, 'b = int * int], two instances of its code.  A type
+   whose parts are shared can be far larger than the source that writes it,
+   so what a search of the table walks of types is counted in [work]. *)
 module Constant_key = struct
-  type t = { stamp : int; assignment : assignment; ty : Types.t }
+  type t = { work : Work.t; stamp : int; assignment : assignment; ty : Types.t }
 
   let argument_for assignment variable =
     List.find_map
@@ -448,8 +450,11 @@ module Constant_key = struct
         else None)
       assignment
 
-  let rec same_type assignment ty assignment' ty' =
-    let same a b = same_type assignment a assignment' b in
+  let rec same_type work assignment ty assignment' ty' =
+    Work.types work 1;
+    let same a b = same_type work assignment a assignment' b in
+    (ty == ty' && assignment == assignment')
+    ||
     match (Types.revealed_view ty, Types.revealed_view ty') with
     | Variable variable, Variable variable' ->
         Option.equal
@@ -471,7 +476,7 @@ module Constant_key = struct
 
   let equal key key' =
     Int.equal key.stamp key'.stamp
-    && same_type key.assignment key.ty key'.assignment key'.ty
+    && same_type key.work key.assignment key.ty key'.assignment key'.ty
 
   (* The stamp and the type's first levels, each type variable as the
      leaves it stands for, so equal keys hash alike, and the objects of a
@@ -481,6 +486,7 @@ module Constant_key = struct
     let rec type_hash depth ty =
       if depth = 0 then 0
       else
+        let () = Work.types key.work 1 in
         let parts tag tys =
           Hashtbl.hash (tag, List.map (type_hash (depth - 1)) tys)
         in
@@ -2194,7 +2200,7 @@ and constant_atom cx span ty (value : Value.t) : constant =
   | None -> Data value
   | Some stamp -> (
       let key =
-        { Constant_key.stamp; assignment = place_assignment cx.place; ty }
+        { Constant_key.work = cx.state.work; stamp; assignment = place_assignment cx.place; ty }
       in
       match Constant_table.find_opt cx.state.constants key with
       | Some constant -> constant
@@ -2732,7 +2738,7 @@ let constant t place span ty value =
       | Some stamp -> (
           match
             Constant_table.find_opt t.settled_constants
-              { stamp; assignment = place_assignment place; ty }
+              { work = Work.fresh ~limit:max_int (); stamp; assignment = place_assignment place; ty }
           with
           | Some constant -> constant
           | None ->

@@ -52,6 +52,18 @@ let guards ?(beside = "") ~functions ~rows () =
               Printf.sprintf "f%d (1, (%s))" (f + 1) (columns (Fun.const "true"))))
       ^ beside)
 
+(* A list of [values] constructed values, each at a type whose parts are shared
+   and which written out has some 800,000 nodes. *)
+let shared_types values =
+  let four_hundred part = String.concat " * " (List.init 400 (Fun.const part)) in
+  "type a0 = int\n"
+  ^ lines 10 (fun i -> Printf.sprintf "type a%d = a%d * a%d\n" i (i - 1) (i - 1))
+  ^ Printf.sprintf "datatype 'a e = E of int\ndatatype 'a d = D of (%s) e\n" (four_hundred "'a")
+  ^ Printf.sprintf "val one : (%s) e = E 3\n" (four_hundred "a10")
+  ^ "fun mk (0, v) = [] | mk (n, v) = D v :: mk (n - 1, v)\n"
+  ^ Printf.sprintf "val t : a10 d list = mk (%d, one)\n" values
+  ^ "fun main () = let val u = t in Log.line \"x\" end\n"
+
 (* The answer of a build of [text] and the bytes it allocated. *)
 let built text =
   let before = Gc.allocated_bytes () in
@@ -133,6 +145,12 @@ let () =
           test "a longer one is refused"
             (refused ~megabytes:420. ~at:"test.sml:" (refs_in_refs 4000)
                ~parts:[ too_large ^ "its "; "the largest is g"; "make its types smaller" ]);
+          test "values at shared types"
+            (refused ~megabytes:900. ~at:"test.sml:17:" (shared_types 1000)
+               ~parts:[ "more than 256 leaves" ]);
+          test "many values at shared types"
+            (refused ~megabytes:4500. ~at:"test.sml:17:5: " (shared_types 20_000)
+               ~parts:[ too_large; "is main, whose code, values or types" ]);
         ] );
       ( "copies",
         [
