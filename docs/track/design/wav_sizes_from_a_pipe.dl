@@ -1,0 +1,10 @@
+item(id: :wav_sizes_from_a_pipe, title: "Which sizes the common recorders leave in a WAV that they write to a pipe", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Wav says of a file whose head states 0 or 4294967295 bytes that it does not say how long it is,
+    and gives the command that makes a readable WAV of it. Some recorders are said to leave another
+    placeholder, near 2 GiB (arecord and sox, not checked in their sources). Such a file is refused
+    too, but as cut short, and copying it again does not help. Read what those programs write at a
+    pinned release, and tell such a size as the other two are told.
+  """).
+}

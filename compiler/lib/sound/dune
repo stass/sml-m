@@ -1,0 +1,8 @@
+; Recordings: a WAV file as samples (Wav), the
+; samples at the one rate that a board plays (Sample_rate), and each as one
+; byte of the telephone's law (Mu_law).  Whole numbers alone, so every host
+; makes the same bytes of a file.  Pure: no I/O.
+
+(library
+ (name sound)
+ (wrapped false))

@@ -908,6 +908,34 @@
   (run %{test} %{workspace_root}/spec/bluetooth/cases))
  (libraries tables syntax typing code basis driver str alcotest qcheck-core qcheck-alcotest))
 
+; The files of [sounds]: what a second converter makes of its own, and files made
+; by hand.
+
+(library
+ (name wav_files)
+ (wrapped false)
+ (modules wav_files))
+
+(rule
+ (deps sound_reference/convert.rb)
+ (action
+  (with-stdout-to
+   sound_cases.txt
+   (run %{env:RUBY=ruby} sound_reference/convert.rb))))
+
+(test
+ (name test_sound)
+ (modules test_sound)
+ (deps sound_cases.txt)
+ (libraries wav_files sound kind driver tables alcotest)
+ (action
+  (run %{test} sound_cases.txt)))
+
+(test
+ (name fuzz_sound)
+ (modules fuzz_sound)
+ (libraries wav_files sound kind driver alcotest qcheck-core qcheck-alcotest))
+
 ; The example of a part on an SPI bus, whose project file is read as it stands.
 (test
  (name test_device_table)

@@ -5,8 +5,8 @@
 # The table generator: renders the tables of spec/isa, spec/image,
 # spec/trace, spec/codec, spec/budget, spec/bluetooth, spec/sched, spec/run
 # and spec/slot (SOURCES in tables.rb) for one language into a directory it
-# owns; spec/sched, spec/run and spec/slot only in C, and
-# spec/budget/library.dl only in OCaml.
+# owns; spec/sched, spec/run and spec/slot only in C but for the capacity of
+# the largest slot, and spec/budget/library.dl only in OCaml.
 #
 #   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h,
 #                                     smlm_codec.h, smlm_sched.h, smlm_run.h,
@@ -23,7 +23,8 @@
 #                                     library_types.mli, library.mli, library.ml
 #                                     (spec/budget/library.dl) and
 #                                     bluetooth_types.mli, bluetooth.mli,
-#                                     bluetooth.ml
+#                                     bluetooth.ml and slot_types.mli,
+#                                     slot.mli, slot.ml (spec/slot/slot.dl)
 #   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h and smlm_bluetooth.h for
 #                                     the one board whose slot is RAM and whose
 #                                     console is Bluetooth's, in place of the

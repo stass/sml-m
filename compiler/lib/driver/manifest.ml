@@ -42,7 +42,7 @@ let process_keys =
     "mailbox_bytes"; "registrations"; "on_fault"; "on_exit"; "restart_limit"; "restart_window_ms" ]
 
 (* The tables and keys of a manifest that nothing here acts on. *)
-let idle_tables = [ "route" ]
+let idle_tables = [ "route"; Sound_table.key ]
 let idle_app_keys =
   [ "id"; "abi"; "weight"; "pending_io"; "fuel_per_period"; "imports"; "pool_blocks" ]
 

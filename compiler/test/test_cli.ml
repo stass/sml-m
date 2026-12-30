@@ -250,6 +250,8 @@ let manifests_refused () =
       (manifest ^ class_table ~name:"b" ~entry:"main" ~start:1 6,
        "app.toml:15:1: [[process]] stack_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       ("[app]\nid = \"a\"\n" ^ process_table, "app.toml:2:1: [app] id: nothing in this smlmc acts on the key, so it is refused");
+      ("[sounds]\ndoorbell = \"doorbell.wav\"\n" ^ manifest,
+       "app.toml:1:1: sounds: nothing in this smlmc acts on the key, so it is refused");
       ("[board]\n" ^ manifest, "app.toml:1:1: board: the project file has no such key, only \
        libraries, app, process, devices and bluetooth");
       ("libraries = [\"servo\"]\n" ^ manifest,

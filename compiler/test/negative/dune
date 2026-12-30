@@ -15,7 +15,8 @@
   (glob_files ../../lib/core/.core.objs/byte/*.cmi)
   (glob_files ../../lib/eval/.eval.objs/byte/*.cmi)
   (glob_files ../../lib/lower/.lower.objs/byte/*.cmi)
-  (glob_files ../../lib/ssa/.ssa.objs/byte/*.cmi))
+  (glob_files ../../lib/ssa/.ssa.objs/byte/*.cmi)
+  (glob_files ../../lib/sound/.sound.objs/byte/*.cmi))
  (action
   (run
    sh
@@ -29,4 +30,5 @@
    ../../lib/core/.core.objs/byte
    ../../lib/eval/.eval.objs/byte
    ../../lib/lower/.lower.objs/byte
-   ../../lib/ssa/.ssa.objs/byte)))
+   ../../lib/ssa/.ssa.objs/byte
+   ../../lib/sound/.sound.objs/byte)))

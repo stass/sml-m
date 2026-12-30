@@ -232,6 +232,7 @@ class TestSlot < Minitest::Test
                                      :esp32s3_erase_bytes, :esp32s3_page_bytes)
     assert_equal [0x10000200, 0x10100000, 0x10101000, 0x40000],
                  constants.values_at(:rp2040_identity_address, :rp2040_header_address, :rp2040_image_address, :rp2040_capacity)
+    assert_equal [0x40000], model.rows(:slot_bound, name: :greatest_capacity).map(&:value)
   end
 end
 

@@ -13,6 +13,13 @@ M0 in progress (repo + skeletons). Today:
 * `docs/brief-template.md`: brief form for every item handed over.
 * `docs/optimizations.md`: how optimizations are found (recipes) + every one
   in the tree w/ measured gain, worst program, source; those not kept, w/ reason.
+* `compiler/lib/sound`: `Wav` (file -> samples, every refusal of a file), `Sample_rate` (-> 16,000 a
+  second), `Mu_law` (-> bytes); whole numbers alone. `Sound_table` (`lib/driver`) = `[sounds]` over
+  them: `of_top` judges names + paths, `converted` reads through a `Libraries.reader`; bounds
+  `Wav.max_bytes`, `most_samples`, `Slot.greatest_capacity` (generated from `spec/slot`, `slot_bound`).
+  `Manifest` refuses the table as one nothing acts on (`idle_tables`). Tests `test/test_sound.ml` against
+  the second converter `test/sound_reference/convert.rb` (with a FILE: that file's bytes),
+  `test/fuzz_sound.ml` (corpus + hand-made files = `test/wav_files.ml`; long: `QCHECK_LONG=1`).
 * `spec/budget/library.dl`: the key `libraries`, name form, bound -> generated
   OCaml `Library`. `Library_names` = the judged list of one project file (+ the
   text "which line to add"); `Libraries.read` = the walk from it over the two

@@ -158,6 +158,11 @@ chip_figure(chip: c, name: "_image_address", value: b + s + e) if
 chip_figure(chip: c, name: "_capacity", value: k) if chip(name: c, capacity: k).
 chip_figure(chip: c, name: "_page_bytes", value: p) if mapped_flash(chip: c, page_bytes: p).
 
+# What the compiler holds a build to before a board is chosen: no slot of a
+# board takes more than the largest one.
+relation slot_bound(name: symbol, value: integer) lone per name.
+slot_bound(name: :greatest_capacity, value: m) if m = max(k) { chip(capacity: k) }.
+
 constant(name: n, value: v) if
   chip_figure(chip: c, name: f, value: v), n = symbol(cat(string(c), f)).
 

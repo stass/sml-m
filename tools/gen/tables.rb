@@ -374,6 +374,12 @@ module Gen
       layouts: false
     ),
     SLOT,
+    # The one figure of the slots that the compiler has a use for, which has no
+    # chip: the most bytes that any board takes.
+    Source.new(
+      spec: :slot, path: "spec/slot/slot.dl", uses: [], languages: %w[ocaml],
+      constants: :slot_bound, enums: [], layouts: false
+    ),
     RAM_SLOT,
     BLUETOOTH,
     CONSOLE_BLUETOOTH

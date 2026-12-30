@@ -901,8 +901,8 @@ A project file names recordings under `[sounds]`, one line for each, and the bui
 **The conversion is one function of the file's bytes.** It reads no clock and no float of the host: a float sample is taken apart as a bit pattern, and every step is on whole numbers, so two hosts give the same bytes.
 
 - *A sample* of any width is a number at one scale. Two channels are its mean.
-- *The rate.* A file of 16,000 samples a second is taken as it is. For any other, the sample at an instant is the weighted mean of the file's samples about that instant, silence before the first and after the last. The weights are one curve, a sine over its angle under a smooth window, stretched to the lower of the two rates: so one short table serves every rate from 8,000 to 48,000, and a rate needs no filter of its own. The curve passes what lies below about 6,700 hertz, or the same part of a lower rate, and what would come back as a mirrored tone is 70 dB down or more. Dividing by the weights keeps a constant level constant.
-- *The law.* Each result is one byte by G.711's µ-law, cut off at its greatest level where the filter overshoots.
+- *The rate.* A file of 16,000 samples a second is taken as it is. For any other, the sample at an instant is the weighted mean of the file's samples about that instant, silence before the first and after the last. The weights are one curve, a sine over its angle under a smooth window [Q12], stretched to the lower of the two rates: so one short table serves every rate from 8,000 to 48,000, and a rate needs no filter of its own. The curve passes what lies below about 6,900 hertz, or the same part of a lower rate, and what lies above 8,000, which would come back as a mirrored tone, is 75 dB down (computed with single tones). Dividing by the weights keeps a constant level constant.
+- *The law.* Each result is one byte by G.711's µ-law [Q10], cut off at its greatest level where the filter overshoots.
 
 **Cost.** At most some 210 products for each converted sample, for a file of 48,000 a second: 55 million for a table that fills the largest slot.
 

@@ -14,7 +14,8 @@ type file = Contents of string | Absent | Refused of string
 
 (** How a build reads a file of the project: [path] is relative to the directory of
     the program's project file, and a file of more than [limit] bytes is [Refused].
-    Each path asked for is a library's of a judged name. *)
+    No path asked for leaves that directory by its spelling: it is a library's of a
+    judged name, or one that {!Sound_table} judged. *)
 type reader = path:string -> limit:int -> file
 
 type t
