@@ -56,7 +56,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [43 Timed pulses](43-timed-pulses.md)
 - [44 Displays: a picture is a value](44-displays.md)
 - [45 A part that is named and used](45-named-and-used.md)
-- [46 Small games: a frame of things, and chance](46-small-games.md) (no library `game`: `Screen.frame`, `Screen.overlap` and `Random.below`; two names wait for the owner)
+- [46 Small games: a frame of things, and chance](46-small-games.md) (no library `game`: `Screen.frame`, `Screen.overlap` and `Random.below`)
 - [47 A board that is a USB keyboard, a mouse or a gamepad](47-usb-keyboard-and-mouse.md)
 - [48 Listening to a pin](48-listening-to-a-pin.md)
 - [49 Recorded sound: a file beside the program, and a speaker](49-recorded-sound.md)

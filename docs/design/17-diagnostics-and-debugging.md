@@ -50,7 +50,7 @@ A record is a header followed by its payload, with no padding. Every field of a 
 
 | Kind | Role | Payload |
 |---|---|---|
-| `init` | Input | Format version; cost profile; `tick_hz`; the size of an event record; the members of the configuration in the order of their declaration; the set of arena classes the host supplied; the digest of the environment that a load admits against (section 14); the build identifier |
+| `init` | Input | Format version; cost profile; `tick_hz`; the start of chance, so that a replay draws the same numbers (section 46); the size of an event record; the members of the configuration in the order of their declaration; the set of arena classes the host supplied; the digest of the environment that a load admits against (section 14); the build identifier |
 | `load` | Input | The count of entries the host passed and whether the selection was null; the records of what the load read follow, as many as its reads, never as many as a count it refused (section 10, "The load in a trace"). No range or other address is recorded. |
 | `entry` | Input | One entry as the load read it, in the host's order: its number, whether it is required, the image's length and digest, the scalar members of its policy and the count of each list; a `policy_item` record follows for each element the load read |
 | `policy_item` | Input | One element of a list of the entry before it, such as a grant or a binding, with the list it belongs to |

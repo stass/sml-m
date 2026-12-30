@@ -63,5 +63,5 @@ item(id: :overlap_and_chance_names, title: "Screen.overlap and Random.below: two
     one another.
     Recommended: 1 as written, and 2a; if a word for each process is too much, 2b before 2a2.
   """).
-  asks(question: "Are Screen.overlap (ball, bat), and Random.below 63 as a function that needs nothing declared, with the chip asked once at the start, one new instruction and one word in each process's record for it, what you want? Recommended: yes to both.").
+  closed(as: :done, note: "The owner on 29 December 2026: the names Screen.overlap and Random.below are accepted, and so are four bytes in the record of every process, so that a program declares nothing (1 as written, and 2a).").
 }
