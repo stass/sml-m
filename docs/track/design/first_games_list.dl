@@ -1,0 +1,32 @@
+item(id: :first_games_list, title: "The six games of the first release and the part of each wait for the owner", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Are these the six games of the first release, each on this part: Gaps, Rocks and Bends on a Pico with the kit's screen, Snake and Roll on the micro:bit, Wall on the T-Deck, and Bends a second time in color on the panel? Recommended: yes.").
+  body(text: """
+    Design 50, "The six". The owner on 30 December 2026: "let's implement some cool classic ones
+    [a racer and a ship among rocks are named] -- come up with a good list of cool games that
+    use minimal keys/kbd". Sixteen candidates are judged in design 50, "The candidates".
+
+    Gaps   a flier through gaps in walls        kit's screen, 1 button    needs nothing new
+    Snake  a snake that grows                   micro:bit, A and B        Screen.grid (plan L4.5)
+    Wall   a bat, a ball, a wall of bricks      T-Deck, the trackball     needs nothing new
+    Rocks  a ship among rocks                   kit's screen, 4 buttons   Screen.lines, Tone.next
+    Bends  a racer, the road to the horizon     kit's screen, 2 buttons   Screen.lines
+           the same in color                    panel, the board's A, B   needs nothing new
+    Roll   a marble rolled by tilting           micro:bit, its sensor     a library for the sensor
+
+    By the model of a Pico, with a stand-in frame and no board timed: Bends returns 30 frames a
+    second with 24 rows of road and 27 with 32; Rocks 30 with eleven rocks adrift, at 78% of its
+    time. On the panel Bends takes an estimated sixth of a frame. The panel's board, the Interstate 75 W, is experimental in 0.1 and
+    follows it (plan, "The first release"), so the plan lets the form in color (L6.7) follow too;
+    an answer that wants it in the release brings that board in for it.
+
+    A. These six. Recommended: each part is shown, and the two kinds that were named are in.
+    B. Quick, a duel of who presses first, in Roll's place: the micro:bit's sensor then needs no
+       library for the release, and stays unused by a game.
+    C. Hop, a runner that jumps, and Rally, two bats and a ball for two people, in the place of
+       Rocks and Bends: nothing new is built, and neither named kind is there.
+    D. Eight: the six with Hop and Rally. Two more examples to keep, each about 40 lines.
+  """).
+}

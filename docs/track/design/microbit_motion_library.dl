@@ -1,0 +1,11 @@
+item(id: :microbit_motion_library, title: "The micro:bit's motion sensor has no library: two examples write its registers themselves", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :design).
+  body(text: """
+    examples/marble and examples/tilt each carry a structure Motion that wakes the LSM303AGR and
+    reads its three axes over I2c.exchange. It is a part, and so a library by design 37's table:
+    a sensor that is named by its type, with a read in fixed units. Design 50's game Roll is the
+    third program that would carry the registers. Plan row L6.10; the part's sheet is fetched and
+    cited there, and a stand-in joins the runners' parts.
+  """).
+}

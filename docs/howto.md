@@ -1894,6 +1894,8 @@ each test's comment names its seed).
   counts once, by a record of each process), and `cost_of` in `app_differential.ml` takes the
   difference of two counts of calls in every build of `Off_switches` (`test/off_switches.ml`, the
   off switches of both differential tests; a new option goes there).
+  Built alone (`--target app_runner_counts`), `counted_interp.c` compiles for some 15 minutes; bytes on a
+  bus = its `closed DEVICE N sent HEX` lines, two pairs of lines an exchange.
 * `Locality_facts` (lib/core; M6.5c) = the validated core program as
   spec/locality's facts (`print layout checked`: text, one flat row per
   line; the schema's relations, plain OCaml `Row`, no generator: only

@@ -1,0 +1,26 @@
+item(id: :first_games_names, title: "The names of the first games wait for the owner", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Are Gaps, Snake, Wall, Rocks, Bends and Roll the names of the six games, as their directories in examples/ and on their pages, with each described by its kind and never by the name of a game that exists? Recommended: yes.").
+  body(text: """
+    Design 50, "Decisions every reader needs" and "The candidates", which has a name for each of
+    the sixteen. The rule: no program, page or document of the project carries the name, a
+    character, a level or a graphic of a game that exists; a game is described by its kind.
+
+    Gaps    a flier that must pass through gaps in walls
+    Snake   a snake that grows as it eats (the kind's common word, and plan row L4.2's example)
+    Wall    a bat, a ball and a wall of bricks
+    Rocks   a ship among rocks
+    Bends   a racer whose road runs to the horizon and bends
+    Roll    a marble rolled by tilting the board
+
+    The names were judged by what is widely known; no register was searched. Design 46 and plan
+    row L4.3 name their games by kind too.
+
+    A. These names. Recommended.
+    B. No name beside the kind: examples/racer, examples/ship. Nothing to clear, and two games
+       of one kind could not be told apart.
+    C. Other names, which the owner gives.
+  """).
+}

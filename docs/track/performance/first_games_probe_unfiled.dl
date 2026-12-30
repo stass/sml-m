@@ -1,0 +1,21 @@
+item(id: :first_games_probe_unfiled, title: "The probe of the racer and of the ship among rocks is not filed, and no frame of either was timed on a board", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    Design 50, "Costs": steps, bytes and exchanges counted on the runners' stand-in chip, cycles
+    modeled for a Cortex-M0+, the wire computed, and the panel's time estimated from the record of
+    the fire. The frame of the probe was a stand-in for the library's, and the model ran images of
+    an earlier build of the compiler. The probe's programs, its changed copy of screen, its
+    figures and its pictures are to be filed in the records repository and cited in the section.
+    Plan rows L6.4 to L6.11 time each game on its part.
+  """).
+  idea(name: :bends_thirty_with_24_rows, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz the racer with 24 rows of road returns thirty frames a second, and with 32 rows no fewer than twenty (plan L6.9)",
+    verdict: :untested, evidence: "").
+  idea(name: :rocks_thirty_with_eleven, claim: "On the same parts the ship among rocks returns thirty frames a second with eleven rocks adrift (plan L6.8)",
+    verdict: :untested, evidence: "").
+  idea(name: :bends_on_the_panel_a_sixth, claim: "On an Interstate 75 W a frame of the racer on the panel, 20 rows in color, takes less than 8 ms (plan L6.7)",
+    verdict: :untested, evidence: "").
+  idea(name: :one_lit_question_a_frame, claim: "A frame that asks a one-color chip once whether it is lit, and not for each rectangle, saves 15 to 20 exchanges of 0.21 ms in a frame of the ship among rocks; settled by the exchanges of the library's own frame in the game's counting test",
+    verdict: :untested, evidence: "").
+  idea(name: :order_of_things_kept, claim: "The same eleven rocks handed to a frame in the opposite order at each frame cost twice the steps and bytes",
+    verdict: :confirmed, evidence: "Counted in the probe of design 50, frames 20 to 150: 62,667 steps, 589 bytes and 64.0 exchanges a frame against 30,035, 263 and 30.2 with the order kept.").
+}

@@ -10,6 +10,6 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on 
     times of the returns of frames that follow one another, and of two screens in one loop,
     whose rate the design does not promise (L4.3).
   """).
-  idea(name: :breakout_within_eight_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of Breakout with 32 bricks takes less than 8 ms (plan L4.3)",
+  idea(name: :wall_of_bricks_within_eight_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of the wall of 32 bricks takes less than 8 ms (plan L4.3)",
     verdict: :untested, evidence: "").
 }

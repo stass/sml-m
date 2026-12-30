@@ -1,0 +1,21 @@
+item(id: :lines_at_the_top_level, title: "A picture of lines as a top-level value: the probe's maker uses an array, which build-time evaluation refuses", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :design).
+  body(text: """
+    Design 50, "A picture of lines": val ship = Screen.lines (...) is how a person writes it, as
+    val heart = Screen.picture [...] is. The maker of the probe lights its dots in an array of
+    bytes and makes the picture's bytes from it. As a top-level value the build refuses it:
+    "creating an array, which build-time evaluation may not run" (design 4, "What a top-level
+    value may not do"). The probe made its pictures in main.
+
+    A. The maker makes its bytes without an array: it lists its dots, sorts them by their byte
+       and joins them. It works at the top level with the language as it is. Not counted; the
+       racer makes its road of 32 rows in each frame, 21,426 steps with the array.
+    B. Design 4 admits, at build time, an array that the call which made it drops, so that no
+       value keeps it. One maker for both uses. It narrows a refusal of the language.
+    C. Two makers, one for each use: a fact in two places.
+    Plan row L6.2 settles it first, with the steps of the road by A and by B.
+  """).
+  idea(name: :lines_by_sorted_dots, claim: "A maker of Screen.lines without an array, which sorts its dots, makes a road of 32 rows in fewer than 30,000 steps; settled by the counting test of plan row L6.2",
+    verdict: :untested, evidence: "").
+}
