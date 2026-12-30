@@ -4042,6 +4042,12 @@ foreach(row IN ITEMS "NOTHING_FOUND|test_pulse_that_is_gone"
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*test_looks\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # The seeded faults of a board that is a USB keyboard (ports/usb), each of which passes
 # only if the named case fails.  Of the gestures: a sleep that ends the debt of a
 # release; a release handed over before its press was fetched; one that goes only in
