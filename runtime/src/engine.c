@@ -1236,14 +1236,26 @@ smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
 	return (true);
 }
 
+/* Fills callers with those that read finds in stack, and returns their count. */
+static uint32_t
+callers_in(smlm_callers_t read, const uint32_t *stack,
+    uint32_t callers[SMLM_HEALTH_CALLERS])
+{
+	uint32_t count;
+
+	smlm_callers_read(&read, stack, 0);
+	count = smlm_callers_count(&read);
+	for (uint32_t i = 0; i < count; i++)
+		callers[i] = read.places[i];
+	return (count);
+}
+
 uint32_t
 smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, uint32_t callers[SMLM_HEALTH_CALLERS])
 {
 	const uint32_t slot = slot_of(app);
 	const smlm_process_slot_t *s;
-	smlm_callers_t all;
-	uint32_t count;
 
 	if (process >= smlm_engine_processes(e, slot))
 		return (0);
@@ -1251,12 +1263,25 @@ smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
 	if (s == NULL)
 		return (0);
 	/* What no clearing has passed is still in the stack. */
-	all = s->callers;
-	smlm_callers_read(&all, s->stack, 0);
-	count = smlm_callers_count(&all);
-	for (uint32_t i = 0; i < count; i++)
-		callers[i] = all.places[i];
-	return (count);
+	return (callers_in(s->callers, s->stack, callers));
+}
+
+bool
+smlm_health_place(const smlm_engine_t *e, smlm_app_id_t app, uint32_t process,
+    smlm_place_t *out)
+{
+	const uint32_t slot = slot_of(app);
+	const smlm_process_slot_t *s;
+
+	if (process >= smlm_engine_processes(e, slot) ||
+	    process_state(&e->apps[slot], process) != SMLM_PROCESS_LIVE)
+		return (false);
+	s = &e->apps[slot].peers->slots[process];
+	*out = (smlm_place_t){ .at = smlm_process_pc(s->process).raw };
+	out->caller_count = callers_in(
+	    (smlm_callers_t){ .base = smlm_process_base(s->process).raw },
+	    s->stack, out->callers);
+	return (true);
 }
 
 /* Hands the driver of each device that a loaded app holds its binding's values. */

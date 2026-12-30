@@ -61,15 +61,17 @@
  * Its exit statuses are host_loop.h's.  It ends with HOST_EXIT_REFUSED and one
  * diagnostic, having
  * run nothing, at any refusal of steps 1 to 4; with HOST_EXIT_SUCCESS when
- * the engine is idle with nothing outstanding and no fault has ended a process
+ * no process is left and no fault has ended one
  * that the engine did not start again; with HOST_EXIT_FAILED when one has; with
  * HOST_EXIT_ENDED when a
  * run finds the end of the engine's time; and by the signal itself, its
  * default action restored and the signal raised again once the port is
  * quiet, at the first SIGINT or SIGTERM, so the shell that started smlm
  * sees how it ended.  An image with no process class loads and runs
- * nothing.  A process's result is dropped, since smlm offers no exit route,
- * and it has no orderly end (tracker smlm_idle_end_stands_in).
+ * nothing.  A program of which a process waits where nothing can wake it goes on
+ * until a signal, and is told of once.  A process's result is dropped, since smlm
+ * offers no exit route (tracker program_sets_no_exit_status),
+ * and it has no orderly end (tracker smlm_orderly_end).
  *
  * In logical time smlm reads the schedule whole (schedule.h) before
  * anything runs, makes the engine with the configuration and tick rate of
@@ -139,6 +141,9 @@
 /* The most bytes of the places that smlmc writes of a project file. */
 #define	PLACES_MAX	((size_t)1 << 20)
 
+/* The most processes that wait for ever of which each has a line. */
+#define	WAITS_SAID	8
+
 /*
  * The defaults of the reader's limits: the bytes and
  * the records of a schedule, which bound what smlm reads and the plan it
@@ -190,19 +195,23 @@ typedef struct held {
 	void		*arenas[3];	/* by memory class code - 1 */
 	smlm_posix_t	*port;
 	uint32_t	*said;		/* of watched_t */
+	bool		*stops_said;	/* of watched_t */
 	int		 signo;		/* what ended a board's command */
 } held_t;
 
 /*
  * The apps of a run in real time, and for each of their process slots, app by
  * app and those that no process has begun in too, how many of the faults in it
- * have been said.
+ * have been said; for each app whether it was said that the engine stopped it; and
+ * whether it was said that what is left waits for ever.
  */
 typedef struct {
 	const smlm_engine_t	*e;
 	const image_t		*images;
 	uint32_t		 count;
 	uint32_t		*said;
+	bool			*stops_said;
+	bool			 waits_said;
 } watched_t;
 
 static bool		 add_room(uint32_t *share, size_t bytes);
@@ -210,7 +219,7 @@ static int		 follow(const options_t *o, const schedule_t *plan,
 			    smlm_posix_t *p, smlm_engine_t *e);
 static bool		 hold_console(void);
 static int		 idle_status(const watched_t *w);
-static void		 say_faults(void *ctx);
+static bool		 look_after_run(void *ctx, smlm_result_t result);
 static bool		 parse_limit(const char *name, const char *text,
 			    uint64_t *out);
 static bool		 parse_options(int argc, char *argv[], options_t *o);
@@ -510,9 +519,8 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
  * after it, and the count of all.
  */
 static void
-say_faults(void *ctx)
+say_faults(const watched_t *w)
 {
-	const watched_t *w = ctx;
 	smlm_process_health_t health;
 	uint32_t *said = w->said;
 	uint32_t fresh, kept;
@@ -541,11 +549,115 @@ say_faults(void *ctx)
 	}
 }
 
+/* Whether a process of any app is live or is to be started again. */
+static bool
+process_left(const watched_t *w)
+{
+	smlm_app_health_t whole;
+
+	for (uint32_t i = 0; i < w->count; i++)
+		if (smlm_health_app(w->e, (smlm_app_id_t){ .number = i + 1 },
+		    &whole) && (whole.state == SMLM_APP_RUNNING ||
+		    whole.state == SMLM_APP_RESTARTING))
+			return (true);
+	return (false);
+}
+
 /*
- * The status of an engine that has gone idle: HOST_EXIT_FAILED when a fault ended
- * a process that the engine did not start again, as it starts none that a program
- * began, or an app was stopped because a process had
- * spent its restarts, which is said here, and HOST_EXIT_SUCCESS otherwise.
+ * Says of each live process of the app of an image where it waits, of room at
+ * most, and returns how many there are.
+ */
+static uint32_t
+say_waits_of(const watched_t *w, uint32_t app, uint32_t room)
+{
+	const image_t *image = &w->images[app];
+	fault_image_t lines;
+	smlm_place_t place;
+	uint32_t waits = 0;
+
+	fault_image_read(&lines, image->file.bytes, image->file.size);
+	for (uint32_t p = 0; p < smlm_engine_processes(w->e, app); p++) {
+		if (!smlm_health_place(w->e,
+		    (smlm_app_id_t){ .number = app + 1 }, p, &place))
+			continue;
+		if (waits++ < room)
+			wait_say(stderr, &lines, &(fault_told_t){
+			    .image_untrusted = image->path, .process = p,
+			    .offset = place.at, .callers = place.callers,
+			    .caller_count = place.caller_count });
+	}
+	if (waits != 0 && room != 0)
+		lines_say_missing(stderr, &lines);
+	return (waits);
+}
+
+/*
+ * Says what is left of a program that nothing can wake, and that it goes on.  smlm
+ * hands no program a device, so in an idle engine without a wake time every live
+ * process waits for ever.
+ */
+static void
+say_waits(const watched_t *w)
+{
+	uint64_t waits = 0;
+
+	for (uint32_t i = 0; i < w->count; i++)
+		waits += say_waits_of(w, i, waits < WAITS_SAID ?
+		    WAITS_SAID - (uint32_t)waits : 0);
+	if (waits > WAITS_SAID)
+		fprintf(stderr, "So do %" PRIu64 " more.\n", waits - WAITS_SAID);
+	fputs("The program goes on until you stop it, for example with Ctrl-C.\n",
+	    stderr);
+}
+
+/*
+ * Says of each app that the engine has stopped since the last call that it did so,
+ * because a process had spent its restarts.
+ */
+static void
+say_stopped_apps(const watched_t *w)
+{
+	smlm_app_health_t whole;
+
+	for (uint32_t i = 0; i < w->count; i++)
+		if (!w->stops_said[i] && smlm_health_app(w->e,
+		    (smlm_app_id_t){ .number = i + 1 }, &whole) &&
+		    whole.state == SMLM_APP_ESCALATED) {
+			say(w->images[i].path, "stopped: a process that starts "
+			    "again ended more often than its restart_limit "
+			    "allows");
+			w->stops_said[i] = true;
+		}
+}
+
+/*
+ * What follows each run: the faults and the stops of apps since the last are said,
+ * and once nothing wakes the engine any more, the processes that still wait.
+ * Answers whether a process is left, which is looked at only then.
+ */
+static bool
+look_after_run(void *ctx, smlm_result_t result)
+{
+	watched_t *w = ctx;
+	bool left;
+
+	say_faults(w);
+	say_stopped_apps(w);
+	if (result.reason != SMLM_RUN_IDLE || result.wake != SMLM_NEVER)
+		return (true);
+	left = process_left(w);
+	if (left && !w->waits_said) {
+		say_waits(w);
+		w->waits_said = true;
+	}
+	return (left);
+}
+
+/*
+ * The status of an engine none of whose processes is left: HOST_EXIT_FAILED when
+ * a fault ended a process that the engine did not start again, as it starts none
+ * that a program began, or an app was stopped because a process had spent its
+ * restarts, and HOST_EXIT_SUCCESS otherwise.
  */
 static int
 idle_status(const watched_t *w)
@@ -558,12 +670,8 @@ idle_status(const watched_t *w)
 		const smlm_app_id_t app = { .number = i + 1 };
 
 		if (smlm_health_app(w->e, app, &whole) &&
-		    whole.state == SMLM_APP_ESCALATED) {
-			say(w->images[i].path, "stopped: a process that starts "
-			    "again ended more often than its restart_limit "
-			    "allows");
+		    whole.state == SMLM_APP_ESCALATED)
 			status = HOST_EXIT_FAILED;
-		}
 		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i); p++)
 			if (smlm_health_process(w->e, app, p, &health) &&
 			    health.faults != 0 && (!started_again(&health) ||
@@ -592,6 +700,7 @@ release(held_t *h)
 	schedule_free(&h->plan);
 	free(h->schedule.bytes);
 	free(h->said);
+	free(h->stops_said);
 	if (h->images != NULL) {
 		for (size_t i = h->count; i > 0; i--)
 			free(h->images[i - 1].file.bytes);
@@ -1256,13 +1365,15 @@ run_images(held_t *h, size_t count, char *const paths[])
 		slots += smlm_engine_slots(e, i);
 	/* One more, since none of no size is no error. */
 	h->said = calloc((size_t)slots + 1, sizeof(*h->said));
-	if (h->said == NULL) {
+	h->stops_said = calloc(count, sizeof(*h->stops_said));
+	if (h->said == NULL || h->stops_said == NULL) {
 		fputs(TOOL ": out of memory\n", stderr);
 		return (HOST_EXIT_REFUSED);
 	}
 	watched = (watched_t){ .e = e, .images = h->images,
-	    .count = (uint32_t)count, .said = h->said };
-	return (host_loop(p, say_faults, &watched) == HOST_END_IDLE ?
+	    .count = (uint32_t)count, .said = h->said,
+	    .stops_said = h->stops_said };
+	return (host_loop(p, look_after_run, &watched) == HOST_END_IDLE ?
 	    idle_status(&watched) : HOST_EXIT_ENDED);
 }
 

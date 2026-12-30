@@ -1069,6 +1069,65 @@ test_callers_stay(smlm_unit_t *unit)
 		    longer);
 }
 
+/* Whether the host is told that the first process goes on at at, called from from. */
+static bool
+goes_on_at(const host_t *h, uint32_t at, uint32_t from)
+{
+	smlm_place_t place;
+
+	return (smlm_health_place(h->e, (smlm_app_id_t){ .number = 1 }, 0,
+	    &place) && place.at == at && place.caller_count == 1 &&
+	    place.callers[0] == from);
+}
+
+/*
+ * A process that waits in a function that its entry called, and faults there, is
+ * told of at the wait and by its caller, in its second life as in its first; and
+ * between the two, as one that there is not, by nothing.
+ */
+static void
+test_place_of_a_wait(smlm_unit_t *unit)
+{
+	const smlm_app_id_t app = { .number = 1 };
+	smlm_place_t place = { .at = 9 };
+	uint32_t spent = 0, back, wait;
+	program_t p = { 0 };
+	host_t h;
+
+	function(&p, 12, WORD, 64);
+	p.classes[0].stack_bytes = STACK_WORDS * 4;
+	smlm_op_call(&p.code, 8, 1);
+	back = smlm_asm_next_pc(&p.code);
+	smlm_op_ret(&p.code, 0, 0);
+	p.functions[p.function_count++] = FUNCTION(smlm_asm_next_pc(&p.code),
+	    12);
+	pair_in(&p, 0, 3000);
+	smlm_op_due(&p.code, 0, 0);
+	wait = smlm_asm_next_pc(&p.code);
+	smlm_op_sleep(&p.code, 0);
+	fault(&p);
+	restarts(&p, ON(RESTART, STOP), 1, 1000);
+	host_open(unit, &h, &p, MS_HZ, 0);
+
+	h.clock = run_out(unit, &h, 0, GRANT, &spent);
+	SMLM_CHECK(unit, goes_on_at(&h, wait, back));
+	h.clock = run_out(unit, &h, h.clock, GRANT, &spent);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_RESTARTING, 0,
+	    SMLM_END_FAULTED));
+	SMLM_CHECK(unit, !smlm_health_place(h.e, app, 0, &place));
+	h.clock = run_out(unit, &h, h.clock, GRANT, &spent);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_LIVE, 1, SMLM_END_FAULTED));
+	SMLM_CHECK(unit, goes_on_at(&h, wait, back));
+	(void)run_out(unit, &h, h.clock, GRANT, &spent);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_ESCALATED);
+	SMLM_CHECK(unit, !smlm_health_place(h.e, app, 0, &place));
+	SMLM_CHECK(unit, !smlm_health_place(h.e, app, 1, &place));
+	SMLM_CHECK(unit, !smlm_health_place(h.e,
+	    (smlm_app_id_t){ .number = 2 }, 0, &place));
+	SMLM_CHECK_EQ(unit, place.at, 9);
+	host_close(&h);
+}
+
 /* Each app is told with its own callers, and one that there is not with none. */
 static void
 test_callers_of_each_app(smlm_unit_t *unit)
@@ -1106,6 +1165,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_begins_clean),
 	SMLM_UNIT_CASE(test_callers_stay),
 	SMLM_UNIT_CASE(test_callers_of_each_app),
+	SMLM_UNIT_CASE(test_place_of_a_wait),
 	SMLM_UNIT_CASE(test_halt_cancels),
 	SMLM_UNIT_CASE(test_policies),
 	SMLM_UNIT_CASE(test_retired),

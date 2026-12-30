@@ -895,17 +895,20 @@ loop_decides(smlm_unit_t *unit)
 	const smlm_result_t deadline = { .reason = SMLM_RUN_DEADLINE };
 	const smlm_result_t grant = { .reason = SMLM_RUN_GRANT, .needed = 3 };
 
-	SMLM_CHECK_EQ(unit, host_loop_next(idle, false), HOST_END_IDLE);
-	SMLM_CHECK_EQ(unit, host_loop_next(timer, false), HOST_WAIT);
-	SMLM_CHECK_EQ(unit, host_loop_next(ended, false), HOST_END_ENDED);
-	SMLM_CHECK_EQ(unit, host_loop_next(stop, false), HOST_RUN);
-	SMLM_CHECK_EQ(unit, host_loop_next(deadline, false), HOST_RUN);
-	SMLM_CHECK_EQ(unit, host_loop_next(grant, false), HOST_RUN);
-	SMLM_CHECK_EQ(unit, host_loop_next(idle, true), HOST_END_SIGNALED);
-	SMLM_CHECK_EQ(unit, host_loop_next(timer, true), HOST_END_SIGNALED);
-	SMLM_CHECK_EQ(unit, host_loop_next(ended, true), HOST_END_SIGNALED);
-	SMLM_CHECK_EQ(unit, host_loop_next(stop, true), HOST_END_SIGNALED);
-	SMLM_CHECK_EQ(unit, host_loop_next(grant, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(idle, false, false), HOST_END_IDLE);
+	SMLM_CHECK_EQ(unit, host_loop_next(timer, false, false), HOST_WAIT);
+	SMLM_CHECK_EQ(unit, host_loop_next(idle, true, false), HOST_WAIT);
+	SMLM_CHECK_EQ(unit, host_loop_next(timer, true, false), HOST_WAIT);
+	SMLM_CHECK_EQ(unit, host_loop_next(ended, false, false), HOST_END_ENDED);
+	SMLM_CHECK_EQ(unit, host_loop_next(stop, false, false), HOST_RUN);
+	SMLM_CHECK_EQ(unit, host_loop_next(deadline, false, false), HOST_RUN);
+	SMLM_CHECK_EQ(unit, host_loop_next(grant, false, false), HOST_RUN);
+	SMLM_CHECK_EQ(unit, host_loop_next(idle, false, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(idle, true, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(timer, false, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(ended, false, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(stop, false, true), HOST_END_SIGNALED);
+	SMLM_CHECK_EQ(unit, host_loop_next(grant, false, true), HOST_END_SIGNALED);
 }
 
 /*
@@ -959,11 +962,13 @@ engine_open(smlm_posix_t **p, smlm_engine_t **e, void **arena)
 	    smlm_start(*e) == SMLM_OK);
 }
 
-/* Counts the runs of a loop. */
-static void
-count_run(void *ctx)
+/* Counts the runs of a loop, whose engine has no process. */
+static bool
+count_run(void *ctx, smlm_result_t result)
 {
+	(void)result;
 	++*(uint32_t *)ctx;
+	return (false);
 }
 
 /*

@@ -7,7 +7,8 @@
 /*
  * What smlm says of a process that a fault stopped, on this computer or on a
  * board: the line of the source, what the process did, and for a size that ran
- * out what to write in the project file.  It is worded from the image that the
+ * out what to write in the project file.  And of one that waits for ever, on this
+ * computer: its line too.  It is worded from the image that the
  * process ran, whose debug section is untrusted, and from the project that the
  * image was built from, if it is at hand.
  */
@@ -86,5 +87,16 @@ void	fault_say_more(FILE *to, const fault_image_t *image,
  */
 void	fault_say_unknown(FILE *to, const project_t *project,
     const fault_told_t *fault, uint32_t count);
+
+/*
+ * Says of a process that nothing can wake any more where it waits and whose it is,
+ * in one line: "chat.sml:12: the process 1 waits here, and nobody can send it a
+ * message any more."  Of wait it reads the image, the process, the offset and the
+ * callers.
+ */
+void	wait_say(FILE *to, const fault_image_t *image, const fault_told_t *wait);
+
+/* Says why the image has no line of the source for a place, where it has none. */
+void	lines_say_missing(FILE *to, const fault_image_t *image);
 
 #endif /* !SMLM_FAULT_WORDS_H */

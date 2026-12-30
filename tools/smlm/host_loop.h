@@ -8,14 +8,15 @@
  * smlm's host loop on the POSIX port in real time: a run on a grant of fuel,
  * then, when
  * nothing is runnable, a wait until the wake time or the doorbell.  It ends
- * on an idle engine with nothing outstanding, on a run that finds the end
+ * on an idle engine none of whose processes is left, on a run that finds the end
  * of the engine's time, and on an interrupt or termination signal, whose
  * handler records the signal, requests a stop and rings the doorbell, so a
  * loop asleep in the wait wakes.  A second signal ends the process at once,
  * by that signal, without the orderly end.
  *
  * The decision after each run is host_loop_next(), a pure function of the
- * run's result and whether a signal was caught; host_loop() applies it.
+ * run's result, whether a process is left and whether a signal was caught;
+ * host_loop() applies it.
  * The caller makes the port quiet after the loop returns.  Hosted C over
  * include/smlmicro.h and the POSIX port; nothing here is part of the
  * runtime, and the signal state is this program's, which owns its process.
@@ -40,8 +41,9 @@
  */
 enum {
 	/*
-	 * Success: the engine idle with nothing outstanding; in logical time,
-	 * the schedule followed to its end.
+	 * Success: every process ended, and none by a fault that the engine did
+	 * not start it again after; in logical time, the schedule followed to
+	 * its end.
 	 */
 	HOST_EXIT_SUCCESS = 0,
 	/* The first status of smlm's band. */
@@ -73,8 +75,8 @@ enum {
 	HOST_EXIT_OUT_OF_RANGE = HOST_EXIT_BAND + 4,
 	/*
 	 * A process last ended by a fault, an app stopped by an escalation, or
-	 * a write that failed in the orderly end.  This smlm ends with it for
-	 * the first alone (tracker smlm_idle_end_stands_in).
+	 * a write that failed in the orderly end.  This smlm has no orderly end
+	 * and ends with it for the first two (tracker smlm_orderly_end).
 	 */
 	HOST_EXIT_FAILED = HOST_EXIT_BAND + 5,
 };
@@ -85,7 +87,7 @@ enum {
  * the band or above it (the route is
  * a send, so it maps a value it cannot pass rather than refuse it).  Real
  * time only; in a replay the route never sets the status.  This smlm has
- * no exit route (tracker smlm_idle_end_stands_in), so only its tests call
+ * no exit route (tracker program_sets_no_exit_status), so only its tests call
  * this.
  */
 int		host_exit_status(int64_t value);
@@ -94,22 +96,20 @@ int		host_exit_status(int64_t value);
 typedef enum host_step {
 	HOST_RUN,		/* run again */
 	HOST_WAIT,		/* wait until the wake time or the doorbell */
-	HOST_END_IDLE,		/* end: idle, nothing outstanding */
+	HOST_END_IDLE,		/* end: idle, no process left */
 	HOST_END_ENDED,		/* end: the engine's time has ended */
 	HOST_END_SIGNALED,	/* end: a signal was caught */
 } host_step_t;
 
 /*
- * The decision after a run that returned result, signaled saying whether a
- * signal has been caught.  A caught signal ends the loop whatever the run
- * returned.  An idle run with no wake time ends it.  A process that waits to
- * be started again has a wake time.  That stands in for the end of a run, no app
- * with a live process or a pending restart, which the health report gives: it is
- * the same while every process runs to its end and the port has no transfers, and
- * it is not once a process can wait in receive with no timer (tracker
- * smlm_idle_end_stands_in).
+ * The decision after a run that returned result, left saying whether a process is
+ * live or is to be started again, and signaled whether a signal has been caught.  A
+ * caught signal ends the loop whatever the run returned.  An idle run with no wake
+ * time ends it where no process is left.  Where one is, it waits for what cannot
+ * come, and so does the loop, which only a signal ends then.
  */
-host_step_t	host_loop_next(smlm_result_t result, bool signaled);
+host_step_t	host_loop_next(smlm_result_t result, bool left,
+		    bool signaled);
 
 /*
  * Catches SIGINT and SIGTERM for engine e on port p, which must stay valid
@@ -127,8 +127,10 @@ int		host_signal(void);
 
 /*
  * Runs p's engine until host_loop_next() ends it; returns that end.  after is
- * called with ctx after each run.
+ * called with ctx and the result after each run, and answers whether a process is
+ * left, which counts after an idle run with no wake time alone.
  */
-host_step_t	host_loop(smlm_posix_t *p, void (*after)(void *ctx), void *ctx);
+host_step_t	host_loop(smlm_posix_t *p,
+		    bool (*after)(void *ctx, smlm_result_t result), void *ctx);
 
 #endif /* !SMLM_HOST_LOOP_H */

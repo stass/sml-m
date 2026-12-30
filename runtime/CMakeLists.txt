@@ -886,13 +886,15 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# (SMLM_SMLM_SEED_*), the tests spawning that smlm, which pass only if
 	# the named case fails on the named check of test_smlm.c: no bound on an
 	# image file, a path printed past the escaping funnel, an idle run with
-	# a wake time taken for the end, a run that leaves intakes of its
+	# a wake time taken for the end, a program of which a process still
+	# waits taken for one that ended, a run that leaves intakes of its
 	# schedule untaken passed as followed, a partial trace passed as
 	# complete, a build that failed followed by its board.
 	foreach(seed_case IN ITEMS
 	    "no_image_bound|smlm_refuses_large|strcmp.o.err, want."
 	    "raw_path|smlm_usage|strncmp.o.err, .smlm: -x"
-	    "idle_wake_ends|loop_decides|host_loop_next.timer, false. is 2"
+	    "idle_wake_ends|loop_decides|host_loop_next.timer, false, false. is 2"
+	    "waiting_ends|loop_decides|host_loop_next.idle, true, false. is 2"
 	    "build_ignored|smlm_run_ends_with_the_build|exited.&o, 3."
 	    "status_only|smlm_refuses_schedule|exited.&o, HOST_EXIT_DIVERGED."
 	    "partial_unreported|smlm_reports_partial_trace|exited.&o, HOST_EXIT_PARTIAL.")

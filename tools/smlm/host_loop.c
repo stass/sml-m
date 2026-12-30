@@ -82,7 +82,7 @@ host_exit_status(int64_t value)
 }
 
 host_step_t
-host_loop_next(smlm_result_t result, bool signaled)
+host_loop_next(smlm_result_t result, bool left, bool signaled)
 {
 	if (signaled)
 		return (HOST_END_SIGNALED);
@@ -91,10 +91,14 @@ host_loop_next(smlm_result_t result, bool signaled)
 		return (HOST_END_ENDED);
 	case SMLM_RUN_IDLE:
 #ifdef SMLM_SMLM_SEED_IDLE_WAKE_ENDS
-		return (HOST_END_IDLE);
-#else
-		return (result.wake == SMLM_NEVER ? HOST_END_IDLE : HOST_WAIT);
+		result.wake = SMLM_NEVER;
 #endif
+#ifdef SMLM_SMLM_SEED_WAITING_ENDS
+		/* Seeded fault: a program ends while a process of it waits. */
+		left = false;
+#endif
+		return (result.wake == SMLM_NEVER && !left ? HOST_END_IDLE :
+		    HOST_WAIT);
 	case SMLM_RUN_STOP:
 	case SMLM_RUN_DEADLINE:
 	case SMLM_RUN_GRANT:
@@ -145,10 +149,12 @@ host_signal(void)
 }
 
 host_step_t
-host_loop(smlm_posix_t *p, void (*after)(void *ctx), void *ctx)
+host_loop(smlm_posix_t *p, bool (*after)(void *ctx, smlm_result_t result),
+    void *ctx)
 {
 	smlm_result_t result;
 	host_step_t step;
+	bool left;
 	int error;
 
 	for (;;) {
@@ -165,8 +171,8 @@ host_loop(smlm_posix_t *p, void (*after)(void *ctx), void *ctx)
 			    strerror(error));
 			abort();
 		}
-		after(ctx);
-		step = host_loop_next(result, caught != 0);
+		left = after(ctx, result);
+		step = host_loop_next(result, left, caught != 0);
 		if (step == HOST_WAIT) {
 			smlm_posix_idle(p, result.wake);
 			continue;

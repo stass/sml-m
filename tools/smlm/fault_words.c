@@ -159,22 +159,46 @@ fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
 	    ": another process had begun in its place.\n", to);
 }
 
+/*
+ * Begins a line with its place in the source, or with the image where that holds
+ * none, and then whose it is; *stop is the place, for say_place_rest().  Returns
+ * whether the image told it.
+ */
+static bool
+say_place(FILE *to, const fault_image_t *image, const project_t *project,
+    const fault_told_t *told, source_stop_t *stop)
+{
+	const bool placed = source_map_stop(&image->lines, told->offset,
+	    told->callers, told->caller_count, stop);
+
+	if (stop->has_own) {
+		put_name(to, stop->own.file);
+		fprintf(to, ":%" PRIu32 ": t", stop->own.line);
+	} else {
+		say_image(to, told);
+	}
+	say_who(to, project, told);
+	return (placed);
+}
+
+/* Says in that line what its beginning leaves out of the place. */
+static void
+say_place_rest(FILE *to, bool placed, const source_stop_t *stop, uint32_t offset)
+{
+	if (placed && stop->at.in_library)
+		say_library(to, stop);
+	if (!placed)
+		fprintf(to, ", at code offset %" PRIu32, offset);
+}
+
 void
 fault_say(FILE *to, const fault_image_t *image, const project_t *project,
     const fault_told_t *fault)
 {
 	const char *const did = what_it_did(fault->name_untrusted);
 	source_stop_t stop = { .has_own = false };
-	const bool placed = source_map_stop(&image->lines, fault->offset,
-	    fault->callers, fault->caller_count, &stop);
+	const bool placed = say_place(to, image, project, fault, &stop);
 
-	if (stop.has_own) {
-		put_name(to, stop.own.file);
-		fprintf(to, ":%" PRIu32 ": t", stop.own.line);
-	} else {
-		say_image(to, fault);
-	}
-	say_who(to, project, fault);
 	fputs(" stopped: ", to);
 	if (did != NULL) {
 		fputs(did, to);
@@ -182,11 +206,19 @@ fault_say(FILE *to, const fault_image_t *image, const project_t *project,
 		fputs("it ended by the fault ", to);
 		put_untrusted(to, untrusted_string(fault->name_untrusted));
 	}
-	if (placed && stop.at.in_library)
-		say_library(to, &stop);
-	if (!placed)
-		fprintf(to, ", at code offset %" PRIu32, fault->offset);
+	say_place_rest(to, placed, &stop, fault->offset);
 	fputc('.', to);
+}
+
+void
+wait_say(FILE *to, const fault_image_t *image, const fault_told_t *wait)
+{
+	source_stop_t stop = { .has_own = false };
+	const bool placed = say_place(to, image, NULL, wait, &stop);
+
+	fputs(" waits here", to);
+	say_place_rest(to, placed, &stop, wait->offset);
+	fputs(", and nobody can send it a message any more.\n", to);
 }
 
 /* ---- a size that ran out --------------------------------------------------- */
@@ -336,6 +368,15 @@ say_size(FILE *to, const fault_image_t *image, const memory_key_t *key,
 }
 
 void
+lines_say_missing(FILE *to, const fault_image_t *image)
+{
+	if (image->lines.run_count == 0)
+		fputs(image->has_debug ? "The image's lines of the source are "
+		    "damaged. Build it again.\n" : "The image was built without the "
+		    "lines of its source. smlmc build --debug keeps them.\n", to);
+}
+
+void
 fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
     const fault_told_t *fault)
 {
@@ -344,10 +385,7 @@ fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
 	smlm_class_t stated;
 	uint32_t bytes;
 
-	if (image->lines.run_count == 0)
-		fputs(image->has_debug ? "The image's lines of the source are "
-		    "damaged. Build it again.\n" : "The image was built without the "
-		    "lines of its source. smlmc build --debug keeps them.\n", to);
+	lines_say_missing(to, image);
 	if (key == NULL || fault->class_number >= image->class_count)
 		return;
 	if (project != NULL && fault->class_number < project->class_count)

@@ -213,9 +213,11 @@ entry = "visitor"
 What the file leaves out, the memory of a process for example, `smlmc` fills in:
 an empty file is an application of one process, `main`. The option
 `--listing FILE` writes down every figure, ready to copy and change. With both
-pieces of the program in `counter.sml`, `smlmc build app.toml counter.sml
-counter.img` compiles the application, and `smlm counter.img` runs it. It says
-nothing when the total is right; a wrong total stops it with a message.
+pieces of the program in `counter.sml`, `smlmc build --debug app.toml counter.sml
+counter.img` compiles the application, and `smlm counter.img` runs it. A wrong
+total stops the visitor with a message. When the visitor is done, the counter
+still waits for messages, as it would on a board. `smlm` says so, with the line of
+`counter.sml` where it waits, and goes on until you press Ctrl-C.
 
 ## Regions
 

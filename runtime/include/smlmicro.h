@@ -1093,6 +1093,25 @@ uint32_t	smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, uint32_t callers[SMLM_HEALTH_CALLERS]);
 
 /*
+ * Where a live process goes on: at, the place in the image's code section of its
+ * next instruction, which in an engine that is idle is the one it waits at; and
+ * the first caller_count of callers, chosen as those of a fault are.  false, with
+ * *out unchanged, for a process that is not live or that there is not.  Of a live
+ * process that another has ended before in its place, smlm_health_process() and
+ * smlm_health_callers() tell of that end, and this of the process that runs.
+ */
+typedef struct smlm_place smlm_place_t;
+
+struct smlm_place {
+	uint32_t	at;
+	uint32_t	caller_count;
+	uint32_t	callers[SMLM_HEALTH_CALLERS];
+};
+
+bool		smlm_health_place(const smlm_engine_t *e, smlm_app_id_t app,
+    uint32_t process, smlm_place_t *out);
+
+/*
  * What an app says: each call of Log.line in its program is one record, and the
  * app's text queue keeps those that it has room for until the host takes them.
  * The engine gives them to nobody and writes them nowhere.  An app whose host

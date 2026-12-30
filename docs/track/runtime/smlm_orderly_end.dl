@@ -1,0 +1,24 @@
+item(id: :smlm_orderly_end, title: "smlm ends without stopping its apps first, and has no status for a failed write", severity: :medium) {
+  body(text: """
+    Design 21, "Ending": except at a second signal smlm stops every app and runs the engine
+    until each halt is carried out and nothing is outstanding, then makes the port quiet, and
+    a write that fails meanwhile turns success into failed. smlm (tools/smlm/smlm.c, main and
+    release) makes the port quiet and ends at once. smlm hands no program a device or a
+    stream, so nothing can be outstanding and nothing is lost by it; the first host service
+    that writes needs the orderly end with it. Plan row M9c.7b.
+
+    Also from the deep review of M2.5b and not fixed there: the bound on the images together
+    (read_images, total_binds) has no test of its
+    own (a pure cap function with cases for left 0, exactly left and left + 1); hold_console() keeps no record of which
+    standard descriptors were closed, which design 21's console grants need; smlm-verify's
+    no-verdict text no longer carries admission's outcome number (verdict.c). smlm sizes its
+    engine from the private smlm_load_demand() (runtime/src/engine.h), so an embedding program, which
+    design 21 says uses smlmicro.h unchanged, cannot size an engine for its images: a public
+    sizing query is G8a's to decide, with policy.
+
+    Drift review 7 (records:reviews/2026-12-18-opus-drift-review-7.md@3c73128): delete host_exit_status and HOST_EXIT_OUT_OF_RANGE
+    (tools/smlm/host_loop.h, host_loop.c) and their test (exit_statuses of
+    tools/smlm/test/test_smlm.c). smlm has no exit route, so nothing calls them but that test;
+    they return with the exit route, with its decision, test and seed. Design 21 keeps the outcomes.
+    """).
+}

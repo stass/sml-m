@@ -9,7 +9,7 @@ item(id: :program_sets_no_exit_status, title: "Without the exit endpoint a progr
     way a program ends smlm while other processes live. The owner moved connections between
     apps and messages between an app and C code after 0.1 on 30 December 2026 (design 20),
     and the exit endpoint is such a message: plan row C1.3. Design 2 and design 21 state the
-    consequence, and plan row M9c.7 builds the four other ends.
+    consequence, and plan rows M9c.7a and M9c.7b build the four other ends.
 
     What a person meets in 0.1: a script reads 0 or failed, and tells a program that found
     nothing from one that found something only by its output. A program with a process that

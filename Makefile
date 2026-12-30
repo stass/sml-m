@@ -439,6 +439,8 @@ check-end-to-end: stage-smlmc
 	    '$(abspath $(BUILD))/board-run'
 	$(RUBY) compiler/test/end_to_end/fault_lines.rb '$(abspath $(BUILD))/bin' \
 	    '$(abspath $(BUILD))/fault-lines'
+	$(RUBY) compiler/test/end_to_end/ends.rb '$(abspath $(BUILD))/bin' \
+	    '$(abspath $(BUILD))/ends'
 	$(RUBY) compiler/test/end_to_end/new_project.rb '$(abspath $(BUILD))/bin-no-boards' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' \
 	    '$(abspath $(BUILD))/new-project'

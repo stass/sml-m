@@ -636,7 +636,9 @@ each test's comment names its seed).
   `fuzz_board_text`'s fourth reader; lines vs the optimizer:
   `compiler/test/end_to_end/fault_lines.rb BIN WORK`. Callers of a fault:
   `smlm_health_callers` (kept over a restart; test `test_restarts` `test_callers_*`)
-  -> report lines `caller`.
+  -> report lines `caller`; place + callers of a LIVE process (idle engine: where it
+  waits) = `smlm_health_place` (`test_place_of_a_wait`; read from its stack, nothing
+  kept) -> `wait_say`.
   Snapshot: layout = `spec/snapshot` (`smlm_snapshot.h`; the one source w/
   `decoders:` in `tables.rb`: `smlm_snapshot_get_*` beside `_put_*`); writer
   `runtime/src/snapshot.c` (own archive member; reads the engine by accessors
@@ -4133,7 +4135,10 @@ each test's comment names its seed).
   total left of 256 MiB) + 1; judge w/ `image_judge` (role app); one NORMAL
   arena (NORMAL + FAST figures); create real port, `smlm_posix_init`,
   `smlm_load` each, `smlm_start`, catch SIGINT/SIGTERM, loop. Exit 0 idle
-  (`SMLM_RUN_IDLE`, wake `SMLM_NEVER`), `HOST_EXIT_FAILED` + a line naming
+  (`SMLM_RUN_IDLE`, wake `SMLM_NEVER`) w/ no process left (`process_left`; one left =
+  goes on until a signal, said once: `say_waits`, trap: a test program whose server
+  waits never ends, make it return or give it a deadline; e2e `ends.rb BIN WORK`),
+  `HOST_EXIT_FAILED` + a line naming
   the fault when a process faulted (`idle_status`), 1 `SMLM_RUN_ENDED`, 2 refused (usage,
   file, verifier, load, setup; one `smlm: PATH: why` line), first signal ->
   default action, everything released, re-raised; second signal -> dies at
