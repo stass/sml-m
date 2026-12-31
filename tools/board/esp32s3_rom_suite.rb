@@ -7,7 +7,7 @@ require_relative "elf_image"
 require_relative "tool_run"
 require_relative "../zephyr/esp32s3"
 
-# smlm's load and stop against the loader in the ESP32-S3's own ROM, which the
+# smlm's load, stop and installation against the loader in the ESP32-S3's own ROM, which the
 # vendor's emulator runs:
 #
 #   ruby tools/board/esp32s3_rom_suite.rb --external EXTERNAL --program PROGRAM --logs DIR
@@ -18,9 +18,10 @@ require_relative "../zephyr/esp32s3"
 # the new one whole or none, and nothing changed outside the slot. With --firmware the
 # ready-made firmware is in that flash, from DIR/NAME/zephyr/zephyr.bin, and says in its
 # report what became of the program, one of the compiled images. It is the emulated
-# board's. With --tdeck it is the T-Deck's, its console on the UART; and the file in the
-# directory FILES that installs it on the board, whose console is the USB port that the
-# emulator has not, starts too: its report is read from RAM, where it waits for a computer.
+# board's. With --tdeck it is the T-Deck's, its console on the UART, which smlm
+# installs too; and the file in the directory FILES that installs it on the board, whose
+# console is the USB port that the emulator has not, starts too: its report is read from
+# RAM, where it waits for a computer.
 # Functional results alone; the UART stands for the chip's USB port and its two lines.
 module Esp32s3RomSuite
   # firmware and image are none for the loader alone; seed is what a seeded fault must
@@ -50,6 +51,10 @@ module Esp32s3RomSuite
   # that runs has the five inputs, its place in the slot's format and its larger flash.
   TDECK = { "runs" => "tdeck_trackball", "speaks" => "talk", "refused" => "lamp" }
     .map { |name, image| Case.new(name:, seconds: 400, firmware: "tdeck_emulated", image:) }.freeze
+  # Its installation by smlm: whole, cut at each kind of step, and what the ROM starts of a
+  # first unit that was written in part.
+  INSTALLS = { "install" => 600, "install_power" => 1800, "install_reset" => 900, "first_unit_in_part" => 300 }
+    .map { |name, seconds| Case.new(name:, seconds:, firmware: "tdeck_emulated", image: "talk") }.freeze
   TDECK_FLASH = 16 * 1024 * 1024
   REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nend\n/n
   START_SECONDS = 60
@@ -132,7 +137,7 @@ module Esp32s3RomSuite
 
     FileUtils.mkdir_p(given[:logs])
     emulator = ZephyrEsp32s3::Emulator.new(given[:external], File.join(given[:logs], "rom.emulator"))
-    cases = given.key?(:tdeck) ? TDECK : given.key?(:firmware) ? READY : LOADER
+    cases = given.key?(:tdeck) ? TDECK + INSTALLS : given.key?(:firmware) ? READY : LOADER
     results = cases.map { |kase| told(kase.label, failure(kase, given, emulator)) }
     results << told("the T-Deck's file starts", file_failure(given, emulator)) if given.key?(:tdeck)
     failed = results.compact.size

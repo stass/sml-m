@@ -5,14 +5,14 @@
  */
 
 /*
- * What smlm does to a board: it puts a program into the app slot of a board
- * attached to this computer, or removes the one there, hears from the
- * board's firmware what became of it, and for a project's program stays to hear
- * how it fares.  A board is an RP2040 or an RP2350 on USB, or one behind a serial
- * port whose firmware said so while smlm listened, an ESP32-S3 on its own serial
- * port, or the watch over Bluetooth; serial_board.h and rom_board.h have the steps
- * of a load over such a port or to the watch.  Those of a chip on USB, each ending
- * the command at its first failure:
+ * What smlm does to a board: it installs the firmware on an ESP32-S3, or it puts a
+ * program into the app slot of a board attached to this computer, or removes the one
+ * there, hears from the board's firmware what became of it, and for a project's program
+ * stays to hear how it fares.  A board is an RP2040 or an RP2350 on USB, or one behind a
+ * serial port whose firmware said so while smlm listened, an ESP32-S3 on its own serial
+ * port, or the watch over Bluetooth; serial_board.h and rom_board.h have the steps of a
+ * load over such a port or to the watch.  Those of a chip on USB, each ending the
+ * command at its first failure:
  *
  *  1. it is the only board, or the one of several that the person named
  *     (board_find.h); picotool is there and new enough;
@@ -49,6 +49,7 @@
 
 #include "bluetooth_words.h"
 #include "fault_words.h"
+#include "firmware_file.h"
 #include "program_words.h"
 #include "project.h"
 #include "serial_ports.h"
@@ -279,6 +280,7 @@ typedef enum board_end {
 	/* As asked: the program runs, or the slot is empty. */
 	BOARD_RUNS,
 	BOARD_CLEARED,
+	BOARD_INSTALLED,
 
 	/* No command was sent to a board. */
 	BOARD_NO_PICOTOOL,
@@ -390,6 +392,9 @@ typedef enum board_holds {
  * rom: the board is loaded by its chip's ROM, holds says what the slot then holds, and
  * chip_number is Espressif's of the chip that answered, 0 for one that did not say.
  *
+ * installs: the command writes the board's firmware.  Once changed is set the board
+ * holds a part of one, until end is BOARD_INSTALLED; holds says nothing then.
+ *
  * boards are the board_count that the command found and can load, and others the
  * other_count that it cannot; the boards' names are looked for only where there is
  * something to tell apart.  which is the command's --board, or NULL.
@@ -400,6 +405,7 @@ typedef enum board_holds {
 struct board_outcome {
 	board_end_t		end;
 	bool			stop;
+	bool			installs;
 	bool			changed;
 	bool			in_loader;
 	smlm_slot_identity_t	identity;
@@ -439,6 +445,14 @@ struct board_outcome {
  */
 void	board_write_slot(const board_host_t *host,
     const board_program_t *program, const char *which, board_outcome_t *out);
+
+/*
+ * Writes the firmware on the board whose port or place which is, among the ESP32-S3s
+ * alone; no other board's port is opened.  With which NULL the host is asked also where
+ * there is one, since the software on it is lost.
+ */
+void	board_install(const board_host_t *host, const firmware_t *firmware,
+    const char *which, board_outcome_t *out);
 
 /*
  * Writes a line for each of the outcome's boards, with fitting only for those that
@@ -510,6 +524,10 @@ typedef bool	board_maker_t(void *context, const char *directory,
  * signal that ended the command is in *signo, which is otherwise 0.
  */
 int	board_command(board_maker_t *make, void *context, const char *which,
+    int *signo);
+
+/* smlm install, with the firmware, in the same way. */
+int	board_install_command(const firmware_t *firmware, const char *which,
     int *signo);
 
 #endif /* !SMLM_BOARD_H */

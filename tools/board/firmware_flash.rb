@@ -12,7 +12,8 @@
 # byte on: the boot image, erased bytes, and the header's unit of the app slot, erased, so
 # that a board which has it all has no program. It gets its name only once a reading of it
 # here, which shares no code with Espressif's tool that made the boot image, finds nothing
-# wrong. The files that OUT held before go first.
+# wrong. Beside the files is the list of their digests, by which smlm install finds a
+# damaged one. What OUT held before goes first.
 
 require "fileutils"
 require "optparse"
@@ -40,6 +41,9 @@ module FirmwareFlash
   SEED = 0xEF
   ERASED = 0xFF
   MEGABYTE = 1024 * 1024
+
+  # As sha256sum writes one, and smlm install and a person's shasum read it.
+  LIST = "SHA256SUMS"
 
   Board = Data.define(:flash_bytes, :mode)
 
@@ -100,6 +104,10 @@ module FirmwareFlash
     to
   end
 
+  def list(paths)
+    paths.map { |path| "#{Digest::SHA256.file(path).hexdigest}  #{File.basename(path)}\n" }.join
+  end
+
   def main(argv)
     options = {}
     OptionParser.new { |o| %i[slot from out].each { |name| o.on("--#{name} PATH") { options[name] = _1 } } }.parse!(argv)
@@ -107,13 +115,12 @@ module FirmwareFlash
 
     out = options[:out]
     FileUtils.mkdir_p(out)
-    FileUtils.rm_f(["unread", *Dir.glob("smlmicro-*.bin", base: out)].map { File.join(out, _1) })
+    FileUtils.rm_f(["unread", LIST, *Dir.glob("smlmicro-*.bin", base: out)].map { File.join(out, _1) })
     text = File.read(options[:slot])
     slot = AppSlot.new(text, chip: "ESP32S3")
-    FILES.each_key do |name|
-      path = make(options[:from], name, slot, boards(text), out)
-      puts "#{path}: #{File.size(path)} bytes, SHA-256 #{Digest::SHA256.file(path).hexdigest}"
-    end
+    paths = FILES.keys.map { |name| make(options[:from], name, slot, boards(text), out) }
+    File.write(File.join(out, LIST), list(paths))
+    paths.each { |path| puts "#{path}: #{File.size(path)} bytes" }
     0
   rescue FirmwareFile::Refused, KeyError, SystemCallError => e
     warn "firmware_flash.rb: #{e.message}"

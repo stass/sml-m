@@ -5295,7 +5295,7 @@ Run from repo root.
   its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
   the UART) + `tdeck_{busy,masked,halted}` (fail 20 s after a start, board only); `make firmware-esp32s3` ->
   `firmware-esp32s3/smlmicro-*-t-deck*.bin` (`tools/board/firmware_flash.rb`: whole flash from 0 through the slot's
-  header unit, for `esptool write-flash 0`); `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next
+  header unit, for `esptool write-flash 0` or `smlm install`, + `SHA256SUMS`); `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next
   board w/ the chip: a row in `spec/slot`, the same four. Facts from the maker's
   repo at the commit of appendix C H96 (schematic = one PDF sheet; find a net w/ `pdftotext -bbox`, then
   crop w/ `pdftoppm -r 600 -x -y -W -H`; pins `examples/UnitTest/utilities.h`; keyboard protocol
@@ -6175,7 +6175,11 @@ Run from repo root.
   the family: beside another board `smlm` asks, so a board suite names its own w/ `--board`; its port is listed, never listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
   + report only behind the loader's last answer; `rom_command.{h,c}` = the ONE source of every byte sent (erases +
   writes from the slot's row, registers by a named operation, negative test `rom_register_by_*_refused`);
-  `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. Host call `set_lines` (DTR, RTS). Seam:
+  `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. `smlm install [--board W] BOARD [FILE]` =
+  `install_command.{h,c}` (arguments, paths, words) over `firmware_file.{h,c}` (file judged by `SHA256SUMS` beside it +
+  the board's row; a new board needs its row alone) -> `board_install()` -> `rom_board_install()`, commands from
+  `rom_command_install()` alone (whole file, first unit last); in the emulator cases `INSTALLS` of the suite below, over
+  `tdeck_emulated`; one whole installation there = 90 s (33,000 reads of 64 bytes). Host call `set_lines` (DTR, RTS). Seam:
   `write_board()` in `board.c`. Tests: `test_rom_board` (modeled loader, seeds `test_rom_board_seed_*`), fuzz target
   `fuzz_rom_board` (whole command), findings `runtime/test/fuzz/rom_board/`; against the real ROM in the emulator
   `make esp32s3-rom BUILD=DIR`, w/ the ready-made firmware in that flash `make esp32s3-rom-ready` (both in
@@ -6195,7 +6199,7 @@ Run from repo root.
   `compiler/test/end_to_end/board_run.rb` (real smlmc, no board),
   `test_board_tools` (real processes, a
   pseudo-terminal, `runtime/src/sha256.c`), fuzz target
-  `fuzz_board_text` (also the places). No test may run the built `smlm run`/`stop`:
+  `fuzz_board_text` (also the places). No test may run the built `smlm run`/`stop`/`install`:
   it lists the host's real boards and opens the serial port of each J-Link
   OB in the table to listen. Tests spawn `smlm_no_boards`
   (`test/no_usb_devices.c` in place of the lists; end-to-end:

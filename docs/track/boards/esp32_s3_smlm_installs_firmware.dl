@@ -30,7 +30,7 @@ item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the rea
 
     Either way a person holds BOOT and presses RESET the first time, and presses RESET once
     more at the end, since a chip entered by the buttons stays in its loader after a reset
-    over USB. Plan row E1.10b waits for the answer.
+    over USB. Plan row E1.10b builds it and E1.10c tries it on the board.
     Until then docs/t-deck.md installs by esptool.
     """).
   closed(as: :done, note: "The owner on 30 December 2026: yes, by a command of its own, smlm install BOARD. The plan's row E1.10b builds it.").

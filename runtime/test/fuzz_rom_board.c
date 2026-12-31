@@ -33,6 +33,19 @@ enum {
 	/* The longest that a command may take, in milliseconds, and in commands. */
 	LONGEST_MS = 200000,
 	MOST_COMMANDS = 400,
+	/* The same of an installation, which reads its file's range back twice. */
+	LONGEST_INSTALL_MS = 400000,
+	MOST_INSTALL_COMMANDS = 400 + 2 * ROM_FIRMWARE_PARTS,
+	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
+	/*
+	 * An installation's commands before its last write: nine that change no flash, the
+	 * first unit's erase and reading, the erase of the rest, its blocks, its reading.
+	 */
+	REST_BLOCKS = (SMLM_FUZZ_ROM_BOARD_FIRMWARE - UNIT + ROM_BLOCK_BYTES - 1) /
+	    ROM_BLOCK_BYTES,
+	BEFORE_LAST_WRITE = 9 + 2 + REST_BLOCKS + ROM_FIRMWARE_PARTS,
+	ALL_BUT_TEN = BEFORE_LAST_WRITE + 1 + UNIT / ROM_BLOCK_BYTES +
+	    ROM_FIRMWARE_PARTS - 10,
 	/* More than smlm's longest words take, in bytes. */
 	WORDS_ROOM = 8192,
 };
@@ -47,6 +60,8 @@ typedef struct chip {
 	bool		 lost_after;
 	bool		 in_loader;
 	bool		 was_identified;
+	bool		 installs;
+	int		 honest;	/* so many commands are answered first */
 	rom_reader_t	 reader;	/* what smlm has read */
 	bool		 is_new;	/* nothing was sent since the port was opened */
 	uint8_t		 asked;		/* the last command */
@@ -59,6 +74,10 @@ typedef struct chip {
 	int64_t		 now;
 	int		 commands;
 } chip_t;
+
+/* What is installed, and the flash that it is written to. */
+static uint8_t	firmware[FIRMWARE_FILE_BYTES];
+static uint8_t	flash[FIRMWARE_FILE_BYTES];
 
 static uint32_t
 word(const uint8_t *b)
@@ -139,11 +158,37 @@ is_operation(uint32_t address, uint32_t value, uint32_t mask)
 	return (false);
 }
 
-/* An erase or a write of flash lies inside the slot, behind the identity. */
+static bool
+is_first_unit_erased(void)
+{
+	for (size_t i = 0; i < UNIT; i++)
+		if (flash[i] != 0xFF)
+			return (false);
+	return (true);
+}
+
+/* An erase or a write of an installation, the first unit's first and last. */
+static void
+change_firmware(uint32_t from, uint32_t count, const uint8_t *bytes)
+{
+	REQUIRE(from <= sizeof(flash) && count <= sizeof(flash) - from);
+	REQUIRE(from + count <= UNIT || (from >= UNIT && is_first_unit_erased()));
+	if (bytes == NULL)
+		memset(flash + from, 0xFF, count);
+	else
+		memcpy(flash + from, bytes, count);
+}
+
+/* An erase or a write of a load lies inside the slot, behind the identity. */
 static void
 change(chip_t *c, uint32_t from, uint32_t count, const uint8_t *bytes)
 {
-	REQUIRE(c->was_identified && !c->is_refused);
+	REQUIRE(!c->is_refused);
+	if (c->installs) {
+		change_firmware(from, count, bytes);
+		return;
+	}
+	REQUIRE(c->was_identified);
 	REQUIRE(from >= HEADER_AT && from <= SLOT_END && count <= SLOT_END - from);
 	for (uint32_t i = 0; i < count && from - HEADER_AT + i < KEPT_BYTES; i++)
 		c->slot[from - HEADER_AT + i] = bytes == NULL ? 0xFF : bytes[i];
@@ -177,7 +222,10 @@ obey(chip_t *c, uint8_t command, const uint8_t *data, size_t count, bool answers
 	case 0x0E:
 		gives = sizeof(part);
 		REQUIRE(count == 8 && word(data + 4) == sizeof(part));
-		if (word(data) == SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS) {
+		if (c->installs) {
+			REQUIRE(word(data) <= sizeof(flash) - sizeof(part));
+			memcpy(part, flash + word(data), sizeof(part));
+		} else if (word(data) == SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS) {
 			c->was_identified = true;
 			memcpy(part, IDENTITY, strlen(IDENTITY));
 		} else if (word(data) >= HEADER_AT) {
@@ -234,12 +282,18 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 	size_t count = c->out_count - c->out_at;
 
 	REQUIRE(port == 3 && wait_ms >= 0);
-	REQUIRE(c->now < LONGEST_MS);
+	REQUIRE(c->now < (c->installs ? LONGEST_INSTALL_MS : LONGEST_MS));
 	if (count > 0) {
-		/* One at a time, so that smlm has taken each before the next. */
-		bytes[0] = c->out[c->out_at++];
-		follow(c, bytes[0]);
-		return (1);
+		/*
+		 * One at a time, so that smlm has taken each before the next; but whole
+		 * where the answer is an honest one of an installation's many.
+		 */
+		count = c->commands > c->honest ? 1 : count < room ? count : room;
+		for (size_t i = 0; i < count; i++) {
+			bytes[i] = c->out[c->out_at++];
+			follow(c, bytes[i]);
+		}
+		return ((int)count);
 	}
 	/* The firmware says the rest of the input. */
 	if (!c->in_loader && c->at < c->size) {
@@ -262,7 +316,11 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	size_t length = 0, before = 0;
 	bool answers = true;
 
-	REQUIRE(port == 3 && ++c->commands < MOST_COMMANDS);
+	REQUIRE(port == 3 && ++c->commands <
+	    (c->installs ? MOST_INSTALL_COMMANDS : MOST_COMMANDS));
+	if (c->installs && c->lost_after && c->at == c->size &&
+	    c->commands > c->honest)
+		return (false);
 	REQUIRE(count >= 10 && count <= sizeof(raw));
 	REQUIRE(bytes[0] == ROM_FRAME_MARK && bytes[count - 1] == ROM_FRAME_MARK);
 	for (size_t i = 1; i < count - 1; i++) {
@@ -278,7 +336,7 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	c->is_new = false;
 	c->asked = raw[1];
 	c->out_at = c->out_count = 0;
-	if (c->in_loader && c->at < c->size) {
+	if (c->in_loader && c->at < c->size && c->commands > c->honest) {
 		before = c->bytes[c->at++];
 		answers = before >= SMLM_FUZZ_ROM_BOARD_HONEST;
 		before %= SMLM_FUZZ_ROM_BOARD_HONEST;
@@ -413,6 +471,32 @@ keep(void *context, const char *place)
 	(void)place;
 }
 
+static int
+honest_commands(uint8_t byte)
+{
+	return (byte == SMLM_FUZZ_ROM_BOARD_LAST_WRITE ? BEFORE_LAST_WRITE :
+	    byte == SMLM_FUZZ_ROM_BOARD_LAST_READS ? ALL_BUT_TEN : byte);
+}
+
+/*
+ * An installation over a flash of something else.  Its port is named, since no board
+ * is taken for it unasked.
+ */
+static void
+install(const board_host_t *host, board_outcome_t *outcome)
+{
+	const firmware_t file = { .bytes = firmware,
+	    .board = SMLM_SLOT_ESP32S3_BOARD_TDECK };
+
+	memset(firmware, 0xFF, sizeof(firmware));
+	for (size_t i = 0; i < SMLM_FUZZ_ROM_BOARD_FIRMWARE; i++)
+		firmware[i] = (uint8_t)(i * 11 + 3);
+	memset(flash, 0x5A, sizeof(flash));
+	board_install(host, &file, "/dev/port", outcome);
+	REQUIRE(outcome->end != BOARD_INSTALLED ||
+	    memcmp(flash, firmware, sizeof(flash)) == 0);
+}
+
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -451,8 +535,19 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		give(&chip, data + 2, stale);
 		chip.at = 2 + stale;
 	}
-	board_write_slot(&host, (flags & SMLM_FUZZ_ROM_BOARD_STOP) != 0 ? NULL :
-	    &program, NULL, &outcome);
+	chip.installs = (flags & SMLM_FUZZ_ROM_BOARD_INSTALL) != 0;
+	if (chip.installs) {
+		if (size > 1) {
+			chip.lost_after = true;
+			chip.honest = honest_commands(data[1]);
+			chip.at = chip.at > 2 ? chip.at : 2;
+		}
+		install(&host, &outcome);
+		REQUIRE(chip.lost_after || outcome.end == BOARD_INSTALLED);
+	} else {
+		board_write_slot(&host, (flags & SMLM_FUZZ_ROM_BOARD_STOP) != 0 ?
+		    NULL : &program, NULL, &outcome);
+	}
 	say(&outcome);
 	return (0);
 }

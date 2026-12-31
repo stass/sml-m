@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* What smlm says of a load through the ESP32-S3's ROM (rom_board.h). */
+/* What smlm says of the loader in the ESP32-S3's ROM (rom_board.h). */
 
 #include <inttypes.h>
 
@@ -37,14 +37,32 @@ say_holds(FILE *to, const board_outcome_t *o)
 	}
 }
 
+/* The same of an installation, which leaves its chip in the loader where it failed. */
+static void
+say_installed(FILE *to, const board_outcome_t *o)
+{
+	if (o->end == BOARD_INSTALLED)
+		fputs(o->in_loader ?
+		    "SML/M is installed. The board was not seen to start it: press "
+		    "RESET once, or switch the board off and on.\n" :
+		    "SML/M is installed, and the board runs it. It has no program "
+		    "yet.\n", to);
+	else if (o->changed)
+		fputs("SML/M is not installed: the board may hold only a part of it. Do "
+		    "not use the board, and run this again until it says that SML/M is "
+		    "installed.\n", to);
+	else
+		fputs("Nothing was erased.\n", to);
+}
+
 /* The ends whose words hold nothing of the board's. */
 static const struct {
 	board_end_t	 end;
 	const char	*words;
 } plain[] = {
+	{ BOARD_INSTALLED, "" },
 	{ BOARD_NO_ANSWER, "The board's loader does not answer. Enter it by hand "
-	    "and run this again: hold BOOT while you press RESET, or, on a T-Deck, "
-	    "hold the trackball while you switch it on. " },
+	    "and run this again: " ROM_BOARD_BY_HAND ". " },
 	{ BOARD_PORT_LOST, "The connection to the board was lost. Check the cable "
 	    "and plug the board in. " },
 	{ BOARD_RESTRICTED, "This chip's fuses restrict its loader, so smlm cannot "
@@ -108,7 +126,12 @@ rom_board_say(FILE *to, const board_outcome_t *o)
 {
 	if (!say_why(to, o))
 		return (false);
-	say_holds(to, o);
+	if (o->installs)
+		say_installed(to, o);
+	else
+		say_holds(to, o);
+	if (o->installs && o->changed)
+		return (true);
 	if (o->in_loader && o->end != BOARD_STAYED_IN_LOADER &&
 	    o->end != BOARD_START_UNSEEN)
 		fputs("If the board does not run, press RESET or switch it off "

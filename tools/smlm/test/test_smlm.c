@@ -56,8 +56,10 @@
 #include "blink_images.h"
 #include "container_samples.h"
 #include "exchange_samples.h"
+#include "firmware_file.h"
 #include "host_loop.h"
 #include "section_file.h"
+#include "sha256.h"
 #include "smlm_image.h"
 #include "smlm_posix.h"
 #include "smlm_trace.h"
@@ -420,6 +422,88 @@ smlm_usage(smlm_unit_t *unit)
 	dir_close(files, 6);
 }
 
+/* The firmware's file in the case's directory, and its list, as text. */
+static void
+write_firmware(smlm_unit_t *unit)
+{
+	static const char identity[] = "smlmicro 00000002 0.1 T-Deck\n";
+	static uint8_t bytes[FIRMWARE_FILE_BYTES];
+	uint8_t digest[SMLM_SHA256_BYTES];
+	char list[2 * SMLM_SHA256_BYTES + 16];
+
+	memset(bytes, SMLM_SLOT_ERASED_BYTE, sizeof(bytes));
+	bytes[0] = 0xE9;
+	bytes[3] = 0x4F;
+	bytes[12] = 9;
+	bytes[13] = 0;
+	memcpy(bytes + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, identity,
+	    sizeof(identity) - 1);
+	write_file(unit, "deck.bin", bytes, sizeof(bytes));
+	smlm_sha256(bytes, sizeof(bytes), digest);
+	for (size_t i = 0; i < sizeof(digest); i++)
+		snprintf(list + 2 * i, sizeof(list) - 2 * i, "%02x", digest[i]);
+	snprintf(list + 2 * sizeof(digest), 16, "  deck.bin\n");
+	write_file(unit, FIRMWARE_LIST, (const uint8_t *)list, strlen(list));
+}
+
+static outcome_t
+run_install(smlm_unit_t *unit, const char *board, const char *path)
+{
+	return (run_smlm(unit, (const char *const[]){ "smlm", "install", board, path,
+	    NULL }, false));
+}
+
+/*
+ * What ends smlm install before a board is looked for, each with its reason; and with a
+ * good file what it says that it erases, on a computer that has no board.
+ */
+static void
+smlm_install_refusals(smlm_unit_t *unit)
+{
+	char path[128], list[128], out[128], said[1024];
+	outcome_t o;
+
+	dir_open(unit);
+	path_of(path, "deck.bin");
+	path_of(list, FIRMWARE_LIST);
+	path_of(out, "stdout");
+	o = run_install(unit, "kb\x1b[2J", NULL);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strcmp(o.err, "smlm install has no board \"kb\\x1b[2J\". It "
+	    "has: t-deck. Another board's page says how SML/M gets on it.\n") == 0);
+	/* This smlm lies in no installation. */
+	o = run_install(unit, "t-deck", NULL);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strstr(o.err, "/firmware/smlmicro-") != NULL);
+	SMLM_CHECK(unit, strstr(o.err, "-t-deck.bin: ") != NULL);
+	SMLM_CHECK(unit, strstr(o.err, "has no firmware for that board") != NULL);
+	o = run_install(unit, "t-deck", path);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strstr(o.err, "deck.bin: ") != NULL);
+
+	write_firmware(unit);
+	o = run_install(unit, "T-Deck", path);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strncmp(o.err, "No ESP32-S3 found.", 18) == 0);
+	(void)slurp(out, said, sizeof(said));
+	SMLM_CHECK(unit, strncmp(said, "SML/M 0.1 for the T-Deck, from ", 31) == 0);
+	SMLM_CHECK(unit, strstr(said, "erases the first 1,052,672 bytes of the board's "
+	    "flash. The software and the program that are on it now start no more") != NULL);
+
+	write_file(unit, FIRMWARE_LIST, (const uint8_t *)"\n", 1);
+	o = run_install(unit, "t-deck", path);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strstr(o.err, "is not in the list SHA256SUMS") != NULL);
+	(void)unlink(list);
+	o = run_install(unit, "t-deck", path);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
+	SMLM_CHECK(unit, strstr(o.err, "SHA256SUMS: ") != NULL);
+	SMLM_CHECK(unit, strstr(o.err, "Nothing was erased.") != NULL);
+	SMLM_CHECK_EQ(unit, (intmax_t)o.out_bytes, 0);
+	dir_close((const char *const[]){ "deck.bin", FIRMWARE_LIST, "stdout",
+	    "stderr" }, 4);
+}
+
 /*
  * What is refused before anything is asked of a board: a command line that is
  * no whole command, a file that is not there, and an image that the verifier
@@ -436,6 +520,10 @@ smlm_board_refusals(smlm_unit_t *unit)
 		{ "smlm", "stop", "--board", "", NULL },
 		{ "smlm", "run", "--board", "x", "--board", "b", NULL },
 		{ "smlm", "run", "--board", "x", "b.img", "c.img", NULL },
+		{ "smlm", "install", NULL },
+		{ "smlm", "install", "t-deck", "a.bin", "b.bin", NULL },
+		{ "smlm", "install", "--board", "x", NULL },
+		{ "smlm", "install", "t-deck", "--yes", NULL },
 	};
 	char path[128];
 	outcome_t o;
@@ -1268,6 +1356,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(smlm_refuses_large),
 	SMLM_UNIT_CASE(smlm_usage),
 	SMLM_UNIT_CASE(smlm_board_refusals),
+	SMLM_UNIT_CASE(smlm_install_refusals),
 	SMLM_UNIT_CASE(smlm_board_device_image),
 	SMLM_UNIT_CASE(smlm_run_ends_with_the_build),
 	SMLM_UNIT_CASE(smlm_follows_schedule),

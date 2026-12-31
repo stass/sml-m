@@ -291,6 +291,13 @@ say_ports(FILE *to, const board_outcome_t *o)
 static void
 say_none(FILE *to, const board_outcome_t *o)
 {
+	if (o->installs) {
+		fputs("No ESP32-S3 found. Plug the board in with a cable that carries "
+		    "data, and switch it on. If that is done, enter its loader by "
+		    "hand and run this again: " ROM_BOARD_BY_HAND ". Nothing was erased.\n",
+		    to);
+		return;
+	}
 	if (o->port_count == 0 && o->other_count == 0) {
 		fputs("No board found. Plug one in with a cable that carries "
 		    "data. If it does not run SML/M yet, hold BOOTSEL "
@@ -334,7 +341,10 @@ say_unfit(FILE *to, const board_outcome_t *o)
 	    "\". These are attached:\n" : "\".\n", to);
 	board_say_boards(to, o, false, fitting > 0);
 	board_say_held(to, o);
-	if (fitting == 0)
+	if (o->installs)
+		fputs("An installation takes a board by its port or its USB place "
+		    "alone. ", to);
+	else if (fitting == 0)
 		say_ports(to, o);
 	else
 		fputs("Name one by more of its name, its port or its USB place. ",
@@ -448,7 +458,10 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	case BOARD_SEVERAL:
 		board_say_all(to, o, false);
-		fputs("Name the one you mean: --board and a part of its name, "
+		fputs(o->installs ?
+		    "Name the one you mean: --board and its port or its USB place. "
+		    "Nothing was erased.\n" :
+		    "Name the one you mean: --board and a part of its name, "
 		    "its port or its USB place. Nothing was written.\n", to);
 		return;
 	case BOARD_NOT_FIT:
@@ -611,7 +624,8 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		fputs("The board still holds a program. ", to);
 		say_unknown(to, o);
 		return;
-	/* Of a load through a chip's ROM, whose words are its own. */
+	/* Of a chip's ROM, whose words are its own. */
+	case BOARD_INSTALLED:
 	case BOARD_UNOPENED:
 	case BOARD_OTHER_CHIP:
 	case BOARD_RESTRICTED:

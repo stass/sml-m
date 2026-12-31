@@ -24,18 +24,35 @@
  * own port gave.  From step 4 on a port that goes ends the command, a stay with the
  * program too, and no board is looked for again; and a report counts only behind the
  * loader's last answer.
+ *
+ * An installation of the firmware enters the loader by the same steps 1 and 2 and
+ * keeps the same rule of one port.  Whatever flash holds is replaced, so no identity
+ * is read: the first erase unit is erased and read back, all behind it is written and
+ * compared with the file, then the first unit is written and the whole file compared.
  */
 
 #ifndef SMLM_ROM_BOARD_H
 #define SMLM_ROM_BOARD_H
 
 #include "board_work.h"
+#include "firmware_file.h"
+
+/* How a person takes a chip into its loader. */
+#define	ROM_BOARD_BY_HAND						\
+	"hold BOOT while you press RESET, or, on a T-Deck, hold the trackball "	\
+	"while you switch it on"
 
 /*
  * The command on the chosen port.  True when the slot is as asked, and with a
  * program when it runs, too; out->end says more.
  */
 bool	rom_board_write(board_t *b);
+
+/*
+ * Writes the firmware's file on the chosen port's chip.  True once flash was read back
+ * equal to it; out->in_loader then says that the firmware was not seen to start.
+ */
+bool	rom_board_install(board_t *b, const firmware_t *firmware);
 
 /* The words for an end of such a command, or false for one that has the common ones. */
 bool	rom_board_say(FILE *to, const board_outcome_t *o);

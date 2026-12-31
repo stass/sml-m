@@ -11,16 +11,18 @@ item(id: :esp32_s3_cut_installation, title: "What an installation of the ESP32-S
     An installer of ours erases the file's first unit first and writes it last, so a cut
     before that last write leaves a first unit that the ROM does not start. Open is a cut
     inside the last write: the unit then holds the file's header and the beginning of the
-    code that the ROM copies to RAM, written in part. Whether the ROM starts such a unit,
-    and what runs then, is not known. With Espressif's tool, which writes the first unit
+    code that the ROM copies to RAM, written in part. The ROM refuses such a unit by its sum
+    over what it copies, as the idea below has seen in the emulator. That sum has eight
+    bits, so one part in 256 passes by chance, and a write that was cut inside a page of the
+    flash was not tried. What runs then is not known. With Espressif's tool, which writes the first unit
     first, the whole installation is such a window.
 
     Consequence: a board whose installation was cut may run a part of a firmware until it
     is installed again, with its pads driven by code that nobody wrote; the page says to
     run the installation again before the board is used.
 
-    To do: in the emulator, first units cut after each write of the installer's last step,
-    with what the ROM does of each recorded; then cuts on the board (plan E1.10).
+    To do: cuts on the board (plan E1.10c).
   """).
-  idea(name: :rom_refuses_a_first_unit_written_in_part, claim: "The ROM's checksum over the segments that it copies to RAM refuses every first unit that the installer's last write left in part, so that no cut installation starts; first units cut at each block under the emulator settle it", verdict: :untested, evidence: "").
+  idea(name: :rom_refuses_a_first_unit_written_in_part, claim: "The ROM's checksum over the segments that it copies to RAM refuses every first unit that the installer's last write left in part, so that no cut installation starts; first units cut at each block under the emulator settle it", verdict: :inconclusive, evidence: "Under the emulator, with the T-Deck's firmware of 43ef45faa: first units of 0 to 3,840 bytes in steps of 256, erased behind them, have a wrong sum and none starts within 15 s; the whole unit has the right one and starts. The case first_unit_in_part of make tdeck-rom repeats it behind each block of 1,024. Not shown: a part whose sum is right by chance, a page written in part, a board.").
+  idea(name: :mark_written_last, claim: "The first unit's blocks 1 to 3 written before block 0, which has the boot image's mark, leave no part that the ROM starts but one cut inside the last kilobyte; whether the loader takes a write that begins inside an erased unit without an erase of its own, asked in the emulator and on the board, settles it", verdict: :untested, evidence: "").
 }

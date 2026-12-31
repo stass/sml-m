@@ -61,6 +61,14 @@ class TestFirmwareFlash < Minitest::Test
     end
   end
 
+  def test_the_list
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "a.bin")
+      File.write(path, "abc")
+      assert_equal "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  a.bin\n", FirmwareFlash.list([path])
+    end
+  end
+
   def test_the_name
     assert_equal ["smlmicro-0.1-dev-t-deck.bin", file(image)], make(LINE)
     said = assert_raises(FirmwareFile::Refused) { make("smlmicro 00000002 0.1 KB2040\n") }

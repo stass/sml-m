@@ -490,7 +490,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 	add_library(smlm_board STATIC)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
 	    board_console.c board_find.c board_lines.c board_lock.c board_words.c
-	    console.c fault_words.c heap_words.c new_project.c output.c own_path.c
+	    console.c fault_words.c firmware_file.c heap_words.c new_project.c output.c own_path.c
 	    picotool.c places.c program_words.c project.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
@@ -543,7 +543,10 @@ if(NOT CMAKE_CROSSCOMPILING)
 	function(smlm_be_smlm program command)
 		target_sources(${program} PRIVATE
 		    ${smlm_root}/tools/smlm/smlm.c
+		    ${smlm_root}/tools/smlm/install_command.c
 		    ${smlm_root}/tools/smlm/schedule.c)
+		target_compile_definitions(${program} PRIVATE
+		    SMLM_RELEASE="${SMLM_RELEASE}")
 		target_include_directories(${program} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/src)
 		target_link_libraries(${program} PRIVATE ${command}
@@ -590,7 +593,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    SMLM_BINARY="$<TARGET_FILE:smlm_no_boards>")
 	target_link_libraries(test_smlm PRIVATE smlm_host_loop smlm_trace_readers
 	    smlm_section_file smlm_container_samples smlm_unit smlm_tables
-	    smlm_vectors smlm_blink_images smlm_posix smlmicro)
+	    smlm_vectors smlm_blink_images smlm_banglejs2_slot smlm_posix smlmicro)
 	add_dependencies(test_smlm smlm_no_boards)
 	add_test(NAME test_smlm COMMAND test_smlm)
 	if(SMLM_SANITIZE)
@@ -661,8 +664,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_include_directories(test_heap_words PRIVATE test)
 	target_link_libraries(test_heap_words PRIVATE smlm_board smlm_unit)
 	add_test(NAME test_heap_words COMMAND test_heap_words)
-	# What a program says, in words, and the words' way out.
-	foreach(test IN ITEMS test_text_words test_output)
+	# What a program says, in words, and the words' way out; and the file of a
+	# firmware.
+	foreach(test IN ITEMS test_firmware_file test_text_words test_output)
 		add_executable(${test} ${smlm_root}/tools/smlm/test/${test}.c)
 		target_include_directories(${test} PRIVATE test)
 		target_link_libraries(${test} PRIVATE smlm_board smlm_unit)
@@ -816,13 +820,14 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 
 	# The seeded faults of a load through an ESP32-S3's ROM, built and judged alike:
 	# the image written before the header's erase, an answer of another command
-	# taken, a board looked for again after an erase, and a report from before the
-	# loader's last answer taken.
+	# taken, a board looked for again after an erase, a report from before the
+	# loader's last answer taken, and the firmware's first unit written first.
 	foreach(seed_case IN ITEMS
 	    "image_before_erase|test_power_everywhere|slot_of"
 	    "any_answer|test_stale_answers|run.SMALL. is [0-9]+, expected"
 	    "looks_again|test_lost_for_good|run.SMALL. is [0-9]+, expected"
-	    "early_report|test_early_report|run.SMALL. is [0-9]+, expected")
+	    "early_report|test_early_report|run.SMALL. is [0-9]+, expected"
+	    "first_unit_first|test_install_power|!desk->boards.0..started_part")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
 		list(GET seed_case 1 case)

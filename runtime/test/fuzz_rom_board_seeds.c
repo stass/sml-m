@@ -4,9 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 /*
- * Writes the seed corpus of fuzz_rom_board into the directory that is named: a load
- * and a stop whose loader is honest, text before an answer, answers of another
- * command, of another chip and with a refusal, a report, and an old answer.
+ * Writes the seed corpus of fuzz_rom_board into the directory that is named: a load and
+ * a stop whose loader is honest, installations, whole and broken off at a step, text
+ * before an answer, answers of another command, of another chip and with a refusal, a
+ * report, and an old answer.
  */
 
 #include <stdio.h>
@@ -59,5 +60,10 @@ main(int argc, char **argv)
 	bad |= SEED("report", "\x03" HONEST HONEST HONEST REPORT);
 	bad |= SEED("speaks", "\x03" HONEST HONEST HONEST REPORT SPEAKS REPORT);
 	bad |= SEED("stale", "\x05\x25" "\xC0\x01\x08\x04\0\0\0\0\0\0\0\0\0\xC0" "smlmicro" HONEST);
+	bad |= SEED("install", "\x08");
+	bad |= SEED("install_lost", "\x08\x64" HONEST HONEST HONEST);
+	bad |= SEED("install_chip", "\x08\x01" OTHER_CHIP);
+	bad |= SEED("install_write", "\x08\xFE" HONEST HONEST HONEST "\x02\xC0\xC0");
+	bad |= SEED("install_reads", "\x08\xFF" HONEST HONEST "\x02\xC0\xC0" HONEST);
 	return (bad);
 }

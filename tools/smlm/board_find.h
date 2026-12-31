@@ -17,6 +17,9 @@
  *  5. The watch is on no port, and is looked for over Bluetooth only where --board
  *     gives a part of its name and names no board that is attached: a search takes
  *     long, and the system asks the person to allow it.
+ *
+ * An installation of a firmware looks at the ports of ESP32-S3s alone, and step 2 is
+ * not for it: a person is asked about the only one too.
  */
 
 #ifndef SMLM_BOARD_FIND_H

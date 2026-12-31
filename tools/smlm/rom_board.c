@@ -25,9 +25,10 @@ enum {
 	GREETING_MS = 250,
 	/* A command and its answer. */
 	ANSWER_MS = 3000,
-	/* The erase of the header's unit, and of the longest image's. */
+	/* The erase of one unit, of the longest image's, and of the firmware's. */
 	ERASE_UNIT_MS = 5000,
 	ERASE_IMAGE_MS = 60000,
+	ERASE_FIRMWARE_MS = 120000,
 	/* The firmware's start, its look at the program, and a report. */
 	REPORT_MS = 8000,
 	/* The try to have the firmware start once the command has failed. */
@@ -309,6 +310,20 @@ board_named(const char *name)
 	return ((smlm_slot_esp32s3_board_t)0);
 }
 
+static bool
+attach(talk_t *t)
+{
+	rom_command_attach(&t->command);
+	return (ask(t, ANSWER_MS));
+}
+
+static bool
+tell_size(talk_t *t, smlm_slot_esp32s3_board_t board)
+{
+	rom_command_size(&t->command, board);
+	return (ask(t, ANSWER_MS));
+}
+
 /* Reads who the board is, and tells the loader the size of its flash. */
 static bool
 identify(talk_t *t)
@@ -318,8 +333,7 @@ identify(talk_t *t)
 	uint8_t line[ROM_IDENTITY_PARTS * ROM_ANSWER_BYTES];
 	smlm_slot_esp32s3_board_t board;
 
-	rom_command_attach(&t->command);
-	if (!ask(t, ANSWER_MS))
+	if (!attach(t))
 		return (false);
 	for (unsigned i = 0; i < ROM_IDENTITY_PARTS; i++) {
 		rom_command_read_identity(&t->command, i);
@@ -335,8 +349,7 @@ identify(talk_t *t)
 	board = board_named(identity->board.untrusted);
 	if (board == 0)
 		return (board_fail(b, BOARD_UNKNOWN));
-	rom_command_size(&t->command, board);
-	if (!ask(t, ANSWER_MS))
+	if (!tell_size(t, board))
 		return (false);
 	b->host->found(b->host->context, identity, false);
 	return (true);
@@ -355,15 +368,19 @@ change(talk_t *t, rom_change_t which, uint32_t block, board_holds_t holds, int m
 	return (ask(t, ms));
 }
 
-/* Whether the header's unit reads as the bytes. */
+/* One of the reads of flash, which gives its range's part of that number. */
+typedef void	read_part_t(rom_command_t *out, unsigned part);
+
+/* Whether the parts from first to before end read as they stand in bytes. */
 static bool
-reads_as(talk_t *t, const uint8_t unit[static SMLM_SLOT_ESP32S3_ERASE_BYTES])
+reads_as(talk_t *t, read_part_t *read_part, const uint8_t *bytes, unsigned first,
+    unsigned end)
 {
-	for (unsigned i = 0; i < ROM_HEADER_PARTS; i++) {
-		rom_command_read_header(&t->command, i);
+	for (unsigned i = first; i < end; i++) {
+		read_part(&t->command, i);
 		if (!ask(t, ANSWER_MS))
 			return (false);
-		if (memcmp(t->answer.bytes, unit + i * ROM_ANSWER_BYTES,
+		if (memcmp(t->answer.bytes, bytes + (size_t)i * ROM_ANSWER_BYTES,
 		    ROM_ANSWER_BYTES) != 0) {
 			t->b->out->memory_failed = true;
 			return (board_fail(t->b, BOARD_WRITE_FAILED));
@@ -379,7 +396,8 @@ erase_header(talk_t *t)
 
 	memset(unit, SMLM_SLOT_ERASED_BYTE, sizeof(unit));
 	if (!change(t, ROM_ERASE_HEADER, 0, BOARD_HOLDS_EARLIER_OR_NONE,
-	    ERASE_UNIT_MS) || !reads_as(t, unit))
+	    ERASE_UNIT_MS) ||
+	    !reads_as(t, rom_command_read_header, unit, 0, ROM_HEADER_PARTS))
 		return (false);
 	t->b->out->holds = BOARD_HOLDS_NONE;
 	return (true);
@@ -407,7 +425,7 @@ write_header(talk_t *t)
 	rom_header_unit(&t->program, unit);
 	if (!change(t, ROM_ERASE_FOR_HEADER, 0, BOARD_HOLDS_NONE, ERASE_UNIT_MS) ||
 	    !change(t, ROM_WRITE_HEADER, 0, BOARD_HOLDS_NEW_OR_NONE, ANSWER_MS) ||
-	    !reads_as(t, unit))
+	    !reads_as(t, rom_command_read_header, unit, 0, ROM_HEADER_PARTS))
 		return (false);
 	t->b->out->holds = BOARD_HOLDS_NEW;
 	return (true);
@@ -426,6 +444,67 @@ write_slot(talk_t *t)
 	return (write_image(t) && erase_header(t) && write_header(t));
 #else
 	return (erase_header(t) && write_image(t) && write_header(t));
+#endif
+}
+
+/* ---- the firmware ------------------------------------------------------------------ */
+
+/* A step of an installation, whose commands each have so long. */
+static bool
+install(talk_t *t, rom_install_t step, const rom_firmware_t *firmware, int ms)
+{
+	for (uint32_t block = 0;
+	    rom_command_install(&t->command, step, firmware, block); block++) {
+		t->b->out->changed = true;
+		if (!ask(t, ms))
+			return (false);
+	}
+	return (true);
+}
+
+static bool
+erase_first_unit(talk_t *t, const rom_firmware_t *firmware)
+{
+	uint8_t unit[SMLM_SLOT_ESP32S3_ERASE_BYTES];
+
+	memset(unit, SMLM_SLOT_ERASED_BYTE, sizeof(unit));
+	return (install(t, ROM_ERASE_FIRST_UNIT, firmware, ERASE_UNIT_MS) &&
+	    reads_as(t, rom_command_read_firmware, unit, 0, ROM_FIRST_UNIT_PARTS));
+}
+
+static bool
+write_rest(talk_t *t, const rom_firmware_t *firmware)
+{
+	return (install(t, ROM_ERASE_REST, firmware, ERASE_FIRMWARE_MS) &&
+	    install(t, ROM_WRITE_REST, firmware, ANSWER_MS) &&
+	    reads_as(t, rom_command_read_firmware, firmware->bytes,
+	    ROM_FIRST_UNIT_PARTS, ROM_FIRMWARE_PARTS));
+}
+
+static bool
+write_first_unit(talk_t *t, const rom_firmware_t *firmware)
+{
+	return (install(t, ROM_ERASE_FOR_FIRST_UNIT, firmware, ERASE_UNIT_MS) &&
+	    install(t, ROM_WRITE_FIRST_UNIT, firmware, ANSWER_MS));
+}
+
+/*
+ * The first unit last: the chip starts nothing while it is erased, so it is erased
+ * before anything else is touched, and written once all behind it reads as the file.
+ */
+static bool
+write_firmware(talk_t *t, const rom_firmware_t *firmware)
+{
+#ifdef SMLM_BOARD_SEED_FIRST_UNIT_FIRST
+	return (erase_first_unit(t, firmware) && write_first_unit(t, firmware) &&
+	    write_rest(t, firmware) &&
+	    reads_as(t, rom_command_read_firmware, firmware->bytes, 0,
+	    ROM_FIRMWARE_PARTS));
+#else
+	return (erase_first_unit(t, firmware) && write_rest(t, firmware) &&
+	    write_first_unit(t, firmware) &&
+	    reads_as(t, rom_command_read_firmware, firmware->bytes, 0,
+	    ROM_FIRMWARE_PARTS));
 #endif
 }
 
@@ -531,15 +610,21 @@ open_port(board_t *b)
 	return (board_fail(b, BOARD_UNOPENED));
 }
 
-/* From the reset into the loader to the header's last read. */
+/* From the reset into the loader to one that answers and is left in peace. */
 static bool
-load(talk_t *t)
+enter_loader(talk_t *t)
 {
 	MOVE_LINES(t->b, to_loader);
 	return (greet(t) && is_loadable(t) &&
 	    operate(t, &rom_end_watchdog, ANSWER_MS) &&
-	    operate(t, &rom_feed_watchdog, ANSWER_MS) && identify(t) &&
-	    write_slot(t));
+	    operate(t, &rom_feed_watchdog, ANSWER_MS));
+}
+
+/* From the reset into the loader to the header's last read. */
+static bool
+load(talk_t *t)
+{
+	return (enter_loader(t) && identify(t) && write_slot(t));
 }
 
 bool
@@ -584,4 +669,40 @@ rom_board_write(board_t *b)
 		return (false);
 	}
 	return (hear(&talk));
+}
+
+/* Whether a whole report comes behind the loader's last answer. */
+static bool
+is_seen_to_start(board_t *b)
+{
+	board_reader_begin(b);
+	return (board_console_is_open(b) &&
+	    board_listen(b, board_now(b) + REPORT_MS) == BOARD_HEARD_REPORT);
+}
+
+/*
+ * What an installation that failed once it had erased leaves is a part of a firmware,
+ * and nobody knows what that does: the chip then stays in its loader, where nothing
+ * runs.
+ */
+bool
+rom_board_install(board_t *b, const firmware_t *firmware)
+{
+	const rom_firmware_t file = rom_firmware_of(firmware->bytes);
+	talk_t talk = { .b = b };
+
+	b->out->rom = true;
+	if (!open_port(b))
+		return (false);
+	if (!enter_loader(&talk) || !attach(&talk) ||
+	    !tell_size(&talk, firmware->board) || !write_firmware(&talk, &file)) {
+		if (!b->out->changed)
+			leave(&talk);
+		return (false);
+	}
+	/* It is installed for good, however the board starts. */
+	if (start(&talk, ANSWER_MS) && is_seen_to_start(b))
+		b->out->in_loader = false;
+	b->out->end = BOARD_INSTALLED;
+	return (true);
 }

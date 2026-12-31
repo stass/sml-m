@@ -155,6 +155,19 @@ list_ports(board_t *b, serial_ports_t *out)
 	return (true);
 }
 
+/* Leaves in the lists the ports of the ESP32-S3s alone. */
+static void
+keep_rom_ports(search_t *s)
+{
+	size_t kept = 0;
+
+	s->devices.count = 0;
+	for (size_t i = 0; i < s->ports.count; i++)
+		if (s->ports.items[i].bridge->rom)
+			s->ports.items[kept++] = s->ports.items[i];
+	s->ports.count = kept;
+}
+
 /* Opens every port to listen, or has the reason why it does not open. */
 static void
 open_ports(board_t *b, search_t *s)
@@ -547,12 +560,14 @@ has_part(const char *text, const char *part)
 /*
  * Whether --board names this one: by its port, its place or a part of its name.
  * What has the form of a port or a place is no part of a name, or a board could
- * stand in for another by calling itself after that one's port.
+ * stand in for another by calling itself after that one's port.  For an installation
+ * a name says too little: here it is the chip's, and another command can have the
+ * board that is meant.
  */
 static bool
-is_named(const board_seen_t *seen, const char *which)
+is_named(const board_seen_t *seen, const char *which, bool installs)
 {
-	if (is_place(which) || is_port(which))
+	if (installs || is_place(which) || is_port(which))
 		return (is_where(seen->place, seen->port.path_untrusted,
 		    which));
 	switch (seen->kind) {
@@ -577,7 +592,8 @@ choose_named(board_t *b, size_t *chosen)
 	size_t fitting = 0;
 
 	for (size_t i = 0; i < o->board_count; i++) {
-		o->boards[i].fits = is_named(&o->boards[i], o->which);
+		o->boards[i].fits = is_named(&o->boards[i], o->which,
+		    o->installs);
 		if (o->boards[i].fits) {
 			fitting++;
 			*chosen = i;
@@ -695,7 +711,8 @@ choose(board_t *b, search_t *s, size_t *chosen)
 	if (o->board_count == 0)
 		return (board_fail(b, none(o)));
 	b->choice = BOARD_BY_PLACE;
-	if (o->board_count == 1 && o->which == NULL && !is_doubtful(o))
+	if (o->board_count == 1 && o->which == NULL && !is_doubtful(o) &&
+	    !o->installs)
 		return (true);
 	if (o->which == NULL)
 		b->choice = BOARD_BY_LIST;
@@ -736,7 +753,8 @@ is_for_watch(const board_outcome_t *o)
 {
 	size_t fitting = 0;
 
-	if (o->which == NULL || o->which[0] == '\0' || is_place(o->which) ||
+	if (o->installs || o->which == NULL || o->which[0] == '\0' ||
+	    is_place(o->which) ||
 	    is_port(o->which) || !has_part(SMLM_SLOT_RAM_BOARD, o->which))
 		return (false);
 	for (size_t i = 0; i < o->board_count; i++)
@@ -819,6 +837,8 @@ find_attached(board_t *b)
 	if (s.devices.count > USB_DEVICES_KEPT ||
 	    s.ports.count > SERIAL_PORTS_KEPT)
 		return (board_fail(b, BOARD_TOO_MANY));
+	if (b->out->installs)
+		keep_rom_ports(&s);
 	if (!claim_all(b, &s))
 		return (false);
 	open_ports(b, &s);

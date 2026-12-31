@@ -822,3 +822,16 @@ board_write_slot(const board_host_t *host, const board_program_t *program,
 		(void)hear_radio(&b, false);
 	board_console_close(&b);
 }
+
+void
+board_install(const board_host_t *host, const firmware_t *firmware,
+    const char *which, board_outcome_t *out)
+{
+	board_t b = { .host = host, .out = out, .port = -1 };
+
+	*out = (board_outcome_t){ .installs = true, .which = which };
+	if (board_find(&b))
+		(void)rom_board_install(&b, firmware);
+	host->ended(host->context, out);
+	board_console_close(&b);
+}

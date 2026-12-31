@@ -185,6 +185,7 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	case BOARD_OTHER_FORMAT:
 	case BOARD_NO_LOADER:
 	case BOARD_UNREAD:
+	case BOARD_INSTALLED:
 	case BOARD_NO_RESTART:
 	case BOARD_BACK_IN_LOADER:
 	case BOARD_NO_CONSOLE:

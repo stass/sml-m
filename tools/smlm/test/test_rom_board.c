@@ -5,11 +5,11 @@
  */
 
 /*
- * A load through the loader in an ESP32-S3's ROM (rom_board.h), over a desk with
- * two such boards that are a model: each has a flash, a loader that obeys the
- * frames and records every erase, write and register, and a firmware that says at
- * its start what the slot holds.  A command of the loader's can lose the port, the
- * power or its answer.  Time is the desk's own.
+ * A load and an installation through the loader in an ESP32-S3's ROM (rom_board.h), over
+ * a desk with two such boards that are a model: each has a flash, a loader that obeys
+ * the frames and records every erase, write and register, and a firmware that says at
+ * its start what the slot holds.  A command of the loader's can lose the port, the power
+ * or its answer.  Time is the desk's own.
  */
 
 #define	_XOPEN_SOURCE	700
@@ -39,9 +39,24 @@ enum {
 	FLASH_BYTES = SLOT_END + 2 * UNIT,
 	BOARDS = 2,
 	SMALL = 5000,
+	/* How much of the firmware's file is not erased, and its blocks behind a unit. */
+	FIRMWARE_USED = 3 * UNIT + 100,
+	REST_BLOCKS = 2 * UNIT / ROM_BLOCK_BYTES + 1,
+	FIRST_BLOCKS = UNIT / ROM_BLOCK_BYTES,
+	/*
+	 * The commands of its installation, by their numbers from 0: a greeting, the
+	 * question for the chip, six writes of registers and two about the flash go ahead.
+	 */
+	AT_ERASE_FIRST = 10,
+	AT_ERASE_REST = AT_ERASE_FIRST + 1 + ROM_FIRST_UNIT_PARTS,
+	AT_READ_REST = AT_ERASE_REST + 1 + REST_BLOCKS,
+	AT_ERASE_AGAIN = AT_READ_REST + ROM_FIRMWARE_PARTS - ROM_FIRST_UNIT_PARTS,
+	AT_READ_WHOLE = AT_ERASE_AGAIN + 1 + FIRST_BLOCKS,
+	AT_START = AT_READ_WHOLE + ROM_FIRMWARE_PARTS,
+	CUTS = 64,
 	OUT_BYTES = 65536,
 	CHANGES = 1024,
-	/* More commands than any load here has. */
+	/* More commands than any load or installation here has. */
 	NEVER = 1 << 20,
 	WRITES = 8,
 	/* When nobody reads what smlm says any more. */
@@ -91,6 +106,7 @@ typedef struct model {
 	bool		noisy;		/* another answer before each */
 	bool		wears;		/* a bit of the header's unit stays 0 */
 	bool		busy;		/* another program has the port */
+	bool		started_part;	/* a part of the firmware that is installed */
 	bool		drops;		/* the port goes once, behind the first report */
 	const char	*says;		/* the report, in place of the true one */
 	const char	*speaks;	/* in the report, and past a zero byte behind it */
@@ -109,6 +125,7 @@ typedef struct model {
 	int		commands;
 	int		opens;
 	int		greetings;
+	int		reads;		/* of flash */
 	int		registers;
 	uint32_t	writes[WRITES][3];	/* address, value, mask */
 	uint32_t	flash_size;
@@ -124,6 +141,8 @@ typedef struct desk {
 	int		fault_at;
 	fault_t		fault;
 	const char	*which;
+	bool		installs;
+	int		chooses;	/* the person: a number, below 0 none, 0 is absent */
 	bool		terminal;	/* another program has a micro:bit's port */
 	const project_t	*project;
 	int		fares;
@@ -134,6 +153,9 @@ typedef struct desk {
 } desk_t;
 
 static desk_t	*desk;
+
+/* The file that is installed. */
+static uint8_t	firmware[FIRMWARE_FILE_BYTES];
 
 static const serial_bridge_t	*
 bridge(void)
@@ -234,6 +256,24 @@ report(model_t *m)
 	give(m, text, strlen(text));
 }
 
+/*
+ * The chip's ROM, which starts whatever has a boot image's mark at its beginning.  A
+ * part of the file that is installed says nothing, and is noted.
+ */
+static void
+start_firmware(model_t *m)
+{
+	const bool starts = m->flash[0] == firmware[0];
+
+	if (desk->installs && !starts)
+		return;
+	if (desk->installs && memcmp(m->flash, firmware, sizeof(firmware)) != 0) {
+		m->started_part = true;
+		return;
+	}
+	report(m);
+}
+
 static void
 restart(model_t *m, bool into_loader)
 {
@@ -243,7 +283,7 @@ restart(model_t *m, bool into_loader)
 	if (into_loader)
 		give(m, "ESP-ROM\r\nwaiting for download\r\n", 31);
 	else
-		report(m);
+		start_firmware(m);
 }
 
 static void
@@ -301,8 +341,10 @@ obey(model_t *m, uint8_t command, const uint8_t *data, size_t count, uint8_t che
 		return (count == 24);
 	case 0x08:
 	case 0x0D:
-	case 0x0E:
 	case 0x14:
+		return (true);
+	case 0x0E:
+		m->reads++;
 		return (true);
 	}
 	/* No other command is ever to come. */
@@ -548,7 +590,9 @@ choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
 	(void)outcome;
 	(void)watch;
 	(void)watched;
-	return (BOARD_NOBODY_ASKED);
+	if (desk->chooses < 0)
+		return (BOARD_NONE_CHOSEN);
+	return (desk->chooses == 0 ? BOARD_NOBODY_ASKED : desk->chooses - 1);
 }
 
 static void
@@ -684,15 +728,12 @@ lay(void)
 	}
 }
 
+/* What the person is told of the command that ended, whose port is closed. */
 static board_end_t
-command(const uint8_t *image, size_t size)
+end_of_command(void)
 {
-	const board_program_t program = { .image = image, .size = size,
-	    .project = desk->project };
 	FILE *f;
 
-	board_write_slot(&host, image != NULL ? &program : NULL, desk->which,
-	    &desk->outcome);
 	for (size_t i = 0; i < BOARDS; i++)
 		if (desk->boards[i].open)
 			abort();
@@ -705,6 +746,27 @@ command(const uint8_t *image, size_t size)
 		(void)fclose(f);
 	}
 	return (desk->outcome.end);
+}
+
+static board_end_t
+command(const uint8_t *image, size_t size)
+{
+	const board_program_t program = { .image = image, .size = size,
+	    .project = desk->project };
+
+	board_write_slot(&host, image != NULL ? &program : NULL, desk->which,
+	    &desk->outcome);
+	return (end_of_command());
+}
+
+static board_end_t
+install(void)
+{
+	const firmware_t file = { .bytes = firmware,
+	    .board = SMLM_SLOT_ESP32S3_BOARD_TDECK };
+
+	board_install(&host, &file, desk->which, &desk->outcome);
+	return (end_of_command());
 }
 
 static board_end_t
@@ -752,6 +814,45 @@ is_outside_whole(const model_t *m)
 	for (size_t i = 0; i < FLASH_BYTES; i++)
 		if ((i < SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS || (i >= 256 &&
 		    i < HEADER_AT) || i >= SLOT_END) && m->flash[i] != 0xA5)
+			return (false);
+	return (true);
+}
+
+/*
+ * A desk whose first board, which it gives, has something else in its flash and is named
+ * by its place; and the file: a boot image that ends in the middle of a block, with
+ * every value of a byte.
+ */
+static model_t *
+lay_firmware(void)
+{
+	lay();
+	desk->installs = true;
+	desk->which = "20-1";
+	memset(desk->boards[0].flash, 0x5A, sizeof(desk->boards[0].flash));
+	memset(firmware, 0xFF, sizeof(firmware));
+	for (size_t i = 0; i < FIRMWARE_USED; i++)
+		firmware[i] = (uint8_t)(i * 11 + (i >> 8) + 3);
+	firmware[0] = 0xE9;
+	return (&desk->boards[0]);
+}
+
+/* The file's range has the file, and nothing behind it was touched. */
+static bool
+is_installed(const model_t *m)
+{
+	return (memcmp(m->flash, firmware, sizeof(firmware)) == 0);
+}
+
+static bool
+is_behind_whole(const model_t *m)
+{
+	for (size_t i = 0; i < m->change_count; i++)
+		if (m->changes[i].to > FIRMWARE_FILE_BYTES ||
+		    m->changes[i].to < m->changes[i].from)
+			return (false);
+	for (size_t i = FIRMWARE_FILE_BYTES; i < FLASH_BYTES; i++)
+		if (m->flash[i] != 0x5A)
 			return (false);
 	return (true);
 }
@@ -1261,6 +1362,258 @@ test_found(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
 }
 
+/*
+ * The whole installation: what it sends, in which order, and no more of it than the
+ * file needs.
+ */
+static void
+test_install(smlm_unit_t *unit)
+{
+	const model_t *const m = lay_firmware();
+	size_t last;
+
+	SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+	SMLM_CHECK(unit, is_installed(m));
+	SMLM_CHECK(unit, is_behind_whole(m));
+	SMLM_CHECK_EQ(unit, m->flash_size, 0x1000000);
+	SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
+	SMLM_CHECK(unit, says("SML/M is installed, and the board runs it. It has no "
+	    "program yet.\n"));
+	SMLM_CHECK_EQ(unit, m->opens, 1);
+	SMLM_CHECK_EQ(unit, m->registers, 7);
+	/* Three erases, the first unit's two among them, and each block once. */
+	SMLM_CHECK_EQ(unit, (int)m->change_count, 3 + REST_BLOCKS + FIRST_BLOCKS);
+	SMLM_CHECK(unit, m->changes[0].erases && m->changes[0].to == UNIT);
+	SMLM_CHECK(unit, m->changes[1].from == UNIT &&
+	    m->changes[1].to == FIRMWARE_FILE_BYTES);
+	last = m->change_count - FIRST_BLOCKS;
+	for (size_t i = 1; i < last - 1; i++)
+		SMLM_CHECK(unit, m->changes[i].from >= UNIT);
+	SMLM_CHECK_EQ(unit, m->changes[last].from, 0);
+	SMLM_CHECK_EQ(unit, m->commands, AT_START + 1);
+	/* The erased unit, all behind it, and the whole. */
+	SMLM_CHECK_EQ(unit, m->reads, 2 * ROM_FIRMWARE_PARTS);
+}
+
+/* A file that is full to its end, and one of a single unit, have their own bounds. */
+static void
+test_install_limits(smlm_unit_t *unit)
+{
+	rom_firmware_t file;
+	rom_command_t command;
+
+	(void)lay_firmware();
+	file = rom_firmware_of(firmware);
+	SMLM_CHECK_EQ(unit, file.blocks, REST_BLOCKS);
+	memset(firmware + UNIT, 0xFF, sizeof(firmware) - UNIT);
+	file = rom_firmware_of(firmware);
+	SMLM_CHECK_EQ(unit, file.blocks, 0);
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_WRITE_REST, &file, 0));
+	SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+	SMLM_CHECK(unit, is_installed(&desk->boards[0]));
+	firmware[sizeof(firmware) - 1] = 0;
+	file = rom_firmware_of(firmware);
+	SMLM_CHECK_EQ(unit, file.blocks, FIRMWARE_FILE_BYTES / ROM_BLOCK_BYTES -
+	    FIRST_BLOCKS);
+	SMLM_CHECK(unit, rom_command_install(&command, ROM_WRITE_REST, &file,
+	    file.blocks - 1));
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_WRITE_REST, &file,
+	    file.blocks));
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_WRITE_FIRST_UNIT, &file,
+	    FIRST_BLOCKS));
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_ERASE_FIRST_UNIT, &file, 1));
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_ERASE_REST, &file, 1));
+	SMLM_CHECK(unit, !rom_command_install(&command, ROM_ERASE_FOR_FIRST_UNIT, &file,
+	    1));
+}
+
+/*
+ * The commands of an installation at which it is cut: each but those of the long
+ * readings and of the blocks behind the first unit, of which the first and the last.
+ */
+static size_t
+install_cuts(int cuts[static CUTS])
+{
+	size_t count = 0;
+
+	for (int at = 0; at <= AT_START && count < CUTS; at++)
+		if (at <= AT_ERASE_FIRST + 1 ||
+		    (at >= AT_ERASE_REST - 1 && at <= AT_ERASE_REST + 1) ||
+		    at == AT_READ_REST - 1 || at == AT_READ_REST ||
+		    (at >= AT_ERASE_AGAIN - 1 && at <= AT_READ_WHOLE) ||
+		    at >= AT_START - 1)
+			cuts[count++] = at;
+	return (count);
+}
+
+/*
+ * Each fault at each kind of step.  No board that was cut before the first unit's last
+ * write starts any part of the firmware, only a whole comparison is an installation,
+ * and the words say whether something was erased.  The same command repairs it, which
+ * is seen where the power or a reset cut it: what flash holds then depends on no more.
+ */
+static void
+test_install_cut_everywhere(smlm_unit_t *unit)
+{
+	int cuts[CUTS];
+	const size_t count = install_cuts(cuts);
+
+	SMLM_CHECK_EQ(unit, cuts[count - 1], AT_START);
+	for (size_t i = 0; i < count; i++)
+		for (fault_t f = FAULT_PORT; f < FAULTS; f++) {
+			model_t *const m = lay_firmware();
+			board_end_t end;
+			bool in_last_write;
+
+			desk->board_count = 2;
+			desk->fault = f;
+			desk->fault_at = cuts[i];
+			end = install();
+			in_last_write = m->change_count > 0 &&
+			    !m->changes[m->change_count - 1].erases &&
+			    m->changes[m->change_count - 1].from < UNIT;
+			SMLM_CHECK(unit, end != BOARD_INSTALLED || is_installed(m));
+			SMLM_CHECK(unit, is_behind_whole(m));
+			SMLM_CHECK(unit, !m->started_part || in_last_write);
+			SMLM_CHECK(unit, end == BOARD_INSTALLED ||
+			    says(desk->outcome.changed ? "the board may hold only a "
+			    "part of it. Do not use the board" : "Nothing was erased."));
+			SMLM_CHECK(unit, m->change_count == 0 || desk->outcome.changed);
+			SMLM_CHECK_EQ(unit, desk->boards[1].opens, 0);
+			if (m->change_count == 0 ||
+			    (f != FAULT_POWER && f != FAULT_RESET))
+				continue;
+			desk->fault = FAULT_NONE;
+			m->attached = true;
+			SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+			SMLM_CHECK(unit, is_installed(m));
+		}
+}
+
+/*
+ * The power goes at each command once something was erased, and the board starts from
+ * what flash then holds: no part of the firmware before the last write.
+ */
+static void
+test_install_power(smlm_unit_t *unit)
+{
+	int cuts[CUTS];
+
+	(void)install_cuts(cuts);
+	for (size_t i = 0; cuts[i] <= AT_ERASE_AGAIN; i++) {
+		(void)lay_firmware();
+		desk->fault = FAULT_POWER;
+		desk->fault_at = cuts[i];
+		SMLM_CHECK(unit, install() != BOARD_INSTALLED);
+		SMLM_CHECK(unit, !desk->boards[0].started_part);
+	}
+}
+
+/* A failure behind the first erase leaves the chip in its loader; before it, not. */
+static void
+test_install_stays_in_loader(smlm_unit_t *unit)
+{
+	const model_t *m = lay_firmware();
+
+	desk->fault = FAULT_INTERRUPT;
+	desk->fault_at = 3;
+	SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
+	SMLM_CHECK_EQ(unit, (int)m->change_count, 0);
+	SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
+	SMLM_CHECK(unit, says("Interrupted. Nothing was erased.\n"));
+	m = lay_firmware();
+	desk->fault = FAULT_INTERRUPT;
+	desk->fault_at = AT_READ_REST;
+	SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
+	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
+	SMLM_CHECK(unit, says("Interrupted. SML/M is not installed: the board may hold "
+	    "only a part of it. Do not use the board, and run this again until it says that "
+	    "SML/M is installed.\n"));
+}
+
+/* A bit that does not erase is found, and ends the command before the last write. */
+static void
+test_install_worn_flash(smlm_unit_t *unit)
+{
+	model_t *const m = lay_firmware();
+
+	m->wears = true;
+	SMLM_CHECK_EQ(unit, install(), BOARD_WRITE_FAILED);
+	SMLM_CHECK(unit, says("does not hold what was written"));
+	SMLM_CHECK_EQ(unit, (int)m->change_count, 2 + REST_BLOCKS);
+	SMLM_CHECK_EQ(unit, m->flash[0], 0xFF);
+}
+
+/* Another chip is sent nothing that changes it. */
+static void
+test_install_other_chips(smlm_unit_t *unit)
+{
+	static const struct {
+		uint8_t		number, flags;
+		board_end_t	end;
+	} cases[] = { { 5, 0, BOARD_OTHER_CHIP }, { 9, 4, BOARD_RESTRICTED },
+	    { 9, 1, BOARD_SEALED } };
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		model_t *const m = lay_firmware();
+
+		m->chip[0] = cases[i].flags;
+		m->chip[12] = cases[i].number;
+		SMLM_CHECK_EQ(unit, install(), cases[i].end);
+		SMLM_CHECK_EQ(unit, (int)m->change_count, 0);
+		SMLM_CHECK_EQ(unit, m->registers, 0);
+		SMLM_CHECK_EQ(unit, m->flash_size, 0);
+		SMLM_CHECK(unit, says("Nothing was erased."));
+	}
+}
+
+/* No board is taken unasked, not the only one either, and no other sort is seen. */
+static void
+test_install_chosen(smlm_unit_t *unit)
+{
+	const model_t *const m = lay_firmware();
+
+	desk->which = NULL;
+	desk->terminal = true;
+	SMLM_CHECK_EQ(unit, install(), BOARD_SEVERAL);
+	SMLM_CHECK_EQ(unit, m->opens, 0);
+	SMLM_CHECK(unit, says("1 board found:\n  /dev/cu.usbmodem1: an ESP32-S3, or "
+	    "another chip of its family\nName the one you mean: --board and its port or its "
+	    "USB place."));
+	/* A part of the chip's name fits every one, and is no word for this board. */
+	desk->which = "esp32-s3";
+	SMLM_CHECK_EQ(unit, install(), BOARD_NOT_FIT);
+	SMLM_CHECK_EQ(unit, m->opens, 0);
+	SMLM_CHECK(unit, says("by its port or its USB place alone. Nothing was"));
+	desk->which = NULL;
+	desk->chooses = -1;
+	SMLM_CHECK_EQ(unit, install(), BOARD_NOT_CHOSEN);
+	SMLM_CHECK_EQ(unit, m->opens, 0);
+	desk->chooses = 1;
+	SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+	(void)lay_firmware();
+	desk->board_count = 0;
+	desk->which = NULL;
+	desk->terminal = true;
+	SMLM_CHECK_EQ(unit, install(), BOARD_NONE);
+	SMLM_CHECK(unit, says("No ESP32-S3 found."));
+	/* The watch is nothing that this command looks for. */
+	desk->which = "bangle";
+	SMLM_CHECK_EQ(unit, install(), BOARD_NONE);
+}
+
+/* The buttons' entry: the chip stays in its loader, and it is installed all the same. */
+static void
+test_install_by_hand(smlm_unit_t *unit)
+{
+	(void)lay_firmware();
+	desk->boards[0].buttons = true;
+	SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+	SMLM_CHECK(unit, is_installed(&desk->boards[0]));
+	SMLM_CHECK(unit, says("SML/M is installed. The board was not seen to start it: "
+	    "press RESET once"));
+}
+
 static size_t
 read_all(const uint8_t *bytes, size_t count, rom_answer_t *last)
 {
@@ -1357,6 +1710,15 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_worn_flash),
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_found),
+	SMLM_UNIT_CASE(test_install),
+	SMLM_UNIT_CASE(test_install_limits),
+	SMLM_UNIT_CASE(test_install_cut_everywhere),
+	SMLM_UNIT_CASE(test_install_power),
+	SMLM_UNIT_CASE(test_install_stays_in_loader),
+	SMLM_UNIT_CASE(test_install_worn_flash),
+	SMLM_UNIT_CASE(test_install_other_chips),
+	SMLM_UNIT_CASE(test_install_chosen),
+	SMLM_UNIT_CASE(test_install_by_hand),
 	SMLM_UNIT_CASE(test_reader),
 	SMLM_UNIT_CASE(test_fuzz_promises),
 };

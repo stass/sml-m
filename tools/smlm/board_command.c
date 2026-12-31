@@ -5,9 +5,9 @@
  */
 
 /*
- * smlm run and smlm stop on this computer (board.h, board_command()): the
- * locks on boards, the signals that end the command, the
- * directory for picotool's files, and the calls of board_host_t over them.
+ * smlm run, smlm stop and smlm install on this computer (board.h, board_command()): the
+ * locks on boards, the signals that end the command, the directory for picotool's files,
+ * and the calls of board_host_t over them.
  */
 
 #define	_XOPEN_SOURCE	700
@@ -417,8 +417,8 @@ static int
 status_of(const board_outcome_t *o)
 {
 	if (o->end == BOARD_RUNS || o->end == BOARD_CLEARED ||
-	    o->end == BOARD_LEFT || (o->end == BOARD_PROGRAM_ENDED &&
-	    !board_has_fault(&o->report)))
+	    o->end == BOARD_INSTALLED || o->end == BOARD_LEFT ||
+	    (o->end == BOARD_PROGRAM_ENDED && !board_has_fault(&o->report)))
 		return (HOST_EXIT_SUCCESS);
 	return (o->changed ? HOST_EXIT_FAILED : HOST_EXIT_REFUSED);
 }
@@ -504,11 +504,10 @@ release(computer_t *c)
 		(void)sigaction(ending[i], &c->before[i], NULL);
 }
 
-/* The work on the board, with its words; smlm's exit status. */
-static int
-work(computer_t *c, const board_program_t *program, const char *which)
+static board_host_t
+host_of(computer_t *c)
 {
-	const board_host_t host = {
+	return ((board_host_t){
 		.context = c,
 		.directory = c->directory,
 		.list = list_devices,
@@ -540,16 +539,30 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.fares = fares,
 		.radio = radio,
 		.ended = ended,
-	};
-	board_outcome_t *outcome;
+	});
+}
 
-	outcome = malloc(sizeof(*outcome));
-	if (outcome == NULL) {
-		fputs("smlm: out of memory\n", stderr);
-		return (HOST_EXIT_REFUSED);
-	}
-	board_write_slot(&host, program, which, outcome);
-	free(outcome);
+/*
+ * The work on a board's slot, with NULL a stop, and the installation, each with its
+ * words; smlm's exit status.
+ */
+static int
+work_on_slot(computer_t *c, const board_program_t *program, const char *which)
+{
+	static board_outcome_t outcome;
+	const board_host_t host = host_of(c);
+
+	board_write_slot(&host, program, which, &outcome);
+	return (c->status);
+}
+
+static int
+work_on_firmware(computer_t *c, const firmware_t *firmware, const char *which)
+{
+	static board_outcome_t outcome;
+	const board_host_t host = host_of(c);
+
+	board_install(&host, firmware, which, &outcome);
 	return (c->status);
 }
 
@@ -567,10 +580,24 @@ board_command(board_maker_t *make, void *context, const char *which,
 		fputs("No directory for temporary files could be made. "
 		    "Nothing was written.\n", stderr);
 	else if (make == NULL)
-		status = work(&computer, NULL, which);
+		status = work_on_slot(&computer, NULL, which);
 	else if (make(context, computer.directory, was_interrupted, &program,
 	    &status))
-		status = work(&computer, &program, which);
+		status = work_on_slot(&computer, &program, which);
+	release(&computer);
+	*signo = (int)caught;
+	return (status);
+}
+
+int
+board_install_command(const firmware_t *firmware, const char *which, int *signo)
+{
+	computer_t computer = { .console = -1 };
+	int status;
+
+	caught = 0;
+	catch_signals(&computer);
+	status = work_on_firmware(&computer, firmware, which);
 	release(&computer);
 	*signo = (int)caught;
 	return (status);

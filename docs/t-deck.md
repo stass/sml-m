@@ -98,6 +98,26 @@ If the cable came out or a command failed, do not use the board: run both comman
 until the second one says that the digests match. A part of a firmware can start, and what it
 does then is not known.
 
+### Or by `smlm` alone, which nobody has tried on a board
+
+`smlm` can write the same file, without `esptool`. **This way was tried against the chip's loader in
+an emulator and on no T-Deck.** Until it was, take the way above.
+
+```sh
+smlm install t-deck --board PORT smlmicro-0.1-dev-t-deck.bin
+```
+
+- The list `SHA256SUMS` has to lie beside the file, as `make firmware-esp32s3` leaves it there. A
+  file that is damaged, or that is another board's, is refused before anything is erased.
+- Without `--board PORT` it lists the ESP32-S3 boards on the computer, asks which one is meant, and
+  takes none, not even the only one, before you type its number.
+- `--board` takes the port here, or the board's place on the USB, and no name.
+- It erases the same 1,052,672 bytes and makes no copy of them: step 1 comes before it all the same.
+- It ends with `SML/M is installed`, and says so where you have to press RST once.
+- If it ends in any other way after it has begun to erase, do not use the board: type the same command
+  again. The chip is left in its loader, where nothing runs, as long as the board keeps its power and
+  nobody presses RST: do that only once the installation is whole.
+
 ## 3. Put a program on it
 
 ```sh

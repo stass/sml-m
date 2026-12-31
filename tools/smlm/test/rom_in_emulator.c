@@ -5,19 +5,19 @@
  */
 
 /*
- * smlm's load and stop against the loader in the ESP32-S3's own ROM, which an
+ * smlm's load, stop and installation against the loader in the ESP32-S3's own ROM, which an
  * emulator of the chip runs, over the chip's UART:
  *
  *	rom_in_emulator FLASH CASE FIRMWARE PROGRAM EMULATOR ARGUMENT...
  *
- * FLASH is the file that the emulator has for the chip's flash, laid anew for
- * each command.  With `-` for FIRMWARE it has a pattern, the identity line and an
- * earlier program, and no firmware that would start; else the boot image
- * FIRMWARE, and PROGRAM is what the command loads, whose fate the firmware then
- * reports.  A reset by the port's lines is a new start of the emulator, in its
- * loader where the lines ask for that, since the emulator has no USB.  CASE is one
- * of the names at the end.  A failure is told and ends the program with 1; an
- * emulator that it started never outlives it.
+ * FLASH is the file that the emulator has for the chip's flash, laid anew for each
+ * command.  With `-` for FIRMWARE it has a pattern, the identity line and an earlier
+ * program, and no firmware that would start; else the boot image FIRMWARE, and PROGRAM
+ * is what the command loads, whose fate the firmware then reports; an installation
+ * writes FIRMWARE's file over the pattern.  A reset by the port's lines is a new start
+ * of the emulator, in its loader where the lines ask for that, since the emulator has no
+ * USB.  CASE is one of the names at the end.  A failure is told and ends the program
+ * with 1; an emulator that it started never outlives it.
  */
 
 #define	_XOPEN_SOURCE	700
@@ -60,6 +60,10 @@ enum {
 	SILENCE_MS = 15000,
 	ARGUMENTS = 40,
 	NEVER = 1 << 20,
+	/* The numbers of the loader's commands that an installation is cut at. */
+	FLASH_BEGIN = 0x02,
+	FLASH_DATA = 0x03,
+	FLASH_READ = 0x0E,
 	/* What stands outside the slot. */
 	PATTERN = 0xA5,
 };
@@ -85,6 +89,8 @@ static struct {
 	bool		 flag;
 	int		 commands;
 	int		 cut_at;
+	uint8_t		 cut_number;	/* 0: cut_at counts all; else these alone */
+	int		 numbered;	/* so many of them were sent */
 	cut_t		 cut;
 	uint8_t		 seen[1024];	/* the numbers of the commands sent */
 	board_outcome_t	 outcome;
@@ -219,7 +225,7 @@ take_away(cut_t cut)
 static bool
 write_port(void *context, int port, const uint8_t *bytes, size_t count)
 {
-	const int number = rig.commands++;
+	int number = rig.commands++;
 	size_t done = 0;
 	ssize_t wrote;
 
@@ -233,6 +239,8 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 		REQUIRE(wrote > 0 || errno == EINTR);
 		done += wrote > 0 ? (size_t)wrote : 0;
 	}
+	if (rig.cut_number != 0)
+		number = bytes[2] == rig.cut_number ? rig.numbered++ : -1;
 	if (rig.cut != CUT_NONE && number == rig.cut_at)
 		take_away(rig.cut);
 	return (true);
@@ -783,6 +791,176 @@ silent(void)
 	    BOARD_START_UNSEEN);
 }
 
+/* ---- an installation ------------------------------------------------------------------ */
+
+/* What is installed: the firmware, and erased bytes behind it. */
+static uint8_t	installed[FIRMWARE_FILE_BYTES];
+
+/* Its blocks behind the first unit. */
+static int
+lay_installed(void)
+{
+	memset(installed, SMLM_SLOT_ERASED_BYTE, sizeof(installed));
+	memcpy(installed, firmware, firmware_bytes);
+	return ((int)rom_firmware_of(installed).blocks);
+}
+
+/* The installation on the flash as it lies, cut at the at-th command of that number. */
+static board_end_t
+install_cut(uint8_t number, int at, cut_t cut)
+{
+	const firmware_t given = { .bytes = installed,
+	    .board = SMLM_SLOT_ESP32S3_BOARD_TDECK };
+
+	write_flash();
+	rig.lost = rig.flag = false;
+	rig.commands = rig.numbered = 0;
+	rig.cut_number = number;
+	rig.cut_at = at;
+	rig.cut = cut;
+	board_install(&host, &given, "/dev/emulator", &rig.outcome);
+	REQUIRE(rig.child == 0 && rig.port == -1);
+	rig.cut_number = 0;
+	read_back();
+	REQUIRE(memcmp(flash + sizeof(installed), laid + sizeof(installed),
+	    flash_bytes - sizeof(installed)) == 0);
+	return (rig.outcome.end);
+}
+
+/* The whole of it, which the firmware's own report confirms. */
+static void
+install_whole(void)
+{
+	REQUIRE(install_cut(0, NEVER, CUT_NONE) == BOARD_INSTALLED);
+	REQUIRE(memcmp(flash, installed, sizeof(installed)) == 0);
+	REQUIRE(!rig.outcome.in_loader);
+}
+
+/* Over another software, with a program where the slot is, which then is gone. */
+static void
+install(void)
+{
+	(void)lay_installed();
+	memset(flash, PATTERN, flash_bytes);
+	lay_program(images[1], program_bytes);
+	install_whole();
+	REQUIRE(report_of_flash()->slot == SMLM_SLOT_SLOT_STATE_NONE);
+}
+
+static bool
+is_first_unit_erased(void)
+{
+	for (size_t i = 0; i < UNIT; i++)
+		if (flash[i] != SMLM_SLOT_ERASED_BYTE)
+			return (false);
+	return (true);
+}
+
+/*
+ * The same command again and again, on what the one before left: the power cuts each at
+ * a later kind of step, of a run of commands at the first, one in the middle and the
+ * last, and nothing cuts the last.  Until the last write is begun the first unit stays
+ * erased, from which the ROM starts nothing, as it is asked to once here.
+ */
+static void
+install_power(void)
+{
+	const int rest = lay_installed();
+	const struct {
+		uint8_t	number;
+		int	at;
+		bool	erased;		/* the first unit, then */
+	} cuts[] = {
+		{ FLASH_BEGIN, 0, false },
+		{ FLASH_READ, 0, true },
+		{ FLASH_READ, ROM_FIRST_UNIT_PARTS - 1, true },
+		{ FLASH_BEGIN, 1, true },
+		{ FLASH_DATA, 0, true },
+		{ FLASH_DATA, rest / 2, true },
+		{ FLASH_DATA, rest - 1, true },
+		{ FLASH_READ, ROM_FIRST_UNIT_PARTS, true },
+		{ FLASH_READ, ROM_FIRMWARE_PARTS - 1, true },
+		{ FLASH_BEGIN, 2, true },
+		{ FLASH_DATA, rest, false },
+		{ FLASH_DATA, rest + 1, false },
+		{ FLASH_DATA, rest + 3, false },
+		{ FLASH_READ, ROM_FIRMWARE_PARTS, false },
+		{ FLASH_READ, 2 * ROM_FIRMWARE_PARTS - 1, false },
+	};
+	smlm_slot_reader_t reader;
+
+	memset(flash, PATTERN, flash_bytes);
+	for (size_t i = 0; i < sizeof(cuts) / sizeof(cuts[0]); i++) {
+		REQUIRE(install_cut(cuts[i].number, cuts[i].at, CUT_POWER) !=
+		    BOARD_INSTALLED);
+		REQUIRE(rig.outcome.changed);
+		REQUIRE(!cuts[i].erased || is_first_unit_erased());
+		if (cuts[i].number == FLASH_BEGIN && cuts[i].at == 2) {
+			write_flash();
+			REQUIRE(!hears_report(&reader, 1, SILENCE_MS));
+		}
+	}
+	install_whole();
+}
+
+/* A press of RESET amid the blocks behind the first unit, and amid the first unit's. */
+static void
+install_reset(void)
+{
+	const int rest = lay_installed();
+
+	memset(flash, PATTERN, flash_bytes);
+	REQUIRE(install_cut(FLASH_DATA, rest / 2, CUT_RESET) == BOARD_WRITE_FAILED);
+	REQUIRE(is_first_unit_erased());
+	REQUIRE(install_cut(FLASH_DATA, rest + 1, CUT_RESET) == BOARD_WRITE_FAILED);
+	install_whole();
+}
+
+/* The sum over what the ROM copies to RAM, by the boot image's own segments. */
+static bool
+is_sum_right(void)
+{
+	enum { SEGMENTS_AT = 24, SEED = 0xEF };
+	uint8_t sum = SEED;
+	uint32_t length;
+	size_t at = SEGMENTS_AT;
+
+	for (unsigned i = 0; i < flash[1]; i++) {
+		memcpy(&length, flash + at + 4, sizeof(length));
+		at += 8;
+		if (length > FIRMWARE_FILE_BYTES - at - 16)
+			return (false);
+		for (uint32_t j = 0; j < length; j++)
+			sum ^= flash[at++];
+	}
+	return (flash[at | 15] == sum);
+}
+
+/*
+ * A first unit whose last write was cut behind each of its blocks: the ROM starts it
+ * only where its own sum comes out right, as it does of the whole unit.
+ */
+static void
+first_unit_in_part(void)
+{
+	smlm_slot_reader_t reader;
+	bool starts, right;
+
+	(void)lay_installed();
+	memset(flash, PATTERN, flash_bytes);
+	for (size_t end = 0; end <= UNIT; end += ROM_BLOCK_BYTES) {
+		memcpy(flash, installed, sizeof(installed));
+		memset(flash + end, SMLM_SLOT_ERASED_BYTE, UNIT - end);
+		right = end > 0 && is_sum_right();
+		write_flash();
+		starts = hears_report(&reader, 1, SILENCE_MS);
+		printf("%zu bytes of the first unit: the sum is %s, %s\n", end,
+		    right ? "right" : "wrong", starts ? "starts" : "does not start");
+		(void)fflush(stdout);
+		REQUIRE(starts == right);
+	}
+}
+
 /* The ROM starts nothing from flash whose first unit is erased, and else at once. */
 static void
 unstarted(void)
@@ -822,6 +1000,10 @@ static const struct {
 	{ "failed", failed_before },
 	{ "silent", silent },
 	{ "unstarted", unstarted },
+	{ "install", install },
+	{ "install_power", install_power },
+	{ "install_reset", install_reset },
+	{ "first_unit_in_part", first_unit_in_part },
 };
 
 /* The bytes of a file, which has room at most. */

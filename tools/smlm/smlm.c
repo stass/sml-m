@@ -14,12 +14,14 @@
  *	smlm new NAME
  *	smlm run [--board WHICH] [IMAGE]
  *	smlm stop [--board WHICH]
+ *	smlm install [--board WHICH] BOARD [FILE]
  *	smlm --schedule FILE [--trace FILE]
  *	    [--limit-bytes N] [--limit-records N] [--limit-line N]
  *	    [--limit-memory N] [--limit-fuel N] [--limit-loads N]
  *
  * new makes a directory with a program to start from (new_project.h).  run and
- * stop are commands for a board.  All three are commands only as the first
+ * stop are commands for a board, and install writes its firmware
+ * (install_command.h).  All four are commands only as the first
  * argument; an image file of such a name is given as ./run.  smlm run alone
  * builds the project of the current directory (project.h), and is refused where
  * a file named run lies.  --board says which of several boards is meant.  The work
@@ -120,6 +122,7 @@
 #include "fault_words.h"
 #include "file_sink.h"
 #include "host_loop.h"
+#include "install_command.h"
 #include "new_project.h"
 #include "project.h"
 #include "schedule.h"
@@ -254,6 +257,7 @@ usage(void)
 	    "       smlm new NAME\n"
 	    "       smlm run [--board WHICH] [IMAGE]\n"
 	    "       smlm stop [--board WHICH]\n"
+	    "       smlm install [--board WHICH] BOARD [FILE]\n"
 	    "       smlm --schedule FILE [--trace FILE]\n"
 	    "            [--limit-bytes N] [--limit-records N] "
 	    "[--limit-line N]\n"
@@ -735,6 +739,13 @@ run(held_t *h, int argc, char *argv[])
 		}
 		return (new_project(argv[2]) ?
 		    HOST_EXIT_SUCCESS : HOST_EXIT_REFUSED);
+	}
+	if (argc >= 2 && strcmp(argv[1], "install") == 0) {
+		if (!install_command(argc, argv, &status, &h->signo)) {
+			usage();
+			return (HOST_EXIT_REFUSED);
+		}
+		return (status);
 	}
 	if (run_board(h, argc, argv, &status))
 		return (status);

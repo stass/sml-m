@@ -39,6 +39,8 @@ static_assert(ROM_IDENTITY_PARTS * ROM_ANSWER_BYTES == SMLM_SLOT_LINE_BYTES,
     "the parts are the identity line's whole room");
 static_assert(UNIT % ROM_BLOCK_BYTES == 0 && CAPACITY % UNIT == 0,
     "whole blocks fill an erase unit, and whole units the slot");
+static_assert(FIRMWARE_FILE_BYTES % UNIT == 0 && UNIT % ROM_ANSWER_BYTES == 0,
+    "whole units fill the firmware's file, and whole parts a unit");
 static_assert(SMLM_SLOT_HEADER_SIZE <= ROM_BLOCK_BYTES,
     "one block has the header");
 
@@ -177,6 +179,12 @@ rom_command_read_header(rom_command_t *out, unsigned part)
 	read_flash(out, HEADER_AT + part % ROM_HEADER_PARTS * ROM_ANSWER_BYTES);
 }
 
+void
+rom_command_read_firmware(rom_command_t *out, unsigned part)
+{
+	read_flash(out, part % ROM_FIRMWARE_PARTS * ROM_ANSWER_BYTES);
+}
+
 /* ---- registers ---------------------------------------------------------------- */
 
 /* A write of the bits of a register that are set in mask. */
@@ -232,7 +240,7 @@ rom_command_register(rom_command_t *out, const rom_operation_t *operation,
 	return (true);
 }
 
-/* ---- the slot ------------------------------------------------------------------- */
+/* ---- erases and writes ---------------------------------------------------------- */
 
 /* Tells of count blocks at the address, for which whole erase units are erased. */
 static void
@@ -259,6 +267,8 @@ write_block(rom_command_t *out, uint32_t number, const uint8_t *bytes,
 		check ^= data[i];
 	put_frame(out, FLASH_DATA, 0, data, sizeof(data), check);
 }
+
+/* ---- the slot ------------------------------------------------------------------- */
 
 void
 rom_header_unit(const rom_program_t *program,
@@ -310,6 +320,58 @@ rom_command_change(rom_command_t *out, rom_change_t change,
 	case ROM_WRITE_HEADER:
 		rom_header_unit(program, unit);
 		write_block(out, 0, unit, ROM_BLOCK_BYTES);
+		return (true);
+	}
+	return (false);
+}
+
+/* ---- the firmware ----------------------------------------------------------------- */
+
+rom_firmware_t
+rom_firmware_of(const uint8_t bytes[static FIRMWARE_FILE_BYTES])
+{
+	size_t end = FIRMWARE_FILE_BYTES;
+
+	while (end > UNIT && bytes[end - 1] == SMLM_SLOT_ERASED_BYTE)
+		end--;
+	return ((rom_firmware_t){ .bytes = bytes,
+	    .blocks = (uint32_t)((end - UNIT + ROM_BLOCK_BYTES - 1) /
+	    ROM_BLOCK_BYTES) });
+}
+
+bool
+rom_command_install(rom_command_t *out, rom_install_t step,
+    const rom_firmware_t *firmware, uint32_t block)
+{
+	enum { FIRST_UNIT_BLOCKS = UNIT / ROM_BLOCK_BYTES };
+
+	switch (step) {
+	case ROM_ERASE_FIRST_UNIT:
+		if (block != 0)
+			return (false);
+		begin(out, 0, UNIT, 0);
+		return (true);
+	case ROM_ERASE_REST:
+		if (block != 0)
+			return (false);
+		begin(out, UNIT, FIRMWARE_FILE_BYTES - UNIT, firmware->blocks);
+		return (true);
+	case ROM_WRITE_REST:
+		if (block >= firmware->blocks)
+			return (false);
+		write_block(out, block, firmware->bytes + UNIT +
+		    block * ROM_BLOCK_BYTES, ROM_BLOCK_BYTES);
+		return (true);
+	case ROM_ERASE_FOR_FIRST_UNIT:
+		if (block != 0)
+			return (false);
+		begin(out, 0, UNIT, FIRST_UNIT_BLOCKS);
+		return (true);
+	case ROM_WRITE_FIRST_UNIT:
+		if (block >= FIRST_UNIT_BLOCKS)
+			return (false);
+		write_block(out, block, firmware->bytes + block * ROM_BLOCK_BYTES,
+		    ROM_BLOCK_BYTES);
 		return (true);
 	}
 	return (false);

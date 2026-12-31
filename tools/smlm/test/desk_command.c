@@ -195,3 +195,13 @@ board_command(board_maker_t *make, void *context, const char *which, int *signo)
 	desk_clear();
 	return (status);
 }
+
+/* The desk's board has a load mode of its firmware's, and no loader in its chip. */
+int
+board_install_command(const firmware_t *firmware, const char *which, int *signo)
+{
+	(void)firmware;
+	(void)which;
+	(void)signo;
+	give_up("no board on it takes smlm install");
+}

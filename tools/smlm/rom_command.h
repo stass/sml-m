@@ -9,7 +9,8 @@
  * writes any address of flash, runs code that it is handed and writes any register,
  * the ones that burn the chip's fuses for good among them.  So each command is
  * built here from what is asked for by name, and none takes an address, a register
- * or a value: what erases or writes flash lies inside the app slot, and the
+ * or a value: what erases or writes flash lies inside the app slot, or for an
+ * installation alone inside the range of the firmware's file, and the
  * registers are those of the three operations below.  No command that runs code,
  * erases the whole flash or sets its voltage can be built.
  */
@@ -21,6 +22,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "firmware_file.h"
+#include "rom_answer.h"
 #include "sha256.h"
 #include "smlm_slot.h"
 
@@ -116,13 +119,53 @@ typedef enum rom_change {
 } rom_change_t;
 
 /*
- * The one source of the commands that erase or write.  block counts from 0 in the
- * two that write and is 0 in the others.  False, with nothing in *out, for a block
- * past the last and for a program that is empty or longer than the slot; program is
- * NULL only with ROM_ERASE_HEADER.
+ * The one source of the commands that erase or write in the slot.  block counts from 0
+ * in the two that write and is 0 in the others.  False, with nothing in *out, for a
+ * block past the last and for a program that is empty or longer than the slot; program
+ * is NULL only with ROM_ERASE_HEADER.
  */
 bool	rom_command_change(rom_command_t *out, rom_change_t change,
     const rom_program_t *program, uint32_t block);
+
+/*
+ * A file of the ready-made firmware: flash from its first byte on, to the end of the
+ * header's unit of the slot.  blocks of its blocks behind the first erase unit reach
+ * the last byte there that is not erased.
+ */
+typedef struct rom_firmware rom_firmware_t;
+
+struct rom_firmware {
+	const uint8_t	*bytes;
+	uint32_t	 blocks;
+};
+
+rom_firmware_t	rom_firmware_of(const uint8_t bytes[static FIRMWARE_FILE_BYTES]);
+
+/* A read of the part-th ROM_ANSWER_BYTES of flash in the file's range, from 0. */
+#define	ROM_FIRMWARE_PARTS	(FIRMWARE_FILE_BYTES / ROM_ANSWER_BYTES)
+#define	ROM_FIRST_UNIT_PARTS	(SMLM_SLOT_ESP32S3_ERASE_BYTES / ROM_ANSWER_BYTES)
+
+void	rom_command_read_firmware(rom_command_t *out, unsigned part);
+
+/*
+ * The changes of an installation, in their order: without its first unit the
+ * chip starts no firmware, so that unit goes first and comes last.
+ */
+typedef enum rom_install {
+	ROM_ERASE_FIRST_UNIT,
+	ROM_ERASE_REST,		/* all behind it, to the end of the file */
+	ROM_WRITE_REST,
+	ROM_ERASE_FOR_FIRST_UNIT,
+	ROM_WRITE_FIRST_UNIT,
+} rom_install_t;
+
+/*
+ * The one source of the commands that erase or write below the slot; a load has
+ * none of them.  block counts from 0; false, with nothing in *out, past the step's
+ * last, a step that erases having one.
+ */
+bool	rom_command_install(rom_command_t *out, rom_install_t step,
+    const rom_firmware_t *firmware, uint32_t block);
 
 /* What the header's erase unit holds once the program's header is written. */
 void	rom_header_unit(const rom_program_t *program,
