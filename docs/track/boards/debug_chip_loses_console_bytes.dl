@@ -1,0 +1,15 @@
+item(id: :debug_chip_loses_console_bytes, title: "The nRF54L15-PDK's debug chip loses some of the board's bytes while its debugger is used", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    Seen on the ready-made firmware's console at 1,000,000 baud: of the first reports behind a
+    reset by probe-rs 26 of 30 came with some bytes missing in one place or more, and 3
+    of the 63 after them; of 58 reports while nothing used the debugger none did
+    (records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04). The debugger's
+    commands and the serial port go through one chip. smlm uses no debugger, so a person who loads
+    programs does not meet it; one who resets the board by probe-rs beside an open terminal does.
+    tools/board/nrf54l15_ready_suite.rb reads its reports right behind such resets. It takes the
+    first report whose lines it knows, and passed so far; a torn line there would fail a case
+    that is right. A text line of a program has a check, the lines of a report have none.
+  """).
+  idea(name: :second_report_is_whole, claim: "A case that takes the second report behind a reset by the debugger, not the first, meets no torn one in a hundred resets", verdict: :untested, evidence: "").
+}

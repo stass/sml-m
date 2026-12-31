@@ -2,22 +2,21 @@ item(id: :nrf54l15_float_steps_on_firmware, title: "The float vectors have not r
   serves(criterion: "inputs for N1").
   tag(name: :residual).
   idea(name: :float_vectors_on_nrf54l15_firmware, claim: "Every vector of spec/isa/float_vectors.txt, run through the runtime's own float steps on the nRF54L15's firmware as linked, gives the stated result: the f32 steps on the FPU under the port's FPSCR, and the real steps through the qualified helpers, including the conversions of a real to an i32 under floor, ceiling and to nearest, which reach d2iz, i2d, dsub and the comparison helpers at operands no helper row states; N1.4's run of the process vectors on the board, or an mps2-an505 firmware with a slot harness over the steps, settles it",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "31 December 2026, nRF54L15-PDK, the firmware nrf54l15_float_steps: all 523 vectors hold, and the seed that expects another word is refused at its process; records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04").
   body(text: """
     Design 14 asks that each build run the float vectors on its firmware as linked. The
     qualification (nrf54l15_runtime_build) applies each of the 13 double-precision helpers to
     the vectors of its own step on QEMU's mps2-an505, a Cortex-M33 with the same FPU, linked
     with the same run-time library; it does not run the runtime's steps, so the f32 steps on
     the FPU and the real roundings to an i32 other than truncation are not yet run on this
-    core. The test is shared and runs on the RP2040: arm-m/test_float_steps.c over
-    arm-m/float_steps.cmake; this port needs its firmware and a line in the board's cases.
+    core. The test is shared with the RP2040: arm-m/test_float_steps.c over arm-m/float_steps.cmake.
 
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
     follows 0.1. The firmware of this board that 0.1 releases is Zephyr's, on which the float
     vectors ran through the runtime's steps as linked (tools/board/zephyr_nrf54l15_suite.rb, the
     case float;
     records:measurements/2026-12-25-floats-stack-and-speed-under-zephyr-on-the-nrf54l15.md@c17168f).
-    The bare-metal firmware is for development and test, and its line in the board's cases is
-    still owed.
+    The bare-metal firmware is for development and test.
     """).
+  closed(as: :done, note: "The bare-metal firmware runs the shared test, with its seed, as two cases of make board-nrf54l15; both as expected on the PDK.").
 }

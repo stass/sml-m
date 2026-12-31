@@ -8,7 +8,6 @@ item(id: :nrf54l15_board_cases_owed, title: "nRF54L15 board cases with no firmwa
     - The hand-assembled apps: none exist to run (the busy loop and the counter come with the
       loader, and the load schedule reports a load unsupported); once they do, a firmware per
       app through the run frame, its trace compared with smlm's as the scripted cases do.
-    - The float vectors through the runtime's steps on this firmware are
-      nrf54l15_float_steps_on_firmware; recovery stays by hand at the board, never the runner.
+    - Recovery stays by hand at the board, never the runner.
     """).
 }

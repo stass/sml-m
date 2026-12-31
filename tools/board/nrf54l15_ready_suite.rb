@@ -42,6 +42,15 @@ module Nrf54l15Ready
   SIZES = { 1_000 => 2.5, 10_000 => 2.7, 100_000 => 5.0 }.freeze
   # The program that takes long enough to load to have something done to it meanwhile.
   LONG = SIZES.keys.last
+  # A program that says its first draw again and again, and the starts whose draws are compared.
+  DRAWS = <<~SML
+    fun say draw = (Log.line draw; Process.sleep (Time.fromMilliseconds 500); say draw)
+
+    fun main () = say ("drew " ^ Int.toString (Random.below 1000000))
+  SML
+  STARTS = 10
+  # What the names of the programs that the suite writes begin with.
+  BUILT = "built_"
   # What a computer may do to the line: bytes at another rate, zeros at one so low that
   # each is a break of the line, and bytes that say nothing at the console's own.
   NOISES = [["115200", nil], ["9600", "\0"], [BAUD, nil]].freeze
@@ -67,6 +76,13 @@ module Nrf54l15Ready
 
   # What a line of the load mode says brought it, or nil for another line.
   def brought_by(line) = line[/\Aloader \h{8} \h{8} (\w+) \h{8} /, 1]
+
+  # The number that a start behind a reset says it drew.  Lines ahead of its first report
+  # may be an earlier start's.
+  def drawn(lines)
+    own = lines.drop_while { !_1.start_with?("smlmicro ") }
+    ProgramText.split(own).last.filter_map { _1.text&.slice(/\Adrew (\d+)\z/, 1) }.last
+  end
 
   def digest_of(report) = report.filter_map { _1[/\Apresent (\h{64})\z/, 1] }.first
 
@@ -195,8 +211,8 @@ module Nrf54l15Ready
 
   # The cases, in their order; each raises Failed.
   class Suite
-    CASES = %i[installed five_runs over_a_program stopped resets flash_kept cut_off noise radio beside_programs one_holder
-               whole_loads hangs halts asserts].freeze
+    CASES = %i[installed five_runs over_a_program stopped resets flash_kept cut_off noise radio resets_on_air beside_programs one_holder
+               whole_loads chance hangs halts asserts].freeze
     # Programs that wait, never yield, fail at every start, have ended, and use the radio.
     BESIDE = %w[pdk_blink spin fault pdk_nothing pdk_lamp].freeze
 
@@ -281,12 +297,21 @@ module Nrf54l15Ready
 
     def radio
       load(image("lamp"))
-      said = @board.hear(SECONDS[:hears]) do |lines|
-        Nrf54l15Ready.reports(lines).find { |r| r.include?("advertises") }
-      end
-      expect(said&.any?(/\Astarted \h{4} 00000000\z/), "the radio did not start")
+      advertises
       load(image("blink"))
       expect(@board.report.include?("silent"), "a program without the radio has it on")
+    end
+
+    # A program that advertises does so again behind a reset of either kind.
+    def resets_on_air
+      %i[restart reset_by_pin].each do |reset|
+        load(image("lamp"))
+        advertises
+        @board.public_send(reset)
+        holds(image("lamp"), opened_by: "smlmicro")
+        advertises
+      end
+      stop
     end
 
     # Beside no program and beside each of them the board says who it is, unasked, and
@@ -328,6 +353,15 @@ module Nrf54l15Ready
       stop
     end
 
+    # Two starts may rightly draw the same number, and not all of them.
+    def chance
+      load(built("draws", DRAWS))
+      first = Array.new(STARTS) { drawn_behind_a_reset }
+      @notes << "first draws of #{STARTS} starts, #{first.uniq.size} different: #{first.join(', ')}"
+      expect(first.uniq.size > 1, "each of #{STARTS} starts drew #{first.first}")
+      stop
+    end
+
     def hangs = failing("_busy")
     def halts = failing("_halted")
     def asserts = failing("_asserts")
@@ -342,6 +376,18 @@ module Nrf54l15Ready
       expect(run.ok && run.text.include?("which failed there"), "smlm did not find the failed board")
     ensure
       installed
+    end
+
+    def advertises
+      said = @board.hear(SECONDS[:hears]) do |lines|
+        Nrf54l15Ready.reports(lines).find { |r| r.include?("advertises") }
+      end
+      expect(said&.any?(/\Astarted \h{4} 00000000\z/), "the radio did not start")
+    end
+
+    def drawn_behind_a_reset
+      @board.restart
+      @board.hear(SECONDS[:hears]) { |lines| Nrf54l15Ready.drawn(lines) } || raise(Failed, "no draw was heard")
     end
 
     # Puts the image on the board and holds the board's report to it; the seconds.
@@ -383,14 +429,17 @@ module Nrf54l15Ready
     def image(name) = image_named("pdk_#{name}")
     def image_named(name) = File.join(@options[:images], "#{name}.img")
 
-    def sized(size)
-      path = File.join(@options[:logs], "sized_#{size}")
+    def sized(size) = built("sized_#{size}", Nrf54l15Ready.sized_program(size), devices: "led = \"LED0\"\n")
+
+    # The image of a program that is written here, built once for each run of the suite.
+    def built(name, source, devices: "")
+      path = File.join(@options[:logs], "#{BUILT}#{name}")
       return "#{path}.img" if File.file?("#{path}.img")
 
-      File.write("#{path}.sml", Nrf54l15Ready.sized_program(size))
-      File.write("#{path}.toml", "[devices]\nled = \"LED0\"\n")
-      built = ToolRun.run([@options[:smlmc], "build", "#{path}.toml", "#{path}.sml", "#{path}.img"], 60)
-      raise Failed, "a program of #{size} characters was not built" unless built.ok?
+      File.write("#{path}.sml", source)
+      File.write("#{path}.toml", "[devices]\n#{devices}")
+      made = ToolRun.run([@options[:smlmc], "build", "#{path}.toml", "#{path}.sml", "#{path}.img"], 60)
+      raise Failed, "the program #{name} was not built" unless made.ok?
 
       "#{path}.img"
     end
@@ -411,7 +460,7 @@ module Nrf54l15Ready
 
   def main(argv)
     given = options(argv)
-    FileUtils.rm_f(Dir[File.join(given[:logs], "sized_*")])
+    FileUtils.rm_f(Dir[File.join(given[:logs], "#{BUILT}*")])
     File.open(File.join(given[:logs], "nrf54l15_ready.log"), "w") do |log|
       log.sync = true
       suite = Suite.new(Board.new(Nrf54l15.config(File.read(given[:config])), given[:smlm], log), given)

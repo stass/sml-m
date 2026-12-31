@@ -58,8 +58,9 @@ foreach(seed_case IN ITEMS "" "_seed_held_line|smlm_zephyr_usb_opening.. == 2"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
 	endif()
 endforeach()
-# The console over a UART.  The seed: a reception that an error ends for good.
-foreach(seed_case IN ITEMS "" "_seed_deaf|listening")
+# The console over a UART.  The seeds: a reception that an error ends for good, and one that
+# is over for good where the driver does not say that an error has ended it.
+foreach(seed_case IN ITEMS "" "_seed_deaf|listening" "_seed_untold_end|!end_lost")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_uart${seed})

@@ -247,7 +247,7 @@ Frames over the stand-in chips that section 44 has, compiled, with one program o
 | Replay | An engine that is made as another's `init` record says draws the same numbers. `smlm` hands a schedule's start to its engine and writes it again. A program that logs ten draws, recorded in real time on each host, replays with the same ten on every other, once a replay loads apps (tracker `trace_load_replay`) | An `init` record without the start |
 | The start | With a source that the test plays: an answer is the engine's start; the same answer twice gives the same rows; a failure, and a source that never answers, give the port's stated start within the port's bound, and the firmware runs | A port that waits without a bound; a stated start though the source answered |
 | Faults | `Random.below 0` and a negative count fault at the caller's line | A count of 0 that answers 0 |
-| On a board | Ten starts of each board with a source log their first draws, for the record: that they vary is evidence of the source and no gate, since two starts may rightly agree | None: a reading of the board's source |
+| On a board | Ten starts of each board with a source log their first draws, for the record. Two of them may rightly agree, so only ten that are all alike fail | A port that hands its stated start |
 | By hand | The first game is played on the kit's screen, on the T-Deck and on the LEDs | None: a person plays |
 
 ## Costs

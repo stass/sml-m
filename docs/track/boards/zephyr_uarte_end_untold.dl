@@ -1,0 +1,33 @@
+item(id: :zephyr_uarte_end_untold, title: "Zephyr's UART driver can leave a console deaf behind an error on the line", severity: :low) {
+  tag(name: :portability).
+  asks(question: "May we report to Zephyr's public tracker that the nRF54L15's UART driver sometimes never says that a reception it ended at an error is over? Our firmware no longer minds, so nothing here waits for it. Recommended: yes, with the state that we read on the board").
+  body(text: """
+    The ready-made firmware of the nRF54L15-PDK went on to report and heard no command until a
+    reset, behind three seconds of bytes at 115200 baud into its load mode at 1,000,000: 7 times
+    in 30 such storms (records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04), before
+    the firmware minded. smlm run then said that the board does not
+    answer, and to unplug it. Read through the debugger: Zephyr v4.5.0's driver
+    (drivers/serial/uart_nrfx_uarte.c) holds its reception for not enabled and its receiver for
+    stopped, waits for the event that says so, and no event is left; the receiver told to stop
+    once more says nothing, and told to start it works. How the event is lost was not traced: the
+    handler drops an end of the receiver that it takes for the silence's
+    (uarte_nrfx_isr_async, rxto).
+    The firmware's console (runtime/ports/zephyr/glue/uart.c) begins a new reception 20 ms behind
+    an error whose end was not told and ends it at once, both by the driver's own calls. 120 storms left it hearing, and in none of
+    the 60 whose errors were counted was an end lost: starting the timer seems to shift the times
+    that lose it. So a build took the receiver's end away on purpose, about 32 times a storm in 10
+    storms: each time the timer helped, and a load of 100 KB went through behind each storm. With
+    the timer not started behind those, 3 storms of 3 left the console deaf.
+    The host test zephyr_uart has the driver that says nothing, with a seed.
+    The micro:bit's console is the same source over the same driver's other way to count bytes;
+    that it has the fault was not seen, and its board has not run the timer.
+    Left open: the recovery is safe while the UART's interrupt is served ahead of the system
+    timer's, as it is on both chips by equal priorities and a lower number, and no build check
+    holds that; no host case has the second end lost too, which stops the firmware for the
+    watchdog's reset. The board case chance may count a draw that the debug chip kept from the
+    reset before, which cannot hide a source that always draws alike.
+    When the pinned Zephyr is replaced: whether its driver still does it, and the timer goes when
+    it does not.
+  """).
+  idea(name: :end_lost_with_the_silence, claim: "The end is lost when the error and the silence behind a line reach one interrupt; a trace of the driver's events in RAM, read behind a storm that left the console deaf, settles it", verdict: :untested, evidence: "").
+}

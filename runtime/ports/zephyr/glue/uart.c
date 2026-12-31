@@ -34,6 +34,9 @@
 /* The silence after which what has come is told, of five characters. */
 #define	SILENCE_US	(5 * 10 * 1000000 / DT_PROP(CONSOLE, current_speed))
 
+/* The driver ends a reception within a few characters' time, and has said so long before. */
+#define	END_MS		20
+
 #ifndef SMLM_ZEPHYR_ROM_LOADER
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(nordic_nrf_uarte) == 1,
     "the console is the one serial device of the firmware");
@@ -152,6 +155,33 @@ listen(void)
 	return (uart_rx_enable(console, in[0], IN_BYTES, SILENCE_US) == 0);
 }
 
+static void	end_untold(struct k_timer *timer);
+
+static K_TIMER_DEFINE(untold, end_untold, NULL);
+
+static void
+await_end(void)
+{
+	k_timer_start(&untold, K_MSEC(END_MS), K_NO_WAIT);
+}
+
+/*
+ * The reception is over, and the driver never said so: behind some errors it waits for the
+ * end of a receiver that is at rest already.  It lets a new one begin, and that one is ended
+ * at once: only an end that the driver tells leaves nothing of the lost one behind.  Where
+ * that is lost too the driver takes no other, and the watchdog's reset has to help.
+ */
+static void
+end_untold(struct k_timer *timer)
+{
+	ARG_UNUSED(timer);
+	if (!listen())
+		k_panic();
+	await_end();
+	if (uart_rx_disable(console) != 0)
+		k_panic();
+}
+
 /*
  * The driver ends the reception at an error on the line, which a computer makes by
  * opening the port.  A console that stayed deaf could not be loaded.
@@ -169,7 +199,14 @@ serve(const struct device *device, struct uart_event *event, void *context)
 		(void)uart_rx_buf_rsp(device, in[next_in], IN_BYTES);
 		next_in ^= 1;
 		break;
+	case UART_RX_STOPPED:
+#ifndef SMLM_ZEPHYR_SEED_UNTOLD_END
+		/* Seeded fault: without this, an end that is not told is for good. */
+		await_end();
+#endif
+		break;
 	case UART_RX_DISABLED:
+		k_timer_stop(&untold);
 #ifndef SMLM_ZEPHYR_SEED_DEAF
 		/* Seeded fault: without this, nothing is heard after an error. */
 		if (!listen())
@@ -181,7 +218,6 @@ serve(const struct device *device, struct uart_event *event, void *context)
 		sent();
 		break;
 	case UART_RX_BUF_RELEASED:
-	case UART_RX_STOPPED:	/* UART_RX_DISABLED follows */
 	default:
 		break;
 	}

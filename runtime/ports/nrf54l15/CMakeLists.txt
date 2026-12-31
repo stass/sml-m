@@ -206,6 +206,16 @@ function(smlm_nrf54l15_port_test name test)
 endfunction()
 smlm_nrf54l15_port_test(loop loop)
 smlm_nrf54l15_port_test(post post)
+# The float vectors through the runtime's own steps, with its seed.
+include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
+foreach(name IN ITEMS float_steps seed_float_word)
+	smlm_nrf54l15_port_test(${name} float_steps)
+	target_sources(nrf54l15_${name} PRIVATE ${smlm_float_step_pass})
+	target_include_directories(nrf54l15_${name} PRIVATE
+	    ${smlm_float_step_dir})
+endforeach()
+target_compile_definitions(nrf54l15_seed_float_word PRIVATE
+    SMLM_FLOAT_STEPS_SEED_WRONG_WORD)
 # The compiled programs of the ports' shared app test, when a build is given
 # them: the Makefile's check-nrf54l15 has app_images.rb write their source.
 # Their seeds: a word expected that no program returned, apps never started,

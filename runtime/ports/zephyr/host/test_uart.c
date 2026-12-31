@@ -6,8 +6,9 @@
 
 /*
  * The console over a UART, over a driver that is not there: one that fills the two
- * buffers it is given in turn, ends its reception at an error on the line, and has
- * the bytes it sends lie where they are until it says that they have gone.
+ * buffers it is given in turn, ends its reception at an error on the line and may not
+ * say so, and has the bytes it sends lie where they are until it says that they have
+ * gone.
  */
 
 #include <stdio.h>
@@ -28,7 +29,11 @@ static uint32_t rings;
 static uint8_t *room, *next_room;
 static size_t room_bytes, filled;
 static bool listening;
+/* An end that the driver never told, until it tells one. */
+static bool end_lost;
 static char heard[2048];
+/* The one timer, while it runs. */
+static struct k_timer *timer;
 /* The transmission: what the driver has, and what the line has had. */
 static const uint8_t *out;
 static size_t out_bytes;
@@ -67,6 +72,31 @@ k_panic(void)
 {
 	check(false, "a panic", __LINE__);
 	abort();
+}
+
+void
+k_timer_start(struct k_timer *started, k_timeout_t at, k_timeout_t period)
+{
+	CHECK(at.ticks == 20 && period.ticks == 0);
+	timer = started;
+}
+
+void
+k_timer_stop(struct k_timer *stopped)
+{
+	CHECK(timer == NULL || timer == stopped);
+	timer = NULL;
+}
+
+/* The timer's time comes, where it runs. */
+static void
+wait_long(void)
+{
+	struct k_timer *const due = timer;
+
+	timer = NULL;
+	if (due != NULL)
+		due->expired(due);
 }
 
 void
@@ -118,6 +148,16 @@ uart_rx_enable(const struct device *device, uint8_t *bytes, size_t count,
 	filled = 0;
 	next_room = NULL;
 	tell((struct uart_event){ .type = UART_RX_BUF_REQUEST });
+	return (0);
+}
+
+int
+uart_rx_disable(const struct device *device)
+{
+	(void)device;
+	CHECK(listening && timer != NULL);
+	listening = end_lost = false;
+	tell((struct uart_event){ .type = UART_RX_DISABLED });
 	return (0);
 }
 
@@ -184,12 +224,15 @@ write_line(const char *text)
 		    .data.rx = { room, told, filled - told } });
 }
 
+/* The driver ends its reception at an error, and says that it has, or never does. */
 static void
-fail_line(void)
+fail_line(bool says_so)
 {
 	tell((struct uart_event){ .type = UART_RX_STOPPED });
 	listening = false;
-	tell((struct uart_event){ .type = UART_RX_DISABLED });
+	end_lost = !says_so;
+	if (says_so)
+		tell((struct uart_event){ .type = UART_RX_DISABLED });
 }
 
 /* ---- the cases ----------------------------------------------------------- */
@@ -217,11 +260,20 @@ main(void)
 	CHECK(strcmp(heard + 8, long_line) == 0);
 	puts("lines that come in pieces");
 
-	fail_line();
+	fail_line(true);
+	CHECK(timer == NULL);
 	heard[0] = '\0';
 	write_line("after\n");
 	CHECK(strcmp(heard, "after\n") == 0);
 	puts("an error on the line, and a line after it");
+
+	fail_line(false);
+	wait_long();
+	CHECK(!end_lost && timer == NULL);
+	heard[0] = '\0';
+	write_line("later\n");
+	CHECK(strcmp(heard, "later\n") == 0);
+	puts("an error whose end the driver never tells, and a line after it");
 
 	/* The buffer takes what it has room for, and rings when it has more. */
 	CHECK(offer("one\n") == 4 && offer("two\n") == 4);

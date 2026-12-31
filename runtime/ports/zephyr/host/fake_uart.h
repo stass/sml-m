@@ -82,6 +82,7 @@ int	uart_callback_set(const struct device *device, uart_callback_t callback,
 	    void *context);
 int	uart_rx_enable(const struct device *device, uint8_t *bytes, size_t room,
 	    int32_t silence_us);
+int	uart_rx_disable(const struct device *device);
 int	uart_rx_buf_rsp(const struct device *device, uint8_t *bytes, size_t room);
 int	uart_tx(const struct device *device, const uint8_t *bytes, size_t count,
 	    int32_t timeout_us);

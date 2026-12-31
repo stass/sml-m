@@ -227,6 +227,8 @@ module Nrf54l15Suite
     Case.new("clock and alarm, seed: times cut to 52 bits", "seed_cut_time", nil, nil, seed(outcome(:passed))),
     Case.new("doorbell, idle and host loop", "loop", nil, nil, outcome(:passed)),
     Case.new("posting", "post", nil, nil, outcome(:passed)),
+    plain_case("float vectors through the runtime's steps", "float_steps", outcome(:passed)),
+    plain_case("float vectors, seed: another word expected", "seed_float_word", failed_at("float_steps: holds")),
     plain_case("compiled programs", "app", outcome(:passed), seconds: APP_SECONDS),
     plain_case("compiled programs, seed: another word expected", "app_seed_wrong_word", failed_at("list: returned")),
     plain_case("compiled programs, seed: the apps never started", "app_seed_no_start", failed_at("list: not ended")),
