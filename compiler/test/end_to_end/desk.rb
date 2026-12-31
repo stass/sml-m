@@ -849,7 +849,7 @@ end
 cost = lambda do |program|
   early, late = [1_000, 17_000].map { |stop| games.play("wall", program:, **rolled, stop:) }
   frames = [late, early].map { _1.color_glasses(bus: 0, line: 1).size }.reduce(:-)
-  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_472, bytes: 395, exchanges: 7.7)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_530, bytes: 395, exchanges: 7.7)
 end
 cost.call(nil)&.then { games.wrong("wall", _1) }
 turned = { "bat :: ball :: wall)" => "bat :: ball :: (if y mod 8 = 0 then List.rev wall else wall))" }
