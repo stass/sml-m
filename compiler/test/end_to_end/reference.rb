@@ -46,6 +46,8 @@ class Reference
   OPENS = /^[ \t]*(?:```|~~~|\|).*/
   # A table's cell that is one code, in a pair of backquotes or, where it has some itself, two.
   CODE = /\A(?:`` (.+?) ``|`([^`]+)`)\z/
+  # A text or a character inside a value.
+  QUOTED = /"(?:[^"\\]|\\.)*"/
   SETUP = "smlm new try\ncd try\n"
   TABLES = {
     "Piece | For" => :words,
@@ -151,10 +153,13 @@ class Reference
   def as_text(expression, value)
     case value
     when /\A~?\d+\.\d+\z/ then "#{expression[/\AF32\b/] || "Real"}.toString (#{expression})"
-    when /\A"/ then "\"\\\"\" ^ (#{expression}) ^ \"\\\"\""
-    when /\A\[/ then "\"[\" ^ String.concatWith \", \" (List.map Int.toString (#{expression})) ^ \"]\""
-    when /\b(?!true\b|false\b)[a-z_]/ then raise Wrong, "a value with a name in it: #{value}"
-    else "case #{expression} of #{value} => \"#{value}\" | _ => \"another value\""
+    when /\A"[^"\\]*"\z/ then "\"\\\"\" ^ (#{expression}) ^ \"\\\"\""
+    when /\A\[[~\d]/ then "\"[\" ^ String.concatWith \", \" (List.map Int.toString (#{expression})) ^ \"]\""
+    else
+      name = value.gsub(QUOTED, "").match?(/\b(?!true\b|false\b)[a-z_]/)
+      raise Wrong, "a value with a name in it: #{value}" if name
+
+      "case #{expression} of #{value} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\" | _ => \"another value\""
     end
   end
 
@@ -273,6 +278,11 @@ SEEDS = {
                                            "this literal is outside the range of i8"],
     "a row for no structure" => ["`Int.max (3, 7)`", "`max (3, 7)`", "is without Int"],
     "what stops a program" => ["`U8.fromInt 256`", "`U8.fromInt 255`", "of U8.fromInt 255 smlm says"]
+  },
+  "text.md" => {
+    "a word of a program" => ["[\"light\", \"on\"] =>", "[\"light\", \"up\"] =>", "what comes is\nI know light on"],
+    "a character of a table" => ["| `#\"m\"` |", "| `#\"w\"` |", "what comes is\nanother value\n"],
+    "a list of texts" => ["| `[\"21\", \"\", \"40\"]` |", "| `[\"21\", \"40\"]` |", "what comes is\nanother value\n"]
   }
 }.freeze
 

@@ -488,6 +488,7 @@ Here the two differ:
 | `F32.toString F32.minNormalPos` | `"1.1754944E~38"` | And the smallest `f32` that has them |
 
 There is no function yet that reads a number with a point out of a text.
+[Text](text.md#a-number-out-of-a-text) has one that you can copy.
 
 ## Every function of `Math`
 

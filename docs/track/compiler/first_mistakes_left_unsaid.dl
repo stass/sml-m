@@ -30,6 +30,8 @@ item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to
     - Two meanings: `++` and `--` count, but append and subtract lists in Erlang and Haskell; `/=`
       divides, but is "not equal" there; `&` joins bits, but takes an address in C; `**` is a power,
       but two dereferences in C.
+    - An escape between single quotes, the newline of C: "a character that starts no token", where
+      `'n'` is told of `"a"` and `#"a"`.
     - Runs that the lexer reads as one name though two were meant: `x=-1` is `=-`, `x>-1` is `>-`.
       A structure may have such a name, and `<-` is an operator elsewhere.
     - `!x` where the type of `x` is not known yet: `x` becomes a ref, and the clash comes at its use.

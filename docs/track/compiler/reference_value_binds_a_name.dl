@@ -1,0 +1,11 @@
+item(id: :reference_value_binds_a_name, title: "A misspelled constructor inside a value of the reference's tables is not found out", severity: :low) {
+  body(text: """
+    compiler/test/end_to_end/reference.rb compares most values as a pattern, `case E of VALUE => ...
+    | _ => ...`, and refuses a value with a lower-case name in it, which would fit anything. A name
+    with a capital that is no constructor binds as well: `SOME LES` fits every `SOME`. Alone, as
+    `LES`, it is found, since the second rule is then redundant.
+    First step: hold the value as an expression too, beside the other in a list so that both have one
+    type, `[E, VALUE]`: a name that is not bound is refused there. That would take the place of the
+    test for lower-case names.
+    """).
+}
