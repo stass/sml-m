@@ -13,7 +13,7 @@ The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/
 | `constant` | The most devices of the bench, lines of a frame, bytes of a line, of the words of `smlm` and of each text; and, derived, `link_chars`, the longest fragment | "Invariants", "A shared program" |
 | `start`, `level` | The numbers that the board's module answers | "Interfaces" |
 | `part`, `kind` | Each part, and the part that a device gets by its kind alone; every kind of `basis/kinds` has a row, and `none` is a contact with nothing on it | "Parts" |
-| `at_address`, `at_entry`, `library` | What more tells the part: the address of an I2C device, the board's entry of a strip, the library of a pulse line | "Parts" |
+| `at_address`, `at_entry`, `library` | What more tells the part: the address of an I2C device, the board's entry of a strip, the library of a pulse line or of a PWM output | "Parts" |
 | `unit`, `shows`, `showing` | The one reading of each part: its unit and its rows, each from the left, the first at the top; `showing` is the same by the part's code, for the tables | "Parts" |
 | `takes`, `rest` | What a hand sets: the range, the step and the value before a hand; and the level of a button that is up | "Parts" |
 | `worker`, `side`, `message`, `answer` | The messages, who sends each, which open a new number, after which the worker is of no more use, and which of the page's each of a worker's answers | "What runs where", "One build, one run" |
@@ -30,7 +30,7 @@ Each is a constraint with a broken variant in `test_page.rb`. A test compares th
 | Constraint | What it holds |
 |---|---|
 | `refined_twice`, `part_never_placed` | A device's part follows from one more thing than its kind at most, so no order between rules is needed; every part is some device's |
-| `part_guessed` | No part is drawn that may be another's: where a program names two libraries for a kind, or holds two devices of it, none of them has a part |
+| `part_guessed` | No part is drawn that may be another's: where a library that the project file names draws another part than the kind does, and it names a second one of the kind, or the program holds two devices of it, none of them has a part |
 | `range_disordered`, `start_outside`, `step_misses` | A control's range, with its first value on one of its steps |
 | `part_idle`, `nothing_acts` | Each part shows or takes something, and `none` neither |
 | `worker_unasked`, `answer_misdirected`, `opening_unanswered`, `worker_opens` | A worker speaks only to answer the page, and each run and build has an answer |
@@ -55,8 +55,7 @@ The rule of the taking is also checked on every conversation of up to six messag
 ## Findings
 
 - **A device has no library.** The design had the build tell the library from the type of the field. The type of a library for a device is a transparent second name (`type sensor = Pulse.line`), and neither the build nor an image keeps it. The simplest reading is taken: the libraries are those that the project file names, and a pulse line has a part where one of its kind's stands there alone and the program holds no second pulse line. The design says so now. So a program with a thermometer and a distance sensor has a part for neither, and a line that a program drives itself is drawn as a thermometer if its project file names that library and does not use it. No part of the build gives the list of names yet (tracker `page_library_of_a_device`).
-- **A buzzer.** By its kind it is a PWM output, and so a light. Whether it is a part of its own is open (tracker `page_buzzer_is_a_light`). There is room for it: a row of `part` and a row in a relation that refines the kind.
-- **Whose models the parts are**, the page's or the runners' stand-ins, is open too (tracker `page_parts_and_runner_parts`). Nothing here depends on it.
+- **A buzzer.** By its kind it is a PWM output, and so a light. The design left open whether it is a part of its own. It is now, by the library `tone`, with the pitch as what it shows. For that the rule of the libraries had to say what a kind that has a part of its own gives where the project file names no such library: that part (`doubtful`).
 - **A button with no pull.** The design had its level from the pull that the project file states, which may be `none`. Taken: the resistor is the button's own, to ground, so it is low until it is pressed.
 - **A white LED.** A strip of LEDs with a white part gets colors of four bytes. The picture is told three, in each of which the model has the white.
 - **How long a strip may be.** The board bounds it, and its number is in `runtime/ports/rp2/board.h`: 512. `shows` states the same number, as the most that a reading of a strip holds. The table of the drawn board has to admit no longer one.

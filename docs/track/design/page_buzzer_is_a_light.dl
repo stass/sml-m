@@ -15,4 +15,5 @@ item(id: :page_buzzer_is_a_light, title: "A buzzer on a PWM output is drawn as a
        that a buzzer is drawn as a light.
     Plan row Y1.4 has the rule that places the parts, so it is settled there first.
     """).
+  closed(as: :done, note: "Settled in design 51, Parts, and spec/page: a PWM output under the library tone is a buzzer, which shows its pitch and makes no sound in the first version.").
 }

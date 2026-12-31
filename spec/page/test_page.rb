@@ -64,10 +64,18 @@ class TestPage < Minitest::Test
                          "part: part).\n\nrefined(program: g, field: f, part: p) if held(program: g, field: f, kind: k, address: a),"],
                         ["relation placed(program: program, field: string, part: part) lone per (program, field).",
                          "relation placed(program: program, field: string, part: part)."]],
-                found: [[:part_differs, :line_beside], [:part_differs, :unused_library], [:part_guessed, :line_beside, "climate"],
+                found: [[:part_differs, :buzzer_and_glow], [:part_differs, :line_beside], [:part_differs, :unused_library],
+                        [:part_guessed, :buzzer_and_glow, "buzzer"], [:part_guessed, :buzzer_and_glow, "glow"],
+                        [:part_guessed, :line_beside, "climate"],
                         [:part_guessed, :line_beside, "own"], [:part_guessed, :two_libraries, "climate"],
                         [:part_guessed, :two_libraries, "sonar"], [:part_guessed, :two_named_one_line, "line"],
                         [:part_guessed, :unused_library, "climate"]]),
+    # A buzzer that may be either of two outputs, drawn as the light that its kind is.
+    Variant.new(label: :part_guessed, of_case: :parts,
+                rules: [["  not doubtful(program: g, kind: k), kind(name: k, part: p).", "  kind(name: k, part: p)."],
+                        without("placed(program: g, field: f, part: :none)")],
+                found: [[:part_differs, :buzzer_and_glow], [:part_guessed, :buzzer_and_glow, "buzzer"],
+                        [:part_guessed, :buzzer_and_glow, "glow"]]),
     # A worker that tells of a fault when it comes, and not in the next frame.
     rules(:worker_unasked, before("# The messages that answer",
                                   "message(name: :faulted, worker: :board, from: :worker, opens: 0, ends: 0)."),
@@ -311,6 +319,9 @@ class TestPage < Minitest::Test
     pulls = File.read(File.join(ROOT, "basis/kinds/pin.toml"))[/^pull = \{ words = \[(.*)\]/, 1].scan(/\w+/)
     assert_equal pulls.sort, rows(model, :rest).map { _1[:pull].to_s }.sort
     lines = Dir[File.join(ROOT, "libraries/*/*.sml")].select { File.read(_1).match?(/^\s*type \w+ = Pulse\.line$/) }
-    assert_equal lines.map { File.basename(_1, ".sml") }.sort, rows(model, :library).map { _1[:name].to_s }.sort
+    named = rows(model, :library).group_by { _1[:kind] }.transform_values { |all| all.map { _1[:name].to_s }.sort }
+    assert_equal lines.map { File.basename(_1, ".sml") }.sort, named.fetch(:pulse_line)
+    assert_equal %w[tone], named.fetch(:pwm_output)
+    assert_match(/^  val set : Pwm\.output \* int -> unit$/, File.read(File.join(ROOT, "libraries/tone/tone.sml")))
   end
 end

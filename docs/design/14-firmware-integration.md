@@ -27,6 +27,7 @@ void          smlm_health(const smlm_engine_t *e, smlm_health_report_t *out);
 bool          smlm_health_app(const smlm_engine_t *e, smlm_app_id_t app, smlm_app_health_t *out);
 bool          smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app, uint32_t process, smlm_process_health_t *out);
 bool          smlm_health_place(const smlm_engine_t *e, smlm_app_id_t app, uint32_t process, smlm_place_t *out);
+bool          smlm_health_device(const smlm_engine_t *e, smlm_app_id_t app, uint32_t device, smlm_device_health_t *out);
 size_t        smlm_snapshot(const smlm_engine_t *e, void *buffer, size_t bytes);
 ```
 
@@ -237,7 +238,7 @@ The arenas must be quiet before `smlm_init`, which holds at power-on, after a wa
 
 The host owns the watchdog and the recovery decision. An engine that keeps returning from `smlm_run` is not thereby healthy: a parser may be receiving nothing, a service may be restarting in a loop, a process may be spinning. So the engine reports facts and the host decides.
 
-An app and a process are each read by a call of their own, `smlm_health_app` and `smlm_health_process`, since their count is the image's and a report of fixed size cannot hold them; `smlm_health` gives what the engine has once. Together they report:
+An app and a process are each read by a call of their own, `smlm_health_app` and `smlm_health_process`, since their count is the image's and a report of fixed size cannot hold them; `smlm_health` gives what the engine has once. `smlm_health_device` tells of one device that a process of the app holds: the field under which the process has it, as bytes of the image that nobody has checked, the entry of the board's table and what the binding states. A host that shows its user what a program is joined to, as the page's board does (section 51), reads it there and never in an image. Together they report:
 
 - scheduler progress: counters of dispatched turns and completed rounds, and whether any app is ready;
 - service progress: the age of the oldest reset that is not done, of the oldest open scope, of the oldest signal not yet served, and of the oldest outcome that nobody has taken; each device that is unavailable, with the reason, and for each device the last failure of its end policy, kept across later resets (section 13);

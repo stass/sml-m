@@ -11,6 +11,37 @@ expected_part(program: :first_programs, field: "lamp", part: :light).
 expected_part(program: :first_programs, field: "button", part: :button).
 expected_part(program: :first_programs, field: "knob", part: :potentiometer).
 
+# Three lights on waves, with no library that says more of any.
+program(id: :color_lamp).
+held(program: :color_lamp, field: "red", kind: :pwm_output, entry: "GP10", address: 0).
+held(program: :color_lamp, field: "green", kind: :pwm_output, entry: "GP12", address: 0).
+held(program: :color_lamp, field: "blue", kind: :pwm_output, entry: "GP14", address: 0).
+expected_part(program: :color_lamp, field: "red", part: :light).
+expected_part(program: :color_lamp, field: "green", part: :light).
+expected_part(program: :color_lamp, field: "blue", part: :light).
+
+# A buzzer, by the library of pitches, beside a light on a pin; and one beside a
+# light on a wave, where nothing says which is which.
+program(id: :game).
+names_library(program: :game, library: :tone).
+held(program: :game, field: "buzzer", kind: :pwm_output, entry: "GP16", address: 0).
+held(program: :game, field: "lamp", kind: :pin_output, entry: "LED", address: 0).
+held(program: :game, field: "left", kind: :pin_input, entry: "GP14", address: 0).
+held(program: :game, field: "right", kind: :pin_input, entry: "GP15", address: 0).
+expected_part(program: :game, field: "buzzer", part: :buzzer).
+expected_part(program: :game, field: "lamp", part: :light).
+expected_part(program: :game, field: "left", part: :button).
+expected_part(program: :game, field: "right", part: :button).
+
+program(id: :buzzer_and_glow).
+names_library(program: :buzzer_and_glow, library: :tone).
+held(program: :buzzer_and_glow, field: "buzzer", kind: :pwm_output, entry: "GP16", address: 0).
+held(program: :buzzer_and_glow, field: "glow", kind: :pwm_output, entry: "GP18", address: 0).
+held(program: :buzzer_and_glow, field: "lamp", kind: :pin_output, entry: "GP15", address: 0).
+expected_part(program: :buzzer_and_glow, field: "buzzer", part: :none).
+expected_part(program: :buzzer_and_glow, field: "glow", part: :none).
+expected_part(program: :buzzer_and_glow, field: "lamp", part: :light).
+
 # One kind, two parts: the entry tells the panel from a strip.
 program(id: :colors).
 held(program: :colors, field: "strip", kind: :color_led_strip, entry: "GP5", address: 0).

@@ -10,4 +10,5 @@ item(id: :page_parts_and_runner_parts, title: "The page's models of parts and th
     desk and wrong on the page. Y1.4 says first whether the page's models take the stand-ins'
     place in the runner, or the stand-ins become the page's models.
     """).
+  closed(as: :done, note: "Settled in design 51, Parts: a chip has one model, for the page and the runner, and the runner's scripts and damaged answers stay the runner's. Plan rows Y1.4c and Y1.4d make it so.").
 }

@@ -60,6 +60,7 @@ part(name: :screen, code: 6).
 part(name: :dht11, code: 7).
 part(name: :dht22, code: 8).
 part(name: :serial, code: 9).    # what the program writes to a serial pin
+part(name: :buzzer, code: 10).   # a small speaker, which is drawn and makes no sound
 
 # The part that a device gets by its kind alone, for every kind that there is.
 relation kind(name: symbol, text: string, part: part) lone per name, lone per text.
@@ -95,12 +96,14 @@ at_entry(id: :panel, kind: :color_led_strip, entry: "HUB75", part: :panel).
 # The library that drives the device. A device does not carry its library, so
 # the libraries are those that the project file names. One of the kind's has to
 # stand there alone, and the device has to be the only one of its kind: else
-# nothing says which device is whose, and none of them is drawn.
+# nothing says which device is whose, and none of them is drawn. Where the
+# project file names no library of the kind, the kind alone gives the part.
 relation library(name: symbol, code: 1..31, kind: kind, part: part) lone per name, lone per code.
 
 library(name: :dht11, code: 1, kind: :pulse_line, part: :dht11).
 library(name: :dht22, code: 2, kind: :pulse_line, part: :dht22).
 library(name: :hcsr04, code: 3, kind: :pulse_line, part: :none).
+library(name: :tone, code: 4, kind: :pwm_output, part: :buzzer).
 
 relation refined_by(kind: kind, by: symbol).
 
@@ -132,6 +135,7 @@ unit(name: :share, bytes: 8).    # a real number from 0 to 1: the share of the t
 unit(name: :color, bytes: 3).    # red, green and blue, with what the LED has of white in each
 unit(name: :dot, bytes: 1).      # 1 lit, 0 dark
 unit(name: :octet, bytes: 1).
+unit(name: :hertz, bytes: 8).    # a real number
 
 relation shows(part: part, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
 
@@ -140,6 +144,7 @@ shows(part: :strip, name: :colors, unit: :color, width: 512, height: 1).
 shows(part: :panel, name: :colors, unit: :color, width: 64, height: 32).
 shows(part: :screen, name: :dots, unit: :dot, width: 128, height: 64).
 shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
+shows(part: :buzzer, name: :pitch, unit: :hertz, width: 1, height: 1).    # as it is now; 0 for silence
 
 # The same by the code of the part, for the tables.
 relation showing(part: part, code: 0..31, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
@@ -211,22 +216,32 @@ refined(program: g, field: f, part: p) if held(program: g, field: f, kind: k, en
 refined(program: g, field: f, part: p) if held(program: g, field: f, kind: k), candidates(program: g, kind: k, count: 1),
   devices(program: g, kind: k, count: 1), names_library(program: g, library: l), library(name: l, kind: k, part: p).
 
+# A kind of which the project file names a library that draws another part than
+# the kind does.
+relation doubtful(program: program, kind: kind).
+
+doubtful(program: g, kind: k) if names_library(program: g, library: l), library(name: l, kind: k, part: p),
+  kind(name: k, part: q), p != q.
+
 relation placed(program: program, field: string, part: part) lone per (program, field).
 
 placed(program: g, field: f, part: p) if refined(program: g, field: f, part: p).
 placed(program: g, field: f, part: p) if held(program: g, field: f, kind: k), not refined(program: g, field: f),
-  kind(name: k, part: p).
+  not doubtful(program: g, kind: k), kind(name: k, part: p).
+placed(program: g, field: f, part: :none) if held(program: g, field: f, kind: k), not refined(program: g, field: f),
+  doubtful(program: g, kind: k).
 
 forbid part_differs if expected_part(program: g, field: f, part: p), not placed(program: g, field: f, part: p).
 forbid part_unexpected if placed(program: g, field: f), not expected_part(program: g, field: f).
 
-# No part is drawn that may be another's: where a library tells the part, every
-# library that the program names for the kind tells the same, and the program
-# holds no second device of the kind.
+# No part is drawn that may be another's: every library that the program names
+# for the kind tells the part that is drawn, and where one of them tells another
+# part than the kind does, the program holds no second device of the kind.
 forbid part_guessed if placed(program: g, field: f, part: p), p != :none, held(program: g, field: f, kind: k),
   names_library(program: g, library: l), library(name: l, kind: k, part: q), q != p.
 forbid part_guessed if placed(program: g, field: f, part: p), p != :none, held(program: g, field: f, kind: k),
-  library(kind: k), held(program: g, field: h, kind: k), h != f.
+  names_library(program: g, library: l), library(name: l, kind: k, part: q), kind(name: k, part: r), q != r,
+  held(program: g, field: h, kind: k), h != f.
 
 # ---------------------------------------------------------------- the messages
 #
@@ -342,7 +357,7 @@ form(name: :text).
 form(name: :bytes).      # as they came: whoever shows them reads them as UTF-8 that nobody checked
 form(name: :choice).     # a name out of a relation
 form(name: :record).
-form(name: :reading).    # what the part shows: a share as a number, any other unit as bytes
+form(name: :reading).    # what the part shows: a share or a pitch as a number, any other unit as bytes
 
 # A field of a message or a record. The number of a message is its first, of
 # the name that the worker's numbers have.
