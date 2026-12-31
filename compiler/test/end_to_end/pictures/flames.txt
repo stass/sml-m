@@ -1,0 +1,47 @@
+. 000000
+a 0C0000
+b 2C0000
+c 4C0000
+d 6C0000
+e 8C0700
+f AA1300
+g AA1F00
+h AA2B00
+i AA3700
+j AA4300
+k AA4F00
+l AA5B00
+m AA6700
+n AA6E00
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.....................aa............aabbbaaa.....................
+..................................aaababbaa.....................
+...........................aaabbbbbbcbbbaa......................
+......................aaaaaababcbbbbbbbba.......................
+......................aaabbbccccccbbbbaa......................aa
+aaaabbbbbbaa...........aabbbcccccccccbbaa................aabbbcc
+cccccbbbccccba........abccdeeeeeeeeedccba................aabbbbb
+bccddddeeeeedcbaa....abcddeeeeffeeeedddbb.......aaaaaaaabbcccccc
+dcccdcddeeeddcba..aabcdeeeedddcdddddddcba......abbbccbbbbccdddde
+eefffeeeeeeddccbaaabccdeeedddccccdddddccba.....abbcccccccddddddd
+deeeffgggffeddccbbbccdeedddccccbbccccccbba...abbccbbbaabbcccdddd
+ddddddeeefeeddcccbbcddeffeeddddccdddddcbba...aabbbbbbabbbbcccccb
+cccddddddeeddccbbbcccddddddddddcddddddcbba......aaababbccddcccbb
+bbbbcccccddddddddddddedddccddeeeddddeddccba.a.aaaaaaabbcdddeddcc
+cccccccddeeeefeeeddddeddcccccdddddeeefeedcbbaaaaaaaaaaaabcdddddd
+dddcbccdefgghhhhgfffffedddcddddddeffggfeeddcbbbbaaaaaaabbcdddddd
+dddccccdeffgghggfgffffffedddeeeddddeffgggfedccbbaaa.aabbccdddddd
+ccbbbbbcdeffgghhhhhhhggffeefgffedddeeffggffeddddcbaa.abcccccccdd
+dddddcdefgggggfffffghiihgfeefggfeeeeeffgghgfeddcbbaa.aabcbbbcdef
+gggfeeefghhggffffeffhiihgffgghgfdddddefghhhgfeedcbbabbbccbbbcdee
+eeeedcdeghhggffggfefghihggghhigffedddefgggfeeeeddccccccccbaabccd
+ddeeeefhjjigffghhgffhjjjhgghhhgfedddeeefgggfeddccbcdeeedcbaaaabb
+bdfhhggijkifeefhihgghijjihhhhgfedcbcdeeedefffffecccddddddcaa.acb
+bbdfggijlmkigfgilkihiklkjhghijhfedcddeeddfhhggfdbabdffeeeecaabba
+.bfghhikmmligdfjnligilnmkihhijifeedeefebcghfcdedbcceffffgebbcddc
+cfhfggfhnnkhfdeknlgdgilmifhkkmlgfhhghgecdhkhcegdcaacehffhhbadffe

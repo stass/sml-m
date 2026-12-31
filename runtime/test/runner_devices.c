@@ -154,19 +154,22 @@ print_call(void *state, uint32_t operation)
 /*
  * A strip.  A frame that was shown is on the wire until a call asks for the
  * strip's frame, which is refused: the wire then has it whole, and the strip
- * signals.
+ * signals.  A panel is never busy, as a board's is not for a program that waits
+ * between two frames.
  */
 enum { STRIP_PIXELS = 4 };
 
 static uint64_t
 strip_length(void *state, uint32_t a, uint32_t b, uint32_t c)
 {
+	const runner_device_state_t *device = state;
+
 	(void)a;
 	(void)b;
 	(void)c;
 	print_call(state, 0);
-	printf(" = %d\n", STRIP_PIXELS);
-	return (STRIP_PIXELS);
+	printf(" = %" PRIu32 "\n", device->pixels);
+	return (device->pixels);
 }
 
 static bool
@@ -182,8 +185,9 @@ strip_refuses(runner_device_state_t *device)
 static uint64_t
 strip_set(void *state, uint32_t index, uint32_t color, uint32_t c)
 {
-	const uint32_t status = strip_refuses(state) ? 1 :
-	    index < STRIP_PIXELS ? 0 : 2;
+	runner_device_state_t *device = state;
+	const uint32_t status = strip_refuses(device) ? 1 :
+	    index < device->pixels ? 0 : 2;
 
 	(void)c;
 	print_call(state, 1);
@@ -202,7 +206,7 @@ strip_show(void *state, uint32_t a, uint32_t b, uint32_t c)
 	(void)b;
 	(void)c;
 	if (status == 0)
-		device->out = true;
+		device->out = !device->is_panel;
 	print_call(state, 2);
 	printf(" = %" PRIu32 "\n", status);
 	return (status);
@@ -529,18 +533,18 @@ temperature_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 	return ((uint32_t)answer);
 }
 
-/* A strip here: the usual order, and a few pixels. */
-static const int64_t strip_values[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
-	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
-	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
-	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = STRIP_PIXELS,
-};
+/*
+ * A strip here: the usual order, and a count of pixels of its own.  An entry admits as
+ * many as a panel may have, for which the engine's memory then has room.
+ */
+static int64_t strip_values[RUNNER_DEVICES][SMLM_KINDS_PARAMETERS_ColorLed_strip];
 static const smlm_range_t strip_admits[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
 	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default },
 	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {
-	    STRIP_PIXELS, STRIP_PIXELS },
+	    SMLM_KINDS_LEAST_ColorLed_strip_pixels,
+	    SMLM_KINDS_GREATEST_ColorLed_strip_pixels },
 };
 
 /* The storage of a strip: its state, and a frame of four bytes for a pixel. */
@@ -607,7 +611,7 @@ static const struct {
 	const int64_t		*values;
 	const smlm_range_t	*admits;
 } runner_parameters[RUNNER_KINDS] = {
-	[COLOR_LED_STRIP] = { strip_values, strip_admits },
+	[COLOR_LED_STRIP] = { NULL, strip_admits },
 	[I2C_DEVICE] = { bus_values, bus_admits },
 	[PIN_INPUT] = { input_values, input_admits },
 	[PULSE_LINE] = { pulse_values, pulse_admits },
@@ -697,6 +701,39 @@ is_screen_line(const smlm_need_t *need, uint32_t kind)
 
 	return (kind == PIN_OUTPUT && smlm_request_of(need, &request) &&
 	    is_text(request.asked, request.asked_bytes, RUNNER_SCREEN_LINE));
+}
+
+/* The pixels that the need's line states of a panel, or 0 of another strip. */
+static uint32_t
+panel_pixels(const smlm_need_t *need)
+{
+	smlm_request_t request;
+
+	if (!smlm_request_of(need, &request) ||
+	    !is_text(request.asked, request.asked_bytes, RUNNER_PANEL) ||
+	    request.value_count != SMLM_KINDS_PARAMETERS_ColorLed_strip)
+		return (0);
+	return ((uint32_t)smlm_load_le(request.values +
+	    SMLM_IMAGE_REQUEST_VALUE_SIZE *
+	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels,
+	    SMLM_IMAGE_REQUEST_VALUE_SIZE));
+}
+
+/* Makes the device and the binding at a place those of the need's strip. */
+static void
+bind_strip(runner_devices_t *d, uint32_t at, const smlm_need_t *need)
+{
+	const uint32_t of_panel = panel_pixels(need);
+	runner_device_state_t *state = &d->states[at];
+	int64_t *values = strip_values[at];
+
+	state->is_panel = of_panel != 0;
+	state->pixels = state->is_panel ? of_panel : STRIP_PIXELS;
+	values[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default;
+	values[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = state->pixels;
+	d->devices[at].storage = strip_storage;
+	d->bindings[at].parameters = values;
 }
 
 /* Whether the need's line of pulses states a trigger, whose name then has bytes. */
@@ -876,8 +913,6 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .end_count = of == PWM_OUTPUT ?
 			    SMLM_KINDS_ENDS_Pwm_output : 1,
 			    .places = 1 };
-			if (of == COLOR_LED_STRIP)
-				d->devices[at].storage = strip_storage;
 			(void)snprintf(d->names[at], sizeof(d->names[at]),
 			    "D%" PRIu32, at);
 			d->bindings[at] = (smlm_binding_t){
@@ -885,6 +920,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .parameters = runner_parameters[of].values,
 			    .parameter_count = kind->parameter_count,
 			    .device = at, .end = end_of(&need, of) };
+			if (of == COLOR_LED_STRIP)
+				bind_strip(d, at, &need);
 			address = sensor_address(&need, of);
 			if (address != SMLM_NONE) {
 				for (uint32_t i = 0; i < at; i++)

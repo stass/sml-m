@@ -7,6 +7,9 @@
 # What a run did at the devices, which are numbered as the runner prints them: by
 # their fields' names, in order.
 class Acts
+  # What a run did that no picture can be read from.
+  class Disorder < StandardError; end
+
   def initialize(lines)
     @lines = lines
   end
@@ -45,9 +48,63 @@ class Acts
     end
   end
 
-  # The frames that a strip took for the wire, each as the colors of its pixels.
-  def frames(device)
-    pixels = []
+  # The rows that a screen of 25 LEDs lights, each as its five LEDs, 1 for a lit one, and the time
+  # that it is lit.  The process has the pins of the columns from the device COLUMNS on and those of
+  # the rows from ROWS on; an LED is lit while its row is high and its column low.
+  def led_rows(process:, columns:, rows:)
+    dark = [true] * SIDE
+    lit = since = nil
+    levels(process).each_with_object([]) do |(clock, device, high), shown|
+      if device.between?(columns, columns + SIDE - 1)
+        raise Disorder, "a column changes while row #{lit} is lit" if lit
+
+        dark[device - columns] = high
+      elsif device.between?(rows, rows + SIDE - 1)
+        row = device - rows
+        if high
+          raise Disorder, "row #{row} is lit where it is not its turn" if lit || row != shown.size % SIDE
+
+          lit = row
+          since = clock
+        elsif lit == row
+          shown << [dark.map { |is_dark| is_dark ? "0" : "1" }.join, clock - since]
+          lit = nil
+        end
+      end
+    end
+  end
+
+  # The pictures that whole rounds of those rows show, one after another, each with the time that its
+  # rows are lit in all.
+  def led_pictures(**pins)
+    rounds = led_rows(**pins).each_slice(SIDE).select { |round| round.size == SIDE }.map(&:transpose)
+    rounds.chunk_while { |(one, _), (next_one, _)| one == next_one }
+          .map { |same| [same.first.first, same.sum { |_, times| times.sum }] }
+  end
+
+  # The pictures that a panel shows, each as its rows of colors.  A pixel is dark until it is set.
+  # A board's panel refuses what comes while a picture is on its way to it, and the runner's
+  # refuses nothing, so the clock has to move on behind each picture before the process draws
+  # again.
+  def panel_pictures(device, width:, height:)
+    is_on_its_way = false
+    @lines.each do |line|
+      case line
+      when /\Aclock / then is_on_its_way = false
+      when /\A0 0 called #{device} 1 .* = 2\z/ then raise Disorder, "the panel has no such pixel: #{line}"
+      when /\A0 0 called #{device} ([12]) /
+        raise Disorder, "the panel is drawn on while a picture is on its way" if is_on_its_way
+
+        is_on_its_way = $1 == "2"
+      end
+    end
+    frames(device, [0] * (width * height)).map { |colors| colors.each_slice(width).to_a }
+  end
+
+  # The frames that a strip took for the wire, each as the colors of its pixels, which begin as
+  # BEFORE.
+  def frames(device, before = [])
+    pixels = before.dup
     @lines.filter_map do |line|
       case line
       when /\A0 0 called #{device} 1 (\d+) (\d+) = 0\z/
@@ -104,6 +161,9 @@ class Acts
   def bytes(hex) = hex == "-" ? [] : [hex].pack("H*").bytes
 end
 
+# The LEDs of a side of a screen of 25.
+SIDE = 5
+
 # The characters of these codes in a font of the screen, each by its rows of dots as its file
 # writes them.  fonts.rb holds the library's cells to that file.
 def font(name, codes)
@@ -143,8 +203,8 @@ class Glass
 
   def lit?(x, y) = @memory.fetch(y / 8).fetch(x)[y % 8] == 1
 
-  # The dots of a rectangle, as Screen.picture has them.
-  def dots(x, y, width, height)
+  # The dots of a rectangle, or of the whole glass, as Screen.picture has them.
+  def dots(x = 0, y = 0, width = 128, height = 64)
     (y...y + height).map { |down| (x...x + width).map { |along| lit?(along, down) ? "1" : "0" }.join }
   end
 

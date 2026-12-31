@@ -12,7 +12,9 @@
 # examples to the byte. The program of docs/language/tones.md that plays a row of pitches
 # beside its loop is played so too. The lines that RUNNER prints must say what the program
 # is for, and none that a process faulted. A seeded fault is a program, a project file or a
-# library with one change, which must be found out by the same words.
+# library with one change, which must be found out by the same words. What a person sees
+# on the glass of a screen, on 25 LEDs or on a panel is held against a picture that is kept
+# (pictures.rb).
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -20,6 +22,7 @@ require "fileutils"
 require "open3"
 require "timeout"
 require_relative "acts"
+require_relative "pictures"
 
 class Desk
   # Programs that never end are read as far as this, or as a test says.
@@ -75,6 +78,8 @@ class Desk
   def against(name, project:, program:, how:, library: {})
     acts, refused = acts_of(name, project, program, library, how)
     refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
+  rescue Acts::Disorder => disorder
+    disorder.message
   end
 
   # A changed library stands in the project's directory, before the shipped one, with
@@ -465,40 +470,15 @@ desk.caught("the tune in the process of the button", "melody",
             program: { "lamp : Pin.output} =\n" => "lamp : Pin.output, speaker : Pwm.output} =\n  play speaker before\n" },
             &plays_beside)
 
-# The rows that a screen of 25 LEDs lights, each as its five LEDs and the time that it
-# is lit, or what is wrong with their order.  The columns are the devices 0 to 4, and
-# the rows 5 to 9.
-SIDE = 5
-rows_lit = lambda do |acts|
-  columns = [true] * SIDE
-  rows = []
-  lit = since = nil
-  acts.levels(1).each do |clock, device, high|
-    if device < SIDE
-      return "a column changes while row #{lit} is lit" if lit
-
-      columns[device] = high
-    elsif high
-      return "row #{device - SIDE} is lit where it is not its turn" if lit || device - SIDE != rows.size % SIDE
-
-      lit = device
-      since = clock
-    elsif lit == device
-      rows << [columns.map { |column| column ? "0" : "1" }.join, clock - since]
-      lit = nil
-    end
-  end
-  rows
-end
+# The pins of the heart's LEDs, in the process that lights them.
+LEDS = { process: 1, columns: 0, rows: SIDE }.freeze
 
 # Every round of the rows shows one of the pictures whole, and each of them is shown,
 # but for the rounds before the first picture came; every row is lit for 3 thousandths
 # of a second, and up to MOST where the processes have their turns when they are over.
 shows = lambda do |*pictures, most:, before: 1|
   lambda do |acts|
-    rows = rows_lit.call(acts)
-    return rows if rows.is_a?(String)
-
+    rows = acts.led_rows(**LEDS)
     rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }.map { |round| round.map(&:first) }
     rounds.shift(before)
     times = rows.map(&:last).uniq
@@ -508,7 +488,7 @@ shows = lambda do |*pictures, most:, before: 1|
     end
   end
 end
-HEART = %w[01010 11111 11111 01110 00100].freeze
+HEART = Pictures.kept("heart").map(&:join).freeze
 HOLE = HEART.map { |row| row.tr("01", "10") }.freeze
 
 # The heart without the text before it.  One sees nothing of the other process, which
@@ -522,6 +502,11 @@ desk.caught("a row twice as long", "heart", program: still, pace: 1,
             library: { "grid" => { "fromMilliseconds 3" => "fromMilliseconds 6" } }, &steady)
 desk.caught("a picture upside down", "heart", program: still, pace: 1,
             library: { "grid" => { "side * side - 1 - y * side - x" => "y * side + x" } }, &steady)
+
+# The heart as it is kept.
+leaves_a_heart = ->(acts) { Pictures.against("heart", acts.led_pictures(**LEDS).last&.first || []) }
+desk.holds("heart", program: still, pace: 1, &leaves_a_heart)
+desk.caught("one LED dark", "heart", program: { **still, '"01110"' => '"01100"' }, pace: 1, &leaves_a_heart)
 
 # Of two pictures the later one stays.
 hole = { "fun prime" => "val hole = Grid.picture #{HOLE.inspect}\n\nfun prime" }
@@ -555,12 +540,7 @@ end
 # while MOVING for the time of a step.
 moves = lambda do |pictures, moving: (1..pictures.size - 2)|
   lambda do |acts|
-    rows = rows_lit.call(acts)
-    return rows if rows.is_a?(String)
-
-    rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }
-    shown = rounds.chunk_while { |one, next_one| one.map(&:first) == next_one.map(&:first) }
-                  .map { |same| [same.first.map(&:first), same.sum { |round| round.sum(&:last) }] }
+    shown = acts.led_pictures(**LEDS)
     at = shown.map(&:first).zip(pictures).find_index { |one, wanted| one != wanted }
     if at then "picture #{at} is #{shown[at].first} and not #{pictures[at]}"
     elsif shown.size < pictures.size then "it stops after #{shown.size} pictures"
@@ -611,15 +591,26 @@ desk.caught("a text given up at a full ring", "heart", program: says.call('"HELL
 # Each character of the font has a picture of its own.
 FONT = [*"A".."Z", *"0".."9", *".,!?-+:/'".chars].freeze
 one_each = lambda do |acts|
-  rows = rows_lit.call(acts)
-  return rows if rows.is_a?(String)
-
-  shown = rows.each_slice(SIDE).map { |round| round.map(&:first) }.chunk_while { |one, next_one| one == next_one }.map(&:first)
+  shown = acts.led_pictures(**LEDS).map(&:first)
   entered = shown.take_while { |picture| picture != HEART }.map { |picture| picture.map { |row| row[-1] }.join }
   glyphs = entered.chunk { |column| column == "00000" ? nil : true }.map(&:last)
   "#{glyphs.size} characters, #{glyphs.uniq.size} of them different" unless [glyphs.size, glyphs.uniq.size] == [FONT.size] * 2
 end
 desk.holds("heart", program: says.call(FONT.join.dump), lines: 200_000, &one_each)
+
+# The fortieth picture of the flames, which reach the top by then, in sixteen steps of heat, so that
+# a file has a character for each color, and beside a process that makes no mistake: 0 panel.
+burns = lambda do |acts|
+  picture = acts.panel_pictures(0, width: 64, height: 32)[39] or return "it shows no fortieth picture"
+  Pictures.against("flames", picture)
+end
+calm = { "(256, color)" => "(256, fn heat => color (heat div 16 * 16))", "share (left - 1)" => "share left" }
+burning = { lines: 90_000 }
+desk.holds("flames", program: calm, **burning, &burns)
+desk.caught("one pixel of another color", "flames",
+            program: { **calm, "Array.sub (colors, heat))" => "Array.sub (colors, if i = 1000 then 255 else heat))" }, **burning, &burns)
+desk.caught("a picture drawn while one is on its way", "flames",
+            program: { **calm, "ColorLed.show panel;" => "ColorLed.show panel; ColorLed.show panel;" }, **burning, &burns)
 
 # What a GPS module sends, in the pieces that it arrives in, each piece behind what
 # the one before it left: a line that is whole in one piece and in three; one of another
@@ -720,7 +711,7 @@ catches = lambda do |acts|
   elsif scores != SCORES then "it shows the scores #{scores}"
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
   elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
-  else dear(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
+  else Pictures.against("catch", game.last.dots) || dear(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
   end
 end
 played = { hands: CATCHES, lines: 60_000, stop: 26_500 }

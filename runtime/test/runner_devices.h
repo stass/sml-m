@@ -8,10 +8,12 @@
  * The devices of the runners: one for each need of the image, bound to it, so
  * an app runs with as many as it asks for, but for those of Bluetooth, which the
  * image's requests bind and check as on a board (runner_bluetooth.h).  Their
- * driver keeps little and has no clock: a strip's frame is on the wire until a call
- * is refused for it, a button is pressed or let go behind each of its first five
- * reads or as runner_hands() states, and an operation without a result or an
- * argument asks a probe for its signal.  It prints each call,
+ * driver keeps little and has no clock.  A strip has four pixels, and its frame is
+ * on the wire until a call is refused for it.  The strip at RUNNER_PANEL is a panel,
+ * which has as many pixels as its line states and is never busy.  A button is pressed
+ * or let go behind each of its first five reads or as runner_hands() states, and an
+ * operation without a result or an argument asks a probe for its signal.  It prints
+ * each call,
  *
  *	S G called DEVICE OPERATION ARGUMENTS = ANSWERS
  *
@@ -38,12 +40,17 @@
 #include "admission.h"
 #include "smlmicro.h"
 
+/* Where a project file puts the panel of color LEDs. */
+#define	RUNNER_PANEL	"HUB75"
+
 enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2, RUNNER_PADS = 5 };
 
 typedef struct {
 	uint32_t	slot;		/* of the holder */
 	uint32_t	place;		/* among the holder's devices */
 	uint32_t	serial;		/* the readings so far */
+	uint32_t	pixels;		/* of a strip */
+	bool		is_panel;	/* a strip that is never busy */
 	bool		out;		/* a strip's frame is on the wire, or
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */

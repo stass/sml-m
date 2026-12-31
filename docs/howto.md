@@ -4854,6 +4854,10 @@ Run from repo root.
   program that the page prints, from its text (`sml` w/ the `toml` last before it; `diff` = a change of `catch`), so
   a new block there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
   turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
+  Whole pictures = `end_to_end/pictures/NAME.txt`, held by `Pictures.against(NAME, ROWS)`: ROWS from `Glass#dots`,
+  `Acts#led_pictures` (25 LEDs over `Grid.scan`; the first column's + row's device numbers) or `Acts#panel_pictures`
+  (a panel at `HUB75`: as many pixels as its line states, a draw w/o a wait behind `show` is found out; any other
+  strip of the runner has 4 pixels). New or changed picture: the failure prints the file's text; look at it, then store it.
   `catch` + `snake` print in the page byte for byte: change both; `gaps` is only linked there.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
