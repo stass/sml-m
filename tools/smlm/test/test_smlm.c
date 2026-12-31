@@ -436,6 +436,7 @@ write_firmware(smlm_unit_t *unit)
 	bytes[3] = 0x4F;
 	bytes[12] = 9;
 	bytes[13] = 0;
+	bytes[SMLM_SLOT_ESP32S3_ERASE_BYTES - 1] = 0;	/* in the page that is written last */
 	memcpy(bytes + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, identity,
 	    sizeof(identity) - 1);
 	write_file(unit, "deck.bin", bytes, sizeof(bytes));
