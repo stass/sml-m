@@ -27,16 +27,16 @@ program that runs on it.
 
 | Board | File in `firmware/` | Go on at | Tried on a board |
 |---|---|---|---|
-| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob |
-| Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) | Programs loaded by `smlm run` that switch four pins, with a stopwatch added to the board's file |
-| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Programs loaded by `smlm run` that drive its red LED and its color LED; no word of the light was kept |
-| BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) | Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer` |
-| BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) | Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer` |
-| Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) | Programs loaded by `smlm run`: `blink`; `restart` and `rgb_lamp`, at whose lights nobody looked; a laptop heard `beacon`, read `battery` and set the color of `rgb_lamp`; and with an earlier firmware one that started again after the board was unplugged |
-| Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises |
-| Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light |
-| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | The program `flames` on a panel of 64 by 32 LEDs, with a test firmware and not with a file of the download |
-| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11 and knob work with it. A plain Pico was not tried |
+| Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) | Programs that switch four of its pins run, with a firmware made for measuring |
+| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Programs for its red LED and its color LED run. What the lights showed was not written down |
+| BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
+| BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
+| Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet |
+| Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) | Programs run. `lamp` says that it sends over Bluetooth, but no other device has received it yet |
+| Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | `blink` runs with either of the board's two files. Nobody has watched the light yet |
+| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | `flames` burns on a panel of 64 by 32 LEDs, so far with a test firmware and not with a file of the download |
+| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | `smlm install` works on a T-Deck Plus, and its keyboard, trackball and screen work too |
 
 **What the last column leaves out is not tried.** [The whole list](tried.md) has every example, library and
 part too. The Pico 2 and the Interstate 75 W have a second file each, `smlmicro-0.1-dev-pico2-riscv.uf2` and

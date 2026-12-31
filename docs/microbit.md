@@ -5,7 +5,7 @@ nothing about the language. The board gets SML/M's firmware once, by a file that
 onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
 it, and the program starts whenever the board gets power.
 
-**Tried on the BBC micro:bit V2:** Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer`.
+**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by
 eye; which way the marble rolls; the pins of the edge, the two wires `P20` and `P19` among them; the
