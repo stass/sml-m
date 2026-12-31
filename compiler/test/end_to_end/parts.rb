@@ -186,7 +186,7 @@ PLAYS = {
     end
   ],
   "distance.md" => [says("1000 mm"), example("sonar")],
-  "i2c.md" => [says("0 0 1000")],
+  "i2c.md" => [says("0 0 1000"), says("104", "104", "104", every: 1000)],
   "keyboard.md" => [
     all(RUNS, says("h", "h", "h", **with_key(0x68, "echo keys\n"))),
     all(example("keyboard"),
