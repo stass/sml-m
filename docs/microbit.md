@@ -5,11 +5,11 @@ nothing about the language. The board gets SML/M's firmware once, by a file that
 onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
 it, and the program starts whenever the board gets power.
 
-**Tried on the BBC micro:bit V2:** Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer`.
+**Tried on the BBC micro:bit V2:** Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer`.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by
-eye; the marble in the form that this page has, and which way it rolls; the pins of the edge, the two wires `P20` and `P19` among them; the
-buttons; the beacon; a phone; and the drive that takes the file, since ours was written with a debugger's
+eye; which way the marble rolls; the pins of the edge, the two wires `P20` and `P19` among them; the
+buttons; a phone; and the drive that takes the file, since ours was written with a debugger's
 program over the same cable. [The list](tried.md) has the rest.
 
 It is for the V2, which has a speaker and a gold logo on the front. The V1 has too little
@@ -192,7 +192,7 @@ a program of up to about four processes: the board shares what it has among thos
 no heap, and gives none more than usual. A program that needs more than it got stops, and
 `smlm run` then says how much this board had for it.
 
-`examples/thermometer` runs as it is, `beacon` and `battery` are meant to (not tried), and `remote` needs `led = "P0"`.
+`examples/thermometer`, `beacon` and `battery` run as they are, and `remote` needs `led = "P0"`.
 Anybody nearby can connect to the board and use what the program offers. `examples/heart` and
 `examples/marble` run there too.
 
@@ -217,5 +217,9 @@ The file without Bluetooth has room for more processes, but not for any number.
   plug it in again.
 - **`SML/M itself failed`.** Please report it. The board started again by itself
   and did not start your program. Type the same `smlm run` again.
+- **Your program begins twice.** On a Mac this is normal, and nothing is broken. The board starts
+  again whenever a program on the Mac lets go of the cable's serial port: `smlm run` does so when it
+  is done, and a serial terminal when you close it. So `HELLO!` may begin, stop and begin again. To
+  watch a program without a new start, leave the terminal open. Other computers were not tried.
 - **`smlm run` finds the port and hears nothing.** The firmware is not on the board, or a serial
   terminal has the port open.

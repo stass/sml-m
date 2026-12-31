@@ -19,8 +19,14 @@ item(id: :zephyr_uarte_end_untold, title: "Zephyr's UART driver can leave a cons
     storms: each time the timer helped, and a load of 100 KB went through behind each storm. With
     the timer not started behind those, 3 storms of 3 left the console deaf.
     The host test zephyr_uart has the driver that says nothing, with a seed.
-    The micro:bit's console is the same source over the same driver's other way to count bytes;
-    that it has the fault was not seen, and its board has not run the timer.
+    The micro:bit's console is the same source over the same driver's other way to count bytes,
+    by a timer of the chip, and runs the timer above
+    (records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780). There no
+    storm showed the fault by itself: 100 without the timer behind an error and 103 with it, each
+    three seconds of bytes at a wrong rate, left it hearing. Where a build took ends of the
+    receiver away on purpose, 204 times in 30 storms, the timer brought the driver back each
+    time; with the timer stopped behind those, 7 storms of 9 left the console deaf until a reset.
+    On a Mac the closing of the port should end it, since it resets the board; that was not tried.
     Left open: the recovery is safe while the UART's interrupt is served ahead of the system
     timer's, as it is on both chips by equal priorities and a lower number, and no build check
     holds that; no host case has the second end lost too, which stops the firmware for the

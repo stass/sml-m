@@ -1,0 +1,18 @@
+item(id: :microbit_line_repeats_bytes, title: "A micro:bit's line from the computer repeats bytes behind noise, and smlm run then fails once", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    On a Mac smlm run failed 17 times of 20 behind this: three seconds of bytes at 1,000,000 baud,
+    the port closed, opened for a look at the report and closed again. It says that the write did not
+    finish and to run it again, and the next load went through. It failed 0 times of 7 straight behind the
+    noise, 0 of 4 behind a pause of five seconds or behind two looks, and 0 of 20 without noise.
+    A program with nothing of SML/M in it got a line of 25 bytes, written once, more than 150 times
+    there, in 4 of 6 tries, and noise before it: so the interface chip or the Mac's driver repeats
+    bytes, and our console is not the cause
+    (records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780).
+    A write of 545 bytes, as long as a frame of a load, had its last 33 bytes come twice in 11 of 12
+    tries, with noise or without; the loader drops them as a line of their own.
+    Not known: which of the two repeats them, and whether Linux or FreeBSD see it.
+  """).
+  idea(name: :end_repeated_past_half_a_kilobyte, claim: "Writes of no more than 512 bytes, the interface chip's buffer, do not have their end repeated on a quiet line; twelve writes of 512 and of 513 bytes settle it. It does not cure the load behind noise, where a line of 25 bytes is repeated too", verdict: :untested, evidence: "").
+  idea(name: :smlm_opens_twice, claim: "Where a load's frames are not answered, an smlm that closes the port, waits and opens it once more loads the board; the same twenty tries settle it", verdict: :untested, evidence: "two looks, or five seconds of pause, ahead of smlm run: 0 failures of 4 each").
+}

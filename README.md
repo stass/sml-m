@@ -73,7 +73,7 @@ offers them and, in its last column, what was tried on a real board ([the whole 
 |---|---|---|
 | Raspberry Pi Pico and Pico W (RP2040, Cortex-M0+) | input and output pins, the Pico's LED among them, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C, SPI, serial lines, sensors of distance, temperature and humidity; one firmware for both, which finds out which it is on. A program cannot light the LED of the Pico W, and has no radio yet | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob |
 | Raspberry Pi Pico 2 (RP2350) | input and output pins, I2C, SPI, serial lines, sensors of distance, temperature and humidity; a firmware file for each of the chip's two kinds of processor | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light |
-| BBC micro:bit V2 (nRF52833, Cortex-M4) | input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
+| BBC micro:bit V2 (nRF52833, Cortex-M4) | input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware | Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer` |
 | LilyGO T-Deck (ESP32-S3) | [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
 | Nordic nRF54L15-PDK (Cortex-M33) | input and output pins, its four buttons among them, two LEDs as PWM, SPI, an analog input, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises |
 | Nordic nRF52840 Dongle (Cortex-M4) | input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`: `blink`; `restart` and `rgb_lamp`, at whose lights nobody looked; a laptop heard `beacon`, read `battery` and set the color of `rgb_lamp`; and with an earlier firmware one that started again after the board was unplugged |
@@ -314,8 +314,8 @@ handed its pin.
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted (not tried).
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico W it has read a kit's sensor.
-  `lsm303agr` reads the one inside a micro:bit V2 (not tried), and
-  [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it (tried only in an earlier form).
+  `lsm303agr` reads the one inside a micro:bit V2, and
+  [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it; it ran there, and nobody has looked at which way the dot rolls.
 - **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
   on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)

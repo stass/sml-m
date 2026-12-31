@@ -18,7 +18,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 |---|---|---|---|
 | [Raspberry Pi Pico](guide/README.md) or Pico W | `smlmicro-0.1-dev-pico.uf2` | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |
 | [Raspberry Pi Pico 2](rp2350.md) | `smlmicro-0.1-dev-pico2.uf2`, `smlmicro-0.1-dev-pico2-riscv.uf2` | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light | `records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe` |
-| [BBC micro:bit V2](microbit.md) | `smlmicro-0.1-dev-microbit.hex`, `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6`, `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
+| [BBC micro:bit V2](microbit.md) | `smlmicro-0.1-dev-microbit.hex`, `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs loaded by `smlm run`, `heart` and `marble` among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard `beacon` and read `battery`, and another board connected to `thermometer` | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6`, `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
 | [LilyGO T-Deck](t-deck.md) | `smlmicro-0.1-dev-t-deck.bin` | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen | `records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d`, `records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | [Nordic nRF54L15-PDK](nrf54l15.md) | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | [Nordic nRF52840 Dongle](dongle.md) | `smlmicro-0.1-dev-nrf52840-dongle.hex` | Programs loaded by `smlm run`: `blink`; `restart` and `rgb_lamp`, at whose lights nobody looked; a laptop heard `beacon`, read `battery` and set the color of `rgb_lamp`; and with an earlier firmware one that started again after the board was unplugged | `records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
@@ -31,7 +31,9 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 
 | Example | Board | Seen | Record |
 |---|---|---|---|
+| `battery` | BBC micro:bit V2 | A laptop connected and read 100, then 99 and 98 | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `battery` | Nordic nRF52840 Dongle | A laptop connected and read 100, and a minute later 99 | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
+| `beacon` | BBC micro:bit V2 | A laptop heard it by its name, and could not connect, as it should not; the temperature that it sends was not seen | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `beacon` | Nordic nRF52840 Dongle | A laptop heard 25.25 and 25.5 °C under its name | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `bends` | not tried | | |
 | `blink` | Nordic nRF52840 Dongle | It ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
@@ -54,10 +56,10 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `keyboard` | not tried | An earlier form said a line that was typed on a T-Deck Plus; this one waits by `Keyboard.key`, which has run on no board | |
 | `knob` | not tried | | |
 | `lamp` | Nordic nRF54L15-PDK | It ran and said that it advertises; nothing has connected to it | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
-| `marble` | not tried | An earlier form ran on a micro:bit V2, and read the sensor without the library `lsm303agr` | |
+| `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `melody` | not tried | | |
 | `rainbow` | not tried | | |
-| `remote` | BBC micro:bit V2 | It ran, and a laptop found it by its name; nothing has connected to it | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
+| `remote` | not tried | On a BBC micro:bit V2 it ran with no LED joined to `P0`; a laptop connected and wrote to it three times | |
 | `restart` | Nordic nRF52840 Dongle | It ran, with `LD1` for its LED: one process failed nine times and was started again each time, while the other ran on; nobody looked at its light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `rgb_lamp` | Nordic nRF52840 Dongle | It ran; a laptop connected, set three colors and read each back; nobody looked at the light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `robot` | not tried | | |
@@ -89,7 +91,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `grid` | BBC micro:bit V2 | In `heart`, which ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
 | `hcsr04` | Raspberry Pi Pico W | In `sonar`; and an earlier form, with which a kit's sensor followed a hand from 11 to 35 cm | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `keyboard` | LilyGO T-Deck | An earlier form: its calls `start` and `read`, and not `Keyboard.key` | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
-| `lsm303agr` | not tried | | |
+| `lsm303agr` | BBC micro:bit V2 | In `marble`, and in a program that says its numbers: as the board lay they made up 1.01 of the earth's pull | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `motor` | not tried | | |
 | `mpu6050` | Raspberry Pi Pico W | A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `registers` | Raspberry Pi Pico W | Under `mpu6050` | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |

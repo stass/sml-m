@@ -8,14 +8,20 @@ item(id: :microbit_first_run, title: "Much of the micro:bit V2's firmwares has n
     examples/marble runs and reads the sensor (microbit_i2c_first_run). Seen on 27 December 2026 with
     microbit_bluetooth.hex, by a Mac: the heart and the marble run beside the radio, with 56 KiB of
     heap for main; the thermometer is found, connected, read (22.5 degrees) and tells of a change; the
-    beacon is seen by its name. To see, in this order: DETAILS.TXT on
+    beacon is seen by its name. Seen on 31 December 2026, with both files
+    (records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780): the PDK's cases of a ready-made
+    firmware, 13 and 15 of them, among them noise on the line and a load that is cut, behind which
+    the board has no program and takes the next load; a firmware without Bluetooth that hangs, reached
+    by smlm run after the watchdog, once in each of two runs; battery read and remote written by a laptop. To see, in this order: DETAILS.TXT on
     the MICROBIT drive, for the interface chip's release, and that the drive takes a firmware; that blink (led = "P0") lights an LED at ring 0; that the program
-    starts again after the button on the back, after the plug, and after a load that is cut;
+    starts again after the button on the back and after the plug;
     what the chip records as the reason
     of the first two, and of a firmware dropped on the drive; that a program that ends at a press of A reads the button; that P8 and P9
     are pins, which the first start writes to the chip's configuration; how far a timer of an hour
-    is off, by a clock without a crystal; and that a wrong program or a firmware that hangs is
-    reached by smlm run after the watchdog. Then microbit_bluetooth.hex with remote:
+    is off, by a clock without a crystal; that a wrong program is
+    reached by smlm run after the watchdog, and so is a firmware that hangs with
+    microbit_bluetooth.hex, and each of the two ten times of ten, with the seed that has no watchdog
+    (plan, "The first release"). Then microbit_bluetooth.hex with remote:
     connected and kept for an hour by a computer. On a battery with no USB: the
     program runs on, and the current says that the chip sleeps, since the interface chip lets go
     of the console's line there. The makers' program goes back by a

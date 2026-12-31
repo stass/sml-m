@@ -5404,6 +5404,10 @@ Run from repo root.
   `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made
   firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
+  Traps from a Mac: the board starts again at each last closing of its port, so hold one opening to
+  watch one start or a load mode that a stopped `smlm` leaves; OpenOCD now and then fails to erase
+  ("Failed to erase reg"), run it again. The PDK's ready-made cases over OpenOCD, storms on its line, a
+  Zephyr central that finds a board by its name: records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer@db83780.
 * Bangle.js 2: `make zephyr-banglejs2 BUILD=DIR` (needs fetch-zephyr; one: `-smallest`, `-never_feeds`,
   `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_{smallest,never_feeds,feeds}.elf`.
   Packages for the watch's loader: `make zephyr-banglejs2-packages BUILD=DIR` (needs fetch-banglejs2 too; one:
