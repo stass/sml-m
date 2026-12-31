@@ -12,6 +12,12 @@ structure Tone :> sig
      An output changes its wave at the end of a period, so a note or a rest that is
      shorter than a period of the pitch before it may not be heard. *)
   val melody : Pwm.output * (int * int) list -> unit
+
+  (* Sounds the first pitch of a row, as [set] does, and gives back the rest of the
+     row for the next call.  Of an empty row it makes the output silent and gives back
+     the empty row.  It waits for nothing: a pitch sounds until the next call, so a
+     loop that hands the rest on sounds one pitch at each turn. *)
+  val next : Pwm.output * int list -> int list
 end = struct
   val second = 1000000000        (* in nanoseconds *)
   val lowest = 20                (* hertz *)
@@ -31,6 +37,11 @@ end = struct
       let val period = second div Int.max (lowest, Int.min (highest, hertz)) in
         wave (speaker, period, period div 2)
       end
+
+  fun next (speaker, row) =
+    case row of
+      [] => (set (speaker, 0); [])
+    | pitch :: rest => (set (speaker, pitch); rest)
 
   fun play speaker (hertz, length) =
     ( set (speaker, hertz)

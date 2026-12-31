@@ -521,7 +521,9 @@ let calls_that_allocate_nothing () =
   List.iter
     (fun (library, device, call) ->
       Alcotest.(check string) call "" (placement library device call))
-    [ ("tone", "Pwm.output", "Tone.set (d, 440)"); ("strip", "ColorLed.strip", "Strip.fill (d, 0w5)") ];
+    [ ("tone", "Pwm.output", "Tone.set (d, 440)");
+      ("tone", "Pwm.output", "ignore (Tone.next (d, [440, 330]))");
+      ("strip", "ColorLed.strip", "Strip.fill (d, 0w5)") ];
   Alcotest.(check bool) "an allocation has a line" true
     (placement "strip" "ColorLed.strip" "Strip.fill (d, 0w5)\n\
       and more (d, n) = (Strip.draw (d, Strip.rainbow n); more (d, n + 1))" = "")

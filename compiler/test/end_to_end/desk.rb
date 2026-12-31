@@ -9,8 +9,9 @@
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
 # (runner_bluetooth.h). The three games, and each program that the page docs/language/games.md
 # prints, are played by hands on the runner's buttons, and the page's games are the
-# examples to the byte. The lines that RUNNER prints must say what the program is for,
-# and none that a process faulted. A seeded fault is a program, a project file or a
+# examples to the byte. The program of docs/language/tones.md that plays a row of pitches
+# beside its loop is played so too. The lines that RUNNER prints must say what the program
+# is for, and none that a process faulted. A seeded fault is a program, a project file or a
 # library with one change, which must be found out by the same words.
 #
 # Prints a line for each failure and exits 1 if there was any.
@@ -25,6 +26,7 @@ class Desk
   LINES = 3000
   NO_RUN = "it was not run"
   SECONDS = 60
+  LIBRARIES = File.expand_path("../../../libraries", __dir__)
 
   attr_reader :failures
 
@@ -84,7 +86,7 @@ class Desk
       changed(File.join(@examples, name, "#{name}.#{kind}"), change, directory)
     end
     library.each do |of, change|
-      shipped = File.join(@examples, "../libraries", of, of)
+      shipped = File.join(LIBRARIES, of, of)
       changed("#{shipped}.sml", change, File.join(directory, of))
       changed("#{shipped}.toml", nil, File.join(directory, of)) if File.exist?("#{shipped}.toml")
     end
@@ -387,6 +389,41 @@ desk.caught("the last note left sounding", "tune",
             library: { "tone" => { "; set (speaker, 0))" => ")" } }, &plays_once)
 desk.caught("notes that nothing holds", "tune",
             library: { "tone" => { "Int.max (0, length)" => "Int.min (0, length)" } }, &plays_once)
+
+# A program that a page prints stands in a directory of PRINTED, as an example does.
+printed = File.join(work, "printed")
+lay_out = lambda do |name, toml, sml|
+  directory = File.join(printed, name)
+  FileUtils.mkdir_p(directory)
+  File.write(File.join(directory, "#{name}.toml"), toml)
+  File.write(File.join(directory, "#{name}.sml"), sml)
+end
+
+# A row of pitches beside a loop, as the page of tones prints it: 0 button, 1 speaker.
+# A press is told at its second look, here the looks 3, 15 and 20, counted from 0, and
+# starts the row there: the first is played to its end, and the second gives way to the
+# third in its midst.
+tones_page = File.read(File.expand_path("../../../docs/language/tones.md", __dir__))
+in_a_loop = tones_page[/^## A few notes from a loop\n(.*?)^## /m, 1]
+lay_out.call("chirp", in_a_loop[/^```toml\n(.*?)^```$/m, 1], in_a_loop[/^```sml\n(.*?)^```$/m, 1])
+CHIRP = [523, 523, 659, 659, 784, 784, 784].map do |pitch|
+  [1_000_000_000 / pitch, 500_000_000 / pitch]
+end.freeze
+SILENCE = [50_000, 0].freeze
+plays_rows = lambda do |acts|
+  waves = acts.timed_calls(1, 0).first(40)
+  expected = [*[SILENCE] * 3, *CHIRP, *[SILENCE] * 5, *CHIRP.first(5), *CHIRP, *[SILENCE] * 13]
+  turns = waves.map(&:first).each_cons(2).map { |from, to| to - from }.uniq
+  if waves.map { |_, wave| wave } != expected then "the waves are #{waves.map { |_, wave| wave }}"
+  elsif turns.any? { |turn| !turn.between?(30, 40) } then "the turns take #{turns}"
+  end
+end
+pressed = { hands: { 0 => [2, 3, 9, 3, 2, 3, 9999] } }
+row_desk = Desk.new(examples: printed, smlmc:, runner:, work: File.join(work, "rows"))
+row_desk.holds("chirp", **pressed, &plays_rows)
+row_desk.caught("a last pitch that no silence follows", "chirp",
+            library: { "tone" => { "    | pitch :: rest" => "    | [pitch] => (set (speaker, pitch); [pitch])\n    | pitch :: rest" } },
+            **pressed, &plays_rows)
 
 # The runner's button bounces, up and down by turns, and is held from the sixth look
 # on, so a second look in a row finds it down at the seventh.  The light goes on there
@@ -834,13 +871,8 @@ project = nil
 programs = PAGE.scan(/^```(toml|sml)\n(.*?)^```$/m).filter_map do |kind, text|
   kind == "toml" ? (project = text) && nil : [project, text]
 end
-printed = File.join(work, "printed")
 abort "desk.rb: the page prints #{programs.size} programs, where #{PRINTED.size} are played" if programs.size != PRINTED.size
-PRINTED.zip(programs) do |name, texts|
-  directory = File.join(printed, name)
-  FileUtils.mkdir_p(directory)
-  %w[toml sml].zip(texts) { |kind, text| File.write(File.join(directory, "#{name}.#{kind}"), text) }
-end
+PRINTED.zip(programs) { |name, (toml, sml)| lay_out.call(name, toml, sml) }
 page = Desk.new(examples: printed, smlmc:, runner: counting[:runner], work: File.join(work, "page"))
 uncommented = ->(text) { text.gsub(/ *#.*$/, "").lines.reject { _1.strip.empty? } }
 same = %w[catch snake].all? do |name|
@@ -917,5 +949,5 @@ page.holds("catch", project: wired, program: beeping, **played) do |acts|
   "it sounds #{tones.tally}" if tones.count(1_000_000_000 / 880) != 5 || tones.uniq.size != 2 || tones.each_cons(2).any? { |pair| pair.min.positive? } || tones.last != 0
 end
 
-exit 1 if [desk, games, page].sum(&:failures).positive?
+exit 1 if [desk, row_desk, games, page].sum(&:failures).positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

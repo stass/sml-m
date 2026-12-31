@@ -38,6 +38,55 @@ This is [`examples/tune`](../../examples/tune/tune.sml), the chime of a clock at
   `Tone.set (speaker, 0)` is silence.
 * A pitch goes from 20 to 20,000 hertz. One below or above is held to these.
 
+## A few notes from a loop
+
+A game or a program that looks at a button goes round a loop many times a second. It can play a
+few notes as it goes, and neither waits for them nor needs a process for them. The notes are then
+a list of pitches, one for each turn of the loop:
+
+```toml
+libraries = ["button", "tone"]
+
+[devices]
+button = { at = "D5", pull = "up" }       # a button between D5 and GND
+speaker = { at = "D9", end = "low" }      # a passive piezo buzzer between D9 and GND
+```
+
+```sml
+(* Each press of a button plays three notes that rise. *)
+
+(* A pitch in hertz for each turn of the loop.  A pitch that stands twice sounds
+   twice as long. *)
+val chirp = [523, 523, 659, 659, 784, 784, 784]
+
+(* One turn.  The sound is what is still to play. *)
+fun run (button, speaker, state, sound) =
+  let
+    val state = Button.step (state, Button.down button)
+    val sound = if Button.pressed state then chirp else sound
+    val rest = Tone.next (speaker, sound)
+  in
+    Process.sleep (Time.fromMilliseconds 30);
+    run (button, speaker, state, rest)
+  end
+
+fun main {button : Pin.input, speaker : Pwm.output} =
+  run (button, speaker, Button.released, [])
+```
+
+* `Tone.next (speaker, sound)` sounds the first pitch of the list, returns at once and gives back
+  the rest. Hand the rest to the next turn, or the first pitch sounds on.
+* Of an empty list it makes the speaker silent and gives back the empty list. So the notes end by
+  themselves, and the loop calls it at each turn, also while there is nothing to play.
+* The loop says how long a pitch lasts. Here a turn is 30 thousandths of a second, and in a game
+  that shows its picture with `Screen.frame` it is about 33.
+* Another list in the place of the rest starts at once: here a second press begins the notes
+  anew.
+* A pitch of 0 or less is a rest, as with `Tone.set`. One below 34 hertz has a swing that is longer
+  than a turn here, so it must stand more than once to be heard.
+* This loop looks at the button once in 30 thousandths of a second, and a press counts at the
+  second look that finds it down. So a tap shorter than about 60 may be missed.
+
 ## A tune while the program does something else
 
 Give the tune a process of its own. [`examples/melody`](../../examples/melody/melody.sml)

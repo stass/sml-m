@@ -4852,7 +4852,7 @@ Run from repo root.
   (`rainbow` for `ColorLed.strip`).
 * Games: `examples/catch`, `snake` + `gaps` (one button + buzzer; its pitches = calls of the PWM output), page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`sml` w/ the `toml` last before it; `diff` = a change of `catch`), so
-  a new block there needs its play. Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
+  a new block there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
   turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
   `catch` + `snake` print in the page byte for byte: change both; `gaps` is only linked there.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
