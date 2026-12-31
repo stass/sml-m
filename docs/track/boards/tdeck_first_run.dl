@@ -55,7 +55,12 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     a second after a start of its own: so it kept its state, and the parts' supply did not fall far enough to
     reset it.
 
-    The keyboard and the trackball reach a program, the same evening
+    smlm install put the firmware on it the same day, 16 times in 25 to 26 s, and repaired 13 that were
+    ended on their way; and smlm new, run and stop with the program of the board's page, beside programs
+    that wait, spin, fault and print without end
+    (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166).
+
+    The keyboard and the trackball reach a program, the evening of 28 December
     (records:measurements/2026-12-28-first-runs-on-a-t-deck.md@c4e0a0d). The keyboard answered at
     0x55 within 6 s of the start of the load; of hello, A with shift, space, Enter and backspace
     each key came once, at an easy pace. The ball said up, down, left and right by the table's

@@ -155,9 +155,8 @@ As you see, a board that has no program answers the same.
 A board needs SML/M itself once, before its first program. How it gets there is on the page of each board. `smlm
 install` does it for boards with an ESP32-S3, and the only one that it knows so far is the LilyGO T-Deck.
 
-**Nobody has tried `smlm install` on a real board yet**, only on an imitation of the chip. Until somebody has, take
-the way with `esptool` on [the T-Deck's page](t-deck.md#2-install). That page also says how to copy what is on the
-board, which you do first, whichever way you take.
+It was tried on one T-Deck Plus, from a Mac. First copy what is on the board, which [the T-Deck's
+page](t-deck.md#1-copy-what-is-on-the-board-before-anything-else) says how to do: `smlm` keeps no copy.
 
 **Not for a T-Deck Pro.** It is another board, and this firmware would drive it wrongly. [How to tell them
 apart](t-deck.md#which-t-deck). Take a memory card out of the T-Deck and leave it out.
@@ -175,7 +174,7 @@ smlm install t-deck smlmicro-0.1-dev-t-deck.bin
 SML/M 0.1-dev for the T-Deck, from smlmicro-0.1-dev-t-deck.bin.
 Installing it erases the first 1,052,672 bytes of the board's flash. The software and the program that are on it now start no more, and smlm keeps no copy of them. The rest of the flash stays as it is.
 Nothing tells smlm that the board is a T-Deck. On another one this firmware drives the wrong pins.
-It can take some minutes. Leave the cable in until smlm says that SML/M is installed.
+It can take a minute. Leave the cable in until smlm says that SML/M is installed.
 No ESP32-S3 found. Plug the board in with a cable that carries data, and switch it on. If that is done, enter its loader by hand and run this again: hold BOOT while you press RESET, or, on a T-Deck, hold the trackball while you switch it on. Nothing was erased.
 ```
 
@@ -185,15 +184,17 @@ With the board plugged in, `smlm` lists each ESP32-S3 that it finds and asks whi
 one. Look at the port and be sure, for `smlm` cannot tell a T-Deck from another board. Type the number, or only Return to
 change nothing.
 
-Then wait. **It shows nothing while it works**, so a quiet minute is no fault. How long it takes on a board is not
-known.
+Then wait. From a Mac it took 25 to 26 seconds. In a terminal it says how far it is, `25 % is done.` and so on; into a
+file or another program it says nothing before its end.
 
 It has worked when `smlm` says `SML/M is installed`. If it also says that the board was not seen to start, press the
 board's RST once. Go on with [a program for the T-Deck](t-deck.md#3-put-a-program-on-it):
 it has no LED for the one that `smlm new` makes.
 
-**If it was cut,** by the cable, by Ctrl-C or by a fault, do not use the board. Type the same command again: it begins
-from the start and repairs what is there. Do that until it says that SML/M is installed.
+**If it was cut,** by the cable, by Ctrl-C or by a fault, do not use the board, and do not press RST or switch it off.
+Type the same command again: it begins from the start and repairs what is there. Let it run, and do that until
+it says that SML/M is installed. If the computer no longer finds the board, [enter its loader by
+hand](t-deck.md#if-the-computer-does-not-reach-the-board) and type the command again. A pulled cable was not tried.
 
 **With `--board` it does not ask.** It takes the board at that port or USB place, not by a name, and erases at once. Use it
 only if you are sure of the port, which you write in the place of `PORT`. The file is looked at first. This name is

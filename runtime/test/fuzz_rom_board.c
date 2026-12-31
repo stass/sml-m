@@ -455,6 +455,13 @@ say(const board_outcome_t *outcome)
 	REQUIRE(words_are_shown(words, strlen(words)));
 }
 
+static void
+installs(void *context, unsigned percent)
+{
+	(void)context;
+	(void)percent;
+}
+
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -520,6 +527,7 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		.sleep_ms = sleep_ms,
 		.interrupted = interrupted,
 		.is_read = is_read,
+		.installs = installs,
 		.found = found,
 		.runs = runs,
 		.says = says,

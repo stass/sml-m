@@ -21,7 +21,18 @@ item(id: :esp32_s3_cut_installation, title: "What an installation of the ESP32-S
     is installed again, with its pads driven by code that nobody wrote; the page says to
     run the installation again before the board is used.
 
-    To do: cuts on the board (plan E1.10c).
+    Seen on a T-Deck Plus on 31 December 2026
+    (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166):
+    smlm was ended thirteen times, at each step of an installation, and the same command repaired
+    each. The first unit was read back erased from the first erase to the last write, and in the
+    last write it held the blocks that had been sent. The chip stood in its loader each time and ran nothing.
+
+    To do: a start from flash over a first unit that is erased, and over one in part (plan E1.10c).
+    Not done there, since nobody was at the board: Espressif's download guide has a person set the
+    strapping pad when flash is empty, and nothing shows that the port stays usable while the
+    ROM finds nothing and the watchdogs of its start reset it. Someone at the board: end smlm install by
+    kill in its comparison, press RST, see that no report comes, try smlm install without a hand
+    ten times, and otherwise with the trackball held. A loss of power inside a write needs the switch, too.
   """).
   idea(name: :rom_refuses_a_first_unit_written_in_part, claim: "The ROM's checksum over the segments that it copies to RAM refuses every first unit that the installer's last write left in part, so that no cut installation starts; first units cut at each block under the emulator settle it", verdict: :inconclusive, evidence: "Under the emulator, with the T-Deck's firmware of 43ef45faa: first units of 0 to 3,840 bytes in steps of 256, erased behind them, have a wrong sum and none starts within 15 s; the whole unit has the right one and starts. The case first_unit_in_part of make tdeck-rom repeats it behind each block of 1,024. Not shown: a part whose sum is right by chance, a page written in part, a board.").
   idea(name: :mark_written_last, claim: "The first unit's blocks 1 to 3 written before block 0, which has the boot image's mark, leave no part that the ROM starts but one cut inside the last kilobyte; whether the loader takes a write that begins inside an erased unit without an erase of its own, asked in the emulator and on the board, settles it", verdict: :untested, evidence: "").

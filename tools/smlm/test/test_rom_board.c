@@ -142,12 +142,13 @@ typedef struct desk {
 	fault_t		fault;
 	const char	*which;
 	bool		installs;
+	int		read_by[4];	/* the questions at each quarter of an installation */
 	int		chooses;	/* the person: a number, below 0 none, 0 is absent */
 	bool		terminal;	/* another program has a micro:bit's port */
 	const project_t	*project;
 	int		fares;
 	int		runs;
-	char		text[512];	/* what says() is told */
+	char		text[512];	/* what says() and installs() are told */
 	board_outcome_t	outcome;
 	char		words[4096];
 } desk_t;
@@ -644,6 +645,21 @@ says_text(void *context, const board_program_t *program, const smlm_slot_said_t 
 	(void)fclose(f);
 }
 
+static void
+installs(void *context, unsigned percent)
+{
+	const size_t used = strlen(desk->text);
+	FILE *const f = fmemopen(desk->text + used, sizeof(desk->text) - used,
+	    "w");
+
+	(void)context;
+	if (f == NULL)
+		abort();
+	desk->read_by[percent / 25 % 4] = desk->boards[0].reads;
+	board_say_installs(f, percent);
+	(void)fclose(f);
+}
+
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -676,6 +692,7 @@ static const board_host_t	host = {
 	.interrupted = interrupted,
 	.is_read = is_read,
 	.choose = choose,
+	.installs = installs,
 	.found = found,
 	.runs = runs,
 	.says = says_text,
@@ -1379,6 +1396,10 @@ test_install(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
 	SMLM_CHECK(unit, says("SML/M is installed, and the board runs it. It has no "
 	    "program yet.\n"));
+	SMLM_CHECK(unit, strcmp(desk->text, "25 % is done.\n50 % is done.\n"
+	    "75 % is done.\n") == 0);
+	for (int i = 1; i < 4; i++)
+		SMLM_CHECK_EQ(unit, desk->read_by[i] * 4, i * 2 * ROM_FIRMWARE_PARTS);
 	SMLM_CHECK_EQ(unit, m->opens, 1);
 	SMLM_CHECK_EQ(unit, m->registers, 7);
 	/* Three erases, the first unit's two among them, and each block once. */
@@ -1527,8 +1548,8 @@ test_install_stays_in_loader(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
 	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
 	SMLM_CHECK(unit, says("Interrupted. SML/M is not installed: the board may hold "
-	    "only a part of it. Do not use the board, and run this again until it says that "
-	    "SML/M is installed.\n"));
+	    "only a part of it. Do not use the board, nor press RESET or switch it off: run "
+	    "this again until it says that SML/M is installed.\n"));
 }
 
 /* A bit that does not erase is found, and ends the command before the last write. */

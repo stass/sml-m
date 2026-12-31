@@ -49,8 +49,8 @@ say_installed(FILE *to, const board_outcome_t *o)
 		    "yet.\n", to);
 	else if (o->changed)
 		fputs("SML/M is not installed: the board may hold only a part of it. Do "
-		    "not use the board, and run this again until it says that SML/M is "
-		    "installed.\n", to);
+		    "not use the board, nor press RESET or switch it off: run this again "
+		    "until it says that SML/M is installed.\n", to);
 	else
 		fputs("Nothing was erased.\n", to);
 }

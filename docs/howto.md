@@ -6248,7 +6248,9 @@ Run from repo root.
   `install_command.{h,c}` (arguments, paths, words) over `firmware_file.{h,c}` (file judged by `SHA256SUMS` beside it +
   the board's row; a new board needs its row alone) -> `board_install()` -> `rom_board_install()`, commands from
   `rom_command_install()` alone (whole file, first unit last); in the emulator cases `INSTALLS` of the suite below, over
-  `tdeck_emulated`; one whole installation there = 90 s (33,000 reads of 64 bytes). Host call `set_lines` (DTR, RTS). Seam:
+  `tdeck_emulated`; one whole installation there = 90 s (33,000 reads of 64 bytes), 25 s on a T-Deck; host call `installs`
+  (its way, at a terminal alone). On a board never reset a chip w/ an erased or partial first unit w/o a hand at BOOT;
+  ended by kill it stays in its loader, which the lines enter again. Host call `set_lines` (DTR, RTS). Seam:
   `write_board()` in `board.c`. Tests: `test_rom_board` (modeled loader, seeds `test_rom_board_seed_*`), fuzz target
   `fuzz_rom_board` (whole command), findings `runtime/test/fuzz/rom_board/`; against the real ROM in the emulator
   `make esp32s3-rom BUILD=DIR`, w/ the ready-made firmware in that flash `make esp32s3-rom-ready` (both in

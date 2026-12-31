@@ -4,16 +4,16 @@ item(id: :esp32_s3_installation_time, title: "How long smlm install takes on an 
   body(text: """
     An installation compares what it wrote before the last write, and the whole file after
     it, by reading flash back through the chip's loader, 64 bytes to a question, which is
-    all that the loader gives at once: 32,896 questions. In the emulator a whole
-    installation takes about 90 seconds, nearly all of it these questions, and that says
-    nothing of a board, whose USB has a delay of its own for each. The person sees no word
-    meanwhile, but the one before it that it can take some minutes.
+    all that the loader gives at once: 32,896 questions. On a T-Deck Plus with macOS an installation
+    takes 25 to 26 seconds, 21 of them these questions at 0.65 ms each
+    (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166);
+    in the emulator about 90. At a terminal smlm says when a quarter, a half and three quarters are done.
 
     Each question has 3 seconds, and the installation as a whole has no bound: a board that
     answers each just in time holds it for a day, with Ctrl-C as the only end.
 
-    To do: the time on the T-Deck (plan E1.10c). If it is too long, the idea below; if it is
-    only long, a word that shows how far it is; and a bound on the whole from that time.
+    To do: a bound on the whole, some ten minutes by that time; and the time on Linux and FreeBSD, whose
+    USB may take longer for a question. If one of them is too long, the idea below.
   """).
-  idea(name: :digest_by_the_rom, claim: "The loader's own digest of a range of flash, an MD5, compares the file in two questions and takes an installation below half its time; the time of both on the T-Deck settles it, against an MD5 in smlm and one more command that it can send", verdict: :untested, evidence: "").
+  idea(name: :digest_by_the_rom, claim: "The loader's own digest of a range of flash, an MD5, compares the file in two questions and takes an installation below half its time; the time of both on the T-Deck settles it, against an MD5 in smlm and one more command that it can send", verdict: :confirmed, evidence: "T-Deck Plus, macOS, 31 December 2026: the ROM makes the MD5 of the 1,052,672 bytes in 1.82 s, equal to the file's, three times. Two of them in place of the two comparisons, 10.7 and 10.5 s, make some 8 s of 25 (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166). Not built: 25 s once, with a word at each quarter, do not ask for it.").
 }

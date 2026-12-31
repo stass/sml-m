@@ -343,6 +343,13 @@ fares(void *context, const board_program_t *program,
 	    program->project, was, report);
 }
 
+static void
+installs(void *context, unsigned percent)
+{
+	(void)context;
+	(void)percent;
+}
+
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -374,6 +381,7 @@ static const board_host_t	host = {
 	.sleep_ms = sleep_ms,
 	.interrupted = interrupted,
 	.is_read = is_read,
+	.installs = installs,
 	.found = found,
 	.runs = starts,
 	.says = says,

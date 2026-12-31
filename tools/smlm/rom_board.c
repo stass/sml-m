@@ -462,6 +462,24 @@ install(talk_t *t, rom_install_t step, const rom_firmware_t *firmware, int ms)
 	return (true);
 }
 
+/*
+ * Compares the file from that part on with flash.  An installation does it twice, which
+ * takes most of its time, so each time is half of the way that is told.  percent: how
+ * much of the way lies behind when this comparison begins.
+ */
+static bool
+compare(talk_t *t, const rom_firmware_t *firmware, unsigned first, unsigned percent)
+{
+	const board_host_t *const host = t->b->host;
+	const unsigned middle = ROM_FIRMWARE_PARTS / 2;
+
+	if (!reads_as(t, rom_command_read_firmware, firmware->bytes, first, middle))
+		return (false);
+	host->installs(host->context, percent + 25);
+	return (reads_as(t, rom_command_read_firmware, firmware->bytes, middle,
+	    ROM_FIRMWARE_PARTS));
+}
+
 static bool
 erase_first_unit(talk_t *t, const rom_firmware_t *firmware)
 {
@@ -475,10 +493,14 @@ erase_first_unit(talk_t *t, const rom_firmware_t *firmware)
 static bool
 write_rest(talk_t *t, const rom_firmware_t *firmware)
 {
-	return (install(t, ROM_ERASE_REST, firmware, ERASE_FIRMWARE_MS) &&
-	    install(t, ROM_WRITE_REST, firmware, ANSWER_MS) &&
-	    reads_as(t, rom_command_read_firmware, firmware->bytes,
-	    ROM_FIRST_UNIT_PARTS, ROM_FIRMWARE_PARTS));
+	const board_host_t *const host = t->b->host;
+
+	if (!install(t, ROM_ERASE_REST, firmware, ERASE_FIRMWARE_MS) ||
+	    !install(t, ROM_WRITE_REST, firmware, ANSWER_MS) ||
+	    !compare(t, firmware, ROM_FIRST_UNIT_PARTS, 0))
+		return (false);
+	host->installs(host->context, 50);
+	return (true);
 }
 
 static bool
@@ -497,14 +519,10 @@ write_firmware(talk_t *t, const rom_firmware_t *firmware)
 {
 #ifdef SMLM_BOARD_SEED_FIRST_UNIT_FIRST
 	return (erase_first_unit(t, firmware) && write_first_unit(t, firmware) &&
-	    write_rest(t, firmware) &&
-	    reads_as(t, rom_command_read_firmware, firmware->bytes, 0,
-	    ROM_FIRMWARE_PARTS));
+	    write_rest(t, firmware) && compare(t, firmware, 0, 50));
 #else
 	return (erase_first_unit(t, firmware) && write_rest(t, firmware) &&
-	    write_first_unit(t, firmware) &&
-	    reads_as(t, rom_command_read_firmware, firmware->bytes, 0,
-	    ROM_FIRMWARE_PARTS));
+	    write_first_unit(t, firmware) && compare(t, firmware, 0, 50));
 #endif
 }
 

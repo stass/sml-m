@@ -348,6 +348,19 @@ choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
 	    watched));
 }
 
+/* For a person who waits: a file or a pipe has the command's end alone. */
+static void
+installs(void *context, unsigned percent)
+{
+	words_t w;
+
+	if (!isatty(STDOUT_FILENO))
+		return;
+	begin_words(&w, stdout);
+	board_say_installs(w.to, percent);
+	end_words(context, &w, stdout);
+}
+
 static void
 leaves(void *context, const board_outcome_t *outcome)
 {
@@ -521,6 +534,7 @@ host_of(computer_t *c)
 		.interrupted = interrupted,
 		.is_read = is_read,
 		.choose = choose,
+		.installs = installs,
 		.leaves = leaves,
 		.found = found,
 		.runs = runs,

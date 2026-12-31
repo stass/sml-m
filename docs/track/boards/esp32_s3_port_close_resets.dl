@@ -33,6 +33,10 @@ item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial por
     port stayed at the watchdog's reset, three times. Whether the hub or macOS has a part in it
     is not known: the same count on a port of the computer's own, and on Linux, would say.
 
+    In 13 installations ended by a kill or an interrupt and 16 whole ones, the same day, the port stayed or
+    was back in time for the next step each time
+    (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166).
+
     Consequence where a system drops the port at a load's last reset: an `smlm run` that meets
     it ends by saying that the program was written and its start was not seen, though the
     program runs, and a first hour meets that once in some hundred loads on macOS. Nothing wrong is

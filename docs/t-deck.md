@@ -4,14 +4,16 @@ This page puts SML/M on a T-Deck and takes it off again. After the installation 
 loads a program over the board's own USB socket, `smlm stop` removes it, and the program
 starts whenever the board gets power.
 
-**What was tried and what was not.** On one T-Deck Plus, from a Mac, this firmware was
-installed, and `smlm run` and `smlm stop` worked without a hand on the board. The copy of its
-flash was made and, before the installation, written back whole. The first of the two ways into
-the loader by hand worked, once. Programs read the keyboard and the trackball: at an easy pace
-each key came once and none was lost, shift, space, Enter and backspace among them, and each way
-of the ball came under its own name. A program drew on the screen: upright, with the right colors,
-and readable in all four fonts. Not tried: fast typing, a fast roll, the second way into the
-loader, the maker's file, a plain T-Deck, and any of this from Linux.
+**What was tried and what was not.** On one T-Deck Plus, from a Mac, this firmware was installed
+by `smlm` and by `esptool`, and `smlm install`, `smlm run` and `smlm stop` worked without a hand
+on the board. `smlm install` was ended at each of its steps, and the same command repaired the
+board each time. The copy of its flash was made and, before the installation, written back whole.
+The first of the two ways into the loader by hand worked, once. Programs read the keyboard and the
+trackball: at an easy pace each key came once and none was lost, shift, space, Enter and backspace
+among them, and each way of the ball came under its own name. A program drew on the screen:
+upright, with the right colors, and readable in all four fonts. Not tried: a cable pulled, the
+power lost or RST pressed in the middle of an installation, fast typing, a fast roll, the second
+way into the loader, the maker's file, a plain T-Deck, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), it reads the keyboard and the
@@ -82,41 +84,44 @@ keys among them.
 ## 2. Install
 
 ```sh
-esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 smlmicro-0.1-dev-t-deck.bin
-esptool --chip esp32s3 --port PORT verify-flash 0 smlmicro-0.1-dev-t-deck.bin
-```
-
-This writes the first 1,052,672 bytes of the board's flash and leaves the rest as it is. When
-the second command has said that the digests match, the board starts SML/M, and has no
-program.
-
-**Pulling the cable does not restart the board**: its battery keeps it running. To restart it,
-press RST once, or switch it off and on. That is also what to do where the board stays in its
-loader after you entered that by hand, or where `smlm` says that it did.
-
-If the cable came out or a command failed, do not use the board: run both commands again
-until the second one says that the digests match. A part of a firmware can start, and what it
-does then is not known.
-
-### Or by `smlm` alone, which nobody has tried on a board
-
-`smlm` can write the same file, without `esptool`. **This way was tried against the chip's loader in
-an emulator and on no T-Deck.** Until it was, take the way above.
-
-```sh
 smlm install t-deck --board PORT smlmicro-0.1-dev-t-deck.bin
 ```
+
+This writes the first 1,052,672 bytes of the board's flash and leaves the rest as it is. From a Mac
+it took 25 to 26 seconds, and it says when a quarter, a half and three quarters are done. It ends with
+`SML/M is installed`; the board then runs SML/M and has no program.
 
 - The list `SHA256SUMS` has to lie beside the file, as `make firmware-esp32s3` leaves it there. A
   file that is damaged, or that is another board's, is refused before anything is erased.
 - Without `--board PORT` it lists the ESP32-S3 boards on the computer, asks which one is meant, and
   takes none, not even the only one, before you type its number.
 - `--board` takes the port here, or the board's place on the USB, and no name.
-- It erases the same 1,052,672 bytes and makes no copy of them: step 1 comes before it all the same.
-- It ends with `SML/M is installed`, and says so where you have to press RST once.
-- If it ends in any other way after it has begun to erase, do not use the board: type the same command
-  again. The chip is left in its loader, where nothing runs, as long as the board keeps its power and
-  nobody presses RST: do that only once the installation is whole.
+- If it says that the board was not seen to start, press RST once.
+
+**If it ends in any other way after it has begun to erase,** do not use the board: type the same command
+again, until it says that SML/M is installed. The chip is left in its loader, where nothing runs, as
+long as the board keeps its power and nobody presses RST. So leave the switch and RST alone until
+then, and let the second command run: one that is stopped in its first second, before it erases, has the
+board start whatever is there. If the computer no longer finds the board, enter the loader
+[by hand](#if-the-computer-does-not-reach-the-board) and type the command again.
+
+**Pulling the cable does not restart the board**: its battery keeps it running. To restart it,
+press RST once, or switch it off and on. That is also what to do where the board stays in its
+loader after you entered that by hand, or where `smlm` says that it did.
+
+### Or by `esptool`
+
+It writes the same file:
+
+```sh
+esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 smlmicro-0.1-dev-t-deck.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 smlmicro-0.1-dev-t-deck.bin
+```
+
+When the second command has said that the digests match, the board starts SML/M, and has no
+program. If the cable came out or a command failed, do not use the board: run both commands again
+until the second one says that the digests match. A part of a firmware can start, and what it
+does then is not known.
 
 ## 3. Put a program on it
 

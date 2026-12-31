@@ -256,6 +256,12 @@ board_say_held(FILE *to, const board_outcome_t *o)
 }
 
 void
+board_say_installs(FILE *to, unsigned percent)
+{
+	fprintf(to, "%u %% is done.\n", percent);
+}
+
+void
 board_say_all(FILE *to, const board_outcome_t *o, bool numbered)
 {
 	bool doubtful = false;

@@ -1,0 +1,21 @@
+item(id: :esp32_s3_repair_that_fails_early, title: "smlm install that ends before its first erase starts a board that an earlier cut left in part", severity: :medium) {
+  tag(name: :portability).
+  tag(name: :tooling).
+  body(text: """
+    An installation that ends before it has erased anything, by Ctrl-C in its first second or by a
+    loader that does not answer, asks the chip to start from flash, so that a board that was
+    whole runs on. Of a board that an earlier installation left in part that is the start which the
+    installation avoids everywhere else: the ROM finds an erased first unit, or a part of a
+    firmware. What follows is not known, and the board may then need a hand on its buttons
+    (esp32_s3_cut_installation).
+
+    Seen in the source, tools/smlm/rom_board.c, rom_board_install; not on a board.
+
+    There smlm also says to press RESET or to switch the board off and on if it does not run
+    (rom_words.c, rom_board_say), which is wrong for such a board. docs/t-deck.md warns of the case.
+
+    Recommended: before it asks for that start smlm reads the first kilobyte and leaves the chip in its
+    loader where it is erased, with the words of a failed installation. A first unit in part stays
+    open, for only the whole file's comparison tells one, and is the rarer case.
+  """).
+}

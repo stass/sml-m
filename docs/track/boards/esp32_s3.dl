@@ -10,7 +10,7 @@ item(id: :esp32_s3, title: "SML/M on the ESP32-S3, first on the T-Deck, then on 
     flames wait for a board that nobody has at hand.
     In order: whether the runtime builds with Espressif's clang and runs under an emulator; what
     hosts the engine there (Zephyr, ESP-IDF or nothing) and how a program is loaded; a design
-    file; then the port. No board has been plugged in.
+    file; then the port. A T-Deck Plus runs it since (tdeck_first_run).
 
     Found by reading and in an emulator that runs the chip's own ROM: the Zephyr port hosts the
     engine (Zephyr 4.5.1, whose fixes for this chip the pinned version lacks; the archive links
