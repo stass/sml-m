@@ -1,40 +1,28 @@
-// drawing: a Raspberry Pi Pico on a breadboard with a light, as the text of an SVG.
-//
-// The unit is a tenth of an inch, which is the pitch of the pins and of the holes.
-// (u, v) runs along the Pico from its USB end, and across it from the side of pin 40,
-// at v = 5, to the side of pin 1, at v = 12.  The board lies on its side, with the
-// USB end to the right.  What is on the Pico itself is in millimeters from the corner
-// at its USB end beside pin 1, as its data sheet measures.
+// drawing: a Raspberry Pi Pico on a breadboard with the parts of the examples, as the
+// text of an SVG, in the places of ../wiring.ts.  What is on the Pico itself is in
+// millimeters from the corner at its USB end beside pin 1, as its data sheet measures.
 //
 // Each contact that has a name of a GPIO, and the Pico's own LED, is marked with
-// data-contact.  For each there is a wire to the light, of which the page shows one.
+// data-contact, and each part with data-part.  The page shows the parts that are on its
+// bench, and leads the wire with the class signal from each to its contact.
 
-type Point = readonly [u: number, v: number];
-
-const SCALE = 10;
-const LENGTH = 32;
-const TOP = 19.4;
-const WIDTH = 33.6;
-const HEIGHT = 20.8;
+import {
+  at, BUTTON, canStand, FAR, HALF_TURN, HEIGHT, KNOB, line, NEAR, places, SCALE, tips, wayTo, WIDTH,
+  x, y,
+  type Placeable, type Point,
+} from "../wiring.ts";
 
 const MM_PER_UNIT = 2.54;
 const PICO_END = 0.46;
 const PICO_SIDE = 12.63;
 const PICO_FAR_SIDE = 4.37;
 
-// The pins from the USB end: 1 to 20, and 40 down to 21 on the other side.
-const NEAR = "GP0 GP1 GND GP2 GP3 GP4 GP5 GND GP6 GP7 GP8 GP9 GND GP10 GP11 GP12 GP13 GND GP14 GP15".split(" ");
-const FAR = "VBUS VSYS GND EN 3V3 VREF GP28 GND GP27 GP26 RUN GP22 GND GP21 GP20 GP19 GP18 GND GP17 GP16".split(" ");
 const IN_FULL: Readonly<Record<string, string>> = { EN: "3V3_EN", "3V3": "3V3(OUT)", VREF: "ADC_VREF" };
 
 const LIGHT: Point = [26.5, 11];
-const LIGHT_WIRE: Point = [23, 14];
+const BUZZER: Point = [24.5, 5.7];
 
 const rounded = (number: number): number => Number(number.toFixed(2));
-const x = (u: number): number => rounded((LENGTH - u) * SCALE);
-const y = (v: number): number => rounded((TOP - v) * SCALE);
-const at = ([u, v]: Point): string => `${x(u)} ${y(v)}`;
-const line = (...points: Point[]): string => `M${points.map(at).join("L")}`;
 const times = <T>(count: number, drawn: (index: number) => T): T[] => Array.from({ length: count }, (_, i) => drawn(i));
 
 function box(name: string, [u0, v0]: Point, [u1, v1]: Point): string {
@@ -52,10 +40,9 @@ function words(name: string, point: Point, text: string, size: number, turned = 
   return `<text class="${name}" x="${left}" y="${top}" font-size="${size}"${turn}>${text}</text>`;
 }
 
-// The end of a wire: a line of no length, which its round ends make a dot.
-const tips = (...points: Point[]): string => `<path class="tip" d="${points.map((point) => `M${at(point)}h0`).join("")}"/>`;
-const wire = (...points: Point[]): string =>
-  `<path class="wire" d="${line(...points)}"/>${tips(points[0]!, points.at(-1)!)}`;
+const lead = (...points: Point[]): string => `<path class="lead" d="${line(points)}"/>`;
+const wire = (points: readonly Point[], kind = ""): string =>
+  `<path class="wire${kind}" d="${line(points)}"/><path class="tip${kind}" d="${tips(points)}"/>`;
 
 // A place on the Pico, along millimeters from its USB end and across from its side.
 const onPico = (along: number, across: number): Point =>
@@ -119,29 +106,66 @@ function names(): string {
     side(NEAR, 13.12, 11.6, 13.52, (i) => i + 1) + side(FAR, 3.88, 3.48, 5.4, (i) => 40 - i) + "</g>";
 }
 
-// The light with its resistor and its way to ground, and a wire from each contact.
-function light(contact: string): string {
-  const wires = [
-    ...NEAR.map((name, i) => [name, [i + 1, 14], [i + 1, 14.6], [23, 14.6]] as const),
-    ...FAR.map((name, i) => [name, [i + 1, 3], [i + 1, 2.3], [22, 2.3], [22, 14.6], [23, 14.6]] as const),
-  ].filter(([name]) => /^GP\d+$/.test(name)).map(([name, ...way]) =>
-    `<g data-wire="${name}"${name === contact ? "" : ` class="unused"`}>${wire(...way, LIGHT_WIRE)}</g>`);
-  const ray = `<path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/>`;
-  const rays = times(12, (i) => `<g transform="translate(${at(LIGHT)}) rotate(${i * 30})">${ray}</g>`);
+// So many of the same around the point, the first and each step in degrees from the top.
+const around = (point: Point, count: number, first: number, step: number, drawn: string): string =>
+  times(count, (i) => `<g transform="translate(${at(point)}) rotate(${first + i * step})">${drawn}</g>`).join("");
+
+// The light with its resistor and its way to ground.
+function light(): string {
   const [left, top] = [x(LIGHT[0]), y(LIGHT[1])];
-  return `<g id="light">${wires.join("")}${wire([27, 14], [27, 16])}` +
-    `<path class="lead" d="${line([23, 13], [26, 13], [26, 11])}${line([27, 13], [27, 11])}"/>` +
+  return wire([[27, 14], [27, 16]]) + lead([23, 13], [26, 13], [26, 11]) + lead([27, 13], [27, 11]) +
     box("resistor", [23.6, 12.62], [25.4, 13.38]) + box("band", [23.95, 12.62], [24.15, 13.38]) +
     box("band", [24.35, 12.62], [24.55, 13.38]) + box("band red", [24.75, 12.62], [24.95, 13.38]) +
-    `${dot("bulb", LIGHT, 1)}<g class="glow" opacity="0">${rays.join("")}${dot("bulb red", LIGHT, 1)}</g>` +
-    `<path class="shine" d="M${left - 5} ${rounded(top - 1.5)}A5.5 5.5 0 0 1 ${left - 0.5} ${rounded(top - 5.6)}"/></g>`;
+    `${dot("bulb", LIGHT, 1)}<g class="glow" opacity="0">` +
+    around(LIGHT, 12, 0, 30, `<path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/>`) + `${dot("bulb red", LIGHT, 1)}</g>` +
+    `<path class="shine" d="M${left - 5} ${rounded(top - 1.5)}A5.5 5.5 0 0 1 ${left - 0.5} ${rounded(top - 5.6)}"/>`;
 }
 
-// The whole picture, with the light wired to the contact.
+// The button over the gap, with a way to ground from the leg across.
+function button(): string {
+  const [u, v] = BUTTON;
+  return wire([[30, 14], [30, 15.3], [29, 15.3], [29, 16]]) + lead([28, 10], [28, 7]) + lead([30, 10], [30, 7]) +
+    box("body", [u - 1.25, v - 1.25], [u + 1.25, v + 1.25]) + dot("cap", BUTTON, 0.82);
+}
+
+// The way to ground on the far side of the Pico, from its pin 33.
+const farGround = wire([[8, 3], [8, 1]]);
+
+// The knob between ground and the supply, which is red.  It points up in the middle of
+// its turn, and the page turns it.
+function potentiometer(): string {
+  return farGround + wire([[27, 3], [27, 1]]) + wire([[5, 3], [5, 0]], " hot") + wire([[23, 3], [23, 0]], " hot") +
+    [23, 25, 27].map((u) => lead([u, 3], [u, 4])).join("") + box("body", [22.5, 3.55], [27.5, 5.7]) +
+    around(KNOB, 11, -HALF_TURN, HALF_TURN / 5, `<path class="tick" d="M0 -26.5V-30"/>`) + dot("cap", KNOB, 2.35) +
+    `<g transform="translate(${at(KNOB)})"><path class="hand" d="M0 -5V-19"/></g>`;
+}
+
+// The buzzer, with its pitch over it, and waves on both sides while it sounds.
+function buzzer(): string {
+  const waves = [27, 32].map((radius) => {
+    const [across, up] = [rounded(radius * Math.cos(Math.PI / 6)), radius / 2];
+    return `M${across} ${-up}A${radius} ${radius} 0 0 1 ${across} ${up}M${-across} ${-up}A${radius} ${radius} 0 0 0 ${-across} ${up}`;
+  });
+  return farGround + wire([[26, 3], [26, 1]]) + lead([23, 3], [23, 5]) + lead([26, 3], [26, 5]) +
+    dot("body", BUZZER, 2.3) + dot("ring", BUZZER, 1.95) + dot("mouth", BUZZER, 0.35) +
+    `<g class="glow" opacity="0">${dot("body", BUZZER, 0.4)}<path class="wave" transform="translate(${at(BUZZER)})" d="${waves.join("")}"/></g>` +
+    words("pitch", [BUZZER[0], BUZZER[1] + 0.25], "", 17) + words("hertz", [BUZZER[0], BUZZER[1] - 1.1], "", 6);
+}
+
+const drawn: Readonly<Record<Placeable, () => string>> = { light, button, potentiometer, buzzer };
+
+// A part with the wire to its contact, or put away.
+function part(name: Placeable, contact: string | undefined): string {
+  const signal = contact === undefined ? '<path class="wire signal"/><path class="tip signal"/>' : wire(wayTo(name, contact), " signal");
+  return `<g data-part="${name}"${contact === undefined ? ' class="away"' : ""}>${signal}${drawn[name]()}</g>`;
+}
+
+// The whole picture, with a light on the contact, and the other parts put away.
 export function drawing(contact: string): string {
-  const ground = wire([18, 14], [18, 15.3], [17, 15.3], [17, 16]);
-  return `<svg viewBox="0 0 ${WIDTH * SCALE} ${HEIGHT * SCALE}" role="img" aria-label="A Raspberry Pi Pico on a breadboard with a light">` +
-    `${breadboard()}${pico()}${names()}${ground}${light(contact)}</svg>`;
+  const ground = wire([[18, 14], [18, 15.3], [17, 15.3], [17, 16]]);
+  const parts = Object.keys(places).filter(canStand).map((name) => part(name, name === "light" ? contact : undefined));
+  return `<svg viewBox="0 0 ${WIDTH * SCALE} ${HEIGHT * SCALE}" role="img" aria-label="A Raspberry Pi Pico on a breadboard">` +
+    `${breadboard()}${pico()}${names()}${ground}${parts.join("")}</svg>`;
 }
 
 // The contacts that the picture names, in its order.

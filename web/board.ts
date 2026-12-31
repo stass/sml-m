@@ -4,27 +4,38 @@
 // It speaks only to answer: once for each run and each question, in their order.
 // What changes between two questions waits in the module for the next.
 
-import { contacts } from "./contacts.ts";
 import {
-  constants, level, showing, startByCode,
-  type Activity, type Change, type FromBoard, type Line, type Placed, type Start, type ToBoard,
+  constants, library, partByCode, showing, showingByCode, startByCode, takes,
+  type Activity, type Change, type FromBoard, type Line, type Part, type Placed, type RunMessage,
+  type SetMessage, type Start, type ToBoard,
 } from "./page_tables.ts";
 
 // What the module exports of runtime/ports/page/page.h, which says what each does.
 type Module = {
   memory: WebAssembly.Memory;
   room_for(bytes: number): number;
-  // libraries: a bit for each that the program's project file names (spec/page).
+  project_room_for(bytes: number): number;
+  // libraries: a bit for each that the program's project file names.
   start(chance: number, libraries: number): number;
   run(fuel: number): number;
   wake_time(): number;
   stop(): void;
-  level(pin: number): number;
   brightness(pin: number): number;
+  pitch(pin: number): number;
+  devices(): number;
+  device_part(device: number): number;
+  device_pin(device: number): number;
+  device_contact(device: number): number;
+  device_field(device: number): number;
+  device_field_bytes(device: number): number;
+  // Not 0 where the part took the value.
+  set(device: number, what: number, value: number): number;
   next_line(): number;
   line_address(): number;
   lines_lost(): number;
   line_cut(): number;
+  words(): number;
+  words_address(): number;
 };
 
 export type Around = {
@@ -43,7 +54,30 @@ const GRANT = 500_000;
 // The longest that a browser's timer waits.  A longer wait goes on behind it.
 const LONGEST_WAIT_MS = 2 ** 31 - 1;
 
-type Light = { readonly pin: number; brightness: number };
+// What a part of the bench shows, with the reading that the page was told last.
+type Reading = { readonly device: number; readonly now: () => number; last: number };
+
+const NEWLINE = 0x0a;
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
+// A number that a parameter of the module holds as it is.  Of any other, WebAssembly
+// takes the low 32 bits.
+const fitsSigned = (value: number): boolean => value === (value | 0);
+const fitsUnsigned = (value: number): boolean => value === value >>> 0;
+
+// Words of smlm as a line of a message, which has room for so many bytes.
+export function ofBoard(words: Uint8Array): Line {
+  const text = words.slice(0, constants.wordsBytes);
+  return { by: "board", text, cut: text.length < words.length, lost: 0, marks: [] };
+}
+
+function linesOf(words: Uint8Array): Line[] {
+  const lines: Line[] = [];
+  for (let from = 0, end; (end = words.indexOf(NEWLINE, from)) >= 0; from = end + 1) {
+    lines.push(ofBoard(words.subarray(from, end)));
+  }
+  return lines;
+}
 
 // A board of the module's bytes, which takes the page's messages.
 export async function madeBoard(bytes: BufferSource, around: Around): Promise<Board> {
@@ -56,16 +90,22 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
   const module = instance.exports as unknown as Module;
 
   let activity: Activity = "quiet";
-  let lights: readonly Light[] = [];
+  let readings: readonly Reading[] = [];
+  // The words that a frame had no room for.
+  let unsaid: Line[] = [];
   // The number of the loop's next turn.  A turn that is due under another is called off.
   let turn = 0;
 
   const bytesAt = (address: number, count: number): Uint8Array =>
     new Uint8Array(module.memory.buffer, address >>> 0, count);
 
-  function nextTurn(microseconds: number): void {
+  // Takes a turn when the program has something to do next.
+  function awaitTurn(): void {
     const mine = ++turn;
-    around.after(Math.min(Math.ceil(microseconds / 1000), LONGEST_WAIT_MS), () => {
+    const wake = module.wake_time();
+    if (wake === Infinity) return;
+    const milliseconds = Math.ceil(Math.max(0, wake - clock()) / 1000);
+    around.after(Math.min(milliseconds, LONGEST_WAIT_MS), () => {
       if (mine === turn) takeTurn();
     });
   }
@@ -74,7 +114,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     module.run(GRANT);
     const wake = module.wake_time();
     activity = wake === 0 ? "busy" : wake === Infinity ? "quiet" : "waits";
-    if (activity !== "quiet") nextTurn(Math.max(0, wake - clock()));
+    awaitTurn();
   }
 
   function pause(): void {
@@ -86,63 +126,110 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     if (pausedAt === undefined) return;
     pausedFor += around.now() - pausedAt;
     pausedAt = undefined;
-    if (activity !== "quiet") nextTurn(0);
+    awaitTurn();
   }
 
   function stop(): void {
     module.stop();
     activity = "quiet";
-    lights = [];
+    readings = [];
+    unsaid = [];
     turn++;
   }
 
-  function start(image: Uint8Array, chance: number): Start {
+  function handOver(bytes: Uint8Array, room: number): boolean {
+    if (room !== 0) bytesAt(room, bytes.length).set(bytes);
+    return room !== 0;
+  }
+
+  function start({ image, places, libraries, chance }: RunMessage): Start {
     stop();
     resume();
-    const room = module.room_for(image.length);
-    if (room === 0) return "no_memory";
-    bytesAt(room, image.length).set(image);
-    return startByCode[module.start(chance, 0)] ?? "not_loaded";
+    if (!handOver(image, module.room_for(image.length))) return "no_memory";
+    // Without the places the words are those for an image alone.
+    handOver(places, module.project_room_for(places.length));
+    const bits = libraries.reduce((sum, name) => sum | (1 << library[name].code), 0);
+    return startByCode[module.start(chance, bits)] ?? "not_loaded";
   }
 
-  // A light on each pin that the program drives, whatever device the module tells of on
-  // it, so the fields have no names here.  A pin is driven once its
-  // process has opened it, so this is asked behind the first turn.  A pin that is first
-  // driven later has no light.
-  function bench(): Placed[] {
-    const driven = Object.entries(contacts).filter(([, pin]) => module.level(pin) !== level.released.code);
-    lights = driven.map(([, pin]) => ({ pin, brightness: 0 }));
-    const { width, height } = showing.light;
-    return driven.map(([contact]) => ({ field: "", part: "light", contacts: [contact], width, height }));
+  // What smlm says of the program since the last time.
+  function words(): Uint8Array {
+    const count = module.words();
+    return bytesAt(module.words_address(), count).slice();
   }
 
-  function run(number: number, image: Uint8Array, chance: number): FromBoard {
-    const why = start(image, chance);
-    if (why !== "started") return { message: "refused", run: number, why, words: new Uint8Array(), marks: [] };
+  function contactOf(device: number): string {
+    const rest = new Uint8Array(module.memory.buffer, module.device_contact(device) >>> 0);
+    return utf8.decode(rest.subarray(0, rest.indexOf(0)));
+  }
+
+  function placed(device: number): Placed {
+    const code = module.device_part(device);
+    const shows = showingByCode[code];
+    const { width, height } = shows === undefined ? { width: 0, height: 0 } : showing[shows];
+    return {
+      field: utf8.decode(bytesAt(module.device_field(device), module.device_field_bytes(device))),
+      part: partByCode[code] ?? "none", contacts: [contactOf(device)], width, height,
+    };
+  }
+
+  const reads: Readonly<Partial<Record<Part, (pin: number) => number>>> = {
+    light: module.brightness,
+    buzzer: module.pitch,
+  };
+
+  function run(message: RunMessage): FromBoard {
+    const why = start(message);
+    if (why !== "started") {
+      return { message: "refused", run: message.run, why, words: ofBoard(words()).text, marks: [] };
+    }
+    const bench = Array.from({ length: module.devices() }, (_, device) => placed(device));
+    readings = bench.flatMap(({ part }, device) => {
+      const read = reads[part];
+      const pin = module.device_pin(device);
+      return read === undefined ? [] : [{ device, now: () => read(pin), last: 0 }];
+    });
     takeTurn();
-    return { message: "started", run: number, bench: bench(), leftOut: 0 };
+    // The module's bench has a place for each device that the board can give.
+    return { message: "started", run: message.run, bench, leftOut: 0 };
+  }
+
+  // A hand's value for a part.  A program that waits for it goes on at once.
+  function set({ device, what, value }: SetMessage): void {
+    if (!fitsUnsigned(device) || !fitsSigned(value)) return;
+    const taken = module.set(device, takes[what].code, value) !== 0;
+    if (taken && pausedAt === undefined && module.wake_time() === 0) awaitTurn();
   }
 
   function changes(): Change[] {
     const changed: Change[] = [];
-    lights.forEach((light, device) => {
-      const brightness = module.brightness(light.pin);
-      if (brightness !== light.brightness) changed.push({ device, reading: brightness, lost: 0 });
-      light.brightness = brightness;
-    });
+    for (const reading of readings) {
+      const now = reading.now();
+      if (now !== reading.last) changed.push({ device: reading.device, reading: now, lost: 0 });
+      reading.last = now;
+    }
     return changed;
   }
 
-  // The lines that the program said, as many as a frame holds, and how many the board
-  // had no room for behind the last of them.
+  // What was said, as many lines as a frame holds: the program's, and once those are
+  // taken the board's words.  Where the board had no room for a line, the next says so,
+  // or the frame.
   function said(): { lines: Line[]; lost: number } {
-    const lines: Line[] = [];
-    while (lines.length < constants.frameLines) {
+    const room = constants.frameLines;
+    const lines = unsaid.splice(0, room);
+    while (lines.length < room) {
       const count = module.next_line();
       const lost = module.lines_lost() >>> 0;
-      if (count < 0) return { lines, lost };
-      const text = bytesAt(module.line_address(), count).slice();
-      lines.push({ by: "program", text, cut: module.line_cut() !== 0, lost, marks: [] });
+      if (count >= 0) {
+        const text = bytesAt(module.line_address(), count).slice();
+        lines.push({ by: "program", text, cut: module.line_cut() !== 0, lost, marks: [] });
+        continue;
+      }
+      const [first, ...more] = linesOf(words());
+      if (first === undefined) return { lines, lost };
+      unsaid = [{ ...first, lost }, ...more];
+      lines.push(...unsaid.splice(0, room - lines.length));
+      break;
     }
     return { lines, lost: 0 };
   }
@@ -150,7 +237,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
   return (message) => {
     switch (message.message) {
       case "run":
-        return around.answer(run(message.run, message.image, message.chance));
+        return around.answer(run(message));
       case "ask":
         return around.answer({ message: "shown", run: message.run, activity, changes: changes(), ...said() });
       case "pause":
@@ -160,8 +247,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
       case "stop":
         return stop();
       case "set":
-        // No part that is on this bench takes a value.
-        return;
+        return set(message);
     }
   };
 }

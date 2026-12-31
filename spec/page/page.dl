@@ -377,6 +377,7 @@ relation most(shape: shape, field: symbol, bound: symbol) lone per (shape, field
 field(shape: :run, position: 2, name: :image, form: :bytes).
 field(shape: :run, position: 3, name: :libraries, form: :choice).
 field(shape: :run, position: 4, name: :chance, form: :number).    # of 32 bits
+field(shape: :run, position: 5, name: :places, form: :bytes).     # the project file's name in a line, then what smlmc build --places writes
 of(shape: :run, field: :libraries, name: :library).
 many(shape: :run, field: :libraries).
 
@@ -420,6 +421,7 @@ most(shape: :build, field: :program, bound: :program_bytes).
 field(shape: :built, position: 2, name: :image, form: :bytes).
 field(shape: :built, position: 3, name: :libraries, form: :choice).    # those that the project file names
 field(shape: :built, position: 4, name: :said, form: :text).           # what smlmc prints of a build that succeeds
+field(shape: :built, position: 5, name: :places, form: :bytes).        # as of a run
 of(shape: :built, field: :libraries, name: :library).
 many(shape: :built, field: :libraries).
 

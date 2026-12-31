@@ -113,6 +113,9 @@ class PageCheck
     > The board runs no program until this is put right.
   WORDS
 
+  # Of the wave of examples/dimmer.
+  PERIOD_US = 983
+
   attr_reader :failures
 
   def initialize(smlmc, runners, work, node = nil, modules = nil)
@@ -182,6 +185,18 @@ class PageCheck
     return if said.first(3) == first && more.uniq == [hex("more")] && lost.positive? && more.size + lost == 401
 
     wrong("a program that speaks", "#{more.size} lines and #{lost} lost:\n#{seen}")
+  end
+
+  # The light is as bright as the knob is turned: about half before a hand, dark at one
+  # end and full at the other.  A share of less than a period of the wave says nothing.
+  def dims
+    image = example("dimmer", {})
+    seen = run("examples/dimmer", image, 80, hands: hands(TURN, 200_000 => 0, 400_000 => 65_535))
+    shares = [[0, 0]] + seen.scan(/^(\d+) light 15 (\d+)$/).map { |pair| pair.map { Integer(_1) } }
+    middle = shares.each_cons(2).filter_map { |(before, _), (time, share)| share if time < 200_000 && time - before > PERIOD_US }
+    ends = [400_000, 700_000].map { |before| shares.reverse.find { |time, _| time < before }.last }
+    told = [middle.size > 3 && middle.all?(480..520), *ends]
+    wrong("examples/dimmer", "the light is #{told}:\n#{seen}") unless told == [true, 0, 1000]
   end
 
   # Each press switches the lamp, at one of the looks that the program takes at the button.
@@ -374,6 +389,7 @@ check.faults
 check.never_waits
 check.speaks
 check.switches
+check.dims
 check.follows_the_knob
 check.plays
 check.wakes

@@ -1,0 +1,12 @@
+libraries = ["button", "tone"]
+
+[devices]
+button = { at = "GP14", pull = "up" }
+lamp = "GP15"
+speaker = { at = "GP16", end = "low" }
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "music"

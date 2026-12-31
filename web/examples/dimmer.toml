@@ -1,0 +1,3 @@
+[devices]
+knob = "GP26"
+led = "GP15"

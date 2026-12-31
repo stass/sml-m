@@ -1,0 +1,5 @@
+# On a Raspberry Pi Pico: the middle leg of a potentiometer of about 10 kohm on GP26, its
+# outer legs on 3V3 and GND, and an LED with its resistor between GP15 and GND.
+[devices]
+knob = "GP26"
+led = "GP15"

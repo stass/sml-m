@@ -26,7 +26,8 @@ Two functions read it, and each measures once:
 
 - `Analog.read knob` answers from 0 to 65535: 0 at ground, 65535 at the supply, or up
   to a hundredth or two beside them.
-  Use it for a potentiometer, where only the part counts.
+  Use it for a potentiometer, where only the part counts:
+  [`examples/dimmer`](../../examples/dimmer/dimmer.sml) makes an LED as bright as one is turned.
 - `Analog.microvolts knob` answers millionths of a volt: 1650000 is 1.65 V. On the
   KB2040 and the Pico it is as true as the 3.3 V supply, whose real voltage the board
   does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths.

@@ -93,6 +93,8 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 
 **A light shows what an eye would see.** The port keeps how long each driven pin was high, and gives the share since it was last asked, which is once a frame. A light on a pin that a program switches a thousand times a second is dim, as it is on a desk, and so is one on a PWM output: brightness from a pin and from a wave are one number.
 
+**The picture has a place for each part.** The build of the site draws every part in its place on the breadboard, and the page shows those that the bench has and leads a wire to each from the program's contact. A button has one place, a light has one beside the board's own, and a potentiometer and a buzzer have one between them. A device whose part finds its place taken is named as one that has no part here, and its program runs. A press by a hand is told as at least 60 ms long, since a program looks at a button now and then and a tap can be shorter.
+
 **A buzzer is drawn and is silent.** By its kind it is a PWM output, and as a light it would glow at half its brightness for every pitch alike, which is wrong of the part and tells nothing. The library `tone` makes nothing but pitches, so its name decides, by the rule that a thermometer needs anyway. The picture is told the pitch and shows it. The page does not sound it in the first version: a browser gives a page sound only after the visitor's own gesture, a page that beeps is not wanted by everybody, and the pitch once a frame is too coarse for a tune. The pitch is in the message, so sound can be laid over it.
 
 **A model is a pure function** of what the program drove and what the visitor set, with the state that the part itself would keep (a screen's dots, its address pointer). It is C with no clock, no page and no state of its own that lies anywhere but with its caller, so a host test runs it with no browser.
@@ -161,7 +163,7 @@ Every control is the browser's own kind of control, a button, a slider, a list, 
 One screen, with the emulator in it and running.
 
 1. **The name and one sentence**: a small typed language for microcontroller boards, in which a mistake stops one part of a program, says its line, and leaves the rest running.
-2. **The emulator**, showing `examples/blink` on the drawn Pico as soon as it can: the two texts in an editor, Run and Stop, the board, the console. Beside it a short list of examples: a button and a light, a knob that dims a light, a strip in the colors of the rainbow, the room's temperature on a small screen, a process that makes a mistake and is started again, a game on the small screen (section 50), and flames on a panel.
+2. **The emulator**, showing `examples/blink` on the drawn Pico as soon as it can: the two texts in an editor, Run and Stop, the board, the console. Beside it a short list of examples: a button and a light, a knob that dims a light, a tune on a buzzer beside a button that goes on working, a strip in the colors of the rainbow, the room's temperature on a small screen, a process that makes a mistake and is started again, a game on the small screen (section 50), and flames on a panel.
 3. **Three things to try**, each one line that changes the running example: move the light to another contact in the project file; make the mistake and read its line; share the program by its link.
 4. **The boards** that the release names, each with its picture, "runs this program", and whether it is fully supported or experimental. A drawn board whose real one is experimental, the Interstate 75 W among them, says so too.
 5. **The same, and not the same**: the table above.
@@ -200,6 +202,7 @@ Below the first screen: the examples at length, and the language in a few short 
 | The program does not build | `smlmc`'s diagnostic, marked at its line | Leaves the board as it was |
 | The build runs longer than its bound, or is nested too deep for the module's stack | That the program is too large for the page, and that `smlmc` builds it | Ends the compiler's worker and makes a new one |
 | The verdict refuses an image | That the compiler has a defect, with the rule | Runs nothing |
+| An example's files do not come | That Run asks for them again | Runs nothing |
 | The load refuses | `smlm`'s words, at the project file's line | Runs nothing |
 | A process faults | `smlm`'s words, at the program's line | The engine goes on as the project file says (section 12) |
 | The board's worker does not answer | That the board was reset | Ends the worker, makes a new one |
@@ -238,6 +241,7 @@ Each check is paired with a seeded fault that it must catch.
 | The board's module against the native build (`make check-web`) | The same lines of acts for the same images, inputs and clock, under Node | A level inverted at the port; a run that ignores its wake time |
 | `smlm`'s words in the module (natively in `make gate`, and in `make check-web`) | Each fault of the compiler's end-to-end corpus is said byte for byte as `smlm` says it, and a refusal at its line of the project file; a name in them is escaped | One word changed |
 | The verdict in the module | Every forbidden sample of the verifier's suites is refused with its rule | A build that loads without judging |
+| Each example of the page, its worker and its page under Node | Under the same presses and turns the page is shown the lights, the pitches and the words of the native build | A press that is not heard; a module that is told of no library; a turn whose high bits are lost |
 | A program that never waits | Each run comes back at its grant, and the program is stopped between two | A run that goes past its grant |
 | The clock | It does not move across a pause, and never decreases | A clock that runs while hidden |
 | Messages | One for a frame at most, under a program that switches a pin without rest and one that speaks without rest | A message for each change |

@@ -4,26 +4,26 @@
 //   node web/build/site.ts TABLES TYPESCRIPT MODULE IMAGES WORK SITE
 //
 // TABLES is the directory of page_tables.ts, TYPESCRIPT that of the compiler of
-// TypeScript, MODULE the board's module, and IMAGES the directory with NAME.img for
-// each example.  WORK is this command's own, and SITE is written new.  It uses no
+// TypeScript, MODULE the board's module, and IMAGES the directory with what smlmc made of
+// each example: NAME.img and its places, NAME.places.  WORK is this command's own, and SITE is written new.  It uses no
 // network.  What it refuses it says in one line, and then there is no SITE.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { drawing, pictured } from "./drawing.ts";
+import { examples, type Example } from "./examples.ts";
 import { foreignIn } from "./origins.ts";
-import { painted, paintedProject } from "./paint.ts";
+import { escaped, painted, paintedProject } from "./paint.ts";
 import { tuneFigure } from "./tune.ts";
 
 const WEB = join(import.meta.dirname, "..");
 const CONTACTS = "runtime/ports/rp2/pico_contacts.h";
-const FIRST = "blink";
 
 // The kinds of file on the site: those that a browser reads for more to ask for, which
 // are looked through, and those that it does not.
 const READ = [".css", ".html", ".js", ".svg"];
-const NOT_READ = [".img", ".txt", ".wasm", ".woff2"];
+const NOT_READ = [".img", ".places", ".txt", ".wasm", ".woff2"];
 
 // The ways by which a text becomes markup, of which the page's code uses none.
 const MARKUP = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTML\w*|srcdoc|DOMParser|createContextualFragment|document\.write\w*)\b/;
@@ -47,9 +47,10 @@ function boardsContacts(): Map<string, number> {
   return new Map(rows.map(([, name, pin]) => [name!, Number(pin)]));
 }
 
-// The picture's contacts with their numbers: each is one of the board's, and each GPIO
-// that the board takes to a contact is in the picture once.
-function picturesContacts(picture: string): Record<string, number> {
+// The name in the picture of each contact of the board, which prints some under two.
+// Each that the picture has is one of the board's, and each GPIO that the board takes to
+// a contact is in the picture once.
+function picturesContacts(picture: string): Record<string, string> {
   const board = boardsContacts();
   const named = pictured(picture);
   const strange = named.filter((name) => !board.has(name));
@@ -58,11 +59,11 @@ function picturesContacts(picture: string): Record<string, number> {
   const missing = [...board].filter(([, pin]) => !pins.includes(pin)).map(([name]) => name);
   if (missing.length > 0) refuse(`the picture lacks contacts of the board: ${missing.join(", ")}`);
   if (new Set(pins).size < pins.length) refuse("the picture has a contact twice");
-  return Object.fromEntries(named.map((name) => [name, board.get(name)!]));
+  return Object.fromEntries([...board].map(([name, pin]) => [name, named[pins.indexOf(pin)]!]));
 }
 
 // The page's own code, checked and turned into JavaScript.
-function compiled(contacts: Record<string, number>, into: string): void {
+function compiled(contacts: Record<string, string>, into: string): void {
   const code = join(work, "code");
   mkdirSync(code);
   for (const path of globSync(join(WEB, "*.ts"))) {
@@ -73,8 +74,8 @@ function compiled(contacts: Record<string, number>, into: string): void {
   copyFileSync(join(WEB, "tsconfig.json"), join(code, "tsconfig.json"));
   copyFileSync(join(tables, "page_tables.ts"), join(code, "page_tables.ts"));
   writeFileSync(join(code, "contacts.ts"),
-    `// The contacts in the picture, each with the number of its GPIO.\n` +
-    `export const contacts: Readonly<Record<string, number>> = ${JSON.stringify(contacts, null, 2)};\n`);
+    `// The board's contacts, each with its name in the picture.\n` +
+    `export const contacts: Readonly<Record<string, string | undefined>> = ${JSON.stringify(contacts, null, 2)};\n`);
   const compiler = join(typescript, "lib/tsc.js");
   if (!existsSync(compiler)) refuse("TypeScript is not here: make fetch-web fetches it");
   const command = [compiler, "-p", code, "--outDir", into];
@@ -109,23 +110,60 @@ function copied(into: string): void {
   for (const name of ["page.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
   for (const path of globSync(join(WEB, "fonts/*.{woff2,txt}"))) copyFileSync(path, join(into, "fonts", basename(path)));
   copyFileSync(module, join(into, "page.wasm"));
-  copyFileSync(join(images, `${FIRST}.img`), join(into, `${FIRST}.img`));
+  for (const { name } of examples) {
+    copyFileSync(join(images, `${name}.img`), join(into, `${name}.img`));
+    writeFileSync(join(into, `${name}.places`), `${name}.toml\n${read(join(images, `${name}.places`))}`);
+  }
   copyFileSync("LICENSE", join(into, "license.txt"));
 }
 
+// What an example's project file says: its text, the libraries that it names and the
+// contacts of its devices.
+type Project = { readonly text: string; readonly libraries: readonly string[]; readonly contacts: readonly string[] };
+
+function projectOf({ name }: Example): Project {
+  const text = read(join(WEB, "examples", `${name}.toml`));
+  const [, list] = /^libraries = \[([^\]\n]*)\]$/m.exec(text) ?? [];
+  if (list === undefined && /^\s*libraries\b/m.test(text)) refuse(`${name}.toml names libraries in no line of their own`);
+  const [, devices] = /^\[devices\]\n((?:.+\n)*)/m.exec(text) ?? refuse(`${name}.toml has no devices`);
+  const contacts = devices!.trimEnd().split("\n").map((line) =>
+    /^\w+ = (?:\{ at = )?"([^"]+)"/.exec(line)?.[1] ?? refuse(`${name}.toml has a device with no contact: ${line}`));
+  return { text, libraries: [...(list ?? "").matchAll(/"([^"]*)"/g)].map((match) => match[1]!), contacts };
+}
+
+// The examples in the page: a tab for each, its texts and its sentences, the first shown.
+function chosenAmong(projects: ReadonlyMap<Example, Project>): Record<"tabs" | "sheets" | "says", string> {
+  const each = (drawn: (example: Example, project: Project, attributes: string) => string, between: string): string =>
+    [...projects].map(([example, project], i) =>
+      drawn(example, project, `data-of="${example.name}"${i === 0 ? "" : " hidden"}`)).join(between);
+  const names = (project: Project): ReadonlySet<string> => new Set(project.contacts);
+  return {
+    tabs: [...projects].map(([{ name, tab }, { libraries }], i) =>
+      `<button type="button" aria-pressed="${i === 0}" data-example="${name}" data-libraries="${escaped(libraries.join(" "))}">${tab}</button>`).join(""),
+    sheets: each(({ name }, project, attributes) =>
+      `<div class="sheet" ${attributes}>\n` +
+      `      <pre class="program" tabindex="0" role="region" aria-label="The program, ${name}.sml">${painted(program(name))}</pre>\n` +
+      `      <div class="project"><span>${name}.toml</span><pre>${paintedProject(project.text, names(project))}</pre></div>\n` +
+      `    </div>`, "\n    "),
+    says: each(({ says }, _, attributes) => `<p ${attributes}>${escaped(says)}</p>`, ""),
+  };
+}
+
 function written(): void {
-  const project = read(join(WEB, "examples", `${FIRST}.toml`));
-  const contact = /^led = "([^"]+)"/m.exec(project)?.[1] ?? refuse(`${FIRST}.toml names no contact for its led`);
-  const picture = drawing(contact);
+  const projects = new Map(examples.map((example) => [example, projectOf(example)]));
+  const [first] = projects.values();
+  const picture = drawing(first!.contacts[0]!);
   const contacts = picturesContacts(picture);
-  if (!(contact in contacts)) refuse(`${FIRST}.toml names ${contact}, which the board has not`);
+  for (const [{ name }, project] of projects) {
+    const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts, contact));
+    if (strange.length > 0) refuse(`${name}.toml names ${strange.join(", ")}, which the board has not`);
+  }
   const next = join(work, "site");
   copied(next);
   compiled(contacts, next);
   writeFileSync(join(next, "index.html"), filled(read(join(WEB, "index.html")), {
     board: picture,
-    "blink.sml": painted(program(FIRST)),
-    "blink.toml": paintedProject(project, new Set(Object.keys(contacts))),
+    ...chosenAmong(projects),
     "tune.sml": painted(program("tune")),
     "sonar.sml": painted(program("sonar")),
     "lamp.sml": painted(program("lamp")),

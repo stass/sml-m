@@ -1082,14 +1082,17 @@ page-module: kinds-c
 	    page_seed_one_word page_test_role page_seed_unjudged
 
 # What the site is made of beside web/: the tables of what the page and its workers say,
-# the board's module, and the image of each example, built by smlmc.
+# the board's module, and the image of each example with its places, built by smlmc as
+# smlm run has it build, so that a fault says its line.
+PAGE_EXAMPLES = $(basename $(notdir $(wildcard web/examples/*.toml)))
 PAGE_PARTS = $(abspath $(BUILD))/page-parts
 PAGE_MODULE = $(abspath $(BUILD))/runtime/page/ports/page/page.wasm
 page-parts: page-node stage-smlmc page-module
 	mkdir -p '$(PAGE_PARTS)'
 	$(RUBY) tools/gen/gen.rb typescript '$(PAGE_PARTS)'
-	'$(abspath $(BUILD))/bin/smlmc' build web/examples/blink.toml examples/blink/blink.sml \
-	    '$(PAGE_PARTS)/blink.img'
+	$(foreach name,$(PAGE_EXAMPLES),'$(abspath $(BUILD))/bin/smlmc' build --debug \
+	    --places '$(PAGE_PARTS)/$(name).places' web/examples/$(name).toml \
+	    examples/$(name)/$(name).sml '$(PAGE_PARTS)/$(name).img' &&) :
 
 # The page as a directory of static files, which any host of such files can publish.
 PAGE_SITE = $(abspath $(BUILD))/page-site
@@ -1102,11 +1105,12 @@ web: page-parts
 # and the board's module against the native build of the same board, under Node.
 check-web: web check-page-compiler
 	'$(NODE)' '$(TYPESCRIPT)/lib/tsc.js' -p web/build
-	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' WORK='$(PAGE_SITE)-check/conversation' \
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
+	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
+	    RUNNER='$(abspath $(BUILD))/runtime/plain/page_runner' WORK='$(PAGE_SITE)-check/conversation' \
 	    '$(NODE)' --test web/test/conversation.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
 	    IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
-	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
 	    '$(NODE)' '$(BUILD)/runtime/page/ports/page'

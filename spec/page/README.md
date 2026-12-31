@@ -63,4 +63,6 @@ The rule of the taking is also checked on every conversation of up to six messag
 - **Where a diagnostic is.** The design has the page mark the line and the columns by numbers. The compiler's module gives text alone, so the compiler's worker has to get the numbers out of it, or the module has to give them. The messages have a place for them, `marks`, which may be empty.
 - **Two facts that are about a worker.** The design has every answer of an older number dropped. That a program ended the compiler's stack, or that the browser cannot run the compiler, has to be heard even so, or the page waits for a worker that is of no use. The design says so now.
 - **What a run ended for** (`SMLM_RUN_`) is not among the numbers here: the wake time alone tells the worker's loop what to do next, and gives the `activity` that the page shows.
+- **What the words need of a project file.** The message `run` had the image and the libraries, and then a fault says the number of its process and a refused load no line. It has `places` now, what the board's module takes of the project file, and `built` gives it.
+- **The words of a refused load** may be longer in the module's room than `words_bytes`. The worker cuts them there, and marks a line that is cut.
 - **An image too large for the board** gets no room, which is no answer of a start. The worker says `no_memory`.

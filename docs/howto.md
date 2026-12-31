@@ -6596,15 +6596,21 @@ Run from repo root.
   `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `page.ts` (wiring),
   `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame), `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
-  `board_worker.ts` (the same on a real worker), `picture.ts` (light + wires), `text.ts` (the one funnel
-  for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
-  the picture (unit: 0.1 inch), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
+  `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
+  `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press, turn, slider),
+  `programs.ts` (the last example asked for comes, each fetched once),
+  `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
+  the picture, `examples.ts` the list of examples (tab, sentences), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
   `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
-  `web/test/conversation.mjs` (both sides + the real module on a clock of its own),
+  `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
+  a hand against `page_runner`, the native board),
   `web/test/site.mjs` (seeded faults of the build). An example's project file for the drawn Pico =
-  `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`. Traps: the policy allows no inline
-  style or script (set SVG attributes, not `style=`); a pin is driven when its process opens it, not at
-  the load, so the worker looks for lights behind the first turn; a timer of 0 ms waits ~4 ms once
+  `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
+  New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
+  letters or the page breaks them. New part in the picture -> a place in `wiring.ts`, a drawing in
+  `drawing.ts`, a word in `WORDS` (`page.ts`), its reading in `reads` (`board.ts`). Traps: the policy allows no inline
+  style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
+  (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once
   nested, so work due at once goes through a `MessageChannel`.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`

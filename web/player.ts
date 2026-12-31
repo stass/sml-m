@@ -2,7 +2,10 @@
 // runs, each with a number of its own, and asks what the parts show: at a frame of the
 // screen, once the program has started, and never twice before the answer.
 
-import type { FromBoard, RefusedMessage, ShownMessage, StartedMessage, ToBoard } from "./page_tables.ts";
+import type { FromBoard, RefusedMessage, RunMessage, ShownMessage, StartedMessage, Takes, ToBoard } from "./page_tables.ts";
+
+// An image, with what the board is to know of its project file.
+export type Program = Pick<RunMessage, "image" | "libraries" | "places">;
 
 export type Page = {
   send(message: ToBoard): void;
@@ -14,9 +17,11 @@ export type Page = {
 };
 
 export type Player = {
-  // Ends what runs, and starts the image.
-  run(image: Uint8Array, chance: number): void;
+  // Ends what runs, and starts the program.
+  run(program: Program, chance: number): void;
   stop(): void;
+  // What a hand does at the part of the device, by its place in the bench.
+  set(device: number, what: Takes, value: number): void;
   // Whether the page is hidden.  The board is paused while it is.
   hide(hidden: boolean): void;
   take(message: FromBoard): void;
@@ -39,9 +44,9 @@ export function madePlayer(page: Page): Player {
   }
 
   return {
-    run(image, chance) {
+    run({ image, libraries, places }, chance) {
       state = "starting";
-      page.send({ message: "run", run: ++number, image, libraries: [], chance });
+      page.send({ message: "run", run: ++number, image, libraries, chance, places });
       // A new run is not paused.
       if (hidden) page.send({ message: "pause", run: number });
     },
@@ -49,6 +54,9 @@ export function madePlayer(page: Page): Player {
       if (state === "ended") return;
       state = "ended";
       page.send({ message: "stop", run: number });
+    },
+    set(device, what, value) {
+      if (state === "runs") page.send({ message: "set", run: number, device, what, value });
     },
     hide(nowHidden) {
       if (hidden === nowHidden) return;

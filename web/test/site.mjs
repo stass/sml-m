@@ -15,8 +15,10 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join } from "node:path";
 import { test } from "node:test";
 import { drawing, pictured } from "../build/drawing.ts";
+import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
 import { painted } from "../build/paint.ts";
+import { places, wayTo } from "../wiring.ts";
 
 const { TABLES, TYPESCRIPT, MODULE, IMAGES, SITE, WORK } = process.env;
 
@@ -46,7 +48,7 @@ test("a file that names another site is refused", () => {
   const seeds = [
     ["script", "web/index.html", "<main>", '<script src="https://other.example/a.js"></script><main>'],
     ["bare_host", "web/page.css", 'url("fonts/archivo.woff2")', "url(//other.example/a.woff2)"],
-    ["request", "web/page.ts", "new URL(FIRST, import.meta.url)", '"wss://other.example"'],
+    ["request", "web/page.ts", "new URL(name, import.meta.url)", '"wss://other.example"'],
     ["link", "web/index.html", 'href="license.txt"', 'href="https:&#47;&#47;other.example"'],
   ];
   for (const [name, file, right, wrong] of seeds) {
@@ -61,10 +63,10 @@ test("code that a message of the tables does not fit is refused", () => {
 });
 
 test("a picture with other contacts than the board's is refused", () => {
-  assert.match(saidOf("strange", "web/build/drawing.ts", "GP14 GP15", "GP14 GP23"), /has not: GP23/);
-  assert.match(saidOf("lacking", "web/build/drawing.ts", "GP14 GP15", "GP14 GND"), /lacks contacts of the board: GP15/);
-  assert.match(saidOf("twice", "web/build/drawing.ts", "GP13 GND GP14 GP15", "GP13 GP15 GP14 GP15"), /has a contact twice/);
-  assert.match(saidOf("project", "web/examples/blink.toml", "GP15", "GP23"), /names GP23, which the board has not/);
+  assert.match(saidOf("strange", "web/wiring.ts", "GP12 GP13", "GP12 GP23"), /has not: GP23/);
+  assert.match(saidOf("lacking", "web/wiring.ts", "GP12 GP13", "GP12 GND"), /lacks contacts of the board: GP13/);
+  assert.match(saidOf("twice", "web/wiring.ts", "GP12 GP13 GND", "GP12 GP13 GP13"), /has a contact twice/);
+  assert.match(saidOf("project", "web/examples/switch.toml", "GP14", "GP23"), /switch\.toml names GP23, which the board has not/);
 });
 
 test("code that writes markup into the page is refused", () => {
@@ -108,13 +110,36 @@ test("an address is told from a comment and from the name of SVG", () => {
   }
 });
 
-test("the text of a program is painted and never markup", () => {
-  assert.equal(painted('fun f x = "<&" (* a "b" *)\n'), "<b>fun</b> f x = &quot;&lt;&amp;&quot; <i>(* a &quot;b&quot; *)</i>");
+test("the libraries that a project file names stand in one line, or it is refused", () => {
+  assert.match(saidOf("libraries", "web/examples/melody.toml", '["button", "tone"]', '["button",\n"tone"]'),
+    /melody\.toml names libraries in no line of their own/);
+  const page = readFileSync(join(SITE, "index.html"), "utf8");
+  const tabs = [...page.matchAll(/data-example="(\w+)" data-libraries="([^"]*)"/g)].map(([, name, libraries]) => [name, libraries]);
+  assert.deepEqual(tabs.map(([name]) => name), examples.map(({ name }) => name));
+  assert.deepEqual(tabs.find(([name]) => name === "melody"), ["melody", "button tone"]);
 });
 
-test("the picture wires the light to the contact it is given", () => {
-  const picture = drawing("GP16");
-  const wired = [...picture.matchAll(/data-wire="(\w+)"( class="unused")?/g)];
-  assert.deepEqual(wired.filter(([, , unused]) => unused === undefined).map(([, name]) => name), ["GP16"]);
-  assert.deepEqual(wired.map(([, name]) => name).sort(), pictured(picture).filter((name) => name !== "LED").sort());
+const textIn = (html) => html.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+test("the text of a program is painted and never markup, and stays as it was", () => {
+  assert.equal(painted('fun f x = "<&" (* a "b" *)\n'),
+    '<span class="line"><span></span><span class="step"><b>fun</b> f x = &quot;&lt;&amp;&quot; <i>(* a &quot;b&quot; *)</i>\n</span></span>');
+  assert.equal(painted("(* a\n   b *)"),
+    '<span class="line"><span><i>(* </i></span><span><i>a</i>\n</span></span><span class="line"><span><i>   </i></span><span><i>b *)</i>\n</span></span>');
+  for (const { name } of examples) {
+    const program = readFileSync(join("examples", name, `${name}.sml`), "utf8");
+    assert.equal(textIn(painted(program)), `${program.trimEnd()}\n`, name);
+  }
+});
+
+test("a wire leads from every pin to every part, along the lines of the breadboard", () => {
+  const pins = pictured(drawing("GP15")).filter((name) => name !== "LED");
+  for (const [part, { joins }] of Object.entries(places)) {
+    for (const pin of pins) {
+      const way = wayTo(part, pin);
+      assert.deepEqual(way.at(-1), joins);
+      way.slice(1).forEach(([u, v], i) => assert.ok((u === way[i][0]) !== (v === way[i][1]), `${part} on ${pin}: ${JSON.stringify(way)}`));
+    }
+    assert.equal(new Set(pins.map((pin) => String(wayTo(part, pin)[0]))).size, pins.length);
+  }
 });
