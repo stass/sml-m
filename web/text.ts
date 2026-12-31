@@ -26,6 +26,13 @@ export function show(element: { textContent: string | null }, ...lines: string[]
   element.textContent = lines.map(visible).join("\n");
 }
 
+// Puts the nodes into the element, in place of what was there: one by one, since a browser
+// takes only so many in one call, and a text can have more lines and signs than that.
+export function fill(element: Element, nodes: Iterable<Node | string>): void {
+  element.replaceChildren();
+  for (const node of nodes) element.append(node);
+}
+
 // Shows a text with a bar at each sign that does not show.  The sign itself is in the
 // bar, so that it takes the room that it takes in a field with the same text over it, and
 // what it asks for ends there.
@@ -39,5 +46,6 @@ export function showBarred(element: Element, text: string): void {
     nodes.push(text.slice(from, index), bar);
     from = index + sign.length;
   }
-  element.replaceChildren(...nodes, text.slice(from));
+  nodes.push(text.slice(from));
+  fill(element, nodes);
 }

@@ -7,11 +7,14 @@ import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
 import { madeDesk } from "./desk.ts";
 import { madeFigures } from "./figures.ts";
 import { madeHands, type Dial } from "./hands.ts";
+import { madeOpening } from "./opening.ts";
 import { constants, library, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
 import { madePicture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
 import { madePrograms } from "./programs.ts";
+import { madeSharing } from "./sharing.ts";
 import { isTurn, named, show, unseenIn } from "./text.ts";
+import type { Texts } from "./texts.ts";
 import { canStand, type Placeable } from "./wiring.ts";
 
 const HINT = "Point at a pin, a part or a line of the project file.";
@@ -163,19 +166,28 @@ function ownStorage(): Storage | undefined {
   }
 }
 
-// The texts are what runs, so a change ends the program.
-function changed(isKept: boolean): void {
+// What there is to say of the signs in the texts that do not show.
+function unseenSaid(): Said[] {
   const { program, project } = desk.texts();
   const unseen = [...new Set(unseenIn(`${program}\n${project}`).map(({ sign }) => sign))];
-  if (!callOff()) return;
-  rests(
-    said(isKept ? "Changed. Press Run." : "Changed. Press Run. This browser keeps no text for the page, so a reload loses it."),
-    ...(unseen.length === 0 ? [] : [said(`A red bar stands for a sign that does not show: ${unseen.map(named).join(", ")}.`)]),
+  return [
+    ...(unseen.length === 0 ? [] : [said(`A red bar stands for a sign that does not show: ${unseen.slice(0, 8).map(named).join(", ")}${unseen.length > 8 ? ` and ${unseen.length - 8} more` : ""}.`)]),
     ...(unseen.some(isTurn) ? [said("One of them turns the text around: from there on in its line, the caret may stand at another letter than it seems.")] : []),
-  );
+  ];
 }
 
-const desk = madeDesk(tabs.map(({ dataset }) => dataset["example"]!), {
+// The texts are what runs, so a change ends the program.
+function changed(isKept: boolean): void {
+  sharing.forget();
+  if (!callOff()) return;
+  const where = !isKept ? " This browser keeps no text for the page, so a reload loses it."
+    : desk.link() !== undefined ? " This browser keeps your text with the link that you opened." : "";
+  rests(said(`Changed. Press Run.${where}`), ...unseenSaid());
+}
+
+// The place for a program that comes in a link.
+const SHARED = "shared";
+const desk = madeDesk(tabs.map(({ dataset }) => dataset["example"]!).filter((name) => name !== SHARED), SHARED, {
   sheet: (name) => document.querySelector(`.sheet[data-of="${name}"]`)!,
   back: byId("back"),
   storage: ownStorage(),
@@ -258,16 +270,30 @@ function run(program: Program): void {
 const whole = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
 const bytesIn = (text: string): number => new TextEncoder().encode(text).length;
 
+// The two texts of what is shown, or that they are too long.
+function wholeTexts(): Texts | string {
+  const { program, project } = desk.texts();
+  const texts = { program: whole(program), project: whole(project) };
+  return bytesIn(texts.program) <= constants.programBytes && bytesIn(texts.project) <= constants.projectBytes ? texts
+    : `This page takes a program of ${constants.programBytes} bytes and a project file of ${constants.projectBytes}, and here is more.`;
+}
+
+const sharing = madeSharing({
+  button: byId("share"), field: byId("link") as HTMLInputElement, told: byId("told"),
+  address: () => location.href,
+  texts() {
+    const texts = wholeTexts();
+    return typeof texts === "string" ? texts : desk.texts();
+  },
+});
+
 // Builds what the visitor wrote, and runs it.
 function build(): void {
-  const { program, project } = desk.texts();
-  const texts = { name: desk.name(), program: whole(program), project: whole(project) };
-  if (bytesIn(texts.program) > constants.programBytes || bytesIn(texts.project) > constants.projectBytes) {
-    return rests(said(`This page takes a program of ${constants.programBytes} bytes and a project file of ${constants.projectBytes}, and here is more.`));
-  }
+  const texts = wholeTexts();
+  if (typeof texts === "string") return rests(said(texts));
   become("builds");
   console.printAfresh([said(builder.isReady() ? "Building." : "The compiler is loading, and then it builds this.")]);
-  builder.build(texts);
+  builder.build({ name: desk.name(), ...texts });
 }
 
 function start(): void {
@@ -290,6 +316,7 @@ function broken(): void {
 
 function choose(name: string): void {
   desk.choose(name);
+  sharing.forget();
   lay([]);
   for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab === tabOf(name)));
   for (const each of document.querySelectorAll<HTMLElement>("[data-of]")) {
@@ -297,11 +324,25 @@ function choose(name: string): void {
   }
   pointAt(undefined);
   if (desk.isShipped()) return start();
-  // A text of the visitor's own waits for Run.
+  // A text of the visitor's own waits for Run, and so does one that came in a link.
   if (!callOff()) return;
-  rests(said("This is your own text. Press Run."));
+  rests(
+    said(desk.isOfLink() ? "This program came in a link. Read it, then press Run." : "This is your own text. Press Run."),
+    ...unseenSaid(),
+  );
   builder.load();
 }
+
+const follow = madeOpening({
+  fragment: () => location.hash.slice(1), shown: desk.link, last: desk.lastLink,
+  hold(link, texts) {
+    desk.hold(link, texts);
+    tabOf(SHARED).hidden = false;
+  },
+  show: () => choose(SHARED), begin: () => choose(desk.name()), say: sharing.say,
+});
+// A defect here leaves no text under which another would run.
+const followed = (): void => void follow().catch(broken);
 
 // The line of the project file and the part in the picture that a device joins are
 // marked together.
@@ -337,4 +378,5 @@ go.addEventListener("click", () => {
   else if (state === "stopped") start();
 });
 for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset["example"]!));
-choose(desk.name());
+addEventListener("hashchange", followed);
+followed();

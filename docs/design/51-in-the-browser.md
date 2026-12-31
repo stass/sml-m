@@ -158,7 +158,9 @@ Stop ends the engine and clears the bench's lights. A new Run never reuses an en
 
 A link to a program holds the two texts in the fragment of the address, the part after `#`, which a browser sends to no server. The texts are written in the URL's alphabet, each by itself, and compressed where the browser has the means and the link gets shorter by it. A link without compression has room for the two longest texts, so every program within the bounds has a link. A link holds no image and no setting of a part.
 
-Opening such a link puts the texts in the editor and runs nothing. The page says that the program came from a link and waits for Run. Reading is bounded: the fragment's length, the size of each text after decompression, which stops at the bound, and their encoding, which must be UTF-8. A fragment that fails any of these is dropped with one sentence, and the page opens with its first example. A fragment that has not the form of a program at all is a place in the page, and nothing is said of it.
+**Share this program** makes the link of the two texts as they stand, shows it in a field and copies it. The copying is the browser's own command on what is selected, which a page that came over plain http has too; where the browser refuses it, the page says so and the visitor copies the link by hand. Making a link changes neither the page's address nor what the page keeps.
+
+Opening such a link puts the texts in the editor, in a place of their own beside the examples, so that no text which the visitor has there is replaced, and runs nothing. The page says that the program came in a link and waits for Run. Reading is bounded: the fragment's length, the size of each text after decompression, which stops at the bound, and their encoding, which must be UTF-8. A fragment that fails any of these is dropped with one sentence, and the page opens as it does without a link, or stays as it is if it was open. A fragment that has not the form of a program at all is a place in the page, and nothing is said of it.
 
 ### Keyboard and touch
 
@@ -217,7 +219,7 @@ Below the first screen: the examples at length, and the language in a few short 
 | The board's worker answers no more, or fails | That the board was reset | Ends the worker, makes a new one. One that never answered is waited for, since its files may be long in coming |
 | A browser lacks what the compiler's module needs | That this browser runs the examples as they are, and what a newer one or the download adds | Runs shipped images; the editor is read-only |
 | A browser lacks WebAssembly or scripts | The page's text, a picture, the download | Nothing runs |
-| A link's fragment is refused | One sentence | Opens the first example |
+| A link's fragment is refused | One sentence | Opens as without a link |
 
 Nothing here is silent, and nothing shows a result that was not computed: a page that cannot build says so and never runs an older image under a newer text.
 
@@ -233,7 +235,7 @@ Nothing here is silent, and nothing shows a result that was not computed: a page
 
 **The page's content policy** allows scripts, styles, workers, images, fonts and requests from the page's own origin alone, the compiling of WebAssembly, and nothing inline. It is stated in the document itself, since a static host sets no header. A browser takes a worker's policy from the header of the worker's own file, so a worker here has none: what holds a program there is that its module has no import for a request, and that the worker's code makes none behind its own files. Whether another site may show the page in a frame is a header's matter and so the host's; the page keeps nothing that such a frame could misuse.
 
-**What the page keeps.** The visitor's last texts, in the browser's storage for this site, so that a reload loses nothing. Nothing else, and nothing is sent anywhere.
+**What the page keeps.** The visitor's last texts, in the browser's storage for this site, so that a reload loses nothing: one for each example, and one for each link whose program the visitor changed, under that link. What a link brought is kept only once the visitor changes it, and opening another link replaces none of them. The page at an address with no link has the program of the link that was changed last at hand beside the examples, not shown and not run. Their number has no bound but the browser's own, at which the page says that a text is not kept. Nothing else, and nothing is sent anywhere.
 
 **The supply of the page's packages.** They are fetched only by the explicit step, each checked against its pinned hash, as every other input of the build is, by no package manager, so no script of theirs is run. What ships to a visitor is the page's own code, the letters and the two modules; the build tools ship nothing.
 
@@ -258,7 +260,7 @@ Each check is paired with a seeded fault that it must catch.
 | A program that never waits | Each run comes back at its grant, and the program is stopped between two | A run that goes past its grant |
 | The clock | It does not move across a pause, and never decreases | A clock that runs while hidden |
 | Messages | One for a frame at most, under a program that switches a pin without rest and one that speaks without rest | A message for each change |
-| A link | The two texts come back as they went in; an oversized, truncated or non-text fragment is refused; nothing runs before Run | A reader with no bound after decompression |
+| A link | The two texts come back as they went in; an oversized, truncated or non-text fragment is refused, each case of `spec/page` by its own reason; links changed at random are refused or are the texts that they hold; the visitor's own texts stay; nothing runs before Run | A reader with no bound after decompression; a link's program taken for one that ships; one kept over another's |
 | No foreign byte | The built directory names no other origin; in a browser the page requests only its own files | A script tag that names another site |
 | The page in a browser | In three browser engines: the first example's light changes; an edit and Run change it; a mistake is marked at its line; a press and a slider arrive; the keyboard alone does all of it | An editor that keeps the Tab key |
 | The shipped images | Each is what the page's compiler makes from the shipped texts | A stale image |

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 //
 // Stand-ins for a browser's elements, with as much of them as the page's code asks for:
-// Stand for one that a hand or a slider is on, and elementOf() for a piece of the page's
-// markup, whose every tag is closed.
+// Stand for one that a hand or a slider is on, elementOf() for a piece of the page's
+// markup, whose every tag is closed, and Plain for one that the page's code makes itself.
 
 // An element of the page, 100 wide and high.
 export class Stand extends EventTarget {
@@ -84,4 +84,30 @@ export function elementOf(markup) {
     if (closed === "") open.push(element);
   }
   return open[0].children[0];
+}
+
+// The most that one call may put into an element: some browsers take tens of thousands,
+// and none takes them without end.
+const MOST_AT_ONCE = 1000;
+
+function few(children) {
+  if (children.length > MOST_AT_ONCE) throw new RangeError(`${children.length} arguments in one call`);
+  return children;
+}
+
+// An element with a text or with others in it, by whichever was put there last.
+export class Plain extends EventTarget {
+  children = [];
+  attributes = new Map();
+  hidden = false;
+  constructor(text = "") {
+    super();
+    this.textContent = text;
+  }
+  get textContent() { return this.children.map((child) => (typeof child === "string" ? child : child.textContent)).join(""); }
+  set textContent(text) { this.children = text === "" ? [] : [text]; }
+  get firstElementChild() { return this.children.find((child) => typeof child !== "string"); }
+  append(...children) { this.children.push(...few(children)); }
+  replaceChildren(...children) { this.children = few(children); }
+  setAttribute(name, value) { this.attributes.set(name, value); }
 }

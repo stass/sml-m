@@ -6686,7 +6686,8 @@ Run from repo root.
   `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
   `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each example's two texts: shipped, visitor's, put back), `editor.ts` (a clear
   `textarea` over the same text drawn; marks, bars for signs unseen), `paint.ts` (text -> pieces by line, shared w/ `build/paint.ts`),
-  `texts.ts` (localStorage), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
+  `texts.ts` (localStorage), `link.ts` (two texts <-> the address after `#`; every bound of a link), `sharing.ts` (its button,
+  field, what is said of a link), `opening.ts` (the address followed, at load + at `hashchange`; the refusals' sentences), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
   `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
   `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
@@ -6698,7 +6699,9 @@ Run from repo root.
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
   a hand against `page_runner`, the native board),
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
-  `web/test/compiler.mjs`; needs `BUILD/page-site` alone). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
+  `web/test/compiler.mjs`; needs `BUILD/page-site` alone),
+  `web/test/link.mjs` (a fragment for each case of `spec/page/cases/links.dl`; fuzz `web/test/fuzz_link.mjs`, longer in `make soak`
+  where Node is; needs `BUILD/page-site` alone). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
   A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
   `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.

@@ -7,7 +7,7 @@
 
 import type { Mark } from "./page_tables.ts";
 import type { Painted, Piece } from "./paint.ts";
-import { showBarred } from "./text.ts";
+import { fill, showBarred } from "./text.ts";
 
 export type Editor = {
   text(): string;
@@ -73,7 +73,7 @@ export function madeEditor(place: HTMLElement, name: string, paint: (text: strin
   };
   const draw = (): void => {
     lines = field.value.split("\n");
-    ink.replaceChildren(...paint(field.value).map(lineDrawn));
+    fill(ink, paint(field.value).map(lineDrawn));
     field.setAttribute("aria-invalid", String(marks.length > 0));
   };
 

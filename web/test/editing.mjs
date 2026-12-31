@@ -291,25 +291,29 @@ test("the visitor's last texts are found again, and nothing else is taken for on
   const storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => void items.set(key, value) };
   const kept = madeKept(storage);
   const own = (program, isAside = false) => ({ project: "p", program, isAside });
-  assert.equal(kept.last(), undefined);
+  const names = ["blink", "switch", "dimmer", "melody"];
+  const isExample = (name) => names.includes(name);
+  assert.equal(kept.last(isExample), undefined);
   assert.ok(kept.keep("blink", own("<b>\u0000\ud800")));
   assert.ok(kept.keep("switch", own("r")));
   const again = madeKept(storage);
   assert.deepEqual(again.of("blink"), own("<b>\u0000\ud800"));
-  assert.equal(again.last(), "switch");
+  assert.equal(again.last(isExample), "switch");
+  // A link's program is none of the names, and the page does not begin with it.
+  assert.equal(again.last((name) => name === "blink"), "blink");
   // Two tabs of the page change an example each.
   again.keep("dimmer", own("s"));
   kept.keep("melody", own("t"));
-  assert.deepEqual(["blink", "switch", "dimmer", "melody"].map((name) => madeKept(storage).of(name)?.program), ["<b>\u0000\ud800", "r", "s", "t"]);
+  assert.deepEqual(names.map((name) => madeKept(storage).of(name)?.program), ["<b>\u0000\ud800", "r", "s", "t"]);
   // One that is put aside is there, and is not what the page opens with.
   kept.keep("melody", own("t", true));
   again.forget("switch");
-  assert.equal(madeKept(storage).last(), "dimmer");
+  assert.equal(madeKept(storage).last(isExample), "dimmer");
   assert.deepEqual(madeKept(storage).of("melody"), own("t", true));
   assert.equal(items.size, 1);
   for (const strange of ["null", "{}", '[["blink",1,"x",false],["blink"],7]', "{"]) {
     items.set([...items.keys()][0], strange);
-    assert.equal(madeKept(storage).last(), undefined, strange);
+    assert.equal(madeKept(storage).last(isExample), undefined, strange);
   }
   // A browser that keeps nothing for a page has the texts until the page is left.
   const full = { getItem() { throw new Error(); }, setItem() { throw new Error(); } };
@@ -318,4 +322,27 @@ test("the visitor's last texts are found again, and nothing else is taken for on
     assert.equal(here.keep("blink", own("q")), false);
     assert.equal(here.of("blink").program, "q");
   }
+  // One with no room for a text has an older one, and the newer is found while the page is
+  // there.  What fits is kept all the same.
+  const small = {
+    getItem: storage.getItem,
+    setItem(key, value) {
+      if (value.length > 200) throw new Error("full");
+      storage.setItem(key, value);
+    },
+  };
+  const page = madeKept(small);
+  items.clear();
+  assert.ok(page.keep("blink", own("older")));
+  assert.equal(page.keep("blink", own("n".repeat(200))), false);
+  assert.equal(page.of("blink").program.length, 200);
+  assert.equal(page.last(isExample), "blink");
+  assert.ok(page.keep("switch", own("s")));
+  assert.deepEqual([madeKept(small).of("blink").program, madeKept(small).of("switch").program], ["older", "s"]);
+  assert.ok(page.keep("blink", own("newer")));
+  assert.equal(madeKept(small).of("blink").program, "newer");
+  // One that takes nothing more does not forget either, and the page does.
+  const closed = madeKept({ getItem: storage.getItem, setItem: full.setItem });
+  closed.forget("blink");
+  assert.equal(closed.of("blink"), undefined);
 });

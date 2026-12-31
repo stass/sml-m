@@ -3,7 +3,9 @@ item(id: :page_editor_redraws_all, title: "The page's editor draws the whole tex
   body(text: """
     web/editor.ts paints the text and makes its lines anew at each change. A program of a page's
     size costs nothing that is seen. In Chromium on a desk computer a text of 65,000 empty lines
-    took 1.1 s a key and one of 21,000 words fn 0.3 s. A line whose pieces are the same as before
+    took 1.1 s a key and one of 21,000 words fn 0.3 s. The slowest is one line of 65,000 signs that
+    do not show, each with a bar of its own: 10 s in Chromium and 1 s in Firefox, which a link can
+    bring too, once as it opens. One bar for all of a line's signs past some number ends that. A line whose pieces are the same as before
     can stay: compare from both ends and replace what lies between.
     """).
 }

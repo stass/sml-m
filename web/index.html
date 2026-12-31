@@ -35,9 +35,13 @@
     <p class="lead-in">Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.</p>
   </header>
   <div class="tools" id="tools">
-    <div class="tabs" id="tabs" role="group" aria-label="Examples">{{tabs}}</div>
+    <div class="tabs" id="tabs" role="group" aria-label="Examples">{{tabs}}<button type="button" aria-pressed="false" data-example="shared" hidden>From a link</button></div>
     {{sheets}}
-    <div class="act"><button id="go" type="button" aria-disabled="true">Run</button><div>{{says}}<button id="back" type="button" hidden>Put the example back</button></div></div>
+    <div class="sheet" data-of="shared" hidden>
+      <div class="program"><div class="pair"><pre></pre></div></div>
+      <div class="project"><b>shared.toml</b><div class="scroll"><div class="pair"><pre></pre></div></div></div>
+    </div>
+    <div class="act"><button id="go" type="button" aria-disabled="true">Run</button><div>{{says}}<p data-of="shared" hidden>The board gets the parts that the project file names. The link keeps the program as it came, whatever you change here.</p><div class="ways"><button id="back" type="button" hidden>Put the example back</button><button id="share" type="button">Share this program</button></div><input id="link" type="text" readonly hidden aria-label="The link to this program"><p id="told" role="status"></p></div></div>
   </div>
   <div class="stage">
     <nav aria-label="Page"><span>Nothing is released yet</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
@@ -46,7 +50,7 @@
     <div class="below"><p id="info"></p><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label></div>
     <pre id="out" role="status"></pre>
     <noscript><p>The board runs in a browser that has scripts on.</p></noscript>
-    <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run. What you write stays in this browser. A hidden tab pauses the board.</p>
+    <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run. What you write stays in this browser until you share it. A hidden tab pauses the board.</p>
   </div>
 </section>
 

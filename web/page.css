@@ -69,8 +69,13 @@ nav span { margin-right: auto; font-weight: 400; }
 .scroll { overflow: auto; max-height: 128px; overscroll-behavior-x: contain; --pad: 0px 6px; }
 .scroll .bad { margin: 0 -6px; padding: 0 6px; }
 .project .lit { background: var(--ink); color: var(--sun); }
-#back { font-size: 14px; font-weight: 700; padding: 3px 0; margin-top: 4px; text-align: left; text-decoration: underline 2px; text-underline-offset: 3px; }
-#back:hover { background: var(--ink); color: var(--sun); text-decoration-color: transparent; }
+/* What else there is to do with a text, and what came of its link. */
+.ways { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.ways button { font-size: 14px; font-weight: 700; padding: 3px 0; margin-top: 4px; text-align: left; text-decoration: underline 2px; text-underline-offset: 3px; }
+.ways button:hover { background: var(--ink); color: var(--sun); text-decoration-color: transparent; }
+#link { display: block; width: 100%; margin-top: 8px; padding: 6px 8px; font: 400 13px/20px MCode, Menlo, monospace; color: inherit; background: var(--pale); border: 2px solid var(--ink); border-radius: 0; }
+#link::selection { background: var(--ink); color: var(--sun); }
+.act #told { min-height: 0; margin-top: 6px; font-weight: 700; font-size: 14px; }
 .act { display: grid; grid-template-columns: 132px 1fr; gap: 18px; margin-top: 16px; align-items: start; }
 .act p { max-width: 22em; font-size: 15px; line-height: 1.38; min-height: 4.2em; }
 #go { background: var(--red); font: 900 38px/1 Shoulders, Impact, sans-serif; padding: 9px 0 13px; }
@@ -220,7 +225,7 @@ footer h2 { margin-bottom: 14px; }
   .scroll { max-height: none; }
   /* A phone brings a field with smaller letters nearer, and the page with it. */
   .sheet { --letters: 16px; }
-  #back { min-height: 44px; }
+  .ways button { min-height: 44px; }
   .thing { padding-top: 32px; padding-bottom: 32px; }
   .thing > * + * { margin-top: 22px; }
   .boards li, .begin li { grid-template-columns: 1fr; gap: 3px; }

@@ -1173,6 +1173,7 @@ check-web: web check-page-compiler
 	    RUNNER='$(abspath $(BUILD))/runtime/plain/page_runner' WORK='$(PAGE_SITE)-check/conversation' \
 	    '$(NODE)' --test web/test/conversation.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/editing' '$(NODE)' --test web/test/editing.mjs
+	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
 	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
@@ -1750,6 +1751,13 @@ soak: kinds-c stage-smlmc
 	    --seed '$(SOAK_SEED)' --dir '$(BUILD)/soak/alif_hp'
 	$(RUBY) runtime/ports/zephyr/fuzz_banglejs2_package.rb --time '$(SOAK_TIME)' \
 	    --seed '$(SOAK_SEED)' --dir '$(BUILD)/soak/banglejs2_package'
+	mkdir -p '$(BUILD)/soak/link'
+	$(RUBY) tools/gen/gen.rb typescript '$(BUILD)/soak/link/tables'
+	cp web/link.ts '$(BUILD)/soak/link/tables/page_tables.ts' '$(BUILD)/soak/link/'
+	if '$(NODE)' -e 'process.exit(process.features.typescript ? 0 : 1)' 2> /dev/null; then \
+	    LINK='$(BUILD)/soak/link/link.ts' '$(NODE)' web/test/fuzz_link.mjs '$(SOAK_TIME)' \
+	        '$(BUILD)/soak/link/findings' '$(SOAK_SEED)'; \
+	else echo 'soak: not run: the reader of links (web/link.ts), which needs Node 22.18 or later as $(NODE)'; fi
 
 # The board cases on each board whose configuration is given:
 # NRF54L15_CONFIG, the nRF54L15-PDK's, and ALIF_HP_CONFIG, the Alif

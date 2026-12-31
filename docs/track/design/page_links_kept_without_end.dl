@@ -1,0 +1,10 @@
+item(id: :page_links_kept_without_end, title: "The page has no way to drop the programs of links that it keeps", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    web/texts.ts keeps the visitor's changed text of each link under that link, at most about
+    170,000 letters each and some 2,000 for a program of the examples' size. They stay until the
+    browser's data for the site is cleared. A browser gives a site some 5 million letters, and once
+    they are full the page says at each change that a text is not kept, of the examples too. To
+    settle when somebody meets it: a button that drops the program of the link shown.
+    """).
+}
