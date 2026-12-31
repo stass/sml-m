@@ -218,6 +218,8 @@ PLAYS = {
     all(shows("left"), shows("right", device: 1)),
     example("screen"),
     example("fan"),
+    # The clock, whose faces desk.rb holds.
+    RUNS,
     # The heart, and then a column and a bar for each reading: 0 knob, 1 oled.
     does(lines: 20_000) do |acts|
       heart, *graphs = glasses(acts.sent(1)).first(9)
@@ -277,7 +279,7 @@ SEEDS = {
     "what is not refused" => ["val said = Log.line", "fun said () = Log.line", "2: it is not refused"],
     "a program that nobody plays" => ["## What `smlm run` shows\n", "```sml\nfun main () = ()\n```\n", "it prints 4 programs, where 3 are played"]
   },
-  "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "8: the counts are"] },
+  "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "9: the counts are"] },
   "watching.md" => { "a device of another name" => ["led = \"NEOPIXEL\"", "light = \"NEOPIXEL\"", "only led (ColorLed.strip)"] }
 }.freeze
 
