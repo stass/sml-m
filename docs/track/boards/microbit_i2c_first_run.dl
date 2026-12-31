@@ -22,9 +22,10 @@ item(id: :microbit_i2c_first_run, title: "Most of the micro:bit V2's I2C has not
     and with the radio's firmware, that a computer stays connected while the dot rolls.
     With a part wired to P20 and P19: the same identity test there; and P19 joined to ground by a
     wire, before an exchange and during one: Unavailable at once, or Timeout, and then answers again.
-    What only this shows: that a controller turned off in the middle lets go of the lines, and writes
-    no byte into the memory of the exchange behind it, or of the next program, whose arena has
-    the rooms of its own parts there; that the bus is free for long enough between
+    A controller stopped in the middle of a read of 24 bytes lets go of the lines and writes no byte
+    behind its quiet: 200 reads of the sensor, 172 of them in their middle, in each of seven runs
+    (records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0).
+    What only this shows: that the bus is free for long enough between
     two exchanges; and that the lines, which the driver reads some microseconds behind a stop, have
     risen by then, or an exchange behind another would be Unavailable with nothing wrong.
   """).

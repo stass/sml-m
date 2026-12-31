@@ -5,6 +5,7 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
   needs(on: :ownership_model_before_drivers).
   needs(on: :serial_failure_run_on_boards).
   tag(name: :gate).
+  closed(as: :done, note: "31 December 2026. What the gate had to establish is settled point by point below, and the last of it, the failure run on the fully supported boards, passed on each (serial_failure_run_on_boards). The M55 board's reference driver follows 0.1.").
   idea(name: :rights_on_record, claim: "A pending confirmation and a handler in flight each hold a right to act on a transfer record, and the record and its identity are not reused until every right has expired; the ownership model with the delayed confirmation as a state of its own settles it",
        verdict: :inconclusive, evidence: "Not tested: design 13 has no transfer record in the engine. Its rule that a device accepts a start only when quiet covers the same hazard, and ownership_model_before_drivers tests that rule").
   idea(name: :nonreusable_action_identity, claim: "Cancellation confirmations carry an identity that is never reused, so a late one cannot match a successor; the same model settles whether this is enough without holding the record",
@@ -50,8 +51,7 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
     device_call_cost's. (10) What a snapshot says of a device is plan row M9d.3b's: smlm_snapshot
     exists and holds no state of a driver, so nothing is sampled that a handler could change.
 
-    The gate is open on one thing: the failure run on the fully supported boards,
-    serial_failure_run_on_boards. It closes when that item does.
+    The failure run on the fully supported boards is serial_failure_run_on_boards's: passed.
 
     From design 21 (POSIX hosts): a port thread takes the interrupt handler's place, so the model's
     handler covers it; a read canceled while it waits has consumed nothing; an open takes its handle
@@ -66,10 +66,10 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
     is a registration of design 12, whose message is walked in the codec's steps and whose commit
     has one price, the crossing included.
 
-    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
-    up item 4, and is its first. The model, spec/ownership and spec/sched are aligned
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): it held
+    up item 4. The model, spec/ownership and spec/sched are aligned
     (ownership_model_before_drivers, ownership_spec_lags_devices and sched_spec_lags_devices are
-    closed), the transaction unit and the serial drivers are built, so what is left is
-    serial_failure_run_on_boards. The M55 board's reference driver follows 0.1.
+    closed), the transaction unit and the serial drivers are built, and the failure cases passed on
+    the boards. The M55 board's reference driver follows 0.1.
     """).
 }

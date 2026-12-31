@@ -5,7 +5,11 @@
 
 #include "../../ready/boards/nrf52840dongle_line.dtsi"
 
-/* The console's glue reckons with a speed, which a line over USB does not have. */
+/*
+ * The console's glue reckons with a speed, which a line over USB does not have.  A full
+ * buffer has the test wait: without this Zephyr drops what does not fit.
+ */
 &board_cdc_acm_uart {
 	current-speed = <115200>;
+	hw-flow-control;
 };

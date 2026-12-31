@@ -6,7 +6,8 @@ item(id: :uarte_line_owed_on_boards, title: "The serial line of the micro:bit V2
     receiver hears the pad that its transmitter sends on, and all of 1,280 bytes were taken at each
     of the 18 speeds, beside the radio's advertising too; a room at 115,200 baud took its time; and
     on the micro:bit two bytes and a damaged one were told as 2 lost, so the chip does not count
-    the damaged byte, and the line went on. The failure cases are serial_failure_run_on_boards.
+    the damaged byte, and the line went on. The failure cases passed on both boards
+    (serial_failure_run_on_boards).
     To see: on the micro:bit a wire from P1 to P2 (make zephyr-serial-lines makes that .hex
     too); a damaged byte beside the radio; and a real part, a GPS module with examples/gps on P1.
     Not in the tests: a line held low for long, as by a module without power, where each new start

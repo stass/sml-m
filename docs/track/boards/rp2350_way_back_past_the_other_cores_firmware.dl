@@ -1,5 +1,4 @@
-item(id: :rp2350_way_back_past_the_other_cores_firmware, title: "A Pico 2 that ran a RISC-V firmware from SRAM started the firmware in its flash in place of the loader", severity: :low) {
-  tag(name: :hypothesis).
+item(id: :rp2350_way_back_past_the_other_cores_firmware, title: "A Pico 2 with a firmware for its other cores in the flash does not come to its loader when a firmware in SRAM asks", severity: :low) {
   tag(name: :portability).
   body(text: """
     On 28 December 2026 rp2350_sram_recorder for the RISC-V cores passed on the Pico 2, and the
@@ -23,10 +22,13 @@ item(id: :rp2350_way_back_past_the_other_cores_firmware, title: "A Pico 2 that r
     a flash that was empty, where the ROM enters its loader by itself, or a firmware for
     the same cores.
 
+    Until then a run of the RISC-V cases has the RISC-V ready-made firmware in the flash, and a
+    board that says "needs a hand" goes to its loader by picotool reboot -u -f.
+
     To do, the smaller first: the runner looks at the host's list when no loader came, asks a
     board that runs our firmware once more, and says that its flash started; or the firmware
     enters the loader by the ROM's own call where its console is asked, with no mark.
   """).
   idea(name: :the_rom_changes_the_cores, claim: "The ROM's restart into the other cores loses the mark: rp2350_sram_facts for the RISC-V cores fails its way back each time with an Arm firmware in the Pico 2's flash, and comes back each time with a RISC-V one there",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "31 December 2026, on a Pico 2: with the Arm firmware in the flash no RISC-V one came back, 5 of 5, and with the RISC-V one there each did, 6 of 6; the other way round an Arm one did not, 1 of 1 (records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0)").
 }

@@ -3,14 +3,14 @@ item(id: :chance_sources_untried, title: "Chance is not yet seen to vary on ever
   tag(name: :hypothesis).
   body(text: """
     Designs 23, 35 and 30, "The start of chance", say how each port reads its chip. Ten starts
-    each on a Pico WH, a Pico 2 in both modes, a micro:bit V2 and a T-Deck gave ten different first
-    draws, so the clock of the T-Deck's generator is on by what Zephyr's loader does.
-    Owed: ten starts on the nRF52840 Dongle and on the nRF54L15 (whose generator the port asks
-    itself, by the maker's driver alone and not yet on a chip). Every start so far was a
+    each on a Pico WH, a Pico 2 in both modes, a micro:bit V2, a T-Deck and an nRF52840 Dongle gave
+    ten different first draws, so the clock of the T-Deck's generator is on by what Zephyr's loader
+    does. Owed: ten starts on the nRF54L15 (whose generator the port asks itself, by the maker's
+    driver alone and not yet on a chip). Every start so far was a
     reset: a start by the plug, where the RP2040's oscillator begins too, needs somebody at the
     desk, since the hub there does not cut the power. The Alif port states its start until it
     is known whether it can ask the secure part's service without code under Alif's license.
   """).
   idea(name: :ten_starts_differ, claim: "On each board with a source, ten starts log first draws that are not all alike (design 46, the test On a board); evidence of the source and no gate, since two starts may rightly agree",
-    verdict: :inconclusive, evidence: "30 December 2026, by resets: all ten different on a Pico WH, a Pico 2 on its M33 and on its Hazard3 cores, and a micro:bit V2; the read took 2.56 ms, 0.15 ms, 0.14 ms and at most two ticks of 31 microseconds. 31 December 2026, by resets: all ten different on a T-Deck Plus (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176). The Dongle and the nRF54L15 are owed.").
+    verdict: :inconclusive, evidence: "30 December 2026, by resets: all ten different on a Pico WH, a Pico 2 on its M33 and on its Hazard3 cores, and a micro:bit V2; the read took 2.56 ms, 0.15 ms, 0.14 ms and at most two ticks of 31 microseconds. 31 December 2026, by resets: all ten different on a T-Deck Plus (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176), and all ten different on an nRF52840 Dongle, each start the reset at the end of an installation (records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0). The nRF54L15 is owed.").
 }

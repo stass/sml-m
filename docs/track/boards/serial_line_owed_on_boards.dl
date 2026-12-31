@@ -1,4 +1,4 @@
-item(id: :serial_line_owed_on_boards, title: "The RP2350's serial line has run on no board, and no suite has the RP2040's over a wire", severity: :medium) {
+item(id: :serial_line_owed_on_boards, title: "The RP2350's serial line has not run over a wire, and no suite has the RP2040's over one", severity: :medium) {
   tag(name: :tooling).
   body(text: """
     The host's cases cover the driver over a model of the UART. On a Pico WH (RP2040) the
@@ -19,10 +19,11 @@ item(id: :serial_line_owed_on_boards, title: "The RP2350's serial line has run o
     each speed before it sent, its seed failed four of four, and rp2040_serial_line passed on
     the changed alarm. The wire's two firmwares are in no suite: they need a flag that says
     that the wire is there.
-    Owed:
-    - the same test on a Pico 2, on both of its cores: rp2350_sram_serial_line with nothing wired,
-      rp2350_sram_serial_wire over a wire from GP0 to GP1, and rp2350_sram_serial_wire_second over
-      one from GP2 to GP3, which have the UART by the chip's second function for it. Those pads
-      and its two interrupt lines have been checked against the headers alone.
+    On a Pico 2 rp2350_sram_serial_line passed on 31 December 2026 with nothing wired, on its Arm
+    and on its RISC-V cores, and its seeds failed
+    (records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0).
+    Owed: over a wire on a Pico 2, on both of its cores, rp2350_sram_serial_wire from GP0 to GP1
+    and rp2350_sram_serial_wire_second from GP2 to GP3, which have the UART by the chip's second
+    function for it. Those pads have been checked against the headers alone.
     """).
 }

@@ -4660,7 +4660,9 @@ Run from repo root.
   1,000 holders restarted, 200 engines given up; not beside the radio). A new board test of this kind: `test_says.h`,
   `test_quiet.h` (engine given up: doorbell for the quiet, memory marked), its twin's console `host/board_says.c` + idle
   `host/board_idle.c`. Trap: Zephyr's idle ends by the doorbell alone + takes it, so a second idle asks nothing (RP2's does).
-  The Dongle's goes back to its loader w/o a hand (`firmware/to_loader.c`): its port at 1200 baud, or 15 minutes. A pad that an enabled peripheral has by `PSEL` takes its
+  The Dongle's goes back to its loader w/o a hand (`firmware/to_loader.c`): its port at 1200 baud, or 15 minutes.
+  Trap: a console over Zephyr's USB drops what is said faster than 64 bytes a ms unless its node has `hw-flow-control`.
+  A pad that an enabled peripheral has by `PSEL` takes its
   direction + output from it, not from `PIN_CNF.DIR` / `OUT`: a test moves such a pad by its pull resistors.
 * **A speed list in a board's table**: `range_counts` beside `admits` of `smlm_device_t`, null = one range each; ranges of one
   parameter ascend, share no value (`ranges_whole`, `devices.c`).
@@ -5940,7 +5942,8 @@ Run from repo root.
   the files say which mode's cases run, a file of the other mode is refused. `sram` writes no
   flash; a file in flash is refused unless FILE has the lines `place ...` + `flash write` (never for
   a Pico 2 whose flash stays as it is; the place is a socket: another board in it = that board's
-  flash written). Host tests `test_rp2350_suite.rb`. New case: `rp2350/firmwares.cmake`
+  flash written). A Pico 2 w/ a firmware for its other cores in the flash does not come back to
+  its loader: put `rp2350_ready_pico2.elf` of the same build there (empty flash: untried). Host tests `test_rp2350_suite.rb`. New case: `rp2350/firmwares.cmake`
   + a line in `CASES`.
 * RP2040 stage 2 (in `check-rp2040`): pico-sdk's
   `boot_stage2/compile_time_choice.S` (board header picks W25Q080)
