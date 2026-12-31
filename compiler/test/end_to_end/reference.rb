@@ -10,10 +10,13 @@
 # A block of the word sh is the commands of SETUP, which make the project try; its project
 # file is then emptied, as the page says.  Every other block is of one of three words, by turns:
 #
-#   toml   for a program that has a part, and for it alone: the project file;
+#   toml   for a program that has a part or several processes, and for it alone: the project file;
 #   sml    a whole program, the project's;
 #   text   what it says when it runs (APP_RUNNER, runtime/test/app_runner.c), or, where
 #          that begins with "smlmc build:", all that the compiler says of it.
+#
+# The lines are those of the first process.  Another process may stop by a fault, which the page
+# has to say in its own words, but it may say no line.
 #
 # Every table has one of the heads of TABLES, which says what its rows are:
 #
@@ -22,9 +25,13 @@
 #   what is written, and why smlm says that the program stopped;
 #   what is written, a part of what the compiler says of it, and what builds in its place;
 #   a type, and a value of it;
+#   an answer, as a pattern: the rows together match every answer of one type,
+#     which the test does not compare with that of the function;
+#   a line of a process in the project file that changes nothing, since it holds without it;
 #   and one whose rows are words alone.
 #
-# In a table what is written is a declaration, or an expression in which a and b are values.
+# In a table what is written is a declaration, or an expression in which a and b are values
+# and self is a mailbox for messages of the type int.
 # A | in it stands behind a \, as Markdown wants it.
 # Blocks and tables stand at the left edge of the page, or they are refused.
 #
@@ -59,6 +66,8 @@ class Reference
     "You write | It gives | What it is" => :gives,
     "With | It gives | What it does" => :gives,
     "You write | The program stops, since" => :stops,
+    "Answer | What it says" => :answers,
+    "The line that holds when you write none | What it sets" => :left_out,
     "You wrote | The compiler says | Write" => :refuses
   }.freeze
   # What begins the head of a table that holds for several structures.
@@ -66,7 +75,12 @@ class Reference
   # The words of a value.  In a pattern any other is a name, which fits whatever comes.
   WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
   # How many of a row's first cells are codes.
-  CODES = { of_a_type: 2, gives: 2, stops: 2, refuses: 3 }.freeze
+  CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, refuses: 3 }.freeze
+  # A process that uses all that a line of its project file can be about.
+  ANY_PROCESS = <<~SML
+    fun main ((), self : int Process.mailbox) =
+      (Process.sendAfter (self, Time.fromSeconds 1, 1); ignore (Process.receive self))
+  SML
   COMPILER = "smlmc build:"
   SECONDS = 60
 
@@ -85,14 +99,13 @@ class Reference
     FileUtils.mkdir_p(@work)
     @project = File.join(@work, "try")
     @program = nil
-    @parts = ""
+    @file = ""
     unread = page.gsub(PIECE, "")[OPENS]
     raise Wrong, "a block or a table that is not read: #{unread}" if unread
 
     page.scan(PIECE) { |word, text, table| table ? judge(table) : follow(word, text) }
     raise Wrong, "a program without its text:\n#{@program}" if @program
-    raise Wrong, "a project file out of its place:\n#{@parts}" unless @parts.empty?
-
+    no_file_waits
     nil
   rescue Wrong => e
     e.message
@@ -104,9 +117,10 @@ class Reference
     case word
     when "sh" then make_project(text)
     when "toml"
-      raise Wrong, "a project file out of its place:\n#{text}" if @program || !@parts.empty?
+      no_file_waits
+      raise Wrong, "a project file out of its place:\n#{text}" if @program
 
-      @parts = text
+      @file = text
     when "sml"
       raise Wrong, "a program without its text:\n#{@program}" if @program
 
@@ -116,9 +130,13 @@ class Reference
 
       held(text, text.start_with?(COMPILER) ? refusal(@program) : said(@program), @program)
       @program = nil
-      @parts = ""
+      @file = ""
     else raise Wrong, "a block of the word #{word.inspect}"
     end
+  end
+
+  def no_file_waits
+    raise Wrong, "a project file out of its place:\n#{@file}" unless @file.empty?
   end
 
   # The project's file has the two lines that the reader deletes; `build` writes the file.
@@ -131,14 +149,19 @@ class Reference
   end
 
   def judge(table)
+    no_file_waits
     head, _rule, *rows = table.lines.map { |line| line.strip.delete_prefix("| ").delete_suffix(" |") }
     first, *others = head[SEVERAL].to_s.scan(/\w+(?=`)/)
     judge = TABLES[others.empty? ? head : head.sub(SEVERAL, "With")] or
       raise Wrong, "a table with the head #{head}"
     return if judge == :words
 
-    rows.each do |row|
-      codes = row.split(" | ").first(CODES[judge]).map { |cell| code(cell) or raise Wrong, "the row #{row}" }
+    written = rows.map do |row|
+      row.split(" | ").first(CODES[judge]).map { |cell| code(cell) or raise Wrong, "the row #{row}" }
+    end
+    return answers(written.flatten) if judge == :answers
+
+    rows.zip(written) do |row, codes|
       raise Wrong, "the row #{row} is without #{first}" if first && !codes.first.include?("#{first}.")
 
       send(judge, *codes, *others.map { |other| codes.first.gsub(/\b#{first}\./, "#{other}.") })
@@ -151,10 +174,18 @@ class Reference
     builds("val it : #{type} = #{value}\nfun main () = ()\n")
   end
 
+  # A case with these patterns and no other is complete, or the compiler refuses it.
+  def answers(patterns)
+    any = patterns.grep(/\A[a-z_]\w*\z/)
+    raise Wrong, "an answer that is any: #{any.first}" if any.any?
+
+    builds("fun try answer = case answer of #{patterns.join(" => () | ")} => ()\nfun main () = ()\n")
+  end
+
   # Each of the expressions gives the value.  A real's text has no .0.
   def gives(expression, value, *others)
     lines = [expression, *others].map { |each| "Log.line (#{as_text(each, value)})" }
-    program = "fun main () =\n  ( #{lines.join("\n  ; ")} )\n"
+    program = "fun main #{taken(expression)} =\n  ( #{lines.join("\n  ; ")} )\n"
     held("#{value.delete_suffix(".0")}\n" * lines.size, said(program), program)
   end
 
@@ -179,11 +210,29 @@ class Reference
   end
 
   def stops(expression, words)
-    program = "fun main () = case #{expression} of _ => ()\n"
+    program = "fun main #{taken(expression)} = case #{expression} of _ => ()\n"
     out, status = run(program, "smlm", "try.img", debug: true)
     return if !status.success? && out.include?(" stopped: #{words}")
 
     raise Wrong, "of #{expression} smlm says: #{out}"
+  end
+
+  # What main takes: a mailbox where the expression names it, or the service that needs one.
+  def taken(expression) = expression.match?(/\b(?:self|Services)\b/) ? "((), self : int Process.mailbox)" : "()"
+
+  def left_out(line)
+    raise Wrong, "no line of a project file: #{line}" unless line.match?(/\A\w+ = /)
+    raise Wrong, "it does not hold by itself: #{line}" if image_with("#{line}\n") != image_with("")
+  end
+
+  def image_with(line)
+    @file = "[[process]]\n#{line}"
+    once(:image, ANY_PROCESS) do
+      clean(ANY_PROCESS, *build(ANY_PROCESS))
+      File.binread(File.join(@project, "try.img"))
+    end
+  ensure
+    @file = ""
   end
 
   def refuses(wrong, words, right)
@@ -196,6 +245,9 @@ class Reference
   def as_program(written)
     return "#{written}\n" if written.start_with?("fun main ")
     return "#{written}\nfun main () = ()\n" if written.match?(/\A(val|fun|datatype) /)
+
+    taken = taken(written)
+    return "fun main #{taken} = ignore (#{written})\n" if taken != "()"
 
     "fun try (a, b) = (#{written})\nfun main () = ()\n"
   end
@@ -229,7 +281,7 @@ class Reference
   end
 
   def build(program, *options)
-    File.write(File.join(@project, "try.toml"), @parts)
+    File.write(File.join(@project, "try.toml"), @file)
     File.write(File.join(@project, "try.sml"), program)
     capture("smlmc", "build", *options, "try.toml", "try.sml", "try.img")
   end
@@ -238,17 +290,20 @@ class Reference
   def once(how, program)
     raise Wrong, "a program before the project" unless Dir.exist?(@project)
 
-    @tried[[how, @parts, program]] ||= yield
+    @tried[[how, @file, program]] ||= yield
   rescue Timeout::Error
     raise Wrong, "after #{SECONDS} seconds there is no end of\n#{program}"
   end
 
-  # The lines that a program says, which must come to its end by itself.
+  # The lines that a program's first process says, which must come to its end by itself, once.
   def said(program)
     out, status = run(program, @runner, "try.img", "1000000", "0", "0", "-", "0")
     acts = Acts.new(out.lines(chomp: true))
-    wrong = acts.fault || (out.lines.last if !status.success? || out.lines.last != "quiet\n")
+    ends = out.scan(/^0 \d+ (?:returned|faulted|halted).*$/)
+    wrong = ends.empty? ? "a wait for ever" : ends.join(", ") if ends != ["0 0 returned"]
+    wrong ||= out.lines.last if !status.success? || out.lines.last != "quiet\n"
     raise Wrong, "it ends with #{wrong}, of\n#{program}" if wrong
+    raise Wrong, "a line of another process, of\n#{program}" if acts.said_by.any? { |slot, _| slot != 0 }
 
     acts.said.map { |_, line| "#{line}\n" }.join.force_encoding(Encoding::UTF_8)
   end
@@ -323,6 +378,25 @@ SEEDS = {
     "a project file behind its program" => ["```text\nit is 68", "```toml\n[devices]\n```\n```text\nit is 68",
                                              "a project file out of its place"],
     "a pattern that is not refused" => ["_:bytes>> => n` |", "_:bytes>> => n \\| _ => 0` |", "it is not refused"]
+  },
+  "processes.md" => {
+    "a word of a program" => ["sendEvery (self, Time.fromSeconds 1, 7)\n", "sendAfter (self, Time.fromSeconds 1, 7)\n",
+                              "it ends with a wait for ever"],
+    "a word of a project file" => ["start = 0\nslots = 2\n", "start = 0\nslots = 3\n",
+                                   "what comes is\nit burns\nit burns\nit burns\n"],
+    "a value of a table" => ["| `SOME 6` |", "| `SOME 7` |", "what comes is\nanother value\n"],
+    "an answer that is missing" => ["| `Err Process.Closed` | The process has ended |\n", "", "Err Closed"],
+    "a line that does not hold" => ["`mailbox_bytes = 512`", "`mailbox_bytes = 516`",
+                                    "it does not hold by itself: mailbox_bytes = 516"],
+    "a project file without its program" => ["## Sending\n", "## Sending\n\n```toml\n[app]\n```\n",
+                                             "a project file out of its place"],
+    "a line of another process" => ["let val asker = Process.receive self\n",
+                                    "let val asker = (Log.line \"\"; Process.receive self)\n",
+                                    "a line of another process"],
+    "a first process that begins again" => ["mailbox_bytes = 64\n",
+                                            "mailbox_bytes = 64\non_exit = \"restart\"\n" \
+                                            "restart_limit = 1\nrestart_window_ms = 60000\n",
+                                            "it ends with 0 0 returned, 0 1 returned"]
   }
 }.freeze
 

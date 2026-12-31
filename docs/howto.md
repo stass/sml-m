@@ -6085,16 +6085,19 @@ Run from repo root.
   (`PRESSES`, for `app_runner`'s last argument, HANDS). Not checked: the picotool step, a message in
   running text. A page whose
   program does not fit the runners' parts: change the numbers the page prints, not the runner.
-* The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`; the parts
-  still to write = plan M10.6e on):
+* The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`,
+  `processes.md`; the parts still to write = plan M10.6g on):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 2 min)
   builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
   what it says, or to the whole message where `smlmc` refuses it. A `toml` block = the project file of
-  the next program alone, for one w/ a part (`runner_devices.c` has them). Tables: the head says what a row is
+  the next program alone, for one w/ a part (`runner_devices.c` has them) or several processes: `text` = the
+  lines of the first, which has to return once. Tables: the head says what a row is
   (`TABLES`: value, stop, refusal + replacement, type); a head "With `Int`, `I8` or `U8` | It gives
   | ..." = each row is tried w/ each structure named, in the place of the first. A
-  vector's value = `vector [...]`, an array's `Array.fromList [...]`, a step's `()`. A table with
+  vector's value = `vector [...]`, an array's `Array.fromList [...]`, a step's `()`; `self` in a row = main's
+  mailbox of `int`. "Answer | What it says" = patterns that together match every answer; "The line that holds
+  when you write none" = a `[[process]]` line that builds the same image as none. A table with
   another head fails, and so does a block or a table that is indented. A new page = an entry in
   `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
   the page. Not checked: running text; try its claims by hand (bytes an element of `many-values.md` = the

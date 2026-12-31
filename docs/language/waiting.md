@@ -4,7 +4,8 @@ How to write a process that has work of several steps and still answers what
 it is sent meanwhile. There are six patterns; each is shown by a whole program,
 which the tests build and run. The programs have no devices: a process
 of each stands for the far end, a sensor or a kettle. What each
-operation promises is said in [`basis/process.sml`](../../basis/process.sml).
+operation promises is said in [`basis/process.sml`](../../basis/process.sml), and each function is
+listed with its answers in [Processes and time](processes.md).
 
 | What the process does | Pattern |
 |---|---|
