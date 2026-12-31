@@ -1,4 +1,5 @@
 item(id: :ocaml_fuzz_soak, title: "The OCaml fuzz targets have no long run in make soak and no replayed findings", severity: :medium) {
+  closed(as: :done, note: "make soak runs fuzz_syntax, fuzz_code, fuzz_kind and fuzz_sound a hundred times as long as the tests, from SOAK_SEED (compiler/test/fuzz_target.ml). QCheck prints a finding shrunk, as text, so it is committed as a case of the reader's own test, not as a file.").
   tag(name: :tooling).
   body(text: """
     CLAUDE.md: every untrusted-input parser lands with a fuzz target that `make soak` runs long,

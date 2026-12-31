@@ -7,8 +7,7 @@
    bytes; random sequences of the language's words, symbols and literals,
    with blanks or nothing between them; and the corpus programs with a
    piece cut out, replaced or repeated, so that inputs reach past the
-   first refusal.  The random state has a fixed seed; the count bounds the
-   time a test run spends. *)
+   first refusal.  The count bounds the time a test run spends. *)
 
 module Gen = QCheck2.Gen
 
@@ -70,18 +69,9 @@ let answers_and_round_trips text =
       | Ok reparsed -> Strip.program reparsed = Strip.program program
       | Error _ -> false)
 
-let parse_target =
-  QCheck2.Test.make
-    ~name:"parse answers any text, and what it reads round-trips"
-    ~count:20_000
-    ~print:String.escaped
-    text_gen
-    answers_and_round_trips
-
 let () =
   Alcotest.run
     "fuzz syntax"
     [ ( "targets",
-        [ QCheck_alcotest.to_alcotest
-            ~rand:(Random.State.make [| 13 |])
-            parse_target ] ) ]
+        [ Fuzz_target.case ~name:"parse answers any text, and what it reads round-trips" ~count:20_000 ~seed:13
+            ~print:String.escaped text_gen answers_and_round_trips ] ) ]

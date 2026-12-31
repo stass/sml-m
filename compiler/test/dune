@@ -26,10 +26,16 @@
  (modules kind_gen)
  (libraries driver qcheck-core))
 
+; The long run of the fuzz targets, in make soak, and their fixed one.
+(library
+ (name fuzz_target)
+ (modules fuzz_target)
+ (libraries alcotest qcheck-core qcheck-alcotest))
+
 (test
  (name fuzz_kind)
  (modules fuzz_kind)
- (libraries kind_gen driver str alcotest qcheck-core qcheck-alcotest))
+ (libraries kind_gen driver str fuzz_target alcotest qcheck-core))
 
 (executable
  (name kind_samples)
@@ -74,7 +80,7 @@
 (test
  (name fuzz_code)
  (modules fuzz_code)
- (libraries code tables alcotest qcheck-core qcheck-alcotest))
+ (libraries code tables fuzz_target alcotest qcheck-core))
 
 ; Helpers of the syntax tests: trees without spans (Strip), random trees
 ; (Ast_gen) and example programs (Corpus).
@@ -93,7 +99,7 @@
 (test
  (name fuzz_syntax)
  (modules fuzz_syntax)
- (libraries syntax syntax_testing alcotest qcheck-core qcheck-alcotest))
+ (libraries syntax syntax_testing fuzz_target alcotest qcheck-core))
 
 ; A program the tests of the host library run, and the cram test copies
 ; beside smlmc as a verifier that refuses (spawn_stub.ml).
@@ -993,7 +999,7 @@
 (test
  (name fuzz_sound)
  (modules fuzz_sound)
- (libraries wav_files app_testing sound kind driver alcotest qcheck-core qcheck-alcotest))
+ (libraries wav_files app_testing sound kind driver fuzz_target alcotest qcheck-core))
 
 ; The example of a part on an SPI bus, whose project file is read as it stands.
 (test

@@ -25,7 +25,7 @@ M0 in progress (repo + skeletons). Today:
   a list = `test/sound_project.ml`: `test_sounds.ml` (image, refusals, command), `sounds_are_read_in_place` in
   `app_differential.ml` (evaluator, heap w/o room for a copy). Tests of the reader `test/test_sound.ml` against
   the second converter `test/sound_reference/convert.rb` (with a FILE: that file's bytes),
-  `test/fuzz_sound.ml` (corpus + hand-made files = `test/wav_files.ml`; long: `QCHECK_LONG=1`).
+  `test/fuzz_sound.ml` (corpus + hand-made files = `test/wav_files.ml`).
 * `spec/budget/library.dl`: the key `libraries`, name form, bound -> generated
   OCaml `Library`. `Library_names` = the judged list of one project file (+ the
   text "which line to add"); `Libraries.read` = the walk from it over the two
@@ -818,7 +818,8 @@ each test's comment names its seed).
   Alcotest + QCheck (fixed seed, fake reader; build refusals per stage); `test/test_code.ml` =
   programs of design 9 + spec/isa, one encoding, every first unit vs
   encoder-built oracle, refusals, asm errors, round-trip property;
-  `test/fuzz_code.ml` = asm + dis fuzz targets (QCheck, fixed seeds);
+  `test/fuzz_code.ml` = asm + dis fuzz targets; `test/fuzz_target.ml` = one
+  target of a reader (`make soak`: `QCHECK_LONG=1`, 100x its count, other inputs by `SOAK_SEED`); a finding = a case of the reader's test;
   `test/negative/` = negative compile
   tests (`expect_error.sh` compiles each sample w/ the build's `ocamlc`
   against the `.cmi` dirs its dune rule lists: a new lib's samples need
@@ -6390,6 +6391,8 @@ Run from repo root.
   (`test/soak/NAME/seeds.log`, `NAME/fuzz.log`, `test/soak/schedules.log`),
   echoed when it ends: follow a run w/ `tail -f`; rewritten each run.
   Reader test: `runtime/test/test_soak.rb` (ctest `soak_reader`). Seed = `SOAK_SEED` or random, printed first w/ rerun command.
+  Targets run one after another; for hours side by side on a big host: `soak.rb` once per `--fuzz`, each w/
+  its own `--dir` + `SOAK_SEED`, env + arguments = the `soak` command of `DIR/runtime/soak/build.ninja`.
   Then the run reader's Ruby fuzz target (`tools/board/fuzz_run_format.rb`,
   seeded mutation, not coverage-guided) for `SOAK_TIME` s; findings ->
   `DIR/soak/run_format/findings/`, commit by hand to

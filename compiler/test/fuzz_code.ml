@@ -8,8 +8,8 @@
    random bytes and random text over the characters instruction text uses,
    and, so that the generators reach past the first refusal, bytes
    of instructions whose opcode is mostly one of the table, and lines built from the
-   table's mnemonics with random operand words.  The random state has a
-   fixed seed; the counts bound the time a gate run spends. *)
+   table's mnemonics with random operand words.  The counts bound
+   the time a gate run spends. *)
 
 let opcode_numbers =
   List.map (fun opcode -> (Isa.opcode_info opcode).number) Isa.opcode_list
@@ -82,29 +82,11 @@ let asm_round_trips text =
   | Error _ -> true
   | Ok bytes -> listing_reassembles bytes
 
-let dis_target =
-  QCheck2.Test.make
-    ~name:"dis answers any bytes, and what it reads round-trips"
-    ~count:20_000
-    ~print:String.escaped
-    bytes_gen
-    dis_round_trips
-
-let asm_target =
-  QCheck2.Test.make
-    ~name:"asm answers any text, and what it reads round-trips"
-    ~count:20_000
-    ~print:String.escaped
-    text_gen
-    asm_round_trips
-
 let () =
   Alcotest.run
     "fuzz code"
     [ ( "targets",
-        [ QCheck_alcotest.to_alcotest
-            ~rand:(Random.State.make [| 5 |])
-            dis_target;
-          QCheck_alcotest.to_alcotest
-            ~rand:(Random.State.make [| 7 |])
-            asm_target ] ) ]
+        [ Fuzz_target.case ~name:"dis answers any bytes, and what it reads round-trips" ~count:20_000 ~seed:5
+            ~print:String.escaped bytes_gen dis_round_trips;
+          Fuzz_target.case ~name:"asm answers any text, and what it reads round-trips" ~count:20_000 ~seed:7
+            ~print:String.escaped text_gen asm_round_trips ] ) ]

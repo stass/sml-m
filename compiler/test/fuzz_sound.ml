@@ -6,8 +6,7 @@
    stand.  Each file is answered without raising: refused in one line of printable
    ASCII, or converted to as many samples as its head promises, twice the same.
    The second puts any text in the place of a path, and no file is asked for that
-   lies outside the project's directory.  The random states have fixed seeds;
-   QCHECK_LONG=1 runs each a hundred times as long. *)
+   lies outside the project's directory.  *)
 
 module Gen = QCheck2.Gen
 
@@ -108,11 +107,6 @@ let asks_inside path =
   List.for_all stays_inside !asked
   && match answer with Ok _ -> false | Error { Toml_table.text = reason; _ } -> is_ascii_line reason
 
-let target ~name ~count ~seed gen property =
-  QCheck_alcotest.to_alcotest
-    ~rand:(Random.State.make [| seed |])
-    (QCheck2.Test.make ~name ~count ~long_factor:100 ~print:String.escaped gen property)
-
 (* Every file that the first target starts from is read, so that its changes are
    what is refused. *)
 let corpus_is_read () =
@@ -127,5 +121,6 @@ let () =
   Alcotest.run "fuzz sound"
     [ ( "targets",
         [ Alcotest.test_case "the files to start from" `Quick corpus_is_read;
-          target ~name:"any file is answered" ~count:4_000 ~seed:157 file_gen answered;
-          target ~name:"no path leads out of the project" ~count:5_000 ~seed:163 path_gen asks_inside ] ) ]
+          Fuzz_target.case ~name:"any file is answered" ~count:4_000 ~seed:157 ~print:String.escaped file_gen answered;
+          Fuzz_target.case ~name:"no path leads out of the project" ~count:5_000 ~seed:163 ~print:String.escaped
+            path_gen asks_inside ] ) ]

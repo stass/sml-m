@@ -1769,15 +1769,24 @@ zephyr-nrf54l15-unnamed: zephyr-nrf54l15-app
 # for SOAK_TIME seconds, then test_schedules over SOAK_SEEDS seeds, both from
 # SOAK_SEED, or a random seed when it is empty (runtime/test/soak.rb).  First
 # the C of SOAK_KINDS random declarations of kinds, from SOAK_SEED or from 1,
-# written and compiled.
+# written and compiled, and the fuzz targets of smlmc's readers, each a hundred
+# times as long as in the tests (compiler/test/fuzz_target.mli), from the same seed.
 SOAK_TIME ?= 600
 SOAK_SEEDS ?= 100000
 SOAK_SEED ?=
 SOAK_KINDS ?= 5000
+SMLMC_FUZZ = fuzz_syntax fuzz_code fuzz_kind fuzz_sound
 
 soak: kinds-c stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
-	  --build-dir '$(abspath $(BUILD))/compiler' compiler/test/kind_samples.exe
+	  --build-dir '$(abspath $(BUILD))/compiler' compiler/test/kind_samples.exe \
+	  $(SMLMC_FUZZ:%=compiler/test/%.exe)
+	mkdir -p '$(BUILD)/soak/smlmc'
+	for target in $(SMLMC_FUZZ); do \
+	    QCHECK_LONG=1 SOAK_SEED='$(or $(SOAK_SEED),1)' \
+	        "$(abspath $(BUILD))/compiler/default/compiler/test/$$target.exe" \
+	        -o '$(abspath $(BUILD))/soak/smlmc' || exit 1; \
+	done
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target smlmicro
 	$(RUBY) compiler/test/end_to_end/kinds.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' \

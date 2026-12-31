@@ -8,7 +8,7 @@
    set.  The other prints a random structure (Kind_gen) and expects the
    structure back, its identification that of any other order.  Of each that is
    read, the C written is the generator's own words, its own marks and composed
-   names, whatever the declaration holds.  The random states have fixed seeds. *)
+   names, whatever the declaration holds.  *)
 
 open Kind_gen
 module Gen = QCheck2.Gen
@@ -156,16 +156,11 @@ let longest_c () =
     Alcotest.(check bool) "below 64 times the text" true
       (written (Kinds_c.files [ structure ]) < 64 * Toml_table.max_bytes)
 
-let target ~name ~count ~seed ~print gen property =
-  QCheck_alcotest.to_alcotest
-    ~rand:(Random.State.make [| seed |])
-    (QCheck2.Test.make ~name ~count ~print gen property)
-
 let () =
   Alcotest.run "fuzz kind"
     [ ( "targets",
-        [ target ~name:"any text is answered" ~count:20_000 ~seed:131 ~print:String.escaped text_gen answered;
-          target ~name:"a declaration is read back from any order" ~count:5_000 ~seed:137
+        [ Fuzz_target.case ~name:"any text is answered" ~count:20_000 ~seed:131 ~print:String.escaped text_gen answered;
+          Fuzz_target.case ~name:"a declaration is read back from any order" ~count:5_000 ~seed:137
             ~print:(fun (_, a, b) -> a ^ "\n---\n" ^ b)
             declared_gen read_back;
           Alcotest.test_case "the texts of most work" `Quick deep_texts;

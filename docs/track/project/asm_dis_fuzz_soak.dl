@@ -1,4 +1,5 @@
 item(id: :asm_dis_fuzz_soak, title: "make soak does not run the asm and dis fuzz targets long", severity: :low) {
+  closed(as: :superseded, note: "By ocaml_fuzz_soak: make soak runs fuzz_code long with the compiler's other readers.").
   tag(name: :tooling).
   body(text: """
     compiler/test/fuzz_code.ml holds the fuzz targets of smlmc's two untrusted-input readers (dis
