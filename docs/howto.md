@@ -6717,7 +6717,13 @@ Run from repo root.
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
   `web/test/compiler.mjs`; needs `BUILD/page-site` alone),
   `web/test/link.mjs` (a fragment for each case of `spec/page/cases/links.dl`; fuzz `web/test/fuzz_link.mjs`, longer in `make soak`
-  where Node is; needs `BUILD/page-site` alone), `web/test/keys_and_voice.mjs` (the editor's keys, what is said and how often; the same need); `web/test/seeded.mjs` = a site's module w/ a fault. The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
+  where Node is; needs `BUILD/page-site` alone), `web/test/keys_and_voice.mjs` (the editor's keys, what is said and how often; the same need); `web/test/seeded.mjs` = a site's module w/ a fault.
+  `web/test/browsers.mjs` = `page.ts`'s wiring, in 3 engines at 1440 + 390 wide, ~1 min
+  (once `make fetch-browsers`; `SITE=... PLAYWRIGHT=BUILD/external/playwright-core-* node --test --test-force-exit web/test/browsers.mjs`; missing engine -> skipped, "not run"):
+  `internet.mjs` = the one server a browser reaches (proxy; lists files asked + strange requests), `visitor.mjs` = keys, pointer, `until`; new drive -> `DRIVES`. A Mac's WebKit = `webkit_view.js` (JXA, `osascript`): real NSEvents to a `WKWebView`
+  off screen, needs nobody logged in; Playwright's WebKit does (`applicationDidFinishLaunching` never comes else). Traps there: no display -> no `requestAnimationFrame` (timer stands in); a view in no window is
+  `hidden`, so the board pauses; a text focused by Tab has its caret at the start in WebKit, at the end elsewhere;
+  a stream's answer is no longer the click's own work there, so no copy after it (`sharing.ts`); a second load comes from the cache, so files are counted in a fresh visitor; a page that still scrolls moves under a click. `budget.mjs` = bytes by gzip (`site.mjs`). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
   A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
   `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.

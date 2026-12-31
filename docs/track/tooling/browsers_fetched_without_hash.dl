@@ -1,0 +1,16 @@
+item(id: :browsers_fetched_without_hash, title: "The browsers of the page's test are fetched with no hash of ours", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  asks(question: "May the browsers that make fetch-browsers brings stay without a SHA-256 of ours, as tools outside the tree?").
+  body(text: """
+    The working agreement has every fetched input checked against a pinned SHA-256.
+    playwright-core is (make fetch-web); the browsers that its pinned release names are brought
+    by its own installer, over HTTPS, and the tree has no hash of them. They run a test on a
+    developer's machine and nothing of them is in the site.
+
+    1. They stay so, as other tools that are installed and not fetched by us (recommended).
+    2. The Makefile pins the archive of each browser for each kind of host, two on a Mac and
+       three on Linux, and tools/fetch learns to unpack zip. Each raise of Playwright then
+       changes up to a dozen hashes.
+    """).
+}

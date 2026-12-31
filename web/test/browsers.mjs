@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: BSD-2-Clause
+//
+// The page as a visitor has it, in three browser engines at once, each wide and narrow:
+//
+//	node --test --test-force-exit browsers.mjs
+//
+// SITE is the site's directory and PLAYWRIGHT that of playwright-core, in the
+// environment.  An engine that is not here is a test that was skipped, with the reason.
+// Each drive has a browser with nothing kept in it, and ends with a look at what the page
+// asked for, by HTTP: all of that goes to internet.mjs.  The run is ended by force, so that
+// a browser that answers no more holds it no longer than its time.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { firstScreen } from "./budget.mjs";
+import { madeInternet, PAGE } from "./internet.mjs";
+import { ENGINES, engineOf } from "./visitor.mjs";
+
+const { SITE, PLAYWRIGHT } = process.env;
+const WIDE = { width: 1440, height: 1000 };
+const NARROW = { width: 390, height: 844 };
+
+const FIELD = ".sheet:not([hidden]) .program textarea";
+const tab = (name) => `[data-example="${name}"]`;
+// The caret stands behind the last letter, and there these two go: a light that is on and
+// stays on, in place of one that blinks, and a mistake.
+const STEADY = "\nfun main {led : Pin.output} = (Pin.set (led, true); Process.sleep (Time.fromSeconds 60))";
+const MISTAKE = "\nval wrong = not 1";
+
+const CAME = "This program came in a link. Read it, then press Run.";
+
+const says = (visitor, words) =>
+  visitor.until(words, (words) => document.getElementById("out").textContent.includes(words), words);
+
+// How bright the light on the breadboard is drawn, from 0 to 1.
+const BRIGHTNESS = () => Number(document.querySelector('[data-part="light"] .glow').getAttribute("opacity"));
+
+// How bright it was in turn, once for each change: for so long, or until there are so many.
+async function lightFor(visitor, milliseconds, most = Infinity) {
+  const seen = [];
+  for (const end = performance.now() + milliseconds; performance.now() < end && seen.length < most; await sleep(30)) {
+    const now = await visitor.ask(BRIGHTNESS);
+    if (now !== seen.at(-1)) seen.push(now);
+  }
+  return seen;
+}
+async function lightComes(visitor, least, most) {
+  for (const end = performance.now() + 20_000; performance.now() < end; await sleep(30)) {
+    const now = await visitor.ask(BRIGHTNESS);
+    if (now >= least && now <= most) return;
+  }
+  assert.fail(`never comes: a light from ${least} to ${most}`);
+}
+
+// The browser asks for a file of this name.
+async function isAsked(internet, name) {
+  for (const end = performance.now() + 20_000; performance.now() < end; await sleep(30)) {
+    if (internet.files.some((file) => name.test(file))) return;
+  }
+  assert.fail(`never asked for: ${name}`);
+}
+
+// The program that was asked for runs.  What the one before it said stands there until
+// then, so after another that ran a part tells the two apart.
+const runs = (visitor, part = "") => visitor.until(`a program that runs with ${part || "its parts"}`, (part) => {
+  const go = document.getElementById("go");
+  const said = document.getElementById("out").textContent;
+  return go.textContent === "Stop" && go.ariaDisabled === "false" && said.startsWith("Running") && said.includes(part);
+}, part);
+
+async function blinks(visitor) {
+  await runs(visitor);
+  assert.equal((await lightFor(visitor, 10_000, 5)).length, 5, "the light does not blink");
+}
+async function isSteady(visitor) {
+  await runs(visitor);
+  await lightComes(visitor, 1, 1);
+  assert.deepEqual(await lightFor(visitor, 800), [1]);
+}
+async function isStopped(visitor) {
+  assert.equal(await visitor.text("go"), "Run");
+  assert.deepEqual(await lightFor(visitor, 400), [0]);
+}
+
+// The mistake is said and marked at the line where it was typed, the last one.
+async function isMarked(visitor) {
+  await says(visitor, "blink.sml:");
+  const { last, marked, said } = await visitor.ask((field) => ({
+    last: document.querySelector(field).value.split("\n").length,
+    marked: [...document.querySelectorAll(".sheet:not([hidden]) .program pre > *")]
+      .flatMap((line, i) => (line.classList.contains("bad") ? [i + 1] : [])),
+    said: document.getElementById("out").textContent,
+  }), FIELD);
+  assert.deepEqual(marked, [last]);
+  assert.match(said, new RegExp(`blink\\.sml:${last}[:.]`));
+}
+
+// What has the focus, by its name in the page.
+const FOCUS = () => {
+  const { dataset, id, localName, parentElement } = document.activeElement;
+  return dataset.example ?? (id !== "" ? id : localName === "textarea" ? parentElement.parentElement.className : localName);
+};
+
+// How many lines and letters of the text are behind the caret.
+const BEHIND_CARET = (field) => {
+  const { value, selectionStart } = document.querySelector(field);
+  const rest = value.slice(selectionStart);
+  return [rest.split("\n").length - 1, rest.length];
+};
+// Puts the caret behind the text's last letter, by keys, since each engine has a place of
+// its own for it in a text that gets the focus.
+async function goToEnd(visitor) {
+  const [lines] = await visitor.ask(BEHIND_CARET, FIELD);
+  for (let i = 0; i < lines; i++) await visitor.press("ArrowDown");
+  const [, letters] = await visitor.ask(BEHIND_CARET, FIELD);
+  for (let i = 0; i < letters; i++) await visitor.press("ArrowRight");
+  assert.deepEqual(await visitor.ask(BEHIND_CARET, FIELD), [0, 0]);
+}
+async function clickInText(visitor) {
+  await visitor.click(FIELD);
+  assert.equal(await visitor.ask(FOCUS), "program", "a click in the text does not go into it");
+  await goToEnd(visitor);
+}
+
+async function firstVisit(visitor, internet) {
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  await isAsked(internet, /^compiler_worker\.js$/);
+  const before = internet.files.slice(0, internet.files.indexOf("compiler_worker.js"));
+  // A browser without a window asks for no icon.
+  assert.deepEqual(new Set([...before, "mark.svg"]), new Set(firstScreen(SITE)));
+  // The tables are the page's and its worker's, and nothing else comes twice.
+  const again = before.filter((name, i) => before.indexOf(name) < i);
+  assert.ok(again.length === 0 || again.join() === "page_tables.js", `asked for again: ${again}`);
+}
+
+async function everyExample(visitor) {
+  await visitor.open(PAGE);
+  const names = await visitor.ask(() =>
+    [...document.querySelectorAll("#tabs button:not([hidden])")].map(({ dataset }) => dataset.example));
+  assert.ok(names.length > 7);
+  for (const name of names) {
+    await visitor.click(tab(name));
+    await runs(visitor);
+    // The parts as they are drawn from here on, and not what a hand's own part shows of it.
+    await visitor.ask(() => {
+      globalThis.changes = 0;
+      globalThis.watcher?.disconnect();
+      globalThis.watcher = new MutationObserver((records) => { changes += records.length; });
+      watcher.observe(document.querySelector("#board svg"), { subtree: true, childList: true, attributeFilter: ["d", "fill", "opacity"] });
+    });
+    const hands = await visitor.ask(() => ["key", "turn", "temperature", "humidity"].filter((id) => document.getElementById(id).checkVisibility()));
+    for (const id of hands) await visitor.click(`#${id}`, id === "key" ? 0.5 : 0.8);
+    await visitor.until(`something new in the picture of ${name}`, () => changes > 0);
+    await visitor.ask(() => { watcher.disconnect(); });
+    assert.ok(await visitor.ask(() => document.documentElement.scrollWidth <= innerWidth), `${name} is wider than the window`);
+    assert.equal(await visitor.text("go"), "Stop");
+    await visitor.click("#go");
+    await says(visitor, "Stopped.");
+    await isStopped(visitor);
+  }
+}
+
+async function pressAndSlider(visitor) {
+  await visitor.open(PAGE);
+  await visitor.click(tab("switch"));
+  await runs(visitor, "a button");
+  await visitor.down("#key");
+  await lightComes(visitor, 1, 1);
+  await visitor.up();
+  // A press that follows at once is to the program the same one.
+  await sleep(200);
+  await visitor.click("#key");
+  await lightComes(visitor, 0, 0);
+  await visitor.click(tab("dimmer"));
+  await runs(visitor, "a knob");
+  await visitor.click("#turn", 0.25);
+  await lightComes(visitor, 0.15, 0.35);
+  await visitor.click("#turn", 0.75);
+  await lightComes(visitor, 0.65, 0.85);
+}
+
+async function editAndMistake(visitor) {
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  await clickInText(visitor);
+  await visitor.type(STEADY);
+  assert.match(await visitor.text("out"), /^Changed\. Press Run\./);
+  await isStopped(visitor);
+  await visitor.click("#go");
+  await isSteady(visitor);
+  await clickInText(visitor);
+  await visitor.type(MISTAKE);
+  await visitor.click("#go");
+  await isMarked(visitor);
+  await isStopped(visitor);
+  await visitor.click("#back");
+  await blinks(visitor);
+  // The mistake of a process that runs is marked as well.
+  await visitor.click(tab("restart"));
+  await says(visitor, "restart.sml:");
+  await visitor.until("a mark in the text", () => document.querySelector('[data-of="restart"] .program .bad') !== null);
+}
+
+// A browser that has loaded nothing before opens the link: the program waits for Run, and
+// until then its board is not even asked for.
+async function waitsForRun(reader, internet, link, text) {
+  internet.files.length = 0;
+  await reader.open(link);
+  await isAsked(internet, /^page_compiler\.assets/);
+  await sleep(500);
+  assert.equal(await reader.text("out"), CAME);
+  assert.equal(await reader.ask((field) => document.querySelector(field).value, FIELD), text);
+  await isStopped(reader);
+  assert.deepEqual(internet.files.filter((name) => ["board_worker.js", "board.js", "page.wasm"].includes(name)), []);
+}
+
+// The reader's own text of an example stays when the link is opened again.
+async function keepsOwnText(reader, link) {
+  await reader.click(tab("blink"));
+  await blinks(reader);
+  await clickInText(reader);
+  await reader.type("\n(* mine *)");
+  await reader.open("about:blank");
+  await reader.open(link);
+  await says(reader, CAME);
+  await reader.click(tab("blink"));
+  await says(reader, "This is your own text. Press Run.");
+  assert.match(await reader.ask((field) => document.querySelector(field).value, FIELD), /\(\* mine \*\)$/);
+}
+
+async function linkMadeAndOpened(visitor, internet, another) {
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  await clickInText(visitor);
+  await visitor.type(STEADY);
+  await visitor.click("#share");
+  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
+  const [link, text] = await visitor.ask((field) => [document.getElementById("link").value, document.querySelector(field).value], FIELD);
+  assert.ok(link.startsWith(`${PAGE}#`), link);
+  assert.equal(await visitor.ask(() => globalThis.copied), link, "the link is not copied");
+  assert.ok(text.endsWith(STEADY));
+  const reader = await another();
+  await waitsForRun(reader, internet, link, text);
+  await reader.click("#go");
+  await isSteady(reader);
+  await keepsOwnText(reader, link);
+}
+
+async function tabTo(visitor, name, key = "Tab") {
+  for (let i = 0; i < 40; i++) {
+    if (await visitor.ask(FOCUS) === name) return;
+    await visitor.press(key);
+  }
+  assert.fail(`${key} never comes to ${name}; it is at ${await visitor.ask(FOCUS)}`);
+}
+
+async function keysAlone(visitor) {
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  await tabTo(visitor, "program");
+  await goToEnd(visitor);
+  await visitor.type(STEADY);
+  await visitor.press("Control+Enter");
+  await isSteady(visitor);
+  // Firefox stops at a text that scrolls too, between the two.
+  await tabTo(visitor, "scroll");
+  await tabTo(visitor, "program", "Shift+Tab");
+  await goToEnd(visitor);
+  await visitor.type(MISTAKE);
+  await visitor.press("Control+Enter");
+  await isMarked(visitor);
+  await tabTo(visitor, "back");
+  await visitor.press("Enter");
+  await blinks(visitor);
+  await tabTo(visitor, "go");
+  await visitor.press("Space");
+  await says(visitor, "Stopped.");
+  await isStopped(visitor);
+  await visitor.press("Enter");
+  await blinks(visitor);
+  await tabTo(visitor, "share");
+  await visitor.press("Enter");
+  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
+  await tabTo(visitor, "switch", "Shift+Tab");
+  await visitor.press("Enter");
+  await runs(visitor, "a button");
+  await tabTo(visitor, "key");
+  await visitor.hold("Space");
+  await lightComes(visitor, 1, 1);
+  await visitor.release("Space");
+  await tabTo(visitor, "dimmer", "Shift+Tab");
+  await visitor.press("Enter");
+  await runs(visitor, "a knob");
+  await tabTo(visitor, "turn");
+  await visitor.press("End");
+  await lightComes(visitor, 1, 1);
+  await visitor.press("Home");
+  await lightComes(visitor, 0, 0);
+}
+
+// One drive by a new visitor, which has to leave nothing that went wrong in the page and
+// nothing asked for that is no file of the site.
+async function visit(engine, viewport, drive, faults) {
+  const internet = await madeInternet(SITE, faults);
+  const visitors = [];
+  const another = async () => {
+    visitors.push(await engine.visitor(viewport, internet));
+    return visitors.at(-1);
+  };
+  try {
+    await drive(await another(), internet, another);
+    assert.deepEqual(internet.strange, []);
+    for (const visitor of visitors) assert.deepEqual(await visitor.wrongs(), []);
+  } finally {
+    await Promise.allSettled(visitors.map((visitor) => visitor.close()));
+    internet.close();
+  }
+}
+
+const DRIVES = {
+  "a first visit asks for the first screen, and then for the compiler": firstVisit,
+  "each example runs and is stopped": everyExample,
+  "a press and a slider arrive": pressAndSlider,
+  "an edit and Run change the light, and a mistake is marked at its line": editAndMistake,
+  "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
+  "the keys alone do all of it": keysAlone,
+};
+
+// A text of the site with a fault in it.
+const changed = (right, wrong) => (text) => {
+  assert.ok(text.includes(right), `the seed has no place for ${wrong}`);
+  return text.replace(right, wrong);
+};
+const withScript = changed("<script ", '<script src="http://elsewhere.test/count.js"></script><script ');
+// The list of what was asked for has it, and not the page's own complaint.
+const ELSEWHERE = /(?:GET http:\/\/|a way to )elsewhere\.test/;
+const POLICY = / *<meta http-equiv="Content-Security-Policy"[^>]*>/;
+
+// Each fault, the drive that has to see it, and in which words; and the one engine in which
+// it is a fault, where the others take it.
+const SEEDS = {
+  "a script of another site": {
+    drive: firstVisit, faults: { "index.html": withScript }, said: /the policy refuses http:\/\/elsewhere\.test/,
+  },
+  "a script of another site under no policy": {
+    drive: firstVisit, faults: { "index.html": (text) => withScript(text).replace(POLICY, "") }, said: ELSEWHERE,
+  },
+  "a worker, which has no policy, that asks another site": {
+    drive: firstVisit, faults: { "board_worker.js": (text) => `${text}\nfetch("http://elsewhere.test/count").catch(() => 0);` }, said: ELSEWHERE,
+  },
+  "an editor that keeps the Tab key": {
+    drive: keysAlone,
+    faults: { "editor.js": changed('if (event.key !== "Enter"', 'if (event.key === "Tab") return event.preventDefault();\n        if (event.key !== "Enter"') },
+    said: /Tab never comes to scroll/,
+  },
+  "a copy long after the click": {
+    only: "webkit", drive: linkMadeAndOpened, faults: { "sharing.js": changed("MAKING_MS = 50", "MAKING_MS = 6000") }, said: /the link is not copied/,
+  },
+  "a link's program that runs at once": {
+    drive: linkMadeAndOpened, faults: { "page.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
+    said: /'Running, with a light on GP15\.'/,
+  },
+  "a board that comes before Run": {
+    drive: linkMadeAndOpened, faults: { "page.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); newBoard();") }, said: /board_worker\.js/,
+  },
+};
+
+test("the page in browsers", { concurrency: true, timeout: 300_000 }, async (t) => {
+  await Promise.all(ENGINES.map((name) => t.test(name, { concurrency: true }, async (t) => {
+    const engine = await engineOf(name, PLAYWRIGHT);
+    if (engine.missing !== undefined) return t.skip(`not run: ${engine.missing}`);
+    t.diagnostic(`${name} ${engine.version}`);
+    try {
+      await Promise.all([
+        ...[WIDE, NARROW].map((viewport) => t.test(`${viewport.width} wide`, async (t) => {
+          for (const [what, drive] of Object.entries(DRIVES)) await t.test(what, () => visit(engine, viewport, drive));
+        })),
+        t.test("the seeded faults are seen", async (t) => {
+          for (const [what, { only = name, drive, faults, said }] of Object.entries(SEEDS)) {
+            if (only !== name) continue;
+            await t.test(what, () => assert.rejects(visit(engine, WIDE, drive, faults), said));
+          }
+        }),
+      ]);
+    } finally {
+      await engine.close();
+    }
+  })));
+});

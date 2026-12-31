@@ -10,5 +10,11 @@ item(id: :page_webkit_does_not_start, title: "Playwright's WebKit does not start
     inactiveSchedulingPolicy is none, without which a view in no window is put to sleep after
     some seconds. To do before Y1.6f counts on the third engine: a newer Playwright, or Linux,
     or that view.
+
+    The cause is the login and not the version: Playwright's app opens its pipe for commands in
+    applicationDidFinishLaunching, and AppKit never calls that in a session without a user at the
+    Mac's screen (launchctl managername says Background, and gui/UID is no domain). A program of
+    ten lines shows the same: the call before it comes, that one does not.
     """).
+  closed(as: :done, note: "web/test/browsers.mjs drives a Mac's own WebKit in a view that JavaScript for Automation makes (web/test/webkit_view.js), with real events for keys and the pointer and nobody logged in; elsewhere it is Playwright's.").
 }

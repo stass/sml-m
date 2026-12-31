@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -19,6 +20,7 @@ import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
 import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
+import { overBudget } from "./budget.mjs";
 
 const { TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, SITE, WORK } = process.env;
 
@@ -91,9 +93,16 @@ test("the policy of the page allows its own directory alone, and nothing in it i
   const page = readFileSync(join(SITE, "index.html"), "utf8");
   const [, policy] = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(page);
   const allowed = policy.split("; ").flatMap((directive) => directive.split(" ").slice(1));
-  assert.deepEqual([...new Set(allowed)].sort(), ["'none'", "'self'", "'wasm-unsafe-eval'"]);
+  assert.deepEqual([...new Set(allowed)].sort(), ["'none'", "'self'"]);
   assert.match(policy, /^default-src 'none'/);
   assert.doesNotMatch(page, / style=| on\w+=|<style|<script(?![^>]* src=)/);
+});
+
+test("the site is within its budget of bytes, and a module without its optimization is not", () => {
+  assert.deepEqual(overBudget(SITE), []);
+  // What the module that clang makes at -O0 takes by gzip, about, in bytes that stay so.
+  const large = randomBytes(3_500_000);
+  assert.deepEqual(overBudget(SITE, { "page.wasm": large }).map((said) => said.replace(/ takes .*/, "")), ["the first screen", "the site"]);
 });
 
 test("the page's foot leads to every notice that the site has", () => {

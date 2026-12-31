@@ -72,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -168,7 +168,9 @@ help:
 	@echo '                           as WebAssembly modules, against their native'
 	@echo '                           builds (needs wasm-ld, node, wasm_of_ocaml,'
 	@echo '                           Binaryen and what make fetch-web fetches; not'
-	@echo '                           in make gate)'
+	@echo '                           in make gate), and the page in browser engines'
+	@echo '                           (make fetch-browsers; one that is not here is'
+	@echo '                           said to be not run)'
 	@echo 'make spec                  every specification and model'
 	@echo 'make spec-deep             the extended explorations'
 	@echo 'make gate                  every suite, once before each commit'
@@ -1191,6 +1193,7 @@ check-web: web check-page-compiler
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
 	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
+	SITE='$(PAGE_SITE)' PLAYWRIGHT='$(PLAYWRIGHT)' '$(NODE)' --test --test-force-exit web/test/browsers.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
 	    '$(NODE)' '$(BUILD)/runtime/page/ports/page'
@@ -1357,6 +1360,10 @@ JS_OF_OCAML_VERSION = 6.5.0
 JS_OF_OCAML_SHA256 = 5b2afc8f7927a83fccaa82891e3b18f72a66a1058a4d5b90d184303fe45e3065
 ZSTD_VERSION = 1.5.7
 ZSTD_SHA256 = eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+# Drives the page in browsers, in a test.
+PLAYWRIGHT_VERSION = 1.65.2
+PLAYWRIGHT_SHA256 = 7430e43aaff66666975cef27e2268c670d79ad35da50215e654d9cb7be53643e
+PLAYWRIGHT = $(abspath $(BUILD))/external/playwright-core-$(PLAYWRIGHT_SHA256)
 fetch-web: fetch-riscv32
 	$(RUBY) tools/fetch/fetch.rb \
 	    'https://registry.npmjs.org/typescript/-/typescript-$(TYPESCRIPT_VERSION).tgz' \
@@ -1369,6 +1376,15 @@ fetch-web: fetch-riscv32
 	    'https://github.com/facebook/zstd/releases/download/v$(ZSTD_VERSION)/zstd-$(ZSTD_VERSION).tar.gz' \
 	    '$(ZSTD_SHA256)' '$(BUILD)/external/zstd-$(ZSTD_SHA256)' \
 	    'zstd-$(ZSTD_VERSION)/LICENSE' 'zstd-$(ZSTD_VERSION)/lib/zstd.h'
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://registry.npmjs.org/playwright-core/-/playwright-core-$(PLAYWRIGHT_VERSION).tgz' \
+	    '$(PLAYWRIGHT_SHA256)' '$(PLAYWRIGHT)'
+
+# The browsers that Playwright drives, each the build that its release names, by its own
+# installer into its own directory of the user's.  On a Mac the system's own WebKit is used.
+fetch-browsers: fetch-web
+	'$(NODE)' '$(PLAYWRIGHT)/cli.js' install chromium-headless-shell firefox \
+	    $(if $(filter Darwin,$(shell uname -s)),,webkit)
 
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in

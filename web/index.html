@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Scripts, styles, fonts and requests from the page's own directory alone, the
-     compiling of WebAssembly, and nothing written into the page's text. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Scripts, styles, fonts and requests from the page's own directory alone, and
+     nothing written into the page's text.  The page's workers alone compile WebAssembly,
+     and a browser takes a worker's policy from the header of the worker's own file. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SML/M: small typed programs for microcontroller boards</title>
 <meta name="description" content="SML/M is a small typed language for microcontroller boards. Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.">
