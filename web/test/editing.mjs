@@ -9,7 +9,7 @@
 // environment.  Run where the repository begins.
 
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -86,6 +86,17 @@ async function assertMarked(site) {
 
 test("a mistake is marked at its line, in smlmc's words", () => assertMarked(SITE));
 
+// A copy, for a fault, of what the site has for a build.
+function copied(name) {
+  const site = join(WORK, name);
+  rmSync(site, { recursive: true, force: true });
+  mkdirSync(site, { recursive: true });
+  for (const file of ["builder.js", "compile.js", "compiler.js", "compiler_worker.js", "page_tables.js", "page_compiler.js", "page_compiler.assets"]) {
+    cpSync(join(SITE, file), join(site, file), { recursive: true });
+  }
+  return site;
+}
+
 test("a worker that marks another place is seen", async () => {
   const seeds = [
     ["line", "{ source: \"program\", ...place }", "{ source: \"program\", ...place, line: place.line + 1 }"],
@@ -93,12 +104,7 @@ test("a worker that marks another place is seen", async () => {
     ["none", "message: \"failed\", build, said, marks }", "message: \"failed\", build, said, marks: [] }"],
   ];
   for (const [name, right, wrong] of seeds) {
-    const site = join(WORK, `marks_${name}`);
-    rmSync(site, { recursive: true, force: true });
-    mkdirSync(site, { recursive: true });
-    for (const file of ["builder.js", "compile.js", "compiler.js", "compiler_worker.js", "page_tables.js", "page_compiler.js", "page_compiler.assets"]) {
-      cpSync(join(SITE, file), join(site, file), { recursive: true });
-    }
+    const site = copied(`marks_${name}`);
     const code = readFileSync(join(site, "compile.js"), "utf8");
     assert.ok(code.includes(right), `the seed ${name} has no place`);
     writeFileSync(join(site, "compile.js"), code.replace(right, wrong));
@@ -106,9 +112,10 @@ test("a worker that marks another place is seen", async () => {
   }
 });
 
-test("a program too deep for the stack ends its worker, and the next is built by another", async () => {
+test("a program too deep for the stack ends its worker, and the next is built by another", async (t) => {
   const deep = { ...blink, program: `fun main {led : Pin.output} = ignore (List.length [${Array(30_000).fill("1").join(",")}])\n` };
   const { builder, answer, workers, end } = await madeCompiler(SITE);
+  t.after(end);
   builder.build(deep);
   assert.deepEqual(await answer(), { what: "gave up", why: "deep" });
   builder.build(blink);
@@ -119,7 +126,46 @@ test("a program too deep for the stack ends its worker, and the next is built by
   builder.callOff();
   builder.build(blink);
   assert.equal((await answer()).what, "built");
-  await end();
+});
+
+test("a build that takes too long ends its worker at work, and the next is built by another", async (t) => {
+  // A function of so many tests is at work for seconds.
+  const tests = Array.from({ length: 1500 }, (_, i) => `  val x${i + 1} = if x${i} > 0 then x${i} - 1 else x${i} * 3\n`);
+  const long = { ...blink, program: `fun main {led : Pin.output} = let\n  val x0 = 7\n${tests.join("")}  in ignore x1500 end\n` };
+  const { builder, answer, workers, end } = await madeCompiler(SITE);
+  t.after(end);
+  builder.build(blink);
+  assert.equal((await answer()).what, "built");
+  builder.build(long);
+  // So long that the worker has begun, and far less than the build takes.
+  await new Promise((done) => setTimeout(done, 200));
+  for (let i = 0; i < MOST_SECONDS; i++) builder.second();
+  assert.deepEqual(await answer(), { what: "gave up", why: "long" });
+  builder.build(blink);
+  assert.equal((await answer()).what, "built");
+  assert.equal(workers(), 2);
+});
+
+// A module that begins with a type of a form that no engine has.
+const OF_NO_ENGINE = Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 2, 1, 0x40);
+
+test("a browser that cannot run the compiler is told from files that do not come", async () => {
+  const worker = (site) => join(site, "compiler_worker.js");
+  const wasm = (site) => {
+    const assets = join(site, "page_compiler.assets");
+    return join(assets, readdirSync(assets).find((name) => name.endsWith(".wasm")));
+  };
+  const cases = [
+    ["no_such_type", { what: "unable" }, (site) => writeFileSync(wasm(site), OF_NO_ENGINE)],
+    ["no_tags", { what: "unable" }, (site) =>
+      writeFileSync(worker(site), `delete WebAssembly.Tag; delete WebAssembly.JSTag;\n${readFileSync(worker(site), "utf8")}`)],
+    ["not_come", { what: "gave up", why: "lost" }, (site) => rmSync(wasm(site))],
+  ];
+  for (const [name, expected, change] of cases) {
+    const site = copied(name);
+    change(site);
+    assert.deepEqual(await answers(site, blink), [expected], name);
+  }
 });
 
 // A page's side with no worker, and what it did.

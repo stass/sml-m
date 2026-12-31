@@ -1,12 +1,14 @@
 # page_compiler: holds the compiler that a page runs, a WebAssembly module, to
 # smlmc.  Each program of examples/, of bench/ but its held-out ones, and of the
-# compiler's end-to-end tests is built by both, and the two must give the same
-# status, the same words and the same files, byte for byte.  The C of the kinds of
-# device, which smlmc writes too, is compared in the same way.
+# compiler's end-to-end tests is built by both, and so are random programs, the same
+# ones each time; and the two must give the same status, the same words and the same
+# files, byte for byte.  The C of the kinds of device, which smlmc writes too, is
+# compared in the same way.
 #
-# Usage: ruby tools/check/page_compiler.rb MODULE SMLMC OUT
+# Usage: ruby tools/check/page_compiler.rb MODULE SMLMC GENERATOR OUT
 # MODULE is the JavaScript that loads the module, SMLMC stands beside its
-# verifier, and OUT is a directory of this check alone, emptied first.  NODE in the
+# verifier, GENERATOR writes the random programs (compiler/test/generated_programs.ml),
+# and OUT is a directory of this check alone, emptied first.  NODE in the
 # environment names the engine.  Prints each command answered in two ways, or by
 # neither, and exits 1 when there is one.
 require 'base64'
@@ -26,6 +28,11 @@ module PageCompiler
 
   ELEMENTS = 20_000
   LINES = 1500
+
+  # The random programs.  Any seed will do: a program that differs under another is a
+  # defect as well.
+  SEED = 8157
+  GENERATED = 200
 
   # The file that smlmc hands to the verifier and does not keep, so the verifier is
   # asked again with the module's.
@@ -63,14 +70,29 @@ module PageCompiler
       .reject { |path| path.start_with?('bench/') && held.include?(path.split('/')[1]) }
   end
 
-  def self.commands(written)
+  def self.commands(generator, out, written)
     builds = sources.map do |source|
-      name = source.delete_suffix('.sml').tr('/', '_')
       project = source.sub(/\.sml\z/, '.toml')
       projects = File.exist?(File.join(REPO, project)) ? [project] : []
-      Command.new(name:, words: ['build', *projects, source, File.join(written, "#{name}.img")])
+      build_of(source.delete_suffix('.sml').tr('/', '_'), [*projects, source], written)
     end
-    builds << long_function(written) << Command.new(name: 'kinds', words: ['kinds', written])
+    [*builds, *generated(generator, out, written), long_function(written),
+     Command.new(name: 'kinds', words: ['kinds', written])]
+  end
+
+  def self.build_of(name, texts, written)
+    Command.new(name:, words: ['build', *texts, File.join(written, "#{name}.img")])
+  end
+
+  # The random programs stay under OUT/generated, so one that differs can be built again.
+  def self.generated(generator, out, written)
+    directory = File.join(out, 'generated')
+    FileUtils.mkdir_p(directory)
+    said, status = Open3.capture2e(generator, SEED.to_s, GENERATED.to_s, directory, stdin_data: '')
+    texts = Dir.glob(File.join(directory, '*.sml')).sort
+    abort("page-compiler: the generator wrote #{texts.size} programs: #{said[0, 300]}") unless
+      status.success? && texts.size == GENERATED
+    texts.map { build_of(File.basename(_1, '.sml'), [_1], written) }
   end
 
   # A function of so many blocks that a walk of them by recursion would end the
@@ -80,7 +102,7 @@ module PageCompiler
     lines = (1..LINES).map { "  val x#{_1} = if x#{_1 - 1} > 0 then g (x#{_1 - 1}, 0) else x#{_1 - 1} - 1\n" }
     File.write(source, "fun g (a : int, b : int) = if a > b then a else b * a\n" \
                        "fun main () = let\n  val x0 = g (3, 4)\n#{lines.join}  in x#{LINES} end\n")
-    Command.new(name: 'long_function', words: ['build', source, File.join(written, 'long_function.img')])
+    build_of('long_function', [source], written)
   end
 
   # A list is nested to the compiler as deep as it is long, and this one is longer than
@@ -148,6 +170,12 @@ module PageCompiler
     Answer.new(status: read.fetch('status'), stdout: read.fetch('stdout'), stderr: read.fetch('stderr'), files:)
   end
 
+  # Random programs that smlmc refuses would compare its words alone.
+  def self.few_generated(native)
+    done = native.count { |name, answer| name.start_with?('generated_') && answer.status.zero? }
+    "generated: smlmc builds #{done} of the #{GENERATED} random programs, not most" if done * 2 <= GENERATED
+  end
+
   # What the verifier says against an image of smlmc, asked with the module's table.
   def self.misjudged(verifier, name, native, out)
     table = File.join(out, 'page', "#{name}.kinds")
@@ -169,16 +197,16 @@ module PageCompiler
     "#{name}: smlmc neither did it nor refused it: #{native.stderr[0, 300]}" unless ANSWERS.include?(native.status)
   end
 
-  def self.run(page_module, smlmc, out)
+  def self.run(page_module, smlmc, generator, out)
     FileUtils.rm_rf(out)
     written = File.join(out, 'written')
     FileUtils.mkdir_p(written)
     verifier = File.join(File.dirname(smlmc), 'smlm-verify')
-    commands = commands(written)
+    commands = commands(generator, out, written)
     native = of_smlmc(smlmc, commands, out, written)
     page = of_module(ENV.fetch('NODE', 'node'), page_module, [too_deep(out), *commands], out)
     differing = commands.filter_map { compared(_1.name, native.fetch(_1.name), page.fetch(_1.name)) }
-    differing.concat([said_too_deep(page.fetch('too_deep'))].compact)
+    differing.concat([said_too_deep(page.fetch('too_deep')), few_generated(native)].compact)
     differing.concat(commands.filter_map { misjudged(verifier, _1.name, native.fetch(_1.name), out) })
     puts differing
     built = native.values.count { _1.status.zero? }
@@ -189,6 +217,6 @@ module PageCompiler
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort('usage: ruby tools/check/page_compiler.rb MODULE SMLMC OUT') unless ARGV.size == 3
+  abort('usage: ruby tools/check/page_compiler.rb MODULE SMLMC GENERATOR OUT') unless ARGV.size == 4
   exit PageCompiler.run(*ARGV.map { File.expand_path(_1) })
 end

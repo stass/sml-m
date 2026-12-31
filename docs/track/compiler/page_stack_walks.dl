@@ -1,14 +1,20 @@
 item(id: :page_stack_walks, title: "Three stages of the compiler still take the page's stack on a long program", severity: :low) {
   serves(criterion: "0.1: a landing page with a board in it").
   body(text: """
-    In a worker with a stack of 0.5 MB the compiler answers that a program is too deep where
-    smlmc builds it: a list or a sequence of 2,000 elements, 3,000 functions that each end in a
-    call of the one before under a test, 4,000 values at the top level. No image is wrong, and
-    each example builds. The places, seen in a module with names: the construction of blocks,
-    which builds a function entered by one jump inside the one that jumps; the constraints of a
-    long list, and the operands of a long sequence, walked as nested expressions; List.concat of
-    the standard library over the typed declarations of a program, which recurses (List.concat_map
-    does not). To do when a program that somebody writes in a page meets it: a list in place of
-    each recursion, as the walks over blocks have.
+    In a page the compiler answers that a program is too deep where smlmc builds it. The most
+    that a new worker of Chromium 159, Firefox 159 and the WebKit of Safari 26.6 builds, in this
+    order: a list of 2,718, 6,375 and 1,468 elements; functions that each end in a call of the
+    one before under a test, 2,500, 4,062 (smlmc's own limit) and 1,375; one ^ after another,
+    585, 984 (smlmc's own limit) and 273; 21,000, 21,500 and 5,937 values at the top level, more
+    than the page's 64 KB hold
+    (records:measurements/2026-12-31-stack-in-three-browsers.md@4eb0c66). A sequence of 2,000
+    calls builds in Chromium and WebKit, one of 6,000 does not
+    (records:measurements/2026-12-31-long-sequences-in-two-browsers.md@e9b7fc3). A phone's browser
+    is not measured. No image is wrong, and each example builds. The places, seen in a module with
+    names: the construction of blocks, which builds a function entered by one jump inside the
+    one that jumps; the constraints of a long list, and the operands of a long sequence, walked
+    as nested expressions; List.concat of the standard library over the typed declarations of a
+    program, which recurses (List.concat_map does not). To do when a program that somebody
+    writes in a page meets it: a list in place of each recursion, as the walks over blocks have.
     """).
 }

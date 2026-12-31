@@ -6720,10 +6720,11 @@ Run from repo root.
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make
   check-web`, never in `make gate`): `tools/check/page_compiler.rb` builds every
-  program of the tree with it and with `smlmc`, same status, words, bytes (~20 s), after
+  program of the tree and 200 of `Program_gen` (`compiler/test/generated_programs.ml`, fixed seed; texts in
+  `$BUILD/page-compiler/compared/generated`) with it and with `smlmc`, same status, words, bytes (~60 s), after
   `Checked_int`'s cases run in WebAssembly;
   times in `$BUILD/page-compiler/compared/runner.out`. Needs a switch with
-  `js_of_ocaml` + `wasm_of_ocaml` (`DUNE=`, `WASM_OF_OCAML=` with `opam exec
+  `js_of_ocaml` + `wasm_of_ocaml` + `qcheck-core` (`DUNE=`, `WASM_OF_OCAML=` with `opam exec
   --switch=...`), Binaryen, Node (`NODE=`). Traps: `int` = 31 bits there and so
   everywhere in the compiler (`lib/checked_int`, [OCaml guide](ocaml-style.md)): a
   build that says "more than the 31 bits" = find it with `OCAMLRUNPARAM=b` in a test,

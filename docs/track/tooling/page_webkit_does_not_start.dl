@@ -1,0 +1,14 @@
+item(id: :page_webkit_does_not_start, title: "Playwright's WebKit does not start on the Mac that runs the page's checks", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  body(text: """
+    Plan Y1.6f opens the page in three browser engines by Playwright. On macOS 26.6.2, x86-64,
+    WebKit of Playwright 1.65.2 (build 2388) starts and then waits in its event loop: the launch
+    ends after 100 s with no answer, with a profile of its own too, while Chromium and Firefox
+    of the same version start. The stack's depth and the page's words were therefore asked of
+    the system's WebKit, in a WKWebView of a small Swift program whose
+    inactiveSchedulingPolicy is none, without which a view in no window is put to sleep after
+    some seconds. To do before Y1.6f counts on the third engine: a newer Playwright, or Linux,
+    or that view.
+    """).
+}

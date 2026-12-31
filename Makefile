@@ -529,12 +529,15 @@ page-node:
 	@'$(NODE)' -e 'process.exit(process.features.typescript ? 0 : 1)' || { echo "the checks of the page: $(NODE) reads no TypeScript, as Node does from 22.18 on" >&2; exit 2; }
 
 # The compiler's integers in the module, then the module against smlmc on every
-# program of the tree, under NODE.
+# program of the tree and on random ones, under NODE.
 check-page-compiler: page-node stage-smlmc page-compiler
 	$(PAGE_COMPILE) -o '$(PAGE_COMPILER)/checked_int.js' '$(PAGE_BYTECODE)/checked_int_in_page.bc'
 	'$(NODE)' '$(PAGE_COMPILER)/checked_int.js'
+	RUBY='$(RUBY)' $(DUNE) build --root . \
+	  --build-dir '$(abspath $(BUILD))/compiler' compiler/test/generated_programs.exe
 	NODE='$(NODE)' $(RUBY) tools/check/page_compiler.rb \
 	    '$(PAGE_COMPILER)/page_compiler.js' '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(abspath $(BUILD))/compiler/default/compiler/test/generated_programs.exe' \
 	    '$(PAGE_COMPILER)/compared'
 
 # The differential test: the generator's programs on the

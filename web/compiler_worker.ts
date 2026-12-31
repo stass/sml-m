@@ -21,10 +21,11 @@ const failed = new Promise<never>((_, reject) => {
   };
 });
 
-// Whether the browser had the files whole and cannot run them.  Any other failure is one
-// of their coming.
+// Whether the browser cannot run the files.  Any other failure is one of their coming.  A
+// browser without WebAssembly.Tag, which the module's exceptions need, fails before it asks
+// for the module, with a TypeError, as when a file does not come.
 const isUnable = (reason: unknown): boolean =>
-  typeof WebAssembly === "undefined" || reason instanceof WebAssembly.CompileError ||
+  typeof WebAssembly === "undefined" || !("Tag" in WebAssembly) || reason instanceof WebAssembly.CompileError ||
   reason instanceof WebAssembly.LinkError || reason instanceof SyntaxError;
 
 const compiler = Promise.race([loaded(() => import("./page_compiler.js")), failed]);

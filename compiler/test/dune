@@ -447,6 +447,14 @@
  (modules program_gen)
  (libraries syntax typing lower qcheck-core))
 
+; The generator's programs as files, for the comparison of the page's compiler
+; with smlmc; make check-page-compiler builds and runs it.
+
+(executable
+ (name generated_programs)
+ (modules generated_programs)
+ (libraries syntax program_testing qcheck-core))
+
 (test
  (name test_program_gen)
  (modules test_program_gen)

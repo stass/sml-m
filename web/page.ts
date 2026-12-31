@@ -207,7 +207,8 @@ const programs = madePrograms(async (name): Promise<Program> => {
 });
 
 let compilerWorker: Worker | undefined;
-const WITHOUT_COMPILER = "This browser cannot run the compiler, so here the examples run as they are. A newer browser takes a changed program, and so does smlmc on a computer.";
+// The versions are the first that wasm_of_ocaml's manual names for its modules.
+const WITHOUT_COMPILER = "This browser cannot run the compiler, so here the examples run as they are. A changed program needs Chrome 119, Firefox 122 or Safari 18.2, on an iPhone iOS 18.2, or a later one; or smlmc on a computer.";
 const GAVE_UP: Readonly<Record<Parameters<BuildersPage["gaveUp"]>[0], string>> = {
   deep: "The program is nested too deep for this page, or is too long a chain. smlmc on a computer goes further.",
   long: "The program takes too long to build in this page. smlmc on a computer takes the time that it needs.",

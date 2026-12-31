@@ -16,7 +16,8 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 if (!isMainThread && workerData?.site !== undefined) {
   globalThis.self = globalThis;
   globalThis.postMessage = (message) => parentPort.postMessage(message);
-  globalThis.reportError = (error) => { throw error; };
+  globalThis.reportError = (error) => queueMicrotask(() => { throw error; });
+  process.on("unhandledRejection", (reason) => self.onunhandledrejection({ reason, preventDefault() {} }));
   parentPort.on("message", (data) => self.onmessage({ data }));
   await import(pathToFileURL(join(workerData.site, "compiler_worker.js")));
 }
