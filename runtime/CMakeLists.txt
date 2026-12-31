@@ -540,12 +540,13 @@ if(NOT CMAKE_CROSSCOMPILING)
 	add_executable(smlm)
 	add_executable(smlm_no_boards EXCLUDE_FROM_ALL
 	    ${smlm_root}/tools/smlm/test/no_usb_devices.c)
+	# The sources that smlm has beside its libraries, for its seeded builds too.
+	set(smlm_sources ${smlm_root}/tools/smlm/smlm.c
+	    ${smlm_root}/tools/smlm/install_command.c
+	    ${smlm_root}/tools/smlm/schedule.c)
 	# program is smlm with what board_command() is in the library command.
 	function(smlm_be_smlm program command)
-		target_sources(${program} PRIVATE
-		    ${smlm_root}/tools/smlm/smlm.c
-		    ${smlm_root}/tools/smlm/install_command.c
-		    ${smlm_root}/tools/smlm/schedule.c)
+		target_sources(${program} PRIVATE ${smlm_sources})
 		target_compile_definitions(${program} PRIVATE
 		    SMLM_RELEASE="${SMLM_RELEASE}")
 		target_include_directories(${program} PRIVATE
@@ -934,9 +935,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		string(TOUPPER "${seed}" seed_macro)
 		set(seeded smlm_seed_${seed})
 		set(name test_smlm_seed_${seed})
-		add_executable(${seeded} ${smlm_root}/tools/smlm/smlm.c
+		add_executable(${seeded} ${smlm_sources}
 		    ${smlm_root}/tools/smlm/test/no_usb_devices.c
-		    ${smlm_root}/tools/smlm/schedule.c
 		    ${smlm_root}/tools/smlm/host_loop.c)
 		add_executable(${name} ${smlm_root}/tools/smlm/test/test_smlm.c
 		    ${smlm_root}/tools/smlm/host_loop.c)
@@ -949,8 +949,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		    smlm_verdict smlm_trace_readers smlm_posix smlmicro smlm_tables)
 		target_link_libraries(${name} PRIVATE smlm_section_file
 		    smlm_trace_readers smlm_container_samples smlm_unit smlm_tables smlm_vectors
-		    smlm_blink_images smlm_posix smlmicro)
+		    smlm_blink_images smlm_banglejs2_slot smlm_posix smlmicro)
 		target_compile_definitions(${seeded} PRIVATE
+		    SMLM_RELEASE="${SMLM_RELEASE}"
 		    SMLM_SMLM_SEED_${seed_macro})
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_SMLM_SEED_${seed_macro}
