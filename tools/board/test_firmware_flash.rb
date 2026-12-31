@@ -25,7 +25,7 @@ class TestFirmwareFlash < Minitest::Test
 
   # A boot image of two segments.
   def image(line: LINE, mode: 2, size: 0x4F, chip: 9)
-    segments = [line.b.ljust(64, "\0"), "code".b * 8]
+    segments = [line.b.ljust(64, "\0"), "code".b * 1024]
     head = [0xE9, segments.size, mode, size, 0x40378000, 0xEE, "\0\0\0", chip, 0, "\0\0\xFF\xFF".b, "\0\0\0\0", 0].pack(FirmwareFlash::HEADER)
     body = head + segments.map { [0x3C000000, _1.bytesize].pack("L<2") + _1 }.join
     body.ljust(body.bytesize | 15, "\0") + segments.join.each_byte.reduce(0xEF, :^).chr
@@ -43,8 +43,10 @@ class TestFirmwareFlash < Minitest::Test
     changed = ->(at, byte) { whole.dup.tap { _1.setbyte(at, byte) } }
     assert_equal ["it is no boot image"], findings(changed.(0, 0))
     assert_equal ["a byte behind the boot image is not erased"], findings(changed.(0x100FFF, 0))
+    ends_erased = [0xF00...0x1000].each_with_object(whole.dup) { |range, bytes| bytes[range] = "\xFF".b * range.size }
+    assert_includes findings(ends_erased), "the last page of its first erase unit is erased"
     assert_equal ["it does not end with the header's unit of the slot"], findings(whole.byteslice(0, 0x100000))
-    assert_equal ["the sum of its segments is wrong", "it does not begin with the boot image"], findings(changed.(100, 1))
+    assert_equal ["the sum of its segments is wrong", "it does not begin with the boot image"], findings(changed.(110, 1))
     assert_includes findings(changed.(1, 16)), "segment 2 does not end in the boot image"
     { { chip: 5 } => "it is for another chip", { mode: 0 } => "it has flash read in the mode 0, not in DIO",
       { size: 0x3F } => "it states another size of the flash" }.each do |given, said|

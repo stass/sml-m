@@ -47,7 +47,7 @@ say_installed(FILE *to, const board_outcome_t *o)
 		    "RESET once, or switch the board off and on.\n" :
 		    "SML/M is installed, and the board runs it. It has no program "
 		    "yet.\n", to);
-	else if (o->changed)
+	else if (o->changed || o->firmware == BOARD_FIRMWARE_CUT)
 		fputs("SML/M is not installed: the board may hold only a part of it. Do "
 		    "not use the board, nor press RESET or switch it off: run this again "
 		    "until it says that SML/M is installed.\n", to);
@@ -121,20 +121,35 @@ say_why(FILE *to, const board_outcome_t *o)
 	return (true);
 }
 
+/* What a board that may still be in its loader needs for its start. */
+static void
+say_start(FILE *to, const board_outcome_t *o)
+{
+	if (o->firmware == BOARD_FIRMWARE_CUT)
+		fputs("What is on it may be a part of SML/M. Run smlm install, and do not press "
+		    "RESET or switch the board off before that.\n", to);
+	else if (o->firmware == BOARD_FIRMWARE_UNSEEN)
+		fputs("If the board does not run, press RESET or switch it off and on. But if "
+		    "an installation of SML/M on it was cut, run smlm install again "
+		    "instead.\n", to);
+	else if (o->end != BOARD_STAYED_IN_LOADER && o->end != BOARD_START_UNSEEN)
+		fputs("If the board does not run, press RESET or switch it off "
+		    "and on.\n", to);
+}
+
 bool
 rom_board_say(FILE *to, const board_outcome_t *o)
 {
 	if (!say_why(to, o))
 		return (false);
-	if (o->installs)
-		say_installed(to, o);
-	else
+	if (!o->installs) {
 		say_holds(to, o);
-	if (o->installs && o->changed)
-		return (true);
-	if (o->in_loader && o->end != BOARD_STAYED_IN_LOADER &&
-	    o->end != BOARD_START_UNSEEN)
-		fputs("If the board does not run, press RESET or switch it off "
-		    "and on.\n", to);
+	} else {
+		say_installed(to, o);
+		if (o->changed || o->firmware == BOARD_FIRMWARE_CUT)
+			return (true);
+	}
+	if (o->in_loader)
+		say_start(to, o);
 	return (true);
 }

@@ -31,7 +31,11 @@ enum {
 	ERASE_FIRMWARE_MS = 120000,
 	/* The firmware's start, its look at the program, and a report. */
 	REPORT_MS = 8000,
-	/* The try to have the firmware start once the command has failed. */
+	/*
+	 * Once the command has failed: the look at the firmware where there was none yet,
+	 * and the try to have it start.
+	 */
+	LOOKING_MS = 3000,
 	LEAVING_MS = 1000,
 	ANSWER_READ = 8192,
 	/* A port on which nothing comes for so long has given what was before. */
@@ -41,6 +45,7 @@ enum {
 /*
  * A command's talk with the loader.  ours: the loader is one that smlm may change.
  * leaving: the command is over, and an interrupt no longer ends an exchange.
+ * ends: from then on nothing is sent and no answer waited for.
  */
 typedef struct talk {
 	board_t		*b;
@@ -50,6 +55,7 @@ typedef struct talk {
 	rom_program_t	 program;
 	bool		 ours;
 	bool		 leaving;
+	int64_t		 ends;
 #ifdef SMLM_BOARD_SEED_EARLY_REPORT
 	smlm_slot_reader_t early;
 	bool		 is_early;
@@ -105,7 +111,8 @@ static heard_t
 exchange(talk_t *t, int ms)
 {
 	const board_host_t *const host = t->b->host;
-	const int64_t until = board_now(t->b) + ms;
+	const int64_t now = board_now(t->b);
+	const int64_t until = ms < t->ends - now ? now + ms : t->ends;
 	const rom_command_t *const c = &t->command;
 	heard_t heard = HEARD_ANSWER;
 	uint8_t byte;
@@ -114,6 +121,8 @@ exchange(talk_t *t, int ms)
 		return (HEARD_INTERRUPT);
 	if (t->b->port == -1)
 		return (HEARD_LOSS);
+	if (now >= until)
+		return (HEARD_NOTHING);
 	if (!host->write_port(host->context, t->b->port, c->bytes, c->count)) {
 		serial_board_close(t->b);
 		return (HEARD_LOSS);
@@ -262,25 +271,40 @@ greet(talk_t *t)
 	return (board_fail(b, b->port == -1 ? BOARD_PORT_LOST : BOARD_NO_ANSWER));
 }
 
-/* Whether the chip is one that smlm loads. */
+/* The chip is none that smlm changes, whatever it has in flash. */
+static bool
+fail_other(talk_t *t, board_end_t end)
+{
+	t->b->out->firmware = BOARD_FIRMWARE_OTHERS;
+	return (board_fail(t->b, end));
+}
+
+/*
+ * Whether the chip is one that smlm loads.  A loader that refuses to say may have taken
+ * the question for another, so it is asked twice.
+ */
 static bool
 is_loadable(talk_t *t)
 {
-	board_t *const b = t->b;
+	heard_t heard = HEARD_REFUSAL;
 	rom_chip_t chip;
 
-	rom_command_ask_chip(&t->command);
-	if (!ask(t, ANSWER_MS))
-		return (b->out->end == BOARD_UNREAD ?
-		    board_fail(b, BOARD_OTHER_CHIP) : false);
+	for (int i = 0; i < 2 && heard == HEARD_REFUSAL; i++) {
+		rom_command_ask_chip(&t->command);
+		heard = exchange(t, ANSWER_MS);
+	}
+	if (heard == HEARD_REFUSAL)
+		return (fail_other(t, BOARD_OTHER_CHIP));
+	if (heard != HEARD_ANSWER)
+		return (fail_heard(t, heard));
 	chip = rom_chip_read(t->answer.bytes);
-	b->out->chip_number = chip.number;
+	t->b->out->chip_number = chip.number;
 	if (!chip.is_esp32s3)
-		return (board_fail(b, BOARD_OTHER_CHIP));
+		return (fail_other(t, BOARD_OTHER_CHIP));
 	if (chip.restricted)
-		return (board_fail(b, BOARD_RESTRICTED));
+		return (fail_other(t, BOARD_RESTRICTED));
 	if (chip.sealed)
-		return (board_fail(b, BOARD_SEALED));
+		return (fail_other(t, BOARD_SEALED));
 	t->ours = true;
 	return (true);
 }
@@ -318,6 +342,53 @@ attach(talk_t *t)
 }
 
 static bool
+is_erased(const uint8_t *bytes, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+		if (bytes[i] != SMLM_SLOT_ERASED_BYTE)
+			return (false);
+	return (true);
+}
+
+/*
+ * Sees whether an installation left a part of a firmware.  It erases the first unit
+ * before anything else and writes it last, page behind page, so after a cut the last page
+ * there is still erased, which it is in no file that smlm installs.
+ */
+static bool
+see_firmware(talk_t *t)
+{
+	enum { PAGE_PARTS = SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES };
+	bool erased = true;
+
+	for (unsigned i = ROM_FIRST_UNIT_PARTS - PAGE_PARTS; i < ROM_FIRST_UNIT_PARTS; i++) {
+		rom_command_read_firmware(&t->command, i);
+		if (!ask(t, ANSWER_MS))
+			return (false);
+		erased = erased && is_erased(t->answer.bytes, ROM_ANSWER_BYTES);
+	}
+#ifdef SMLM_BOARD_SEED_CUT_UNSEEN
+	/* Seeded fault: what an installation left in part is taken for a firmware. */
+	erased = false;
+#endif
+	t->b->out->firmware = erased ? BOARD_FIRMWARE_CUT :
+	    BOARD_FIRMWARE_WRITTEN;
+	return (true);
+}
+
+/*
+ * From a loader that answers to one that is left in peace, on a chip that smlm may
+ * change, whose firmware was seen.
+ */
+static bool
+meet(talk_t *t)
+{
+	return ((t->ours || is_loadable(t)) &&
+	    operate(t, &rom_end_watchdog, ANSWER_MS) &&
+	    operate(t, &rom_feed_watchdog, ANSWER_MS) && attach(t) && see_firmware(t));
+}
+
+static bool
 tell_size(talk_t *t, smlm_slot_esp32s3_board_t board)
 {
 	rom_command_size(&t->command, board);
@@ -333,8 +404,8 @@ identify(talk_t *t)
 	uint8_t line[ROM_IDENTITY_PARTS * ROM_ANSWER_BYTES];
 	smlm_slot_esp32s3_board_t board;
 
-	if (!attach(t))
-		return (false);
+	if (b->out->firmware == BOARD_FIRMWARE_CUT)
+		return (board_fail(b, BOARD_EMPTY_LOADER));
 	for (unsigned i = 0; i < ROM_IDENTITY_PARTS; i++) {
 		rom_command_read_identity(&t->command, i);
 		if (!ask(t, ANSWER_MS))
@@ -543,17 +614,6 @@ start(talk_t *t, int ms)
 	return (cleared);
 }
 
-/* Once more, after a failure: how the command ended stays as it was. */
-static void
-leave(talk_t *t)
-{
-	const board_end_t end = t->b->out->end;
-
-	t->leaving = true;
-	(void)start(t, LEAVING_MS);
-	t->b->out->end = end;
-}
-
 /* Whether the loader answers where the firmware's report was due. */
 static bool
 is_in_loader(talk_t *t)
@@ -561,6 +621,41 @@ is_in_loader(talk_t *t)
 	rom_reader_begin(&t->reader);
 	rom_command_greet(&t->command);
 	return (exchange(t, GREETING_MS) == HEARD_ANSWER);
+}
+
+/*
+ * A look at the firmware for a command that failed before it had one.  A chip that then
+ * stays in its loader is left there in peace: its watchdogs would end that.
+ */
+static void
+look(talk_t *t)
+{
+	t->ends = board_now(t->b) + LOOKING_MS;
+	(void)settle(t, t->ends);
+	while (t->b->port != -1 && board_now(t->b) < t->ends)
+		if (is_in_loader(t)) {
+			(void)meet(t);
+			break;
+		}
+	t->ends = INT64_MAX;
+}
+
+/*
+ * After a failure: has the chip start its firmware, unless that may be a part of one.
+ * How the command ended stays as it was.
+ */
+static void
+leave(talk_t *t)
+{
+	board_outcome_t *const o = t->b->out;
+	const board_end_t end = o->end;
+
+	t->leaving = true;
+	if (o->firmware == BOARD_FIRMWARE_UNSEEN)
+		look(t);
+	if (o->firmware == BOARD_FIRMWARE_WRITTEN || o->firmware == BOARD_FIRMWARE_OTHERS)
+		(void)start(t, LEAVING_MS);
+	o->end = end;
 }
 
 /* Takes a whole report as the command's; true when it decides. */
@@ -628,14 +723,12 @@ open_port(board_t *b)
 	return (board_fail(b, BOARD_UNOPENED));
 }
 
-/* From the reset into the loader to one that answers and is left in peace. */
+/* From the reset into the loader to one that was met. */
 static bool
 enter_loader(talk_t *t)
 {
 	MOVE_LINES(t->b, to_loader);
-	return (greet(t) && is_loadable(t) &&
-	    operate(t, &rom_end_watchdog, ANSWER_MS) &&
-	    operate(t, &rom_feed_watchdog, ANSWER_MS));
+	return (greet(t) && meet(t));
 }
 
 /* From the reset into the loader to the header's last read. */
@@ -648,7 +741,8 @@ load(talk_t *t)
 bool
 rom_board_write(board_t *b)
 {
-	talk_t talk = { .b = b, .program = { b->image, b->size, { 0 } } };
+	talk_t talk = { .b = b, .program = { b->image, b->size, { 0 } },
+	    .ends = INT64_MAX };
 	bool done;
 
 	b->out->rom = true;
@@ -707,13 +801,13 @@ bool
 rom_board_install(board_t *b, const firmware_t *firmware)
 {
 	const rom_firmware_t file = rom_firmware_of(firmware->bytes);
-	talk_t talk = { .b = b };
+	talk_t talk = { .b = b, .ends = INT64_MAX };
 
 	b->out->rom = true;
 	if (!open_port(b))
 		return (false);
-	if (!enter_loader(&talk) || !attach(&talk) ||
-	    !tell_size(&talk, firmware->board) || !write_firmware(&talk, &file)) {
+	if (!enter_loader(&talk) || !tell_size(&talk, firmware->board) ||
+	    !write_firmware(&talk, &file)) {
 		if (!b->out->changed)
 			leave(&talk);
 		return (false);

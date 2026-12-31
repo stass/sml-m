@@ -117,6 +117,22 @@ test_length(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, judge(0), FIRMWARE_NONE);
 }
 
+/* A first erase unit whose last page is erased is what a cut installation leaves. */
+static void
+test_end_of_first_unit(smlm_unit_t *unit)
+{
+	enum { END = SMLM_SLOT_ESP32S3_ERASE_BYTES, PAGE = SMLM_SLOT_ESP32S3_WRITE_BYTES };
+
+	lay();
+	memset(bytes + END - PAGE, SMLM_SLOT_ERASED_BYTE, PAGE);
+	list_file(NAME, FIRMWARE_FILE_BYTES);
+	SMLM_CHECK_EQ(unit, judge(FIRMWARE_FILE_BYTES), FIRMWARE_NONE);
+	bytes[END - 1] = 0;
+	list[0] = '\0';
+	list_file(NAME, FIRMWARE_FILE_BYTES);
+	SMLM_CHECK_EQ(unit, judge(FIRMWARE_FILE_BYTES), FIRMWARE_GOOD);
+}
+
 /* A name that is not whole, a digest that is none, and lists that are cut. */
 static void
 test_unlisted(smlm_unit_t *unit)
@@ -185,6 +201,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_good),
 	SMLM_UNIT_CASE(test_damaged),
 	SMLM_UNIT_CASE(test_length),
+	SMLM_UNIT_CASE(test_end_of_first_unit),
 	SMLM_UNIT_CASE(test_unlisted),
 	SMLM_UNIT_CASE(test_wrong),
 	SMLM_UNIT_CASE(test_boards),

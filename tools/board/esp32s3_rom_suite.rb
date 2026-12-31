@@ -53,7 +53,8 @@ module Esp32s3RomSuite
     .map { |name, image| Case.new(name:, seconds: 400, firmware: "tdeck_emulated", image:) }.freeze
   # Its installation by smlm: whole, cut at each kind of step, and what the ROM starts of a
   # first unit that was written in part.
-  INSTALLS = { "install" => 600, "install_power" => 1800, "install_reset" => 900, "first_unit_in_part" => 300 }
+  INSTALLS = { "install" => 600, "install_power" => 1800, "install_reset" => 900,
+               "install_ends_early" => 300, "first_unit_in_part" => 300 }
     .map { |name, seconds| Case.new(name:, seconds:, firmware: "tdeck_emulated", image: "talk") }.freeze
   TDECK_FLASH = 16 * 1024 * 1024
   REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nend\n/n

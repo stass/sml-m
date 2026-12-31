@@ -13,17 +13,21 @@
  *     gives before it is quiet for the first time is dropped.
  *  2. The loader has to be an ESP32-S3's that reads flash and asks for no signed or
  *     encrypted firmware.  Any other is sent nothing that changes it.
- *  3. The identity line in flash has to be SML/M's, of the slot's format, and of
+ *  3. The firmware in flash has to be one that no installation left in part: the end of
+ *     its first erase unit, which an installation erases first and writes last, is
+ *     not erased.
+ *  4. The identity line in flash has to be SML/M's, of the slot's format, and of
  *     a board that this smlm has the flash's size of.
- *  4. The header's unit is erased and read back.  For a program the image is
+ *  5. The header's unit is erased and read back.  For a program the image is
  *     written, then the header, and that is read back too.
- *  5. The lines reset the chip into its firmware.
- *  6. Of a program a whole report says how it fares.
+ *  6. The lines reset the chip into its firmware.
+ *  7. Of a program a whole report says how it fares.
  *
  * The loader's answers carry no number, so what is said of a command is what its
- * own port gave.  From step 4 on a port that goes ends the command, a stay with the
+ * own port gave.  From step 5 on a port that goes ends the command, a stay with the
  * program too, and no board is looked for again; and a report counts only behind the
- * loader's last answer.
+ * loader's last answer.  A command that fails has the chip start its firmware again only
+ * where it saw that step 3 holds, or that the chip is none that smlm installs on.
  *
  * An installation of the firmware enters the loader by the same steps 1 and 2 and
  * keeps the same rule of one port.  Whatever flash holds is replaced, so no identity

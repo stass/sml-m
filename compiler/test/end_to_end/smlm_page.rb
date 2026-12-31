@@ -100,11 +100,12 @@ class SmlmPage
   end
 
   # What smlm install looks at in a file and no more: its length, the marks of a boot image for
-  # an ESP32-S3 with 16 MiB of flash, and whose firmware it is.
+  # an ESP32-S3 with 16 MiB of flash, that its first erase unit is written to its end, and
+  # whose firmware it is.
   def write_firmware(directory)
     name = "smlmicro-#{release}-t-deck.bin"
     bytes = "\xFF".b * (@slot.header_address + @slot.unit)
-    { 0 => 0xE9, 3 => 0x4F, 12 => 9, 13 => 0 }.each { |at, byte| bytes.setbyte(at, byte) }
+    { 0 => 0xE9, 3 => 0x4F, 12 => 9, 13 => 0, @slot.unit - 1 => 0 }.each { |at, byte| bytes.setbyte(at, byte) }
     line = format("smlmicro %08x %s T-Deck\n", @slot.format, release)
     bytes[@slot.identity_address, line.bytesize] = line
     FileUtils.mkdir_p(directory)

@@ -41,6 +41,7 @@ module FirmwareFlash
   MODES = { "QIO" => 0, "DIO" => 2 }.freeze
   SEED = 0xEF
   ERASED = 0xFF
+  PAGE = 256 # bytes, the least that a write takes
   MEGABYTE = 1024 * 1024
 
   # As sha256sum writes one, and smlm install and a person's shasum read it.
@@ -64,6 +65,8 @@ module FirmwareFlash
     found << "it does not begin with the boot image" unless file.start_with?(image)
     behind = file.byteslice(image.bytesize..) || ""
     found << "a byte behind the boot image is not erased" unless behind.each_byte.all?(ERASED)
+    # smlm would take such a page for what a cut installation leaves.
+    found << "the last page of its first erase unit is erased" if file.byteslice(slot.unit - PAGE, PAGE).to_s.each_byte.all?(ERASED)
     found << "it does not end with the header's unit of the slot" unless file.bytesize == slot.header_address + slot.unit
     found
   end

@@ -39,11 +39,13 @@ enum {
 	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
 	/*
 	 * An installation's commands before its last write: nine that change no flash, the
-	 * first unit's erase and reading, the erase of the rest, its blocks, its reading.
+	 * reading of a page, the first unit's erase and reading, the erase of the rest, its
+	 * blocks, its reading.
 	 */
 	REST_BLOCKS = (SMLM_FUZZ_ROM_BOARD_FIRMWARE - UNIT + ROM_BLOCK_BYTES - 1) /
 	    ROM_BLOCK_BYTES,
-	BEFORE_LAST_WRITE = 9 + 2 + REST_BLOCKS + ROM_FIRMWARE_PARTS,
+	BEFORE_LAST_WRITE = 9 + SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES +
+	    2 + REST_BLOCKS + ROM_FIRMWARE_PARTS,
 	ALL_BUT_TEN = BEFORE_LAST_WRITE + 1 + UNIT / ROM_BLOCK_BYTES +
 	    ROM_FIRMWARE_PARTS - 10,
 	/* More than smlm's longest words take, in bytes. */
@@ -228,6 +230,8 @@ obey(chip_t *c, uint8_t command, const uint8_t *data, size_t count, bool answers
 		} else if (word(data) == SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS) {
 			c->was_identified = true;
 			memcpy(part, IDENTITY, strlen(IDENTITY));
+		} else if (word(data) < UNIT) {
+			memset(part, 0, sizeof(part));
 		} else if (word(data) >= HEADER_AT) {
 			REQUIRE(word(data) - HEADER_AT <= KEPT_BYTES - sizeof(part));
 			memcpy(part, c->slot + (word(data) - HEADER_AT),

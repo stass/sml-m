@@ -110,8 +110,7 @@ quarter, a half and three quarters are done. It ends with
 **If it ends in any other way after it has begun to erase,** do not use the board. If the cable came out,
 plug it in. Type the same command again, until it says that SML/M is installed. The chip is left in
 its loader, where nothing runs, as long as the board keeps its power and nobody presses RST. So leave
-the switch and RST alone until then, and let the second command run: one that is stopped in its first
-second, before it erases, has the board start whatever is there. If the computer no longer finds the board, enter the loader
+the switch and RST alone until then. If the computer no longer finds the board, enter the loader
 [by hand](#if-the-computer-does-not-reach-the-board) and type the command again.
 
 **Pulling the cable does not restart the board**: its battery keeps it running. To restart it,

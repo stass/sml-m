@@ -27,6 +27,10 @@ item(id: :esp32_s3_cut_installation, title: "What an installation of the ESP32-S
     each. The first unit was read back erased from the first erase to the last write, and in the
     last write it held the blocks that had been sent. The chip stood in its loader each time and ran nothing.
 
+    A command that fails before it erases asks for no start of a first unit whose last page is
+    erased, so smlm starts what a cut left only where the cut was inside that page's own write, inside
+    the unit's first erase, or behind the last write.
+
     To do: a start from flash over a first unit that is erased, and over one in part (plan E1.10c).
     Not done there, since nobody was at the board: Espressif's download guide has a person set the
     strapping pad when flash is empty, and nothing shows that the port stays usable while the

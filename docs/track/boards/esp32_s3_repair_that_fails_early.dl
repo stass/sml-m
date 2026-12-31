@@ -18,4 +18,5 @@ item(id: :esp32_s3_repair_that_fails_early, title: "smlm install that ends befor
     loader where it is erased, with the words of a failed installation. A first unit in part stays
     open, for only the whole file's comparison tells one, and is the rarer case.
   """).
+  closed(as: :done, note: "Every command to the loader reads the last page of the firmware's first unit before it changes anything, and one that fails asks for a start only where that page is written or the chip is one that smlm never installs on. So a first unit in part is known too, but for a cut inside that page. smlm run and smlm stop had the same fault. test_cut_board, its seed cut_unseen, and install_ends_early in the emulator.").
 }

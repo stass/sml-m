@@ -584,6 +584,7 @@ more, follow that page.
 | `is no ESP32-S3` | The port is another board's. Nothing was erased |
 | `signed or encrypted firmware alone` | Whoever had this board locked it. SML/M cannot get on it |
 | `SML/M is not installed: the board may hold only a part of it.` | It was cut. Run the same command again until it says that SML/M is installed |
+| `What is on it may be a part of SML/M.` | An installation of the board was cut, or it never had one. Run `smlm install`, and leave RST and the switch alone until it says that SML/M is installed |
 | `The board's flash does not hold what was written to it.` | Run it again. If it says the same each time, the board's memory may be worn out |
 | `SML/M is installed. The board was not seen to start it` | Press RST once, or switch the board off and on |
 

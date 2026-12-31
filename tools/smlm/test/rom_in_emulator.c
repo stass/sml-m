@@ -76,6 +76,7 @@ typedef enum cut {
 	CUT_POWER,	/* the emulator ends as soon as the command is sent */
 	CUT_WORKED,	/* and once it had time for it */
 	CUT_RESET,	/* the chip starts from flash, and the port stays */
+	CUT_INTERRUPT,	/* the person's, of smlm alone */
 	CUTS,
 } cut_t;
 
@@ -86,7 +87,9 @@ static struct {
 	int		 port;		/* -1 while none is open */
 	int		 chip;		/* the other end, for each emulator in turn */
 	bool		 lost;
+	bool		 interrupted;
 	bool		 flag;
+	int		 starts;	/* from flash, by the lines */
 	int		 commands;
 	int		 cut_at;
 	uint8_t		 cut_number;	/* 0: cut_at counts all; else these alone */
@@ -213,6 +216,10 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 static void
 take_away(cut_t cut)
 {
+	if (cut == CUT_INTERRUPT) {
+		rig.interrupted = true;
+		return;
+	}
 	if (cut == CUT_WORKED)
 		(void)poll(NULL, 0, 200);
 	end_emulator();
@@ -268,6 +275,7 @@ set_lines(void *context, int port, bool dtr, bool rts)
 		rig.flag = dtr;
 	if (rts && !dtr) {
 		end_emulator();
+		rig.starts += !rig.flag;
 		start_emulator(rig.flag);
 	}
 	return (true);
@@ -294,7 +302,7 @@ static bool
 interrupted(void *context)
 {
 	(void)context;
-	return (false);
+	return (rig.interrupted);
 }
 
 static bool
@@ -821,8 +829,8 @@ install_cut(uint8_t number, int at, cut_t cut)
 	    .board = SMLM_SLOT_ESP32S3_BOARD_TDECK };
 
 	write_flash();
-	rig.lost = rig.flag = false;
-	rig.commands = rig.numbered = 0;
+	rig.lost = rig.flag = rig.interrupted = false;
+	rig.commands = rig.numbered = rig.starts = 0;
 	rig.cut_number = number;
 	rig.cut_at = at;
 	rig.cut = cut;
@@ -873,6 +881,8 @@ is_first_unit_erased(void)
 static void
 install_power(void)
 {
+	/* The reading of the first unit's last page goes ahead of the first erase. */
+	enum { SEEN = SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES };
 	const int rest = lay_installed();
 	const struct {
 		uint8_t	number;
@@ -880,20 +890,20 @@ install_power(void)
 		bool	erased;		/* the first unit, then */
 	} cuts[] = {
 		{ FLASH_BEGIN, 0, false },
-		{ FLASH_READ, 0, true },
-		{ FLASH_READ, ROM_FIRST_UNIT_PARTS - 1, true },
+		{ FLASH_READ, SEEN, true },
+		{ FLASH_READ, SEEN + ROM_FIRST_UNIT_PARTS - 1, true },
 		{ FLASH_BEGIN, 1, true },
 		{ FLASH_DATA, 0, true },
 		{ FLASH_DATA, rest / 2, true },
 		{ FLASH_DATA, rest - 1, true },
-		{ FLASH_READ, ROM_FIRST_UNIT_PARTS, true },
-		{ FLASH_READ, ROM_FIRMWARE_PARTS - 1, true },
+		{ FLASH_READ, SEEN + ROM_FIRST_UNIT_PARTS, true },
+		{ FLASH_READ, SEEN + ROM_FIRMWARE_PARTS - 1, true },
 		{ FLASH_BEGIN, 2, true },
 		{ FLASH_DATA, rest, false },
 		{ FLASH_DATA, rest + 1, false },
 		{ FLASH_DATA, rest + 3, false },
-		{ FLASH_READ, ROM_FIRMWARE_PARTS, false },
-		{ FLASH_READ, 2 * ROM_FIRMWARE_PARTS - 1, false },
+		{ FLASH_READ, SEEN + ROM_FIRMWARE_PARTS, false },
+		{ FLASH_READ, SEEN + 2 * ROM_FIRMWARE_PARTS - 1, false },
 	};
 	smlm_slot_reader_t reader;
 
@@ -922,6 +932,29 @@ install_reset(void)
 	REQUIRE(is_first_unit_erased());
 	REQUIRE(install_cut(FLASH_DATA, rest + 1, CUT_RESET) == BOARD_WRITE_FAILED);
 	install_whole();
+}
+
+/*
+ * A person's end of the command at its first steps, before it erases anything: the chip
+ * starts a firmware that is whole, and stays in its loader where the first unit is erased
+ * or was written in part.
+ */
+static void
+install_ends_early(void)
+{
+	static const int steps[] = { 0, 1, 5, 9 };
+
+	(void)lay_installed();
+	for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++)
+		for (size_t end = 0; end <= UNIT; end += UNIT / 2) {
+			memset(flash, PATTERN, flash_bytes);
+			memcpy(flash, installed, sizeof(installed));
+			memset(flash + end, SMLM_SLOT_ERASED_BYTE, UNIT - end);
+			REQUIRE(install_cut(0, steps[i], CUT_INTERRUPT) ==
+			    BOARD_INTERRUPTED);
+			REQUIRE(!rig.outcome.changed);
+			REQUIRE(rig.starts == (end == UNIT));
+		}
 }
 
 /* The sum over what the ROM copies to RAM, by the boot image's own segments. */
@@ -1011,6 +1044,7 @@ static const struct {
 	{ "install", install },
 	{ "install_power", install_power },
 	{ "install_reset", install_reset },
+	{ "install_ends_early", install_ends_early },
 	{ "first_unit_in_part", first_unit_in_part },
 };
 

@@ -6254,7 +6254,7 @@ Run from repo root.
   the board's row; a new board needs its row alone) -> `board_install()` -> `rom_board_install()`, commands from
   `rom_command_install()` alone (whole file, first unit last); in the emulator cases `INSTALLS` of the suite below, over
   `tdeck_emulated`; one whole installation there = 90 s (33,000 reads of 64 bytes), 25 s on a T-Deck; host call `installs`
-  (its way, at a terminal alone). On a board never reset a chip w/ an erased or partial first unit w/o a hand at BOOT;
+  (its way, at a terminal alone). A failed command starts the chip only through `leave()`, by what `see_firmware()` saw of the first unit's last page (`board_outcome_t.firmware`; seed `cut_unseen`, emulator case `install_ends_early`). On a board never reset a chip w/ an erased or partial first unit w/o a hand at BOOT;
   ended by kill it stays in its loader, which the lines enter again. Host call `set_lines` (DTR, RTS). Seam:
   `write_board()` in `board.c`. Tests: `test_rom_board` (modeled loader, seeds `test_rom_board_seed_*`), fuzz target
   `fuzz_rom_board` (whole command), findings `runtime/test/fuzz/rom_board/`; against the real ROM in the emulator

@@ -45,9 +45,12 @@ enum {
 	FIRST_BLOCKS = UNIT / ROM_BLOCK_BYTES,
 	/*
 	 * The commands of its installation, by their numbers from 0: a greeting, the
-	 * question for the chip, six writes of registers and two about the flash go ahead.
+	 * question for the chip, six writes of registers, one about the flash, the reading of
+	 * the first unit's last page and one more about the flash go ahead.
 	 */
-	AT_ERASE_FIRST = 10,
+	PAGE = SMLM_SLOT_ESP32S3_WRITE_BYTES,
+	PAGE_PARTS = PAGE / ROM_ANSWER_BYTES,
+	AT_ERASE_FIRST = 10 + PAGE_PARTS,
 	AT_ERASE_REST = AT_ERASE_FIRST + 1 + ROM_FIRST_UNIT_PARTS,
 	AT_READ_REST = AT_ERASE_REST + 1 + REST_BLOCKS,
 	AT_ERASE_AGAIN = AT_READ_REST + ROM_FIRMWARE_PARTS - ROM_FIRST_UNIT_PARTS,
@@ -107,6 +110,9 @@ typedef struct model {
 	bool		wears;		/* a bit of the header's unit stays 0 */
 	bool		busy;		/* another program has the port */
 	bool		started_part;	/* a part of the firmware that is installed */
+	int		cut_starts;	/* by the lines, of what a cut installation left */
+	bool		first_ended;	/* the watchdog that a reset leaves running */
+	bool		second_fed;	/* and the other one, by itself */
 	bool		drops;		/* the port goes once, behind the first report */
 	const char	*says;		/* the report, in place of the true one */
 	const char	*speaks;	/* in the report, and past a zero byte behind it */
@@ -140,6 +146,7 @@ typedef struct desk {
 	bool		interrupted;
 	int		fault_at;
 	fault_t		fault;
+	int		refused_at;	/* a command that is refused besides */
 	const char	*which;
 	bool		installs;
 	int		read_by[4];	/* the questions at each quarter of an installation */
@@ -279,6 +286,7 @@ static void
 restart(model_t *m, bool into_loader)
 {
 	m->mode = into_loader ? MODE_LOADER : MODE_FIRMWARE;
+	m->first_ended = m->second_fed = false;
 	m->count = 0;
 	m->escaped = false;
 	if (into_loader)
@@ -336,6 +344,8 @@ obey(model_t *m, uint8_t command, const uint8_t *data, size_t count, uint8_t che
 		m->registers++;
 		if (word(data) == 0x6000812C && word(data + 8) == 1)
 			m->flag = word(data + 4) != 0;
+		m->first_ended = m->first_ended || word(data) == 0x60008098;
+		m->second_fed = m->second_fed || word(data) == 0x600080B4;
 		return (count == 16);
 	case 0x0B:
 		m->flash_size = word(data + 4);
@@ -360,8 +370,9 @@ take_frame(model_t *m)
 	const uint8_t command = m->frame[1];
 	const size_t count = m->count - 8;
 	const bool counts = m == &desk->boards[0];
-	const fault_t fault = counts && m->commands++ == desk->fault_at ?
-	    desk->fault : FAULT_NONE;
+	const int at = counts ? m->commands++ : -1;
+	const fault_t fault = !counts ? FAULT_NONE : at == desk->fault_at ? desk->fault :
+	    at == desk->refused_at ? FAULT_REFUSED : FAULT_NONE;
 	bool good;
 
 	if (command == 0x08)
@@ -532,6 +543,16 @@ close_port(void *context, int port)
 	desk->boards[port].out_at = desk->boards[port].out_count = 0;
 }
 
+/* Whether the last page of the firmware's first unit, which is written last, is erased. */
+static bool
+is_cut(const model_t *m)
+{
+	for (size_t i = UNIT - PAGE; i < UNIT; i++)
+		if (m->flash[i] != 0xFF)
+			return (false);
+	return (true);
+}
+
 /* The chip's own reading of the lines. */
 static bool
 set_lines(void *context, int port, bool dtr, bool rts)
@@ -546,6 +567,7 @@ set_lines(void *context, int port, bool dtr, bool rts)
 	else if (dtr && !rts)
 		m->flag = true;
 	else if (rts && !dtr) {
+		m->cut_starts += !m->flag && !m->buttons && is_cut(m);
 		restart(m, m->flag || m->buttons);
 		if (m->leaves) {
 			m->attached = false;
@@ -727,7 +749,7 @@ lay(void)
 	memset(desk, 0, sizeof(*desk));
 	desk->now = 1000;
 	desk->board_count = 1;
-	desk->fault_at = NEVER;
+	desk->fault_at = desk->refused_at = NEVER;
 	for (size_t i = 0; i < CAPACITY + 1; i++) {
 		images[0][i] = (uint8_t)(i * 7 + (i >> 8));
 		images[1][i] = (uint8_t)(i * 13 + (i >> 8) + 5);
@@ -852,6 +874,17 @@ lay_firmware(void)
 		firmware[i] = (uint8_t)(i * 11 + (i >> 8) + 3);
 	firmware[0] = 0xE9;
 	return (&desk->boards[0]);
+}
+
+/* The same with what an installation left that was cut behind so much of its last write. */
+static model_t *
+lay_cut(uint32_t written)
+{
+	model_t *const m = lay_firmware();
+
+	memcpy(m->flash, firmware, sizeof(firmware));
+	memset(m->flash + written, 0xFF, UNIT - written);
+	return (m);
 }
 
 /* The file's range has the file, and nothing behind it was touched. */
@@ -1399,7 +1432,8 @@ test_install(smlm_unit_t *unit)
 	SMLM_CHECK(unit, strcmp(desk->text, "25 % is done.\n50 % is done.\n"
 	    "75 % is done.\n") == 0);
 	for (int i = 1; i < 4; i++)
-		SMLM_CHECK_EQ(unit, desk->read_by[i] * 4, i * 2 * ROM_FIRMWARE_PARTS);
+		SMLM_CHECK_EQ(unit, (desk->read_by[i] - PAGE_PARTS) * 4,
+		    i * 2 * ROM_FIRMWARE_PARTS);
 	SMLM_CHECK_EQ(unit, m->opens, 1);
 	SMLM_CHECK_EQ(unit, m->registers, 7);
 	/* Three erases, the first unit's two among them, and each block once. */
@@ -1412,8 +1446,8 @@ test_install(smlm_unit_t *unit)
 		SMLM_CHECK(unit, m->changes[i].from >= UNIT);
 	SMLM_CHECK_EQ(unit, m->changes[last].from, 0);
 	SMLM_CHECK_EQ(unit, m->commands, AT_START + 1);
-	/* The erased unit, all behind it, and the whole. */
-	SMLM_CHECK_EQ(unit, m->reads, 2 * ROM_FIRMWARE_PARTS);
+	/* A page, the erased unit, all behind it, and the whole. */
+	SMLM_CHECK_EQ(unit, m->reads, PAGE_PARTS + 2 * ROM_FIRMWARE_PARTS);
 }
 
 /* A file that is full to its end, and one of a single unit, have their own bounds. */
@@ -1534,14 +1568,17 @@ test_install_power(smlm_unit_t *unit)
 static void
 test_install_stays_in_loader(smlm_unit_t *unit)
 {
-	const model_t *m = lay_firmware();
+	const model_t *m;
 
-	desk->fault = FAULT_INTERRUPT;
-	desk->fault_at = 3;
-	SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
-	SMLM_CHECK_EQ(unit, (int)m->change_count, 0);
-	SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
-	SMLM_CHECK(unit, says("Interrupted. Nothing was erased.\n"));
+	for (int at = 0; at < AT_ERASE_FIRST; at++) {
+		m = lay_firmware();
+		desk->fault = FAULT_INTERRUPT;
+		desk->fault_at = at;
+		SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
+		SMLM_CHECK_EQ(unit, (int)m->change_count, 0);
+		SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
+		SMLM_CHECK(unit, says("Interrupted. Nothing was erased.\n"));
+	}
 	m = lay_firmware();
 	desk->fault = FAULT_INTERRUPT;
 	desk->fault_at = AT_READ_REST;
@@ -1550,6 +1587,111 @@ test_install_stays_in_loader(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("Interrupted. SML/M is not installed: the board may hold "
 	    "only a part of it. Do not use the board, nor press RESET or switch it off: run "
 	    "this again until it says that SML/M is installed.\n"));
+}
+
+/*
+ * A chip's question or a register's write that is refused behind another failure: only a
+ * chip that refuses twice in a row to say which it is is another one, whose start is
+ * asked for whatever it has in flash.
+ */
+static void
+test_cut_board_refuses(smlm_unit_t *unit)
+{
+	static const fault_t first[] = { FAULT_INTERRUPT, FAULT_SILENT, FAULT_REFUSED };
+	enum { AT_CHIP = 1 };
+
+	for (int i = 0; i < 3 * AT_ERASE_FIRST * AT_ERASE_FIRST; i++) {
+		model_t *const m = lay_cut(0);
+		const int at = i / 3 % AT_ERASE_FIRST;
+
+		desk->fault = first[i % 3];
+		desk->fault_at = at;
+		desk->refused_at = at + 1 + i / (3 * AT_ERASE_FIRST);
+		if (install() == BOARD_INSTALLED)
+			continue;
+		SMLM_CHECK_EQ(unit, m->cut_starts, desk->fault == FAULT_REFUSED &&
+		    at == AT_CHIP && desk->refused_at == AT_CHIP + 1);
+	}
+}
+
+/* A question for the chip that is not answered says nothing of the chip. */
+static void
+test_silent_chip(smlm_unit_t *unit)
+{
+	(void)lay_firmware();
+	desk->fault = FAULT_SILENT;
+	desk->fault_at = 1;
+	SMLM_CHECK_EQ(unit, install(), BOARD_UNREAD);
+	SMLM_CHECK(unit, says("The board's loader stopped answering, or refused. Nothing was "
+	    "erased.\nIf the board does not run, press RESET or switch it off and on.\n"));
+	SMLM_CHECK_EQ(unit, desk->boards[0].mode, MODE_FIRMWARE);
+}
+
+typedef enum order {
+	ORDER_INSTALL,
+	ORDER_RUN,
+	ORDER_STOP,
+	ORDERS,
+} order_t;
+
+/* What a command says of a chip that it has to leave alone in its loader. */
+static void
+check_left(smlm_unit_t *unit, const model_t *m, const char *told)
+{
+	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
+	SMLM_CHECK(unit, m->first_ended && m->second_fed);
+	SMLM_CHECK(unit, says(told));
+	SMLM_CHECK(unit, strstr(desk->words, "no ESP32-S3") == NULL);
+}
+
+/* That command on what an installation left, with the fault at its at-th step. */
+static void
+check_cut_board(smlm_unit_t *unit, uint32_t written, order_t order, fault_t f, int at)
+{
+	static const char *const told[ORDERS] = {
+		[ORDER_INSTALL] = "SML/M is not installed: the board may hold only a part of "
+		    "it. Do not use the board, nor press RESET or switch it off: run this",
+		[ORDER_RUN] = "Nothing was written.\nWhat is on it may be a part of SML/M. "
+		    "Run smlm install, and do not press RESET or switch the board off before "
+		    "that.\n",
+		[ORDER_STOP] = "What is on it may be a part of SML/M. Run smlm install",
+	};
+	model_t *const m = lay_cut(written);
+	board_end_t end;
+
+	desk->fault = f;
+	desk->fault_at = at;
+	end = order == ORDER_INSTALL ? install() :
+	    command(order == ORDER_RUN ? images[1] : NULL, SMALL);
+	SMLM_CHECK_EQ(unit, m->cut_starts, 0);
+	if (end == BOARD_INSTALLED)
+		return;
+	SMLM_CHECK(unit, order == ORDER_INSTALL || end != BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, (int)m->change_count, 0);
+	if (f == FAULT_NONE || f == FAULT_SILENT || f == FAULT_UNANSWERED ||
+	    f == FAULT_REFUSED || f == FAULT_INTERRUPT) {
+		check_left(unit, m, told[order]);
+	} else if (strstr(desk->words, told[order]) == NULL) {
+		SMLM_CHECK(unit, says("run smlm install again"));
+	}
+	SMLM_CHECK(unit, f != FAULT_NONE || says("There is no SML/M on this board."));
+}
+
+/*
+ * A board that an earlier installation left with a first unit in part, and a command that
+ * ends before it erases anything, by each fault at each of its steps: no start is asked
+ * for, and where the loader still answers the words are those of the failed installation.
+ */
+static void
+test_cut_board(smlm_unit_t *unit)
+{
+	static const uint32_t written[] = { 0, UNIT - PAGE };
+
+	for (int i = 0; i < 2 * ORDERS; i++)
+		for (int at = 0; at < AT_ERASE_FIRST; at++)
+			for (fault_t f = FAULT_NONE; f < FAULTS; f++)
+				check_cut_board(unit, written[i / ORDERS],
+				    (order_t)(i % ORDERS), f, at);
 }
 
 /* A bit that does not erase is found, and ends the command before the last write. */
@@ -1736,6 +1878,9 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_install_cut_everywhere),
 	SMLM_UNIT_CASE(test_install_power),
 	SMLM_UNIT_CASE(test_install_stays_in_loader),
+	SMLM_UNIT_CASE(test_cut_board),
+	SMLM_UNIT_CASE(test_cut_board_refuses),
+	SMLM_UNIT_CASE(test_silent_chip),
 	SMLM_UNIT_CASE(test_install_worn_flash),
 	SMLM_UNIT_CASE(test_install_other_chips),
 	SMLM_UNIT_CASE(test_install_chosen),

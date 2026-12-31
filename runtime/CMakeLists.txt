@@ -837,6 +837,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "any_answer|test_stale_answers|run.SMALL. is [0-9]+, expected"
 	    "looks_again|test_lost_for_good|run.SMALL. is [0-9]+, expected"
 	    "early_report|test_early_report|run.SMALL. is [0-9]+, expected"
+	    "cut_unseen|test_cut_board|m->cut_starts is [1-9]"
 	    "first_unit_first|test_install_power|!desk->boards.0..started_part")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)

@@ -377,6 +377,17 @@ typedef enum board_holds {
 #define	BOARD_REASON_BYTES	160
 
 /*
+ * What a command saw of the firmware on a board that its chip's ROM loads.  An
+ * installation that was cut can leave a part of one, which nothing should start.
+ */
+typedef enum board_firmware {
+	BOARD_FIRMWARE_UNSEEN,
+	BOARD_FIRMWARE_WRITTEN,	/* to the end of the part that comes last */
+	BOARD_FIRMWARE_CUT,	/* that end is erased */
+	BOARD_FIRMWARE_OTHERS,	/* the chip is none that smlm installs one on */
+} board_firmware_t;
+
+/*
  * A command's outcome.  changed: a command that erases or writes was sent, so
  * what the slot holds is known only from a report.  in_loader: a board that ran
  * was taken into its loader and may be there still.  tool is how the picotool
@@ -393,6 +404,7 @@ typedef enum board_holds {
  *
  * rom: the board is loaded by its chip's ROM, holds says what the slot then holds, and
  * chip_number is Espressif's of the chip that answered, 0 for one that did not say.
+ * firmware is what was seen of the firmware on it.
  *
  * installs: the command writes the board's firmware.  Once changed is set the board
  * holds a part of one, until end is BOARD_INSTALLED; holds says nothing then.
@@ -426,6 +438,7 @@ struct board_outcome {
 	bool			rom;
 	board_holds_t		holds;
 	uint32_t		chip_number;
+	board_firmware_t	firmware;
 	size_t			port_count;
 	board_port_t		ports[SERIAL_PORTS_KEPT];
 	const char		*which;

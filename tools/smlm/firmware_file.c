@@ -13,6 +13,7 @@
 
 enum {
 	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
+	PAGE = SMLM_SLOT_ESP32S3_WRITE_BYTES,
 	HEADER_AT = SMLM_SLOT_ESP32S3_HEADER_ADDRESS,
 	/* A line of the list: a digest in hexadecimal, two characters, the name. */
 	DIGEST_DIGITS = 2 * SMLM_SHA256_BYTES,
@@ -186,7 +187,9 @@ firmware_judge(const uint8_t *bytes, size_t size, const char *name,
 	if (out->identity.format != SMLM_SLOT_FORMAT)
 		return (FIRMWARE_OTHER_FORMAT);
 	if (!is_boot_image(bytes, info.flash_bytes) ||
-	    !is_erased(bytes + HEADER_AT, UNIT))
+	    !is_erased(bytes + HEADER_AT, UNIT) ||
+	    /* An end that says of a board that an installation was cut. */
+	    is_erased(bytes + UNIT - PAGE, PAGE))
 		return (FIRMWARE_NONE);
 	out->bytes = bytes;
 	out->board = board;
