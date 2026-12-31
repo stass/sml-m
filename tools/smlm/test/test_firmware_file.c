@@ -4,12 +4,19 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* What smlm install takes for a board's firmware (firmware_file.h). */
+/*
+ * What smlm install takes for a board's firmware (firmware_file.h), with its fuzz
+ * target's findings.
+ */
 
+#define	_XOPEN_SOURCE	700
+
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "firmware_file.h"
+#include "fuzz_firmware_file.h"
 #include "sha256.h"
 #include "unit.h"
 
@@ -197,6 +204,59 @@ test_boards(smlm_unit_t *unit)
 	    &board));
 }
 
+/* Runs the fuzz target on a file with that identity line, which its list knows. */
+static void
+fuzz_changed(uint8_t *input, const char *identity)
+{
+	uint8_t *at = input;
+
+	*at++ = SMLM_FUZZ_FIRMWARE_FILE_CHANGED;
+	memcpy(at, smlm_fuzz_firmware_file_head, SMLM_FUZZ_FIRMWARE_FILE_HEAD);
+	at += SMLM_FUZZ_FIRMWARE_FILE_HEAD;
+	memcpy(at, identity, strlen(identity));
+	at += strlen(identity);
+	memcpy(at, "#  " NAME, strlen("#  " NAME));
+	at += strlen("#  " NAME);
+	(void)LLVMFuzzerTestOneInput(input, (size_t)(at - input));
+}
+
+/*
+ * The fuzz target's promises on a good file's list with each of its bytes changed, on
+ * files of this and of another board, and over its committed findings.
+ */
+static void
+test_fuzz_promises(smlm_unit_t *unit)
+{
+	static const char line[] = "#  " NAME "\n";
+	static uint8_t input[65536];
+	const struct dirent *entry;
+	char path[1024];
+	FILE *f;
+	DIR *const d = opendir(SMLM_FUZZ_FIRMWARE_FILE_FINDINGS);
+
+	for (size_t at = 0; at < sizeof(line); at++) {
+		input[0] = 0;
+		memcpy(input + 1, line, sizeof(line));
+		input[1 + at] ^= 1;
+		(void)LLVMFuzzerTestOneInput(input, sizeof(line));
+	}
+	fuzz_changed(input, IDENTITY);
+	fuzz_changed(input, "smlmicro 00000002 0.1 U-Deck\n");
+	SMLM_CHECK(unit, d != NULL);
+	while ((entry = readdir(d)) != NULL) {
+		if (entry->d_name[0] == '.')
+			continue;
+		(void)snprintf(path, sizeof(path), "%s/%s",
+		    SMLM_FUZZ_FIRMWARE_FILE_FINDINGS, entry->d_name);
+		f = fopen(path, "rb");
+		SMLM_CHECK(unit, f != NULL);
+		(void)LLVMFuzzerTestOneInput(input,
+		    fread(input, 1, sizeof(input), f));
+		(void)fclose(f);
+	}
+	(void)closedir(d);
+}
+
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_good),
 	SMLM_UNIT_CASE(test_damaged),
@@ -205,6 +265,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_unlisted),
 	SMLM_UNIT_CASE(test_wrong),
 	SMLM_UNIT_CASE(test_boards),
+	SMLM_UNIT_CASE(test_fuzz_promises),
 };
 
 int

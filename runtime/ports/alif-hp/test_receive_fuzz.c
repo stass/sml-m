@@ -5,14 +5,19 @@
  */
 
 /*
- * The receive's fuzz target (fuzz_receive.h) on the host, over inputs drawn
- * from fixed seeds: each sends a start line or a reset line as polls a
+ * The receive's fuzz target (fuzz_receive.h) on the host, over its committed
+ * findings and over inputs drawn from fixed seeds: each sends a start line or a reset line as polls a
  * random distance apart, some with a byte changed, a fault raised, a long
  * pause, idle polls or stray bytes between, from a counter start anywhere,
  * so the target sees accepted lines, each refusal and runs across the wrap.
- * The target aborts on a broken promise, which fails the test.
+ * The target aborts on a broken promise, which fails the test.  With the name
+ * of a directory it writes the first inputs there instead, the target's seed
+ * corpus.
  */
 
+#define	_XOPEN_SOURCE	700
+
+#include <dirent.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -21,7 +26,7 @@
 #include "fuzz_receive.h"
 #include "fuzz_run_line.h"
 
-enum { LINE_BYTES = SMLM_RUN_RUNNER_LINE_BYTES, RUNS = 20000 };
+enum { LINE_BYTES = SMLM_RUN_RUNNER_LINE_BYTES, RUNS = 20000, SEEDS = 64 };
 
 /* Room for the counter's start and, per byte of the line, two polls. */
 #define	INPUT_BYTES	(4 + 2 * 3 * LINE_BYTES)
@@ -76,12 +81,70 @@ draw(uint64_t *state, uint8_t input[static INPUT_BYTES])
 	return (at);
 }
 
+/* Writes input to a file of dir named by its number. */
+static bool
+write_seed(const char *dir, int number, const uint8_t *input, size_t length)
+{
+	char path[1024];
+	FILE *file;
+	bool written;
+
+	if (snprintf(path, sizeof(path), "%s/%02d", dir, number) >=
+	    (int)sizeof(path) || (file = fopen(path, "wb")) == NULL) {
+		fprintf(stderr, "test_receive_fuzz: cannot write seed %d\n",
+		    number);
+		return (false);
+	}
+	written = fwrite(input, 1, length, file) == length;
+	return (fclose(file) == 0 && written);
+}
+
+/* Runs every committed finding; false when one cannot be read. */
+static bool
+replay(void)
+{
+	static uint8_t input[4096];
+	const struct dirent *entry;
+	char path[1024];
+	FILE *file;
+	DIR *const dir = opendir(SMLM_ALIF_HP_FUZZ_FINDINGS);
+
+	if (dir == NULL)
+		return (false);
+	while ((entry = readdir(dir)) != NULL) {
+		if (entry->d_name[0] == '.')
+			continue;
+		(void)snprintf(path, sizeof(path), "%s/%s",
+		    SMLM_ALIF_HP_FUZZ_FINDINGS, entry->d_name);
+		file = fopen(path, "rb");
+		if (file == NULL) {
+			(void)closedir(dir);
+			return (false);
+		}
+		smlm_alif_hp_fuzz_receive(input,
+		    fread(input, 1, sizeof(input), file));
+		(void)fclose(file);
+	}
+	return (closedir(dir) == 0);
+}
+
 int
-main(void)
+main(int argc, char **argv)
 {
 	uint64_t state = 0x9e3779b97f4a7c15u;
 	uint8_t input[INPUT_BYTES];
 
+	if (argc == 2) {
+		for (int seed = 0; seed < SEEDS; seed++)
+			if (!write_seed(argv[1], seed, input, draw(&state, input)))
+				return (1);
+		return (0);
+	}
+
+	if (!replay()) {
+		printf("test_receive_fuzz: a finding was not read\n");
+		return (1);
+	}
 	for (int run = 0; run < RUNS; run++) {
 		size_t length = draw(&state, input);
 

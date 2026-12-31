@@ -54,7 +54,7 @@ run_usb(const uint8_t *text, size_t size)
 {
 	char *const copy = malloc(size + 1);
 	uint16_t vendor, product;
-	uint8_t bus, address;
+	uint8_t bus, address, interface, hub, port;
 	char again[64];
 
 	REQUIRE(copy != NULL);
@@ -68,6 +68,11 @@ run_usb(const uint8_t *text, size_t size)
 	}
 	if (usb_text_location(copy, &bus, &address))
 		REQUIRE(strstr(copy, " ugen=ugen") != NULL);
+	if (usb_text_interface(copy, &interface))
+		REQUIRE(strstr(copy, " interface=") != NULL);
+	if (usb_text_socket(copy, &hub, &port))
+		REQUIRE(strncmp(copy, "bus=", strlen("bus=")) == 0 &&
+		    strstr(copy, " hubaddr=") != NULL);
 	free(copy);
 }
 

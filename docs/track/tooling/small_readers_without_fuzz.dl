@@ -1,0 +1,21 @@
+item(id: :small_readers_without_fuzz, title: "Some small readers of files and of what a system says have no fuzz target", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    A look over every reader of untrusted input, beside what `make soak` runs, found these without
+    a target. Each is short, and most are made of readers that have one.
+
+    Easy, a pure function over bytes: `schedule_read` (`smlm --schedule FILE`), whose inputs are
+    those of `fuzz_trace`; `fault_image_read`, `shared_heap_read` and `bluetooth_image_read` over
+    a whole image (the container's, the source map's and the needs' readers under them are fuzzed);
+    `serial_ports_add`; `pages_of_uf2` of tools/board/rp2350_installation.rb and the readers of
+    tools/board/firmware_file.rb and firmware_flash.rb, which read our own build's files; `fields`
+    of tools/board/banglejs2_rehearsal.rb; and what web/texts.ts takes from the browser's storage.
+
+    Not apart from their input or output yet: the attributes of a USB device in
+    tools/smlm/usb_devices_{linux,macos,freebsd}.c, and `class_request` of
+    runtime/ports/rp2/console.c.
+
+    Of the compiler: manifest.ml and library_names.ml read a project's file with seeded cases
+    alone, where the tables under them (toml_table.ml) are fuzzed.
+    """).
+}

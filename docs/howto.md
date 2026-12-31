@@ -6256,7 +6256,8 @@ Run from repo root.
   writes from the slot's row, registers by a named operation, negative test `rom_register_by_*_refused`);
   `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. `smlm install [--board W] BOARD [FILE]` =
   `install_command.{h,c}` (arguments, paths, words) over `firmware_file.{h,c}` (file judged by `SHA256SUMS` beside it +
-  the board's row; a new board needs its row alone) -> `board_install()` -> `rom_board_install()`, commands from
+  the board's row; a new board needs its row alone;
+  fuzz target `fuzz_firmware_file`, findings `runtime/test/fuzz/firmware_file/`) -> `board_install()` -> `rom_board_install()`, commands from
   `rom_command_install()` alone (whole file, first unit last); in the emulator cases `INSTALLS` of the suite below, over
   `tdeck_emulated`; compared w/ flash by the ROM's MD5 (`compare()`, `rom_command_digest()`, `md5.{h,c}`; seed `any_digest`);
   one whole installation there = 44 s, 8 s on a T-Deck; bound of the whole = `INSTALL_MS` (`talk_t.ends`). A failed command starts the chip only through `leave()`, by what `see_firmware()` saw of the first unit's last page (`board_outcome_t.firmware`; seed `cut_unseen`, emulator case `install_ends_early`). On a board never reset a chip w/ an erased or partial first unit w/o a hand at BOOT;
@@ -6378,7 +6379,8 @@ Run from repo root.
   refused at configure; CC change -> remove `DIR/runtime/soak`).
   Fuzzing build `DIR/runtime/soak` (`SMLM_FUZZER=ON`: sanitizer build,
   all objects `-fsanitize=fuzzer-no-link`, libFuzzer binaries
-  `test/fuzz_admission`, `test/fuzz_container`, `test/fuzz_shapes`);
+  `test/fuzz_admission`, `test/fuzz_container`, `test/fuzz_shapes`; a port's own, as
+  `fuzz_alif_hp_receive`, is built + added to the run by its `host_tests.cmake`: `SMLM_PORT_FUZZ`);
   CMake target `soak` runs
   `runtime/test/soak.rb`, per target (`--fuzz NAME:FUZZER:SEEDS`): seeds
   afresh -> `test/soak/NAME/seeds/`, libFuzzer `SOAK_TIME` s (default

@@ -2603,6 +2603,17 @@ target_link_libraries(smlm_fuzz_board_text PUBLIC smlm_board)
 add_executable(fuzz_board_text_seeds fuzz_board_text_seeds.c)
 target_link_libraries(fuzz_board_text_seeds PRIVATE smlm_fuzz_board_text)
 
+# The fuzz target of what smlm install judges (fuzz_firmware_file.h), for
+# test_firmware_file, which runs the committed findings through it, and for
+# fuzz_firmware_file_seeds, which writes its seed corpus.
+add_library(smlm_fuzz_firmware_file STATIC fuzz_firmware_file.c)
+target_include_directories(smlm_fuzz_firmware_file PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_firmware_file PUBLIC smlm_board)
+add_executable(fuzz_firmware_file_seeds fuzz_firmware_file_seeds.c)
+target_link_libraries(fuzz_firmware_file_seeds PRIVATE
+    smlm_fuzz_firmware_file)
+
 # The checks of the lines that tests write by hand.
 add_library(smlm_line_checks STATIC line_checks.c)
 target_include_directories(smlm_line_checks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
@@ -4539,7 +4550,8 @@ set_tests_properties(counter_chokepoint_seed_refused PROPERTIES
 # libFuzzer binary, compiled from its own source since libFuzzer supplies
 # main, and the soak run, soak.rb, which make soak starts.  The run takes
 # the strict sanitizer options of the tests, and its bounds from make soak
-# through the environment.
+# through the environment.  A port's host_tests.cmake adds its own targets in
+# the soak target's property SMLM_PORT_FUZZ.
 if(SMLM_FUZZER)
 	# An input is what the collector's program is made from, not bytes that the
 	# runtime compares: telling the engine of comparisons takes half the time.
@@ -4592,6 +4604,10 @@ if(SMLM_FUZZER)
 	add_executable(fuzz_board_text fuzz_board_text.c)
 	target_link_libraries(fuzz_board_text PRIVATE smlm_board)
 	target_link_options(fuzz_board_text PRIVATE -fsanitize=fuzzer)
+
+	add_executable(fuzz_firmware_file fuzz_firmware_file.c)
+	target_link_libraries(fuzz_firmware_file PRIVATE smlm_board)
+	target_link_options(fuzz_firmware_file PRIVATE -fsanitize=fuzzer)
 
 	add_executable(fuzz_rom_board fuzz_rom_board.c)
 	target_link_libraries(fuzz_rom_board PRIVATE smlm_board)
@@ -4662,6 +4678,7 @@ if(SMLM_FUZZER)
 	        --fuzz loader:$<TARGET_FILE:fuzz_loader>:$<TARGET_FILE:fuzz_loader_seeds>
 	        --fuzz button_loader:$<TARGET_FILE:fuzz_button_loader>:$<TARGET_FILE:fuzz_button_loader_seeds>
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
+	        --fuzz firmware_file:$<TARGET_FILE:fuzz_firmware_file>:$<TARGET_FILE:fuzz_firmware_file_seeds>
 	        --fuzz serial_board:$<TARGET_FILE:fuzz_serial_board>:$<TARGET_FILE:fuzz_serial_board_seeds>
 	        --fuzz rom_board:$<TARGET_FILE:fuzz_rom_board>:$<TARGET_FILE:fuzz_rom_board_seeds>
 	        --fuzz schemas:$<TARGET_FILE:fuzz_schemas>:$<TARGET_FILE:fuzz_schemas_seeds>
@@ -4674,7 +4691,8 @@ if(SMLM_FUZZER)
 	        --fuzz bluetooth_check:$<TARGET_FILE:fuzz_bluetooth_check>:$<TARGET_FILE:fuzz_bluetooth_check_seeds>
 	        --schedules $<TARGET_FILE:test_schedules>
 	        --dir ${CMAKE_CURRENT_BINARY_DIR}/soak
-	    USES_TERMINAL VERBATIM)
+	        "$<GENEX_EVAL:$<TARGET_PROPERTY:soak,SMLM_PORT_FUZZ>>"
+	    COMMAND_EXPAND_LISTS USES_TERMINAL VERBATIM)
 	add_dependencies(soak fuzz_admission fuzz_admission_seeds
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_collector fuzz_collector_seeds
@@ -4682,6 +4700,7 @@ if(SMLM_FUZZER)
 	    fuzz_slot fuzz_slot_seeds fuzz_loader fuzz_loader_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
+	    fuzz_firmware_file fuzz_firmware_file_seeds
 	    fuzz_serial_board fuzz_serial_board_seeds
 	    fuzz_rom_board fuzz_rom_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_needs fuzz_needs_seeds

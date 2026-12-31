@@ -4,8 +4,9 @@
 # (receive.h), a pure decision, built for the machine the build runs on.
 # alif_hp_receive runs the run frame's line cases; each seed builds it with
 # one decision broken, and the test must fail.  alif_hp_receive_fuzz runs
-# the receive's fuzz target (fuzz_receive.h) over inputs drawn from fixed
-# seeds; a fuzzing build also links the target for libFuzzer.
+# the receive's fuzz target (fuzz_receive.h) over its committed findings and
+# over inputs drawn from fixed seeds, or writes the first of them as the seed corpus of make soak, for which
+# a fuzzing build links the target with libFuzzer.
 # alif_hp_timer runs the engine's timer (timer.h) over a model of the
 # counter and its compare, with the port's figures and again with a compare
 # write that takes effect after the reading behind it; each seed breaks one
@@ -33,6 +34,8 @@ add_executable(alif_hp_receive_fuzz ${smlm_alif_hp_dir}/test_receive_fuzz.c
 target_include_directories(alif_hp_receive_fuzz PRIVATE ${smlm_alif_hp_dir}
     ${smlm_alif_hp_dir}/../../include)
 target_link_libraries(alif_hp_receive_fuzz PRIVATE smlm_fuzz_run_line)
+target_compile_definitions(alif_hp_receive_fuzz PRIVATE
+    "SMLM_ALIF_HP_FUZZ_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/alif_hp_receive\"")
 add_test(NAME alif_hp_receive_fuzz COMMAND alif_hp_receive_fuzz)
 
 if(SMLM_FUZZER)
@@ -43,6 +46,9 @@ if(SMLM_FUZZER)
 	    ${smlm_alif_hp_dir} ${smlm_alif_hp_dir}/../../include)
 	target_link_libraries(fuzz_alif_hp_receive PRIVATE smlm_run_lines)
 	target_link_options(fuzz_alif_hp_receive PRIVATE -fsanitize=fuzzer)
+	set_property(TARGET soak APPEND PROPERTY SMLM_PORT_FUZZ --fuzz
+	    alif_hp_receive:$<TARGET_FILE:fuzz_alif_hp_receive>:$<TARGET_FILE:alif_hp_receive_fuzz>)
+	add_dependencies(soak fuzz_alif_hp_receive alif_hp_receive_fuzz)
 endif()
 
 # A timer test NAME, with these definitions in the timer and the test.  A

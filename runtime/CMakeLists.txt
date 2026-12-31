@@ -684,6 +684,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		target_link_libraries(${test} PRIVATE smlm_board smlm_unit)
 		add_test(NAME ${test} COMMAND ${test})
 	endforeach()
+	target_link_libraries(test_firmware_file PRIVATE smlm_fuzz_firmware_file)
+	target_compile_definitions(test_firmware_file PRIVATE
+	    "SMLM_FUZZ_FIRMWARE_FILE_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/firmware_file\"")
 	# What an image asks of the radio, on images laid out here.
 	add_executable(test_bluetooth_words
 	    ${smlm_root}/tools/smlm/test/test_bluetooth_words.c)
