@@ -48,6 +48,12 @@ class Desk
     wrong("#{name}, #{what}", said || "not found out")
   end
 
+  # The acts of an example, or of one with a change, for a test that needs those of two runs.
+  def play(name, program: nil, **how)
+    acts, refused = acts_of(name, nil, program, {}, how)
+    refused ? abort("#{name}: #{NO_RUN}: #{refused}") : acts
+  end
+
   def wrong(what, message)
     @failures += 1
     puts "#{what}: #{message}"

@@ -319,7 +319,8 @@ handed its pin.
   [a page](docs/language/games.md) builds a game with a ball and a bat step by step.
   [examples/catch](examples/catch/catch.sml) is that game.
   [examples/snake](examples/snake/snake.sml) and [examples/gaps](examples/gaps/gaps.sml), a
-  flier with one button and a buzzer, are two more. Nobody has played them on a board yet.
+  flier with one button and a buzzer, are two more, and [examples/wall](examples/wall/wall.sml)
+  is a wall of colored bricks on the T-Deck. Nobody has played them on a board yet.
 - **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
   [a sensor of distance](docs/language/distance.md) and
   [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`

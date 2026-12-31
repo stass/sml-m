@@ -7,14 +7,14 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The three games, and each program that the page docs/language/games.md
-# prints, are played by hands on the runner's buttons, and the page's games are the
-# examples to the byte. The program of docs/language/tones.md that plays a row of pitches
+# (runner_bluetooth.h). The four games, and each program that the page
+# docs/language/games.md prints, are played by hands on the runner's buttons or its
+# trackball, and the page's games are the examples to the byte. The program of docs/language/tones.md that plays a row of pitches
 # beside its loop is played so too. The lines that RUNNER prints must say what the program
 # is for, and none that a process faulted. A seeded fault is a program, a project file or a
 # library with one change, which must be found out by the same words. What a person sees
-# on the glass of a screen, on 25 LEDs or on a panel is held against a picture that is kept
-# (pictures.rb).
+# on the glass of a screen, in color too, on 25 LEDs or on a panel is held against a
+# picture that is kept (pictures.rb).
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -571,22 +571,29 @@ end
 # is beside it.
 def bat_on(glass) = glass.dots(0, 61, 128, 1).first.then { |row| [row.index("1"), row.rindex("1")] }
 
-# What a game prints when it is over, and the glasses before that and behind it.
-def one_game(glasses)
-  over = glasses.index { |glass| glass.line(0) == "Game over" } or return [nil, glasses, []]
+# What a game prints below these words when it is over, and the glasses before that and behind it.
+def one_game(glasses, words = "Game over")
+  over = glasses.index { |glass| glass.line(0) == words } or return [nil, glasses, []]
   [glasses[over].line(1), glasses.first(over), glasses.drop(over + 1)]
 end
 
-# A game's play from its start to the print behind it takes no more steps, bytes and
-# exchanges for each frame, all of it counted, than one frame of a game like it is stated to.
-def dear(acts, steps:, bytes:, exchanges:)
-  frames = acts.calls(0, 0).size
-  sent = acts.sent(1)
-  { steps => acts.steps, bytes => sent.sum(&:size), exchanges => sent.size }.each do |most, all|
+# What a run took: the steps, and the bytes and the exchanges of the screen.
+def taken(acts, screen)
+  sent = acts.sent(screen)
+  [acts.steps, sent.sum(&:size), sent.size]
+end
+
+# So many frames took no more steps, bytes and exchanges for each, all of it counted, than one
+# frame of a game like theirs is stated to.
+def dear(frames, taken, steps:, bytes:, exchanges:)
+  [steps, bytes, exchanges].zip(taken) do |most, all|
     return "#{frames} frames take #{all}, where #{most} are the most for each" if all.zero? || all > most * frames
   end
   nil
 end
+
+# The same of a game's play from its start to the print behind it, by the looks at its first button.
+def dear_play(acts, **most) = dear(acts.calls(0, 0).size, taken(acts, 1), **most)
 
 # The games are run by the runner that counts.  Of catch and snake: 0 left, 1 oled, 2 right; of
 # gaps: 0 button, 1 oled, 2 speaker.
@@ -606,7 +613,7 @@ catches = lambda do |acts|
   elsif scores != SCORES then "it shows the scores #{scores}"
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
   elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
-  else Pictures.against("catch", game.last.dots) || dear(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
+  else Pictures.against("catch", game.last.dots) || dear_play(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
   end
 end
 played = { hands: CATCHES, lines: 60_000, stop: 26_500 }
@@ -653,7 +660,7 @@ bites = lambda do |acts|
   elsif maps.last.map { _1.tr("o", ".") } != BITTEN then "at the end it is #{maps.last}"
   elsif across.size < 4 then "the next snake turns at its step #{across.size}"
   elsif down.zero? || rows.last.max != 4 then "the next snake goes down #{down} times and then lies in the rows #{rows.last}"
-  else dear(acts, steps: 4_394, bytes: 36, exchanges: 6)
+  else dear_play(acts, steps: 4_394, bytes: 36, exchanges: 6)
   end
 end
 played_too = { hands: TURNS, lines: 40_000, stop: 9_000 }
@@ -731,7 +738,7 @@ flies = lambda do |acts|
   elsif tops.last(20) != [0] * 20 then "at the top the flier is at #{tops.last(20)}"
   elsif falls.last != 55 || fallen.last.dots(24, 60, 9, 4) != FLIER.first(4) then "the flier falls to #{falls.last} and then not to 60"
   elsif sounds.first(expected.size) != expected then "it sounds #{sounds}"
-  else dear(acts, steps: 9_620, bytes: 169, exchanges: 13.3)
+  else dear_play(acts, steps: 9_620, bytes: 169, exchanges: 13.3)
   end
 end
 flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
@@ -747,6 +754,74 @@ games.holds("gaps", **flown, &flies)
   "a beep that does not end" => { "Tone.set (speaker, if isPoint then 988 else 0)" => "if isPoint then Tone.set (speaker, 988) else ()" },
   "a list that is turned round at each frame" => { "scoreText :: flier :: wallBoxes" => "if speed mod 2 = 0 then List.rev (scoreText :: flier :: wallBoxes) else scoreText :: flier :: wallBoxes" } }.each do |what, change|
   games.caught(what, "gaps", program: change, **flown, &flies)
+end
+
+# The place of each brick of the wall, and those that are seen, by the dots of two corners.
+BRICKS = [24, 34, 44, 54].product([*0...10]).map { |y, column| [32 * column + 1, y] }.freeze
+def bricks_on(glass) = BRICKS.count { |x, y| glass.dots(x, y, 1, 1) + glass.dots(x + 29, y + 7, 1, 1) == %w[1 1] }
+
+# A trackball that is rolled by so many steps, a look apart, so many looks after one another.
+def rolls(*looks) = looks.flat_map { |wait, steps| [wait, *[1] * (steps - 1)] }
+
+# Hands on the trackball for a game of three balls.  The bat hits the first one twice, and between
+# them goes to the right edge and to the left one; the second ball falls beside it; and the third it
+# hits once.  Twice a ball comes down onto a brick from above.  Of the wall: 0 bus, 1 command,
+# 2 left, 3 light, 4 right.
+ROLLS = { 2 => [*rolls([1, 12], [110, 3], [4, 12], [120, 6], [87, 12]), 164, 9999],
+          4 => [*rolls([37, 23], [66, 3], [45, 8], [249, 5]), 94, 9999] }.freeze
+breaks = lambda do |acts|
+  said, game, behind = one_game(acts.color_glasses(bus: 0, line: 1))
+  scores = game.map { _1.line(0) }
+  left = game.map { bricks_on(_1) }
+  bats = game.map { |glass| glass.dots(0, 233, 320, 1).first }
+  starts, ends = [bats.map { _1.index("1") }, bats.map { _1.rindex("1") }]
+  if said != "score 10" then "the game ends with #{said.inspect}"
+  elsif scores != left.map { (40 - _1).to_s } then "it shows the scores #{scores.uniq} for #{left.uniq} bricks"
+  elsif game.size != 523 then "the game has #{game.size} frames"
+  elsif [starts.min, ends.min, starts.max, ends.max] != [0, 47, 272, 319] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
+  elsif acts.timed_calls(3, 0) != [[acts.timed_calls(2, 0).first.first, [1], []]] then "the light is #{acts.timed_calls(3, 0)}, not on as the first ball starts"
+  elsif behind.empty? || [behind.first.line(0), bricks_on(behind.first)] != ["0", 40] then "no game follows"
+  else Pictures.against("wall", game[-20].rows) # the last ball falls
+  end
+end
+rolled = { hands: ROLLS, lines: 60_000, stop: 21_500 }
+games.holds("wall", **rolled, &breaks)
+{ "a brick that stays" => { "val (hitBricks, wall)" => "val (hitBricks, _)" },
+  "a ball that flies through bricks" => { "else ~dy" => "else dy" },
+  "a ball that flies through the bat" => { "if isHit then ~ballSpeed" => "if false then ~ballSpeed" },
+  "a bat that does not aim" => { "if isHit then Int.quot (x + 4 - batX - batWidth div 2, 6)" => "if isHit then dx" },
+  "a bat that leaves the screen" => { "Int.max (batX - batStep, 0)" => "batX - batStep" },
+  "a step of which every second is lost" => { "leftNow <> leftBefore" => "leftBefore andalso not leftNow" },
+  "a level of the last ball that moves the next bat" => { "(Pin.read left, Pin.read right)" => "(not (Pin.read left), Pin.read right)" },
+  "a light that comes on over nothing" => { "Screen.frame (screen, wholeWall);" => "", "Pin.set (light, true);" => "Pin.set (light, true); Screen.frame (screen, wholeWall);" },
+  "a whole wall for each ball" => { "right, wall, count - 1)" => "right, wholeWall, count - 1)" },
+  "one color that is wrong" => { "Color.rgb (255, 170, 0)" => "Color.rgb (255, 170, 8)" } }.each do |what, change|
+  games.caught(what, "wall", program: change, **rolled, &breaks)
+end
+
+# What a frame takes is what lies between two times of one play, since the first frame and a print are
+# the whole glass, which is over three hundred times as much.
+cost = lambda do |program|
+  early, late = [1_000, 17_000].map { |stop| games.play("wall", program:, **rolled, stop:) }
+  frames = [late, early].map { _1.color_glasses(bus: 0, line: 1).size }.reduce(:-)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_472, bytes: 395, exchanges: 7.7)
+end
+cost.call(nil)&.then { games.wrong("wall", _1) }
+turned = { "bat :: ball :: wall)" => "bat :: ball :: (if y mod 8 = 0 then List.rev wall else wall))" }
+games.wrong("wall, a wall that is turned round at each second frame", "not found out") unless cost.call(turned)
+
+# A wall of one brick is beside the first ball's way up.  The ball turns at the top of the screen,
+# breaks the brick on its way down, and the game is over before that ball is lost.
+one_brick = { /^val wholeWall = .*?\]\n/m => "val wholeWall = [(270, 54, Screen.box (30, 8, white))]\n" }
+wins = lambda do |acts|
+  said, game, = one_game(acts.color_glasses(bus: 0, line: 1), "You broke the wall!")
+  "the game says #{said.inspect} behind #{game.size} frames, at the score #{game.last&.line(0)}" if [said, game.size, game.last&.line(0)] != ["", 63, "1"]
+end
+won = { hands: { 2 => [9999], 4 => [9999] }, lines: 20_000, stop: 3_500 }
+games.holds("wall", program: one_brick, **won, &wins)
+{ "a game that goes on with no brick" => { "y >= 240 orelse List.null wall" => "y >= 240" },
+  "a ball that leaves the screen at the top" => { "else if y <= 0 then ballSpeed" => "" } }.each do |what, change|
+  games.caught(what, "wall", program: { **one_brick, **change }, **won, &wins)
 end
 
 # The programs that the page prints, as examples of their own, and the changes that it prints for the game.

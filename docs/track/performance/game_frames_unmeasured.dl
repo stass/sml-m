@@ -22,6 +22,11 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on 
     T-Deck (plan L4.4): the time of a frame of the bricks in color, and of two colored
     things over one another (tracker colors_over_one_another_dear), whose processor is not modeled;
     colors at the edges of things over one another; a print between two frames.
+    Of examples/wall there (plan L6.6), played by hand for some minutes: the time of a frame, some 6 ms by
+    the model of another board's processor, and of the first one of a game, which is the whole glass (76,800 dots; counted in the scripted play, a usual frame
+    sends 120 dots in 6 exchanges, one where the bat moves too 480 in 14, and the largest 1,034 in 24); how many
+    steps of the ball a fast roll loses at one look a frame, by the steps felt and the way of the bat;
+    whether 12 dots a step, the ball's speed and the aim of the bat are fun, which only a hand can say.
   """).
   idea(name: :wall_of_bricks_within_eight_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of the wall of 32 bricks takes less than 8 ms (plan L4.3)",
     verdict: :untested, evidence: "").

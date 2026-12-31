@@ -2,7 +2,7 @@
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
 step is a whole program that shows something. Behind them come a snake, a game with one button,
-and what to know of a moving picture.
+one in color on the T-Deck, and what to know of a moving picture.
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -457,6 +457,24 @@ between `GP16` and `GND` ([what to wire](tones.md#what-to-wire)).
 
 To change it: a larger `gapHeight` is an easier game and a larger `wallSpeed` a harder one. A `lift`
 further below 0 is a stronger lift.
+
+## A game in color, on the T-Deck
+
+In [`examples/wall`](../../examples/wall/wall.sml) a ball breaks a wall of forty colored bricks, and a bat
+keeps it in the air. A game has three balls. It runs on a [LilyGO T-Deck](../t-deck.md), with that
+board's own screen and trackball, so nothing is wired. The game has no sound, since programs cannot use
+that board's speaker yet. [Its project file](../../examples/wall/wall.toml) names the parts.
+
+- **The trackball steers.** The sensor of a side changes its level, from high to low or back, once for
+  each step of the ball to that side. `leftNow <> leftBefore` is such a step, and it moves the bat by 12
+  dots. The program looks once in each frame, so of the steps of a fast roll some are lost.
+- **The wall is a list.** `List.partition` makes two lists of it: the bricks that the ball touches, and
+  those that stay. The score is how many bricks are gone.
+- **The bat aims.** The middle of the bat sends the ball straight up, and its ends send it to the side.
+- **The light comes on last.** The T-Deck's screen has a light behind it, which is dark until the first
+  picture is there.
+
+To change it: a larger `batStep` is a faster bat, and a larger `batWidth` an easier game.
 
 ## When it does not work
 

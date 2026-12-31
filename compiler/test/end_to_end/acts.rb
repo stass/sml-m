@@ -144,6 +144,31 @@ class Acts
     @lines.slice_after("0 0 slept").map { |lines| Acts.new(lines).sent(device) }.reject(&:empty?)
   end
 
+  # What a person sees on the T-Deck's color screen at each wait of the first process behind which
+  # it was drawn on, from the word that lights it on.  BUS is the screen's device, and LINE the
+  # one that is low for a command and high for the numbers behind it.
+  def color_glasses(bus:, line:)
+    glass = ColorGlass.new
+    is_command = is_drawn = false
+    told = /\A0 0 called #{line} 0 ([01]) =\z/
+    sent = /\A0 0 closed #{bus} \d+ sent (\S+)\z/
+    @lines.filter_map do |text|
+      case text
+      when told
+        is_command = $1 == "0"
+        nil
+      when sent
+        glass.take(is_command, bytes($1))
+        is_drawn = true
+        nil
+      when "0 0 slept"
+        is_seen = is_drawn && glass.lit?
+        is_drawn = false
+        glass.dup if is_seen
+      end
+    end
+  end
+
   # What a device lent and the calls of another, in the order in which they came:
   # [:lent, BYTES] and [OPERATION, ARGUMENTS, ANSWERS].
   def lent_and_called(lender, called)
@@ -176,9 +201,22 @@ end
 MEDIUM = font("spleen-8x16", [*32..126, 176])
 DIGITS = font("spleen-5x8", [32, *48..57])
 
+# What a glass shows in the medium font, whose characters are 8 dots wide.
+module Lines
+  # One of the lines of characters from the top.
+  def line(number)
+    rows = dots(0, 16 * number, self.class::WIDTH, 16)
+    (0...self.class::WIDTH).step(8).map { |x| MEDIUM.fetch(rows.map { _1[x, 8].to_i(2) }, "?") }.join.rstrip
+  end
+end
+
 # The glass of the screen, of 128 by 64 dots: the picture's memory, eight rows of 128 bytes,
 # the lowest bit of each the upper dot.
 class Glass
+  include Lines
+
+  WIDTH = 128
+
   def initialize
     @memory = Array.new(8) { Array.new(128, 0) }
   end
@@ -209,16 +247,76 @@ class Glass
     (y...y + height).map { |down| (x...x + width).map { |along| lit?(along, down) ? "1" : "0" }.join }
   end
 
-  # One of the four lines of sixteen characters of the medium font, and all of them.
-  def line(number)
-    (0...128).step(8).map { |x| MEDIUM.fetch(dots(x, 16 * number, 8, 16).map { _1.to_i(2) }, "?") }.join.rstrip
-  end
-
+  # The four lines of sixteen characters.
   def lines = [*0..3].map { line(_1) }
 
   protected
 
   attr_reader :memory
+end
+
+# The glass of the T-Deck's color screen, of 320 by 240 dots, as one sees it who holds the board:
+# its rows from the top, each the numbers of its colors.  A dot has 16 bits on the wire.
+class ColorGlass
+  include Lines
+
+  WIDTH = 320
+  HEIGHT = 240
+
+  # The numbers behind a command that set the chip up for this glass: which way its memory lies
+  # behind it, and that a dot has two bytes.  With others a person sees something else.  Whether
+  # the colors are inverted, as this glass needs it, is held by libraries.rb.
+  SET_UP = { 0x36 => [0x40], 0x3A => [0x55] }.freeze
+
+  attr_reader :rows
+
+  def initialize
+    @rows = Array.new(HEIGHT) { Array.new(WIDTH, 0) }
+    @is_lit = false
+  end
+
+  def initialize_copy(other)
+    @rows = other.rows.map(&:dup)
+  end
+
+  def lit? = @is_lit
+
+  # The dots of a rectangle, 0 for each black one and 1 for one of any other color.
+  def dots(x, y, width, height)
+    @rows[y, height].map { |row| row[x, width].map { |color| color.zero? ? "0" : "1" }.join }
+  end
+
+  # Takes a command, or numbers behind the last one: the first and the last row of a window, or
+  # column, or dots that fill the window from the top down and then from the left.
+  def take(is_command, bytes)
+    if is_command
+      @command = bytes.first
+      @filled = 0
+      @is_lit = true if @command == 0x29
+      return
+    end
+    case @command
+    when 0x2A then @down = bytes.pack("C*").unpack("n2")
+    when 0x2B then @along = bytes.pack("C*").unpack("n2")
+    when 0x2C then bytes.pack("C*").unpack("n*").each { |dot| fill(dot) }
+    else
+      raise Acts::Disorder, "the screen is not set up for a T-Deck" if SET_UP[@command] != bytes
+    end
+  end
+
+  private
+
+  def fill(dot)
+    column, row = @filled.divmod(@down.last - @down.first + 1)
+    @rows[@down.first + row][@along.first + column] = color(dot)
+    @filled += 1
+  end
+
+  # Five bits of red, six of green and five of blue as eight of each, so that white is white.
+  def color(dot)
+    red, green, blue = [dot >> 11, dot >> 5 & 63, dot & 31]
+    (red << 3 | red >> 2) << 16 | (green << 2 | green >> 4) << 8 | blue << 3 | blue >> 2
+  end
 end
 
 # What a person sees on the screen at each question that ends a show, a print or a frame,

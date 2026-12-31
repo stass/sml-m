@@ -4850,7 +4850,7 @@ Run from repo root.
   against the evaluator: `runtime/test/device_apps/NAME.{sml,toml}`, which must end,
   and the kind in `runtime/test/runner_devices.c`, whose devices print each call
   (`rainbow` for `ColorLed.strip`).
-* Games: `examples/catch`, `snake` + `gaps` (one button + buzzer; its pitches = calls of the PWM output), page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
+* Games: `examples/catch`, `snake`, `gaps` (one button + buzzer; its pitches = calls of the PWM output) + `wall`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
   a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
   turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
@@ -4858,7 +4858,10 @@ Run from repo root.
   `Acts#led_pictures` (25 LEDs over `Grid.scan`; the first column's + row's device numbers) or `Acts#panel_pictures`
   (a panel at `HUB75`: as many pixels as its line states, a draw w/o a wait behind `show` is found out; any other
   strip of the runner has 4 pixels). New or changed picture: the failure prints the file's text; look at it, then store it.
-  `catch` + `snake` print in the page byte for byte: change both; `gaps` is only linked there.
+  `catch` + `snake` print in the page byte for byte: change both; `gaps` + `wall` are only linked there.
+  `wall` = T-Deck, color, trackball (a step = a level that changed since the last look; `HANDS` counts of 1): `Acts#color_glasses`
+  reads the bytes at `SCREEN_CS` w/ the level of `SCREEN_DC` as `ColorGlass#rows` for `Pictures.against`; it takes the T-Deck's set-up alone.
+  Cost of a frame there = the difference of two runs (`Desk#play`, `dear`): a whole glass is 153,600 bytes.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
   `compiler/test/end_to_end/apps.rb` builds every one. Six of Bluetooth are the blocks of

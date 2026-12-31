@@ -150,6 +150,8 @@ A pin tells that it changed and not how often. Of steps that come faster than th
 the pin, it sees one or none. And do not hold the ball pressed while you press RST or switch the
 board on: that is the way into the chip's loader, which starts no program.
 
+[`examples/wall`](language/games.md#a-game-in-color-on-the-t-deck) is a game that is steered with the ball.
+
 ## 5. Draw on the screen
 
 The screen is 320 dots wide and 240 high, in color. The library `screen` draws on it. Put this in
