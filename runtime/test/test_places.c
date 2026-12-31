@@ -223,13 +223,12 @@ config_of(const smlm_board_t *on, uint32_t room)
 	    .kinds = kinds, .kind_count = KINDS, .board = on });
 }
 
-/* An engine over on in an arena that something else has filled before. */
+/* An engine of cfg in one arena, which something else has filled before. */
 static void
-host_open(smlm_unit_t *unit, host_t *h, const smlm_board_t *on, uint32_t room)
+host_open_as(smlm_unit_t *unit, host_t *h, smlm_config_t cfg)
 {
 	static const smlm_port_t port = { .now = now, .alarm = alarm_at,
 	    .tick_hz = 1000000 };
-	const smlm_config_t cfg = config_of(on, room);
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 
 	memset(configured, 0, sizeof(configured));
@@ -239,6 +238,13 @@ host_open(smlm_unit_t *unit, host_t *h, const smlm_board_t *on, uint32_t room)
 	memset(h->normal, LEFT, arena.bytes);
 	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
 	h->bytes = arena.bytes;
+}
+
+/* An engine over on whose loads have room bytes. */
+static void
+host_open(smlm_unit_t *unit, host_t *h, const smlm_board_t *on, uint32_t room)
+{
+	host_open_as(unit, h, config_of(on, room));
 }
 
 typedef struct {
@@ -566,13 +572,17 @@ test_largest_is_named(smlm_unit_t *unit)
 	}
 }
 
-/* No device is to blame where the memory that is short has no storage in it. */
+/*
+ * No device is to blame where the memory that is short has no storage in it: one is
+ * where FAST has no share, so that the block lies beside the storage.
+ */
 static void
 test_lack_of_fast(smlm_unit_t *unit)
 {
 	static const uint8_t table[] = { 0, 0, 0, 15 };
-	smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
+	smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = ROOM,
 	    SMLM_STARTS(1), .needs = 2 };
+	smlm_config_t cfg = config_of(&board, ROOM);
 	smlm_asm_t code = { .size = 0 };
 	smlm_health_report_t report;
 	host_t h;
@@ -583,11 +593,16 @@ test_lack_of_fast(smlm_unit_t *unit)
 	a.size = smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code),
 	    table, sizeof(table), &class, 1, needs, a.image);
 	SMLM_CHECK(unit, a.size != 0);
-	host_open(unit, &h, &board, ROOM);
-	SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_ERR_MEMORY);
-	smlm_health(h.e, &report);
-	SMLM_CHECK_EQ(unit, report.refusal.rule, SMLM_RULE_NONE);
-	free(h.normal);
+	for (uint32_t share = 0; share <= SMLM_ARENA_ALIGN;
+	    share += SMLM_ARENA_ALIGN) {
+		cfg.fast_bytes = share;
+		host_open_as(unit, &h, cfg);
+		SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_ERR_MEMORY);
+		smlm_health(h.e, &report);
+		SMLM_CHECK_EQ(unit, report.refusal.rule, share == 0 ?
+		    SMLM_RULE_STORAGE_FINDS_NO_ROOM : SMLM_RULE_NONE);
+		free(h.normal);
+	}
 }
 
 /*

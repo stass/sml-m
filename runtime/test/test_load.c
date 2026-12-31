@@ -546,7 +546,6 @@ test_load_class_refusals(smlm_unit_t *unit)
 #define	COUNTS(n, slots_, memory_)					\
 	.start = (n), .slots = (slots_), .memory = (memory_)
 #define	NORMAL	SMLM_IMAGE_PROCESS_MEMORY_NORMAL
-#define	FAST	SMLM_IMAGE_PROCESS_MEMORY_FAST
 	const struct {
 		smlm_class_t	 classes[2];
 		size_t		 count;
@@ -604,13 +603,9 @@ test_load_class_refusals(smlm_unit_t *unit)
 		{ { good, { 0, SMLM_APP_STACK, 64, 0,
 		    COUNTS(1, 1, NORMAL), .argument = 1, .mailbox_bytes = 12 } },
 		    2, SMLM_ERR_IMAGE },
-		/* The engine has no share of FAST. */
-		{ { { 0, SMLM_APP_STACK, 64, 0,
-		    COUNTS(1, 1, FAST) } }, 1, SMLM_ERR_MEMORY },
 	};
 #undef COUNTS
 #undef NORMAL
-#undef FAST
 	smlm_config_t cfg = small_config();
 	image_t image;
 
@@ -704,6 +699,32 @@ test_shared_heap_demand(smlm_unit_t *unit)
 	    demands[0].scratch == demands[1].scratch);
 }
 
+/* A load of image under cfg writes no byte of a FAST arena without a share. */
+static void
+check_unused_fast(smlm_unit_t *unit, smlm_config_t cfg, const image_t *image)
+{
+	enum { UNUSED = 4096, LEFT = 0xa5 };
+	const smlm_port_t port = { .now = now_zero, .alarm = alarm_none,
+	    .tick_hz = 1000000 };
+	const smlm_image_t host = { .bytes = image->bytes, .size = image->size };
+	smlm_arena_t arenas[2] = { { .memory_class = SMLM_MEMORY_NORMAL } };
+	smlm_engine_t *e;
+	uint8_t *fast;
+
+	SMLM_CHECK_EQ(unit, smlm_size_arenas(arenas, 1, &cfg), SMLM_OK);
+	arenas[0].base = smlm_unit_alloc(arenas[0].bytes);
+	fast = smlm_unit_alloc(UNUSED);
+	memset(fast, LEFT, UNUSED);
+	arenas[1] = (smlm_arena_t){ .base = fast, .bytes = UNUSED,
+	    .memory_class = SMLM_MEMORY_FAST };
+	SMLM_CHECK_EQ(unit, smlm_init(&e, arenas, 2, &cfg, &port), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_load(e, &host, NULL, NULL), SMLM_OK);
+	for (size_t i = 0; i < UNUSED; i++)
+		SMLM_CHECK_EQ(unit, fast[i], LEFT);
+	free(fast);
+	free(arenas[0].base);
+}
+
 /*
  * The FAST share holds the blocks of the classes that name it, and one
  * alignment unit less refuses the load, whatever NORMAL has left.
@@ -738,6 +759,10 @@ test_fast_share(smlm_unit_t *unit)
 	fixture_free(&f);
 	cfg.fast_bytes -= SMLM_ARENA_ALIGN;
 	check_fails(unit, cfg, 0, &image, SMLM_ERR_MEMORY);
+	/* Without a share NORMAL's has to hold them, though a FAST arena lies by. */
+	cfg.normal_bytes += cfg.fast_bytes + SMLM_ARENA_ALIGN;
+	cfg.fast_bytes = 0;
+	check_unused_fast(unit, cfg, &image);
 	free(image.bytes);
 }
 

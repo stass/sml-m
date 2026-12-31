@@ -107,6 +107,8 @@ typedef struct load {
 	/* The most registration slots of a process of any class. */
 	uint32_t		 registrations;
 	uint32_t		 heap;
+	/* Whether FAST has a share: without one its classes lie in NORMAL. */
+	bool			 has_fast;
 	smlm_app_figures_t	 app;
 	/*
 	 * Where the kinds of the classes' needs lie in the NORMAL block, then the
@@ -374,9 +376,10 @@ restarts(const load_t *load, uint32_t index, uint32_t *next,
 
 /*
  * Lays out the blocks of class index of the load after those l holds, in the
- * memory class it names.  A class that shares a heap has the one that the load
- * gives.  False when a block, or the layout with them, is too large for any
- * arena, and for a class that shares where none did when that was judged.
+ * memory class it names, or in NORMAL where it names FAST and that has no
+ * share.  A class that shares a heap has the one that the load gives.  False
+ * when a block, or the layout with them, is too large for any arena, and for a
+ * class that shares where none did when that was judged.
  */
 static bool
 place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
@@ -393,7 +396,8 @@ place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
 		out->class.heap_space_bytes = load->heap;
 #endif
 #ifndef SMLM_LOADER_SEED_MEMORY_IGNORED
-	out->memory = out->class.memory == SMLM_IMAGE_PROCESS_MEMORY_FAST ?
+	out->memory = load->has_fast &&
+	    out->class.memory == SMLM_IMAGE_PROCESS_MEMORY_FAST ?
 	    SMLM_MEMORY_FAST : SMLM_MEMORY_NORMAL;
 #else
 	/* Seeded fault: every block is in NORMAL. */
@@ -1034,7 +1038,7 @@ settle_layout(const smlm_engine_t *e, load_t *load, smlm_demand_t *demand)
 smlm_err
 smlm_load_demand(const smlm_sections_t *sections, smlm_demand_t *out)
 {
-	load_t load = { .sections = *sections };
+	load_t load = { .sections = *sections, .has_fast = true };
 	smlm_err err = plan(&load);
 
 	out->rows = 0;
@@ -1074,6 +1078,7 @@ judge_image(const smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 
 	load->sections = smlm_image_sections(&container);
 	load->sections.kinds = smlm_engine_kinds(e, &load->sections.kind_count);
+	load->has_fast = smlm_engine_has_fast(e);
 	load->tick_hz = smlm_engine_tick_hz(e);
 	err = plan(load);
 	if (err == SMLM_OK)

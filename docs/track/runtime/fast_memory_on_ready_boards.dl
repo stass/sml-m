@@ -9,4 +9,5 @@ item(id: :fast_memory_on_ready_boards, title: "A process that asks for fast memo
     What removes it: the ready-made configuration places FAST in NORMAL, with a case of its host
     test. docs/language/project-file.md says until then that the boards refuse the program.
     """).
+  closed(as: :done, note: "A configuration that states no share of FAST, as the ready-made one does, has its loads place what asks for it in NORMAL, against NORMAL's share (smlm_engine_has_fast, place() of the loader), so every firmware that shares the ready-made configuration runs such a program with the same heap as one without the key. A host that states a share is held to it as before. Cases: test_fast_program in test_ready_start, and test_lack_of_fast in test_places for a share that is too small.").
 }

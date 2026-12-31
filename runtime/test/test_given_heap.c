@@ -281,6 +281,36 @@ test_every_room(smlm_unit_t *unit)
 	}
 }
 
+/*
+ * Where FAST has no share, a program whose classes name both memories gets the
+ * heap and the places of the one that names NORMAL alone, in every room.
+ */
+static void
+test_no_fast_share(smlm_unit_t *unit)
+{
+	const program_t normal = four_slots(SMLM_IMAGE_PROCESS_MEMORY_NORMAL);
+	const program_t fast = four_slots(SMLM_IMAGE_PROCESS_MEMORY_FAST);
+	built_t in_normal, in_fast;
+	needs_t needs;
+	host_t a, b;
+
+	measure(unit, normal, needs);
+	build(&in_normal, with_heap(normal, 4 * SHARE, true));
+	build(&in_fast, with_heap(fast, 4 * SHARE, true));
+	for (size_t room = needs[LEAST].normal - SMLM_ARENA_ALIGN;
+	    room <= needs[SHARE].normal; room += SMLM_ARENA_ALIGN) {
+		const uint32_t want = most(needs, 0, room);
+
+		engine_open(unit, &a, 1, 0, room);
+		engine_open(unit, &b, 1, 0, room);
+		check_load(unit, &a, &in_normal, 1, want);
+		check_load(unit, &b, &in_fast, 1, want);
+		SMLM_CHECK(unit, want == 0 || alike(&a, &b));
+		free(a.normal);
+		free(b.normal);
+	}
+}
+
 /* A share for which there is no block is searched as any other. */
 static void
 test_huge_share(smlm_unit_t *unit)
@@ -480,6 +510,7 @@ test_later_processes(smlm_unit_t *unit)
 
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_every_room),
+	SMLM_UNIT_CASE(test_no_fast_share),
 	SMLM_UNIT_CASE(test_huge_share),
 	SMLM_UNIT_CASE(test_same_after_refusals),
 	SMLM_UNIT_CASE(test_order_of_loads),

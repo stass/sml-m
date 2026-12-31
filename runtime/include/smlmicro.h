@@ -144,9 +144,9 @@ enum {
 };
 
 /*
- * The kind of RAM an arena is: an SMLM_MEMORY_ constant.  FAST is for process
- * blocks that should sit in the core's fastest data memory, though this
- * runtime reads no image that asks for one there, so no load takes from it.
+ * The kind of RAM an arena is: an SMLM_MEMORY_ constant.  FAST is for the
+ * blocks of the processes whose image asks for the core's fastest data memory;
+ * they lie in NORMAL where the configuration gives FAST no byte.
  * NORMAL holds the engine's tables and the other process blocks, DMA the pool
  * blocks and transfer records that devices reach.  Numbering starts at 1, so
  * that a zeroed arena descriptor names no class.
@@ -582,7 +582,7 @@ struct smlm_board {
  */
 struct smlm_config {
 	uint64_t	period;		/* ticks in a period, below 2^62; 0: none */
-	uint32_t	fast_bytes;	/* exact room in FAST */
+	uint32_t	fast_bytes;	/* exact room in FAST; 0: its blocks lie in NORMAL */
 	uint32_t	normal_bytes;	/* ... in NORMAL */
 	uint32_t	dma_bytes;	/* ... in DMA */
 	uint32_t	apps;		/* app slots, at least 1 */

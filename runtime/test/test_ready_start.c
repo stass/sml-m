@@ -7,13 +7,16 @@
 /*
  * What the ready-made firmware decides at its start: every state of the slot, an
  * image that differs from its header's digest in any one byte, and the engine
- * that has what the board leaves of an arena.  The image lies in a block of its
- * own, so that a read past it is found.
+ * that has what the board leaves of an arena, with what it loads.  The image lies
+ * in a block of its own, so that a read past it is found.
  */
 
 #include <stdlib.h>
 #include <string.h>
 
+#include "admission.h"
+#include "assembly.h"
+#include "container_samples.h"
 #include "sha256.h"
 #include "smlm_kinds.h"
 #include "start.h"
@@ -180,12 +183,87 @@ test_config(smlm_unit_t *unit)
 	    SMLM_KINDS_COUNT, &board, &config));
 }
 
+/* What became of a program. */
+typedef struct {
+	smlm_err		loaded;
+	smlm_app_health_t	app;	/* zeroed where it was not loaded */
+} outcome_t;
+
+/*
+ * Loads a program into the ready-made engine and runs it to its end.  Its one
+ * process asks for memory, an SMLM_IMAGE_PROCESS_MEMORY_ constant, has a stack of
+ * stack_bytes, shares a heap of up to twice the arena, and returns at once.
+ */
+static void
+run_program(smlm_unit_t *unit, uint32_t memory, uint32_t stack_bytes,
+    outcome_t *out)
+{
+	static const uint8_t table[] = { 0, 0, 0, 15 };
+	const smlm_port_t port = { .now = now, .alarm = alarm,
+	    .tick_hz = 1000000 };
+	const smlm_board_t board = { .device_count = 0 };
+	const smlm_class_t class = { .stack_bytes = stack_bytes,
+	    .heap_space_bytes = 2 * ARENA_BYTES, .shares_heap = true,
+	    .start = 1, .slots = 1, .memory = memory };
+	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL,
+	    .bytes = ARENA_BYTES };
+	uint8_t bytes[SMLM_SAMPLE_MAX];
+	smlm_asm_t code = { .size = 0 };
+	smlm_engine_t *engine;
+	smlm_config_t config;
+	smlm_image_t image = { .bytes = bytes };
+
+	*out = (outcome_t){ .loaded = SMLM_OK };
+	smlm_op_ret(&code, 0, 0);
+	image.size = smlm_sample_app(code.bytes, smlm_asm_finish(&code), table,
+	    sizeof(table), &class, 1, bytes);
+	SMLM_CHECK(unit, image.size != 0);
+	SMLM_CHECK(unit, smlm_ready_config(ARENA_BYTES, smlm_kinds_table,
+	    SMLM_KINDS_COUNT, &board, &config));
+	arena.base = smlm_unit_alloc(ARENA_BYTES);
+	SMLM_CHECK_EQ(unit, smlm_init(&engine, &arena, 1, &config, &port),
+	    SMLM_OK);
+	out->loaded = smlm_ready_load(engine, &image);
+	if (out->loaded == SMLM_OK) {
+		(void)smlm_run(engine, 1000, SMLM_NEVER);
+		SMLM_CHECK(unit, smlm_health_app(engine,
+		    (smlm_app_id_t){ .number = 1 }, &out->app));
+	}
+	free(arena.base);
+}
+
+/*
+ * A program that asks for FAST runs in the memory that the board has, with the heap
+ * that it would have had without the request; and one that does not fit there is
+ * refused, whichever it asks for.
+ */
+static void
+test_fast_program(smlm_unit_t *unit)
+{
+	outcome_t normal, fast;
+
+	run_program(unit, SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 256, &normal);
+	run_program(unit, SMLM_IMAGE_PROCESS_MEMORY_FAST, 256, &fast);
+	SMLM_CHECK_EQ(unit, normal.loaded, SMLM_OK);
+	SMLM_CHECK_EQ(unit, normal.app.state, SMLM_APP_STOPPED);
+	SMLM_CHECK(unit, normal.app.given_heap_bytes > ARENA_BYTES / 4);
+	SMLM_CHECK_EQ(unit, fast.loaded, SMLM_OK);
+	SMLM_CHECK_EQ(unit, fast.app.state, SMLM_APP_STOPPED);
+	SMLM_CHECK_EQ(unit, fast.app.given_heap_bytes,
+	    normal.app.given_heap_bytes);
+	run_program(unit, SMLM_IMAGE_PROCESS_MEMORY_NORMAL, ARENA_BYTES, &normal);
+	run_program(unit, SMLM_IMAGE_PROCESS_MEMORY_FAST, ARENA_BYTES, &fast);
+	SMLM_CHECK_EQ(unit, normal.loaded, SMLM_ERR_MEMORY);
+	SMLM_CHECK_EQ(unit, fast.loaded, SMLM_ERR_MEMORY);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_present),
 	SMLM_UNIT_CASE(test_no_program),
 	SMLM_UNIT_CASE(test_too_long),
 	SMLM_UNIT_CASE(test_damaged),
 	SMLM_UNIT_CASE(test_config),
+	SMLM_UNIT_CASE(test_fast_program),
 };
 
 int

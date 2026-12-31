@@ -582,7 +582,7 @@ hold by themselves:
 | `mailbox_bytes = 512` | The room for messages that wait. The compiler makes it larger where one message needs more, and leaves it out where the program never uses the mailbox |
 | `registrations = 4` | How many timers, monitors and open questions the process may have at one time. It is 0 in a program that uses none of these, and one more for each device that the process watches |
 | `scratch_bytes = 1024` | The memory for its regions |
-| `memory = "normal"` | Which memory it lies in. `"fast"` is for boards that have a fast part |
+| `memory = "normal"` | Which memory it lies in. `"fast"` is for boards that have a fast part, and is as `"normal"` on the others |
 | `on_fault = "stop"` | What happens when something stops it: `"stop"`, `"restart"`, or `"restart-app"` to start all processes again |
 | `on_exit = "stop"` | What happens when it is done: `"stop"` or `"restart"` |
 

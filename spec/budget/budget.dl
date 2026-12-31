@@ -24,8 +24,9 @@ memory_class(id: :fast).
 memory_class(id: :normal).
 memory_class(id: :dma).
 
-# A process block is in the arena of its class, which is `fast` or
-# `normal`. Pool blocks and transfer records are in `dma`.
+# A process block is in the arena that its class names, `fast` or `normal`,
+# and in `normal` where `fast` has no byte. Pool blocks and transfer records
+# are in `dma`.
 relation process_memory(id: memory_class).
 process_memory(id: :fast).
 process_memory(id: :normal).
@@ -1094,6 +1095,15 @@ process_line(process: p, line: :control, bytes: c + k * s) if
   engine_config(name: :region_marks, value: k),
   size(name: :region_mark, bytes: s).
 
+# Where the blocks of a class lie: a board without `fast` memory places in
+# `normal` what asks for it.
+relation block_memory(process: process, memory: memory_class) one per process.
+block_memory(process: p, memory: :normal) if process(id: p, memory: :normal).
+block_memory(process: p, memory: :normal) if
+  process(id: p, memory: :fast), arena(memory: :fast, bytes: 0).
+block_memory(process: p, memory: :fast) if
+  process(id: p, memory: :fast), arena(memory: :fast, bytes: b), b > 0.
+
 # The block of one process, and the reservation of its class: one more slot
 # in a spawned class reserves that class's whole block.
 relation process_block(process: process, app: app, memory: memory_class,
@@ -1102,7 +1112,7 @@ relation process_block(process: process, app: app, memory: memory_class,
 
 process_block(process: p, app: a, memory: m, slots: s, block_bytes: b,
               reserved_bytes: b * s) if
-  process(id: p, app: a, memory: m, slots: s),
+  process(id: p, app: a, slots: s), block_memory(process: p, memory: m),
   b = sum(n) { process_line(process: p, bytes: n) }.
 
 # A process block is smaller than the limit, so every offset in it is a

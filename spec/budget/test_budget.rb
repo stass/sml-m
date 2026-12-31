@@ -1268,6 +1268,19 @@ class BudgetTest < Minitest::Test
                  edited_findings([:set, :need, { id: :logger_led }, { owner: :app }], self.class.leaves(8088 + 31))
   end
 
+  # A board without `fast` memory holds in `normal` what asks for it: the parser's
+  # block of 8,608 bytes beside the 22,928 of the rest, and a byte less refuses.
+  def test_fast_blocks_lie_in_normal_where_there_is_no_fast
+    without_fast = lambda do |normal|
+      edited([[:set, :arena, { memory: :fast }, { bytes: 0 }],
+              [:set, :arena, { memory: :normal }, { bytes: normal }]], "without_fast")
+    end
+    model = without_fast.call(31_536).check!
+    assert_equal({ fast: 0, normal: 31_536, dma: 2176 },
+                 model.rows(:arena_ledger).to_h { [_1.memory, _1.reserved] })
+    assert_equal [:required_app_does_not_fit], findings(without_fast.call(31_535)).map(&:first)
+  end
+
   # An app refused for a row takes no memory, so the app behind it is admitted at
   # exactly its demand; the place that policy keeps for the first stays taken.
   def test_an_app_refused_for_a_row_takes_no_memory

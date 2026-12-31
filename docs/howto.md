@@ -3118,7 +3118,8 @@ each test's comment names its seed).
   fill, ctx)` = the one reservation funnel (design 14 "Reservation"):
   demand {fast, normal, scratch} checked whole vs each class's room (its
   configured share, not the arena), taken cleared (FAST w/o arena ->
-  NORMAL, scratch last), `fill` runs, failure -> marks restored + no
+  NORMAL, scratch last; `fast_bytes` 0 -> `place()` of the loader puts FAST
+  classes in NORMAL, on its share: `smlm_engine_has_fast()`), `fill` runs, failure -> marks restored + no
   slot, success -> scratch given back + slot holds `smlm_admitted_t`
   (code, process slots, ready words, count; the count + ready words go to
   the scheduler by `smlm_sched_give_slots`); no other reserver; an app's

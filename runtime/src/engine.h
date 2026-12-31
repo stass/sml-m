@@ -76,7 +76,8 @@ bool		smlm_engine_layout(const smlm_config_t *cfg, size_t limit,
  * to SMLM_ARENA_ALIGN: the rows of its devices in NORMAL, in the room that the
  * funnel lent them; a block it keeps in FAST and one in NORMAL; and
  * admission's working memory in NORMAL, which it holds for the call alone.
- * The block in FAST is for the processes of the classes that name it.
+ * The block in FAST is for the processes of the classes that name it, where the
+ * configuration gives FAST a share.
  */
 typedef struct smlm_demand smlm_demand_t;
 
@@ -90,7 +91,9 @@ struct smlm_demand {
 /*
  * What smlm_load() asks of the arenas for the sections of an image, set in
  * *out: the loader's one statement of it, which a host also reads to size the
- * shares of its configuration for the images it will load.  A class that shares
+ * shares of its configuration for the images it will load.  The classes that
+ * name FAST count there: a host that gives FAST no share adds that figure to
+ * NORMAL's, each rounded up to SMLM_ARENA_ALIGN.  A class that shares
  * a heap counts with the whole of its share, which a load gives where that much
  * is left.  Its needs count for nothing: which entry each gets is a load's to
  * decide, and smlm_binding_bytes() says what that takes.  Returns SMLM_OK,
@@ -195,6 +198,12 @@ smlm_err	smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
  */
 bool		smlm_engine_overlaps(const smlm_engine_t *e, const void *bytes,
     size_t size);
+
+/*
+ * Whether the configuration states a share of FAST.  Without one what an image
+ * asks of FAST is a part of what it needs of NORMAL.
+ */
+bool		smlm_engine_has_fast(const smlm_engine_t *e);
 
 /* The ticks a second of the clock that the port reads. */
 uint32_t	smlm_engine_tick_hz(const smlm_engine_t *e);

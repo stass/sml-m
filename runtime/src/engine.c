@@ -1056,6 +1056,12 @@ smlm_engine_overlaps(const smlm_engine_t *e, const void *bytes, size_t size)
 	return (false);
 }
 
+bool
+smlm_engine_has_fast(const smlm_engine_t *e)
+{
+	return (e->config.fast_bytes != 0);
+}
+
 uint32_t
 smlm_engine_tick_hz(const smlm_engine_t *e)
 {

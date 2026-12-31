@@ -246,7 +246,7 @@ done
 | `name = "main"` | What the terminal and the other processes call it. When you write none, it is the function's name |
 | `start = 1` | How many of these processes start with the program |
 | `slots = 1` | How many of them there can be at once. It is for processes that [the program starts](#processes-that-the-program-starts), and otherwise as many as start |
-| `memory = "normal"` | Where its memory lies. `"fast"` is for boards with a quicker part, which this release has none of: they refuse the program |
+| `memory = "normal"` | Where its memory lies. `"fast"` asks for the quicker part that some boards have. A board without one, as all of this release are, runs the program as if you had written `"normal"` |
 | `scratch_bytes = 1024` | The memory for its regions |
 | `mailbox_bytes = 512` | The memory for messages that wait |
 | `registrations = 4` | How many timers, watches and awaited answers it can have at once |

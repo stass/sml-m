@@ -29,7 +29,7 @@ A facts file states the relations below and nothing else. The rows of one app ar
 | Relation | Columns | Source |
 |---|---|---|
 | `engine_abi` | `version` | The import ABI of the engine (section 14 "Boot and update", Compatibility). Exactly one row. |
-| `arena` | `memory` (`fast`, `normal`, `dma`), `bytes` | One arena per memory class (section 14, Memory classes). One row per class; a class the board lacks has 0 bytes. |
+| `arena` | `memory` (`fast`, `normal`, `dma`), `bytes` | One arena per memory class (section 14, Memory classes). One row per class; a class the board lacks has 0 bytes, and what asks for `fast` lies in `normal` where `fast` has none. |
 | `reservation` | `kind` (`engine_tables`, `diagnostics`, `loader_scratch`), `bytes` | The engine-wide lines of section 16 "RAM". One row per kind. |
 | `engine_config` | `name` (`region_marks`, `guard_reserve`, `mark_stack_entries`, `period_ms`, `app_slots`), `value` | Engine configuration (section 16 "RAM"): the region marks of every process, the alignment and guard reserve of one app in bytes, the entries of every process's mark stack (section 6 "Collection"), and the configured period in milliseconds (section 11 "Observation"), which an app's cap is fuel per and the halt figure counts restarts in; 0 is no period (section 14 "C interface"), which no app's cap allows (`cap_without_period`); and the app slots of the engine, which a selection's entries may not exceed (section 14 "Loading and starting"). One row per name. |
 | `pool_class` | `id`, `block_bytes`, `blocks` | One pool class, for the two pool lines of the ledger, which the design does not have (Finding 41). |
@@ -134,7 +134,8 @@ An entry is written inside the block of its app; the policy's rows name the app 
 | Relation | Rule |
 |---|---|
 | `process_line` | `heap` = `heap_space_bytes`; `mark_bitmap` = one bit per heap word, in whole words with a partial last word counted whole; `block_table` = one word per block, a block being the heap words of one bitmap word, so the same bytes as `mark_bitmap`; `mark_stack` = `mark_stack_entries` x `mark_stack_entry`; `start_maps` = one bit per word of the heap and of the scratch, each map in whole words; `stack`, `scratch`, `mailbox` are their keys; `registrations` = `registrations` x (`registration_header` + `max_message_bytes` of the app in whole words); `control` = `process_control_base` + `region_marks` x `region_mark`. |
-| `process_block` | `block_bytes` = the sum of its ten lines; `reserved_bytes` = `block_bytes` x `slots`, in the class's `memory`. |
+| `process_block` | `block_bytes` = the sum of its ten lines; `reserved_bytes` = `block_bytes` x `slots`, in the memory of `block_memory`. |
+| `block_memory` | Where the blocks of a class lie: the `memory` that it names, or `normal` where that is `fast` and the board has none (section 14, Memory classes and arenas). |
 | `app_line` | `processes` = the sum of the app's reservations in one memory class; `app_control` = `app_control_base` + `handle` x routes + `process_entry` x slots; `device_rows` and `device_places` = the rows and the places of the devices that the app's needs are bound to (`binding_size`); `request_metadata` = `pending_io` x `request_record`; `guard` = `engine_config guard_reserve`; `restart_history` = the times of the app's `restart_history` rows x `restart_time`. |
 | `app_memory`, `app_total` | The app's lines summed per memory class, and in all. |
 | `engine_line` | The three reservations; `transfer_records` = all drivers' records x `transfer_record`; `doorbells` = all drivers' `doorbell_slots` x `doorbell_record`; `pool_blocks` = the sum of `block_bytes` x `blocks`; `pool_metadata` = classes x `pool_class_header` + blocks x `pool_block_meta`. |

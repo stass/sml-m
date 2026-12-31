@@ -2963,7 +2963,8 @@ function(smlm_ready_test name test)
 	if(test STREQUAL "test_ready_start")
 		target_sources(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
-		target_link_libraries(${name} PRIVATE smlmicro)
+		target_link_libraries(${name} PRIVATE smlm_container_samples
+		    smlmicro)
 	else()
 		target_sources(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
