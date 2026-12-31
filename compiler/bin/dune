@@ -6,7 +6,11 @@
  (modules cli)
  (libraries checked_int code syntax driver))
 
+; SMLMC_LINK has more flags for the link of smlmc: make archive asks for the linker's
+; map with them.
+
 (executable
  (name smlmc)
  (modules smlmc)
+ (link_flags (-ccopt "%{env:SMLMC_LINK=}"))
  (libraries checked_int cli shipped_libraries host unix))

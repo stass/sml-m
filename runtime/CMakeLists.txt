@@ -561,6 +561,13 @@ if(NOT CMAKE_CROSSCOMPILING)
 	if(TARGET smlm-bluetooth)
 		add_dependencies(smlm smlm-bluetooth)
 	endif()
+	# The linker's map of each program that a person downloads, which names the
+	# objects that it has (tools/archive/mac_map.rb).
+	if(APPLE)
+		foreach(program IN ITEMS smlm smlm-verify)
+			target_link_options(${program} PRIVATE "LINKER:-map,${program}.map")
+		endforeach()
+	endif()
 
 	# smlm's load of an ESP32-S3 against the chip's own ROM, in an emulator that
 	# the caller names.

@@ -105,10 +105,27 @@ module Findings
   def program(tree, name, system:)
     path = File.join(tree, name)
     foreign = loaded(otool("-L", path)).reject { from_system?(_1) || beside?(tree, _1) }
-    foreign.map { "#{name} loads #{_1}, which is not in the archive" } + newer(path, system:, name:)
+    foreign.map { "#{name} loads #{_1}, which is not in the archive" } +
+      late(name, built_for(otool("-l", path)), system:)
   end
 
-  def newer(path, system:, name: path) = late(name, built_for(otool("-l", path)), system:)
+  # Of what a program was linked from, files with the names of its objects in each
+  # (MacMap), the first object of each that was built for a later system than the archive
+  # is for.  The linker only warns of one, and the program states the earlier system.
+  def objects(name, linked, system:)
+    linked.filter_map do |file, members|
+      answer = otool("-l", file)
+      said = members.empty? ? { file => built_for(answer) } : built_by_member(answer, file, members)
+      said.flat_map { |object, built| late("#{object}, a part of #{name},", built, system:) }.first
+    end
+  end
+
+  # The versions of each of members, objects of a library, in otool -l's answer about it.
+  # Two objects of one library can have the same name, and then the versions are of both.
+  def built_by_member(answer, library, members)
+    said = answer.split(/^#{Regexp.escape(library)}\((.+)\):$/).drop(1).each_slice(2).group_by(&:first)
+    members.uniq.to_h { |member| ["#{library}(#{member})", said.fetch(member, []).flat_map { built_for(_1.last) }.uniq] }
+  end
 
   # What is wrong with a file that was built for the versions built.
   def late(name, built, system:)
@@ -123,8 +140,11 @@ module Findings
   # The libraries in otool -L's answer, whose first line is the file itself.
   def loaded(answer) = answer.lines.drop(1).map { _1.strip.sub(/ \(compatibility version .*\z/, "") }
 
-  # The versions in otool -l's answer, one for each object.
-  def built_for(answer) = answer.scan(/^\s+minos (\S+)$/).flatten.uniq
+  # The versions in otool -l's answer, one for each object: old compilers wrote them in a
+  # command of its own for macOS.
+  def built_for(answer)
+    answer.scan(/^\s+minos (\S+)$|LC_VERSION_MIN_MACOSX\n\s+cmdsize \d+\n\s+version (\S+)$/).flatten.compact.uniq
+  end
 
   def from_system?(library) = SYSTEM.any? { library.start_with?(_1) }
 

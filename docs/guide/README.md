@@ -30,7 +30,7 @@ When something does not work, look at the end of the page first, and then at
 | DHT11 | 6 | A sensor of temperature and humidity: a small blue box with a grille |
 | Screen with the chip SSD1306 | 7 | 128 by 64 dots, four pins |
 
-Many kits for beginners have all of them. You also need a Mac with macOS 26 or later. There is no
+Many kits for beginners have all of them. You also need a Mac with macOS 14 or later. There is no
 file for Windows or Linux yet.
 
 ## What was tried

@@ -9,7 +9,7 @@ require_relative "archive"
 require_relative "device_rule"
 
 # What an archive is made of, and what its findings catch, each by a seed.  Nothing
-# here needs a build of ours or a macOS.
+# here needs a build of ours, and one test alone needs macOS.
 class TestArchive < Minitest::Test
   def setup
     @work = Dir.mktmpdir
@@ -69,7 +69,7 @@ class TestArchive < Minitest::Test
   def test_what_marks_this_machine
     build = File.join(@work, "build")
     Dir.mkdir(build)
-    options = { commit: "c", machine: "m", build:, toolchain: @work, ocaml: @work }
+    options = { commit: "c", machine: "m", build:, toolchain: @work, opam: @work }
     marks = Archive.new(options).marks
     paths = ["#{build}/kinds-c/generated.h", "#{File.realpath(build)}/x", "/Users/somebody/x", Dir.home,
              "#{Etc.getpwuid.name}'s", Socket.gethostname, "/var/folders/ab/x"]
@@ -144,6 +144,54 @@ class TestArchive < Minitest::Test
     assert_equal ["x was built for macOS 26.0, and the archive is for 11.0"], late
     assert_equal ["x does not say which macOS it was built for"], none
     assert_empty fits
+  end
+
+  # The map of a program bin/smlmc.exe that has lines for its objects.
+  def map_of(*lines)
+    path = File.join(@work, "map")
+    File.write(path, "# Path: bin/smlmc.exe\n# Arch: x86_64\n# Object files:\n" \
+                     "#{lines.each_with_index.map { |line, i| format("[%3d] %s\n", i, line) }.join}# Sections:\n[  0] \xff\n")
+    MacMap.new(path)
+  end
+
+  def test_what_a_program_of_macos_was_linked_from
+    map = map_of("linker synthesized", "/tmp/camlstartup4f2a.o", "lib/a b.a(x.o)", "lib/a b.a[2](y (1).o)", "../main.o",
+                 "/SDKs/usr/lib/libSystem.tbd", "@rpath/libusb-1.0.0.dylib")
+    assert_equal({ "/build/default/lib/a b.a" => ["x.o", "y (1).o"], "/build/main.o" => [] },
+                 map.linked("/build/default/bin/smlmc.exe"))
+    assert_raises(Refused) { map.linked("/build/default/bin/other.exe") }
+    File.write(File.join(@work, "map"), "something else\n")
+    assert_raises(Refused) { MacMap.new(File.join(@work, "map")) }
+  end
+
+  def test_what_each_object_of_a_library_was_built_for
+    answer = "Archive : lib/a.a\nlib/a.a(x.o):\n    minos 14.0\nlib/a.a(old.o):\n      cmd LC_VERSION_MIN_MACOSX\n" \
+             "  cmdsize 16\n  version 10.9\n      sdk 26.5\nlib/a.a(x.o):\n    minos 26.0\nlib/a.a(z.o):\n    minos 27.0\n"
+    assert_equal({ "lib/a.a(x.o)" => %w[14.0 26.0], "lib/a.a(old.o)" => %w[10.9], "lib/a.a(none.o)" => [] },
+                 Findings.built_by_member(answer, "lib/a.a", %w[x.o old.o none.o]))
+  end
+
+  # A program that states macOS 14 and has an object for macOS 15, in a library behind one
+  # for 14.  Only macOS has the tools for it.
+  def test_an_object_for_a_later_system
+    skip "needs macOS" unless RUBY_PLATFORM.include?("darwin")
+
+    put("main.c", "int later(void);\nint main(void) { return later(); }\n")
+    put("later.c", "int later(void) { return 0; }\n")
+    build = lambda do |system, *command|
+      assert Kernel.system({ "MACOSX_DEPLOYMENT_TARGET" => system }, *command, chdir: @tree, err: File::NULL, out: File::NULL)
+    end
+    found = %w[14.0 15.0].map do |system|
+      FileUtils.rm_f(File.join(@tree, "liblater.a"))
+      build.call(system, "cc", "-c", "later.c")
+      build.call(system, "ar", "rcs", "liblater.a", "later.o")
+      build.call("14.0", "cc", "-c", "main.c")
+      build.call("14.0", "cc", "main.o", "liblater.a", "-Wl,-map,map", "-o", "program")
+      assert_empty Findings.program(@tree, "program", system: "14.0")
+      Findings.objects("bin/program", MacMap.new(File.join(@tree, "map")).linked(File.join(@tree, "program")), system: "14.0")
+    end
+    assert_equal [[], ["#{@tree}/liblater.a(later.o), a part of bin/program, was built for macOS 15.0, " \
+                       "and the archive is for 14.0"]], found
   end
 
   def test_notices

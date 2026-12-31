@@ -11,6 +11,7 @@ require "socket"
 require "tmpdir"
 require_relative "findings"
 require_relative "firmware_parts"
+require_relative "mac_map"
 require_relative "notices"
 require_relative "parts"
 require_relative "tar_file"
@@ -21,18 +22,19 @@ require_relative "../zephyr/inputs"
 # built already:
 #
 #   ruby archive.rb --commit COMMIT --machine MACHINE --epoch SECONDS
-#       --system VERSION --program PATH=FILE... --packages FILE
-#       --findlib COMMAND --toolchain DIR --ocaml DIR --firmware DIR... --build DIR
+#       --system VERSION --program PATH=FILE,MAP... --packages FILE
+#       --findlib FILE --toolchain DIR --opam DIR --firmware DIR... --build DIR
 #
 # --commit    what the archive was made from, which its name states
 # --machine   the processor that it is for, as uname -m has it
 # --epoch     the time that every file in it bears, in seconds since 1970
 # --system    the oldest macOS that it is for
-# --program   a program or a library, FILE, which the archive has at PATH
+# --program   a program or a library, FILE, which the archive has at PATH, and the linker's
+#             map of it
 # --packages  dune's description of what each part of the compiler is linked with
-# --findlib   the command that says what a package of OCaml's brings with it, ocamlfind
+# --findlib   the program that says what a package of OCaml's brings with it, ocamlfind
 # --toolchain the Arm toolchain, whose libraries are part of the firmware
-# --ocaml     the directory of OCaml's library, part of which is in smlmc
+# --opam      the root of opam's with the OCaml that built smlmc
 # --firmware  a directory with the files of some boards' firmware, and in its list MAPS
 #             the linker's map of each
 # --build     the build directory: the pinned sources are in its external/, and the
@@ -84,7 +86,7 @@ class Archive
   # What a file would show of this machine: the directories used, those where a machine
   # keeps its own, its name, and the name of the user, but in an address of mail.
   def marks
-    paths = [Dir.home, ROOT, *@options.values_at(:build, :toolchain, :ocaml)]
+    paths = [Dir.home, ROOT, *@options.values_at(:build, :toolchain, :opam)]
     names = [Etc.getpwuid.name, Socket.gethostname[/\A[^.]+/]].map do |name|
       /(?<![A-Za-z0-9])#{Regexp.escape(name)}(?![A-Za-z0-9@])/n
     end
@@ -98,7 +100,7 @@ class Archive
   def collect
     copy(ROOT, TREE, except: LEFT_OUT)
     write("libraries/spleen/spleen.sml", Gen::Fonts.source(File.join(ROOT, "libraries/spleen")))
-    @options.fetch(:program).each { |path, from| place(from, path) }
+    @options.fetch(:program).each { |path, (from, _)| place(from, path) }
     firmware
     copy(external("libusb"), LIBUSB, into: "source/libusb")
     copy(File.join(__dir__, "libusb"), %w[CMakeLists.txt], into: "source/libusb")
@@ -124,7 +126,7 @@ class Archive
 
   def findings
     system = @options.fetch(:system)
-    programs = @options.fetch(:program).keys
+    programs = @options.fetch(:program)
     [
       Findings.traces(@tree, marks),
       Findings.links(@tree),
@@ -133,15 +135,15 @@ class Archive
       Findings.unnoticed("smlmc", packages("smlmc"), Parts::ALL.flat_map(&:packages)),
       @parts.findings,
       Parts::ALL.select { where(_1).empty? }.map { "#{_1.name} is listed, and nothing in the archive has it" },
-      programs.flat_map { Findings.program(@tree, _1, system:) },
-      Findings.newer(File.join(@options.fetch(:ocaml), "libasmrun.a"), system:),
+      programs.keys.flat_map { Findings.program(@tree, _1, system:) },
+      programs.flat_map { |name, (file, map)| Findings.objects(name, MacMap.new(map).linked(file), system:) },
     ].flatten
   end
 
   # The OCaml packages in a program, with those that each brings.
   def packages(program)
     direct = Findings.packages(File.read(@options.fetch(:packages)), program)
-    command = [*@options.fetch(:findlib).split, "query", "-recursive", "-format", "%p", *direct]
+    command = [@options.fetch(:findlib), "query", "-recursive", "-format", "%p", *direct]
     out, err, status = Open3.capture3(*command)
     raise Refused, "#{command.join(' ')}: #{err.strip}" unless status.success?
 
@@ -218,9 +220,9 @@ class Archive
   def self.main(argv)
     options = { program: {}, firmware: [] }
     parser = OptionParser.new
-    names = %i[commit machine epoch system packages findlib toolchain ocaml build]
+    names = %i[commit machine epoch system packages findlib toolchain opam build]
     names.each { |name| parser.on("--#{name} VALUE") { options[name] = _1 } }
-    parser.on("--program PATH=FILE", /\A([^=]+)=(.+)\z/) { |_, path, from| options[:program][path] = from }
+    parser.on("--program PATH=FILE,MAP", /\A([^=]+)=(.+),(.+)\z/) { |_, path, *made| options[:program][path] = made }
     parser.on("--firmware DIR") { options[:firmware] << _1 }
     parser.parse!(argv)
     missing = names - options.keys

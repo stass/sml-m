@@ -5,7 +5,7 @@ item(id: :stranger_tries_the_archive, title: "Nobody who is new to SML/M has gon
     Plan row F1.9c, and the gate of F1: a person who has never seen SML/M, on a computer
     that has nothing of ours, from the page of the download to a light that blinks, timed.
 
-    What it needs: the person, for about an hour; a Mac with macOS 26 or later and the
+    What it needs: the person, for about an hour; a Mac with macOS 14 or later and the
     processor of the archive (uname -m), best with an account that was made for this, so that no
     tool of ours is on its PATH; a KB2040 or a Pico with its cable, for which docs/guide/1-first-blink.md
     is written, an LED, a resistor and two wires, or a micro:bit V2 with its cable alone; the

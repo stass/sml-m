@@ -8,10 +8,16 @@ board was cut, and what macOS says of the programs.
 
 | Your computer | |
 |---|---|
-| A Mac with macOS 26 or later | Yes. Type `uname -m` in the terminal: a file whose name ends in `arm64` is for a Mac that answers `arm64`, and one that ends in `x86_64` for a Mac that answers that |
+| A Mac with macOS 14 or later | Yes, though we have [tried it only on macOS 26](#on-macos-14-and-15). Type `uname -m` in the terminal: a file whose name ends in `arm64` is for a Mac that answers `arm64`, and one that ends in `x86_64` for a Mac that answers that |
 | A Mac with an earlier macOS | Not yet |
 | Linux, FreeBSD | Not yet. The programs can be [built from source](#on-linux) |
 | Windows | No |
+
+### On macOS 14 and 15
+
+The programs are built for macOS 14 and later, and each part of them is checked for that. We had no Mac with macOS 14 or
+15 to start them on: everything was tried on macOS 26. If a program does not start on yours, or stops with words about a
+symbol or a library that is not found, please tell us which macOS you have and what it said.
 
 ## Which file is for your board
 
@@ -115,9 +121,12 @@ under "Building and checking" in the repository's README, Python 3.13 or 3.14, a
 brew install picotool
 eval $(opam env)
 make fetch fetch-zephyr fetch-riscv32 fetch-archive BUILD="$HOME/smlmicro-build"
+make archive-ocaml BUILD="$HOME/smlmicro-build"
 make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
     ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
 ```
 
-The last line that this prints has 64 digits and letters and the file's name, `smlmicro-...tar.gz`. Copy the file to
+`make archive-ocaml` fetches OCaml's source and builds it for macOS 14, which takes some minutes; once is enough.
+
+The last line that `make archive` prints has 64 digits and letters and the file's name, `smlmicro-...tar.gz`. Copy the file to
 the home directory, and go on [in the guide](guide/1-first-blink.md#1-get-smlm) behind its line `curl`.

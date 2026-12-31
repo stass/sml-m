@@ -70,7 +70,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node page-parts web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -141,7 +141,9 @@ help:
 	@echo '                           $$(BUILD)/archive/smlmicro-COMMIT-....tar.gz'
 	@echo '                           (needs what make firmware does, and what'
 	@echo '                           make fetch-zephyr, fetch-riscv32 and'
-	@echo '                           fetch-archive fetch)'
+	@echo '                           fetch-archive fetch, and make'
+	@echo '                           archive-ocaml once: an OCaml from its'
+	@echo '                           source for the oldest macOS, with opam)'
 	@echo 'make check-archive         that archive unpacked and used with an'
 	@echo '                           empty environment'
 	@echo 'make linux-device-rule     what lets a person at a Linux computer use'
@@ -873,55 +875,86 @@ firmware-zephyr: zephyr-microbit zephyr-dongle-ready zephyr-nrf54l15-ready
 # make fetch-zephyr, make fetch-riscv32 and make fetch-archive.  An earlier archive of
 # the same name goes before anything is built, so that one is there only when all of
 # this went well.  The programs are those of the plain build without its debugging
-# text, which holds this machine's paths.  picotool is C++, which the system's own
+# text, which holds this machine's paths; the linker's -S leaves out that of OCaml's
+# runtime, which its own build put in.  picotool is C++, which the system's own
 # compiler builds with the system's own library; the prefix goes into it, and /usr is
 # one that no machine has for itself.  Flags and inputs of the caller's environment
 # do not reach the programs that are not ours.
 #
-# ARCHIVE_MACOS is the oldest macOS that the archive is for: no older than the one that
-# OCaml's runtime on this machine was built for, which is linked into smlmc.
-ARCHIVE_MACOS = 26.0
+# ARCHIVE_MACOS is the oldest macOS that the archive is for.  A package manager builds
+# OCaml for this machine's own macOS, and OCaml's runtime and libraries are linked into
+# smlmc.  So the archive's compiler is built by an OCaml of its own, which make
+# archive-ocaml builds from source for ARCHIVE_MACOS, once: below ARCHIVE_OPAM, in a root
+# of opam's apart from the caller's, which can lie outside BUILD to outlive it.  The commit
+# of opam's repository fixes every source and its digest.  The root's name is a digest of
+# all that, so that after a change an earlier OCaml is not taken for this one.  dune's
+# cache is off, and so is the cloning of an OCaml from another switch: either could give
+# what was built for another macOS.
+ARCHIVE_MACOS = 14.0
+ARCHIVE_OPAM ?= $(abspath $(BUILD))/archive-opam
+ARCHIVE_PACKAGES = compiler-cloning.disabled ocaml-base-compiler.5.5.2 dune.3.25.0 \
+	menhir.20260209 otoml.2.0.0 ocamlfind.1.9.9~preview
+OPAM_REPOSITORY = git+https://github.com/ocaml/opam-repository.git\#d58a811a1fc86ed0f8039aeefd42c8c01a3c96c8
+ARCHIVE_ROOT = $(ARCHIVE_OPAM)/$(shell echo '$(ARCHIVE_MACOS) $(ARCHIVE_PACKAGES) $(OPAM_REPOSITORY)' | \
+	shasum -a 256 | cut -c 1-12)
+ARCHIVE_SWITCH = macos-$(ARCHIVE_MACOS)
+ARCHIVE_OCAML = $(ARCHIVE_ROOT)/$(ARCHIVE_SWITCH)/bin
 ARCHIVES = $(abspath $(BUILD))/archive
 ARCHIVE_COMMIT = $(shell git rev-parse --short=12 HEAD)$(if $(shell git status --porcelain),+changes)
 ARCHIVE = smlmicro-$(ARCHIVE_COMMIT)-macos-$(shell uname -m)
-ARCHIVE_ENV = MACOSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS)
-ARCHIVE_ENV_OTHERS = env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PICO_MBEDTLS_PATH $(ARCHIVE_ENV)
+# A call to something that a later macOS brought ends the compilation.
+ARCHIVE_C = -Werror=unguarded-availability
+ARCHIVE_ENV = env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PICO_MBEDTLS_PATH \
+	MACOSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS) DUNE_CACHE=disabled
+ARCHIVE_DUNE = $(ARCHIVE_ENV) opam exec --root '$(ARCHIVE_ROOT)' --switch $(ARCHIVE_SWITCH) -- dune
 
 ARCHIVE_FIRMWARE = firmware firmware-rp2350 firmware-rp2350-riscv firmware-zephyr
 
-archive-removed:
+archive-ocaml:
+	mkdir -p '$(ARCHIVE_OPAM)'
+	test -f '$(ARCHIVE_ROOT)/config' || \
+	  opam init --root '$(ARCHIVE_ROOT)' --bare --no-setup --no-opamrc default '$(OPAM_REPOSITORY)'
+	test -d '$(ARCHIVE_ROOT)/$(ARCHIVE_SWITCH)' || \
+	  opam switch create $(ARCHIVE_SWITCH) --root '$(ARCHIVE_ROOT)' --empty --no-switch
+	$(ARCHIVE_ENV) opam install --root '$(ARCHIVE_ROOT)' --switch $(ARCHIVE_SWITCH) --yes --require-checksums \
+	  $(ARCHIVE_PACKAGES)
+
+archive-begun:
+	@test -x '$(ARCHIVE_OCAML)/ocamlfind' || \
+	  { echo 'make archive: $(ARCHIVE_ROOT) has no OCaml for macOS $(ARCHIVE_MACOS): make archive-ocaml builds it'; exit 1; }
 	rm -f '$(ARCHIVES)/$(ARCHIVE).tar.gz'
 
-archive: archive-removed $(ARCHIVE_FIRMWARE)
+archive: archive-begun $(ARCHIVE_FIRMWARE)
 	mkdir -p '$(ARCHIVES)'
-	RUBY='$(RUBY)' $(ARCHIVE_ENV) $(DUNE) build --root . \
+	RUBY='$(RUBY)' SMLMC_LINK='-Wl,-S,-map,$(ARCHIVES)/smlmc.map' $(ARCHIVE_DUNE) build --root . \
 	  --build-dir '$(ARCHIVES)/compiler' compiler/bin/smlmc.exe
 	$(ARCHIVE_ENV) $(CMAKE) -S runtime -B '$(ARCHIVES)/runtime' -G Ninja \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)' $(RUNTIME_FLAGS_plain) \
+	    -DCMAKE_OSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS) -DCMAKE_C_FLAGS=$(ARCHIVE_C) \
 	    '-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG'
 	$(CMAKE) --build '$(ARCHIVES)/runtime' --target smlm smlm-verify
-	$(ARCHIVE_ENV_OTHERS) $(CMAKE) --fresh -S tools/archive/libusb -B '$(ARCHIVES)/libusb' -G Ninja \
-	    -DCMAKE_BUILD_TYPE=Release '-DLIBUSB_SOURCE=$(LIBUSB_SOURCE)'
+	$(ARCHIVE_ENV) $(CMAKE) --fresh -S tools/archive/libusb -B '$(ARCHIVES)/libusb' -G Ninja \
+	    -DCMAKE_BUILD_TYPE=Release '-DLIBUSB_SOURCE=$(LIBUSB_SOURCE)' -DCMAKE_C_FLAGS=$(ARCHIVE_C) \
+	    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-map,libusb.map
 	$(CMAKE) --build '$(ARCHIVES)/libusb'
-	$(ARCHIVE_ENV_OTHERS) CC=/usr/bin/cc CXX=/usr/bin/c++ $(CMAKE) --fresh -S '$(PICOTOOL_SOURCE)' \
+	$(ARCHIVE_ENV) CC=/usr/bin/cc CXX=/usr/bin/c++ $(CMAKE) --fresh -S '$(PICOTOOL_SOURCE)' \
 	    -B '$(ARCHIVES)/picotool' -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	    '-DPICO_SDK_PATH=$(PICO_SDK)' '-DLIBUSB_INCLUDE_DIR=$(LIBUSB_SOURCE)/libusb' \
 	    '-DLIBUSB_LIBRARIES=$(ARCHIVES)/libusb/libusb-1.0.0.dylib' -DCMAKE_INSTALL_PREFIX=/usr \
-	    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path/../lib
+	    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path/../lib \
+	    -DCMAKE_C_FLAGS=$(ARCHIVE_C) -DCMAKE_CXX_FLAGS=$(ARCHIVE_C) -DCMAKE_EXE_LINKER_FLAGS=-Wl,-map,picotool.map
 	$(CMAKE) --build '$(ARCHIVES)/picotool'
-	$(DUNE) describe external-lib-deps --root . --build-dir '$(ARCHIVES)/compiler' \
+	$(ARCHIVE_DUNE) describe external-lib-deps --root . --build-dir '$(ARCHIVES)/compiler' \
 	    > '$(ARCHIVES)/packages.txt'
 	$(RUBY) tools/archive/archive.rb --commit '$(ARCHIVE_COMMIT)' --machine "$$(uname -m)" \
 	    --epoch "$$(git log -1 --format=%ct)" --system $(ARCHIVE_MACOS) \
-	    --program 'bin/smlmc=$(ARCHIVES)/compiler/default/compiler/bin/smlmc.exe' \
-	    --program 'bin/smlm=$(ARCHIVES)/runtime/smlm' \
-	    --program 'bin/smlm-verify=$(ARCHIVES)/runtime/smlm-verify' \
-	    --program 'bin/picotool=$(ARCHIVES)/picotool/picotool' \
-	    --program 'lib/libusb-1.0.0.dylib=$(ARCHIVES)/libusb/libusb-1.0.0.dylib' \
-	    --packages '$(ARCHIVES)/packages.txt' \
-	    --findlib '$(DUNE) exec --root . --build-dir $(ARCHIVES)/compiler -- ocamlfind' \
+	    --program 'bin/smlmc=$(ARCHIVES)/compiler/default/compiler/bin/smlmc.exe,$(ARCHIVES)/smlmc.map' \
+	    --program 'bin/smlm=$(ARCHIVES)/runtime/smlm,$(ARCHIVES)/runtime/smlm.map' \
+	    --program 'bin/smlm-verify=$(ARCHIVES)/runtime/smlm-verify,$(ARCHIVES)/runtime/smlm-verify.map' \
+	    --program 'bin/picotool=$(ARCHIVES)/picotool/picotool,$(ARCHIVES)/picotool/picotool.map' \
+	    --program 'lib/libusb-1.0.0.dylib=$(ARCHIVES)/libusb/libusb-1.0.0.dylib,$(ARCHIVES)/libusb/libusb.map' \
+	    --packages '$(ARCHIVES)/packages.txt' --findlib '$(ARCHIVE_OCAML)/ocamlfind' --opam '$(ARCHIVE_ROOT)' \
 	    --toolchain '$(ARM_TOOLCHAIN)' $(ARCHIVE_FIRMWARE:%=--firmware '$(BUILD)/%') \
-	    --ocaml "$$($(DUNE) exec --root . --build-dir '$(ARCHIVES)/compiler' -- ocamlc -where)" \
 	    --build '$(abspath $(BUILD))'
 
 # The archive as a person has it, after make archive: unpacked and used with an

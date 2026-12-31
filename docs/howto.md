@@ -6300,7 +6300,7 @@ Run from repo root.
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
 * The archive a person downloads (design 21 "The archive"; macOS only so far): `make fetch
-  fetch-zephyr fetch-riscv32 fetch-archive`, then `make archive` (else as `make firmware`) ->
+  fetch-zephyr fetch-riscv32 fetch-archive`, once `make archive-ocaml`, then `make archive` (else as `make firmware`) ->
   `DIR/archive/smlmicro-COMMIT-macos-MACHINE.tar.gz`; a changed tree says `+changes`.
   `tools/archive/archive.rb` = what goes in (`TREE`; firmware = the four directories of
   `ARCHIVE_FIRMWARE` in the Makefile, each w/ `MAPS`: file, tab, linker's map); `findings.rb` =
@@ -6316,6 +6316,13 @@ Run from repo root.
   change of what it holds or of how programs find each other, + before a release; not in the
   gate. Trap: it tries `smlm run` w/o a board only on a computer w/ nothing on its USB,
   since the real `smlm` would load whatever board is there; else it prints `not run`.
+  Oldest macOS = `ARCHIVE_MACOS`. `make archive-ocaml` = OCaml + packages (`ARCHIVE_PACKAGES`)
+  from source for it (network; opam) below `ARCHIVE_OPAM` (default `$BUILD/archive-opam`), a root
+  per macOS + versions; a path outside BUILD outlives it: pass it to `make archive` too. The
+  caller's switch builds only what runs in the build. Checked per linked object: `mac_map.rb` reads
+  ld's map of each program (`--program PATH=FILE,MAP`), `Findings.objects` asks `otool -l`. `X, a
+  part of bin/smlmc, was built for macOS N` -> build X for `ARCHIVE_MACOS`, never raise it. Trap:
+  a map is written only when its program is linked; one deleted by hand -> delete the program too.
   Trap: a page under `docs/language/` or of a board that links outside the archive fails `make archive`.
   A new board: its file into one of those directories, a row in `docs/download.md`, a page in `TREE`.
 * Linux device rule: `make linux-device-rule` -> `DIR/archive/60-smlmicro.rules`
@@ -6324,7 +6331,6 @@ Run from repo root.
 * HEX files under a person's names: `make firmware-zephyr` -> `DIR/firmware-zephyr/smlmicro-RELEASE-
   {microbit,microbit-bluetooth,nrf52840-dongle,nrf54l15-pdk}.hex` (`tools/board/firmware_hex.rb`:
   name from the ELF's identity line + which build it is).
-  `ARCHIVE_MACOS` >= what OCaml's `libasmrun.a` was built for (Homebrew: the build machine's).
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->
   `DIR/firmware/smlmicro-RELEASE-{kb2040,pico,feather-rp2040-dvi}.uf2`.

@@ -1,16 +1,15 @@
-item(id: :archive_oldest_macos, title: "The macOS archive runs only on the build machine's macOS or later", severity: :medium) {
+item(id: :archive_oldest_macos, title: "The macOS archive is untried on macOS 14 and 15, which it is built for", severity: :medium) {
   tag(name: :tooling).
   body(text: """
-    OCaml's runtime is linked into smlmc, and Homebrew builds it for the macOS of the machine,
-    so the archive is for macOS 26 or later (ARCHIVE_MACOS in the Makefile, which make archive
-    checks against libasmrun.a). Whoever has macOS 14 or 15 cannot use it. Every other part is
-    compiled by make archive and takes an older target as it is told, though none was tried on
-    an older system.
-    make archive looks at the objects of libasmrun.a alone: libunixnat.a, menhirLib.a and otoml.a
-    are linked into smlmc as well, and have to be looked at once the version is lowered.
-    Fix: build OCaml and menhirLib from source in an opam switch with
-    MACOSX_DEPLOYMENT_TARGET=14.0 for the release's builds (plan M10.4, in continuous
-    integration), lower ARCHIVE_MACOS, compile with -Werror=unguarded-availability, and run
-    make check-archive on a machine with that system.
+    make archive builds every program for macOS 14 (ARCHIVE_MACOS in the Makefile), smlmc with an
+    OCaml that make archive-ocaml builds from source for it, and refuses an object linked into a
+    program that was built for a later system. C parts are compiled with
+    -Werror=unguarded-availability, OCaml's own with its -new form.
+    Not tried: no machine with macOS 14 or 15 was at hand, so the programs have run on macOS 26
+    alone. The checks do not see what differs as a program runs: a library of the system that
+    behaves in another way there, or its answer about USB devices and serial ports.
+    Last step: make check-archive's steps on a Mac with macOS 14 (tools/archive/check_unpacked.rb
+    with the archive and the firmware's directories; it needs Ruby), and smlm run with a board.
+    Then say so in docs/download.md and close this.
     """).
 }
