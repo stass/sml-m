@@ -91,16 +91,37 @@ class TestArchive < Minitest::Test
     assert_empty Findings.traces(@tree, ["/build/here"])
   end
 
+  # As dune describes a directory: smlmc is linked with a part of ours, that with otoml, and
+  # otoml with menhirLib.
+  WORKSPACE = <<~DUNE
+    ((root /work)
+     (executables ((names (smlmc other)) (requires (a1 b1))))
+     (executables ((names (tests)) (requires (e1))))
+     (library ((name kind) (uid a1) (local true) (requires (c1)) (source_dir "/work/a b")))
+     (library ((name unix) (uid b1) (local false) (requires ()) (source_dir /ocaml/lib/ocaml/unix)))
+     (library ((name otoml) (uid c1) (local false) (requires (d1)) (source_dir WORK/lib/otoml)))
+     (library ((name menhirLib) (uid d1) (local false) (requires ()) (source_dir WORK/lib/menhirLib)))
+     (library ((name qcheck) (uid e1) (local false) (requires ()) (source_dir WORK/lib/qcheck))))
+  DUNE
+
   def test_a_package_without_a_notice
-    description = "(default\n ((library\n   ((names (kind))\n    (external_deps ((otoml required)))\n    " \
-                  "(internal_deps ())))\n  (library\n   ((names (tests))\n    (external_deps ((qcheck required)))\n" \
-                  "    (internal_deps ((kind required)))))\n  (executables\n   ((names (smlmc other))\n    " \
-                  "(external_deps ((unix required)))\n    (internal_deps\n     ((kind required)))))))\n"
-    packages = Findings.packages(description, "smlmc")
-    assert_equal %w[otoml unix], packages.sort
-    assert_empty Findings.unnoticed("smlmc", packages, %w[unix otoml])
-    assert_match(/linked with otoml/, Findings.unnoticed("smlmc", packages, %w[unix]).fetch(0))
-    assert_raises(Refused) { Findings.packages(description, "smlm") }
+    packages = Packages.new(WORKSPACE.gsub("WORK", @tree), "smlmc", File.join(@tree, "system/lib/ocaml"))
+    assert_equal %w[menhirLib ocaml otoml unix], packages.names.sort
+    assert_empty Findings.unnoticed("smlmc", packages.names, Parts::ALL)
+    without = Parts::ALL.reject { _1.id == "menhirLib" }
+    assert_equal ["smlmc is linked with menhirLib, which has no notice here"], Findings.unnoticed("smlmc", packages.names, without)
+    assert_raises(Refused) { Packages.new(WORKSPACE, "smlm", "") }
+  end
+
+  def test_the_license_of_a_package_is_the_installed_one
+    put("doc/otoml/LICENSE", "of 2.0.0, by J\u00E9r\u00F4me")
+    put("system/share/doc/ocaml/LICENSE", "of 5.5.2")
+    packages = Packages.new(WORKSPACE.gsub("WORK", @tree), "smlmc", File.join(@tree, "system/lib/ocaml"))
+    places = Places.new(@work, packages)
+    otoml, ocaml, menhir = %w[otoml ocaml menhirLib].map { |id| Parts::ALL.find { _1.id == id } }
+    assert_match(%r{^otoml/LICENSE$.*^of 2.0.0, by J\u00E9r\u00F4me$}m, places.terms(otoml))
+    assert_match(/^of 5.5.2$/, places.terms(ocaml))
+    assert_match(/without its license/, assert_raises(Refused) { places.terms(menhir) }.message)
   end
 
   def test_links_that_lead_nowhere
@@ -195,12 +216,12 @@ class TestArchive < Minitest::Test
   end
 
   def test_notices
-    text = Notices.text(Archive::ROOT, Parts::ALL.to_h { [_1, _1.where + %w[firmware/x]] })
-    ["Stanislav Sedov", "Sun Microsystems", "Ulf Adams", "libusb\n  in:      lib/", "otoml\n"].each { assert_includes text, _1 }
+    text = Notices.text("What\n", Archive::ROOT, Parts::ALL.to_h { [_1, _1.where + %w[firmware/x]] }, &:file)
+    ["Stanislav Sedov", "Sun Microsystems", "Ulf Adams", "Frederic Cambus", "libusb\n  in:      lib/", "MIT, in licenses/otoml.txt\n"].each { assert_includes text, _1 }
 
     put("LICENSE", "")
     put("basis/a.sml", "(* Copyright somebody *)")
-    assert_raises(Refused) { Notices.text(@tree, {}) }
+    assert_raises(Refused) { Notices.text("", @tree, {}, &:file) }
   end
 
   def test_a_library_without_its_source
@@ -212,12 +233,12 @@ class TestArchive < Minitest::Test
   def test_the_notice_of_a_library
     put("LICENSE", "")
     put("libraries/spleen/spleen.sml", Gen::Fonts.source(File.join(Archive::ROOT, "libraries/spleen")))
-    text = Notices.text(@tree, {})
+    text = Notices.text("", @tree, {}, &:file)
     assert_match(/^Part of the library spleen, .*\n\nCopyright \(c\) 2018-2026, Frederic Cambus\n/, text)
     assert_includes text, "SUCH DAMAGE."
 
     put("libraries/a/a.sml", "(* Copyright somebody *)")
-    assert_raises(Refused) { Notices.text(@tree, {}) }
+    assert_raises(Refused) { Notices.text("", @tree, {}, &:file) }
   end
 
   GNU = <<~MAP
@@ -252,7 +273,22 @@ class TestArchive < Minitest::Test
            0        0       99     1         lib/libz.a(debug_only.c.obj):(.debug_info)
   MAP
 
+  WASM = <<~MAP
+        Addr      Off     Size Out     In      Symbol
+           -        8      17c TYPE
+           0        0        0         __stack_pointer
+           -      542    3a1fc CODE
+           -      544       48         ports/page/memory.c.obj:(memcmp)
+           -      544       48                 memcmp
+       10044    3a78c     228e         <internal>:(.rodata)
+       168c0    3a73e       10 .bss
+       168c0        0       10         ports/page/libz.a(used.c.obj):(.bss.said)
+       168d0        0        0         ports/page/libz.a(empty.c.obj):(.bss.none)
+           -    4100f       97 CUSTOM(target_features)
+  MAP
+
   def test_what_a_map_says_that_a_firmware_has
+    assert_equal ["ports/page/memory.c.obj", "ports/page/libz.a(used.c.obj)"], Linked.objects(WASM)
     assert_equal ["lib/libz.a(used.c.obj)", "/tools/lib/libgcc.a(_divdi3.o)"], Linked.objects(GNU)
     assert_equal ["lib/libz.a(used.c.obj)", "main.c.obj"], Linked.objects(LLD)
     assert_raises(Refused) { Linked.objects("something else\n") }
@@ -274,12 +310,12 @@ class TestArchive < Minitest::Test
     File.join(build, "map")
   end
 
-  def parts_of(map)
+  def parts_of(map, granted: nil)
     places = { File.join(@work, "external/zephyr") => "zephyr", File.join(@work, "external/ours") => "ours",
                File.join(@work, "build") => "built" }
     places.each_key { FileUtils.mkdir_p(_1) }
     zephyr = Parts::ALL.find { _1.id == "zephyr" }
-    [FirmwareParts.new({ "a.hex" => map }, places, [zephyr]), zephyr]
+    [FirmwareParts.new({ "a.hex" => Linked.new(map) }, places, [granted ? zephyr.with(grants: granted) : zephyr]), zephyr]
   end
 
   APACHE = "/*\n * Copyright (c) 2020 Ada\n *\n * SPDX-License-Identifier: Apache-2.0\n */\n"
@@ -297,7 +333,7 @@ class TestArchive < Minitest::Test
 
   def test_a_source_that_no_part_has
     found, = parts_of(firmware("zephyr/a.c" => APACHE, "elsewhere/b.c" => APACHE))
-    assert_match(%r{\Aa.hex is made from \S+/elsewhere/b.c, whose notice}, found.findings.fetch(0))
+    assert_match(%r{\Aa.hex is made from \S+/elsewhere/b.c, which has no notice here}, found.findings.fetch(0))
     assert_equal 1, found.findings.size
   end
 
@@ -314,6 +350,12 @@ class TestArchive < Minitest::Test
     found, = parts_of(firmware("zephyr/a.c" => gpl, "zephyr/b.c" => "/* Copyright 2020 Grace */\n"))
     assert_match(/\Aa file of Zephyr has terms that are not known here: .*GNU General/, found.findings.fetch(0))
     assert_equal 1, found.findings.size
+    found, = parts_of(firmware("zephyr/a.c" => gpl), granted: "General Public License version 2")
+    assert_empty found.findings
+    ["Under the terms\n * of the CDDL.", "Licensed\n * under the GPL.", "License: GPL-3.0"].each do |terms|
+      found, = parts_of(firmware("zephyr/a.c" => "/* #{terms} */\n"))
+      assert_equal 1, found.findings.size, terms
+    end
     others = ["For non-commercial use only.", "#{GRANT} if all advertising materials say so."]
     others.each do |terms|
       found, = parts_of(firmware("zephyr/a.c" => "/* Copyright 2020 Ada. #{terms} */\n"))

@@ -6312,11 +6312,13 @@ Run from repo root.
   `tools/archive/archive.rb` = what goes in (`TREE`; firmware = the four directories of
   `ARCHIVE_FIRMWARE` in the Makefile, each w/ `MAPS`: file, tab, linker's map); `findings.rb` =
   what refuses it (this machine's paths, also in UF2 + HEX; foreign libraries, a later macOS,
-  dead links, a page's firmware file that is not there); `parts.rb` = others' parts + licenses.
+  dead links, a page's firmware file that is not there); `parts.rb` = others' parts + licenses
+  (`ALL`; `PAGE` = what the site alone has); `packages.rb` = OCaml packages by `dune describe
+  workspace`; `places.rb` = where sources + license texts are (installed package's `LICENSE`).
   Which firmware has a part is derived: `linked.rb` (map -> objects w/ bytes -> `ninja -t deps`
   -> sources + headers) + `source_notices.rb` (SPDX name + holders, or the whole notice) ->
   `firmware_parts.rb`; a file the build made + no `built/` pattern has -> its rule's inputs.
-  `X is made from Y, whose notice the archive does not have` -> row or
+  `X is made from Y, which has no notice here` -> row or
   `from:` pattern in `parts.rb`; a license outside `FirmwareParts::TAKEN` / `GRANTS` -> ask first.
   `notices.rb`; `tar_file.rb` = same files, same bytes; seeds `test_archive.rb`
   (`check-runner`). `make check-archive` = it unpacked, in an empty environment: after a
@@ -6698,6 +6700,12 @@ Run from repo root.
   A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
   `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
+  Others' notices: `make page-notices` = `tools/archive/site_notices.rb` -> `notices.txt` in the site: `page.map` + dune's
+  packages + the pinned sources of `wasm_of_ocaml`'s runtime, against `parts.rb`; `has no notice here` / `terms that are not
+  known here` -> a row there (`grants:` = the source's own words). `test_site_notices.rb` (`check-web`) leaves each part out.
+  Trap: never run it, its test or `archive.rb` on a BUILD that is building: `ninja -t deps` cuts `.ninja_deps` at a half-written
+  record (`does not say what X.obj was made from` -> delete `.ninja_deps` there, build again).
+  Trap: another `js_of_ocaml` in the switch -> `JS_OF_OCAML_VERSION` + `ZSTD_VERSION` + hashes in the Makefile w/ it.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
   letters (75 in a program of more than 12 lines) or the page scrolls them sideways. New part in the
   picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing.ts`, a word in

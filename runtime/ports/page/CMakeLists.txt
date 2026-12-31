@@ -40,9 +40,11 @@ function(smlm_page_module name)
 	smlm_page_board(${name} ${ARGN})
 	set_target_properties(${name} PROPERTIES SUFFIX .wasm)
 	target_link_libraries(${name} PRIVATE smlm_page_builtins)
+	# The map says what the module has of others, whose notices go with it.
 	target_link_options(${name} PRIVATE -nostdlib -fuse-ld=${SMLM_WASM_LD}
 	    -Wl,--no-entry -Wl,--gc-sections -Wl,--strip-all -Wl,--fatal-warnings
-	    -Wl,--stack-first -Wl,-z,stack-size=65536 -Wl,--no-growable-memory)
+	    -Wl,--stack-first -Wl,-z,stack-size=65536 -Wl,--no-growable-memory
+	    -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map)
 endfunction()
 smlm_page_module(page)
 smlm_page_module(page_seed_inverted SMLM_PAGE_SEED_INVERTED)

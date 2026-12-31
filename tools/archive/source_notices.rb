@@ -12,6 +12,10 @@ class SourceNotices
   IDENTIFIER = /SPDX-License-Identifier:[ \t]*([A-Za-z0-9().+\- ]+)/
   HOLDER = /(?:Copyright|COPYRIGHT|SPDX-FileCopyrightText:)\s+(?!HOLDER|OWNER)(?:\([cC]\)|\u00A9|\d{4}|[A-Z])|
             copyright\s+(?:\([cC]\)|\u00A9|\d{4})|(?:\([cC]\)|\u00A9)\s*\d{4}/x
+  # What a comment that names nobody says of terms, its spaces and lines aside.
+  TERMS = Regexp.union(/under the terms of|(?:licensed|distributed|released) under|\blicen[cs]e: /i,
+                       /\bGPL|\bGNU (?:\w+ )*General Public License|non-?commercial use/i,
+                       /permission is hereby granted|permission to use, copy|redistribution and use/i)
   # What ends the lines that name a holder.
   BEHIND_HOLDER = /\A\s*\z|\A(?:[@\\]|SPDX-License|Licensed|Redistribution|Permission)/
 
@@ -34,8 +38,10 @@ class SourceNotices
 
   def add(path)
     File.binread(path).force_encoding(Encoding::UTF_8).scrub("?").scan(COMMENT)
-        .map { plain(_1) }.grep(Regexp.union(IDENTIFIER, HOLDER)).each { |notice| sort(notice) }
+        .map { plain(_1) }.select { notice?(_1) }.each { |notice| sort(notice) }
   end
+
+  def notice?(text) = text.match?(Regexp.union(IDENTIFIER, HOLDER)) || text.gsub(/\s+/, " ").match?(TERMS)
 
   def plain(comment) = comment.lines.map { _1.gsub(DECORATION, "") }.join("\n").strip
 

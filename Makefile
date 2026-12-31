@@ -72,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node page-parts web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -947,7 +947,7 @@ archive: archive-begun $(ARCHIVE_FIRMWARE)
 	    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path/../lib \
 	    -DCMAKE_C_FLAGS=$(ARCHIVE_C) -DCMAKE_CXX_FLAGS=$(ARCHIVE_C) -DCMAKE_EXE_LINKER_FLAGS=-Wl,-map,picotool.map
 	$(CMAKE) --build '$(ARCHIVES)/picotool'
-	$(ARCHIVE_DUNE) describe external-lib-deps --root . --build-dir '$(ARCHIVES)/compiler' \
+	$(ARCHIVE_DUNE) describe workspace --root . --build-dir '$(ARCHIVES)/compiler' compiler/bin \
 	    > '$(ARCHIVES)/packages.txt'
 	$(RUBY) tools/archive/archive.rb --commit '$(ARCHIVE_COMMIT)' --machine "$$(uname -m)" \
 	    --epoch "$$(git log -1 --format=%ct)" --system $(ARCHIVE_MACOS) \
@@ -956,7 +956,7 @@ archive: archive-begun $(ARCHIVE_FIRMWARE)
 	    --program 'bin/smlm-verify=$(ARCHIVES)/runtime/smlm-verify,$(ARCHIVES)/runtime/smlm-verify.map' \
 	    --program 'bin/picotool=$(ARCHIVES)/picotool/picotool,$(ARCHIVES)/picotool/picotool.map' \
 	    --program 'lib/libusb-1.0.0.dylib=$(ARCHIVES)/libusb/libusb-1.0.0.dylib,$(ARCHIVES)/libusb/libusb.map' \
-	    --packages '$(ARCHIVES)/packages.txt' --findlib '$(ARCHIVE_OCAML)/ocamlfind' --opam '$(ARCHIVE_ROOT)' \
+	    --packages '$(ARCHIVES)/packages.txt' --ocaml '$(ARCHIVE_ROOT)/$(ARCHIVE_SWITCH)/lib/ocaml' --opam '$(ARCHIVE_ROOT)' \
 	    --toolchain '$(ARM_TOOLCHAIN)' $(ARCHIVE_FIRMWARE:%=--firmware '$(BUILD)/%') \
 	    --build '$(abspath $(BUILD))'
 
@@ -1141,9 +1141,21 @@ page-parts: page-node stage-smlmc page-module
 	    --places '$(PAGE_PARTS)/$(name).places' web/examples/$(name).toml \
 	    examples/$(name)/$(name).sml '$(PAGE_PARTS)/$(name).img' &&) :
 
+# The notices of what the site holds of others, by what its two modules are linked from
+# (tools/archive/site_notices.rb); a part without a notice ends the build of the site.
+SITE_LINKED = --packages '$(PAGE_COMPILER)/packages.txt' --map '$(PAGE_MODULE:.wasm=.map)' \
+	--script '$(PAGE_COMPILER)/page_compiler.js' \
+	--ocaml "$$($(DUNE) exec --root . --build-dir '$(PAGE_COMPILER)/dune' -- ocamlc -where)" \
+	--build '$(abspath $(BUILD))'
+page-notices: page-parts page-compiler
+	$(DUNE) describe workspace --root . --profile page --build-dir '$(PAGE_COMPILER)/dune' \
+	    compiler/page > '$(PAGE_COMPILER)/packages.txt'
+	$(RUBY) tools/archive/site_notices.rb $(SITE_LINKED) > '$(PAGE_PARTS)/notices.new'
+	mv '$(PAGE_PARTS)/notices.new' '$(PAGE_PARTS)/notices.txt'
+
 # The page as a directory of static files, which any host of such files can publish.
 PAGE_SITE = $(abspath $(BUILD))/page-site
-web: page-parts page-compiler
+web: page-notices
 	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULE)' \
 	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
@@ -1151,6 +1163,7 @@ web: page-parts page-compiler
 # seeded faults that the site's build must refuse; the compiler's module against smlmc;
 # and the board's module against the native build of the same board, under Node.
 check-web: web check-page-compiler
+	$(RUBY) tools/archive/test_site_notices.rb $(SITE_LINKED)
 	'$(NODE)' '$(TYPESCRIPT)/lib/tsc.js' -p web/build
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
 	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
@@ -1318,10 +1331,25 @@ fetch-riscv32:
 TYPESCRIPT_VERSION = 6.0.3
 TYPESCRIPT_SHA256 = 33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a
 TYPESCRIPT = $(abspath $(BUILD))/external/typescript-$(TYPESCRIPT_SHA256)
+# Of the release of js_of_ocaml whose wasm_of_ocaml makes the page's compiler: the sources
+# of the runtime that is linked into it, which the opam package does not install whole,
+# for their notices; and of the release of zstd that the runtime has, the license.
+JS_OF_OCAML_VERSION = 6.5.0
+JS_OF_OCAML_SHA256 = 5b2afc8f7927a83fccaa82891e3b18f72a66a1058a4d5b90d184303fe45e3065
+ZSTD_VERSION = 1.5.7
+ZSTD_SHA256 = eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
 fetch-web: fetch-riscv32
 	$(RUBY) tools/fetch/fetch.rb \
 	    'https://registry.npmjs.org/typescript/-/typescript-$(TYPESCRIPT_VERSION).tgz' \
 	    '$(TYPESCRIPT_SHA256)' '$(TYPESCRIPT)' package/lib package/LICENSE.txt package/package.json
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://github.com/ocsigen/js_of_ocaml/archive/refs/tags/$(JS_OF_OCAML_VERSION).tar.gz' \
+	    '$(JS_OF_OCAML_SHA256)' '$(BUILD)/external/js_of_ocaml-$(JS_OF_OCAML_SHA256)' \
+	    'js_of_ocaml-$(JS_OF_OCAML_VERSION)/runtime/wasm'
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://github.com/facebook/zstd/releases/download/v$(ZSTD_VERSION)/zstd-$(ZSTD_VERSION).tar.gz' \
+	    '$(ZSTD_SHA256)' '$(BUILD)/external/zstd-$(ZSTD_SHA256)' \
+	    'zstd-$(ZSTD_VERSION)/LICENSE' 'zstd-$(ZSTD_VERSION)/lib/zstd.h'
 
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in

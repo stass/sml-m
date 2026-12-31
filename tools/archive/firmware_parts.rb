@@ -5,8 +5,8 @@ require_relative "linked"
 require_relative "notices"
 require_relative "source_notices"
 
-# Which parts that others hold are in which firmware, and the notices that go with
-# them, from what each firmware was linked from (linked.rb).
+# Which parts that others hold are in which firmware, or in which module of the site, and
+# the notices that go with them, from what each was linked from (linked.rb).
 class FirmwareParts
   # The licenses that a source file in a firmware may name, each with the name of its
   # text.  A choice between several is taken for the first of these that it offers.  What
@@ -20,23 +20,23 @@ class FirmwareParts
                         "Redistribution and use in source and binary forms",
                         "Redistribution, modification, and use in source and binary forms",
                         "The Berkeley software License Agreement")
-  TERMS = /licen[cs]e|permission|permitted|redistribut|GNU|\bGPL|commercial|\bonly\b/i
+  TERMS = Regexp.union(/licen[cs]e|permission|permitted|redistribut|GNU|\bGPL|commercial|\bonly\b/i, SourceNotices::TERMS)
   # What a grant may add that a firmware's maker would have to keep to.
   CONDITIONS = /non-?commercial|advertising materials/i
   # What is ours, and what holds a file of ours to be so.
   OURS = %w[ours/* built/kinds-c/* built/runtime/*/gen/c/*].freeze
   HOLDER = "Stanislav Sedov"
 
-  # maps:   the linker's map of each firmware, by the name of the firmware's file
+  # linked: what each firmware was linked from (linked.rb), by the name of its file
   # places: the directories that the sources are in, each with the name that stands
   #         for it in a part's patterns
   # parts:  those that a source can be of
-  def initialize(maps, places, parts)
+  def initialize(linked, places, parts)
     @places = places.flat_map { |directory, name| [directory, File.realpath(directory)].uniq.map { ["#{_1}/", name] } }
                     .sort_by { |directory, _| -directory.size }
     @files = Hash.new { |all, part| all[part] = {} }
     @findings = []
-    maps.each { |firmware, map| read(firmware, Linked.new(map), parts) }
+    linked.each { |firmware, from| read(firmware, from, parts) }
     @notices = @files.transform_values { |files| SourceNotices.new(files.keys.grep_v(/\.a\z/)) }
     @findings.concat(@notices.flat_map { |part, notices| refused(part, notices) }).concat(others)
     @notices.delete(:ours)
@@ -51,15 +51,16 @@ class FirmwareParts
   # The names of the licenses that the parts' files state, each as it is taken.
   def names = @notices.each_value.flat_map(&:names).flat_map { taken(_1) }.uniq.sort
 
-  # The notices of a part's files, as text; empty where they bear none.
-  def notices(part)
+  # The notices of a part's files, as text; empty where they bear none.  The texts of the
+  # licenses that they name are in the directory texts, if there is one.
+  def notices(part, texts: nil)
     notices = @notices[part] or return ""
-    named = notices.names.map do |name|
-      "Files under #{name}#{" (see names/#{taken(name).join('.txt, names/')}.txt)" if taken(name).any?}:\n\n" +
+    named = notices.names.reject { texts.nil? && notices.holders(_1).empty? }.map do |name|
+      "Files under #{name}#{" (see #{taken(name).map { "#{texts}/#{_1}.txt" }.join(', ')})" if texts && taken(name).any?}:\n\n" +
         notices.holders(name).map { "  #{_1}\n" }.join
     end
     held = [*named, *notices.texts.map { "#{_1}\n" }].join("\n#{'-' * 72}\n\n")
-    held.empty? ? "" : "\n#{Notices::RULE}\nWhat its source files in the firmware say\n#{Notices::RULE}\n\n#{held}"
+    held.empty? ? "" : "\n#{Notices::RULE}\nWhat its source files say\n#{Notices::RULE}\n\n#{held}"
   end
 
   private
@@ -75,7 +76,7 @@ class FirmwareParts
       elsif (made_from = linked.inputs(path)).any?
         paths.concat(made_from - paths)
       else
-        @findings << "#{firmware} is made from #{name}, whose notice the archive does not have"
+        @findings << "#{firmware} is made from #{name}, which has no notice here"
       end
     end
   end
@@ -92,12 +93,14 @@ class FirmwareParts
   # known.
   def refused(part, notices)
     whose = part == :ours ? "our own" : part.name
-    unknown = notices.texts.select { |text| text.match?(TERMS) && !granted?(text.gsub(/\s+/, " ")) }
+    unknown = notices.texts.select { |text| (plain = text.gsub(/\s+/, " ")).match?(TERMS) && !granted?(plain, part) }
     notices.names.select { taken(_1).empty? }.map { "a file of #{whose} is under #{_1}, which no firmware may have" } +
       unknown.map { "a file of #{whose} has terms that are not known here: #{_1.gsub(/\s+/, ' ')[0, 200]}" }
   end
 
-  def granted?(text) = text.match?(GRANTS) && !text.match?(CONDITIONS)
+  def granted?(text, part)
+    text.match?(Regexp.union([GRANTS, *(part.grants unless part == :ours)])) && !text.match?(CONDITIONS)
+  end
 
   # What our own sources have of others, which this table would not say.
   def others

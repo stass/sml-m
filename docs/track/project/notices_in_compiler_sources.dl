@@ -1,0 +1,10 @@
+item(id: :notices_in_compiler_sources, title: "No check reads the compiler's own sources, or the page's, for the notice of somebody else", severity: :low) {
+  body(text: """
+    A C source of ours with another's notice ends make archive and make web (FirmwareParts,
+    others). The OCaml sources of compiler/ and the TypeScript of web/ are read by neither: a
+    file imported there would ship in smlmc and in the page without its notice. None has one
+    today. Fix: the same check over the sources of the local libraries, which dune's description
+    of the workspace lists (tools/archive/packages.rb reads it), and over web/*.ts;
+    SourceNotices has to learn the comments of OCaml first.
+    """).
+}

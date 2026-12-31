@@ -3,12 +3,13 @@
 //
 //   node web/build/site.ts TABLES TYPESCRIPT MODULE COMPILER IMAGES WORK SITE
 //
-// TABLES is the directory of page_tables.ts, TYPESCRIPT that of the compiler of
-// TypeScript, MODULE the board's module, COMPILER the script of the compiler's, with its
-// wasm in the directory of the same name beside it, and IMAGES the directory with what
-// smlmc made of each example: NAME.img and its places, NAME.places.  WORK is this
-// command's own, and SITE is written new.  It uses no network.  What it refuses it says
-// in one line, and then there is no SITE.
+// TABLES is the directory of page_tables.ts and of notices.txt, the notices of what the
+// site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULE the board's
+// module, COMPILER the script of the compiler's, with its wasm in the directory of the
+// same name beside it, and IMAGES the directory with what smlmc made of each example:
+// NAME.img and its places, NAME.places.  WORK is this command's own, and SITE is written
+// new.  It uses no network.  What it refuses it says in one line, and then there is no
+// SITE.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -127,6 +128,7 @@ function copied(into: string): void {
   mkdirSync(join(into, "page_compiler.assets"));
   copyFileSync(join(compiler.replace(/\.js$/, ".assets"), `${name}.wasm`), join(into, "page_compiler.assets", `${name}.wasm`));
   copyFileSync("LICENSE", join(into, "license.txt"));
+  copyFileSync(join(tables, "notices.txt"), join(into, "notices.txt"));
 }
 
 // What the page's compiler makes of each example, by its name.

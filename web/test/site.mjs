@@ -35,7 +35,7 @@ function saidOf(name, file, right, wrong, images = IMAGES) {
   const place = join(WORK, name);
   mkdirSync(place, { recursive: true });
   cpSync("web", join(place, "web"), { recursive: true });
-  cpSync(join(TABLES, "page_tables.ts"), join(place, "page_tables.ts"));
+  for (const name of ["page_tables.ts", "notices.txt"]) cpSync(join(TABLES, name), join(place, name));
   changed(join(place, file), right, wrong);
   const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULE, COMPILER, images, join(place, "work"), join(place, "site")];
   const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
@@ -94,6 +94,13 @@ test("the policy of the page allows its own directory alone, and nothing in it i
   assert.deepEqual([...new Set(allowed)].sort(), ["'none'", "'self'", "'wasm-unsafe-eval'"]);
   assert.match(policy, /^default-src 'none'/);
   assert.doesNotMatch(page, / style=| on\w+=|<style|<script(?![^>]* src=)/);
+});
+
+test("the page's foot leads to every notice that the site has", () => {
+  const page = readFileSync(join(SITE, "index.html"), "utf8");
+  const notices = readdirSync(SITE, { recursive: true }).filter((name) => name.endsWith(".txt")).sort();
+  assert.deepEqual([...page.matchAll(/href="([^"]*\.txt)"/g)].map(([, name]) => name).sort(), notices);
+  assert.match(readFileSync(join(SITE, "notices.txt"), "utf8"), /^Parts that others hold$/m);
 });
 
 test("each font has its license beside it", () => {

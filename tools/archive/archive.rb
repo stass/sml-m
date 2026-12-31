@@ -5,7 +5,6 @@
 require "digest"
 require "etc"
 require "fileutils"
-require "open3"
 require "optparse"
 require "socket"
 require "tmpdir"
@@ -13,17 +12,18 @@ require_relative "findings"
 require_relative "firmware_parts"
 require_relative "mac_map"
 require_relative "notices"
+require_relative "packages"
 require_relative "parts"
+require_relative "places"
 require_relative "tar_file"
 require_relative "../gen/fonts"
-require_relative "../zephyr/inputs"
 
 # Makes the archive that a person downloads for one platform, from parts that are
 # built already:
 #
 #   ruby archive.rb --commit COMMIT --machine MACHINE --epoch SECONDS
 #       --system VERSION --program PATH=FILE,MAP... --packages FILE
-#       --findlib FILE --toolchain DIR --opam DIR --firmware DIR... --build DIR
+#       --ocaml DIR --toolchain DIR --opam DIR --firmware DIR... --build DIR
 #
 # --commit    what the archive was made from, which its name states
 # --machine   the processor that it is for, as uname -m has it
@@ -31,8 +31,8 @@ require_relative "../zephyr/inputs"
 # --system    the oldest macOS that it is for
 # --program   a program or a library, FILE, which the archive has at PATH, and the linker's
 #             map of it
-# --packages  dune's description of what each part of the compiler is linked with
-# --findlib   the program that says what a package of OCaml's brings with it, ocamlfind
+# --packages  dune's description of the directory of smlmc (packages.rb)
+# --ocaml     the directory of OCaml's library, whose license is among its documents
 # --toolchain the Arm toolchain, whose libraries are part of the firmware
 # --opam      the root of opam's with the OCaml that built smlmc
 # --firmware  a directory with the files of some boards' firmware, and in its list MAPS
@@ -53,6 +53,15 @@ class Archive
   LEFT_OUT = %w[docs/language/locality.md].freeze
   LIST = "SHA256SUMS"
   MAPS = "MAPS"
+
+  INTRODUCTION = <<~TEXT
+    SML/M and what is in this archive
+
+    Whoever passes on a program built with smlmc, or a firmware with SML/M in it,
+    passes on the notices of the first part of this file, for instance in the
+    product's documentation. A firmware holds parts of others as well: those that the
+    list at the end places in its file in firmware/.
+  TEXT
 
   # Where people and systems keep what is a machine's own.
   PLACES = %w[/Users/ /Volumes/ /private/ /usr/local/ /opt/homebrew/ /opt/local/ /var/folders/].freeze
@@ -99,31 +108,27 @@ class Archive
   def built(part) = File.join(@options.fetch(:build), part)
 
   def collect
+    @packages = Packages.new(File.read(@options.fetch(:packages)), "smlmc", @options.fetch(:ocaml))
+    @places = Places.new(@options.fetch(:build), @packages, toolchain: @options.fetch(:toolchain))
     copy(ROOT, TREE, except: LEFT_OUT)
     write("libraries/spleen/spleen.sml", Gen::Fonts.source(File.join(ROOT, "libraries/spleen")))
     @options.fetch(:program).each { |path, (from, _)| place(from, path) }
     firmware
-    copy(external("libusb"), LIBUSB, into: "source/libusb")
+    copy(@places.external("libusb"), LIBUSB, into: "source/libusb")
     copy(File.join(__dir__, "libusb"), %w[CMakeLists.txt], into: "source/libusb")
     write("README.md", readme)
     notices
   end
 
   def notices
-    @parts = FirmwareParts.new(@maps, places, Parts::ALL)
-    write("NOTICE", Notices.text(@tree, Parts::ALL.to_h { [_1, where(_1)] }))
-    Parts::ALL.each { |part| write(part.file, terms(part) + @parts.notices(part)) }
-    @parts.names.each { |name| place(File.join(external("zephyr"), "LICENSES", "#{name}.txt"), "licenses/names/#{name}.txt") }
+    @parts = FirmwareParts.new(@maps.transform_values { Linked.new(_1) }, @places.sources, Parts::ALL)
+    write("NOTICE", Notices.text(INTRODUCTION, @tree, Parts::ALL.to_h { [_1, where(_1)] }, &:file))
+    Parts::ALL.each { |part| write(part.file, @places.terms(part) + @parts.notices(part, texts: "names")) }
+    @parts.names.each { |name| place(File.join(@places.external("zephyr"), "LICENSES", "#{name}.txt"), "licenses/names/#{name}.txt") }
   end
 
   # The places that have a part: programs and libraries, and the firmware's files.
   def where(part) = part.where + @parts.firmwares(part).map { "firmware/#{_1}" }
-
-  # What stands for each directory of sources in the patterns of the parts.
-  def places
-    pinned = Dir.glob(File.join(built("external"), "*-*")).to_h { |path| [path, File.basename(path)[/\A(.+?)-\h{64}\z/, 1]] }
-    { ROOT => "ours", @options.fetch(:build) => "built", @options.fetch(:toolchain) => "toolchain" }.merge(pinned.compact)
-  end
 
   def findings
     system = @options.fetch(:system)
@@ -133,22 +138,12 @@ class Archive
       Findings.links(@tree),
       Findings.firmware_named(@tree),
       Findings.sourceless(@tree, Dir.glob("*", base: File.join(ROOT, "libraries"))),
-      Findings.unnoticed("smlmc", packages("smlmc"), Parts::ALL.flat_map(&:packages)),
+      Findings.unnoticed("smlmc", @packages.names, Parts::ALL),
       @parts.findings,
       Parts::ALL.select { where(_1).empty? }.map { "#{_1.name} is listed, and nothing in the archive has it" },
       programs.keys.flat_map { Findings.program(@tree, _1, system:) },
       programs.flat_map { |name, (file, map)| Findings.objects(name, MacMap.new(map).linked(file), system:) },
     ].flatten
-  end
-
-  # The OCaml packages in a program, with those that each brings.
-  def packages(program)
-    direct = Findings.packages(File.read(@options.fetch(:packages)), program)
-    command = [@options.fetch(:findlib), "query", "-recursive", "-format", "%p", *direct]
-    out, err, status = Open3.capture3(*command)
-    raise Refused, "#{command.join(' ')}: #{err.strip}" unless status.success?
-
-    out.split
   end
 
   # The firmware's files, a list of their digests, and the map of each by its name.
@@ -196,32 +191,10 @@ class Archive
     File.chmod(0o644, path)
   end
 
-  # The one pinned source called name, whose directory ends in its digest. Of Zephyr
-  # and its modules the ESP32-S3's builds have releases of their own beside those that
-  # the archive's firmware is made from.
-  def external(name)
-    pinned = ZephyrInputs::ARM.all.find { _1.name == name }&.dir(built("external"))
-    return pinned if pinned && File.directory?(pinned)
-
-    found = Dir.glob(File.join(built("external"), "#{name}-*")).grep(/#{Regexp.escape(name)}-\h{64}\z/)
-    return found.first if found.size == 1
-
-    raise Refused, "#{built('external')} has #{found.size} directories of #{name}: one is needed"
-  end
-
-  # The files with a part's terms, as one.
-  def terms(part)
-    places = { "here" => __dir__, "toolchain" => @options.fetch(:toolchain) }
-    Notices.terms(part.terms.map do |path|
-      place, rest = path.split("/", 2)
-      [path.delete_prefix("here/notices/"), File.binread(File.join(places[place] || external(place), rest))]
-    end)
-  end
-
   def self.main(argv)
     options = { program: {}, firmware: [] }
     parser = OptionParser.new
-    names = %i[commit machine epoch system packages findlib toolchain opam build]
+    names = %i[commit machine epoch system packages ocaml toolchain opam build]
     names.each { |name| parser.on("--#{name} VALUE") { options[name] = _1 } }
     parser.on("--program PATH=FILE,MAP", /\A([^=]+)=(.+),(.+)\z/) { |_, path, *made| options[:program][path] = made }
     parser.on("--firmware DIR") { options[:firmware] << _1 }

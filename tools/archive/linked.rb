@@ -21,6 +21,10 @@ class Linked
   LLD_START = /\A\s*VMA\s+LMA\s+Size\s+Align\s+Out\s+In\s+Symbol$/
   LLD_OUTPUT = /\A\s*\h+\s+\h+\s+\h+\s+\d+ (\S+)$/
   LLD_INPUT = %r{\A\s*\h+\s+\h+\s+(\h+)\s+\d+ {9}([^<\s].*):\([^)]*\)\z}
+  # That of lld for WebAssembly, where what has no address has a dash.
+  WASM_START = /\A\s*Addr\s+Off\s+Size\s+Out\s+In\s+Symbol$/
+  WASM_OUTPUT = /\A\s*(?:-|\h+)\s+\h+\s+\h+ (\S+)$/
+  WASM_INPUT = %r{\A\s*(?:-|\h+)\s+\h+\s+(\h+) {9}([^<\s].*):\([^)]*\)\z}
   MEMBER = /\A(.+\.a)\(([^)]+)\)\z/
   # A compiler's own headers are types and its built-in operations.
   COMPILERS_OWN = %r{/lib/(?:clang|gcc/[^/]+)/[^/]+/include(?:-fixed)?/}
@@ -53,6 +57,8 @@ class Linked
       loaded(lines.drop(start + 1), GNU_OUTPUT, GNU_INPUT)
     elsif lines.first&.match?(LLD_START)
       loaded(lines.drop(1), LLD_OUTPUT, LLD_INPUT)
+    elsif lines.first&.match?(WASM_START)
+      loaded(lines.drop(1), WASM_OUTPUT, WASM_INPUT)
     else
       raise Refused, "a map of no linker that is known"
     end

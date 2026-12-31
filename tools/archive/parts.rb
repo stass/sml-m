@@ -3,12 +3,15 @@
 
 require_relative "notices"
 
-# The parts of an archive that others hold: what each is, where the programs have it,
-# its license, where its source is, and the files with its terms, below the pinned
-# sources (NAME/), the Arm toolchain (toolchain/) or this directory (here/); in a pattern
-# also below the build directory (built/), for what a part's own build makes of it.  Which
-# firmware has a part is no fact of this table: a firmware's own list of sources says it,
-# by the patterns in from, of which the first that fits a file names its part.
+# The parts that others hold: what each is, where the archive's programs have it, its
+# license, where its source is, and the files with its terms, below the pinned sources
+# (NAME/), the documents of a package of OCaml's as it is installed (package/NAME/), the
+# Arm toolchain (toolchain/) or this directory (here/); in a pattern also below the build
+# directory (built/), for what a part's own build makes of it.
+#
+# Which firmware has a part, and whether the site has it, is no fact of this table.  The
+# list of the sources that each is linked from says it, by the patterns in from: the first
+# that fits a file names its part.  For a package of OCaml's, dune says it.
 module Parts
   def self.part(name, where, license, source, id, terms, **rest)
     Notices::Part.new(name:, where:, license:, source:, id:, terms:, **rest)
@@ -19,16 +22,16 @@ module Parts
     part(
       "OCaml's runtime and standard library", %w[bin/smlmc],
       "LGPL-2.1 with an exception for programs linked with it",
-      "https://github.com/ocaml/ocaml", "ocaml", %w[here/notices/ocaml.txt], packages: %w[unix]
+      "https://github.com/ocaml/ocaml", "ocaml", %w[package/ocaml/LICENSE], packages: %w[ocaml unix]
     ),
     part(
       "menhirLib", %w[bin/smlmc], "LGPL-2.0 with an exception for programs linked with it",
-      "https://gitlab.inria.fr/fpottier/menhir", "menhirLib", %w[here/notices/menhirLib.txt],
+      "https://gitlab.inria.fr/fpottier/menhir", "menhirLib", %w[package/menhirLib/LICENSE],
       packages: %w[menhirLib]
     ),
     part(
       "otoml", %w[bin/smlmc], "MIT", "https://github.com/dmbaturin/otoml", "otoml",
-      %w[here/notices/otoml.txt], packages: %w[otoml]
+      %w[package/otoml/LICENSE], packages: %w[otoml]
     ),
     part(
       "picotool, with clipp, JSON for Modern C++, littlefs, oofatfs and whereami",
@@ -59,7 +62,7 @@ module Parts
     part(
       "compiler-rt", [], "Apache-2.0 with LLVM exceptions",
       "https://github.com/llvm/llvm-project", "compiler-rt",
-      %w[toolchain/third-party-licenses/COMPILER-RT-LICENSE.txt],
+      %w[llvm-builtins/compiler-rt/LICENSE.TXT],
       from: %w[toolchain/lib/clang-runtimes/*/libclang_rt.builtins.a llvm-builtins/*]
     ),
     part(
@@ -89,6 +92,27 @@ module Parts
       "https://gcc.gnu.org", "libgcc",
       %w[zephyr/LICENSES/GCC-exception-3.1.txt zephyr/LICENSES/GPL-3.0-or-later.txt],
       from: %w[arm-gnu-toolchain/lib/gcc/*/libgcc.a]
+    ),
+  ].freeze
+
+  # What the site of the page has beside these: wasm_of_ocaml links its runtime into the
+  # page's compiler, and that runtime has a module of C with the work of others.
+  PAGE = [
+    part(
+      "zstd, its decoder", [], "BSD-3-Clause, of the two that it offers", "https://github.com/facebook/zstd", "zstd",
+      %w[zstd/LICENSE], from: %w[js_of_ocaml/runtime/wasm/c/zstddeclib.c], grants: "licensed under both the BSD-style license"
+    ),
+    part(
+      "BLAKE2, its reference code", [], "Apache-2.0, of the three that it offers", "https://github.com/BLAKE2/BLAKE2",
+      "blake2", %w[here/notices/Apache-2.0.txt], from: %w[js_of_ocaml/runtime/wasm/c/blake2b-ref.c js_of_ocaml/runtime/wasm/c/blake2.h
+                                                    js_of_ocaml/runtime/wasm/c/blake2-impl.h],
+      grants: "CC0, the OpenSSL Licence, or the Apache Public License 2.0"
+    ),
+    part(
+      "js_of_ocaml, with the runtime of wasm_of_ocaml", [], "LGPL-2.1-or-later with an exception for programs linked with it",
+      "https://github.com/ocsigen/js_of_ocaml", "js_of_ocaml", %w[package/js_of_ocaml/LICENSE],
+      packages: %w[js_of_ocaml js_of_ocaml-compiler.runtime], from: %w[js_of_ocaml/runtime/wasm/*],
+      grants: "GNU Lesser General Public License as published by the Free Software Foundation, with linking exception"
     ),
   ].freeze
 end

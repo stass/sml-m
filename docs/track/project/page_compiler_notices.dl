@@ -9,4 +9,5 @@ item(id: :page_compiler_notices, title: "The site ships the compiler's module wi
     page's foot names it; the download needs the same for smlmc, so one list serves both. It is
     wanted before the site is published.
     """).
+  closed(as: :done, note: "The site has notices.txt, named in the page's foot: OCaml's library, menhirLib, otoml, js_of_ocaml with the runtime of wasm_of_ocaml, compiler-rt, and zstd's decoder and BLAKE2, which that runtime holds and its license does not name; and the notices of the Basis and the libraries. The parts are read from what the two modules are linked from, by the table and the rules of the download, whose texts for OCaml's packages are now the installed ones too; a part left out ends make web. The LGPL with its exception asks no source of the site while the linked releases are unmodified (design 51, Security).").
 }

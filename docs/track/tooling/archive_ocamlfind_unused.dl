@@ -1,0 +1,10 @@
+item(id: :archive_ocamlfind_unused, title: "The archive's OCaml is installed with ocamlfind, which nothing asks any more", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    make archive reads the packages of smlmc from dune's description of the workspace, where it
+    asked ocamlfind. ARCHIVE_PACKAGES in the Makefile still installs ocamlfind, and archive-begun
+    takes its program for the sign that the OCaml is there. Take it out and let another file be
+    the sign, together with the next change of those versions: the root's name is a digest of
+    the list, so each change of it builds OCaml again.
+    """).
+}

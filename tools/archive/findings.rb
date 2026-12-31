@@ -22,9 +22,6 @@ module Findings
   # own, and the HTML of a link or a picture.
   LINKS = [/\]\(([^)#\s]+)/, /^ *\[[^\]]+\]: *([^#\s]+)/, /(?:href|src)="([^"#]+)"/].freeze
   FIRMWARE = /smlmicro-\d[\w.-]*\.(?:uf2|hex)\b/
-  # In dune's description, a part of the compiler: its names, the packages that it
-  # is linked with, and the parts.
-  STANZA = /\(names\s+\(([^)]*)\)\).*?\(external_deps\s+(\(.*?\))\)\s+\(internal_deps\s+(\(.*?\))\)\)/m
 
   module_function
 
@@ -80,24 +77,9 @@ module Findings
     paths.reject { within?(tree, _1) }.map { "#{_1} is not in the archive" }
   end
 
-  # The packages that program is linked with by dune's description, itself or through a
-  # part of ours.  dune leaves out a part that is linked with nothing, and does not say
-  # what a package itself brings with it.
-  def packages(description, program)
-    parts = description.scan(STANZA).each_with_object(Hash.new([[], []])) do |(names, *linked), all|
-      names.split.each { |name| all[name] = linked.map { |text| text.scan(/\(([^\s()]+) required\)/).flatten } }
-    end
-    raise Refused, "dune does not describe #{program}" unless parts.key?(program)
-
-    seen = [program]
-    seen.each { |name| seen.concat(parts[name].last - seen) }
-    seen.flat_map { parts[_1].first }.uniq
-  end
-
-  # The packages that program is linked with, those that others bring among them, and that
-  # no notice covers.
-  def unnoticed(program, packages, known)
-    (packages - known).map { "#{program} is linked with #{_1}, whose notice the archive does not have" }
+  # The packages that program is linked with and that no notice of the parts covers.
+  def unnoticed(program, packages, parts)
+    (packages - parts.flat_map(&:packages)).map { "#{program} is linked with #{_1}, which has no notice here" }
   end
 
   # Of a program or a library: what it loads from elsewhere, and that it was built for
