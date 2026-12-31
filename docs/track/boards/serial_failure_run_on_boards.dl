@@ -1,30 +1,36 @@
-item(id: :serial_failure_run_on_boards, title: "The failure cases of the serial line and of an I2C transfer stopped in its middle have run on no board", severity: :high) {
+item(id: :serial_failure_run_on_boards, title: "The failure cases of the serial line and of an I2C transfer stopped in its middle have run on a Pico alone", severity: :high) {
   serves(criterion: "0.1: critical and high items sorted").
   serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :residual).
   body(text: """
     All that is left of gate G7b (g7b_asynchronous_ownership). The host's cases hold the drivers
     over models of the controllers; only a board shows what the controllers do with memory while a
-    handler is late or a holder ends. Boards: a Pico (RP2040), a Pico 2 (RP2350, on both of its
-    cores), a micro:bit V2 and an nRF52840 Dongle. Nothing is wired: each serial test hears its
-    own transmitter.
+    handler is late or a holder ends. Boards owed: a Pico 2 (RP2350, on both of its cores), a
+    micro:bit V2 and an nRF52840 Dongle. Nothing is wired: each serial test hears its own
+    transmitter.
+
+    Done on a Pico WH (RP2040): cases 1 to 3 passed there on 31 December 2026, and so did the
+    test of the color LEDs
+    (records:measurements/2026-12-31-serial-failure-cases-on-a-pico.md@0b28857).
 
     What exists. runtime/ports/rp2/test_serial_line.c (firmware rp2040_serial_line, make check
-    C=rp2040 builds it; there is no build for the Pico 2, serial_line_owed_on_boards) has an
-    overrun, one drop and one engine given up. runtime/ports/zephyr/test_line_board.c (make
-    zephyr-serial-lines: microbit and dongle, a .hex each that says over its console what it finds)
-    has one drop, a damaged byte and one engine given up, and its host twin runs it over the model
-    (runtime/ports/zephyr/host_tests.cmake). They passed before the cases below were asked for.
+    C=rp2040 builds it) has cases 1 to 3, with a seed for case 2 and one for case 3; there is no
+    build of it for the Pico 2 (serial_line_owed_on_boards). runtime/ports/zephyr/test_line_board.c
+    (make zephyr-serial-lines: microbit and dongle, a .hex each that says over its console what it
+    finds) has one drop, a damaged byte and one engine given up, and its host twin runs it over the
+    model (runtime/ports/zephyr/host_tests.cmake). It passed before the cases below were asked for.
 
-    To add, each a case with its verdict in the text on the console: 1 to 3 to both of these files,
-    4 to a test of its own.
+    To add, each a case with its verdict in the text on the console: 1 to 3 to
+    test_line_board.c, 4 to a test of its own. Two things that the RP2 test learned: judge what
+    the next holder hears by what was unsent at the clock's word, since a UART's queue left to the
+    next holder passes a bound of the queue's length alone; and ask for the ring with a second
+    idle that must return at once, since the interrupt that brings the quiet ends the first.
     1. A forced lap. With interrupts masked no transfer is begun behind the first, so what can be
        sent is one room on the Nordic chips and a full queue on the RP2 chips. Nordic, at 1,000,000
        baud: send a room of 256 bytes, twice the receiver's ring, and let the interrupts in once
        they have left. Wanted: every byte taken is of the pattern and in its place, and what was
-       taken and what was told as Lost add up to 256. RP2: test_overrun has the case with 33 bytes
-       (32 taken, Lost 1); its driver tells an overrun as 1 whatever its length, so of a longer one
-       ask only for the order of the bytes and for at least one Lost. On both, 64 bytes sent
+       taken and what was told as Lost add up to 256. RP2: its driver tells an overrun as 1
+       whatever its length, so ask only for the order of the bytes and for at least one Lost. On both, 64 bytes sent
        afterwards all arrive.
     2. A holder restarted in the middle, 1,000 times: at 115,200 baud send a room, wait a time that
        steps through 0 to the room's whole time, reset the reader and the writer (drop and drain
@@ -47,9 +53,9 @@ item(id: :serial_failure_run_on_boards, title: "The failure cases of the serial 
        kHz, end the holder with cancel and give the engine up as in 3. Wanted: quiet within 30 ms
        and told by a ring; the memory behind, marked, unchanged for 10 ms; and in the next engine
        the sensor's register 0x0F reads 0x33, in each of 200 turns.
-    Then the test of the color LEDs (rp2040_color_led, runtime/ports/rp2/test_color_led.c) and
-    the programs that the ready-made firmwares are tried with, since the strip's driver now rings
-    behind every frame.
+    Then, on each board, the programs that the ready-made firmwares are tried with, since the
+    strip's driver rings behind every frame. On the Pico they are owed too: of the strip only its
+    test (rp2040_color_led) has run there.
 
     Record each board's log in the records repository with the commit it was built at, and close
     this item and the gate with it. A failure is a defect of its own: file it, and leave this open.

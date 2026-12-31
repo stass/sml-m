@@ -528,9 +528,15 @@ endfunction()
 
 # A firmware of a test to the contract of the ports' shared tests
 # (arm-m/port_test.h), over port_test_rp2.c.  Its deadline leaves the
-# long idle and the runner their time.
+# long idle and the runner their time, unless a longer test names its own behind
+# DEADLINE_US.
 function(smlm_rp2_port_test name test port)
-	smlm_rp2_link(${name} port_test_rp2.c ${port} 60000000 ${ARGN})
+	cmake_parse_arguments(PARSE_ARGV 3 arg "" "DEADLINE_US" "")
+	if(NOT arg_DEADLINE_US)
+		set(arg_DEADLINE_US 60000000)
+	endif()
+	smlm_rp2_link(${name} port_test_rp2.c ${port} ${arg_DEADLINE_US}
+	    ${arg_UNPARSED_ARGUMENTS})
 	target_sources(${name} PRIVATE ${test}
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m/port_test.c)
 	target_include_directories(${name} PRIVATE
@@ -691,14 +697,25 @@ set_target_properties(rp2040_i2c_times rp2040_i2c_times_400
 
 # The serial lines of the Pico, from GP0 to GP1: through the UART's own loop with nothing
 # wired, and over a wire between the two; and a seed, whose pads fall between two engines,
-# so that over the wire a byte is heard that nobody sent.
-smlm_rp2040_port_test(serial_line "test_serial_line.c;board_pico.c" engine)
-smlm_rp2040_port_test(serial_wire "test_serial_line.c;board_pico.c" engine
-    SMLM_RP2_SERIAL_WIRE)
-smlm_rp2040_port_test(seed_pad_falls "test_serial_line.c;board_pico.c;uart.c" engine
-    SMLM_RP2_SERIAL_WIRE SMLM_RP2_SEED_PAD_FALLS)
-set_target_properties(rp2040_serial_line rp2040_serial_wire rp2040_seed_pad_falls
-    PROPERTIES SMLM_ARENA_BYTES 98304)
+# so that over the wire a byte is heard that nobody sent.  A thousand holders restarted and
+# two hundred engines given up take a minute.  Two more seeds, with nothing wired: a holder's
+# end that leaves what waits in the UART's queue to the next holder, and a quiet that nobody is
+# told of, so that a host that waits for it sleeps on.
+foreach(test IN ITEMS "serial_line" "serial_wire|SMLM_RP2_SERIAL_WIRE"
+    "seed_pad_falls|SMLM_RP2_SERIAL_WIRE|SMLM_RP2_SEED_PAD_FALLS"
+    "seed_queue_kept|SMLM_SERIAL_SEED=8" "seed_quiet_unrung|SMLM_RP2_SEED_QUIET_UNRUNG")
+	string(REPLACE "|" ";" definitions "${test}")
+	list(POP_FRONT definitions name)
+	set(sources test_serial_line.c board_pico.c)
+	if(name STREQUAL "seed_queue_kept")
+		list(APPEND sources ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+	elseif(name MATCHES "^seed_")
+		list(APPEND sources uart.c)
+	endif()
+	smlm_rp2040_port_test(${name} "${sources}" engine DEADLINE_US 120000000
+	    ${definitions})
+	set_target_properties(rp2040_${name} PROPERTIES SMLM_ARENA_BYTES 98304)
+endforeach()
 
 # The SPI bus of the Pico: with nothing wired, and over a wire from GP19 to GP16; and a seed
 # whose turn is never reported, by which the port's feed forces the reset.

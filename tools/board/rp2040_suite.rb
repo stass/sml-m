@@ -125,6 +125,9 @@ module Rp2040Suite
   # The long idle of the clock's test, and the compiled programs' runs.
   LONG = 40
 
+  # The serial line's test, whose holders restart a thousand times.
+  SERIAL = 90
+
   BOARD = "RP2040"
 
   # The dispatch strategies the core's build offers, and the events the
@@ -180,7 +183,11 @@ module Rp2040Suite
     plain_case("the color LED, seed: a latch time cut short", "seed_short_latch", failed_at("alone: the latch cut short")),
     plain_case("the I2C bus's times at 100 kHz", "i2c_times", outcome(:passed)),
     plain_case("the I2C bus's times at 400 kHz", "i2c_times_400", outcome(:passed)),
-    plain_case("a serial line through the UART's own loop", "serial_line", outcome(:passed)),
+    plain_case("a serial line through the UART's own loop", "serial_line", outcome(:passed), seconds: SERIAL),
+    plain_case("a serial line, seed: a holder is handed what came for the last", "seed_queue_kept",
+               failed_at("board_serial_line: a tail and what was unsent"), seconds: SERIAL),
+    plain_case("a serial line, seed: a quiet that nobody is told of", "seed_quiet_unrung",
+               failed_at("board_serial_line: no doorbell for the quiet"), seconds: SERIAL),
     plain_case("the SPI bus: its pads, the times of its rooms, and no byte lost", "spi_bus", outcome(:passed)),
     returning_case("the SPI bus, seed: a turn that is never reported", "seed_turn_never_reports", hung_after(/\Athe bus begins\z/, AFTER_AN_OLD_TURN)),
     plain_case("the I2C bus, seed: too short a high time", "seed_short_high",
