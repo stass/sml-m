@@ -19,6 +19,7 @@ item(id: :smlm_asks_beside_a_chip_of_the_family, title: "A board with any chip o
 
     To settle on a desk with such boards (plan E1.9b): whether the device says more of itself on
     the bus, as the chip's revision or a serial number of a known form, by which the chips that
-    smlm cannot load would be passed over.
+    smlm cannot load would be passed over. A T-Deck states a serial number in the form
+    of a hardware address, the same in its loader, and that form alone tells no kind of chip.
   """).
 }

@@ -18,10 +18,13 @@ item(id: :esp32_s3_watchdog_renewed_by_its_handler, title: "Zephyr's watchdog dr
     interrupt (glue/boards/esp32s3_ready.c), so nothing of the driver's is left in it. In the
     emulator nothing of this shows: its model keeps nothing that is written to these registers.
 
-    To do: whether Zephyr is offered a correction of its driver is the owner's; on a board the
+    Seen on a T-Deck Plus on 31 December 2026, with the vendor's functions and one stage: the
     three cases, a loop starved with interrupts running, a hang
-    with interrupts masked and the halt, each with the time to the reset and the chip's own
-    reason for it (plan E1.9b; the emulator's model records no reset by a watchdog, so E1.8
-    shows the start decision alone). No recovery is claimed for this chip before that.
+    with interrupts masked and the halt, each ended in the reset 8.0 s after the last report,
+    which is the limit, with the second main watchdog's reason, TG1WDT_SYS_RST, and a start
+    without a program that took the next load
+    (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176).
+
+    To do: whether Zephyr is offered a correction of its driver is the owner's.
   """).
 }

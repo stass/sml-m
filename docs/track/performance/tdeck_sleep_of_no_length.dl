@@ -1,0 +1,22 @@
+item(id: :tdeck_sleep_of_no_length, title: "On the T-Deck a sleep of no length lasts half a millisecond, and a whole screen in one color takes 0.9 s", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Seen on a T-Deck Plus with nothing else to do (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176,
+    programs shows.sml and legs.sml there): a picture of 320 by 240 in one color took 0.92 s, at
+    40 MHz. It is 605 exchanges, 600 of them of 256 bytes, each 51 microseconds on the wire.
+    Design 44 models 0.31 s for it on a Pico.
+
+    Process.sleep of zero, by which the library screen waits for each exchange, lasted 0.5 ms;
+    an exchange of one byte took 53 microseconds whole and met hardly a sleep. One sleep and the
+    wire for each exchange are 0.34 s. The other 0.58 s, nearly 1 ms an exchange, is not
+    explained: no exchange of 256 bytes was timed alone.
+
+    A sleep of no length is two waits that each end at a later reading of the clock (design
+    44, Showing). The firmware's clock steps in 100 microseconds, CONFIG_SYS_CLOCK_TICKS_PER_SEC
+    at Zephyr's 10,000 for this chip, where the other boards under Zephyr have 32,768 or
+    1,000,000. Which part of the 0.5 ms is the step, and which the kernel's or the loop's, was
+    not measured.
+  """).
+  idea(name: :legs_of_a_room_of_256, claim: "Of the 1.5 ms that an exchange of 256 bytes takes in a picture on the T-Deck, filling the room is the largest leg beside the sleeps; the room filled and not sent, the exchange waited for by looks and by sleeps, and the sleeps counted, each alone on the board, settle it, before anything is changed", verdict: :untested, evidence: "").
+  idea(name: :finer_step_of_the_clock, claim: "With the kernel's clock at 1,000,000 steps a second a sleep of no length takes under 0.1 ms on the T-Deck, with the clock's, the I2C bounds' and the watchdog's cases as before; legs.sml on the board before and after settles it", verdict: :untested, evidence: "").
+}

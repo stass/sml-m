@@ -20,15 +20,36 @@ item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial por
 
     Seen on a T-Deck Plus with macOS on 28 December 2026 (the same record as tdeck_first_run's):
     the port closed for 12 seconds, opened again, and the program had run on, no line was lost,
-    and neither the closing nor the opening reset the chip. Linux and FreeBSD are open.
+    and neither the closing nor the opening reset the chip. A hundred openings and closings on
+    31 December did not either. Linux and FreeBSD are open.
 
-    Consequence where a system drops the port at a load's last reset: every `smlm run` there
-    ends by saying that the program was written and its start was not seen, though the
-    program runs, and the first hour of design 28 fails on that system. Nothing wrong is
-    reported. The evidence of a start then has to outlive the port, by one of the two ideas
-    below, and the choice is a change of design 28.
+    Seen there on 31 December 2026, by the same laptop through a hub
+    (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176):
+    at 5 of 573 resets by the lines the port was gone 0.24 s after the reset and back half a
+    second after it. The first report is due at 0.13 s, and in the one departure whose lines
+    were kept it had not arrived. Of a hundred smlm run and smlm stop, some 400 resets, one run
+    said that the start was not seen, and two commands that began while the port was away found
+    no board. After another such run the program was looked for, and it ran. The
+    port stayed at the watchdog's reset, three times. Whether the hub or macOS has a part in it
+    is not known: the same count on a port of the computer's own, and on Linux, would say.
+
+    Consequence where a system drops the port at a load's last reset: an `smlm run` that meets
+    it ends by saying that the program was written and its start was not seen, though the
+    program runs, and a first hour meets that once in some hundred loads on macOS. Nothing wrong is
+    reported. The evidence of a start then has to outlive the port, by one of the last two ideas
+    below, and the choice is a change of design 28. Recommended is the serial number, with the place: a
+    chip in its loader starts nothing before the last reset, so a report with the written digest,
+    on a port at the same place and of the same number, opened after the loader's last answer, is of
+    a start behind the write. It is read for that alone: nothing is erased or written once a port
+    was lost. The number is what the device says of itself, and it is no evidence before a source of the
+    maker's says that each chip has its own.
+
+    And a command whose named port is missing could look again for a second, before it writes and at
+    that name alone, before it says that no board fits; on Linux a name can pass to another device
+    meanwhile, so what comes back is asked who it is, as ever. Without a name an absent board beside
+    one other leaves the other to be loaded unasked (smlm_board_unseen_in_restart).
   """).
-  idea(name: :port_stays_through_the_lines_reset, claim: "On macOS, Linux and FreeBSD the open serial port of the ESP32-S3's own USB device stays usable through a reset by its control lines, and hands over the firmware's first report behind the loader's last answer; a hundred loads on each system settle it (plan E1.9b)", verdict: :untested, evidence: "").
+  idea(name: :port_stays_through_the_lines_reset, claim: "On macOS, Linux and FreeBSD the open serial port of the ESP32-S3's own USB device stays usable through a reset by its control lines, and hands over the firmware's first report behind the loader's last answer; a hundred loads on each system settle it (plan E1.9b)", verdict: :refuted, evidence: "macOS, 31 December 2026: it left at 5 of 573 resets by a listener, and in a hundred loads and stops one start went unseen (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176). Linux and FreeBSD are not looked at.").
   idea(name: :load_number_in_the_header, claim: "A number that smlm draws for each load, written into the slot's header and repeated in the firmware's report, proves a start on a port that came back, and no program can know it; it costs a field in every chip's header and a line in every report. Needed only if a system drops the port", verdict: :untested, evidence: "").
-  idea(name: :usb_serial_number_names_the_chip, claim: "The chip's USB device states a serial number of its own to the host, the same in the ROM's loader and under the firmware, so a port that came back can be tied to the chip that was written without a change of the header; the board's descriptor read on each system settles it. Not read from a pinned source", verdict: :untested, evidence: "").
+  idea(name: :usb_serial_number_names_the_chip, claim: "The chip's USB device states a serial number of its own to the host, the same in the ROM's loader and under the firmware, so a port that came back can be tied to the chip that was written without a change of the header; the board's descriptor read on each system settles it. Not read from a pinned source", verdict: :inconclusive, evidence: "macOS on a T-Deck Plus, 31 December 2026: a number in the form of a hardware address, the same under the firmware and in the ROM's loader (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176). Linux and FreeBSD are not looked at.").
 }

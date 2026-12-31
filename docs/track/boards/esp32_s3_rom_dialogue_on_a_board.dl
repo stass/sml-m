@@ -14,8 +14,9 @@ item(id: :esp32_s3_rom_dialogue_on_a_board, title: "What smlm's talk with the ES
        whether the two sequences of tools/smlm/rom_board.c reach the loader and leave it. On
        macOS both did on the owner's T-Deck Plus, for smlm run and smlm stop alike. Whether
        the port stays is with esp32_s3_port_close_resets.
-    3. The wait for quiet before the greeting, 200 ms, under a firmware that wrote without a
-       pause, and the times of the longest erase and of a whole load.
+    3. The time of the longest erase. A program that logs without a pause was replaced five
+       times of five, so the wait for quiet of 200 ms holds; a load of 258 KB takes 4.3 s in all
+       (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176).
 
     smlm also asks this chip nothing about Bluetooth (hear_radio() in tools/smlm/board.c), since
     a look opens the port anew; a firmware with a radio needs its word from the same port.

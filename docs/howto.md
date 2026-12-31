@@ -5296,7 +5296,8 @@ Run from repo root.
   board w/ the chip: a row in `spec/slot`, the same four. Facts from the maker's
   repo at the commit of appendix C H96 (schematic = one PDF sheet; find a net w/ `pdftotext -bbox`, then
   crop w/ `pdftoppm -r 600 -x -y -W -H`; pins `examples/UnitTest/utilities.h`; keyboard protocol
-  `examples/Keyboard_ESP32C3`). Traps: BOOT = trackball press; pad 10 is one input of the parts' supply
+  `examples/Keyboard_ESP32C3`). Traps: on macOS the port leaves the bus ~0.24 s after 1 reset in 100, back 0.25 s later (a script opens it again);
+  `esptool --before no-reset --after hard-reset` leaves the chip in its loader (a command w/ the default `--before` starts it); BOOT = trackball press; pad 10 is one input of the parts' supply
   switch, net `TP_EN` another (supply can be up before firmware); pad 46 (keyboard line, 4.7k to the
   parts' supply) read high at RST or switch-on = no USB loader, the lines' reset does not read it; no
   select of the SPI bus has a resistor: start drives 9, 12 + 39 high, whoever is bound; pad 42 takes pulses as

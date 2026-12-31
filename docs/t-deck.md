@@ -121,10 +121,12 @@ fun main () = count 1
 smlm run --board PORT
 ```
 
-It says `main: count 1`, then `main: count 2`, and so on. Ctrl-C ends the command and leaves the
-program running. If this board is the only one on the computer, `--board PORT` can be left
-out. `smlm stop --board PORT` takes the program off. An `smlm run` that shows another board's
-words in another window goes on meanwhile.
+It says `main: count 1`, then `main: count 2`, and so on. Ctrl-C ends the command and leaves
+the program running. Now and then a Mac loses the board for a moment just as it starts:
+`smlm run` then says that the board was not seen to start the program. Run it again. If this
+board is the only one on the computer, `--board PORT` can be left out.
+`smlm stop --board PORT` takes the program off. An `smlm run` that shows another board's words
+in another window goes on meanwhile.
 
 ## 4. Read the trackball
 

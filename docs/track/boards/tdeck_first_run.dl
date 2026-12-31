@@ -40,8 +40,20 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     The watchdog's three cases passed the same day: with the processor busy, with interrupts
     masked and with the processor halted, the chip came back by itself, reported failed,
     started no program and took the next load, and esptool wrote into each with no hand. The
-    good file then counted past 130 without a new start (records:measurements/2026-12-28-first-runs-on-a-t-deck.md@538731d). The
-    time from a hang to its reset was not taken.
+    good file then counted past 130 without a new start (records:measurements/2026-12-28-first-runs-on-a-t-deck.md@538731d). On
+    31 December the times were taken, with nobody at the board
+    (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176):
+    each of the three was reset 8.0 seconds after the last report, by the reason of the second
+    main watchdog, and reported failed 0.23 s later.
+
+    The same day: a hundred rounds of smlm run and smlm stop, 57 loads cut at each tenth of a
+    second by an interrupt or a kill, with every program written by the load after it, one of
+    them not seen to start, and the times of a load: 1.3 s for a small program, 2.9 for 121 KB, 4.3 for 258 KB, near all that the slot
+    takes. The port leaves the bus at about one reset in a hundred, and a load can then say
+    that its start was not seen (esp32_s3_port_close_resets). The keyboard acknowledged at the first
+    try 0.13 s after each of 12 resets by the lines, and by its maker's source it is silent for half
+    a second after a start of its own: so it kept its state, and the parts' supply did not fall far enough to
+    reset it.
 
     The keyboard and the trackball reach a program, the same evening
     (records:measurements/2026-12-28-first-runs-on-a-t-deck.md@c4e0a0d). The keyboard answered at
@@ -72,13 +84,13 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     firmware-esp32s3 leaves: the file of the board's page, and three that fail twenty seconds
     after a start, with interrupts served (busy), with none served (masked) and with the
     processor halted, for the watchdog's three cases:
-    way-back: the board's own copy written back and read again, equal;
+    way-back: the delivered software seen to start from the copy that was written back;
     start-waveforms: the chip's enable, the parts' supply, pad 10, pad 46 and the three
     selects (pads 9, 12 and 39) together, from switch-on to the firmware's start and at RST,
     on a scope where one is at hand; otherwise what the keyboard answers and whether the
     loader is entered;
-    reset-and-supply: what each reset (the two lines, the watchdog, RST) does to the parts'
-    supply once pad 10 is let go, and whether the keyboard and the radio keep their state;
+    reset-and-supply: the supply itself at each reset, on a scope, and whether the parts keep
+    their state at the watchdog's reset and at RST; the keyboard keeps its own at the lines';
     settling: the time from pad 10 high to a supply that the parts can use, which the start
     waits. It waits 100 ms, a figure chosen with room and measured by nobody;
     card: a card in the socket while the radio is used, cold and after the maker's firmware
@@ -109,5 +121,5 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     the page says which board the file is for.
   """).
   idea(name: :tdeck_select_pulls_hold, claim: "The ESP32-S3's own pull at the selects of the T-Deck's radio, screen and card keeps each part deaf while another part of the bus is clocked, so the board's file need not drive them; the radio's status read a thousand times with the screen and a card present, each select on a scope, settles it (plan T1.5b)", verdict: :untested, evidence: "").
-  idea(name: :tdeck_reset_drops_the_parts, claim: "A reset of the ESP32-S3 by the port's two lines lets pad 10 go for long enough that the T-Deck's parts lose their supply and start afresh, so that a library could assume a part that was just reset; the supply on a scope across a hundred resets settles it, and design 41 assumes the opposite until then (plan E1.9b)", verdict: :untested, evidence: "").
+  idea(name: :tdeck_reset_drops_the_parts, claim: "A reset of the ESP32-S3 by the port's two lines lets pad 10 go for long enough that the T-Deck's parts lose their supply and start afresh, so that a library could assume a part that was just reset; the supply on a scope across a hundred resets settles it, and design 41 assumes the opposite until then (plan E1.9b)", verdict: :refuted, evidence: "T-Deck Plus, 31 December 2026: after each of 12 resets by the lines the keyboard acknowledged the first read, 0.13 s after the reset, where by its maker's source a start of its own keeps it silent for half a second (records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176). No scope was on the supply, so how far it falls is open, and other parts may stand less.").
 }

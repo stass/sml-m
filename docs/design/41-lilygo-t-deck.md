@@ -61,7 +61,7 @@ Its order follows two rules. A pad is driven high only toward a part that has su
 
 **What the start does not reach.** From the moment that power comes up or the chip is reset until the start runs, the pads are as the chip's reset leaves them: the selects of the radio and the screen have no pull, each with a low glitch of some 60 microseconds while power comes up [H10, tables 2-1 and 2-2], and the parts may have supply through `TP_EN`. A select can be low in that time. No clock moves then, so no part is given a whole command, and `Lora.start` resets the radio by its own line before its first command. What the board does in that time is a case of the first day and no claim here.
 
-**A reset lets pad 10 go.** Whether the supply then falls, and for how long, depends on `TP_EN` and is seen on the board. A library assumes neither: `Lora.start` resets the radio, and `Keyboard.start` sets the keyboard's mode.
+**A reset lets pad 10 go.** The supply does not fall far enough to restart the keyboard's processor at a reset by the port's lines: it acknowledged at once after each of twelve (`records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176`), where by its maker's source a start of its own keeps it silent for half a second ("The keyboard"). What the supply does, and at the other resets, is not seen. A library assumes neither a part that was reset nor one that was not: `Lora.start` resets the radio, and `Keyboard.start` sets the keyboard's mode.
 
 ### The strapping pads
 
