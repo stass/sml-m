@@ -22,8 +22,8 @@ symbol or a library that is not found, please tell us which macOS you have and w
 ## Which file is for your board
 
 A board gets SML/M once, by a file from the directory `firmware`. Your own programs come
-after that with `smlm run`. Each page takes you from the board in its box to a light that
-your program switches.
+after that with `smlm run`. Each page takes you from the board in its box to a first
+program that runs on it.
 
 | Board | File in `firmware/` | Go on at |
 |---|---|---|
@@ -36,6 +36,7 @@ your program switches.
 | Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) |
 | Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
 | Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
+| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) |
 
 **The Interstate 75 W is not yet tried with its file, and the Pico 2 with a blinking program
 only.** They have a second file each, whose name ends in `-riscv`: their page says what it is for. How much was tried on yours, its page says.
@@ -72,6 +73,8 @@ how the boards take a file; we have not pulled the cable on each of them.
 - **nRF52840 Dongle:** unplug it and plug it in. If the light does not pulse red, press RESET.
   Then write the file again with Nordic's program.
 - **nRF54L15-PDK:** unplug it, plug it in, and write the file again with the tool that you used.
+- **T-Deck:** if the cable is out, plug it in. Do not press RST or use the board. Type `smlm install` again as before,
+  until it says that SML/M is installed. [Its page](t-deck.md#2-install) says what else to do.
 
 The program that you had on the board is gone then, and `smlm run` puts it back. The files
 on your computer are not touched.
@@ -120,7 +123,7 @@ under "Building and checking" in the repository's README, Python 3.13 or 3.14, a
 ```sh
 brew install picotool
 eval $(opam env)
-make fetch fetch-zephyr fetch-riscv32 fetch-archive BUILD="$HOME/smlmicro-build"
+make fetch fetch-zephyr fetch-esp32s3 fetch-riscv32 fetch-archive BUILD="$HOME/smlmicro-build"
 make archive-ocaml BUILD="$HOME/smlmicro-build"
 make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
     ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"

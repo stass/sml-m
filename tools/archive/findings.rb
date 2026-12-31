@@ -18,10 +18,13 @@ module Findings
   UF2_BYTES = 256
   # The data of a line of a HEX file: behind its length, address and type, before its sum.
   HEX_DATA = /^:\h{6}00(\h*)\h\h\s*$/
+  # A day as a compiler writes that of its run, but for the first of 1970, which it writes
+  # where it is told to take none.
+  DAY = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ 123]\d (?!1970)\d{4}/n
   # The ways a page names another file: a link, a link's address on a line of its
   # own, and the HTML of a link or a picture.
   LINKS = [/\]\(([^)#\s]+)/, /^ *\[[^\]]+\]: *([^#\s]+)/, /(?:href|src)="([^"#]+)"/].freeze
-  FIRMWARE = /smlmicro-\d[\w.-]*\.(?:uf2|hex)\b/
+  FIRMWARE = /smlmicro-\d[\w.-]*\.(?:uf2|hex|bin)\b/
 
   module_function
 
@@ -34,6 +37,15 @@ module Findings
         around = bytes.byteslice([at - 20, 0].max, 100).scan(/[\x20-\x7e]+/n).max_by(&:size)
         "#{name} names this machine or its user: #{around}"
       end
+    end
+  end
+
+  # The files of a firmware with the day of their build, which make two builds of one commit
+  # differ.
+  def dated(tree)
+    files(tree).grep(%r{\Afirmware/}).filter_map do |name|
+      day = held(File.join(tree, name))[DAY]
+      "#{name} has a day in it, as of its build: #{day}" if day
     end
   end
 

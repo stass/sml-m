@@ -135,6 +135,7 @@ class Archive
     programs = @options.fetch(:program)
     [
       Findings.traces(@tree, marks),
+      Findings.dated(@tree),
       Findings.links(@tree),
       Findings.firmware_named(@tree),
       Findings.sourceless(@tree, Dir.glob("*", base: File.join(ROOT, "libraries"))),
@@ -149,7 +150,7 @@ class Archive
   # The firmware's files, a list of their digests, and the map of each by its name.
   def firmware
     @maps = @options.fetch(:firmware).flat_map do |directory|
-      copy(directory, %w[smlmicro-*.{uf2,hex}], into: "firmware")
+      copy(directory, %w[smlmicro-*.{uf2,hex,bin}], into: "firmware")
       File.readlines(File.join(directory, MAPS), chomp: true).map { _1.split("\t", 2) }
     end.to_h
     directory = File.join(@tree, "firmware")

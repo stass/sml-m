@@ -161,9 +161,10 @@ page](t-deck.md#1-copy-what-is-on-the-board-before-anything-else) says how to do
 **Not for a T-Deck Pro.** It is another board, and this firmware would drive it wrongly. [How to tell them
 apart](t-deck.md#which-t-deck). Take a memory card out of the T-Deck and leave it out.
 
-You need the firmware's file and, in the same directory, the list `SHA256SUMS` that comes with it. [The T-Deck's page
-says where they come from](t-deck.md#what-you-need). They are not in the download yet. Here both lie in the directory
-`t-deck`, and no board is plugged in:
+**The command is `smlm install t-deck`.** It takes the firmware's file from the directory `firmware` of SML/M.
+
+A file that lies elsewhere is named behind the board, and needs its list `SHA256SUMS` in the same directory. Here both
+lie in the directory `t-deck`, and no board is plugged in:
 
 ```sh without a board
 cd ~/t-deck
@@ -209,8 +210,6 @@ smlm: firmware.bin: No such file or directory
 ```
 
 Exit status: 118
-
-Without a file `smlm` takes the one in the directory `firmware` of its own download, once the download has one.
 
 It refuses every board that it does not know:
 

@@ -91,6 +91,14 @@ class TestArchive < Minitest::Test
     assert_empty Findings.traces(@tree, ["/build/here"])
   end
 
+  def test_the_day_of_a_build
+    put("firmware/a.bin", "\xFFcompile time Jan  1 1970 00:00:00\x00".b)
+    put("docs/a.md", "Dec 31 2026")
+    assert_empty Findings.dated(@tree)
+    put("firmware/a.bin", "\xFFcompile time Dec 31 2026 03:33:03\x00".b)
+    assert_equal ["firmware/a.bin has a day in it, as of its build: Dec 31 2026"], Findings.dated(@tree)
+  end
+
   # As dune describes a directory: smlmc is linked with a part of ours, that with otoml, and
   # otoml with menhirLib.
   WORKSPACE = <<~DUNE
@@ -138,9 +146,10 @@ class TestArchive < Minitest::Test
   end
 
   def test_a_firmware_file_that_only_a_page_has
-    put("docs/a.md", "Drag `smlmicro-0.1-pico.uf2`, or firmware/smlmicro-0.1-dev-microbit.hex.")
+    put("docs/a.md", "Drag `smlmicro-0.1-pico.uf2`, or firmware/smlmicro-0.1-dev-microbit.hex, or `smlmicro-0.1-dev-t-deck.bin`.")
     put("firmware/smlmicro-0.1-dev-microbit.hex", "")
-    assert_equal ["docs/a.md names smlmicro-0.1-pico.uf2, which is not in firmware/"], Findings.firmware_named(@tree)
+    assert_equal %w[smlmicro-0.1-pico.uf2 smlmicro-0.1-dev-t-deck.bin].map { "docs/a.md names #{_1}, which is not in firmware/" },
+                 Findings.firmware_named(@tree)
   end
 
   def test_libraries_from_elsewhere
@@ -335,6 +344,13 @@ class TestArchive < Minitest::Test
     found, = parts_of(firmware("zephyr/a.c" => APACHE, "elsewhere/b.c" => APACHE))
     assert_match(%r{\Aa.hex is made from \S+/elsewhere/b.c, which has no notice here}, found.findings.fetch(0))
     assert_equal 1, found.findings.size
+  end
+
+  def test_a_library_that_no_part_has
+    map = firmware("zephyr/a.c" => APACHE)
+    File.write(map, "#{File.read(map)} .text  0x00001000  0x20 #{@work}/tools/lib/libgcc.a(_divdi3.o)\n")
+    found, = parts_of(map)
+    assert_equal ["a.hex is made from #{@work}/tools/lib/libgcc.a, which has no notice here"], found.findings
   end
 
   def test_a_license_that_no_firmware_may_have

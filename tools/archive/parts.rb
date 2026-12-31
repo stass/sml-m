@@ -73,8 +73,8 @@ module Parts
     ),
     part(
       "Zephyr", [], "Apache-2.0", "https://github.com/zephyrproject-rtos/zephyr", "zephyr",
-      %w[zephyr/LICENSE], from: %w[zephyr/* built/zephyr/*/zephyr/include/generated/* built/zephyr/*/zephyr/isr_tables.c
-               built/zephyr/*/zephyr/misc/generated/*]
+      %w[zephyr/LICENSE], from: %w[zephyr/* built/zephyr*/*/zephyr/include/generated/* built/zephyr*/*/zephyr/isr_tables.c
+               built/zephyr*/*/zephyr/misc/generated/*]
     ),
     part(
       "Nordic's hal_nordic, with nrfx", [], "BSD-3-Clause and Apache-2.0, file by file",
@@ -87,11 +87,23 @@ module Parts
       from: %w[mbedtls/* tf-psa-crypto/*]
     ),
     part(
+      "Espressif's hal_espressif, with Cadence's headers for the Xtensa core", [], "Apache-2.0 and MIT, file by file",
+      "https://github.com/zephyrproject-rtos/hal_espressif", "hal_espressif",
+      %w[hal_espressif/LICENSE], from: %w[hal_espressif/*],
+      # A file whose notice an empty line divides has the address in the second part alone.
+      grants: %r{Licensed under the Apache License, Version 2\.0|apache\.org/licenses/LICENSE-2\.0}
+    ),
+    part(
+      "newlib, its headers in Espressif's compiler", [], "BSD and the like, file by file",
+      "https://github.com/espressif/newlib-esp32", "newlib",
+      %w[xtensa-esp-elf/share/licenses/newlib/COPYING.NEWLIB], from: %w[xtensa-esp-elf/xtensa-esp-elf/include/*]
+    ),
+    part(
       "libgcc, the run-time library of GCC", [],
       "GPL-3.0-or-later with the GCC Runtime Library Exception, for programs linked with it",
-      "https://gcc.gnu.org", "libgcc",
+      "https://gcc.gnu.org, and for the ESP32-S3 https://github.com/espressif/gcc", "libgcc",
       %w[zephyr/LICENSES/GCC-exception-3.1.txt zephyr/LICENSES/GPL-3.0-or-later.txt],
-      from: %w[arm-gnu-toolchain/lib/gcc/*/libgcc.a]
+      from: %w[arm-gnu-toolchain/lib/gcc/*/libgcc.a xtensa-esp-elf/lib/gcc/*/libgcc.a]
     ),
   ].freeze
 

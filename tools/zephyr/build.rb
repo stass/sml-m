@@ -19,7 +19,7 @@ require_relative "inputs"
 # it names what is missing and builds nothing. Zephyr's configuration and its
 # build each run as a subprocess under a deadline of N seconds, with their
 # output in OUT.log, and nothing of the caller's environment chooses another
-# Zephyr, toolchain or module. OUT.elf is the firmware as linked, and
+# Zephyr, toolchain or module, and no firmware has the time of its build. OUT.elf is the firmware as linked, and
 # OUT.elf.build its build identifier for a board's runner: the first word of the
 # SHA-256 of OUT's last name.
 module ZephyrBuild
@@ -75,6 +75,8 @@ module ZephyrBuild
       "ZEPHYR_BASE" => inputs.zephyr.dir(external),
       "ZEPHYR_TOOLCHAIN_VARIANT" => inputs.variant,
       inputs.variant_variable => "#{inputs.toolchain.dir(external)}#{inputs.variant_path}",
+      # What a compiler takes for the time in a source's __DATE__ and __TIME__.
+      "SOURCE_DATE_EPOCH" => "0",
       "PYTHONNOUSERSITE" => "1", "PYTHONDONTWRITEBYTECODE" => "1",
       "XDG_CACHE_HOME" => "#{options.out}.cache", "CCACHE_DISABLE" => "1"
     )

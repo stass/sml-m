@@ -6,7 +6,7 @@ release: names, commands and files can still change.
 
 **With a Raspberry Pi Pico, start at [the guide](docs/guide/README.md).** Its eight short pages go from
 the board in its box to a screen that shows the temperature of your room. Another board has a page of
-its own, which takes you to a light that your program switches:
+its own, which takes you to a first program that runs on it:
 
 | Board | Page |
 |---|---|
@@ -15,6 +15,7 @@ its own, which takes you to a light that your program switches:
 | Nordic nRF52840 Dongle | [The Dongle, and a lamp that a phone sets](docs/dongle.md) |
 | Nordic nRF54L15-PDK | [The nRF54L15-PDK](docs/nrf54l15.md) |
 | Raspberry Pi Pico 2, Pimoroni Interstate 75 W | [The Pico 2 and the Interstate 75 W](docs/rp2350.md), little tried yet |
+| LilyGO T-Deck, T-Deck Plus | [The T-Deck](docs/t-deck.md) |
 
 With no board yet, take a Raspberry Pi Pico: the guide is written for it.
 

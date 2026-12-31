@@ -11,12 +11,13 @@ require "tmpdir"
 # programs run with an environment that has the system's directories alone.  A project
 # from smlm new is built and verified; a program without devices runs on this computer,
 # and one that is wrong is found out; smlm run gives the compiler's words; picotool
-# starts, with its library; and the firmware's files are those of the directories FIRMWARE
-# and of their list.
+# starts, with its library; the firmware's files are those of the directories FIRMWARE
+# and of their list; and smlm install finds its board's file among them, which it is shown
+# with one byte changed, since it then ends before it looks for a board.
 #
-# smlm run without a board is tried only where no board can be: it would open and
-# load whatever is attached.  Where a device could be one, a line says that this was
-# not run.  Prints a line for each failure and exits 1 if there was any.
+# smlm run and smlm install without a board are tried only where no board can be: they
+# would open whatever is attached, and load it.  Where a device could be one, a line says
+# that this was not run.  Prints a line for each failure and exits 1 if there was any.
 class CheckUnpacked
   SUM = "fun sum (0, total) = total\n  | sum (n, total) = sum (n - 1, total + n)\n\n" \
         "fun main () = if sum (100, 0) = %d then () else General.unreachable ()\n"
@@ -39,6 +40,7 @@ class CheckUnpacked
       host
       tools
       firmware
+      damaged
       no_board
     end
     @failures.zero?
@@ -97,13 +99,26 @@ class CheckUnpacked
     check("the firmware's files are the build's", !built.empty? && built == carried, [built.keys, carried.keys])
   end
 
+  # The file that smlm install takes when none is named, whole again afterwards.  Were its
+  # digest not looked at, smlm would search for boards, and erase none: nobody is asked here.
+  def damaged
+    path, *others = Dir.glob(File.join(@root, "firmware", "smlmicro-*-t-deck.bin"))
+    return check("one file for the T-Deck", false, [path, *others]) if path.nil? || others.any?
+
+    whole = File.binread(path)
+    File.binwrite(path, whole.dup.tap { _1.setbyte(100, _1.getbyte(100) ^ 1) })
+    said("smlm install of a damaged file", %w[smlm install t-deck], nil, /\A#{Regexp.escape(File.realpath(path))} is damaged: .*Nothing was erased\.$/)
+    File.binwrite(path, whole)
+  end
+
   def no_board
     if attached?
-      puts "check-archive: not run: smlm run without a board, since this computer has devices that could be boards"
+      puts "check-archive: not run: smlm run and smlm install without a board, since this computer has devices that could be boards"
       return
     end
     example = File.join(@root, "examples", "blink")
     said("smlm run without a board", ["smlm", "run"], nil, /^#{Regexp.escape(NO_BOARD)}/, at: example)
+    said("smlm install without a board", %w[smlm install t-deck], nil, /\ASML\/M \S+ for the T-Deck, .*^No ESP32-S3 found\. /m)
   end
 
   # Whether the USB has anything but hubs that a board could be, without opening it.

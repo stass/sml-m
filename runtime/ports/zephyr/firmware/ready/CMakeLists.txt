@@ -12,6 +12,14 @@ target_sources(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/none.c)
 # The records that the bound of the engine thread's stack reads; what is loaded
 # is the same without them.
 zephyr_ld_options(-Wl,--emit-relocs)
+# A source of a module that asserts has its own path in the firmware: it is given from the
+# module's name on, since a person's file tells nothing of the computer that built it.
+foreach(module IN LISTS ZEPHYR_MODULES)
+	string(REGEX REPLACE "^.*/([^/]+)-[0-9a-f]+$" "\\1" name ${module})
+	if(NOT name STREQUAL module)
+		zephyr_compile_options(-fmacro-prefix-map=${module}=${name})
+	endif()
+endforeach()
 # The Bangle.js 2's firmware on an nRF52840 Dongle: the hand that nobody is near to lend
 # it, and measures, each in place of a function of the controller's or of ours that it calls.
 if(SMLMICRO_BANGLEJS2_ON_DONGLE)

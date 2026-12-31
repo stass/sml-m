@@ -5325,8 +5325,9 @@ Run from repo root.
   `examples/trackball` over the table + a hand on the ball = `host/test_trackball.c`, run by `make app-images`;
   its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
   the UART) + `tdeck_{busy,masked,halted}` (fail 20 s after a start, board only); `make firmware-esp32s3` ->
-  `firmware-esp32s3/smlmicro-*-t-deck*.bin` (`tools/board/firmware_flash.rb`: whole flash from 0 through the slot's
-  header unit, for `esptool write-flash 0` or `smlm install`, + `SHA256SUMS`); `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next
+  `firmware-esp32s3/smlmicro-*-t-deck.bin` (`tools/board/firmware_flash.rb`: whole flash from 0 through the slot's
+  header unit, for `esptool write-flash 0` or `smlm install`, + `SHA256SUMS`, `MAPS`; `make archive` takes the directory);
+  the three that fail = `make firmware-esp32s3-watchdog-test`, a directory of its own, in no archive; `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next
   board w/ the chip: a row in `spec/slot`, the same four. Facts from the maker's
   repo at the commit of appendix C H96 (schematic = one PDF sheet; find a net w/ `pdftotext -bbox`, then
   crop w/ `pdftoppm -r 600 -x -y -W -H`; pins `examples/UnitTest/utilities.h`; keyboard protocol
@@ -6309,17 +6310,20 @@ Run from repo root.
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
 * The archive a person downloads (design 21 "The archive"; macOS only so far): `make fetch
-  fetch-zephyr fetch-riscv32 fetch-archive`, once `make archive-ocaml`, then `make archive` (else as `make firmware`) ->
+  fetch-zephyr fetch-esp32s3 fetch-riscv32 fetch-archive`, once `make archive-ocaml`, then `make archive` (else as `make firmware`) ->
   `DIR/archive/smlmicro-COMMIT-macos-MACHINE.tar.gz`; a changed tree says `+changes`.
-  `tools/archive/archive.rb` = what goes in (`TREE`; firmware = the four directories of
+  `tools/archive/archive.rb` = what goes in (`TREE`; firmware = the directories of
   `ARCHIVE_FIRMWARE` in the Makefile, each w/ `MAPS`: file, tab, linker's map); `findings.rb` =
-  what refuses it (this machine's paths, also in UF2 + HEX; foreign libraries, a later macOS,
+  what refuses it (this machine's paths, also in UF2 + HEX; the day of a firmware's build, which
+  `SOURCE_DATE_EPOCH` in `tools/zephyr/build.rb` keeps out; foreign libraries, a later macOS,
   dead links, a page's firmware file that is not there); `parts.rb` = others' parts + licenses
   (`ALL`; `PAGE` = what the site alone has); `packages.rb` = OCaml packages by `dune describe
   workspace`; `places.rb` = where sources + license texts are (installed package's `LICENSE`).
   Which firmware has a part is derived: `linked.rb` (map -> objects w/ bytes -> `ninja -t deps`
   -> sources + headers) + `source_notices.rb` (SPDX name + holders, or the whole notice) ->
   `firmware_parts.rb`; a file the build made + no `built/` pattern has -> its rule's inputs.
+  A module's path in a firmware (`names this machine`: an `assert` of the module's) = the prefix map in
+  `runtime/ports/zephyr/firmware/ready/CMakeLists.txt`.
   `X is made from Y, which has no notice here` -> row or
   `from:` pattern in `parts.rb`; a license outside `FirmwareParts::TAKEN` / `GRANTS` -> ask first.
   `notices.rb`; `tar_file.rb` = same files, same bytes; seeds `test_archive.rb`

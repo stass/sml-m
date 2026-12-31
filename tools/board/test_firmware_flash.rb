@@ -69,6 +69,27 @@ class TestFirmwareFlash < Minitest::Test
     end
   end
 
+  # What the maker leaves for the builds that it is given, and nothing of an earlier run.
+  def test_the_files_and_their_lists
+    Dir.mktmpdir do |dir|
+      %w[tdeck tdeck_busy].each do |name|
+        FileUtils.mkdir_p(File.join(dir, name, "zephyr"))
+        File.binwrite(File.join(dir, name, "zephyr", "zephyr.bin"), image)
+      end
+      header = File.join(dir, "slot.h")
+      File.write(header, HEADER)
+      out = File.join(dir, "out")
+      run = ->(*names) { capture_io { @status = FirmwareFlash.main(["--slot", header, "--from", dir, "--out", out, *names]) }.last }
+      run.("tdeck_busy")
+      assert_empty run.("tdeck")
+      assert_equal 0, @status
+      assert_equal %w[MAPS SHA256SUMS smlmicro-0.1-dev-t-deck.bin], Dir.children(out).sort
+      assert_equal "smlmicro-0.1-dev-t-deck.bin\t#{dir}/tdeck/zephyr/zephyr.map\n", File.read(File.join(out, "MAPS"))
+      assert_match(/no build is called lamp/, run.("lamp"))
+      assert_equal 1, @status
+    end
+  end
+
   def test_the_name
     assert_equal ["smlmicro-0.1-dev-t-deck.bin", file(image)], make(LINE)
     said = assert_raises(FirmwareFile::Refused) { make("smlmicro 00000002 0.1 KB2040\n") }

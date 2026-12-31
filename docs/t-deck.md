@@ -47,6 +47,14 @@ Take a memory card out of its socket, and leave it out.
 ## What you need
 
 - A USB cable that carries data, and the board's switch on.
+- SML/M's directory for your computer: [Get SML/M](guide/1-first-blink.md#1-get-smlm). The file for this
+  board is `firmware/smlmicro-0.1-dev-t-deck.bin` in it. Open a terminal in the directory, and type this in
+  every new window:
+
+  ```sh
+  export PATH="$PWD/bin:$PATH"
+  ```
+
 - Espressif's program `esptool`, version 5, which needs Python. These three lines install it
   in a directory of its own, and the second is needed again in every new terminal window:
 
@@ -56,8 +64,6 @@ Take a memory card out of its socket, and leave it out.
   pip install 'esptool>=5,<6'
   ```
 
-- The file `smlmicro-0.1-dev-t-deck.bin`. It is not in SML/M's directory yet; from a
-  checkout `make firmware-esp32s3` makes it, in `firmware-esp32s3/` of the build directory.
 - The name of the board's serial port. On a Mac `ls /dev/cu.usbmodem*` lists such ports; look
   with the board plugged in and again without it. On Linux it is `/dev/ttyACM0` or a higher number.
 
@@ -72,37 +78,39 @@ The installation replaces the software that the board came with. The copy is the
 get back that same software with your settings and your files.
 
 ```sh
-esptool --chip esp32s3 --port PORT --after no-reset read-flash 0 0x1000000 t-deck-copy.bin
-esptool --chip esp32s3 --port PORT verify-flash 0 t-deck-copy.bin
+esptool --chip esp32s3 --port PORT --after no-reset read-flash 0 0x1000000 ~/t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 ~/t-deck-copy.bin
 ```
 
 The first command takes some minutes and is meant to leave the board in its loader, so that
 nothing changes its flash before the second compares it. The second must say that the digests match;
-if it does not, run both again. The file has 16,777,216 bytes. Keep it to yourself: it holds whatever the board had stored, names and
-keys among them.
+if it does not, run both again. The file has 16,777,216 bytes. It is in your home directory and not
+in SML/M's, which you may delete one day: keep it. Keep it to yourself, too: it holds whatever the
+board had stored, names and keys among them.
 
 ## 2. Install
 
 ```sh
-smlm install t-deck --board PORT smlmicro-0.1-dev-t-deck.bin
+smlm install t-deck --board PORT
 ```
 
-This writes the first 1,052,672 bytes of the board's flash and leaves the rest as it is. From a Mac
-it took 25 to 26 seconds, and it says when a quarter, a half and three quarters are done. It ends with
+This takes the board's file from the directory `firmware`, writes the first 1,052,672 bytes of the
+board's flash and leaves the rest as it is. From a Mac it took 25 to 26 seconds, and it says when a
+quarter, a half and three quarters are done. It ends with
 `SML/M is installed`; the board then runs SML/M and has no program.
 
-- The list `SHA256SUMS` has to lie beside the file, as `make firmware-esp32s3` leaves it there. A
-  file that is damaged, or that is another board's, is refused before anything is erased.
+- A file from elsewhere is named behind the port, and the list `SHA256SUMS` that came with it has to lie
+  beside it. A file that is damaged, or that is another board's, is refused before anything is erased.
 - Without `--board PORT` it lists the ESP32-S3 boards on the computer, asks which one is meant, and
   takes none, not even the only one, before you type its number.
 - `--board` takes the port here, or the board's place on the USB, and no name.
 - If it says that the board was not seen to start, press RST once.
 
-**If it ends in any other way after it has begun to erase,** do not use the board: type the same command
-again, until it says that SML/M is installed. The chip is left in its loader, where nothing runs, as
-long as the board keeps its power and nobody presses RST. So leave the switch and RST alone until
-then, and let the second command run: one that is stopped in its first second, before it erases, has the
-board start whatever is there. If the computer no longer finds the board, enter the loader
+**If it ends in any other way after it has begun to erase,** do not use the board. If the cable came out,
+plug it in. Type the same command again, until it says that SML/M is installed. The chip is left in
+its loader, where nothing runs, as long as the board keeps its power and nobody presses RST. So leave
+the switch and RST alone until then, and let the second command run: one that is stopped in its first
+second, before it erases, has the board start whatever is there. If the computer no longer finds the board, enter the loader
 [by hand](#if-the-computer-does-not-reach-the-board) and type the command again.
 
 **Pulling the cable does not restart the board**: its battery keeps it running. To restart it,
@@ -111,11 +119,11 @@ loader after you entered that by hand, or where `smlm` says that it did.
 
 ### Or by `esptool`
 
-It writes the same file:
+It writes the same file, from SML/M's directory:
 
 ```sh
-esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 smlmicro-0.1-dev-t-deck.bin
-esptool --chip esp32s3 --port PORT verify-flash 0 smlmicro-0.1-dev-t-deck.bin
+esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 firmware/smlmicro-0.1-dev-t-deck.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 firmware/smlmicro-0.1-dev-t-deck.bin
 ```
 
 When the second command has said that the digests match, the board starts SML/M, and has no
@@ -154,6 +162,8 @@ board is the only one on the computer, `--board PORT` can be left out.
 in another window goes on meanwhile.
 
 ## 4. Read the trackball
+
+In SML/M's directory, to which `cd ..` leads back:
 
 ```sh
 cp -R examples/trackball my_ball
@@ -247,8 +257,8 @@ stays in that loader: press RST once when you are done, without touching the tra
 **To what the board had**, from your copy:
 
 ```sh
-esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 t-deck-copy.bin
-esptool --chip esp32s3 --port PORT verify-flash 0 t-deck-copy.bin
+esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 ~/t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 ~/t-deck-copy.bin
 ```
 
 **Without a copy**, to a firmware of the maker's: the file

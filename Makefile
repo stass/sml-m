@@ -140,8 +140,8 @@ help:
 	@echo 'make archive               what a person downloads, for this Mac:'
 	@echo '                           $$(BUILD)/archive/smlmicro-COMMIT-....tar.gz'
 	@echo '                           (needs what make firmware does, and what'
-	@echo '                           make fetch-zephyr, fetch-riscv32 and'
-	@echo '                           fetch-archive fetch, and make'
+	@echo '                           make fetch-zephyr, fetch-esp32s3,'
+	@echo '                           fetch-riscv32 and fetch-archive fetch, and make'
 	@echo '                           archive-ocaml once: an OCaml from its'
 	@echo '                           source for the oldest macOS, with opam)'
 	@echo 'make check-archive         that archive unpacked and used with an'
@@ -184,7 +184,8 @@ help:
 	@echo '                           Bangle.js 2'"'"'s maker (60 MB, 1 MB kept), which only'
 	@echo '                           make zephyr-banglejs2-packages needs'
 	@echo 'make fetch-esp32s3         download the pinned inputs of the ESP32-S3'"'"'s'
-	@echo '                           builds (about 4 GB unpacked), which nothing else needs'
+	@echo '                           builds (about 4 GB unpacked), and of its file'
+	@echo '                           in make archive'
 	@echo 'make fetch-riscv32         download LLVM'"'"'s source, for the helper routines'
 	@echo '                           of the RISC-V build (180 MB, 2 MB unpacked)'
 	@echo 'make zephyr-esp32s3        build Zephyr'"'"'s greeting and the Zephyr'
@@ -878,11 +879,11 @@ firmware-zephyr: zephyr-microbit zephyr-dongle-ready zephyr-nrf54l15-ready
 # What a person downloads, for the platform of this machine (tools/archive/archive.rb),
 # as $(ARCHIVES)/$(ARCHIVE).tar.gz: programs built for it alone, the firmware's files,
 # the libraries, the examples and the pages.  It takes the inputs of make fetch,
-# make fetch-zephyr, make fetch-riscv32 and make fetch-archive.  An earlier archive of
-# the same name goes before anything is built, so that one is there only when all of
-# this went well.  The programs are those of the plain build without its debugging
-# text, which holds this machine's paths; the linker's -S leaves out that of OCaml's
-# runtime, which its own build put in.  picotool is C++, which the system's own
+# make fetch-zephyr, make fetch-esp32s3, make fetch-riscv32 and make fetch-archive.  An
+# earlier archive of the same name goes before anything is built, so that one is there
+# only when all of this went well.  The programs are those of the plain build without
+# its debugging text, which holds this machine's paths; the linker's -S leaves out that
+# of OCaml's runtime, which its own build put in.  picotool is C++, which the system's own
 # compiler builds with the system's own library; the prefix goes into it, and /usr is
 # one that no machine has for itself.  Flags and inputs of the caller's environment
 # do not reach the programs that are not ours.
@@ -914,7 +915,7 @@ ARCHIVE_ENV = env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PICO_MBEDTLS_P
 	MACOSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS) DUNE_CACHE=disabled
 ARCHIVE_DUNE = $(ARCHIVE_ENV) opam exec --root '$(ARCHIVE_ROOT)' --switch $(ARCHIVE_SWITCH) -- dune
 
-ARCHIVE_FIRMWARE = firmware firmware-rp2350 firmware-rp2350-riscv firmware-zephyr
+ARCHIVE_FIRMWARE = firmware firmware-rp2350 firmware-rp2350-riscv firmware-zephyr firmware-esp32s3
 
 archive-ocaml:
 	mkdir -p '$(ARCHIVE_OPAM)'
@@ -1437,24 +1438,30 @@ zephyr-esp32s3-ready: $(ESP32S3_READY:%=zephyr-esp32s3-%) zephyr-esp32s3-ready-r
 
 # The T-Deck's: the firmware; the same in the emulator, where its console is a UART; and
 # three that fail twenty seconds after a start, for the watchdog's test on the board.
-TDECK_BOARD = tdeck tdeck_busy tdeck_masked tdeck_halted
-TDECK = $(TDECK_BOARD) tdeck_emulated
-.PHONY: zephyr-tdeck firmware-esp32s3 tdeck-rom $(TDECK:%=zephyr-esp32s3-%)
-zephyr-tdeck: $(TDECK:%=zephyr-esp32s3-%)
+TDECK_FAILS = tdeck_busy tdeck_masked tdeck_halted
+TDECK = tdeck $(TDECK_FAILS) tdeck_emulated
+.PHONY: zephyr-tdeck firmware-esp32s3 firmware-esp32s3-watchdog-test tdeck-rom $(TDECK:%=zephyr-esp32s3-%)
+zephyr-tdeck: firmware-esp32s3 firmware-esp32s3-watchdog-test zephyr-esp32s3-tdeck_emulated
+
+# The files that install the ready-made firmware on the boards with the chip, read back
+# before each gets its name.
+firmware-esp32s3: zephyr-esp32s3-tdeck
 	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt)
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck)
+	$(call esp32s3_files,tdeck)
+
+# The T-Deck's three that fail, in a directory of their own: no archive has them.
+firmware-esp32s3-watchdog-test: $(TDECK_FAILS:%=zephyr-esp32s3-%)
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_busy)
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_masked)
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_halted)
+	$(call esp32s3_files,$(TDECK_FAILS))
 
-# The files that install the ready-made firmware on the boards with the chip, read back
-# before each gets its name, and beside them the T-Deck's three that fail.
-firmware-esp32s3: zephyr-tdeck
-	$(RUBY) tools/board/firmware_flash.rb --slot '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
-	    --from '$(BUILD)/zephyr-esp32s3' --out '$(BUILD)/$@'
+esp32s3_files = $(RUBY) tools/board/firmware_flash.rb --slot '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
+	--from '$(BUILD)/zephyr-esp32s3' --out '$(BUILD)/$@' $(1)
 
 # What the emulator shows of the T-Deck's (tools/board/esp32s3_rom_suite.rb).
-tdeck-rom: board-host-smlm firmware-esp32s3 app-images
+tdeck-rom: board-host-smlm zephyr-tdeck app-images
 	$(CMAKE) --build '$(BUILD)/runtime/board-host' --target rom_in_emulator
 	$(RUBY) tools/board/esp32s3_rom_suite.rb --external '$(abspath $(BUILD))/external' \
 	    --program '$(abspath $(BUILD))/runtime/board-host/rom_in_emulator' \

@@ -46,7 +46,7 @@ Each program here is built, and run against parts that a program plays, whenever
 | Pico W, Pico WH | The file and the pins are the same. `smlm run` calls it "Raspberry Pi Pico W". Its own small light cannot be used by a program |
 | Pico 2 | Its file is `smlmicro-0.1-dev-pico2.uf2`; the pins have the same names and places. Only a blinking program was tried. [Its page](../rp2350.md) |
 | micro:bit V2 | It has lights and buttons of its own, and its pins have other names. Programs, the lights and the motion sensor were tried; dragging its file onto its drive, as its page says, was not. [Its page](../microbit.md) |
-| LilyGO T-Deck | It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. Its file is not in the download yet. Its keyboard, trackball and screen were tried on a T-Deck Plus. [Its page](../t-deck.md) |
+| LilyGO T-Deck | It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. Its keyboard, trackball and screen were tried on a T-Deck Plus. [Its page](../t-deck.md) |
 
 [The files for every board](../download.md#which-file-is-for-your-board) has the rest, some of them
 experimental.

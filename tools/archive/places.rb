@@ -29,9 +29,9 @@ class Places
     Notices.terms(part.terms.map { |path| [path.sub(%r{\A(?:here/notices|package)/}, ""), File.binread(file(path))] })
   end
 
-  # The one pinned source called name, whose directory ends in its digest. Of Zephyr
-  # and its modules the ESP32-S3's builds have releases of their own beside those that
-  # the archive's firmware is made from.
+  # The one pinned source called name, whose directory ends in its digest. Zephyr
+  # is there in two releases, whose texts of licenses are the same: that of the ESP32-S3's
+  # builds and that of the others, which is taken.
   def external(name)
     pinned = ZephyrInputs::ARM.all.find { _1.name == name }&.dir(File.join(@build, "external"))
     return pinned if pinned && File.directory?(pinned)

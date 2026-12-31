@@ -11,4 +11,5 @@ item(id: :tdeck_file_in_the_archive, title: "What a person downloads has no firm
     of them, the page, and the row in docs/download.md. A T-Deck Plus has run the file, and smlm install
     put it there (records:measurements/2026-12-31-installing-on-a-t-deck.md@59ea166), so nothing is awaited.
   """).
+  closed(as: :done, note: "make archive carries smlmicro-RELEASE-t-deck.bin, and smlm install t-deck finds it with no file named. Its parts by the linker's map: Zephyr 4.5.1 and hal_espressif (Apache-2.0, headers of the Xtensa core MIT), one header of newlib (BSD), libgcc (GPL with the run-time library exception); none of Espressif's libraries without source.").
 }

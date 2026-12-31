@@ -58,12 +58,14 @@ class TestZephyrBuild < Minitest::Test
   def test_the_environment_names_no_input_but_the_pinned
     ENV["EXTRA_DTC_OVERLAY_FILE"] = "/other.overlay"
     ENV["CROSS_COMPILE"] = "/other/gcc-"
+    ENV["SOURCE_DATE_EPOCH"] = "1"
     options = ZephyrBuild.options(arguments("/external", "/out/app"))
     arm = ZephyrBuild.environment(options)
     assert_equal ZephyrInputs::ARM.zephyr.dir("/external"), arm.fetch("ZEPHYR_BASE")
     assert_equal ZephyrInputs::ARM.toolchain.dir("/external"), arm.fetch("GNUARMEMB_TOOLCHAIN_PATH")
     refute_includes arm, "EXTRA_DTC_OVERLAY_FILE"
     refute_includes arm, "CROSS_COMPILE"
+    assert_equal "0", arm.fetch("SOURCE_DATE_EPOCH")
     esp32s3 = ZephyrBuild.environment(options.with(inputs: ZephyrInputs::ESP32S3))
     assert_equal ZephyrInputs::ESP32S3.zephyr.dir("/external"), esp32s3.fetch("ZEPHYR_BASE")
     assert esp32s3.fetch("CROSS_COMPILE").start_with?(ZephyrInputs::ESP32S3.toolchain.dir("/external"))

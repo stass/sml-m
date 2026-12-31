@@ -5,15 +5,16 @@
 # Makes the files that install the ready-made firmware on the boards with an ESP32-S3,
 # named by the release and the board that each firmware's identity line states:
 #
-#   ruby tools/board/firmware_flash.rb --slot HEADER --from DIR --out OUT
+#   ruby tools/board/firmware_flash.rb --slot HEADER --from DIR --out OUT NAME...
 #
 # HEADER is the generated header of the app slot's format. DIR has the boot image of each
-# build of FILES, as DIR/NAME/zephyr/zephyr.bin. A file is what flash gets from its first
-# byte on: the boot image, erased bytes, and the header's unit of the app slot, erased, so
-# that a board which has it all has no program. It gets its name only once a reading of it
+# build NAME, one of FILES, as DIR/NAME/zephyr/zephyr.bin. A file is what flash gets from
+# its first byte on: the boot image, erased bytes, and the header's unit of the app slot,
+# erased, so that a board which has it all has no program. It gets its name only once a reading of it
 # here, which shares no code with Espressif's tool that made the boot image, finds nothing
 # wrong. Beside the files is the list of their digests, by which smlm install finds a
-# damaged one. What OUT held before goes first.
+# damaged one, and the list MAPS: a line for each file with its name, a tab, and the
+# linker's map of its firmware. What OUT held before goes first.
 
 require "fileutils"
 require "optparse"
@@ -111,16 +112,22 @@ module FirmwareFlash
   def main(argv)
     options = {}
     OptionParser.new { |o| %i[slot from out].each { |name| o.on("--#{name} PATH") { options[name] = _1 } } }.parse!(argv)
-    abort "usage: firmware_flash.rb --slot HEADER --from DIR --out OUT" unless options.size == 3 && argv.empty?
+    abort "usage: firmware_flash.rb --slot HEADER --from DIR --out OUT NAME..." unless options.size == 3 && argv.any?
+
+    unknown = argv - FILES.keys
+    raise FirmwareFile::Refused, "no build is called #{unknown.join(', ')}" if unknown.any?
 
     out = options[:out]
     FileUtils.mkdir_p(out)
-    FileUtils.rm_f(["unread", LIST, *Dir.glob("smlmicro-*.bin", base: out)].map { File.join(out, _1) })
+    FileUtils.rm_f(["unread", LIST, FirmwareFile::MAPS, *Dir.glob("smlmicro-*.bin", base: out)].map { File.join(out, _1) })
     text = File.read(options[:slot])
     slot = AppSlot.new(text, chip: "ESP32S3")
-    paths = FILES.keys.map { |name| make(options[:from], name, slot, boards(text), out) }
-    File.write(File.join(out, LIST), list(paths))
-    paths.each { |path| puts "#{path}: #{File.size(path)} bytes" }
+    made = argv.to_h do |name|
+      [make(options[:from], name, slot, boards(text), out), File.join(options[:from], name, "zephyr", "zephyr.map")]
+    end
+    File.write(File.join(out, LIST), list(made.keys))
+    FirmwareFile.list(out, made)
+    made.each_key { |path| puts "#{path}: #{File.size(path)} bytes" }
     0
   rescue FirmwareFile::Refused, KeyError, SystemCallError => e
     warn "firmware_flash.rb: #{e.message}"

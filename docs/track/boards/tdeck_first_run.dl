@@ -85,8 +85,8 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     copy: the whole flash, 16 MiB, twice, with equal digests, kept on the owner's computer,
     private, in no repository and no record.
 
-    The second part writes (plan E1.9b), after those. Its firmware is what make
-    firmware-esp32s3 leaves: the file of the board's page, and three that fail twenty seconds
+    The second part writes (plan E1.9b), after those. Its firmware is the file
+    of make firmware-esp32s3, and the three of make firmware-esp32s3-watchdog-test that fail twenty seconds
     after a start, with interrupts served (busy), with none served (masked) and with the
     processor halted, for the watchdog's three cases:
     way-back: the delivered software seen to start from the copy that was written back;
