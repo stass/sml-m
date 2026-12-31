@@ -1,0 +1,12 @@
+item(id: :led_screens_unseen, title: "No LED has shown a picture of Screen.grid or Screen.panel", severity: :low) {
+  body(text: """
+    Design 44, "LEDs as screens"; plan row L4.5. Both are held on the runners alone, and the times in
+    design 46, "Costs", are computed from counted steps. To do on boards: the program that the page
+    docs/language/screens.md prints under "LEDs as a screen" on a micro:bit V2, with the time of a frame
+    that changes a dot and of one that changes nothing, and whether an eye sees a moving dot jump, since a
+    picture waits for the beginning of a round of 15 ms; the first game of design 46 on a panel of 64 by 32
+    (its changes for that size: ON_A_PANEL in compiler/test/end_to_end/libraries.rb), with the time of the
+    first frame and of one that moves, once a firmware drives the panel for programs. What is found
+    goes to the records repo and to design 46.
+  """).
+}

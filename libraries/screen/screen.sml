@@ -99,6 +99,21 @@ structure Screen :> sig
      light is a pin of its own, and the screen is dark until a program sets that high. *)
   val tdeck : glass
 
+  (* The 25 LEDs of the process that runs Grid.scan, by its service: a screen of 5 by 5 dots
+     of one color, each lit where its red, green or blue is 128 or more.  It needs no start.
+     Once a show returns Ok, all 25 wait in that process's mailbox.  It shows them within
+     its next two rounds, unless a later picture overtakes them.  Unexpected says that it has ended: it is not started again, or not yet.
+     The letters of Screen.print are higher than these LEDs, so a print makes them dark: a
+     text is moved over them by Grid.scroll. *)
+  val grid : Grid.picture Service.service -> screen
+
+  (* A panel of color LEDs, by its strip and how many are beside each other: they count from
+     the left top corner to the right, and each row goes on from the left again.  A width
+     below 1, and one that leaves a row in part, is a fault.  It needs no start.  Once a show
+     returns Ok, the strip has taken the whole picture for its wires, on which nothing
+     answers. *)
+  val panel : ColorLed.strip * int -> screen
+
   (* For a program that handles a failure itself: start, show and clear try once.
      Start sets the screen up, whatever an earlier program left in it, and makes it black.
      One that loses its power within the start and has it back shows random dots instead.
@@ -786,7 +801,7 @@ end = struct
 
   fun explain NoAnswer = "no screen answers: look at its four wires, then at its address"
     | explain Bus = "the screen's wires fail: one is loose or touches another"
-    | explain Unexpected = "the screen is not lit: it lost its power, or another part has this address"
+    | explain Unexpected = "the screen is not lit: it lost its power, another part has this address, or Grid.scan ended"
     | explain RowsOfEight =
         "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, \
         \and make it 8, 16, 24 dots high and so on; add rows of black"
@@ -799,12 +814,27 @@ end = struct
      instant has come.  So a program without frames has a word for them and none of their code. *)
   datatype mark = Unknown | Lit | Shows of thing list -> (unit, error) result
 
+  (* A rectangle of the glass: its left top corner, and how wide and high it is. *)
+  type place = {left : int, top : int, across : int, down : int}
+
+  (* Gives the LEDs of a rectangle their colors, which nobody sees yet.  It asks for each run
+     down a column, from a place in the rectangle on and of so many dots at most, what to put
+     there: a picture, from which place in it, and for how many dots. *)
+  type lighting = place * local (int * int * int -> picture * int * int * int) -> unit
+
+  (* How a screen takes what is drawn.
+     Eight: its rows of eight, each exchange to be seen at once.
+     Any: the same at any place, down each column.
+     Whole: the LEDs of a place, which light puts, and behind the last place handOver gives all
+     of them to what shows them.  That may forget them, and then each frame hands them over. *)
+  datatype way = Eight | Any | Whole of {light : lighting, handOver : unit -> (unit, error) result, forgets : bool}
+
   (* What each chip does its own way: begin sets the screen up and makes it black, and draw
      shows a picture.  A chip that tells whether it is lit is asked that by both, and draw
      goes by the mark for one that does not. *)
   datatype screen =
     Screen of
-      { width : int, height : int, mark : mark ref
+      { width : int, height : int, mark : mark ref, way : way
       , draw : screen * int * int * picture * laying option -> (unit, error) result
       , begin : screen -> (unit, error) result }
 
@@ -832,18 +862,20 @@ end = struct
      things, a later one over an earlier one, and black where none is.  The rectangle lies on
      the glass and has a dot.  The screen takes so many rows at a time, and one that takes any
      goes down each column. *)
-  fun lay (screen as Screen {draw, ...}, rows, left, top, width, height, things) =
+  fun lay (screen as Screen {draw, way, ...}, rows, left, top, width, height, things) =
     let
       val ground = box (width, height, black)
       val layers = List.map layer (List.filter (fn thing => overlap (thing, (left, top, ground))) things)
       val isDown = rows = 1
+      (* What to put from a place in the rectangle on, for so many places at most. *)
+      fun piece (x, y, most) =
+        let val (found, same) = covering (layers, isDown, left + x, top + y, most)
+        in pieceOf (found, isDown, same) end
       fun laid (put : putting, room : local Buffer.writer, x, y, count) =
         let
           val (x, y) =
             if not isDown then (x mod width, y + x div width * 8) else if y = height then (x + 1, 0) else (x, y)
-          val most = Int.min (count, if isDown then height - y else width - x)
-          val (found, same) = covering (layers, isDown, left + x, top + y, most)
-          val (picture, right, down, now) = pieceOf (found, isDown, same)
+          val (picture, right, down, now) = piece (x, y, Int.min (count, if isDown then height - y else width - x))
           val* () = put (room, picture, right, down, now)
         in
           if now = count then Ok ()
@@ -851,7 +883,9 @@ end = struct
           else laid (put, room, x + now, y, count - now)
         end
     in
-      draw (screen, left, top, ground, SOME laid)
+      case way of
+        Whole {light, ...} => Ok (light ({left = left, top = top, across = width, down = height}, piece))
+      | _ => draw (screen, left, top, ground, SOME laid)
     end
 
   fun clear (screen as Screen {width, height, ...}) = show (screen, 0, 0, box (width, height, black))
@@ -1009,7 +1043,7 @@ end = struct
       fun draw (screen, x, y, picture, over) = drawOled (screen, device, x, y, picture, over)
       fun begin _ = startOled device
     in
-      Screen {width = oledWidth, height = oledHeight, mark = ref Unknown, draw = draw, begin = begin}
+      Screen {width = oledWidth, height = oledHeight, mark = ref Unknown, way = Eight, draw = draw, begin = begin}
     end
 
   (* An ST7789 is told by the level of a line whether an exchange is a command, by a low
@@ -1153,7 +1187,93 @@ end = struct
           tell (devices, 0wx29)
         end
     in
-      Screen {width = across, height = high, mark = ref Unknown, draw = draw, begin = begin}
+      Screen {width = across, height = high, mark = ref Unknown, way = Any, draw = draw, begin = begin}
+    end
+
+  (* A screen of LEDs, whose colors are put one by one and then handed over.  Nothing has to
+     start it, so it is known as lit from the first. *)
+  fun leds (width, height, forgets, put : int * int * u32 -> unit, handOver : unit -> (unit, error) result) =
+    let
+      fun light ({left, top, across, down} : place, piece : local (int * int * int -> picture * int * int * int)) =
+        let
+          fun run (_, _, _, _, _, 0) = ()
+            | run (picture, right, from, x, y, count) =
+                ( put (x, y, case picture of Box {color, ...} => color | _ => dot (picture, right, from))
+                ; run (picture, right, from + 1, x, y + 1, count - 1) )
+          fun runs (x, y) =
+            if x = across then ()
+            else if y = down then runs (x + 1, 0)
+            else
+              let val (picture, right, from, count) = piece (x, y, down - y)
+              in run (picture, right, from, left + x, top + y, count); runs (x, y + count) end
+        in
+          runs (0, 0)
+        end
+      fun draw (screen, x, y, picture, _) =
+        let
+          val (skipped, columns) = onGlass (x, widthOf picture, width)
+          val (skippedRows, rows) = onGlass (y, heightOf picture, height)
+        in
+          if columns = 0 orelse rows = 0 then Ok ()
+          else
+            ( light ({left = Int.max (0, x), top = Int.max (0, y), across = columns, down = rows},
+                     fn (right, from, most) => (picture, skipped + right, skippedRows + from, most))
+            ; settled (screen, Lit, handOver ()) )
+        end
+      fun begin screen = draw (screen, 0, 0, box (width, height, black), NONE)
+    in
+      Screen {width = width, height = height, mark = ref Lit, draw = draw, begin = begin,
+              way = Whole {light = light, handOver = handOver, forgets = forgets}}
+    end
+
+  (* What shows LEDs takes some thousandths of a second for a picture, so it is asked again a
+     thousandth later, and not at the next turn as a chip is. *)
+  fun waitForLeds () = Process.sleep (Time.fromMilliseconds 1)
+
+  val side = 5
+
+  (* A picture of 25 LEDs, of a bit for each, the lowest of the left top corner. *)
+  fun pictureOfBits bits =
+    Grid.picture (List.tabulate (side, fn y => String.implode (List.tabulate (side, fn x =>
+      if U32.andb (U32.shiftRight (bits, U32.fromInt (y * side + x)), 0w1) = 0w0 then #"0" else #"1"))))
+
+  fun grid service =
+    let
+      val bits = ref (0w0 : u32)
+      (* What was handed over last, and the bits that it was made of. *)
+      val handed = ref (0w0 : u32, pictureOfBits 0w0)
+      fun put (x, y, color) =
+        let val bit = U32.shiftLeft (0w1, U32.fromInt (y * side + x))
+        in bits := (if isLit color then U32.orb (!bits, bit) else U32.andb (!bits, U32.notb bit)) end
+      fun send picture =
+        case Grid.show (service, picture) of
+          Ok () => Ok ()
+        | Err Process.Full => (waitForLeds (); send picture)
+        | Err Process.Closed => Err Unexpected
+        | Err Process.TooLarge => General.unreachable ()
+      fun handOver () =
+        ( if #1 (!handed) = !bits then () else handed := (!bits, pictureOfBits (!bits))
+        ; send (#2 (!handed)) )
+    in
+      leds (side, side, true, put, handOver)
+    end
+
+  fun panel (strip, width) =
+    let
+      val pixels = ColorLed.length strip
+      val () = if width >= 1 andalso pixels mod width = 0 then () else General.unreachable ()
+      fun put (x, y, color) =
+        case ColorLed.set (strip, y * width + x, color) of
+          Ok () => ()
+        | Err ColorLed.Set.Busy => (waitForLeds (); put (x, y, color))
+        | Err ColorLed.Set.Range => General.unreachable ()
+      (* At least one color was put before, so the strip is done with the last picture. *)
+      fun handOver () =
+        case ColorLed.show strip of
+          Ok () => Ok ()
+        | Err ColorLed.Show.Busy => General.unreachable ()
+    in
+      leds (width, pixels div width, false, put, handOver)
     end
 
   val printed = medium
@@ -1289,25 +1409,29 @@ end = struct
       | (near, others) => including (List.foldl both area near, others)
     end
 
-  (* How many rows a screen takes at a time, by what it says of a picture without a dot. *)
-  fun rowsAtATime (screen as Screen {draw, ...}) =
-    case draw (screen, 0, 1, box (0, 8, black), NONE) of Err RowsOfEight => 8 | _ => 1
+  (* How many rows a screen takes at a time. *)
+  fun rowsAtATime (Screen {way, ...}) = case way of Eight => 8 | _ => 1
 
-  fun layEach (_, _, [], _) = Ok ()
+  (* The end of a frame, of which something was drawn or nothing: LEDs are handed over. *)
+  fun finish (screen as Screen {way, ...}, isDrawn) =
+    case way of
+      Whole {handOver, forgets, ...} => if isDrawn orelse forgets then settled (screen, Lit, handOver ()) else Ok ()
+    | _ => Ok ()
+
+  fun layEach (screen, _, [], _) = finish (screen, true)
     | layEach (screen, rows, ({left, top, right, bottom} : area) :: areas, things) =
         let val* () = lay (screen, rows, left, top, right - left, bottom - top, things)
         in layEach (screen, rows, areas, things) end
 
   fun update (screen, kept, things) =
-    case changed (kept, things, []) of
-      [] => Ok ()
-    | changes =>
-        let
-          val rows = rowsAtATime screen
-          fun areas (thing, areas) = case areaOf (screen, rows, thing) of NONE => areas | SOME area => including (area, areas)
-        in
-          layEach (screen, rows, List.foldl areas [] changes, things)
-        end
+    let
+      val rows = rowsAtATime screen
+      fun areas (thing, areas) = case areaOf (screen, rows, thing) of NONE => areas | SOME area => including (area, areas)
+    in
+      case List.foldl areas [] (changed (kept, things, [])) of
+        [] => finish (screen, false)
+      | found => layEach (screen, rows, found, things)
+    end
 
   (* Waits by sleeping so many thousandths of a second, and half of that where less is left. *)
   fun waitUntil (due, milliseconds) =
@@ -1322,7 +1446,7 @@ end = struct
       fun attempt screen =
         case !mark of
           Shows follow => follow things
-        | _ => lay (screen, rowsAtATime screen, 0, 0, width, height, things)
+        | _ => layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)
       val () = persist (screen, attempt, case !mark of Unknown => true | _ => false)
       val due = Time.deadline (Time.fromMicroseconds 33334)
       fun follow next =

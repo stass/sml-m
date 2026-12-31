@@ -484,13 +484,81 @@ second. The next print that has to wait says it again, so a loose wire can give 
 |---|---|
 | `no screen answers: look at its four wires, then at its address` | Nothing answers at this address. Look at the four wires. Then try `address = 0x3D` in the project file, which some screens have. A back that says `0x78` means `0x3C`, and `0x7A` means `0x3D` |
 | `the screen's wires fail: one is loose or touches another` | A wire touches another, or `SDA` and `SCL` are joined to each other |
-| `the screen is not lit: it lost its power, or another part has this address` | The screen answered and says that it is not lit: it lost its power for a moment and forgot how it was set up, or another part has this address. `Screen.print` starts it again |
+| `the screen is not lit: it lost its power, another part has this address, or Grid.scan ended` | The screen answered and says that it is not lit: it lost its power for a moment and forgot how it was set up, or another part has this address. `Screen.print` starts it again. On [LEDs](#leds-as-a-screen) it says that the process that lights them has ended |
 | `this screen takes a picture only on rows of eight: ...` | See [rows of eight](#rows-of-eight). `Screen.print` never says this |
 | It works at first and then fails now and then | Shorter wires, or leave `speed = 400000` out |
 | The text is upside down, moved, dark on light, or too dim to see | Another program left the screen lit with its own settings. Take the screen's power away once: unplug the board. `Screen.start` puts it right too |
 | The two numbers of the sensor do not change, or never come | The sensor does not answer, or its answer comes broken. `smlm run` shows a line that says which. See [its page](climate.md) |
 | The screen is dark, and nothing is said | The program has ended, and the screen lost its power after that. Run the program again |
 | A picture that is shifted, or a stripe of random dots at one side | The chip is probably an SH1106 |
+
+## LEDs as a screen
+
+The 25 LEDs of a micro:bit V2 are a screen too, of 5 by 5 dots, and so is a panel of color LEDs. The
+same functions draw on them, so what you know from this page and from [the games](games.md) works there.
+
+This program lets a dot bounce on a bar on the micro:bit's LEDs. Its project file names `grid` beside
+`screen`: that library has the process that lights the LEDs, row after row, as
+[the micro:bit's page](../microbit.md) tells.
+
+```toml
+libraries = ["grid", "screen"]
+
+[devices]
+row1 = "ROW1"
+row2 = "ROW2"
+row3 = "ROW3"
+row4 = "ROW4"
+row5 = "ROW5"
+col1 = "COL1"
+col2 = "COL2"
+col3 = "COL3"
+col4 = "COL4"
+col5 = "COL5"
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "Grid.scan"
+name = "screen"
+heap_space_bytes = 2048
+```
+
+```sml
+val white = Color.rgb (255, 255, 255)
+val dot = Screen.box (1, 1, white)
+val bar = Screen.box (3, 1, white)
+
+(* The dot is six frames, a fifth of a second, at each height. *)
+fun bounce (screen, frames) =
+  let
+    val step = frames div 6 mod 6
+    val y = if step < 3 then step else 6 - step
+  in
+    Screen.frame (screen, [(1, 4, bar), (2, y, dot)]);
+    bounce (screen, frames + 1)
+  end
+
+fun main () = bounce (Screen.grid Services.screen, 0)
+```
+
+- `Screen.grid Services.screen` is the screen. `Services.screen` is the process with
+  `name = "screen"` in the project file.
+- An LED is on or off. It is on where the color's red, green or blue is 128 or more.
+- Any `x` and `y` will do: these LEDs know no rows of eight.
+- **`Screen.print` leaves them dark**, since its letters are 16 dots high. For a text use
+  `Grid.scroll (Services.screen, "HELLO!")`, also between two frames.
+- `Ok` says that the process has your picture, and not that an LED is lit.
+
+`Screen.panel (panel, 64)` makes a screen of a panel whose line in `[devices]` is a `ColorLed.strip`
+([color LEDs](color-leds.md)). 64 is how many LEDs are beside each other, and the panel is as high as its
+`pixels` allow: with `pixels = 2048` it is 32. The LEDs must count from the left top corner to the right,
+and begin at the left again in each row. In a panel that is one long strip laid to and fro, every second
+row runs the other way, and its pictures come out wrong. All colors work, and `Ok` says that the picture
+is on its way: nothing tells whether a panel is there.
+
+Neither has been tried on a board yet.
 
 ## A color screen
 

@@ -1,0 +1,4 @@
+libraries = ["screen"]
+
+[devices]
+strip = { at = "D5", pixels = 4 }

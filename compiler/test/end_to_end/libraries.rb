@@ -22,6 +22,8 @@
 #     to the picture's own and every outcome to what the wires did, return; and a picture that
 #     is shown is one window and the bytes of it, each once, and then one question, and a
 #     start lights the screen last;
+#   - frames, shows and prints on 25 LEDs and on a panel give each LED the color that the
+#     program says, and a process that lights the 25 anew shows the next frame;
 #   - the program of PROGRAMS that reads a keyboard, which holds each key and failure to
 #     what the part did, returns, and all that the library sends is the one byte of the
 #     command for characters, some fifty times a second at the most;
@@ -45,10 +47,12 @@
 require "fileutils"
 require "open3"
 require "timeout"
+require_relative "acts"
+require_relative "pictures"
 
 # What a run did, by the lines that the runner printed and the build's listing.
 # The runner numbers the devices by the names of their FIELDS, in order.
-class Acts
+class LibraryActs
   attr_reader :lines
 
   def initialize(lines, listing, fields)
@@ -56,6 +60,9 @@ class Acts
     @listing = listing
     @fields = fields
   end
+
+  # The same acts as the programs of examples are read by.
+  def on_the_desk = Acts.new(@lines)
 
   # The answers of an input, by the number of the operation that reads it.
   def readings(field, operation)
@@ -160,6 +167,8 @@ class ShippedLibraries
   # further, which it does not reach.
   LINES = 1000
   SHOWN_LINES = 100_000
+  # One beside 25 LEDs, whose rows go on for good: behind where each program here is done.
+  LED_LINES = 60_000
   SECONDS = 60
 
   # The periods of the waves, in nanoseconds.
@@ -745,7 +754,7 @@ class ShippedLibraries
         "a dark color taken for a bright one" => ["color = black orelse isLit color", "true"],
         "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
         "a dot behind the greatest int" => ["if y >= heightOf picture - i then black else", ""],
-        "a first frame of its things alone behind a start" => ["lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "update (screen, [], things)"],
+        "a first frame of its things alone behind a start" => ["layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)", "update (screen, [], things)"],
         "the second row of eight begun where the first ended" => ["(x mod width, y + x div width * 8)", "(x mod width, y)"],
       },
       "color" => {
@@ -800,7 +809,7 @@ class ShippedLibraries
     of_mixed = {
       "a show that failed and leaves the glass known" => ["| Err _ => mark := Unknown", "| Err _ => ()"],
       "a show that leaves the glass known" => ["(case known of Unknown => () | _ => mark := Lit)", "()"],
-      "a first frame of its things alone" => ["lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "update (screen, [], things)"],
+      "a first frame of its things alone" => ["layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)", "update (screen, [], things)"],
     }
     of_chips.each do |chip, sizes|
       acts = ->(name, **changes) { acts_of(File.join(__dir__, "screens/#{name}"), sizes: File.join(__dir__, "screens/#{sizes}"), program: [glass_of(chip)], lines: SHOWN_LINES, **changes) }
@@ -828,7 +837,7 @@ class ShippedLibraries
     due = "      val due = Time.deadline (Time.fromMicroseconds 33334)\n"
     starts = "      val () = persist (screen, attempt, case !mark of Unknown => true | _ => false)\n"
     { "a return counted from the call before" => ["#{starts}#{due}", "#{due}#{starts}"],
-      "a frame that waits behind a print" => ["| _ => lay (screen, rowsAtATime screen, 0, 0, width, height, things)", "| _ => Ok (waitUntil (Time.deadline (Time.fromMicroseconds 33334), 16))"],
+      "a frame that waits behind a print" => ["| _ => layEach (screen, rowsAtATime", "| _ => if true then Ok (waitUntil (Time.deadline (Time.fromMicroseconds 33334), 16)) else layEach (screen, rowsAtATime"],
       "a frame that does not wait" => ["Ok (waitUntil (due, 16))", "Ok ()"] }.each do |what, change|
       caught("#{what}, of the times of frames", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &in_time)
     end
@@ -844,6 +853,155 @@ class ShippedLibraries
     wrong("the ball and its bat", "#{acts.ending}, #{windows.size} windows, #{starts.size} places, #{small.max} bytes") unless acts.ending.empty? && acts.said.empty? && windows.first(2) == [[0, 127, 0, 7]] * 2 && windows.size > 300 && starts.size > 3 && small.max < 100
   end
 
+  # The first game on a panel of color LEDs, which differs in its sizes, in a color and in the
+  # line that makes the screen.
+  ON_A_PANEL = [["{oled : I2c.device,", "{panel : ColorLed.strip,"], ["Screen.create oled", "Screen.panel (panel, 64)"],
+                ["Screen.box (24, 3, white)", "Screen.box (12, 2, Color.rgb (255, 60, 0))"], ["(place + 3, 104)", "(place + 3, 52)"],
+                ["(place, 60, flat)", "(place, 30, flat)"], ["x >= 124", "x >= 60"], ["y < 64", "y < 32"], ["Random.below 63", "Random.below 31"],
+                ["right, 52, (60, 0)", "right, 20, (28, 0)"]].freeze
+  PANEL_LINE = [['oled = { at = "I2C", address = 0x3C, speed = 400000 }', 'panel = { at = "HUB75", pixels = 2048 }']].freeze
+
+  # Its twentieth picture, as it is kept.  Each frame is one picture, and all but the first are
+  # made of few pixels.
+  def a_ball_is_played_on_a_panel
+    said = lambda do |**changes|
+      acts = acts_of(File.join(__dir__, "screens/ball"), program: ON_A_PANEL, project: PANEL_LINE, lines: 12_000, pace: 1, **changes).on_the_desk
+      sets = acts.calls(1, 1).size
+      shows = acts.calls(1, 2).size
+      next "#{shows} pictures of #{sets} pixels" if shows < 25 || sets > 2048 + 120 * shows
+
+      Pictures.against("ball_on_a_panel", acts.panel_pictures(1, width: 64, height: 32)[19])
+    rescue Acts::Disorder => disorder
+      disorder.message
+    end
+    said.call&.then { |wrong| wrong("the ball on a panel", wrong) }
+    { "a row turned round" => ["y * width + x", "y * width + (width - 1 - x)"],
+      "a picture for each rectangle" => ["in layEach (screen, rows, areas, things) end", "val* () = finish (screen, true) in layEach (screen, rows, areas, things) end"],
+      "every pixel at each frame" => ["Shows follow => follow things", "Shows follow => (mark := Lit; attempt screen)"],
+    }.each do |what, change|
+      wrong("the ball on a panel", "#{what} is not found out") unless said.call(libraries: { "screen" => [change] })
+    end
+  end
+
+  # The pictures that the process of the 25 LEDs is sent, each a number whose highest bit of 25 is
+  # the left top LED.
+  def sent_to_the_scan(acts)
+    acts.lines.filter_map { |line| line[/\A0 0 send service \d+ (\h{8})\z/, 1] }.map { |hex| format("%025b", [hex].pack("H*").unpack1("L<")) }
+  end
+
+  # One for each of the ninety calls but the ten shows beside the LEDs.
+  SENT = 80
+
+  # The panel and the 25 LEDs of the program of frames by chance, each with the pictures that
+  # it says and those that it was given, one after another.
+  def leds_said_and_shown(acts)
+    changes = ->(glasses) { glasses.chunk_while { |one, other| one == other }.map(&:first) }
+    said = ->(name, lines) { acts.said.filter_map { |words| words[/\A#{name} (\d+)\z/, 1] }.each_slice(lines).map(&:join) }
+    colors = [0, 0xFFFFFF, 0x5A1464, 0xC81E5A, 3]
+    panel = acts.on_the_desk.panel_pictures(0, width: 16, height: 8).map { |rows| rows.flatten.map { |color| colors.index(color) || "?" }.join }
+    grid = acts.on_the_desk.led_pictures(process: 1, columns: 0, rows: 5).map { |rows, _| rows.join }
+    { "the panel" => [said.("panel", 2), panel], "the 25 LEDs" => [["0" * 25, *said.("grid", 1)], grid],
+      "what the process of the 25 is sent" => [said.("grid", 1), sent_to_the_scan(acts)] }
+      .transform_values { |pictures| pictures.map(&changes) }
+  end
+
+  # Frames of things by chance, shows, clears, starts and prints, on the panel and on the 25 LEDs.
+  # The process that lights the rows never ends, so the run is read as far as the program goes.
+  def leds_are_screens
+    source = File.join(__dir__, "screens/leds")
+    things = ["   THINGS *)\n", " *)\n#{File.read(File.join(__dir__, "screens/laid_things.sml"))}"]
+    right = lambda do |acts|
+      acts.ending == ["returned"] && sent_to_the_scan(acts).size == SENT && leds_said_and_shown(acts).values.all? { |said, shown| said.size > 20 && said == shown }
+    rescue Acts::Disorder
+      false
+    end
+    runs = ->(**changes) { acts_of(source, program: [things], lines: LED_LINES, **changes) }
+    holds("frames on LEDs", runs.call, &right)
+    { "a row of the 25 LEDs turned round" => ["shiftLeft (0w1, U32.fromInt (y * side + x))", "shiftLeft (0w1, U32.fromInt (y * side + 4 - x))"],
+      "a dark color that is lit" => ["if isLit color then U32.orb (!bits, bit)", "if color <> black then U32.orb (!bits, bit)"],
+      "a frame that is not handed over" => ["then settled (screen, Lit, handOver ()) else", "then Ok () else"],
+      "a picture from its corner though the LEDs begin within it" => ["skipped + right, skippedRows + from", "right, from"],
+      "a rectangle at the corner of the LEDs" => ["run (picture, right, from, left + x, top + y, count)", "run (picture, right, from, x, y, count)"],
+      "things from the corner of the LEDs" => ["covering (layers, isDown, left + x, top + y,", "covering (layers, isDown, x, y,"],
+      "a show beside the LEDs that hands them over" => ["if columns = 0 orelse rows = 0 then Ok ()\n          else\n            ( light", "if false then Ok ()\n          else\n            ( light"],
+      "a start that leaves them lit" => ["fun begin screen = draw (screen, 0, 0, box (width, height, black), NONE)", "fun begin (_ : screen) = Ok ()"],
+      "a picture that is made anew of none of its changes" => ["if #1 (!handed) = !bits then ()", "if true then ()"],
+      "one dot for a whole run" => ["run (picture, right, from + 1, x, y + 1, count - 1)", "run (picture, right, from, x, y + 1, count - 1)"],
+    }.each { |what, change| caught("#{what}, of frames on LEDs", runs.call(libraries: { "screen" => [change] }), &right) }
+  end
+
+  # A process of Grid.scan that ends a tenth of a second behind each of its starts.
+  ENDS = ["if y = side then turn (next, next, 0)", "if y = side then (if Time.reached ends then () else turn (next, next, 0))",
+          "      val rows = Vector.fromList", "      val ends = Time.deadline (Time.fromMilliseconds 100)\n      val rows = Vector.fromList"].freeze
+  CORNER = %w[11100 10000 10000 00000 00011].freeze
+
+  # What each start of the process that lights the rows shows, one behind another.
+  def shown_by_each_start(acts)
+    clock = "clock 0"
+    acts.lines.slice_before(/\A1 \d+ started\z/).map do |lines|
+      from = clock
+      clock = lines.reverse.find { |line| line.start_with?("clock ") } || clock
+      Acts.new([from, *lines]).led_pictures(process: 1, columns: 0, rows: 5)
+    end
+  end
+
+  # Each time that the process is started again its LEDs are dark until the next frame, though
+  # nothing of the picture changed, and then show it.  A frame that finds nobody, as in the
+  # moment before a start, says so in one line of the log, and is there a second later.  Where
+  # the process is not started again, a show says so and a frame tries each second.
+  def a_scan_starts_again
+    source = File.join(__dir__, "screens/scanned")
+    comes_back = lambda do |acts|
+      shown_by_each_start(acts).first(4).all? do |shown|
+        shown.last&.first == CORNER && shown.sum { |rows, time| rows == CORNER ? 0 : time } <= 50
+      end
+    end
+    runs = ->(screen: [], **changes) { acts_of(source, libraries: { "grid" => ENDS.each_slice(2), "screen" => screen }, lines: LED_LINES, **changes) }
+    holds("a scan that starts again", runs.call, &comes_back)
+    caught("a frame that is not handed over since nothing changed", runs.call(screen: [["leds (side, side, true,", "leds (side, side, false,"]]), &comes_back)
+
+    once = [["on_exit = \"restart\"\nrestart_limit = 16\nrestart_window_ms = 60000\n", ""]]
+    ended = "the screen is not lit: it lost its power, another part has this address, or Grid.scan ended"
+    says = ->(acts) { acts.said == [ended] }
+    late = lambda do |acts|
+      acts.said.first == ended && shown_by_each_start(acts).drop(4).any? { |shown| shown.any? { |rows, _| rows == CORNER } }
+    end
+    holds("a frame that finds nobody for a moment", runs.call, &late)
+    holds("a show on LEDs that nobody lights", runs.call(project: once, program: [["frames (screen, 30)", "Process.sleep (Time.fromMilliseconds 200)"]]), &says)
+    waits = ->(acts) { says.(acts) && acts.ending.empty? && acts.lines.count("0 0 slept").between?(20, LED_LINES) }
+    holds("a frame on LEDs that nobody lights", runs.call(project: once), &waits)
+  end
+
+  # A strip refuses what comes while a picture is on its wire, and gets every picture whole.
+  def a_busy_strip_is_waited_for
+    source = File.join(__dir__, "screens/strip")
+    red, blue = 0xFF0000, 0xFF
+    whole = [[0, 0, 0, 0], [red, 0, 0, 0], [red, blue, 0, blue], [red, blue, red, blue]]
+    gets = ->(acts) { acts.ending == ["returned"] && acts.on_the_desk.frames(0, [0] * 4) == whole }
+    holds("pictures on a strip that is busy", acts_of(source), &gets)
+    caught("a dot lost at a busy strip", acts_of(source, libraries: { "screen" => [["(waitForLeds (); put (x, y, color))", "()"]] }), &gets)
+  end
+
+  # A thing that moves beside a panel changes nothing there, so nothing is handed over.
+  def a_thing_beside_a_panel_sends_nothing
+    source = File.join(__dir__, "screens/strip")
+    beside = [["done (Screen.show (screen, 1, 0, Screen.box (1, 2, blue)))", "Screen.frame (screen, [(0, 0, Screen.box (1, 1, red)), (50, 0, Screen.box (1, 1, red))])"],
+              ["done (Screen.show (screen, 0, 1, Screen.box (1, 1, red)))", "Screen.frame (screen, [(0, 0, Screen.box (1, 1, red)), (51, 0, Screen.box (1, 1, red))])"]]
+    still = ->(acts) { acts.ending == ["returned"] && acts.on_the_desk.frames(0, [0] * 4).size == 2 }
+    holds("a thing that moves beside a panel", acts_of(source, program: beside), &still)
+    caught("a picture handed over for it", acts_of(source, program: beside, libraries: { "screen" => [["[] => finish (screen, false)", "[] => finish (screen, true)"]] }), &still)
+  end
+
+  # A panel has whole rows.
+  def a_panel_has_whole_rows
+    source = File.join(__dir__, "screens/ball")
+    [0, -64, 48].each do |width|
+      game = [*ON_A_PANEL, ["Screen.panel (panel, 64)", "Screen.panel (panel, #{width.to_s.sub("-", "~")})"]]
+      acts = acts_of(source, program: game, project: PANEL_LINE)
+      wrong("a panel #{width} wide", acts.ending.inspect) unless acts.ending == ["faulted unreachable"]
+    end
+  end
+
   # A list of things that lies in a region does not outlive it, and a frame keeps its list.
   def things_are_kept
     source = File.join(__dir__, "screens/frame_times")
@@ -857,7 +1015,7 @@ class ShippedLibraries
   FRAMELESS = { "screens/hello" => [9_092, 1], "screens/hello_color" => [10_524, 1], "screens/color_count" => [15_560, 1],
                 "examples/screen/screen" => [11_432, 1], "examples/fan/fan" => [9_644, 1],
                 "programs/tdeck/picture" => [22_388, 1], "programs/library_screens" => [19_080, 2] }.freeze
-  BYTES_FOR_FRAMES = 200
+  BYTES_FOR_FRAMES = 240
 
   def a_program_without_frames_pays_little
     FRAMELESS.each do |name, (without, chips)|
@@ -1251,13 +1409,13 @@ class ShippedLibraries
 
   # What the program does whose two files are SOURCE.toml and SOURCE.sml, in a
   # project with copies of the libraries that change.
-  def acts_of(source, runner: File.join(@runners, "app_runner_switch"), lines: LINES, **changes)
+  def acts_of(source, runner: File.join(@runners, "app_runner_switch"), lines: LINES, pace: 0, **changes)
     said = said_of_a_build(source, **changes)
     raise "#{source}: #{said}" unless said.empty?
 
     toml, listing, image = %w[toml txt img].map { File.join(@work, "program.#{_1}") }
     fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].to_s.scan(/^(\w+) =/).flatten.sort
-    Acts.new(run(runner, image, lines), File.read(listing), fields)
+    LibraryActs.new(run(runner, image, lines, pace), File.read(listing), fields)
   end
 
   # The image of that program, as a person builds it, and the bytes that it has.
@@ -1288,9 +1446,10 @@ class ShippedLibraries
     said
   end
 
-  # The first COUNT lines of a run, or all, where it ends as a run does.
-  def run(runner, image, count)
-    output = IO.popen([runner, image, "1000000", "0"], in: File::NULL)
+  # The first COUNT lines of a run, or all, where it ends as a run does.  The clock moves on by
+  # PACE at each reading, or with 0 only once every process waits.
+  def run(runner, image, count, pace)
+    output = IO.popen([runner, image, "1000000", "0", pace.to_s], in: File::NULL)
     lines = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(count) }
     output.close
     return lines if lines.size == count || ($?.success? && lines.last == "quiet")
@@ -1336,6 +1495,12 @@ checked.things_lie_over_one_another
 checked.frames_show_their_things
 checked.frames_keep_their_time
 checked.a_ball_is_played
+checked.a_ball_is_played_on_a_panel
+checked.leds_are_screens
+checked.a_scan_starts_again
+checked.a_busy_strip_is_waited_for
+checked.a_thing_beside_a_panel_sends_nothing
+checked.a_panel_has_whole_rows
 checked.things_are_kept
 checked.a_program_without_frames_pays_little
 checked.a_color_screen_comes_back

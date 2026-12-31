@@ -83,12 +83,17 @@ M0 in progress (repo + skeletons). Today:
   `app_differential.ml`. Bytes of a frameless program: the inliner copies `show` + `start` to each call, so put work in the chip's `draw`.
   Things over one another = `lay` (either chip): `covering` = which things lie at a place of a run and how far
   they stay the same, `pieceOf` = what to put for that; the chip hands its own put (`put`, `putDown`) and is handed `laid`
-  beside the picture (`over`), NONE for a `show`. The rectangle lies on the glass. Every dot against `Screen.dot` of things
+  beside the picture (`over`), NONE for a `show`; LEDs are handed no `laid` (below). The rectangle lies on the glass. Every dot against `Screen.dot` of things
   by chance = `end_to_end/screens/laid_*.sml` + `laid_things.sml` + the glasses, seeds = `things_lie_over_one_another`.
   `Screen.lines` (design 50) = `lighted` + `onward` (the lit bytes in order, in two lists that meet at the last dot; no array: a top-level
   value calls it) + `filled` (black in pieces). Every dot against a rule for one = `device_apps/library_lines.sml`; seeds, a ship at the
   top (`end_to_end/screens/ship.sml`), images without it = `lines_*` + `a_program_without_lines_pays_nothing` in `libraries.rb`; steps =
   `steps_of_lines` in `app_differential.ml`; the clock that `screens.md` prints = `desk.rb`.
+* LEDs as screens (design 44): `Screen.grid`, `Screen.panel` = `leds` (`put` of a dot, `handOver` of all) in `screen.sml`; `way` in the
+  value of a screen = rows of eight, any place, or `Whole` = put (`light`, which asks for a picture a run) + handed over once (`handOver`), by a `show`
+  or by `finish` at a frame's end, on `Screen.grid` also where nothing changed. Tests: `leds_are_screens` (what the program
+  `end_to_end/screens/leds.sml` says by the rule for a dot against what the LEDs were given), `a_scan_starts_again`,
+  `a_ball_is_played_on_a_panel` in `libraries.rb`; the page's program in `desk.rb`; steps = `costs_of_frames`; evaluator = `device_apps/library_leds.sml`.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `createColor` (a glass =
   data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
   a plain text keeps `Cells` and its path. ST7789 = `st7789_model.{h,c}` (the chip's memory + commands); the runners' = `runner_color_screen.{h,c}` over it, an SPI part whose select is

@@ -10,9 +10,10 @@
 # (runner_bluetooth.h). The four games, and each program that the page
 # docs/language/games.md prints, are played by hands on the runner's buttons or its
 # trackball, and the page's games are the examples to the byte. So are the program of
-# docs/language/tones.md that plays a row of pitches beside its loop, and the clock of
-# docs/language/screens.md, by its hand. The lines that RUNNER prints must say what the
-# program is for, and none that a process faulted. A seeded fault is a program, a project file or a
+# docs/language/tones.md that plays a row of pitches beside its loop, and two of
+# docs/language/screens.md: the clock, by its hand, and the one on 25 LEDs. The lines that
+# RUNNER prints must say what the program is for, and none that a process faulted. A seeded
+# fault is a program, a project file or a
 # library with one change, which must be found out by the same words. What a person sees
 # on the glass of a screen, in color too, on 25 LEDs or on a panel is held against a
 # picture that is kept (pictures.rb).
@@ -524,6 +525,20 @@ one_each = lambda do |acts|
 end
 desk.holds("heart", program: says.call(FONT.join.dump), lines: 200_000, &one_each)
 
+# The dot that bounces on a bar, as the page of screens prints it: six frames at each height.
+bounces = lambda do |acts|
+  shown = acts.led_pictures(**LEDS).drop(1).first(13)
+  heights = shown.map { |rows, _| rows.first(4).index("00100") }
+  if heights != [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0] || shown.any? { |rows, _| rows[4] != "01110" } then "it shows #{shown.map(&:first)}"
+  elsif shown[1..-2].any? { |_, time| !time.between?(180, 240) } then "each height stays for #{shown.map(&:last)}"
+  end
+end
+on_leds = File.read(File.expand_path("../../../docs/language/screens.md", __dir__))[/^## LEDs as a screen\n(.*?)^## /m, 1]
+lay_out.call("bounce", on_leds[/^```toml\n(.*?)^```$/m, 1], on_leds[/^```sml\n(.*?)^```$/m, 1])
+led_desk = Desk.new(examples: printed, smlmc:, runner:, work: File.join(work, "leds"))
+led_desk.holds("bounce", lines: 30_000, &bounces)
+led_desk.caught("a height that lasts too long", "bounce", program: { "div 6" => "div 9" }, lines: 40_000, &bounces)
+
 # The fortieth picture of the flames, which reach the top by then, in sixteen steps of heat, so that
 # a file has a character for each color, and beside a process that makes no mistake: 0 panel.
 burns = lambda do |acts|
@@ -644,7 +659,7 @@ catches = lambda do |acts|
   elsif scores != SCORES then "it shows the scores #{scores}"
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
   elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
-  else Pictures.against("catch", game.last.dots) || dear_play(acts, steps: 4_262, bytes: 54.9, exchanges: 5)
+  else Pictures.against("catch", game.last.dots) || dear_play(acts, steps: 4_292, bytes: 54.9, exchanges: 5)
   end
 end
 played = { hands: CATCHES, lines: 60_000, stop: 26_500 }
@@ -691,7 +706,7 @@ bites = lambda do |acts|
   elsif maps.last.map { _1.tr("o", ".") } != BITTEN then "at the end it is #{maps.last}"
   elsif across.size < 4 then "the next snake turns at its step #{across.size}"
   elsif down.zero? || rows.last.max != 4 then "the next snake goes down #{down} times and then lies in the rows #{rows.last}"
-  else dear_play(acts, steps: 4_394, bytes: 36, exchanges: 6)
+  else dear_play(acts, steps: 4_399, bytes: 36, exchanges: 6)
   end
 end
 played_too = { hands: TURNS, lines: 40_000, stop: 9_000 }
@@ -769,7 +784,7 @@ flies = lambda do |acts|
   elsif tops.last(20) != [0] * 20 then "at the top the flier is at #{tops.last(20)}"
   elsif falls.last != 55 || fallen.last.dots(24, 60, 9, 4) != FLIER.first(4) then "the flier falls to #{falls.last} and then not to 60"
   elsif sounds.first(expected.size) != expected then "it sounds #{sounds}"
-  else dear_play(acts, steps: 9_620, bytes: 169, exchanges: 13.3)
+  else dear_play(acts, steps: 9_710, bytes: 169, exchanges: 13.3)
   end
 end
 flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
@@ -958,5 +973,5 @@ end
 page.holds("clock", lines: 60_000, &turns)
 page.caught("a hand that goes the other way", "clock", program: { "32 + Real.round" => "32 - Real.round" }, lines: 60_000, &turns)
 
-exit 1 if [desk, row_desk, games, page].sum(&:failures).positive?
+exit 1 if [desk, row_desk, led_desk, games, page].sum(&:failures).positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

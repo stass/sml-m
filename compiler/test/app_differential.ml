@@ -1123,10 +1123,10 @@ let of_a_small_glass =
    keeps.  Where refs are objects of their own, that is one more, of three words, and a
    word leads to it. *)
 let kept_of_a_screen =
-  [ (a_glass (), (of_one_part, "Screen.create part"), (4, 56));
-    (a_glass (), (of_one_part, "started (Screen.create part)"), (5, 64));
-    (a_color_glass (), (of_two_lines, of_a_small_glass), (4, 92));
-    (a_color_glass (), (of_two_lines, "started (" ^ of_a_small_glass ^ ")"), (6, 116)) ]
+  [ (a_glass (), (of_one_part, "Screen.create part"), (4, 72));
+    (a_glass (), (of_one_part, "started (Screen.create part)"), (5, 80));
+    (a_color_glass (), (of_two_lines, of_a_small_glass), (4, 108));
+    (a_color_glass (), (of_two_lines, "started (" ^ of_a_small_glass ^ ")"), (6, 132)) ]
 
 (* The builds, and what each adds. *)
 let builds_of_refs =
@@ -1289,8 +1289,36 @@ let behind_a_show =
     \      ; play (screen, left - 1) )\n",
     "" )
 
+(* LEDs as screens: 25 whose pictures go to a process that takes none until all are sent, and
+   a panel. *)
+let on_25_leds = ("((), _)", "Screen.grid Services.screen")
+let on_a_panel = ("{panel : ColorLed.strip}", "Screen.panel (panel, 64)")
+
+let a_loop_of things =
+  "fun play (_, 0) = ()\n\
+  \  | play (screen, left) = (" ^ things ^ "; play (screen, left - 1))\n"
+
+let taking clauses =
+  "fun takes ((), inbox : Grid.picture Process.mailbox) =\n\
+  \  (Process.sleep (Time.fromSeconds 60); ignore (Process.receive inbox))\n" ^ clauses
+
+let still_leds = "Screen.frame (screen, [(0, 0, Screen.box (2, 1, white)), (1, 4, Screen.box (3, 1, white)), (3, 2, Screen.box (1, 1, white))])"
+let that_stands_on_25 = (taking (a_loop_of still_leds), "")
+let with_a_ball_on_25 =
+  (taking (a_loop_of "Screen.frame (screen, [(left mod 5, left mod 4, Screen.box (1, 1, white)), (left mod 3, 4, Screen.box (3, 1, white))])"), "")
+let behind_a_show_on_25 = (taking (a_loop_of ("ignore (Screen.show (screen, 0, 0, Screen.box (1, 1, white))); " ^ still_leds)), "")
+
+let with_a_ball_on_a_panel =
+  ( "val round = Screen.picture [\"0110\", \"1111\", \"1111\", \"0110\"]\n"
+    ^ a_loop_of
+        "Screen.frame (screen, [(0, 0, Screen.text (Screen.small, Int.toString (left div 30))), (left mod 60, left mod 26, round), \
+         (left mod 52, 30, Screen.box (12, 2, red))])",
+    "" )
+
 (* What one frame takes, as the mean of a hundred behind the first ten: the steps with those of
-   the program's own turn, the bytes that are sent and the exchanges, both for ten frames. *)
+   the program's own turn, the bytes that are sent and the exchanges, both for ten frames.  Of
+   LEDs the bytes are the dots that a panel is given, and the exchanges the pictures that are
+   handed over. *)
 type frame_cost = { steps : int; bytes_of_ten : int; exchanges_of_ten : int }
 
 let cost_of_frames ~run ~part devices game =
@@ -1301,33 +1329,48 @@ let cost_of_frames ~run ~part devices game =
         (fun line ->
           match String.split_on_char ' ' line with
           | [ "0"; "0"; "closed"; device; "1"; "sent"; bytes ] when device = part ->
-              Some (String.fold_left (fun digits c -> if c = '-' then digits else digits + 1) 0 bytes / 2)
+              Some (String.fold_left (fun digits c -> if c = '-' then digits else digits + 1) 0 bytes / 2, 1)
+          | [ "0"; "0"; "called"; "0"; "1"; _; _; "="; "0" ] when devices == on_a_panel -> Some (1, 0)
+          | [ "0"; "0"; "called"; "0"; "2"; "="; "0" ] when devices == on_a_panel -> Some (0, 1)
+          | [ "0"; "0"; "send"; "service"; _; picture ] when devices == on_25_leds && String.length picture = 8 -> Some (0, 1)
           | _ -> None)
         lines
     in
-    (steps_in lines, List.fold_left ( + ) 0 sent, List.length sent)
+    let sum of_one = List.fold_left (fun sum one -> sum + of_one one) 0 sent in
+    (steps_in lines, sum fst, sum snd)
   in
   let few_steps, few_bytes, few = of_run 10 and steps, bytes, all = of_run 110 in
   { steps = (steps - few_steps) / 100; bytes_of_ten = (bytes - few_bytes) / 10; exchanges_of_ten = (all - few) / 10 }
 
 (* Each game with its frame's cost, of the steps the most, and the heap that it runs in. *)
 let costs_of_frames =
-  [ ("three things that stand still", on_the_small_screen, that_stands, 2_048, { steps = 204; bytes_of_ten = 0; exchanges_of_ten = 0 });
-    ("a ball, a bat and a score", on_the_small_screen, with_a_ball, 2_048, { steps = 4_262; bytes_of_ten = 549; exchanges_of_ten = 50 });
-    ("a snake of 20", on_the_small_screen, with_a_snake, 2_048, { steps = 4_394; bytes_of_ten = 360; exchanges_of_ten = 60 });
-    ("a runner", on_the_small_screen, that_runs, 2_048, { steps = 4_935; bytes_of_ten = 598; exchanges_of_ten = 73 });
-    ("a wall of 32 bricks", on_the_small_screen, small_wall, 3_072, { steps = 8_922; bytes_of_ten = 599; exchanges_of_ten = 52 });
-    ("the whole glass", on_the_small_screen, behind_a_show, 2_048, { steps = 13_115; bytes_of_ten = 10_870; exchanges_of_ten = 390 });
-    ("a wall in color", on_the_t_deck, color_wall, 4_096, { steps = 16_682; bytes_of_ten = 7_186; exchanges_of_ten = 136 });
-    ("two colors over one another", on_the_t_deck, with_colors_over_one_another, 4_096, { steps = 59_078; bytes_of_ten = 5_550; exchanges_of_ten = 80 }) ]
+  [ ("three things that stand still", on_the_small_screen, that_stands, 2_048, { steps = 214; bytes_of_ten = 0; exchanges_of_ten = 0 });
+    ("a ball, a bat and a score", on_the_small_screen, with_a_ball, 2_048, { steps = 4_292; bytes_of_ten = 549; exchanges_of_ten = 50 });
+    ("a snake of 20", on_the_small_screen, with_a_snake, 2_048, { steps = 4_399; bytes_of_ten = 360; exchanges_of_ten = 60 });
+    ("a runner", on_the_small_screen, that_runs, 2_048, { steps = 4_955; bytes_of_ten = 598; exchanges_of_ten = 73 });
+    ("a wall of 32 bricks", on_the_small_screen, small_wall, 3_072, { steps = 8_904; bytes_of_ten = 599; exchanges_of_ten = 52 });
+    ("the whole glass", on_the_small_screen, behind_a_show, 2_048, { steps = 13_327; bytes_of_ten = 10_870; exchanges_of_ten = 390 });
+    ("a wall in color", on_the_t_deck, color_wall, 4_096, { steps = 16_808; bytes_of_ten = 7_186; exchanges_of_ten = 136 });
+    ("two colors over one another", on_the_t_deck, with_colors_over_one_another, 4_096, { steps = 59_105; bytes_of_ten = 5_550; exchanges_of_ten = 80 });
+    ("25 LEDs that stand still", on_25_leds, that_stands_on_25, 512, { steps = 234; bytes_of_ten = 0; exchanges_of_ten = 10 });
+    ("a ball and a bat on 25 LEDs", on_25_leds, with_a_ball_on_25, 768, { steps = 3_873; bytes_of_ten = 0; exchanges_of_ten = 10 });
+    ("the whole of 25 LEDs", on_25_leds, behind_a_show_on_25, 512, { steps = 2_912; bytes_of_ten = 0; exchanges_of_ten = 20 });
+    ("a panel that stands still", on_a_panel, that_stands, 512, { steps = 216; bytes_of_ten = 0; exchanges_of_ten = 0 });
+    ("a ball, a bat and a score on a panel", on_a_panel, with_a_ball_on_a_panel, 1_024, { steps = 5_518; bytes_of_ten = 530; exchanges_of_ten = 10 });
+    ("the whole panel", on_a_panel, behind_a_show, 512, { steps = 46_220; bytes_of_ten = 21_120; exchanges_of_ten = 20 }) ]
 
 let a_screen_with ~heap_space devices =
   (if devices == on_the_small_screen then
      "libraries = [\"screen\"]\n[devices]\noled = { at = \"I2C\", address = 0x3C }\n"
+   else if devices == on_a_panel then
+     "libraries = [\"screen\"]\n[devices]\npanel = { at = \"HUB75\", pixels = 2048 }\n"
+   else if devices == on_25_leds then
+     "libraries = [\"grid\", \"screen\"]\n"
    else
      "libraries = [\"screen\"]\n[devices]\nlcd = { at = \"SPI\", select = \"SCREEN_CS\" }\n\
       command = { at = \"SCREEN_DC\", end = \"hold\" }\n")
   ^ Printf.sprintf "[[process]]\nentry = \"main\"\nheap_space_bytes = %d\n" heap_space
+  ^ if devices == on_25_leds then "[[process]]\nname = \"screen\"\nentry = \"takes\"\nmailbox_bytes = 8192\n" else ""
 
 (* A frame of a text of 1,500 letters, made anew each time, a thousand times; of which the
    program itself keeps the last so many. *)
@@ -1379,7 +1422,9 @@ let frames_are_cheap ~runners ~work_dir =
     then
       fail "a frame of %s takes %d steps, and ten send %d bytes in %d exchanges, where %d, %d and %d are stated" what
         found.steps found.bytes_of_ten found.exchanges_of_ten stated.steps stated.bytes_of_ten stated.exchanges_of_ten;
-    ends what (snd (run_on devices ~heap_space (a_game devices game 300)))
+    (* Three hundred times a whole panel is more than a runner does, and as many pictures of 25
+       LEDs more than the mailbox holds. *)
+    ends what (snd (run_on devices ~heap_space (a_game devices game (if devices == on_a_panel || devices == on_25_leds then 100 else 300))))
   in
   List.iter held costs_of_frames;
   let on_small ~heap_space game times = snd (run_on on_the_small_screen ~heap_space (a_game on_the_small_screen game times)) in

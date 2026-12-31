@@ -316,7 +316,8 @@ handed its pin.
   on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
   shows the room's temperature and humidity on the small one, and the library draws bars
-  and small pictures too.
+  and small pictures too. The same functions draw on the micro:bit's 25 LEDs and on a panel of
+  color LEDs ([LEDs as a screen](docs/language/screens.md#leds-as-a-screen)), which no board has shown yet.
 - **Small games.** `Screen.frame` shows moving things thirty times a second, and
   [a page](docs/language/games.md) builds a game with a ball and a bat step by step.
   [examples/catch](examples/catch/catch.sml) is that game.

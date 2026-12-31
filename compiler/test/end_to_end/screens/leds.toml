@@ -1,0 +1,23 @@
+libraries = ["grid", "screen"]
+
+[devices]
+panel = { at = "HUB75", pixels = 128 }
+row1 = "ROW1"
+row2 = "ROW2"
+row3 = "ROW3"
+row4 = "ROW4"
+row5 = "ROW5"
+col1 = "COL1"
+col2 = "COL2"
+col3 = "COL3"
+col4 = "COL4"
+col5 = "COL5"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 32768
+
+[[process]]
+entry = "Grid.scan"
+name = "screen"
+heap_space_bytes = 2048

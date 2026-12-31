@@ -1,0 +1,11 @@
+item(id: :grid_scan_late_takes_nothing, title: "Grid.scan takes no picture while each of its rows is late", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    libraries/grid/grid.sml, latest: a row's end is looked at before a message is taken, so that a stream
+    of pictures cannot hold a row. Where the 3 ms have passed each time that it looks, nothing is
+    taken, the mailbox stays full, and Grid.scroll and Screen.grid wait for room for as long as that
+    lasts. Seen on the runner alone, with 17 units of fuel a turn and a clock that moves by 5 ms at each
+    reading; within one turn the clock stands still, so a board with ordinary grants does not get there.
+    A way out that keeps the bound: take one message for each row whatever the time is.
+  """).
+}
