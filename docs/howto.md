@@ -4881,7 +4881,11 @@ Run from repo root.
   (each shot: so many looks of turning + waiting that hit, by a copy of the rules), then the picture; `crowd` = the cost with eleven rocks.
   `snake_leds` = `snake` on the micro:bit's 25 LEDs over `Grid.scan`, a directory of its own (`smlm run` refuses two project files in one): a rule changed in one -> both.
   Its play reads `Acts#led_pictures`, the blinking apple = the LED lit in one picture and dark in the next (`crawls_on`); steps there include the scan's.
-  `roll` = micro:bit, LEDs, tilt: `Desk#run`'s `tilts:` = `TILTS` of `app_runner` (`runner_motion_tilts`): each a count of measurements +  the pulls along x + y in thousandths of g; none stated = the sensor's six fixed pulls, as `marble` + `libraries.rb` have them.  `bends` = the road by `Screen.lines`, whole in each frame (no car above the horizon: it would join eight more rows to the  rectangle that is sent). A change of the program moves the crash: its hands `STEERS` are then found anew.  `wall` = T-Deck, color, trackball (a step = a level that changed since the last look; `HANDS` counts of 1): `Acts#color_glasses`
+  `roll` = micro:bit, LEDs, tilt: `Desk#run`'s `tilts:` = `TILTS` of `app_runner` (`runner_motion_tilts`): each a count of measurements +
+  the pulls along x + y in thousandths of g; none stated = the sensor's six fixed pulls, as `marble` + `libraries.rb` have them.
+  `bends` = the road by `Screen.lines`, whole in each frame (no car above the horizon: it would join eight more rows to the
+  rectangle that is sent). A change of the program moves the crash: its hands `STEERS` are then found anew.
+  `wall` = T-Deck, color, trackball (a step = a level that changed since the last look; `HANDS` counts of 1): `Acts#color_glasses`
   reads the bytes at `SCREEN_CS` w/ the level of `SCREEN_DC` as `ColorGlass#rows` for `Pictures.against`; it takes the T-Deck's set-up alone.
   Cost of a frame there = the difference of two runs (`Desk#play`, `dear`): a whole glass is 153,600 bytes.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
