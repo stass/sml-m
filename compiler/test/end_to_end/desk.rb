@@ -7,7 +7,7 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The two games, and each program that the page docs/language/games.md
+# (runner_bluetooth.h). The three games, and each program that the page docs/language/games.md
 # prints, are played by hands on the runner's buttons, and the page's games are the
 # examples to the byte. The lines that RUNNER prints must say what the program is for,
 # and none that a process faulted. A seeded fault is a program, a project file or a
@@ -665,7 +665,8 @@ def dear(acts, steps:, bytes:, exchanges:)
   nil
 end
 
-# The games are run by the runner that counts.  Of both games: 0 left, 1 oled, 2 right.
+# The games are run by the runner that counts.  Of catch and snake: 0 left, 1 oled, 2 right; of
+# gaps: 0 button, 1 oled, 2 speaker.
 counting = { smlmc:, runner: File.join(File.dirname(runner), "app_runner_counts"), work: }
 games = Desk.new(examples:, **counting)
 
@@ -755,6 +756,75 @@ end
 filled = { hands: { 0 => [9999], 2 => [9999] }, stop: 3_000 }
 games.holds("snake", program: nearly, **filled, &fills)
 games.caught("an apple sought where no square is free", "snake", program: { **nearly, " orelse List.length grown = 128" => "" }, **filled, &fills)
+
+# The screen in squares of 4 by 4 dots: # where each dot is lit, + where some are.
+def shades_on(glass)
+  [*0...16].map do |y|
+    [*0...32].map { |x| { 0 => ".", 16 => "#" }.fetch(glass.dots(4 * x, 4 * y, 4, 4).join.count("1"), "+") }.join
+  end
+end
+
+# The row of the flier's top, or nil where it is not seen whole or is at a wall.
+FLIER = %w[110000000 011100000 011111100 001111111 011110000 110000000].freeze
+def flier_on(glass) = (0..58).find { |y| glass.dots(24, y, 9, 6) == FLIER }
+
+# Hands that lift the flier through five gaps and against the sixth wall.  The button is held for
+# 24 frames there, which is one lift, and is let go in the next game, where it lifts nothing.  In
+# that one the flier is lifted to the top and stays there until the first wall, and in the third it
+# is lifted once and falls to the ground, which it is in with two of its six rows.
+LIFTS = { 0 => [20, 2, 18, 2, 19, 2, 17, 2, 19, 2, 16, 2, 8, 2, 17, 2, 22, 2, 18, 2, 8, 24, *[3, 2] * 8, 16, 2, 9999] }.freeze
+AT_THE_WALL = %w[+.......##...............+#+....
+                 +.......##...............+#+....
+                 ........++...............+#+....
+                 .........................+#+....
+                 .........................+#+....
+                 .........................+#+....
+                 .........................+#+....
+                 ................................
+                 ......+.++......................
+                 ......++##......................
+                 ......+.##......................
+                 ........##......................
+                 ........##......................
+                 ........##...............+++....
+                 ........##...............+#+....
+                 ........##...............+#+....].freeze
+POINT = 988
+OVER = [660, 440, 220, 0].freeze
+flies = lambda do |acts|
+  said, game, behind = one_game(seen(acts, 1))
+  said_next, lifted, behind = one_game(behind)
+  said_last, fallen, = one_game(behind)
+  scores = game.filter_map { score_on(_1) }.uniq
+  tops = lifted[0...-1].map { flier_on(_1) }
+  falls = fallen.filter_map { flier_on(_1) }
+  pitches = acts.calls(2, 0).map { |(period, high), _| high.zero? ? 0 : 1_000_000_000 / period }
+  sounds = pitches.chunk_while { |one, next_one| one.zero? && next_one.zero? }.map(&:first)
+  expected = [0, POINT] * 5 + [0] + OVER * 3
+  if [said, said_next, said_last] != ["score 5", "score 0", "score 0"] then "the games end with #{[said, said_next, said_last]}"
+  elsif scores != %w[0 1 2 3 4 5] then "it shows the scores #{scores}"
+  elsif shades_on(game.last) != AT_THE_WALL then "at the end it is #{shades_on(game.last)}"
+  elsif tops.first(3) != [20, 18, 17] then "the next flier begins at #{tops.first(3)}"
+  elsif tops.last(20) != [0] * 20 then "at the top the flier is at #{tops.last(20)}"
+  elsif falls.last != 55 || fallen.last.dots(24, 60, 9, 4) != FLIER.first(4) then "the flier falls to #{falls.last} and then not to 60"
+  elsif sounds.first(expected.size) != expected then "it sounds #{sounds}"
+  else dear(acts, steps: 9_620, bytes: 169, exchanges: 13.3)
+  end
+end
+flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
+games.holds("gaps", **flown, &flies)
+{ "gaps that are all in one place" => { "4 + Random.below 31" => "19" },
+  "a flier that goes through walls" => { " orelse List.exists (fn box => Screen.overlap (flier, box)) wallBoxes" => "" },
+  "a flier that falls through the ground" => { "height div 4 > 58 orelse " => "" },
+  "a flier that leaves the screen at the top" => { "Int.max (height + speed, 0)" => "height + speed" },
+  "a press that lifts at each frame" => { "isDown andalso not wasDown" => "isDown" },
+  "a press of the last game that lifts the next flier" => { "walls, 0, true)" => "walls, 0, false)" },
+  "a ground that lies too low" => { "div 4 > 58" => "div 4 > 60" },
+  "a wall passed without a beep" => { "if isPoint then 988 else 0" => "0" },
+  "a beep that does not end" => { "Tone.set (speaker, if isPoint then 988 else 0)" => "if isPoint then Tone.set (speaker, 988) else ()" },
+  "a list that is turned round at each frame" => { "scoreText :: flier :: wallBoxes" => "if speed mod 2 = 0 then List.rev (scoreText :: flier :: wallBoxes) else scoreText :: flier :: wallBoxes" } }.each do |what, change|
+  games.caught(what, "gaps", program: change, **flown, &flies)
+end
 
 # The programs that the page prints, each with the project file that stands last before it,
 # as examples of their own, and the changes that it prints for the game.

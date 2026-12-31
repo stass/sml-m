@@ -33,11 +33,11 @@ The owner, on 30 December 2026, of the first public release: "I would add games 
 
 ## The candidates
 
-Sixteen, in the order of delight for effort. Steps and bytes are for one frame on the kit's screen unless the row names another part. *Counted* figures are section 46's or the probe's; the others are estimates from them, and are marked so.
+Sixteen, in the order of delight for effort. Steps and bytes are for one frame on the kit's screen unless the row names another part. *Counted* figures are section 46's, the probe's or the example's own; the others are estimates from them, and are marked so.
 
 | | Kind, and a name of our own | Fun within a minute | Keys | What changes in a frame | Bytes on the wire | Steps | Sound | Lines of program | Parts |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | A flier that must pass through gaps in walls that come at it. *Gaps* | One key, a fall at once, and one more try | 1 | The flier and two or three walls, two dots each | About 260, estimated: a wall is as high as the glass | About 9,000, estimated | A beep at a gap, a fall of pitches at the end | 35 | Kit; panel |
+| 1 | A flier that must pass through gaps in walls that come at it. *Gaps* | One key, a fall at once, and one more try | 1 | The flier and two walls, two dots each | 169, counted ("Costs") | 9,618, counted | A beep at a gap, a fall of pitches at the end | 61 | Kit; panel |
 | 2 | A snake that grows as it eats. *Snake* | Everybody knows it; the 25 LEDs are enough | 2: turn left, turn right | A head comes and a tail goes | 36, counted (section 46); none on LEDs | 3,978, counted; 3,322 for the 25 LEDs | A beep for each bite | 45 | micro:bit; kit; panel |
 | 3 | A bat, a ball and a wall of bricks. *Wall* | A wall to break, in color | 2, or the trackball | The ball, the bat, at times a brick | 56, counted; 716 on the T-Deck | 7,837, counted; 17,793 on the T-Deck | A beep for each brick | 50 | T-Deck; kit; panel |
 | 4 | A runner who jumps what comes at him. *Hop* | One key and a score that climbs | 1 | The runner, two things that come | 58, counted | 6,588, counted | A beep for a jump | 40 | Kit |
@@ -250,7 +250,9 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 
 **Memory.** The ship among rocks runs in a heap of 3,072 bytes with eleven rocks. The racer runs in 8,192 and not in 6,144, since the road's 512 bytes are made through a list in each frame. In the probe a program with one picture of lines was 656 bytes of image larger than the same with a box, and one with a mirrored picture 444 larger than with a typed one; the racer's image was 14,720 bytes and the rocks' 16,596, with the stand-in `frame` in each.
 
-**The other four** are section 46's figures: a snake of 20 takes 12% of a thirtieth on the kit's screen, the 25 LEDs of a micro:bit take 3,322 steps, and the wall of bricks on the T-Deck about 10 ms on the model of the RP2040. *Gaps* was not counted; its walls are as high as the glass, so each is some 80 bytes when it moves, and its estimate is under half of a thirtieth.
+**The other three** have section 46's figures: a snake of 20 takes 12% of a thirtieth on the kit's screen, the 25 LEDs of a micro:bit take 3,322 steps, and the wall of bricks on the T-Deck about 10 ms on the model of the RP2040.
+
+***Gaps***, `examples/gaps` itself in its scripted play of 340 frames, the prints behind four games among them: 9,618 steps, 169 bytes and 13.3 exchanges a frame, counted. The wire and the exchanges are 6.6 ms, computed. The turn and the drawing were not modeled; at a snake's milliseconds for a step (section 46) they are some 4.6 ms, estimated, so a frame takes about a third of a thirtieth of a second. No frame of it was timed on a board.
 
 ## Stages
 

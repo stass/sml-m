@@ -1,8 +1,8 @@
 # A small game on a small screen
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
-step is a whole program that shows something. Behind them come a second game, a snake, and what to
-know of a moving picture.
+step is a whole program that shows something. Behind them come a snake, a game with one button,
+and what to know of a moving picture.
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -441,6 +441,22 @@ This is [`examples/snake`](../../examples/snake/snake.sml).
   one. A press turns the snake at once. Only a tap that is over between two frames is missed.
 
 To change it: write a smaller number for the `6`, and the snake is faster.
+
+## A game with one button and a buzzer
+
+In [`examples/gaps`](../../examples/gaps/gaps.sml) a flier falls, and each press of the one button lifts
+it. Walls come from the right, each with a gap somewhere, and each wall passed is a point and a beep. It
+is wired as the games above, with the button at `GP14`, no second one, and a passive piezo buzzer
+between `GP16` and `GND` ([what to wire](tones.md#what-to-wire)).
+[Its project file](../../examples/gaps/gaps.toml) says the same.
+
+- **The height is in quarters of a dot.** A dot more in each frame is a fast fall. A quarter of a dot
+  more is one that a finger can follow, and `div 4` gives the row for the picture.
+- **A wall is two boxes**, one above the gap and one below it. `Screen.overlap` with any of them ends
+  the game.
+
+To change it: a larger `gapHeight` is an easier game and a larger `wallSpeed` a harder one. A `lift`
+further below 0 is a stronger lift.
 
 ## When it does not work
 

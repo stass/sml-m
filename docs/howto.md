@@ -4841,11 +4841,11 @@ Run from repo root.
   against the evaluator: `runtime/test/device_apps/NAME.{sml,toml}`, which must end,
   and the kind in `runtime/test/runner_devices.c`, whose devices print each call
   (`rainbow` for `ColorLed.strip`).
-* Games: `examples/catch` + `snake`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
+* Games: `examples/catch`, `snake` + `gaps` (one button + buzzer; its pitches = calls of the PWM output), page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`sml` w/ the `toml` last before it; `diff` = a change of `catch`), so
   a new block there needs its play. Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
   turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
-  `catch` + `snake` print in the page byte for byte: change both.
+  `catch` + `snake` print in the page byte for byte: change both; `gaps` is only linked there.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
   `compiler/test/end_to_end/apps.rb` builds every one. Six of Bluetooth are the blocks of

@@ -421,7 +421,7 @@ stage-smlmc: kinds-c
 # Then smlm run on projects, and smlm new, whose program is built and run.
 # Then the guide for newcomers, followed from its first page to its last, on a computer
 # whose one board is played (compiler/test/end_to_end/guide.rb).
-# Then the Bluetooth programs of examples/, its two games and the programs that
+# Then the Bluetooth programs of examples/, its three games and the programs that
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
