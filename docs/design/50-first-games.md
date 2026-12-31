@@ -37,7 +37,7 @@ Sixteen, in the order of delight for effort. Steps and bytes are for one frame o
 
 | | Kind, and a name of our own | Fun within a minute | Keys | What changes in a frame | Bytes on the wire | Steps | Sound | Lines of program | Parts |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | A flier that must pass through gaps in walls that come at it. *Gaps* | One key, a fall at once, and one more try | 1 | The flier and two walls, two dots each | 169, counted ("Costs") | 9,618, counted | A beep at a gap, a fall of pitches at the end | 61 | Kit; panel |
+| 1 | A flier that must pass through gaps in walls that come at it. *Gaps* | One key, a fall at once, and one more try | 1 | The flier and two walls, two dots each | 169, counted ("Costs") | 9,708, counted | A beep at a gap, a fall of pitches at the end | 61 | Kit; panel |
 | 2 | A snake that grows as it eats. *Snake* | Everybody knows it; the 25 LEDs are enough | 2: turn left, turn right | A head comes and a tail goes | 36, counted (section 46); none on LEDs | 3,978, counted; 3,322 for the 25 LEDs | A beep for each bite | 45 | micro:bit; kit; panel |
 | 3 | A bat, a ball and a wall of bricks. *Wall* | A wall to break, in color | 2, or the trackball | The ball, the bat, at times a brick | 56, counted; 394 on the T-Deck ("Costs") | 7,837, counted; 10,471 on the T-Deck | A beep for each brick | 81 | T-Deck; kit; panel |
 | 4 | A runner who jumps what comes at him. *Hop* | One key and a score that climbs | 1 | The runner, two things that come | 58, counted | 6,588, counted | A beep for a jump | 40 | Kit |
@@ -254,7 +254,7 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 
 **The other two** have section 46's figures: a snake of 20 takes 12% of a thirtieth on the kit's screen, and the 25 LEDs of a micro:bit take 3,322 steps.
 
-***Gaps***, `examples/gaps` itself in its scripted play of 340 frames, the prints behind four games among them: 9,618 steps, 169 bytes and 13.3 exchanges a frame, counted. The wire and the exchanges are 6.6 ms, computed. The turn and the drawing were not modeled; at a snake's milliseconds for a step (section 46) they are some 4.6 ms, estimated, so a frame takes about a third of a thirtieth of a second. No frame of it was timed on a board.
+***Gaps***, `examples/gaps` itself in its scripted play of 340 frames, the prints behind four games among them: 9,708 steps, 169 bytes and 13.3 exchanges a frame, counted. The wire and the exchanges are 6.6 ms, computed. The turn and the drawing were not modeled; at a snake's milliseconds for a step (section 46) they are some 4.6 ms, estimated, so a frame takes about a third of a thirtieth of a second. No frame of it was timed on a board.
 
 ***Wall***, `examples/wall` itself in 445 frames of its scripted play, behind the first frame and before any print: 10,471 steps, 394 bytes and 7.7 exchanges a frame, counted. That is within section 46's figure for forty bricks, 16,682 steps, 719 bytes and 13.6 exchanges, where the bat moves in every frame; here it stands still in most. At that section's milliseconds for a step and an exchange it is some 6 ms on the model of the RP2040, estimated; the T-Deck's own processor is not modeled, and no frame was timed there. The wall is sent once, in the first frame of a game, which is the whole glass (section 44); a frame behind it sends what moved, and a brick where one goes.
 
