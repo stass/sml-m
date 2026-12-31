@@ -7,7 +7,7 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The five games, and each program that the page
+# (runner_bluetooth.h). The games, and each program that the page
 # docs/language/games.md prints, are played by hands on the runner's buttons or its
 # trackball, and the page's games are the examples to the byte. So are the program of
 # docs/language/tones.md that plays a row of pitches beside its loop, and two of
@@ -731,6 +731,85 @@ end
 filled = { hands: { 0 => [9999], 2 => [9999] }, stop: 3_000 }
 games.holds("snake", program: nearly, **filled, &fills)
 games.caught("an apple sought where no square is free", "snake", program: { **nearly, " orelse List.length grown = 128" => "" }, **filled, &fills)
+
+# The snake on 25 LEDs at each place where the apple goes dark once, the maps beside one another: # for
+# one of the snake, o for the apple, which is the LED that is lit in the first of two pictures and dark
+# in the second.
+def crawls_on(pictures)
+  maps = pictures.each_cons(2).filter_map do |(lit, _), (dark, _)|
+    cells = lit.zip(dark).map { |one, other| one.tr("1", "o").chars.zip(other.chars).map { |a, b| b == "1" ? "#" : a }.join }
+    cells.map { _1.tr("0", ".") } if cells.join.count("o") == 1 && lit.join.count("1") == dark.join.count("1") + 1
+  end
+  maps.chunk_while { |one, other| one == other }.map(&:first).transpose.map { _1.join(" ") }
+end
+
+# Hands that turn the snake up, to its right to the second apple, down to the third, and round until it
+# bites itself.  The last press goes on into the next game, where it turns nothing, and there the
+# other button is pressed beside it.  That snake leaves the LEDs at the top, eats at the bottom, and
+# goes round in a square, onto the LED that its tail leaves: 0 left, 1 right.
+TURNS_ON_LEDS = { 0 => [29, 2, 97, 2, 25, 2, 9999], 1 => [47, 3, 24, 2, 25, 2, 2, 2, 2, 30, 34, 2, 6, 2, 6, 2, 9999] }.freeze
+CRAWLED = ["..... ..... o.... o.... o...# #...# ##..# ###.# ###.# ###.. ###.. .##.. ..#..",
+           "..... ..... ..... ....# ....# ....# ....# ....# ..#.. ..#.. ..#.. ..#.. ..#..",
+           "###.o .###o .#### ..### ...## ...## ....# ..... ..... ..#.. ..#.. ..#.. .##..",
+           "..... ..... ..... ..... ..... ..o.. ..o.. ..o.. ..o.. ..o.. ..#.. .##.. .##..",
+           "..... ..... ..... ..... ..... ..... ..... ..... ..... ..... .o... .o... .o..."].freeze
+CRAWLED_NEXT = ["..... ..... ..... ...#. ...#. ...#. ...#. ..... ..... ..#..",
+                "..... ..... ...#. ...#. ...#. ..... ..... ..... ..... .....",
+                "###.. .###. ..##. ...#. ..... ..... ....o ....o ....o ....o",
+                "..... ..... ..... ..... ..... ..... ..... .#... .##.. .##..",
+                ".o... .o... .o... .o... .o.#. .o##. .###. .###. .##.. ..#.."].freeze
+THREE = %w[1111 0001 0110 0001 1110].freeze
+crawls = lambda do |acts|
+  shown = acts.led_pictures(**LEDS)
+  number = moved(*THREE).drop(1)
+  over = (0..shown.size - number.size).find { |at| shown[at, number.size].map(&:first) == number } or return "no 3 goes by behind a game"
+  game = shown[1...over]
+  crawled, next_crawled = [game, shown.drop(over + number.size)].map { crawls_on(_1) }
+  times = game[5, 5].map(&:last) # from the first step to the second
+  if crawled != CRAWLED then "the snake goes\n#{crawled.join("\n")}"
+  elsif !times.sum.between?(420, 450) || times[1..3].any? { !_1.between?(90, 135) } then "between two steps the pictures stay for #{times}"
+  elsif (still = game.last.last) < 900 then "the snake stands still for #{still} at the end"
+  elsif next_crawled != CRAWLED_NEXT then "the next snake goes\n#{next_crawled.join("\n")}"
+  end
+end
+played_on_leds = { hands: TURNS_ON_LEDS, lines: 60_000 }
+games.holds("snake_leds", **played_on_leds, stop: 9_700, &crawls)
+{ "a snake that does not grow" => { "if isEaten then snake else" => "if false then snake else" },
+  "an apple that does not blink" => { "frames mod 6 < 3" => "true" },
+  "an apple that flickers" => { "frames mod 6 < 3" => "frames mod 2 < 1" },
+  "a snake that is too fast" => { "frames < 12" => "frames < 11" },
+  "a snake that leaves the LEDs at the top" => { "(y + dy) mod 5" => "y + dy" },
+  "a snake that bites the LED which its tail leaves" => { "isOn (rest, head)" => "isOn (snake, head)" },
+  "a press that turns at each frame" => { "isRight andalso not wasRight" => "isRight" },
+  "a press lost while the other button is held" => { "isLeft andalso not wasLeft" => "isLeft andalso not (wasLeft orelse wasRight)" },
+  "a press of the last game that turns the next snake" => { "(true, true)" => "(false, false)" },
+  "the two buttons exchanged" => { "(dy, ~dx) else if turnsRight then (~dy, dx)" => "(~dy, dx) else if turnsRight then (dy, ~dx)" },
+  "a number that is the snake's length" => { "List.length snake - 3" => "List.length snake" },
+  "a number that comes at once" => { "Process.sleep (Time.fromSeconds 1);" => "" } }.each do |what, change|
+  games.caught(what, "snake_leds", program: change, **played_on_leds, stop: 9_700, &crawls)
+end
+
+# The steps of a frame behind the first ones, those of the process that lights the LEDs among them.
+crawl_cost = lambda do |program|
+  early, late = [500, 3_300].map { |stop| games.play("snake_leds", program:, **played_on_leds, stop:) }
+  frames, steps = [late, early].map { |acts| [acts.calls(0, 0).size, acts.steps] }.reduce { |one, other| one.zip(other).map { _1 - _2 } }
+  "#{frames} frames take #{steps} steps" if steps.zero? || steps > 2_551 * frames
+end
+crawl_cost.call(nil)&.then { games.wrong("snake_leds", _1) }
+reversed = { "else snake\n  in" => "else snake\n    val things = if frames mod 2 = 0 then List.rev things else things\n  in" }
+games.wrong("snake_leds, a list that is turned round at each second frame", "not found out") unless crawl_cost.call(reversed)
+
+# The same on all LEDs but one, which is the last apple.
+nearly_on_leds = { "[(2, 2, light), (1, 2, light), (0, 2, light)]" =>
+                     "List.tabulate (24, fn i => let val row = (23 - i) div 5 val x = (23 - i) mod 5 in (if row mod 2 = 0 then x else 4 - x, row, light) end)" }
+fills_leds = lambda do |acts|
+  pictures = acts.led_pictures(**LEDS).map(&:first)
+  "no 22 goes by" unless pictures.each_cons(8).include?(moved(*%w[111001110 000100001 011000110 100001000 111101111])[1, 8])
+end
+filled_leds = { hands: { 0 => [9999], 1 => [9999] }, lines: 60_000, stop: 4_000 }
+games.holds("snake_leds", program: nearly_on_leds, **filled_leds, &fills_leds)
+games.caught("an apple sought where no LED is dark", "snake_leds", program: { **nearly_on_leds, " orelse List.length grown = 25" => "" }, **filled_leds, &fills_leds)
+games.caught("an apple that lies on the snake", "snake_leds", program: { **nearly_on_leds, "if isOn (snake, apple) then newApple snake else apple" => "apple" }, **filled_leds, &fills_leds)
 
 # The screen in squares of 4 by 4 dots: # where each dot is lit, + where some are.
 def shades_on(glass)

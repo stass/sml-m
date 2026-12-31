@@ -158,6 +158,20 @@ smlm run
 
 The LED blinks.
 
+## A snake
+
+[`examples/snake_leds`](../examples/snake_leds/snake_leds.sml) is a game for the LEDs and the two buttons. The
+snake goes on by itself, `A` turns it to its left and `B` to its right, and the LED that blinks is an apple:
+
+```sh
+cp -R examples/snake_leds my_snake
+cd my_snake
+smlm run
+```
+
+When the snake bites itself, the number of its apples goes by and the next game begins. [The page on
+games](language/games.md#the-snake-on-a-microbit) tells how it is made. Nobody has played it on a board yet.
+
 ## The names of the pins
 
 | Name | What it is |

@@ -324,7 +324,8 @@ handed its pin.
   [examples/snake](examples/snake/snake.sml) and [examples/gaps](examples/gaps/gaps.sml), a
   flier with one button and a buzzer, are two more, [examples/rocks](examples/rocks/rocks.sml)
   is a ship among rocks with four buttons, and [examples/wall](examples/wall/wall.sml)
-  is a wall of colored bricks on the T-Deck. Nobody has played them on a board yet.
+  is a wall of colored bricks on the T-Deck. [examples/snake_leds](examples/snake_leds/snake_leds.sml)
+  is the snake on a micro:bit's own LEDs and buttons. Nobody has played them on a board yet.
 - **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
   [a sensor of distance](docs/language/distance.md) and
   [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`

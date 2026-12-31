@@ -430,7 +430,7 @@ stage-smlmc: kinds-c
 # (compiler/test/end_to_end/smlm_page.rb).
 # Then the pages of the language reference: each program they print, and each row of
 # their tables (compiler/test/end_to_end/reference.rb).
-# Then the Bluetooth programs of examples/, its five games and the programs that
+# Then the Bluetooth programs of examples/, its games and the programs that
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), each program that the pages about parts print
 # (compiler/test/end_to_end/parts.rb), and the programs of the libraries that set

@@ -6,7 +6,9 @@ item(id: :led_screens_unseen, title: "No LED has shown a picture of Screen.grid 
     that changes a dot and of one that changes nothing, and whether an eye sees a moving dot jump, since a
     picture waits for the beginning of a round of 15 ms; the first game of design 46 on a panel of 64 by 32
     (its changes for that size: ON_A_PANEL in compiler/test/end_to_end/libraries.rb), with the time of the
-    first frame and of one that moves, once a firmware drives the panel for programs. What is found
-    goes to the records repo and to design 46.
+    first frame and of one that moves, once a firmware drives the panel for programs; and examples/snake_leds
+    (plan row L6.5) played by a person for a minute on a micro:bit V2: whether A and B answer at once, whether
+    the blinking apple is told from the snake, whether the pace is right, and the time of a frame. What is found
+    goes to the records repo and to designs 46 and 50.
   """).
 }

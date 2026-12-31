@@ -1,8 +1,9 @@
 # A small game on a small screen
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
-step is a whole program that shows something. Behind them come a snake, a game with one button,
-a ship among rocks, a game in color on the T-Deck, and what to know of a moving picture.
+step is a whole program that shows something. Behind them come a snake, which a micro:bit plays too, with
+nothing wired; a game with one button; a ship among rocks; a game in color on the T-Deck; and what to know
+of a moving picture.
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -441,6 +442,19 @@ This is [`examples/snake`](../../examples/snake/snake.sml).
   one. A press turns the snake at once. Only a tap that is over between two frames is missed.
 
 To change it: write a smaller number for the `6`, and the snake is faster.
+
+### The snake on a micro:bit
+
+[`examples/snake_leds`](../../examples/snake_leds/snake_leds.sml) is the same game on the 25 LEDs of a
+[micro:bit V2](../microbit.md). Nothing is wired: button `A` turns the snake to its left and `B` to its right.
+[Its project file](../../examples/snake_leds/snake_leds.toml) names the LEDs and the buttons. The game has
+no sound, since programs cannot use that board's speaker yet.
+
+- **A square is one LED**, so the numbers are `5` and `1` where the other program has `128`, `64` and `8`.
+- **The apple blinks.** An LED is on or off and has one color, so an apple that stood still would look like
+  a piece of the snake. The apple is in the list for three frames and left out for three.
+- **The snake is slower.** It goes on after twelve frames, since there are only five LEDs to a side.
+- **`Grid.scroll` shows how many apples it ate.** The letters of `Screen.print` are too high for these LEDs.
 
 ## A game with one button and a buzzer
 

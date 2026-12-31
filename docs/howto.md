@@ -4879,6 +4879,8 @@ Run from repo root.
   `catch` + `snake` print in the page byte for byte: change both; `gaps`, `rocks` + `wall` are only linked there.
   `rocks`: a change of a speed, a shape or the order of its draws of chance ends its long play (`VOYAGE`) elsewhere: the hands are sought anew
   (each shot: so many looks of turning + waiting that hit, by a copy of the rules), then the picture; `crowd` = the cost with eleven rocks.
+  `snake_leds` = `snake` on the micro:bit's 25 LEDs over `Grid.scan`, a directory of its own (`smlm run` refuses two project files in one): a rule changed in one -> both.
+  Its play reads `Acts#led_pictures`, the blinking apple = the LED lit in one picture and dark in the next (`crawls_on`); steps there include the scan's.
   `wall` = T-Deck, color, trackball (a step = a level that changed since the last look; `HANDS` counts of 1): `Acts#color_glasses`
   reads the bytes at `SCREEN_CS` w/ the level of `SCREEN_DC` as `ColorGlass#rows` for `Pictures.against`; it takes the T-Deck's set-up alone.
   Cost of a frame there = the difference of two runs (`Desk#play`, `dear`): a whole glass is 153,600 bytes.
