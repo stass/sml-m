@@ -303,6 +303,6 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 **Use without a network.** After a first visit the page works without one, from the browser's cache of the site's files, replaced whole by a new version. That is one more script, of a kind known for serving a stale page; it is the last item of the plan and can be left out.
 
-**The owner's question** (a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`).
+**Where it is published:** at the repository's own static pages at first (section 20).
 
 **Later.** Loading a real board from the page (tracker `loading_from_a_browser`) needs this section's compiler module and nothing else of it.

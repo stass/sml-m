@@ -1,5 +1,4 @@
 item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the ready-made firmware on an ESP32-S3 board", severity: :medium) {
-  tag(name: :question).
   tag(name: :portability).
   tag(name: :tooling).
   body(text: """
@@ -34,5 +33,5 @@ item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the rea
     over USB. Plan row E1.10b waits for the answer.
     Until then docs/t-deck.md installs by esptool.
     """).
-  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases, writes the file's first unit last and compares the whole file? Either way an installation that was cut is repaired by running it again, and nothing more is promised of it. Recommended: yes; without it a beginner installs Python and esptool for one use, and a cut anywhere in the installation, not only in its last write, can leave a part of a firmware that starts.").
+  closed(as: :done, note: "The owner on 30 December 2026: yes, by a command of its own, smlm install BOARD. The plan's row E1.10b builds it.").
 }

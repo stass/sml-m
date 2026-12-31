@@ -1,7 +1,5 @@
 item(id: :page_hosting_and_address, title: "Where the landing page is published, and under which address", severity: :medium) {
   serves(criterion: "0.1: a landing page with a board in it").
-  tag(name: :question).
-  asks(question: "Which host and which address is the landing page published at? Recommended: the repository's own static pages at first, since the site is one directory of static files and nothing in it depends on the host; an address of the project's own can point there later.").
   body(text: """
     Design 51, "The landing page"; plan Y1.10. The site's build writes one directory that any
     host of static files serves unchanged: no header that such a host cannot set, no server code,
@@ -9,4 +7,5 @@ item(id: :page_hosting_and_address, title: "Where the landing page is published,
     The address appears in the page's shared links, so a later change of address breaks the links
     that people have passed on, unless the old address keeps serving the page.
     """).
+  closed(as: :done, note: "The owner on 30 December 2026: the repository's own static pages at first.").
 }

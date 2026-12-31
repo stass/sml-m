@@ -1,7 +1,5 @@
 item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SML/M's shows on the bus", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
-  tag(name: :question).
-  asks(question: "Which USB vendor and product number shall SML/M's own USB serial device have? Recommended: ask pid.codes, which gives open source projects a product number under its vendor number 0x1209 for nothing, for one number that every board of ours with a USB console shares. The other ways are a vendor number of your own from the USB Implementers Forum, which costs several thousand dollars, and Zephyr's sample numbers, which Zephyr asks others not to ship.").
   body(text: """
     The ready-made firmware of the nRF52840 Dongle is a USB serial device of its own. It shows
     0x2FE3 and 0x0004, the numbers of Zephyr's samples, with SML/M's name in its texts
@@ -14,5 +12,9 @@ item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SML/M
     A program can make a board a USB keyboard (design 47). It then shows the same numbers with
     another set of interfaces, and whether Windows keeps what it learned under them is untried
     (plan U1.4). A product that is a keyboard needs numbers of its own.
+
+    The owner on 30 December 2026: ask pid.codes. Asked the same day for 0x1209 and 0x534D
+    (https://github.com/pidcodes/pidcodes.github.com/pull/1528). Once it is accepted, the two
+    lines above change; until then no firmware shows that number.
     """).
 }
