@@ -54,6 +54,18 @@ function printPitches() {
 }
 
 const hex = (address, count) => Buffer.from(bytesAt(address, count)).toString("hex");
+// A board has one strip at most.
+let strip = "";
+function printStrips() {
+  for (let device = 0; device < board.devices(); device++) {
+    const leds = board.device_leds(device);
+    if (leds === 0) continue;
+    const colors = hex(board.device_colors(device), 3 * leds);
+    if (colors !== (strip || "0".repeat(colors.length))) print(`${clock} strip ${device} ${colors}`);
+    strip = colors;
+  }
+}
+
 function printBench() {
   for (let device = 0; device < board.devices(); device++) {
     const contact = Buffer.from(board.memory.buffer, board.device_contact(device));
@@ -98,6 +110,7 @@ function run() {
     board.run(Number(fuel));
     printLevels();
     printPitches();
+    printStrips();
     printLines();
     printWords();
     wake = board.wake_time();

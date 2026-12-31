@@ -5,10 +5,11 @@
  */
 
 /*
- * The board that a page draws, driven as a page drives it, on programs written by
- * hand and a clock that the test sets: a program that waits, one that never does, the
- * bench and what a hand sets on it, what the board refuses, the lines that a program
- * says, the clock's promises, and smlm's words on a fault and on a refusal.
+ * The board that a page draws, driven as a page drives it, on programs written by hand
+ * and a clock that the test sets: a program that waits, one that never does, the bench
+ * and what a hand sets on it, the frames of a strip, what the board refuses, the lines
+ * that a program says, the clock's promises, and smlm's words on a fault and on a
+ * refusal.
  */
 
 #include <math.h>
@@ -22,6 +23,7 @@
 #include "smlm_image.h"
 #include "smlm_isa.h"
 #include "smlm_kind_Analog_input.h"
+#include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_Pin_input.h"
 #include "smlm_kind_Pin_output.h"
 #include "smlm_kind_Pwm_output.h"
@@ -224,6 +226,80 @@ follower(smlm_unit_t *unit, int64_t pull, image_t *out)
 	smlm_op_sleep(&p, TEXT);
 	smlm_op_jmp(&p, again);
 	image_with(unit, &p, needs, 4, 512, out);
+}
+
+enum { LEDS = 8, POLL_US = 50 };
+
+static void
+set_first(smlm_asm_t *p, uint32_t color)
+{
+	smlm_op_li(p, TEXT, 0);
+	smlm_op_li(p, TEXT + 1, color);
+	smlm_op_device(p, TEXT, 0, 0, SMLM_KINDS_OPERATION_ColorLed_strip_set);
+}
+
+/* The image of the code, one process that has a strip of LEDS on GP15. */
+static void
+image_of_strip(smlm_unit_t *unit, smlm_asm_t *code, uint32_t end, image_t *out)
+{
+	const int64_t values[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = LEDS,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_default,
+	};
+	smlm_sample_need_t need = need_of(SMLM_KINDS_KIND_ColorLed_strip, "strip",
+	    "GP15", end);
+
+	need.values = values;
+	need.value_count = SMLM_KINDS_PARAMETERS_ColorLed_strip;
+	image_with(unit, code, &need, 1, 512, out);
+}
+
+static void
+wait_and_show_blue(smlm_asm_t *p)
+{
+	wait_after(p);
+	set_first(p, 0x0009);
+	smlm_op_device(p, TEXT, 0, 0, SMLM_KINDS_OPERATION_ColorLed_strip_show);
+}
+
+/*
+ * Waits, shows blue on the first LED of a strip, and green there as soon as the driver
+ * takes it, for which it asks every POLL_US; then it waits for ever.
+ */
+static void
+painter(smlm_unit_t *unit, uint32_t end, image_t *out)
+{
+	smlm_asm_t p = { .size = 0 };
+	smlm_label_t again, taken;
+
+	wait_and_show_blue(&p);
+	again = smlm_asm_here(&p);
+	smlm_op_li(&p, WAIT, POLL_US);
+	smlm_op_li(&p, WAIT + 1, 0);
+	smlm_op_due(&p, WAIT, WAIT);
+	smlm_op_sleep(&p, WAIT);
+	set_first(&p, 0x0900);
+	smlm_op_jnz(&p, TEXT, again);
+	smlm_op_device(&p, TEXT, 0, 0, SMLM_KINDS_OPERATION_ColorLed_strip_show);
+	taken = smlm_asm_here(&p);
+	wait_after(&p);
+	smlm_op_jmp(&p, taken);
+	image_of_strip(unit, &p, end, out);
+}
+
+/* Waits, shows blue on the first LED, and ends by a fault. */
+static void
+flash(smlm_unit_t *unit, uint32_t end, image_t *out)
+{
+	smlm_asm_t p = { .size = 0 };
+	const smlm_label_t again = smlm_asm_here(&p);
+
+	wait_and_show_blue(&p);
+	smlm_op_li(&p, LEVEL, 0);
+	smlm_op_div(&p, LEVEL, LEVEL);
+	smlm_op_jmp(&p, again);
+	image_of_strip(unit, &p, end, out);
 }
 
 /*
@@ -687,6 +763,122 @@ test_press_before_a_stop(smlm_unit_t *unit)
 	}
 }
 
+/* Runs whatever has something to do until the time. */
+static void
+run_until(double time)
+{
+	while (smlm_page_wake_time() <= time) {
+		if (smlm_page_wake_time() > now)
+			now = smlm_page_wake_time();
+		(void)smlm_page_run(GRANT);
+	}
+	now = time;
+}
+
+/* How long a frame is out: its bits, 1.25 us each, and the latch time. */
+enum { GREEN = 1, BLUE = 2, FRAME_US = LEDS * 24 * 5 / 4 + 300 };
+
+/* Whether the first LED has these two colors, and all else is dark. */
+static bool
+strip_shows(uint8_t green, uint8_t blue)
+{
+	const uint8_t *const colors = smlm_page_device_colors(0);
+
+	for (uint32_t i = 0; i < 3 * LEDS; i++)
+		if (colors[i] != (i == GREEN ? green : i == BLUE ? blue : 0))
+			return (false);
+	return (true);
+}
+
+/* Starts the painter, whatever was before it, and follows what its strip shows. */
+static void
+follow_painter(smlm_unit_t *unit, const image_t *image)
+{
+	SMLM_CHECK_EQ(unit, start(image), SMLM_PAGE_START_STARTED);
+	SMLM_CHECK_EQ(unit, smlm_page_device_part(0), SMLM_PAGE_PART_STRIP);
+	SMLM_CHECK_EQ(unit, smlm_page_device_leds(0), LEDS);
+	SMLM_CHECK(unit, strip_shows(0, 0));
+	run_until(WAITED_US + FRAME_US - 1);
+	SMLM_CHECK(unit, strip_shows(0, 0));
+	run_until(WAITED_US + FRAME_US);
+	SMLM_CHECK(unit, strip_shows(0, 9));
+	run_until(WAITED_US + 2 * FRAME_US + 2 * POLL_US);
+	SMLM_CHECK(unit, strip_shows(9, 0));
+}
+
+/*
+ * A strip shows a frame once it is out, and the driver takes no other before, so the
+ * second is shown as well.  A program that comes after finds a dark strip.
+ */
+static void
+test_strip(smlm_unit_t *unit)
+{
+	image_t image;
+
+	painter(unit, SMLM_KINDS_END_ColorLed_strip_off, &image);
+	follow_painter(unit, &image);
+	follow_painter(unit, &image);
+}
+
+/*
+ * A stop leaves the generator free under either end policy, in the driver's first frame
+ * and in one of the program's.
+ */
+static void
+test_stop_in_a_frame(smlm_unit_t *unit)
+{
+	static const uint32_t ends[] = { SMLM_KINDS_END_ColorLed_strip_off,
+	    SMLM_KINDS_END_ColorLed_strip_hold };
+	static const double stops[] = { 0, WAITED_US + 1 };
+	image_t image;
+
+	for (size_t i = 0; i < 4; i++) {
+		painter(unit, ends[i / 2], &image);
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		run_until(stops[i % 2]);
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_LOW);
+		smlm_page_stop();
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_RELEASED);
+		SMLM_CHECK_EQ(unit, smlm_page_device_leds(0), 0);
+		SMLM_CHECK(unit, smlm_page_device_colors(0) == NULL);
+		/* One dark frame, the driver's own, and nothing left of a reset. */
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		run_until(0);
+		SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(), FRAME_US);
+		run_until(FRAME_US);
+		SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(), WAITED_US);
+		follow_painter(unit, &image);
+	}
+}
+
+/*
+ * The end of a frame wakes a board whose program has ended: the strip is made dark behind
+ * the program's frame and its pin released, or it keeps its colors, by the end policy.
+ */
+static void
+test_strip_after_its_program(smlm_unit_t *unit)
+{
+	image_t image;
+
+	flash(unit, SMLM_KINDS_END_ColorLed_strip_off, &image);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	run_until(WAITED_US);
+	SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(), WAITED_US + FRAME_US);
+	run_until(WAITED_US + FRAME_US);
+	SMLM_CHECK(unit, strip_shows(0, 9));
+	SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(), WAITED_US + 2 * FRAME_US);
+	run_until(WAITED_US + 2 * FRAME_US);
+	SMLM_CHECK(unit, strip_shows(0, 0));
+	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_RELEASED);
+	SMLM_CHECK(unit, isinf(smlm_page_wake_time()));
+
+	flash(unit, SMLM_KINDS_END_ColorLed_strip_hold, &image);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	run_until(WAITED_US + 2 * FRAME_US);
+	SMLM_CHECK(unit, strip_shows(0, 9));
+	SMLM_CHECK(unit, isinf(smlm_page_wake_time()));
+}
+
 /* A part takes what is its own, in its range, and nothing else. */
 static void
 test_takes(smlm_unit_t *unit)
@@ -728,6 +920,8 @@ test_any_order(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_page_device_contact(UINT32_MAX)[0], '\0');
 	SMLM_CHECK_EQ(unit, smlm_page_device_field_bytes(0), 0);
 	SMLM_CHECK(unit, smlm_page_device_field(0) != NULL);
+	SMLM_CHECK_EQ(unit, smlm_page_device_leds(0), 0);
+	SMLM_CHECK(unit, smlm_page_device_colors(UINT32_MAX) == NULL);
 }
 
 int
@@ -739,6 +933,9 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_bench),
 		SMLM_UNIT_CASE(test_button),
 		SMLM_UNIT_CASE(test_press_before_a_stop),
+		SMLM_UNIT_CASE(test_strip),
+		SMLM_UNIT_CASE(test_stop_in_a_frame),
+		SMLM_UNIT_CASE(test_strip_after_its_program),
 		SMLM_UNIT_CASE(test_takes),
 		SMLM_UNIT_CASE(test_never_waits),
 		SMLM_UNIT_CASE(test_room),

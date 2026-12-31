@@ -26,6 +26,7 @@
  *	T pin P LEVEL			released, low, high or wave
  *	T light P SHARE			in thousandths, over the time since the last
  *	T pitch P HERTZ			of a buzzer, rounded down
+ *	T strip D COLORS		of a strip, where they changed: each LED's in hex
  *	T said HEX [cut]		a line of the program, a hyphen for none
  *	T lost COUNT			lines that the board did not keep
  *	> WORDS				a line of smlm's, behind a start or a run
@@ -123,6 +124,26 @@ print_pitches(void)
 }
 
 static void
+print_strips(void)
+{
+	enum { BYTES = 3 * SMLM_PAGE_STRIP_LEDS };
+	static uint8_t last[BYTES];	/* a board has one strip at most */
+
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		const uint32_t count = 3 * smlm_page_device_leds(i);
+		const uint8_t *const colors = smlm_page_device_colors(i);
+
+		if (count == 0 || memcmp(colors, last, count) == 0)
+			continue;
+		printf("%.0f strip %" PRIu32 " ", clock_us, i);
+		for (uint32_t b = 0; b < count; b++)
+			printf("%02x", colors[b]);
+		putchar('\n');
+		memcpy(last, colors, count);
+	}
+}
+
+static void
 print_bench(void)
 {
 	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
@@ -195,6 +216,7 @@ run(uint32_t fuel, uint32_t runs, script_t *script)
 		(void)smlm_page_run(fuel);
 		print_levels();
 		print_pitches();
+		print_strips();
 		print_lines();
 		print_words();
 		wake = smlm_page_wake_time();

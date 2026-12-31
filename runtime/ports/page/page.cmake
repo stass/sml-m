@@ -13,8 +13,10 @@ function(smlm_page_board name)
 	set(page ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
 	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
 	    ${page}/bench.c ${page}/hand.c ${page}/place.c
+	    ${page}/strip.c ${page}/led_line.c
 	    ${page}/board_pico.c ${page}/../pins/analog_driver.c
-	    ${page}/../pins/input_driver.c ${page}/../pins/pin_driver.c
+	    ${page}/../pins/color_led.c ${page}/../pins/input_driver.c
+	    ${page}/../pins/pin_driver.c
 	    ${page}/../pins/pwm_driver.c
 	    ${page}/../readymade/start.c)
 	# smlm's words, by the report of a board's firmware.

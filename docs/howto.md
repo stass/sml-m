@@ -6565,7 +6565,9 @@ Run from repo root.
   `rp2/board_pico.c` is made from too, rows of `rp2/board.h`). Parts: `place.c` = the one rule (pure; tests = `spec/page/cases/parts.dl` via `tools/gen/page_vectors.rb`),
   `bench.c` = devices of the program from `smlm_health_device`, `light.c` = light + buzzer
   from the pin's wave, `hand.c` = button + potentiometer + the port's side of `input.h` /
-  `analog.h`. New part: model in its own file + entry in `board_pico.c` + driver in
+  `analog.h`, `strip.c` = color LEDs from the bytes on their line, `led_line.c` = that line: the
+  generator that the rows of `rp2/board.h` name, whose frame ends at the first run behind its
+  time (`smlm_page_led_line_serve`). New part: model in its own file + entry in `board_pico.c` + driver in
   `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
   `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
   `test_page` (board w/ programs), `test_parts` (models + rule), `page_runner IMAGE FUEL RUNS

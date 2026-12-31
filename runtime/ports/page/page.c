@@ -18,8 +18,10 @@
 #include "bench.h"
 #include "hand.h"
 #include "judge.h"
+#include "led_line.h"
 #include "light.h"
 #include "page.h"
+#include "page_time.h"
 #include "page_words.h"
 #include "pins.h"
 #include "pwm.h"
@@ -66,8 +68,8 @@ static struct {
 	uint64_t	lines_told;	/* those said that the caller knows of */
 } board;
 
-static uint64_t
-port_now([[maybe_unused]] void *ctx)
+uint64_t
+smlm_page_now(void)
 {
 	const double reading = smlm_page_clock();
 
@@ -77,6 +79,12 @@ port_now([[maybe_unused]] void *ctx)
 #endif
 		board.clock = (uint64_t)reading;
 	return (board.clock);
+}
+
+static uint64_t
+port_now([[maybe_unused]] void *ctx)
+{
+	return (smlm_page_now());
 }
 
 /* Nothing interrupts a run: a timer that falls due in one is served at the next. */
@@ -90,7 +98,7 @@ set_level(uint32_t pin, smlm_page_level_t level)
 {
 	board.levels[pin] = level;
 	smlm_page_light_set(&board.lights[pin], level == SMLM_PAGE_LEVEL_HIGH,
-	    port_now(NULL));
+	    smlm_page_now());
 }
 
 void
@@ -138,7 +146,7 @@ smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
 	board.levels[pad_of(output)] = high == 0 ? SMLM_PAGE_LEVEL_LOW :
 	    high == period ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_WAVE;
 	smlm_page_light_wave(&board.lights[pad_of(output)], period, high,
-	    port_now(NULL));
+	    smlm_page_now());
 	return (true);
 }
 
@@ -162,6 +170,7 @@ end_program(void)
 {
 	if (board.engine != NULL)
 		smlm_reset_devices(board.engine);
+	smlm_page_led_line_end();
 	clear();
 }
 
@@ -228,7 +237,7 @@ begin_time(void)
 	uint64_t now;
 
 	board.clock = 0;
-	now = port_now(NULL);
+	now = smlm_page_now();
 	for (uint32_t pin = 0; pin < SMLM_PINS; pin++)
 		board.lights[pin] = smlm_page_light_from(now);
 }
@@ -282,15 +291,18 @@ uint32_t
 smlm_page_run(uint32_t fuel)
 {
 	smlm_result_t result;
+	uint64_t frame_end;
 
 	if (board.engine == NULL)
 		return (0);
+	smlm_page_led_line_serve(smlm_page_now());
 	result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #ifdef SMLM_PAGE_SEED_WHOLE_RUN
 	for (uint32_t more = 0; result.reason == SMLM_RUN_GRANT && more < 9; more++)
 		result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #endif
-	board.wake = result.wake;
+	frame_end = smlm_page_led_line_due();
+	board.wake = result.wake < frame_end ? result.wake : frame_end;
 	return (result.reason);
 }
 
@@ -311,7 +323,7 @@ smlm_page_brightness(uint32_t pin)
 {
 	if (pin >= SMLM_PINS)
 		return (0);
-	return (smlm_page_light_share(&board.lights[pin], port_now(NULL)));
+	return (smlm_page_light_share(&board.lights[pin], smlm_page_now()));
 }
 
 double
@@ -348,6 +360,20 @@ uint32_t
 smlm_page_device_pin(uint32_t device)
 {
 	return (device_at(device)->pin);
+}
+
+uint32_t
+smlm_page_device_leds(uint32_t device)
+{
+	return (device_at(device)->leds);
+}
+
+const uint8_t *
+smlm_page_device_colors(uint32_t device)
+{
+	if (device_at(device)->part != SMLM_PAGE_PART_STRIP)
+		return (NULL);
+	return (smlm_page_led_line_colors(smlm_page_now()));
 }
 
 const char *
@@ -438,5 +464,5 @@ smlm_page_words(void)
 	    smlm_text_next(board.engine, the_app, &item) &&
 	    item.kind != SMLM_TEXT_NOTHING)
 		return (0);
-	return (smlm_page_words_make(port_now(NULL)));
+	return (smlm_page_words_make(smlm_page_now()));
 }

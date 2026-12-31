@@ -79,7 +79,7 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 | Buzzer | A PWM output, under the library `tone` | The wave | Nothing | The pitch as it is now, or silence |
 | Button | An input pin | The pull that the project file states | Its level: the pull's while up, the other while down; with no pull, the resistor is the button's own, to ground | Nothing: the hand tells it |
 | Potentiometer | An analog input | Nothing | A voltage between ground and the supply | Nothing: the hand tells it |
-| Strip of color LEDs | A strip's entry | The colors that the driver sends | Nothing | The color of each LED |
+| Strip of color LEDs | A strip's entry | The bytes that the driver sends, and how long the line rests behind them | Nothing | The color of each LED |
 | Panel of 64 by 32 | The `HUB75` socket of a board that has one | The rows that the driver shows | Nothing | The color of each dot |
 | Small screen | An I2C pair, at the address of an SSD1306 | The bytes of the chip's commands and data | An acknowledgment, as the chip gives | Each dot of the 128 by 64 |
 | Thermometer | The line of timed pulses, under the library `dht11` or `dht22` | The start that the program drives | The pulses of the part's data sheet for the slider's two values | Nothing: the sliders tell it |
@@ -94,6 +94,8 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 **A light shows what an eye would see.** The port keeps how long each driven pin was high, and gives the share since it was last asked, which is once a frame. A light on a pin that a program switches a thousand times a second is dim, as it is on a desk, and so is one on a PWM output: brightness from a pin and from a wave are one number.
 
 **The picture has a place for each part.** The build of the site draws every part in its place on the breadboard, and the page shows those that the bench has and leads a wire to each from the program's contact. A button has one place, a light has one beside the board's own, and a potentiometer and a buzzer have one between them. A device whose part finds its place taken is named as one that has no part here, and its program runs. A press by a hand is told as at least 60 ms long, since a program looks at a button now and then and a tap can be shorter.
+
+**A strip is read from its wire.** The driver of color LEDs is the board's own, and in the place of the chip's block that makes the signal stands the page's, which hands the frame's bytes to the model. Each LED takes its bytes and passes on the rest, so what is sent for more LEDs than the strip has is gone; it shows them once the line has rested for the latch time. The strip is as long as the project file states, and its LEDs take their bytes in the order that the file states or, where it states none, in the board's usual one: the page has the strip that the file describes, and cannot show that a visitor's own is another. A frame is out for as long as its bits and the latch take, about 1.2 ms for 30 LEDs. Until then the driver answers that it is busy, as on a board, and the program is told of the end at the first run behind it. The picture is told three bytes for an LED; one with a white part has its white in each.
 
 **A buzzer is drawn and is silent.** By its kind it is a PWM output, and as a light it would glow at half its brightness for every pitch alike, which is wrong of the part and tells nothing. The library `tone` makes nothing but pitches, so its name decides, by the rule that a thermometer needs anyway. The picture is told the pitch and shows it. The page does not sound it in the first version: a browser gives a page sound only after the visitor's own gesture, a page that beeps is not wanted by everybody, and the pitch once a frame is too coarse for a tune. The pitch is in the message, so sound can be laid over it.
 
@@ -234,7 +236,7 @@ Each check is paired with a seeded fault that it must catch.
 
 | Check | Passes when | Seeded fault that it catches |
 |---|---|---|
-| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply |
+| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's; a strip shows what its bytes mean once its line has rested | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply; an LED's bytes taken in another order; a frame that follows before the line has rested |
 | The rule that places the parts, on every program of the cases of `spec/page` (`make gate`) | Each device has the part that the specification derives | A rule with no look at the libraries |
 | The examples on the drawn board, natively, by the port's own runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
 | The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and later for generated programs under a fixed seed (plan Y1.8); the same diagnostic for every refused program | One mended place put back: no image, and the words for a number too wide. The same with one operator let through: other bytes. A literal too wide for the module: no module |
@@ -259,9 +261,9 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 | What | Figure |
 |---|---|
-| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs and analog inputs, the parts on those, the Pico's contacts | 231 KB; 97 KB by gzip, 82 KB by Brotli |
-| Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict, for the words and for the bench | 704 KiB |
-| Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.6 ms, then 3.0 ms |
+| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs, analog inputs and color LEDs, the parts on those, the Pico's contacts | 237 KB; 99 KB by gzip, 83 KB by Brotli |
+| Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict, for the words, for the bench and for a strip's colors | 704 KiB |
+| Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.9 ms, then 3.4 ms |
 | `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |
 | `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |
 | The same in runs of 100,000 units of fuel, about a quarter of a millisecond each | No difference that the probe could see |

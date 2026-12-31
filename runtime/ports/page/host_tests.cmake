@@ -12,7 +12,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/page.cmake)
 add_library(smlm_page STATIC)
 smlm_page_board(smlm_page)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
-    whole_period pulled half_turn no_library)
+    whole_period pulled half_turn no_library red_first no_latch one_short)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} SMLM_PAGE_SEED_${fault})
@@ -63,7 +63,9 @@ foreach(seed_case IN ITEMS
     "whole_period|test_parts|test_wave|smlm_page_light_share.&light, 10100. == 0.25"
     "pulled|test_parts|test_level_of_a_button|.smlm_page_button_level.true, true."
     "half_turn|test_parts|test_turn|smlm_page_turned_count.32768. is 1024"
-    "no_library|test_parts|test_placing|part is 1, expected 0")
+    "no_library|test_parts|test_placing|part is 1, expected 0"
+    "red_first|test_parts|test_order_of_colors|smlm_page_strip_colors.&strip, LATER..0. is 9, expected 5"
+    "no_latch|test_page|test_strip|strip_shows.0, 9.")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 test)
@@ -76,7 +78,7 @@ foreach(seed_case IN ITEMS
 endforeach()
 
 foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run _seed_one_word
-    _seed_pulled)
+    _seed_pulled _seed_one_short)
 	add_executable(page_runner${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner${seed} PRIVATE smlm_page${seed}
 	    smlm_section_file)

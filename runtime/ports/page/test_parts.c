@@ -7,17 +7,21 @@
 /*
  * The parts that a page draws, each apart from any program: how bright a light is and
  * how high a buzzer sounds by the wave on its pin, the level of a button, what a
- * converter counts of a potentiometer; and the rule that places the parts, on the
- * programs of spec/page (smlm_page_vectors.h).
+ * converter counts of a potentiometer, what a strip shows of the bytes on its line;
+ * and the rule that places the parts, on the programs of spec/page
+ * (smlm_page_vectors.h).
  */
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "hand.h"
 #include "light.h"
 #include "page.h"
+#include "smlm_kind_ColorLed_strip.h"
 #include "smlm_page_vectors.h"
+#include "strip.h"
 #include "unit.h"
 
 /* The board asks for a clock, and nothing here runs. */
@@ -123,6 +127,104 @@ test_turn(smlm_unit_t *unit)
 		    smlm_page_turned_count(turn - 1) <= 1);
 }
 
+/* A time by which the line has rested behind all that a test sends. */
+#define	LATER	UINT64_C(1000000000)
+
+static void
+send(smlm_page_strip_t *strip, const uint8_t bytes[], uint32_t count, uint64_t now)
+{
+	for (uint32_t i = 0; i < count; i++)
+		smlm_page_strip_byte(strip, bytes[i], now);
+}
+
+/* An LED takes 9, 5, 2 and, of a white one, 200, in the order of its bytes. */
+static void
+test_order_of_colors(smlm_unit_t *unit)
+{
+	static const struct {
+		uint32_t	order;
+		uint8_t		red, green, blue;
+	} orders[] = {
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_grb, 5, 9, 2 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgb, 9, 5, 2 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rbg, 9, 2, 5 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_gbr, 2, 9, 5 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_brg, 5, 2, 9 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_bgr, 2, 5, 9 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_grbw, 205, 209, 202 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgbw, 209, 205, 202 },
+	};
+	static const uint8_t bytes[] = { 9, 5, 2, 200, 100, 0, 0, 200 };
+	static smlm_page_strip_t strip;
+
+	for (size_t i = 0; i < sizeof(orders) / sizeof(orders[0]); i++) {
+		const bool white = orders[i].red > 200;
+
+		smlm_page_strip_lay(&strip, 1, orders[i].order);
+		send(&strip, bytes, white ? 4 : 3, 0);
+		SMLM_CHECK_EQ(unit, smlm_page_strip_colors(&strip, LATER)[0],
+		    orders[i].red);
+		SMLM_CHECK_EQ(unit, smlm_page_strip_colors(&strip, LATER)[1],
+		    orders[i].green);
+		SMLM_CHECK_EQ(unit, smlm_page_strip_colors(&strip, LATER)[2],
+		    orders[i].blue);
+	}
+	/* No color is above the greatest. */
+	smlm_page_strip_lay(&strip, 1, SMLM_KINDS_WORD_ColorLed_strip_order_rgbw);
+	send(&strip, &bytes[4], 4, 0);
+	SMLM_CHECK_EQ(unit, smlm_page_strip_colors(&strip, LATER)[0], UINT8_MAX);
+	SMLM_CHECK_EQ(unit, smlm_page_strip_colors(&strip, LATER)[1], 200);
+}
+
+/*
+ * Two LEDs: what is sent for a third is gone, what is sent for one alone leaves the other
+ * as it was, and bytes behind a rest that is too short are still those of the same frame.
+ */
+static void
+test_frames_of_a_strip(smlm_unit_t *unit)
+{
+	static const uint8_t three[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+	static const uint8_t one[] = { 11, 12, 13 };
+	enum { BYTE_NS = 10000, LATCH_NS = 300000 };
+	static smlm_page_strip_t strip;
+	const uint64_t sent = sizeof(three) * BYTE_NS;
+	const uint8_t *shown;
+
+	smlm_page_strip_lay(&strip, 2, SMLM_KINDS_WORD_ColorLed_strip_order_rgb);
+	send(&strip, three, sizeof(three), 0);
+	shown = smlm_page_strip_colors(&strip, sent + LATCH_NS - 1);
+	SMLM_CHECK_EQ(unit, shown[0], 0);
+	shown = smlm_page_strip_colors(&strip, sent + LATCH_NS);
+	SMLM_CHECK_EQ(unit, memcmp(shown, three, 6), 0);
+	SMLM_CHECK_EQ(unit, shown[6], 0);
+
+	send(&strip, one, sizeof(one), LATER);
+	shown = smlm_page_strip_colors(&strip, 2 * LATER);
+	SMLM_CHECK_EQ(unit, memcmp(shown, one, 3), 0);
+	SMLM_CHECK_EQ(unit, memcmp(&shown[3], &three[3], 3), 0);
+
+	send(&strip, three, 6, 2 * LATER);
+	send(&strip, one, 3, 2 * LATER + 6 * BYTE_NS + LATCH_NS - 1);
+	shown = smlm_page_strip_colors(&strip, 3 * LATER);
+	SMLM_CHECK_EQ(unit, memcmp(shown, three, 6), 0);
+}
+
+/* The longest strip, each LED of four bytes. */
+static void
+test_longest_strip(smlm_unit_t *unit)
+{
+	static smlm_page_strip_t strip;
+	const uint8_t *shown;
+
+	smlm_page_strip_lay(&strip, SMLM_PAGE_STRIP_LEDS,
+	    SMLM_KINDS_WORD_ColorLed_strip_order_grbw);
+	for (uint32_t i = 0; i < SMLM_PAGE_STRIP_LEDS + 1; i++)
+		send(&strip, (const uint8_t[]){ 0, i % 251, 0, 0 }, 4, 0);
+	shown = smlm_page_strip_colors(&strip, LATER);
+	for (uint32_t i = 0; i < SMLM_PAGE_STRIP_LEDS; i++)
+		SMLM_CHECK_EQ(unit, shown[3 * i], i % 251);
+}
+
 static void
 test_placing(smlm_unit_t *unit)
 {
@@ -147,6 +249,9 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_pitch),
 		SMLM_UNIT_CASE(test_level_of_a_button),
 		SMLM_UNIT_CASE(test_turn),
+		SMLM_UNIT_CASE(test_order_of_colors),
+		SMLM_UNIT_CASE(test_frames_of_a_strip),
+		SMLM_UNIT_CASE(test_longest_strip),
 		SMLM_UNIT_CASE(test_placing),
 	};
 

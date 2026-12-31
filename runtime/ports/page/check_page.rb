@@ -4,12 +4,12 @@
 
 # check_page.rb SMLMC RUNNERS WORK [NODE MODULES]
 #
-# Programs on the board that a page draws. SMLMC builds each, and page_runner, which
-# is in the directory RUNNERS, says what a page would see of it: which level a pin
-# has and when, how bright its light was, how high its buzzer sounds, and what the
-# program said. The pins of examples/blink are told line by line, and so is every image
-# that the board refuses. The other examples run under presses and turns at stated times,
-# with their own project files, whose contacts are named as the Pico prints them.
+# Programs on the board that a page draws. SMLMC builds each, and page_runner, which is in
+# the directory RUNNERS, says what a page would see of it: which level a pin has and when,
+# how bright its light was, how high its buzzer sounds, the colors of its strip, and what
+# the program said. The pins of examples/blink are told line by line, and so is every
+# image that the board refuses. The other examples run under presses and turns at stated
+# times, with their own project files, whose contacts are named as the Pico prints them.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -21,8 +21,8 @@
 #
 # Seeded faults, which must be found: a level inverted at the port and one word of smlm's
 # changed, each in the native build and in the module, a run that goes past its grant, a
-# button that gives the level of its pull while it is down, and a module that loads without
-# judging.
+# button that gives the level of its pull while it is down, a strip without its last LED,
+# and a module that loads without judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -232,6 +232,26 @@ class PageCheck
     wrong("examples/tune", "it plays #{heard}:\n#{seen}") unless heard == [330, 262, 294, 196, 0, 262, 294, 330, 262, 0]
   end
 
+  # The LED of the button's program is lit at one press and dark at the next.
+  def lights_a_color
+    image = example("button", "BOOT" => "GP14", "NEOPIXEL" => "GP15")
+    presses = hands(PRESSED, 100_000 => 1, 200_000 => 0, 300_000 => 1, 400_000 => 0)
+    seen = run("examples/button", image, 80, hands: presses)
+    told = strips(seen).map { |time, colors| [colors, time / 50_000] }
+    wrong("examples/button", "the LED was #{told}:\n#{seen}") unless told == [[[[0, 40, 60]], 2], [[[0, 0, 0]], 6]]
+  end
+
+  # Each picture of the rainbow is a step further round the wheel of colors, whole on the
+  # strip's 30 LEDs.
+  def runs_a_rainbow
+    image = example("rainbow", "D5" => "GP5")
+    seen = run("examples/rainbow", image, 60)
+    pictures = strips(seen).map(&:last)
+    expected = pictures.each_index.map { |step| Array.new(30) { |pixel| dimmed_wheel(step + 8 * pixel) } }
+    wrong("examples/rainbow", "it shows #{pictures}:\n#{seen}") unless pictures.size > 10 && pictures == expected
+    found_out("a strip without its last LED", native(image, 60, "_seed_one_short"), seen)
+  end
+
   # A program that waits for no time has something to do at a press, and no sooner.
   def wakes
     image = built("wakes", WAITS_FOR_A_PRESS, toml: BUTTON_AND_LAMP)
@@ -338,6 +358,19 @@ class PageCheck
     path
   end
 
+  # What the program's strip showed: each time and the colors of its LEDs from then on.
+  def strips(seen)
+    seen.scan(/^(\d+) strip \d+ (\h+)$/).map { |time, colors| [Integer(time), [colors].pack("H*").bytes.each_slice(3).to_a] }
+  end
+
+  # The color of the rainbow at a place of the wheel of 256: red, green and blue in thirds
+  # of it, each of which rises to 255 and falls, dimmed to 40 of 255.
+  def dimmed_wheel(place)
+    third, along = (place % 256).divmod(85)
+    third, along = 0, 0 if third == 3
+    Array.new(3) { |color| [255 - 3 * along, 3 * along, 0][(color - third) % 3] * 40 / 255 }
+  end
+
   # The image of the example, whose project file has each contact under its name here.
   def example(name, contacts)
     project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, name, "#{name}.#{_1}")) }
@@ -392,6 +425,8 @@ check.switches
 check.dims
 check.follows_the_knob
 check.plays
+check.lights_a_color
+check.runs_a_rainbow
 check.wakes
 if ARGV.size == 5
   check.module_itself
