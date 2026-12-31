@@ -533,7 +533,7 @@ bounces = lambda do |acts|
   end
 end
 on_leds = File.read(File.expand_path("../../../docs/language/screens.md", __dir__))[/^## LEDs as a screen\n(.*?)^## /m, 1]
-lay_out.call("bounce", on_leds[/^```toml\n(.*?)^```$/m, 1], on_leds[/^```sml\n(.*?)^```$/m, 1])
+lay_out(printed, "bounce", [on_leds[/^```toml\n(.*?)^```$/m, 1], on_leds[/^```sml\n(.*?)^```$/m, 1]])
 led_desk = Desk.new(examples: printed, smlmc:, runner:, work: File.join(work, "leds"))
 led_desk.holds("bounce", lines: 30_000, &bounces)
 led_desk.caught("a height that lasts too long", "bounce", program: { "div 6" => "div 9" }, lines: 40_000, &bounces)
