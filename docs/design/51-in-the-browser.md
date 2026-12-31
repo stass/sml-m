@@ -135,9 +135,9 @@ The page prints this table beside the board, in these words or shorter ones.
 
 ### One build, one run
 
-**Run** takes the two texts of the editor, the project file and the program.
+**Run** takes the two texts of the editor, the project file and the program, which are called as the example is, `NAME.toml` and `NAME.sml`. A text that the visitor did not change has its image already, the one that ships. A change ends the program that runs, so the board never runs another text than the one that is shown.
 
-1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries and the libraries that the file names, or a diagnostic.
+1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries and the libraries that the file names, as the compiler read them, or a diagnostic with its places.
 2. The board's worker judges the image as `smlm-verify` does, by the same function of the runtime (section 10, "Verification"), in a room of the module that is enough for every image that has a place on the board: the container reader, admission, the verifier's checks at build. This is the step that `smlmc` takes before it keeps an image, and a refusal here is a defect of the compiler, said as one.
 3. The same worker ends the engine that ran before, makes a new one in a cleared arena, loads and starts. A refusal of the load is shown at the line of the project file's entry that it concerns.
 4. The worker says which parts are on the bench, and the picture draws them. Then the loop runs.
@@ -148,9 +148,9 @@ Stop ends the engine and clears the bench's lights. A new Run never reuses an en
 
 ### Errors
 
-**One wording.** A diagnostic of the build is the text that `smlmc` prints, with its excerpt. The page adds the place as numbers, so that the editor marks the line and the columns, and adds no word. A refusal of a load, a fault, a restart and a full heap are said in `smlm`'s words, from the sources that `smlm` says them with, at the line that the image's own table of places gives. Those sources write through a sink that their caller hands them, so the board's module links them and no sentence is typed a second time in TypeScript.
+**One wording.** A diagnostic of the build is the text that `smlmc` prints, with its excerpt. The compiler's module gives the places beside the text, from where the text is made, so that the editor marks the line and the columns; nothing reads them back out of the words. A refusal of a load, a fault, a restart and a full heap are said in `smlm`'s words, from the sources that `smlm` says them with, at the line that the image's own table of places gives. Those sources write through a sink that their caller hands them, and tell it which line of the author's a line of words is about, so the board's module links them and no sentence is typed a second time in TypeScript.
 
-**What the page itself says** is short and its own: that the compiler is loading, that the program is busy, that the board is paused, that a device has no part here, that a link's program is not yet run, and the refusals of "Failure handling".
+**What the page itself says** is short and its own: that the compiler is loading, that the program is busy, that a text was changed, that the board is paused, that a device has no part here, that a link's program is not yet run, and the refusals of "Failure handling".
 
 ### A shared program
 
@@ -160,7 +160,7 @@ Opening such a link puts the texts in the editor and runs nothing. The page says
 
 ### Keyboard and touch
 
-Every control is the browser's own kind of control, a button, a slider, a list, so it takes the focus, has a name that a screen reader says, and works by key. A drawn button is pressed while a pointer is down on it, by mouse, finger or pen alike, and while Space or Enter is held when it has the focus. A knob and a thermometer are sliders. Run has a key of its own. The editor gives the Tab key back on Escape, so the keyboard is never caught in it. On a narrow screen the editor and the board are one above the other, and nothing needs a hover. What the parts show is also said as text for a screen reader, no more often than a person can follow.
+Every control is the browser's own kind of control, a button, a slider, a list, so it takes the focus, has a name that a screen reader says, and works by key. A drawn button is pressed while a pointer is down on it, by mouse, finger or pen alike, and while Space or Enter is held when it has the focus. A knob and a thermometer are sliders. Run has a key of its own. The editor leaves the Tab key to the browser, so the keyboard is never caught in it. On a narrow screen the editor and the board are one above the other, and nothing needs a hover. What the parts show is also said as text for a screen reader, no more often than a person can follow.
 
 ### The landing page
 
@@ -193,8 +193,8 @@ Below the first screen: the examples at length, and the language in a few short 
 
 ## Interfaces
 
-- **The compiler's module**: one call, `smlmc`'s words and a function that gives a file's bytes, and out the status, the two texts and the files that `smlmc` would write, an image among them. It reads no file but those it is handed and writes none. Beside the call it holds the answer for a program that is too deep, which its caller gives, since the call cannot. It is one short file of OCaml over the `js_of_ocaml` library, with its types stated in TypeScript for the page's side; the comparison holds the two together.
-- **The board's module**: room for an image, and for what the start is to know of its project file: the file's name and the places that `smlmc` wrote with the image; judge, load and start, told of the libraries that the file names; one run for a grant, with the reason and the wake time; a hand's value for a part, refused where the part takes none such; what the bench holds; what each part shows; the next lines said; and in `smlm`'s words what became of the program since the last call, the refusal of its load or each fault, once the lines that it said before are taken. The words are made as `smlm` makes them of a board: the port writes the report of a ready-made firmware (section 28) and reads it. More words than there is room for end in three dots. Its imports are the clock and nothing else. Every call takes and gives numbers, may come at any time but from within the clock, and answers. A light's first share, as a program's first wait, counts from the start of the program, wherever the clock is then. Asking for room ends the program that runs, since its engine reads the image where it lies; so new bytes never come under a running engine, and none are copied. A clock that goes back, or says what is no time, stands where it was.
+- **The compiler's module**: one call, `smlmc`'s words and a function that gives a file's bytes, and out the status, the two texts, the places of the diagnostics, the libraries that the project file names, and the files that `smlmc` would write, an image among them. It reads no file but those it is handed and writes none. Beside the call it holds the answer for a program that is too deep, which its caller gives, since the call cannot. It is one short file of OCaml over the `js_of_ocaml` library, with its types stated in TypeScript for the page's side; the comparison holds the two together.
+- **The board's module**: room for an image, and for what the start is to know of its project file: the file's name and the places that `smlmc` wrote with the image; judge, load and start, told of the libraries that the file names; one run for a grant, with the reason and the wake time; a hand's value for a part, refused where the part takes none such; what the bench holds; what each part shows; the next lines said; and in `smlm`'s words what became of the program since the last call, the refusal of its load or each fault, once the lines that it said before are taken, with the line of the author's that each line of the words is about. The words are made as `smlm` makes them of a board: the port writes the report of a ready-made firmware (section 28) and reads it. More words than there is room for end in three dots. Its imports are the clock and nothing else. Every call takes and gives numbers, may come at any time but from within the clock, and answers. A light's first share, as a program's first wait, counts from the start of the program, wherever the clock is then. Asking for room ends the program that runs, since its engine reads the image where it lies; so new bytes never come under a running engine, and none are copied. A clock that goes back, or says what is no time, stands where it was.
 - **`spec/page`**: the kinds of part, which kind, address, entry or library places each, what each shows and takes, with their bounds; what the start of a program answers; and the two workers' messages. Each message carries the number of the run or the build that it is about, and the page takes none of a number that is not its last, but for the two that are about the worker itself: that a program ended its stack, and that the browser cannot run the compiler. The page then ends that worker. After a program that ended the stack it makes a new one, to which a build that has no answer yet goes, and it says nothing of the older program. It generates the C and the TypeScript tables. Neither side types a number of the other's.
 - **The link**: the form of the fragment, with its bounds, in `spec/page`.
 - **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages, each against its pinned hash. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
@@ -203,13 +203,16 @@ Below the first screen: the examples at length, and the language in a few short 
 
 | What happens | What the visitor is told | What the page does |
 |---|---|---|
-| The program does not build | `smlmc`'s diagnostic, marked at its line | Leaves the board as it was |
+| The visitor changes a text | That it is changed and waits for Run; and where the browser keeps nothing for the page, that a reload loses it | Ends the program that runs |
+| The program does not build | `smlmc`'s diagnostic, marked at its line | Runs nothing |
 | The build runs longer than its bound, or is nested too deep for the module's stack | That the program is too large for the page, and that `smlmc` builds it | Ends the compiler's worker and makes a new one |
+| The compiler fails otherwise | That this is a defect of the compiler | Ends the compiler's worker and makes a new one |
+| The compiler's files do not come | That Run asks for them again | Runs nothing |
 | The verdict refuses an image | That the compiler has a defect, with the rule | Runs nothing |
 | An example's files do not come | That Run asks for them again | Runs nothing |
 | The load refuses | `smlm`'s words, at the project file's line | Runs nothing |
 | A process faults | `smlm`'s words, at the program's line | The engine goes on as the project file says (section 12) |
-| The board's worker does not answer | That the board was reset | Ends the worker, makes a new one |
+| The board's worker answers no more, or fails | That the board was reset | Ends the worker, makes a new one. One that never answered is waited for, since its files may be long in coming |
 | A browser lacks what the compiler's module needs | That this browser runs the examples as they are, and what a newer one or the download adds | Runs shipped images; the editor is read-only |
 | A browser lacks WebAssembly or scripts | The page's text, a picture, the download | Nothing runs |
 | A link's fragment is refused | One sentence | Opens the first example |
@@ -224,13 +227,13 @@ Nothing here is silent, and nothing shows a result that was not computed: a page
 
 **A hostile text.** The compiler takes untrusted source as it does on a host: bounded sizes, a diagnostic and no crash. The page adds a bound in time, and the worker's end as the remedy for a build that exceeds it or exhausts the stack.
 
-**Text on the page.** Every text that did not come from the page's own files, a field's name, a line that a program said, a diagnostic's excerpt, a link's program, reaches the document as text and never as markup, through one function. The editor and the console show control characters, direction overrides and invisible format characters as visible marks, since a shared program is read before it is run.
+**Text on the page.** Every text that did not come from the page's own files, a field's name, a line that a program said, a diagnostic's excerpt, a link's program, reaches the document as text and never as markup, through one function. The editor and the console show control characters, direction overrides and invisible format characters as visible marks, since a shared program is read before it is run. What the editor shows is drawn in the order of the text, whatever such a character asks for.
 
 **The page's content policy** allows scripts, styles, workers, images, fonts and requests from the page's own origin alone, the compiling of WebAssembly, and nothing inline. It is stated in the document itself, since a static host sets no header. A browser takes a worker's policy from the header of the worker's own file, so a worker here has none: what holds a program there is that its module has no import for a request, and that the worker's code makes none behind its own files. Whether another site may show the page in a frame is a header's matter and so the host's; the page keeps nothing that such a frame could misuse.
 
 **What the page keeps.** The visitor's last texts, in the browser's storage for this site, so that a reload loses nothing. Nothing else, and nothing is sent anywhere.
 
-**The supply of the page's packages.** They are fetched only by the explicit step, each checked against its pinned hash, as every other input of the build is, by no package manager, so no script of theirs is run. What ships to a visitor is the editor and the page's own code; the build tools ship nothing.
+**The supply of the page's packages.** They are fetched only by the explicit step, each checked against its pinned hash, as every other input of the build is, by no package manager, so no script of theirs is run. What ships to a visitor is the page's own code, the letters and the two modules; the build tools ship nothing.
 
 ## Verification
 
@@ -270,14 +273,14 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 | `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |
 | The same in runs of 100,000 units of fuel, about a quarter of a millisecond each | No difference that the probe could see |
 | The three dispatch strategies in the module, `richards` and `fannkuch` | `switch` 2.16 s and 3.89 s; computed goto 2.31 s and 4.23 s; tail calls 4.05 s and 6.79 s |
-| The compiler's module | 2.13 MB; 581 KB by gzip, 467 KB by Brotli; ready in 30 to 46 ms under Node |
+| The compiler's module | 2.14 MB; 584 KB by gzip, 469 KB by Brotli; ready in 30 to 46 ms under Node |
 | `blink`, `thermometer` and `screen`, built in the module, the first build of each | 54 to 81 ms, 58 to 72 ms, 371 to 405 ms |
 | The same by `smlmc` in its release build, with the arithmetic of 31 bits and before it | 72 ms, 73 ms, 277 ms; before it 72 ms, 73 ms, 276 ms |
 | How long a program may be in the module, in a worker with a stack of 0.5 MB | A chain of 4,000 short functions, one function of 1,500 tests, and a list of 1,500 elements build; of a list of 2,000, or 3,000 functions with a test each that end in the next, the answer is that the program is too deep. `smlmc` builds a list of 300,000, and either has its limit of 4,096 instances |
 
 **The dispatch** of the board's module is `switch`, the fastest of the three there by the figures above.
 
-**The budget.** The site's first screen, running its first example, is within 300 KB compressed: the page, the board's module, the first image. The compiler's module and the editor come behind it and bring the whole to within 1 MB. The gate's check holds both figures.
+**The budget.** The site's first screen, running its first example, is within 300 KB compressed: the page, the board's module, the first image. The compiler's module comes behind it and brings the whole to within 1 MB. By gzip the first screen with the editor takes 194 KB, and what comes behind it 593 KB. The gate's check holds both figures.
 
 **A common path.** One Run is one build, one verdict, one load. One frame is one message. A press is one message and one store in the bench.
 
@@ -289,18 +292,19 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 |---|---|---|---|
 | TypeScript, the last release that is itself JavaScript, so that one archive serves every host | The check of the page's types, and its JavaScript, a file for each module | Apache-2.0 | No |
 | Archivo, Big Shoulders and M PLUS 1 Code, cut to the letters of an English page | The look (`web/fonts/ORIGIN.md`) | OFL-1.1 | Yes, each with its license |
-| esbuild | One file from the editor's many modules | MIT | No |
-| CodeMirror 6 | The editor: lines marked for a diagnostic, touch, screen readers | MIT | Yes |
 | Playwright | The page in three browser engines, in a test | Apache-2.0 | No |
 | `wasm_of_ocaml`, the `js_of_ocaml` library, Binaryen | The compiler's module | GPL-2.0-or-later for the tool; LGPL-2.1-or-later with a linking exception for the library and runtime that are linked in; Apache-2.0 | The linked library and runtime |
 | LLVM's `wasm-ld` and compiler-rt builtins for `wasm32` | The board's module | Apache-2.0 with the LLVM exception | The builtins, as in every firmware |
 
-**Why these.** CodeMirror is small, works under a finger and with a screen reader, and marks a diagnostic at its place; the larger editors do not work on a phone. esbuild is one program with no packages beneath it. The owner's leave covers a framework for the page's elements and one for its styles, Tailwind among them, and the design takes neither: the page is one editor, one picture and a few controls, its picture is drawn by hand, and what a style framework offers ready-made is the look that the owner does not want. Node's own test runner runs the differentials.
+**The editor** is the browser's own field for a text of many lines, whose letters are clear, over the same text drawn: its words, the line of a mistake, the signs that do not show. A phone's keyboard, undo, a screen reader and the Tab key work in it as in any page. Both layers have one font and break no line, so each letter lies on its own; a long line goes on to the side. One case is left: behind a character that turns the direction of the text the field obeys it and the drawing does not, so the caret may stand at another letter than it seems, and the page says so. A program of a page is a few dozen lines, and an editor's folding, search and many carets have no use there.
+
+**Why no more.** The owner's leave covers a framework for the page's elements and one for its styles, Tailwind among them, and the design takes neither: the page is one editor, one picture and a few controls, its picture is drawn by hand, and what a style framework offers ready-made is the look that the owner does not want. Node's own test runner runs the differentials.
 
 ## Alternatives considered
 
 - **An emulator of the chip**, running the real firmware. It would be the same below the pin as well. It is a second machine to keep, several megabytes, one for each chip family, and it shows a visitor nothing more: the program sees the board through the table either way. Rejected.
 - **Devices written in TypeScript**, with the engine calling out for each operation. Then the page would hold facts about devices, the drivers above the pin would not run, and nothing could be tested without a browser. Rejected: the parts are C beside the port.
+- **CodeMirror 6 for the editor.** It is a good editor, and more than a text of forty lines asks for. Its styles come as a style element that its code writes into the page (`style-mod` 4.1.2, `src/style-mod.js`:92-101), which the page's content policy refuses; the ways around are a shadow root of its own or a gap in the policy. It is at least eight packages to pin and raise by hand, and esbuild for each host to make a file of them, against two hundred lines of ours. Its view and its state alone are about 150 KB by gzip as they are published, before a tool makes them smaller, where all of the page's own code is 26 KB. Rejected.
 - **A bench that the visitor wires.** A wire to the wrong contact teaches something, and costs an editor of wires, a second file to share and a way to be wrong before the first program runs. The bench follows the program; wiring by hand can be added over the same messages.
 - **The compiler on a server.** It costs the owner money and care, has to be defended, and ends the page's use without a network. Rejected while the compiler can run in the page.
 - **Examples only, with ready-built images and no compiler.** It is what the page does before the compiler's module has come and where a browser cannot run it. As the whole page it would not let a visitor change a program, which is the point.
