@@ -8,7 +8,7 @@
 - **A short tune beside the play is a row of pitches, one for each frame.** `Tone.next (speaker, pitches)` sounds the first and gives back the rest. The game keeps the rest with its state, so no second process, no message and no clock of the library's own is needed.
 - **Nothing here is a game's alone**, so there is still no library `game` (section 46, "Where each part lives"). A line serves a clock's hand and a gauge's needle, and a row of pitches serves any loop with a beat.
 - **The two dearest games keep their rate on the kit's screen, by the model.** The racer with 24 rows of road returns thirty frames a second and with 32 rows twenty-seven. The ship among rocks returns thirty with eleven rocks adrift. No frame was timed on a board ("Costs").
-- **A list of things keeps its order from one frame to the next.** The same rocks in the opposite order cost twice the steps and twice the bytes, and the game fell to eighteen frames a second. Each game's counting test holds its figure, and the guide's page says it.
+- **A list of things keeps its order from one frame to the next.** The same rocks in the opposite order cost the probe twice the steps and twice the bytes, and it fell to eighteen frames a second; they cost `examples/rocks` a quarter more. Each game's counting test holds its figure, and the guide's page says it.
 - **A picture turned or mirrored is shown here and waits.** None of the six needs it: the ship turns by its points.
 - **Three parts lack something general that a game brings out**: the micro:bit has no sound and its motion sensor no library, and the T-Deck's speaker is section 49's. Each is its own row of the plan, and no game hides it.
 
@@ -45,7 +45,7 @@ Sixteen, in the order of delight for effort. Steps and bytes are for one frame o
 | 6 | Who presses first when the LEDs light. *Quick* | A duel in ten seconds | 2, one each | All 25 LEDs, once | None | Under 3,500, estimated | None needed | 25 | micro:bit |
 | 7 | A marble that is rolled by tilting the board to where a light waits. *Roll* | The board itself is the handle | None: the motion sensor | All 25 LEDs | None | About 3,500 and one reading of the sensor, estimated | A beep at the light, once the board has sound | 35, and the sensor's library | micro:bit |
 | 8 | A racer whose road runs to the horizon and bends. *Bends* | Speed, on a glass of one color | 2 | Every row of the road | 421 to 553, counted by the probe; none on the panel | 31,642 to 37,581, counted; 8,963 on the panel | A hum that rises with the speed | 70 | Kit; panel |
-| 9 | A ship among rocks: it turns, pushes and shoots, and a rock that is hit breaks in two. *Rocks* | A ship that turns and drifts | 4 | The ship, the shots, about a third of the rocks | 146 to 263, counted by the probe | 17,309 to 30,035, counted | A beep for a shot, a low one for a rock | 75 | Kit; T-Deck |
+| 9 | A ship among rocks: it turns, pushes and shoots, and a rock that is hit breaks in two. *Rocks* | A ship that turns and drifts | 4 | The ship, the shots, the rocks | 119, counted; 187 with eleven rocks ("Costs") | 13,595, counted; 30,367 with eleven rocks | A beep for a shot, a low one for a rock | 121 | Kit; T-Deck |
 | 10 | A row of lights and tones that grows and must be repeated. *Echo* | The sound is the game | 4 | One of four fields | Under 100 at a change, estimated | About 1,000, estimated | Four pitches | 40 | Kit with four buttons |
 | 11 | Ranks of raiders that march down on a gun. *Ranks* | A march that quickens | 3 | The ranks as one picture, twice a second; a shot; the gun | About 400 at a step of the ranks, estimated | About 15,000 at such a step, estimated | A beat that quickens | 90 | Kit |
 | 12 | A craft that must be set down softly on a ground of lines. *Set Down* | A push against a fall | 3 | The craft | About 40, estimated | About 5,000, estimated | A hum while it pushes | 60 | Kit |
@@ -63,7 +63,7 @@ The first seven need nothing that sections 44 and 46 do not have. The racer and 
 | *Gaps* | The kit's screen, one button, the buzzer | The flier falls, and a press lifts it. Walls come from the right, each with a gap, and the score is the walls passed. | Nothing |
 | *Snake* | The micro:bit, `A` and `B` | The snake goes on by itself. `A` turns it left and `B` right, a bite makes it longer, and it ends at its own tail. | `Screen.grid` (plan row L4.5) |
 | *Wall* | The T-Deck, the trackball | The ball brings down a wall of forty colored bricks. The bat follows the ball of the board, and where a ball strikes it says which way that ball goes on. A ball that passes the bat is lost, and a game has three. | Nothing: the first game of section 46 with a wall |
-| *Rocks* | The kit's screen, four buttons, the buzzer | The ship turns left and right, pushes, drifts on, and shoots. A rock that is hit breaks into two smaller ones, and a wave ends when none is left. | `Screen.lines`; `Tone.next` |
+| *Rocks* | The kit's screen, four buttons, the buzzer | The ship turns left and right, pushes, drifts on, and shoots. A rock that is hit breaks into two smaller ones, and a wave ends when none is left. The next one is faster. | `Screen.lines`; `Tone.next` |
 | *Bends* | The kit's screen, two buttons, the buzzer; in color on the panel with the board's `A` and `B` | The road runs to the horizon and bends. The car drifts to the outside of a bend, the two buttons steer against it, and the score is the way made before a car ahead is hit. | `Screen.lines` on the kit's screen; nothing on the panel |
 | *Roll* | The micro:bit, tilted | One LED is the marble, and it rolls to the edge that is lowest. Another LED waits, and each time the marble reaches it the next one must be reached sooner. | The motion sensor as a library, `lsm303agr` (section 37) |
 
@@ -184,7 +184,7 @@ Three things are general, are no part of a game, and are each a row of the plan.
 - **The micro:bit's motion sensor is a part**, and so a library by section 37's table: `lsm303agr`, which `examples/marble` reads as well.
 - **Two speakers are out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`), and the T-Deck's is section 49's (plan row L5.7). *Snake*, *Roll* and *Wall* are silent until then, and their pages say so.
 
-A ship or a rock that leaves the glass at one edge is cut there and comes in whole at the other. Showing both halves is a second thing in the list, which the program adds if it wants it.
+A ship or a rock that leaves the glass at one edge is cut there, and is at the other edge once its middle is past the first. So the middle of each is always on the glass, and nothing is hit out of sight. Showing both halves is a second thing in the list, which the program adds if it wants it.
 
 ## Invariants
 
@@ -255,6 +255,16 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 **The other two** have section 46's figures: a snake of 20 takes 12% of a thirtieth on the kit's screen, and the 25 LEDs of a micro:bit take 3,322 steps.
 
 ***Gaps***, `examples/gaps` itself in its scripted play of 340 frames, the prints behind four games among them: 9,708 steps, 169 bytes and 13.3 exchanges a frame, counted. The wire and the exchanges are 6.6 ms, computed. The turn and the drawing were not modeled; at a snake's milliseconds for a step (section 46) they are some 4.6 ms, estimated, so a frame takes about a third of a thirtieth of a second. No frame of it was timed on a board.
+
+***Rocks***, `examples/rocks` itself in its scripted play of 469 frames, the print behind the first game among them: 13,595 steps, 119 bytes and 10.7 exchanges a frame, counted. A wave is three rocks, so at the most twelve are adrift. With eleven in the first wave, all in motion, and a shot each nine frames, a frame takes 30,367 steps, 187 bytes and 21.9 exchanges, counted: 1% more steps than the probe's, and over a quarter fewer bytes and exchanges. The rocks are faster in each wave, and what moves further costs more, as each shot in flight does. At the probe's milliseconds for a step, estimated, eleven rocks take
+
+| | A shot each 9 frames | A shot each 4 frames |
+|---|---|---|
+| First wave | 23 ms | 26 ms |
+| Fourth wave | | 34 ms |
+| Sixth wave | 30 ms | 35 ms |
+
+A frame has 33 ms, so whoever shoots seven times a second among eleven fast rocks sees the game run a twentieth slower (tracker `rocks_past_a_thirtieth`). The game's own rules are 2,800 of the steps, and the rest is `Screen.frame`. With the list of rocks turned round at each frame the eleven of the first wave take 38,002 steps and 231 bytes: a quarter more, where the probe's took twice as much. The game runs in a heap of 3,072 bytes with twelve rocks and a press in every second frame, the fastest that it can tell apart, and its image is 22,700 bytes. No frame of it was timed on a board.
 
 ***Wall***, `examples/wall` itself in 445 frames of its scripted play, behind the first frame and before any print: 10,520 steps, 394 bytes and 7.7 exchanges a frame, counted. That is within section 46's figure for forty bricks, 16,682 steps, 719 bytes and 13.6 exchanges, where the bat moves in every frame; here it stands still in most. At that section's milliseconds for a step and an exchange it is some 6 ms on the model of the RP2040, estimated; the T-Deck's own processor is not modeled, and no frame was timed there. The wall is sent once, in the first frame of a game, which is the whole glass (section 44); a frame behind it sends what moved, and a brick where one goes.
 

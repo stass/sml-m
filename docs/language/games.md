@@ -2,7 +2,7 @@
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
 step is a whole program that shows something. Behind them come a snake, a game with one button,
-one in color on the T-Deck, and what to know of a moving picture.
+a ship among rocks, a game in color on the T-Deck, and what to know of a moving picture.
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -457,6 +457,37 @@ between `GP16` and `GND` ([what to wire](tones.md#what-to-wire)).
 
 To change it: a larger `gapHeight` is an easier game and a larger `wallSpeed` a harder one. A `lift`
 further below 0 is a stronger lift.
+
+## A ship among rocks
+
+In [`examples/rocks`](../../examples/rocks/rocks.sml) two buttons turn a ship, one pushes it and one
+shoots. A rock that is hit breaks into two smaller ones, and each hit is a point. When no rock is left,
+three faster ones come. The game ends when a rock hits the ship. The screen and the buzzer are wired as
+in the game above, and there are four buttons, each with its other leg on `GND`:
+
+| Button | Raspberry Pi Pico |
+|---|---|
+| Turn left | `GP14`, pin 19: left side, second from the bottom |
+| Turn right | `GP15`, pin 20: left side, the bottom one |
+| Push | `GP13`, pin 17: left side, fourth from the bottom |
+| Shoot | `GP12`, pin 16: left side, fifth from the bottom |
+
+[Its project file](../../examples/rocks/rocks.toml) says the same.
+
+- **The ship is sixteen pictures.** Each is made of lines ([`Screen.lines`](screens.md#a-picture-of-lines))
+  between the same corners, turned a little further. They are made before the game begins, and a frame
+  takes the one of the ship's heading.
+- **The ship drifts.** Its speed is two numbers, to the right and down, and a shot has it too. A push adds a little to them
+  toward the heading, so a ship that is turned round still flies on as before until it is pushed.
+- **A rock carries its smaller shapes.** `rockShapes` is a list of three. A rock is drawn with the first
+  one, its two pieces get the rest of the list, and where nothing is left there are no pieces.
+- **The rocks keep their order.** `List.partition` and `List.map` keep it, and new rocks go to the front.
+  Turned round in each frame, the same list costs a quarter more time.
+- **A sound is a row of pitches**, one for each frame: `Tone.next` sounds the first and gives back the
+  rest ([how](tones.md)).
+
+To change it: a larger number for the `20` in `newShot` lets a shot fly further, and a smaller one for
+the `3` in `newRock` makes slower rocks. With a `2` for the `1` in `flyShip` a push is twice as strong.
 
 ## A game in color, on the T-Deck
 

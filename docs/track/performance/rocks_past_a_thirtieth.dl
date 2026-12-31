@@ -1,0 +1,13 @@
+item(id: :rocks_past_a_thirtieth, title: "The game rocks may take more than a thirtieth of a second for a frame when one shoots fast", severity: :low) {
+  body(text: """
+    Design 50, "Costs": with eleven rocks adrift and a shot each 4 frames a frame of examples/rocks takes 49,796 steps,
+    277 bytes and 22.5 exchanges in the fourth wave and 51,672, 298 and 23.2 in the sixth, counted: 34 and 35 ms,
+    estimated by the model of a Cortex-M0+ at 125 MHz, where a frame has 33. The game then runs some 5% slower and
+    nothing jumps. The game's own rules are under a tenth of the steps, the rest is Screen.frame, so either the
+    game has fewer shots in flight (four at the most, say) or a frame of many small things costs less. First the time
+    on a Pico WH (game_frames_unmeasured).
+  """).
+  needs(on: :game_frames_unmeasured).
+  idea(name: :frames_of_rocks_within_33_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of examples/rocks with eleven rocks in the fourth wave and a shot each 4 frames takes less than 33 ms",
+    verdict: :untested, evidence: "").
+}

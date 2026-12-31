@@ -7,7 +7,7 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The four games, and each program that the page
+# (runner_bluetooth.h). The five games, and each program that the page
 # docs/language/games.md prints, are played by hands on the runner's buttons or its
 # trackball, and the page's games are the examples to the byte. So are the program of
 # docs/language/tones.md that plays a row of pitches beside its loop, and two of
@@ -800,6 +800,78 @@ games.holds("gaps", **flown, &flies)
   "a list that is turned round at each frame" => { "scoreText :: flier :: wallBoxes" => "if speed mod 2 = 0 then List.rev (scoreText :: flier :: wallBoxes) else scoreText :: flier :: wallBoxes" } }.each do |what, change|
   games.caught(what, "gaps", program: change, **flown, &flies)
 end
+
+# Hands that break the three rocks of the first wave to the last piece with 21 shots, and one of the
+# next wave with another.  Then they turn
+# the ship to its left and push it for 20 frames, and it drifts over two edges into a rock of the next
+# wave.  The button that shoots is held from there into the next game, where it shoots nothing, and once
+# more for 24 frames, which is one shot; then the ship turns once round.  Of rocks: 0 left, 1 oled,
+# 2 push, 3 right, 4 shoot, 5 speaker.
+VOYAGE = { 0 => [1, 5, 12, 1, 32, 8, 38, 1, 32, 1, 32, 1, 10, 2, 38, 2, 50, 3, 13, 1, 16, 13, 9999],
+           2 => [312, 20, 9999],
+           3 => [36, 2, 31, 2, 10, 2, 30, 4, 27, 9, 31, 4, 9, 1, 25, 3, 17, 5, 182, 32, 9999],
+           4 => [6, 1, 14, 1, 16, 1, 20, 1, 12, 1, 11, 1, 13, 1, 18, 1, 13, 1, 21, 1, 12, 1, 9, 1, 13, 1,
+                 8, 1, 8, 1, 8, 1, 10, 1, 6, 1, 12, 1, 7, 1, 17, 1, 9, 1, 127, 13, 5, 24, 9999] }.freeze
+# How often each pitch sounds, a silence of some frames as one: 24 shots, and 22 hits and the end of the game, of which
+# three are cut short by the next shot.
+HEARD = { 0 => 39, 1320 => 24, 880 => 24, 220 => 23, 165 => 23, 110 => 20 }.freeze
+drifts = lambda do |acts|
+  said, game, behind = one_game(seen(acts, 1))
+  scores = game.filter_map { score_on(_1) }.uniq
+  headings = behind.map { |glass| glass.dots(60, 28, 9, 9) }
+  above = behind.values_at(0, -1).compact.map { |glass| glass.dots(60, 0, 9, 64) } # the ship and what it shot
+  pitches = acts.calls(5, 0).map { |(period, high), _| high.zero? ? 0 : 1_000_000_000 / period }
+  heard = pitches.chunk_while { |one, next_one| one.zero? && next_one.zero? }.map(&:first).tally
+  if said != "score 22" then "the game ends with #{said.inspect}"
+  elsif scores != %w[0] + [*"2".."22"] then "it shows the scores #{scores}" # a rock lies over the 1
+  elsif headings.uniq.size != 20 || # sixteen, and four with the shot over the ship
+         above.uniq.size != 1 then "the next ship has #{headings.uniq.size} headings, and at the end there is #{above.last}"
+  elsif heard != HEARD then "it sounds #{heard}"
+  else Pictures.against("rocks", game.last.dots) || dear_play(acts, steps: 13_600, bytes: 120, exchanges: 10.8)
+  end
+end
+sailed = { hands: VOYAGE, lines: 40_000, stop: 19_300 }
+games.holds("rocks", **sailed, &drifts)
+{ "a rock that does not break" => { "List.concat (List.map pieces hitRocks) @ wholeRocks" => "wholeRocks" },
+  "a shot that goes on behind a rock that it hits" => { "not (touches (shotThing shot, hitThings))" => "true" },
+  "a shot without the ship's own speed" => { "(x, y, dx + moreX, dy + moreY), 20" => "(x, y, moreX, moreY), 20" },
+  "a shot that flies for ever" => { "frames > 0" => "true" },
+  "a press that shoots at each frame" => { "isDown andalso not wasDown" => "isDown" },
+  "a press of the last game that shoots in the next" => { "sound, true)" => "sound, false)" },
+  "a ship that stops when no one pushes" => { "dx + moreX - Int.quot (dx, 32)" => "8 * moreX" },
+  "a ship that loses no speed" => { " - Int.quot (dx, 32)" => "" },
+  "a ship that leaves the screen for good" => { "(y + dy) mod (64 * 256)" => "y + dy" },
+  "a ship that is not seen to turn" => { "Vector.sub (shipShapes, heading mod 16)" => "Vector.sub (shipShapes, 0)" },
+  "a ship that is not seen in its last heading" => { "heading mod 16))" => "Int.min (heading mod 16, 14)))" },
+  "a ship that is hit at its empty corners" => { "thing (ship, hullShape)" => "shipThing" },
+  "waves that are all as fast" => { "wave + 3" => "4" },
+  "a hit without its sound" => { "if isHit then [220, 165, 110] else " => "" },
+  "a sound that does not end" => { "Tone.next (speaker, sound)" => "if List.null sound then [] else Tone.next (speaker, sound)" } }.each do |what, change|
+  games.caught(what, "rocks", program: change, **sailed, &drifts)
+end
+
+# The most that the first wave leaves adrift but one: ten small rocks and one of the middle size, in
+# frames behind the first second, where nothing hits and each ninth frame has a shot.  A list that is
+# turned round costs a quarter more there.
+adrift = { "([], [], [])" => "([], eleven (), [])", "(wave, score) = (0, 0)" => "(wave, score) = (1, 0)",
+           "Screen.overlap (thing, other)" => "Screen.overlap (thing, other) andalso false",
+           "(* One game after another." => <<~SML + "(* One game after another." }
+             fun eleven () =
+               let val middle = List.concat (List.map pieces (List.tabulate (3, fn _ => newRock (64 * 256, 1))))
+               in List.hd middle :: List.concat (List.map pieces (List.tl middle)) end
+           SML
+crowd = lambda do |change|
+  hands = VOYAGE.transform_values { [9999] }.merge(4 => [5, *[2, 7] * 60, 9999])
+  early, late = [1_000, 5_000].map do |stop|
+    acts = games.play("rocks", program: { **adrift, **change }, hands:, lines: 80_000, stop:)
+    abort "desk.rb: rocks, eleven adrift: #{acts.fault}" if acts.fault
+    [acts.calls(0, 0).size, *taken(acts, 1)]
+  end
+  frames, *behind = late.zip(early).map { _1 - _2 }
+  dear(frames, behind, steps: 30_370, bytes: 187, exchanges: 22)
+end
+crowd.call({})&.then { games.wrong("rocks, eleven adrift", _1) }
+games.wrong("rocks, eleven adrift in a list that is turned round", "not found out") unless crowd.call({ "@ wholeRocks" => "@ List.rev wholeRocks" })
 
 # The place of each brick of the wall, and those that are seen, by the dots of two corners.
 BRICKS = [24, 34, 44, 54].product([*0...10]).map { |y, column| [32 * column + 1, y] }.freeze
