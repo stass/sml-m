@@ -121,13 +121,13 @@ class Acts
     @lines.filter_map do |line|
       case line
       when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
-      when /\A0 0 said ((?:\h\h)*)\z/ then [clock, [$1].pack("H*")]
+      when /\A0 0 said (-|(?:\h\h)+)\z/ then [clock, text($1)]
       end
     end
   end
 
   # The texts that any process says, each behind the number of its slot.
-  def said_by = found(/\A(\d+) \d+ said ((?:\h\h)*)\z/) { |(slot, hex)| [slot.to_i, [hex].pack("H*")] }
+  def said_by = found(/\A(\d+) \d+ said (-|(?:\h\h)+)\z/) { |(slot, hex)| [slot.to_i, text(hex)] }
 
   # The number of the device that is sent the pages of a screen, the last by its name.
   def screen = @lines.filter_map { |line| line[/\A0 0 closed (\d+) \d+ sent /, 1]&.to_i }.max
@@ -158,7 +158,8 @@ class Acts
   private
 
   def found(pattern) = @lines.filter_map { |line| pattern.match(line)&.captures }.map { |captures| yield captures }
-  def bytes(hex) = hex == "-" ? [] : [hex].pack("H*").bytes
+  def text(hex) = hex == "-" ? "" : [hex].pack("H*")
+  def bytes(hex) = text(hex).bytes
 end
 
 # The LEDs of a side of a screen of 25.

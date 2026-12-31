@@ -12,9 +12,17 @@ strip = { at = "D5", pixels = 30 }
 
 ## With the library `strip`
 
-Name the library above the tables, `libraries = ["strip"]`. It draws a whole picture with
-one call. This program, [`examples/rainbow`](../../examples/rainbow/rainbow.sml), lets a
-rainbow run along the strip:
+The library draws a whole picture with one call. Name it above the tables:
+
+```toml
+libraries = ["strip"]
+
+[devices]
+strip = { at = "D5", pixels = 30 }
+```
+
+This program, [`examples/rainbow`](../../examples/rainbow/rainbow.sml), lets a rainbow run
+along the strip:
 
 ```sml
 fun run (strip, step) =

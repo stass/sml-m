@@ -18,115 +18,10 @@
 #
 # Prints a line for each failure and exits 1 if there was any.
 
-require "fileutils"
-require "open3"
-require "timeout"
 require_relative "acts"
+require_relative "on_a_desk"
+require_relative "page_programs"
 require_relative "pictures"
-
-class Desk
-  # Programs that never end are read as far as this, or as a test says.
-  LINES = 3000
-  NO_RUN = "it was not run"
-  SECONDS = 60
-  LIBRARIES = File.expand_path("../../../libraries", __dir__)
-
-  attr_reader :failures
-
-  def initialize(smlmc:, runner:, examples:, work:)
-    @smlmc = smlmc
-    @runner = runner
-    @examples = examples
-    @work = work
-    @failures = 0
-    FileUtils.mkdir_p(work)
-  end
-
-  # Every pair of blocks of the design's overview is an example, as it stands.
-  def as_printed(design)
-    blocks = File.read(design)[/^## Overview\n(.*?)^### The project file/m, 1].scan(/^```(toml|sml)\n(.*?)^```/m)
-    printed = blocks.each_slice(2).map { |(_, toml), (_, sml)| [toml, sml] }
-    shipped = Dir.glob(File.join(@examples, "*/*.sml")).map { |path| [File.read(path.sub(/sml\z/, "toml")), File.read(path)] }
-    return if printed.size == 6 && (printed - shipped).empty?
-
-    wrong("the examples", "of the #{printed.size} programs that the design prints, #{(printed - shipped).size} differ")
-  end
-
-  # What the acts of an example say against it, which must be nothing.  HOW is what the
-  # method run takes behind the image.
-  def holds(name, project: nil, program: nil, **how, &)
-    said = against(name, project:, program:, how:, &)
-    wrong(name, said) if said
-  end
-
-  # The same of an example with one change, or of one whose library, by its name, has
-  # one, which must be something.
-  def caught(what, name, program: nil, project: nil, library: {}, **how, &)
-    said = against(name, project:, program:, library:, how:, &)
-    return if said && !said.start_with?(NO_RUN)
-
-    wrong("#{name}, #{what}", said || "not found out")
-  end
-
-  def wrong(what, message)
-    @failures += 1
-    puts "#{what}: #{message}"
-  end
-
-  private
-
-  def against(name, project:, program:, how:, library: {})
-    acts, refused = acts_of(name, project, program, library, how)
-    refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
-  rescue Acts::Disorder => disorder
-    disorder.message
-  end
-
-  # A changed library stands in the project's directory, before the shipped one, with
-  # its project file where it has one.
-  def acts_of(name, project, program, library, how)
-    directory = File.join(@work, name)
-    FileUtils.rm_rf(directory)
-    toml, sml = %w[toml sml].zip([project, program]).map do |kind, change|
-      changed(File.join(@examples, name, "#{name}.#{kind}"), change, directory)
-    end
-    library.each do |of, change|
-      shipped = File.join(LIBRARIES, of, of)
-      changed("#{shipped}.sml", change, File.join(directory, of))
-      changed("#{shipped}.toml", nil, File.join(directory, of)) if File.exist?("#{shipped}.toml")
-    end
-    image = File.join(directory, "#{name}.img")
-    message, status = Open3.capture2e(@smlmc, "build", toml, sml, image, stdin_data: "")
-    return [nil, message] unless status.success? && message.empty?
-
-    lines, whole = run(image, **how)
-    whole ? [Acts.new(lines), nil] : [nil, "the runner ends with #{lines.last}"]
-  end
-
-  # The file's text with each of the changes, under its name in the directory.
-  def changed(path, change, directory)
-    text = File.read(path)
-    change&.each { |from, to| text.sub!(from) { to } or abort "desk.rb: #{path} has no #{from}" }
-    FileUtils.mkdir_p(directory)
-    File.join(directory, File.basename(path)).tap { |copy| File.write(copy, text) }
-  end
-
-  # The first LINES lines of a run, whose clock moves on by PACE at each reading, or
-  # with 0 only once every process waits; and whether there were as many or it ended as
-  # a run does.  The host stops it at the time STOP, if there is one.  HANDS has the counts
-  # of a button's looks, let go and held by turns, by the button's number.
-  def run(image, pace: 0, lines: LINES, stop: "-", hands: {})
-    held = hands.map { |button, counts| "#{button}:#{counts.join(",")}" }.join("/")
-    output = IO.popen([@runner, image, "1000000", "0", pace.to_s, stop.to_s, "0", held], in: File::NULL)
-    read = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(lines) }
-    output.close
-    [read, read.size == lines || ($?.success? && %w[quiet cut].include?(read.last))]
-  rescue Timeout::Error
-    Process.kill(:KILL, output.pid)
-    output.close
-    [["nothing for #{SECONDS} seconds"], false]
-  end
-end
 
 # The pixels of the runner's strip.
 PIXELS = 4
@@ -134,7 +29,14 @@ PIXELS = 4
 abort "usage: desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK" unless ARGV.size == 5
 smlmc, runner, examples, design, work = ARGV
 desk = Desk.new(smlmc:, runner:, examples:, work:)
-desk.as_printed(design)
+
+# Every pair of blocks of the design's overview is an example, as it stands.
+overview = File.read(design)[/^## Overview\n(.*?)^### The project file/m, 1].scan(/^```(?:toml|sml)\n(.*?)^```/m)
+in_design = overview.flatten.each_slice(2).to_a
+shipped = Dir.glob(File.join(examples, "*/*.sml")).map { |path| [File.read(path.sub(/sml\z/, "toml")), File.read(path)] }
+if in_design.size != 6 || (in_design - shipped).any?
+  desk.wrong("the examples", "of the #{in_design.size} programs that the design prints, #{(in_design - shipped).size} differ")
+end
 
 # The light follows each value of one byte and no other: 0 brightness, 1 led.
 follows_one_byte = lambda do |acts|
@@ -397,20 +299,13 @@ desk.caught("notes that nothing holds", "tune",
 
 # A program that a page prints stands in a directory of PRINTED, as an example does.
 printed = File.join(work, "printed")
-lay_out = lambda do |name, toml, sml|
-  directory = File.join(printed, name)
-  FileUtils.mkdir_p(directory)
-  File.write(File.join(directory, "#{name}.toml"), toml)
-  File.write(File.join(directory, "#{name}.sml"), sml)
-end
 
 # A row of pitches beside a loop, as the page of tones prints it: 0 button, 1 speaker.
 # A press is told at its second look, here the looks 3, 15 and 20, counted from 0, and
 # starts the row there: the first is played to its end, and the second gives way to the
 # third in its midst.
-tones_page = File.read(File.expand_path("../../../docs/language/tones.md", __dir__))
-in_a_loop = tones_page[/^## A few notes from a loop\n(.*?)^## /m, 1]
-lay_out.call("chirp", in_a_loop[/^```toml\n(.*?)^```$/m, 1], in_a_loop[/^```sml\n(.*?)^```$/m, 1])
+tones = programs_of(File.read(File.expand_path("../../../docs/language/tones.md", __dir__)))
+lay_out(printed, "chirp", tones.find { |_, sml| sml.include?("Tone.next") })
 CHIRP = [523, 523, 659, 659, 784, 784, 784].map do |pitch|
   [1_000_000_000 / pitch, 500_000_000 / pitch]
 end.freeze
@@ -854,16 +749,12 @@ games.holds("gaps", **flown, &flies)
   games.caught(what, "gaps", program: change, **flown, &flies)
 end
 
-# The programs that the page prints, each with the project file that stands last before it,
-# as examples of their own, and the changes that it prints for the game.
+# The programs that the page prints, as examples of their own, and the changes that it prints for the game.
 PAGE = File.read(File.expand_path("../../../docs/language/games.md", __dir__))
 PRINTED = %w[moves follows bounces catch counts snake].freeze
-project = nil
-programs = PAGE.scan(/^```(toml|sml)\n(.*?)^```$/m).filter_map do |kind, text|
-  kind == "toml" ? (project = text) && nil : [project, text]
-end
+programs = programs_of(PAGE)
 abort "desk.rb: the page prints #{programs.size} programs, where #{PRINTED.size} are played" if programs.size != PRINTED.size
-PRINTED.zip(programs) { |name, (toml, sml)| lay_out.call(name, toml, sml) }
+PRINTED.zip(programs) { |name, program| lay_out(printed, name, program) }
 page = Desk.new(examples: printed, smlmc:, runner: counting[:runner], work: File.join(work, "page"))
 uncommented = ->(text) { text.gsub(/ *#.*$/, "").lines.reject { _1.strip.empty? } }
 same = %w[catch snake].all? do |name|

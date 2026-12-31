@@ -10,7 +10,8 @@ Log.line "ready"
 ```
 
 It works in any function of the program, and needs no device and no line in the
-project file.
+project file. For the programs of this page, delete both lines that `smlm new` writes into
+the project file: they switch no pin.
 
 ## An example
 

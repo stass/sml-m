@@ -15,9 +15,18 @@ Interstate 75 W only.)
 
 ## Find the order with three bars
 
-State `order = "rgb"` for the test, add `libraries = ["strip"]` above the tables, and let
-a program show three bars: the first pixels red, the next green, the last blue. On a panel
-each bar here is one row of 64:
+For the test, name the library `strip` and state `order = "rgb"`. Keep the `at` and `pixels`
+of your own part, here the panel's:
+
+```toml
+libraries = ["strip"]
+
+[devices]
+panel = { at = "HUB75", pixels = 2048, order = "rgb" }
+```
+
+Let a program show three bars: the first pixels red, the next green, the last blue. On a
+panel each bar here is one row of 64:
 
 ```sml
 fun bars pixel =

@@ -22,6 +22,13 @@ fun main ({led : ColorLed.strip}, inbox) =
   ; light (led, inbox, Color.rgb (255, 0, 0)) )
 ```
 
+The project file names the LED, here the one that a KB2040 has on it:
+
+```toml
+[devices]
+led = "NEOPIXEL"
+```
+
 `Process.watch (device, inbox, message)` puts the message into the process's own mailbox
 once at the start, and then each time when an operation that the device refused is worth
 another attempt. So the last color that arrived is always shown in the end, and once it

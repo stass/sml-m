@@ -3,7 +3,8 @@
 `Random.below n` is one of the numbers from 0 to `n - 1`, each as likely as any other. It is for a
 die, a shuffled deck, a lamp that flickers, a ball that starts anywhere.
 
-**This runs everywhere**, and the project file says nothing about it.
+**This runs everywhere**, and the project file says nothing about it. For the program below, delete
+both lines that `smlm new` writes into the project file: it switches no pin.
 
 ## The program
 

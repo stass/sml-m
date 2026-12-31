@@ -4851,8 +4851,8 @@ Run from repo root.
   and the kind in `runtime/test/runner_devices.c`, whose devices print each call
   (`rainbow` for `ColorLed.strip`).
 * Games: `examples/catch`, `snake` + `gaps` (one button + buzzer; its pitches = calls of the PWM output), page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
-  program that the page prints, from its text (`sml` w/ the `toml` last before it; `diff` = a change of `catch`), so
-  a new block there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
+  program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
+  a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
   turns, one look a frame. `seen` = the glass at each wait; an apple's place follows from the runner's stated start of chance.
   Whole pictures = `end_to_end/pictures/NAME.txt`, held by `Pictures.against(NAME, ROWS)`: ROWS from `Glass#dots`,
   `Acts#led_pictures` (25 LEDs over `Grid.scan`; the first column's + row's device numbers) or `Acts#panel_pictures`
@@ -6089,6 +6089,17 @@ Run from repo root.
   head fails, and so does a block or a table that is indented. A new page = an entry in `SEEDS`, w/ its
   seeded faults. A changed message of smlmc or of `fault_words.c` -> change
   the page. Not checked: running text; try its claims by hand.
+* The pages about parts (`docs/language/`, but for `games.md`, `waiting.md` + the reference):
+  `compiler/test/end_to_end/parts.rb` (in `make check-end-to-end`; alone: `ruby
+  compiler/test/end_to_end/parts.rb SMLMC .../test/app_runner_switch docs/language examples WORK`, 10 s)
+  builds each program of a page (an `sml` block w/ `fun main`) w/ the project file that a reader finds
+  for it (`programs_of` in `page_programs.rb`: the `toml` above it in its section, else below it there,
+  else the last of the sections above), runs it on the runner's parts and holds it to its play. A new
+  program = a play in `PLAYS`, at its place (`says`, `shows`, `example`, `refused`, `does`); a page with a
+  program and w/o plays fails. A page has to print the whole project file: a line that only its text
+  names fails the build. `Desk` (`on_a_desk.rb`) = builds + runs, shared w/ `desk.rb`. Not checked:
+  a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
+  (tracker `passages_of_part_pages`).
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +

@@ -1,0 +1,23 @@
+item(id: :passages_of_part_pages, title: "What the check of the pages about parts does not look at", severity: :low) {
+  body(text: """
+    compiler/test/end_to_end/parts.rb holds each whole program of the pages about parts, with the
+    project file that belongs to it. What is no whole program can go stale unseen: the project files
+    without a program (analog.md, devices.md, serial.md, temperature.md, the first of color-lights.md,
+    the robot's and the servo's of motors.md, the last of buttons.md and of tones.md), and the
+    passages of a program (the registers of i2c.md, the command of spi.md, the box, the digits, the
+    bar and the heart of screens.md, the comparison of temperature.md). Each needs what stands around
+    it to build. Beside them, the lines that log.md and keyboard.md print as a program's output are held
+    to the runner's part by the play's own words, not by the page's.
+
+    Of a project file with a program, a changed name, key or library is found, and not a changed
+    value: smlmc takes any pin (`at = "I2Cx"`), and the runner prints neither the pull, the order nor
+    the speed of a device. A board's own table knows the pins.
+
+    Of the programs, these are not looked at: the pause between two counts of screens.md, a key pressed
+    while keyboard.md's last program counts, "no echo" of distance.md, a `Show` sent to watching.md's
+    program, the 64 levels of the graph of screens.md, and the time of a tick in color-leds.md.
+    """).
+  idea(name: :a_rest_for_each_passage,
+       claim: "a table in parts.rb that states for each passage the lines which make it a program, and refuses a passage without them, holds all of them in some forty lines and three seconds",
+       verdict: :untested, evidence: "").
+}
