@@ -206,9 +206,14 @@ smlm_zephyr_i2c_stop(uint32_t bus)
 {
 	NRF_TWIM_Type *const twim = controllers[bus].twim;
 
+#ifndef SMLM_ZEPHYR_SEED_STOP_KEEPS_BUS
+	/* Left out by a seeded fault, as at its end: the transfer goes on behind its report. */
 	if (!nrf_twim_event_check(twim, buses[bus].wanted == 0 ?
 	    NRF_TWIM_EVENT_LASTTX : NRF_TWIM_EVENT_LASTRX))
 		nrf_twim_task_trigger(twim, NRF_TWIM_TASK_STOP);
+#else
+	(void)twim;
+#endif
 }
 
 void
@@ -218,8 +223,10 @@ smlm_zephyr_i2c_end(uint32_t bus)
 
 	nrf_twim_int_disable(twim, NRF_TWIM_INT_STOPPED_MASK |
 	    NRF_TWIM_INT_ERROR_MASK);
+#ifndef SMLM_ZEPHYR_SEED_STOP_KEEPS_BUS
 	nrf_twim_shorts_set(twim, 0);
 	nrf_twim_disable(twim);
+#endif
 	nrf_twim_event_clear(twim, NRF_TWIM_EVENT_STOPPED);
 	nrf_twim_event_clear(twim, NRF_TWIM_EVENT_ERROR);
 	leave(buses[bus].clock);

@@ -4648,8 +4648,7 @@ Run from repo root.
   `host/i2c_model.{h,c}` (wires, clock, lock) + the chip's `host/{twim,esp32s3_i2c}_model.c` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`, `SMLM_ESP32S3_SEED_OWN_BOUND`. Another chip: its glue, a fake of the vendor's calls, a model, one
   `smlm_zephyr_i2c_tests` line. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
-  sensor for `examples/marble` (registers, no settings: those = `runner_motion.c`).
-* **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =
+  sensor for `examples/marble` (registers, no settings: those = `runner_motion.c`). Board test `test_i2c_board.c` + `firmware/i2c` (micro:bit): `make zephyr-microbit_sensor_bus`  -> `$(BUILD)/zephyr/microbit_sensor_bus.hex`: 200 reads of the accelerometer stopped at every step, each engine given  up; host twin `zephyr_i2c_board` (sensor played in `host/i2c_board.c` by `i2c_model_plays`; `unstopped` = no stop is made).* **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =
   the rows of a board's table, `SMLM_ZEPHYR_SERIAL` in the archive's definitions, `CONFIG_SMLMICRO_SERIAL` in the firmware's) over
   `glue/boards/nrf_uarte.c`, the one file at the registers of the UARTE + its two timers; which ones = `line`, `line-timers` of
   `zephyr,user`, each `reserved` (timers 0, 1 = the radio's controller, in no devicetree; micro:bit's console: UARTE0 + timer 2). A
@@ -4657,7 +4656,11 @@ Run from repo root.
   `host/uarte_model.{h,c}`; `uarte_model_amid` = bytes that come while the handler works; seeds `SMLM_ZEPHYR_SEED_*`. A test
   that links such a board's table: `host/no_line.c`. Board test `test_line_board.c` + `firmware/serial`: `make zephyr-serial-lines` ->
   `$(BUILD)/zephyr/{microbit,dongle}_serial_*.hex`, no runner; text on the console, 115200 baud. The
-  same program runs over the model first: host test `zephyr_line_board`. A pad that an enabled peripheral has by `PSEL` takes its
+  same program runs over the model first: host test `zephyr_line_board` (three minutes a run on a board: a lap of the ring,
+  1,000 holders restarted, 200 engines given up; not beside the radio). A new board test of this kind: `test_says.h`,
+  `test_quiet.h` (engine given up: doorbell for the quiet, memory marked), its twin's console `host/board_says.c` + idle
+  `host/board_idle.c`. Trap: Zephyr's idle ends by the doorbell alone + takes it, so a second idle asks nothing (RP2's does).
+  The Dongle's goes back to its loader w/o a hand (`firmware/to_loader.c`): its port at 1200 baud, or 15 minutes. A pad that an enabled peripheral has by `PSEL` takes its
   direction + output from it, not from `PIN_CNF.DIR` / `OUT`: a test moves such a pad by its pull resistors.
 * **A speed list in a board's table**: `range_counts` beside `admits` of `smlm_device_t`, null = one range each; ranges of one
   parameter ascend, share no value (`ranges_whole`, `devices.c`).
@@ -4673,7 +4676,8 @@ Run from repo root.
   UART's line off at its end, `smlm_rp2_quiet` waits for it. Host test `rp2_uart`
   (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
   wire; a minute: holders restarted + engines given up at every step of a room; its seeds
-  `rp2040_seed_queue_kept`, `rp2040_seed_quiet_unrung` have to fail), `rp2040_serial_wire` (GP0 to GP1; its seed `rp2040_seed_pad_falls` has to fail there); pads' registers on QEMU: `rp2350/test_uart_block.c`. Example `examples/gps`; its parser on a desk: `desk.rb`.
+  `rp2040_seed_queue_kept`, `rp2040_seed_quiet_unrung` have to fail), `rp2040_serial_wire` (GP0 to GP1; its seed `rp2040_seed_pad_falls` has to fail there); the same for a Pico 2 from SRAM on both cores: `rp2350_sram_*`,
+  + `rp2350_sram_serial_wire_second` (GP2 to GP3); pads' registers on QEMU: `rp2350/test_uart_block.c`. Example `examples/gps`; its parser on a desk: `desk.rb`.
 * **SPI on RP2040 and RP2350** (design 23 "Devices", 35): controller `ports/rp2/spi.c` (one bus per firmware) over
   `spi_block.h` (PL022, its two channels of `dma_channels.h`, line `DMA_IRQ_1`; host model `spi_model.{h,c}` in its place), pads +
   entry + figures `spi_pads.h`; a `board_*.c` lists its bus once, `SPI_BUS(ROW)` (clock, out, in; a pad in the

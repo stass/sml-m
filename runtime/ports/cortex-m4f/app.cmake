@@ -104,7 +104,8 @@ foreach(row IN ITEMS
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row name board pad says)
 	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
-	    ${smlm_zephyr}/test_line_board.c ${smlm_zephyr}/test_says.c)
+	    ${smlm_zephyr}/test_line_board.c ${smlm_zephyr}/test_says.c
+	    ${smlm_zephyr}/test_quiet.c)
 	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
 	    -ffunction-sections -fdata-sections)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE
@@ -114,6 +115,16 @@ foreach(row IN ITEMS
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds)
 	smlm_zephyr_with_serial(smlm_zephyr_${name})
 endforeach()
+
+# The test of the micro:bit's sensors' bus, which needs neither an engine nor a runner.
+add_library(smlm_zephyr_microbit_sensor_bus STATIC EXCLUDE_FROM_ALL
+    ${smlm_zephyr}/test_i2c_board.c ${smlm_zephyr}/test_says.c ${smlm_zephyr}/test_quiet.c)
+target_compile_options(smlm_zephyr_microbit_sensor_bus PRIVATE ${SMLM_FREESTANDING}
+    -ffunction-sections -fdata-sections)
+target_include_directories(smlm_zephyr_microbit_sensor_bus PRIVATE ${smlm_zephyr}
+    ${smlm_zephyr}/microbit)
+target_link_libraries(smlm_zephyr_microbit_sensor_bus PRIVATE smlmicro smlm_kinds)
+smlm_zephyr_with_i2c(smlm_zephyr_microbit_sensor_bus)
 
 # The SPI bus's test on each board, alone and beside the radio, with the selects on P16 and
 # P2 of the micro:bit and on 0.20 and 0.22 of the Dongle.

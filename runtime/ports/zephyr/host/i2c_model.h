@@ -40,6 +40,12 @@ uint64_t	i2c_model_now(void);
 void		i2c_model_pass(uint64_t until);
 void		i2c_model_leap(uint64_t until);
 
+/*
+ * Unless it is null, each look of a thread at the clock takes a tick of it, behind which
+ * this is called: the part, which a test plays while another's code runs.
+ */
+extern void	(*i2c_model_plays)(void);
+
 /* The alarm of a bus is at most so many ticks away. */
 bool		i2c_model_is_due_in(uint32_t bus, uint64_t ticks);
 

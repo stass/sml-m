@@ -24,10 +24,9 @@
 #define	RETRY		K_MSEC(10)
 
 /*
- * The speed that asks for the board's loader, as on Arduino's boards, and the time
- * in which the computer gets its answer and closes the port.
+ * The time in which a computer that asked for the board's loader gets its answer and closes
+ * the port.
  */
-#define	LOADER_SPEED	1200
 #define	ANSWER_TIME	K_MSEC(200)
 
 /* The most that a computer's port gives an unconfigured device, in 2 mA. */
@@ -238,7 +237,7 @@ follow_speed(void)
 	(void)uart_line_ctrl_get(console, UART_LINE_CTRL_BAUD_RATE, &speed);
 #ifndef SMLM_ZEPHYR_SEED_ANY_SPEED
 	/* Seeded fault: without this, any speed asks for the loader. */
-	if (speed != LOADER_SPEED)
+	if (speed != SMLM_ZEPHYR_LOADER_SPEED)
 		return;
 #endif
 	(void)k_work_schedule(&loader_opening, ANSWER_TIME);

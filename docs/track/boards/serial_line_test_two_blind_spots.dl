@@ -5,6 +5,9 @@ item(id: :serial_line_test_two_blind_spots, title: "Two faults that the RP2 seri
     what was unsent and what the next reader finds, so a fault that hands over one or two stale
     bytes can pass. And the check that nothing writes behind the quiet of an engine given up has
     not been shown to fail: a driver changed by hand to write there was caught by an older case
-    of the same file first. A seed that writes in that case alone would show it.
+    of the same file first. A seed that writes in that case alone would show it, as
+    SMLM_ZEPHYR_SEED_QUIET_AT_ONCE does for runtime/ports/zephyr/test_line_board.c. And its holders that end
+    once the room is out for certain allow no byte at all, which finds a single stale one (seed
+    SMLM_ZEPHYR_SEED_ONE_LEFT); the RP2 test could ask the same.
     """).
 }

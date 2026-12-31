@@ -157,6 +157,12 @@ class TestRp2350Suite < Minitest::Test
     assert_match(/after 12\.0 s/, wrong(RISCV, name, report(:interrupted, "board_recorder: a turn without an end 00000000", seconds: 12.0)))
   end
 
+  def test_the_serial_line
+    assert_nil wrong(ARM, "serial_line", report(:passed, "board_serial_line ok", back: :asked))
+    assert_nil wrong(RISCV, "seed_quiet_unrung", report(:failed, "board_serial_line: no doorbell for the quiet 00000000", back: :asked))
+    assert_match(/another line/, wrong(ARM, "seed_queue_kept", report(:failed, "board_serial_line: a loss told to the next 00000001", back: :asked)))
+  end
+
   # What the runner was asked for, each run ended by a board that needs no hand.
   def runs_of(target, image)
     config = File.join(@dir, "config")
@@ -177,6 +183,8 @@ class TestRp2350Suite < Minitest::Test
       assert_equal [target], flash.map { _1[:target] }.uniq
       assert_operator runs_of(target, "sram").size, :>, names.size
     end
+    lines = runs_of(RISCV, "sram").select { _1[:elf].end_with?("serial_line.elf") }
+    assert_equal [90], lines.map { _1[:deadline] }
     assert_empty runs_of(Rp2Chips::RP2350_ARM.with(image: 0x0021_0142), "sram")
   end
 end

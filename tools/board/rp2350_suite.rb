@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The RP2350's cases of its start and of its recorder of timed pulses on a board: each
-# one run of the runner (rp2040.rb) with the report that the case expects, in order.
+# The RP2350's cases of its start, of its recorder of timed pulses and of its serial line on
+# a board: each one run of the runner (rp2040.rb) with the report that the case expects, in
+# order.
 #
 #   ruby tools/board/rp2350_suite.rb --config FILE --firmware DIR --logs DIR
 #                                    --image sram|interstate75w [--only NAME]
@@ -12,7 +13,7 @@
 # RISC-V cores, and its files say which: the cases are those of these cores, and
 # a file for the others is refused. --image names the files: rp2350_sram_NAME.elf,
 # which lie in SRAM alone and write no flash, with the seeds, for any board but for the
-# recorder's, which drive pads of a Pico 2 with nothing wired; or
+# recorder's and the serial line's, which drive pads of a Pico 2 with nothing wired; or
 # rp2350_interstate75w_NAME.elf, which are written into the board's flash.
 # FILE is the runner's configuration, with a line "place" where several boards are
 # attached and a line "flash write" for a board whose flash may be written.
@@ -32,6 +33,9 @@ module Rp2350Suite
 
   IMAGES = %w[sram interstate75w].freeze
   DEADLINE = 60
+
+  # The serial line's test, whose holders restart a thousand times.
+  SERIAL = { deadline: 90 }.freeze
 
   # Seconds from a load within which each way back ends: a fault's comes before
   # a watchdog's period of 8.4 s is over, a hang's after it. A board that never
@@ -157,8 +161,8 @@ module Rp2350Suite
     window.cover?(s.back_seconds) ? nil : format("back after %.1f s, not within %s s", s.back_seconds, window)
   end
 
-  def asked_case(name, expect)
-    Case.new(name:, firmware: name, run: {}, expect: ->(r, c) { came_back(r) || expect.call(r, c) || (r.session.back == :asked ? nil : "back with no request") })
+  def asked_case(name, expect, run: {})
+    Case.new(name:, firmware: name, run:, expect: ->(r, c) { came_back(r) || expect.call(r, c) || (r.session.back == :asked ? nil : "back with no request") })
   end
 
   def unasked_case(name, within, expect)
@@ -185,7 +189,14 @@ module Rp2350Suite
                  ->(r, _) { outcome(:interrupted).call(r) || ("it never wrote #{BoardSuite::RECORDER_HANGS}" unless word(r, BoardSuite::RECORDER_HANGS)) })
   ].freeze
 
-  # Of any image, and then the seeds, whose files lie in SRAM alone.
+  # The serial line through the UART's own loop, and its seeds.
+  SERIAL_LINE = [
+    asked_case("serial_line", outcome(:passed), run: SERIAL),
+    asked_case("seed_queue_kept", failed_at("board_serial_line: a tail and what was unsent"), run: SERIAL),
+    asked_case("seed_quiet_unrung", failed_at("board_serial_line: no doorbell for the quiet"), run: SERIAL)
+  ].freeze
+
+  # Of any image, and then the seeds and the serial line, whose files lie in SRAM alone.
   CASES = {
     Rp2Chips::RP2350_ARM => [
       [asked_case("facts", facts_held(ARM_FACTS)),
@@ -196,7 +207,7 @@ module Rp2350Suite
        hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang"), RECORDER],
       [asked_case("seed_no_stack_limit", method(:overwritten)),
        asked_case("seed_guard_off", facts_wrong(ARM_FACTS, "stack limit")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE]
     ],
     Rp2Chips::RP2350_RISCV => [
       [asked_case("facts", facts_held(RISCV_FACTS)),
@@ -211,7 +222,7 @@ module Rp2350Suite
        asked_case("seed_guard_off", facts_wrong(RISCV_FACTS, "closed region", "closed how")),
        asked_case("seed_guard_elsewhere", facts_wrong(RISCV_FACTS, "closed region")),
        asked_case("seed_guard_half", facts_wrong(RISCV_FACTS, "closed region")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE]
     ]
   }.freeze
 

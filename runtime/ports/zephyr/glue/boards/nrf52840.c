@@ -13,8 +13,7 @@
 #include "board.h"
 #include "channel_pad.h"
 #ifdef CONFIG_SMLMICRO_READY
-#include <hal/nrf_gpio.h>
-
+#include "nrf52840_loader.h"
 #include "nrf52_start.h"
 #include "smlm_zephyr_ready.h"
 #endif
@@ -84,18 +83,14 @@ smlm_zephyr_restart(void)
 }
 
 /*
- * The board's delivered loader stays after a reset by the pin, and the reset itself
- * lets go of the pad.  Zephyr's driver is not used: the engine may be in the middle
- * of it, and it keeps nothing else out.  These two writes share nothing.  The
- * engine may be in the middle of a restart too, whose word would hide from the next
- * start that a firmware was installed.
+ * The engine may be in the middle of a restart, whose word would hide from the next start
+ * that a firmware was installed.
  */
 void
 smlm_zephyr_open_loader(void)
 {
 	smlm_zephyr_own_reset[0] = 0;
 	__DSB();
-	nrf_gpio_pin_clear(SMLM_ZEPHYR_RESET_PAD);
-	nrf_gpio_cfg_output(SMLM_ZEPHYR_RESET_PAD);
+	nrf52840_open_loader();
 }
 #endif

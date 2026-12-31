@@ -90,7 +90,8 @@
 	ROW(P11, "P11", 0 * 32 + 23)
 
 #define	BUSES(ROW)	\
-	ROW(INTERNAL, "INTERNAL", 0, 0 * 32 + 16, 0 * 32 + 8, 0x19, 0x1F,	\
+	ROW(INTERNAL, "INTERNAL", 0, SMLM_ZEPHYR_INTERNAL_DATA,	\
+	    SMLM_ZEPHYR_INTERNAL_CLOCK, SMLM_ZEPHYR_ACCELEROMETER, 0x1F,	\
 	    smlm_i2c_slow_alone)	\
 	ROW(EDGE, "I2C", 1, 1 * 32 + 0, 0 * 32 + 26,	\
 	    SMLM_KINDS_LEAST_I2c_device_address,	\

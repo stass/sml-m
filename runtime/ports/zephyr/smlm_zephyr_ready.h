@@ -50,6 +50,9 @@ smlm_zephyr_start_t	smlm_zephyr_board_start(void);
  */
 void	smlm_zephyr_open_loader(void);
 
+/* The speed of the console's port that asks for that loader, as on Arduino's boards. */
+#define	SMLM_ZEPHYR_LOADER_SPEED	1200
+
 /* Bytes that such a reset keeps and that nothing but the caller writes. */
 #define	SMLM_ZEPHYR_MARK_BYTES	16
 uint8_t	*smlm_zephyr_mark(void);

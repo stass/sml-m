@@ -52,12 +52,12 @@ put_bit(uint32_t pad, bool by_resistor, bool high)
  * the middle of the start.
  */
 static uint32_t
-send_bits(uint32_t pad, uint32_t heard, uint32_t bits, uint32_t bit_us)
+send_bits(uint32_t pad, bool by_resistor, uint32_t heard, uint32_t bits, uint32_t bit_us)
 {
 	uint32_t level = 1;
 
 	for (uint32_t i = 0; i < 10; i++) {
-		put_bit(pad, pad == heard, (bits >> i & 1) != 0);
+		put_bit(pad, by_resistor, (bits >> i & 1) != 0);
 		k_busy_wait(bit_us / 2);
 		if (i == 0)
 			level = nrf_gpio_pin_read(heard);
@@ -66,10 +66,17 @@ send_bits(uint32_t pad, uint32_t heard, uint32_t bits, uint32_t bit_us)
 	return (level);
 }
 
+/* The time of a bit in whole microseconds. */
+static uint32_t
+bit_time(uint32_t baud)
+{
+	return ((1000000 + baud / 2) / baud);
+}
+
 uint32_t
 smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud)
 {
-	const uint32_t bit_us = (1000000 + baud / 2) / baud;
+	const uint32_t bit_us = bit_time(baud);
 	const bool by_resistor = pad == heard;
 	uint32_t before, level;
 
@@ -77,12 +84,27 @@ smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud)
 		drive(pad);
 	k_busy_wait(20 * bit_us);
 	before = irq_lock();
-	level = send_bits(pad, heard, 1u << 9 | 'a' << 1, bit_us);
-	(void)send_bits(pad, heard, 1u << 9 | 'b' << 1, bit_us);
-	(void)send_bits(pad, heard, 'c' << 1, bit_us);
+	level = send_bits(pad, by_resistor, heard, 1u << 9 | 'a' << 1, bit_us);
+	(void)send_bits(pad, by_resistor, heard, 1u << 9 | 'b' << 1, bit_us);
+	(void)send_bits(pad, by_resistor, heard, 'c' << 1, bit_us);
 	put_bit(pad, by_resistor, true);
 	irq_unlock(before);
 	k_busy_wait(20 * bit_us);
+	listen(pad, NRF_GPIO_PIN_PULLUP);
+	return (level);
+}
+
+/* The receiver's pad is let go by the controller with its input off. */
+uint32_t
+smlm_test_line_strays(uint32_t pad, uint32_t heard, uint32_t count, uint32_t baud)
+{
+	const uint32_t bit_us = bit_time(baud);
+	uint32_t level = 0;
+
+	listen(heard, NRF_GPIO_PIN_PULLUP);
+	drive(pad);
+	for (uint32_t i = 0; i < count; i++)
+		level |= send_bits(pad, false, heard, 1u << 9 | (i & 0xff) << 1, bit_us);
 	listen(pad, NRF_GPIO_PIN_PULLUP);
 	return (level);
 }

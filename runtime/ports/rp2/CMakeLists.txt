@@ -589,6 +589,36 @@ function(smlm_rp2_recorder_tests prefix board names)
 	set(${names} ${tests} PARENT_SCOPE)
 endfunction()
 
+# The serial lines of a board by their entries in its table, from GP0 to GP1: through the
+# UART's own loop with nothing wired, and over a wire between the two; and a seed, whose
+# pads fall between two engines, so that over the wire a byte is heard that nobody sent.  A
+# thousand holders restarted and two hundred engines given up take a minute.  Two more seeds,
+# with nothing wired: a holder's end that leaves what waits in the UART's queue to the next
+# holder, and a quiet that nobody is told of, so that a host that waits for it sleeps on.
+# Further arguments are such rows of the chip's own, a name and its definitions.  The list
+# called names has all of them.
+function(smlm_rp2_serial_tests prefix board names)
+	set(tests)
+	foreach(test IN ITEMS "serial_line" "serial_wire|SMLM_RP2_SERIAL_WIRE"
+	    "seed_pad_falls|SMLM_RP2_SERIAL_WIRE|SMLM_RP2_SEED_PAD_FALLS"
+	    "seed_queue_kept|SMLM_SERIAL_SEED=8"
+	    "seed_quiet_unrung|SMLM_RP2_SEED_QUIET_UNRUNG" ${ARGN})
+		string(REPLACE "|" ";" definitions "${test}")
+		list(POP_FRONT definitions name)
+		set(sources test_serial_line.c ${board})
+		if(name STREQUAL "seed_queue_kept")
+			list(APPEND sources ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+		elseif(name MATCHES "^seed_")
+			list(APPEND sources uart.c)
+		endif()
+		smlm_rp2_port_test(${prefix}_${name} "${sources}" engine
+		    DEADLINE_US 120000000 ${definitions})
+		list(APPEND tests ${prefix}_${name})
+	endforeach()
+	set_target_properties(${tests} PROPERTIES SMLM_ARENA_BYTES 98304)
+	set(${names} ${tests} PARENT_SCOPE)
+endfunction()
+
 # The firmwares of a chip that lists its own.
 if(EXISTS ${smlm_chip_dir}/firmwares.cmake)
 	include(${smlm_chip_dir}/firmwares.cmake)
@@ -695,27 +725,8 @@ smlm_rp2040_port_test(seed_short_high "test_i2c_times.c;i2c.c" engine
 set_target_properties(rp2040_i2c_times rp2040_i2c_times_400
     rp2040_seed_short_high PROPERTIES SMLM_ARENA_BYTES 65536)
 
-# The serial lines of the Pico, from GP0 to GP1: through the UART's own loop with nothing
-# wired, and over a wire between the two; and a seed, whose pads fall between two engines,
-# so that over the wire a byte is heard that nobody sent.  A thousand holders restarted and
-# two hundred engines given up take a minute.  Two more seeds, with nothing wired: a holder's
-# end that leaves what waits in the UART's queue to the next holder, and a quiet that nobody is
-# told of, so that a host that waits for it sleeps on.
-foreach(test IN ITEMS "serial_line" "serial_wire|SMLM_RP2_SERIAL_WIRE"
-    "seed_pad_falls|SMLM_RP2_SERIAL_WIRE|SMLM_RP2_SEED_PAD_FALLS"
-    "seed_queue_kept|SMLM_SERIAL_SEED=8" "seed_quiet_unrung|SMLM_RP2_SEED_QUIET_UNRUNG")
-	string(REPLACE "|" ";" definitions "${test}")
-	list(POP_FRONT definitions name)
-	set(sources test_serial_line.c board_pico.c)
-	if(name STREQUAL "seed_queue_kept")
-		list(APPEND sources ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
-	elseif(name MATCHES "^seed_")
-		list(APPEND sources uart.c)
-	endif()
-	smlm_rp2040_port_test(${name} "${sources}" engine DEADLINE_US 120000000
-	    ${definitions})
-	set_target_properties(rp2040_${name} PROPERTIES SMLM_ARENA_BYTES 98304)
-endforeach()
+# The serial lines of the Pico.
+smlm_rp2_serial_tests(rp2040 board_pico.c serial_tests)
 
 # The SPI bus of the Pico: with nothing wired, and over a wire from GP19 to GP16; and a seed
 # whose turn is never reported, by which the port's feed forces the reset.

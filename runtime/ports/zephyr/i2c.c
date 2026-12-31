@@ -107,7 +107,10 @@ report(work_t *work)
 	work->step_at = SMLM_NEVER;
 	work->phase = NONE;
 	smlm_i2c_report(&work->bus, work->error, smlm_zephyr_now());
+#ifndef SMLM_ZEPHYR_SEED_QUIET_UNRUNG
+	/* Left out by a seeded fault: a host that waits for the quiet sleeps on. */
 	smlm_zephyr_doorbell_ring();
+#endif
 }
 
 /*

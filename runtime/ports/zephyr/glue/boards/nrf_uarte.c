@@ -467,6 +467,10 @@ smlm_zephyr_line_drop(void)
 	if (came_damaged())
 		stop_receiver();
 	line.taken = arrived();
+#ifdef SMLM_ZEPHYR_SEED_ONE_LEFT
+	/* Seeded fault: the last byte that came for this holder is the next one's. */
+	line.taken--;
+#endif
 #ifndef SMLM_ZEPHYR_SEED_LOSS_INHERITED
 	/* Left out by a seeded fault: the next holder is told of this one's loss. */
 	line.abandoned = line.phase != RECEIVES;

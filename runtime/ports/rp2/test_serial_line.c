@@ -31,6 +31,12 @@
 
 #define	CASE	"board_serial_line"
 
+/* The pads, both of the first UART. */
+#ifndef SMLM_RP2_SERIAL_WRITER
+#define	SMLM_RP2_SERIAL_WRITER	0
+#define	SMLM_RP2_SERIAL_READER	1
+#endif
+
 enum {
 	TAKE = SMLM_KINDS_OPERATION_Stream_reader_take,
 	SEND = SMLM_KINDS_OPERATION_Stream_writer_send,
@@ -88,13 +94,13 @@ pattern(uint32_t at)
 }
 
 static const smlm_device_t *
-entry(uint32_t kind, const char *name)
+entry(uint32_t kind, uint32_t pad)
 {
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		const smlm_device_t *const d = &smlm_board.devices[i];
 
 		if (d->kind == &smlm_kinds_table[kind] &&
-		    __builtin_strcmp(d->name, name) == 0)
+		    ((const smlm_rp2_serial_pad_t *)d->state)->pad == pad)
 			return (d);
 	}
 	return (NULL);
@@ -629,8 +635,8 @@ smlm_port_test_run(void)
 	    SMLM_KINDS_GREATEST_Stream_reader_baud };
 	bool good;
 
-	from = entry(SMLM_KINDS_KIND_Stream_writer, "GP0");
-	to = entry(SMLM_KINDS_KIND_Stream_reader, "GP1");
+	from = entry(SMLM_KINDS_KIND_Stream_writer, SMLM_RP2_SERIAL_WRITER);
+	to = entry(SMLM_KINDS_KIND_Stream_reader, SMLM_RP2_SERIAL_READER);
 	if (from == NULL || to == NULL)
 		return (smlm_port_test_fail(CASE, "no entries", 0));
 	good = test_clock() && test_overrun() && test_lap() && test_dropped() &&

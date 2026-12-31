@@ -9,3 +9,7 @@ project(smlmicro_serial)
 
 target_include_directories(app PRIVATE ../..)
 target_sources(app PRIVATE line_pad.c ../test_beacon.c)
+if(CONFIG_BOARD_NRF52840DONGLE)
+	target_sources(app PRIVATE ../to_loader.c)
+	target_include_directories(app PRIVATE ../../nrf52840dongle ../../glue/boards)
+endif()

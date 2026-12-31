@@ -5,57 +5,37 @@ item(id: :serial_failure_run_on_boards, title: "The failure cases of the serial 
   body(text: """
     All that is left of gate G7b (g7b_asynchronous_ownership). The host's cases hold the drivers
     over models of the controllers; only a board shows what the controllers do with memory while a
-    handler is late or a holder ends. Boards owed: a Pico 2 (RP2350, on both of its cores), a
-    micro:bit V2 and an nRF52840 Dongle. Nothing is wired: each serial test hears its own
-    transmitter.
+    handler is late or a holder ends. Every case is written and passes over the models, and its
+    seeds fail there; what is left is to load and to read. Nothing is wired: each serial test
+    hears its own transmitter.
 
-    Done on a Pico WH (RP2040): cases 1 to 3 passed there on 31 December 2026, and so did the
-    test of the color LEDs
+    Done on a Pico WH (RP2040): the serial line's cases passed there on 31 December 2026, and so
+    did the test of the color LEDs
     (records:measurements/2026-12-31-serial-failure-cases-on-a-pico.md@0b28857).
 
-    What exists. runtime/ports/rp2/test_serial_line.c (firmware rp2040_serial_line, make check
-    C=rp2040 builds it) has cases 1 to 3, with a seed for case 2 and one for case 3; there is no
-    build of it for the Pico 2 (serial_line_owed_on_boards). runtime/ports/zephyr/test_line_board.c
-    (make zephyr-serial-lines: microbit and dongle, a .hex each that says over its console what it
-    finds) has one drop, a damaged byte and one engine given up, and its host twin runs it over the
-    model (runtime/ports/zephyr/host_tests.cmake). It passed before the cases below were asked for.
-
-    To add, each a case with its verdict in the text on the console: 1 to 3 to
-    test_line_board.c, 4 to a test of its own. Two things that the RP2 test learned: judge what
-    the next holder hears by what was unsent at the clock's word, since a UART's queue left to the
-    next holder passes a bound of the queue's length alone; and ask for the ring with a second
-    idle that must return at once, since the interrupt that brings the quiet ends the first.
-    1. A forced lap. With interrupts masked no transfer is begun behind the first, so what can be
-       sent is one room on the Nordic chips and a full queue on the RP2 chips. Nordic, at 1,000,000
-       baud: send a room of 256 bytes, twice the receiver's ring, and let the interrupts in once
-       they have left. Wanted: every byte taken is of the pattern and in its place, and what was
-       taken and what was told as Lost add up to 256. RP2: its driver tells an overrun as 1
-       whatever its length, so ask only for the order of the bytes and for at least one Lost. On both, 64 bytes sent
-       afterwards all arrive.
-    2. A holder restarted in the middle, 1,000 times: at 115,200 baud send a room, wait a time that
-       steps through 0 to the room's whole time, reset the reader and the writer (drop and drain
-       by turns), and begin again at once. Wanted: the writer is no longer Busy within the time of
-       a room; what the next reader takes is first the end of the last turn's bytes in their
-       order, if any (give each turn a pattern of its own), under drop at most 2 of them on a
-       Nordic chip and 33 on an RP2 chip, and then its own, whole; and no take answers Lost.
-    3. An engine given up in the middle, 100 times, at the same steps, once with a transfer out and
-       once with a reader alone: reset both, quiesce the port, clear the doorbell, read quiet, and
-       sleep in the port's idle until the doorbell rings, with a wake a second away; clear and read
-       again. Wanted: the wake is never reached; and behind quiet the memory of both places and 64
-       bytes on each side of them, filled with a mark, is unchanged after the time of 300 bytes in
-       which the test makes the line change: on a Nordic chip by driving the pad as a plain output,
-       the controller being off, and on an RP2 chip by writing the bytes into the UART's data
-       register, which its own loop hands to the receiver.
-    4. On the micro:bit alone, its sensor at address 0x19 on the bus INTERNAL. No firmware has
-       this: make one beside runtime/ports/zephyr/firmware/spi, whose test is
-       runtime/ports/zephyr/test_spi_board.c, over the board's own i2c.c and nrf_twim.c. Begin a
-       read of 24 bytes, wait a time that steps through 0 to 700 us at 400 kHz or 2,900 us at 100
-       kHz, end the holder with cancel and give the engine up as in 3. Wanted: quiet within 30 ms
-       and told by a ring; the memory behind, marked, unchanged for 10 ms; and in the next engine
-       the sensor's register 0x0F reads 0x33, in each of 200 turns.
+    The runs that are left, each by its board:
+    - Pico 2 (RP2350, four megabytes of flash), on its Arm and on its RISC-V cores. Firmware
+      rp2350_sram_serial_line of make build-rp2350 and make build-rp2350-riscv, with its seeds
+      rp2350_sram_seed_queue_kept and _seed_quiet_unrung, which have to fail. It lies in SRAM, so
+      the board's flash is not written, and what it held starts again at the next reset. Loaded
+      and judged by tools/board/rp2350_suite.rb --image sram --only serial_line. A board with our
+      ready-made firmware is asked into its loader by its port; one with another program needs
+      BOOTSEL held while it is plugged in.
+    - micro:bit V2. Files microbit_serial_line.hex (make zephyr-serial-lines) and
+      microbit_sensor_bus.hex (make zephyr-microbit_sensor_bus), written over the program there by
+      its interface chip, openocd with interface/cmsis-dap.cfg and target/nrf52.cfg, whatever the
+      chip runs: nobody presses anything. The verdict stands on its port at 115,200 baud: each
+      run ends with a line PASSED or FAILED, that of the serial line after some two minutes.
+    - nRF52840 Dongle. File dongle_serial_line.hex, written over the program there by nrfutil device
+      program over the delivered loader. A board with our ready-made firmware or with this test
+      goes to its loader as its port is set to 1200 baud; this test goes there by itself too,
+      15 minutes behind its start, by the watchdog that nothing feeds. One with another program
+      needs its button RESET. The verdict stands on its port, as the micro:bit's does.
     Then, on each board, the programs that the ready-made firmwares are tried with, since the
     strip's driver rings behind every frame. On the Pico they are owed too: of the strip only its
     test (rp2040_color_led) has run there.
+
+    The sensors' bus is read at 100 kHz, the one speed that its entry admits.
 
     Record each board's log in the records repository with the commit it was built at, and close
     this item and the gate with it. A failure is a defect of its own: file it, and leave this open.

@@ -1,0 +1,10 @@
+item(id: :dongle_tests_need_the_button, title: "The Dongle's tests of the SPI bus and of timed pulses leave their loader to the button", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    The nRF52840 Dongle's test of the serial line goes back to its loader without a hand, by its
+    port at 1200 baud or by the watchdog (runtime/ports/zephyr/firmware/to_loader.c). Those of the
+    SPI bus and of timed pulses (firmware/spi, firmware/pulse) have no way back but RESET, so a
+    board that nobody sits at cannot be given either. Each takes that file as firmware/serial does:
+    the source, two include directories and CONFIG_UART_LINE_CTRL=y for that board.
+  """).
+}

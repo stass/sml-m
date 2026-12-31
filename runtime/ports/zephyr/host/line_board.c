@@ -8,18 +8,17 @@
  * The board's own test of the serial line (test_line_board.c) on a host, over the model
  * of the controller: what it says a good line does is said of a good line here, before
  * anybody runs it on a board.  Time goes on as the test looks at the clock, and what the
- * transmitter sends arrives at the receiver.  One run of the test, and its verdict is the
- * program's.  What only the pads do is not here: a byte made by hand simply arrives.
+ * transmitter sends arrives at the receiver.  What only the pads do is not here: a byte
+ * made by hand simply arrives.
  *
  *   zephyr_line_board [counted]
  *
  * With counted the controller counts a damaged byte.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
+#include "board_idle.h"
 #include "fake_kernel.h"
 #include "smlm_zephyr.h"
 #include "test_line_pad.h"
@@ -28,17 +27,18 @@
 
 /* A look at the clock takes a tick of it. */
 enum { TICK_HZ = 32768 };
+const uint32_t smlm_zephyr_tick_hz = TICK_HZ;
 
 static uint64_t ticks;
 static uint64_t owed;		/* of the wire's time, in ticks times the speed */
 
-/* The wire goes on by the bytes that a tick has room for. */
+/* The wire goes on by the bytes that a tick has room for, while the controller is on. */
 uint64_t
 smlm_zephyr_now(void)
 {
 	uint8_t byte;
 
-	owed += uarte_model_baud();
+	owed = uarte_model_on() ? owed + uarte_model_baud() : 0;
 	while (uarte_model_on() && owed >= 10 * TICK_HZ) {
 		owed -= 10 * TICK_HZ;
 		if (uarte_model_leave(&byte))
@@ -50,26 +50,9 @@ smlm_zephyr_now(void)
 }
 
 void
-smlm_zephyr_put(char byte)
-{
-	static char said[256];
-	static size_t count;
-
-	putchar(byte);
-	said[count++] = byte;
-	if (byte != '\n' && count < sizeof(said) - 1)
-		return;
-	said[count] = '\0';
-	count = 0;
-	if (strstr(said, "serial line: PASSED") != NULL)
-		exit(EXIT_SUCCESS);
-	if (strstr(said, "serial line: FAILED") != NULL)
-		exit(EXIT_FAILURE);
-}
-
-void
 smlm_zephyr_doorbell_ring(void)
 {
+	board_idle_rung();
 }
 
 void
@@ -92,6 +75,17 @@ smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud)
 	return (0);
 }
 
+uint32_t
+smlm_test_line_strays(uint32_t pad, uint32_t heard, uint32_t count, uint32_t baud)
+{
+	(void)pad;
+	(void)heard;
+	(void)baud;
+	for (uint32_t i = 0; i < count; i++)
+		uarte_model_arrive((uint8_t)i);
+	return (0);
+}
+
 void
 smlm_test_beacon(void)
 {
@@ -102,6 +96,7 @@ main(int argc, char *argv[])
 {
 	(void)argv;
 	uarte_model_reset(argc > 1);
+	uarte_model_empties_late();
 	if (smlm_fake_init() != 0)
 		return (EXIT_FAILURE);
 	smlm_zephyr_main();

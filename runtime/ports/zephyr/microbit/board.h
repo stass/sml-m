@@ -24,6 +24,13 @@ enum { SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_PADS };
  */
 enum { SMLM_ZEPHYR_I2C_BUSES = 2, SMLM_ZEPHYR_I2C_ROOM = 32 };
 
+/* The sensors' bus: its data pad, its clock pad, and the accelerometer's address. */
+enum {
+	SMLM_ZEPHYR_INTERNAL_DATA = 0 * 32 + 16,
+	SMLM_ZEPHYR_INTERNAL_CLOCK = 0 * 32 + 8,
+	SMLM_ZEPHYR_ACCELEROMETER = 0x19
+};
+
 /* The SPI bus's pads: its clock, its data out and its data in. */
 enum {
 	SMLM_ZEPHYR_SPI_CLOCK = 0 * 32 + 17,

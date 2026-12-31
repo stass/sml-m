@@ -25,4 +25,12 @@ void	smlm_test_line_join(uint32_t pad);
  */
 uint32_t	smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud);
 
+/*
+ * Sends count bytes on the pad by hand, as a plain output, while no controller has it: a
+ * line on which bytes come that are for nobody.  Afterwards it is an input with its pull-up.
+ * Answers as above.
+ */
+uint32_t	smlm_test_line_strays(uint32_t pad, uint32_t heard, uint32_t count,
+		    uint32_t baud);
+
 #endif /* !SMLM_ZEPHYR_TEST_LINE_PAD_H */

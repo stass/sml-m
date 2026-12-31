@@ -10,9 +10,7 @@
  * microsecond behind the pulse's edge, or with an argument that many nanoseconds.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "fake_recorder.h"
 #include "recorder_model.h"
@@ -188,24 +186,6 @@ smlm_zephyr_idle_until(uint64_t wake)
 	if (recorder_model.ends != RECORDER_MODEL_NEVER &&
 	    recorder_model.ends > recorder_model.now)
 		recorder_model_pass_to(recorder_model.ends);
-}
-
-void
-smlm_zephyr_put(char byte)
-{
-	static char said[256];
-	static size_t count;
-
-	putchar(byte);
-	said[count++] = byte;
-	if (byte != '\n' && count < sizeof(said) - 1)
-		return;
-	said[count] = '\0';
-	count = 0;
-	if (strstr(said, "pulses: PASSED") != NULL)
-		exit(EXIT_SUCCESS);
-	if (strstr(said, "pulses: FAILED") != NULL)
-		exit(EXIT_FAILURE);
 }
 
 int

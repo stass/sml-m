@@ -39,6 +39,8 @@ static struct {
 	uint8_t		unwritten;
 	uint8_t		held[HELD_MOST];
 	uint32_t	held_count;
+	bool		empties_late;
+	bool		empties;	/* and says so with the next byte's time */
 
 	/* The transmitter. */
 	const uint8_t	*from;
@@ -172,6 +174,10 @@ tick(void)
 		if (silence_us >= silent_at && silence_us - us < silent_at)
 			raise(FAKE_SILENCE, NRF_TIMER_EVENT_COMPARE0);
 	}
+	if (chip.empties) {
+		chip.empties = false;
+		raise(FAKE_UARTE, NRF_UARTE_EVENT_ENDRX);
+	}
 	if (chip.stops_in > 0 && --chip.stops_in == 0)
 		made_stop();
 }
@@ -202,7 +208,10 @@ empty(void)
 	}
 	chip.held_count = 0;
 	chip.left = 0;
-	raise(FAKE_UARTE, NRF_UARTE_EVENT_ENDRX);
+	if (chip.empties_late)
+		chip.empties = true;
+	else
+		raise(FAKE_UARTE, NRF_UARTE_EVENT_ENDRX);
 }
 
 void
@@ -369,6 +378,12 @@ uarte_model_reset(bool counts_damaged)
 	chip.held_count = 0;
 	chip.has_unwritten = false;
 	interrupts = 0;
+}
+
+void
+uarte_model_empties_late(void)
+{
+	chip.empties_late = true;
 }
 
 void

@@ -202,6 +202,7 @@ help:
 	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmwares, a .hex each'
 	@echo 'make zephyr-serial-lines   the test of the serial line of both boards,'
 	@echo '                           a .hex each that needs no runner'
+	@echo 'make zephyr-microbit_sensor_bus  the test of a read of its sensors stopped midway'
 	@echo 'make zephyr-spi-boards     the test of the SPI bus of each board with a Nordic chip'
 	@echo 'make zephyr-banglejs2      the Bangle.js 2'"'"'s firmwares, checked and not packed'
 	@echo 'make board-zephyr-nrf54l15 its cases on the board (NRF54L15_CONFIG=)'
@@ -1844,6 +1845,19 @@ $(ZEPHYR_LINES:%=zephyr-%): zephyr-%: zephyr-serial-archives
 	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/serial,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlmicro) \
 	    $(if $(filter %_radio,$*),'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/serial/radio.conf)')
 	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
+# The test of the micro:bit V2's sensors' bus, whose reader is stopped in the middle of a read:
+# microbit_sensor_bus.hex, which says what it finds as the serial line's does.
+.PHONY: zephyr-microbit_sensor_bus zephyr-sensor-bus-archive
+zephyr-sensor-bus-archive: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds \
+	    smlm_zephyr_microbit_sensor_bus
+
+zephyr-microbit_sensor_bus: zephyr-%: zephyr-sensor-bus-archive
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/i2c,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlmicro)
+	$(RUBY) tools/zephyr/hex_range.rb 0 0x50000 '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
 
 # The test of the SPI bus on each board with a Nordic chip, which says what it finds on the

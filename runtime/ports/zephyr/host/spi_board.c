@@ -11,8 +11,6 @@
  * to its data in.
  */
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "fake_spim.h"
@@ -21,24 +19,6 @@
 #include "spi_model.h"
 #include "test_beacon.h"
 #include "test_spi_pad.h"
-
-void
-smlm_zephyr_put(char byte)
-{
-	static char said[256];
-	static size_t count;
-
-	putchar(byte);
-	said[count++] = byte;
-	if (byte != '\n' && count < sizeof(said) - 1)
-		return;
-	said[count] = '\0';
-	count = 0;
-	if (strstr(said, "SPI bus: PASSED") != NULL)
-		exit(EXIT_SUCCESS);
-	if (strstr(said, "SPI bus: FAILED") != NULL)
-		exit(EXIT_FAILURE);
-}
 
 void
 smlm_test_spi_reply(uint8_t byte)

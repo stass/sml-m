@@ -442,6 +442,13 @@ foreach(seed_case IN ITEMS "" "_seed_pad_beside|the part's pad"
 	endif()
 endforeach()
 
+# What a board's own test has beside it here: its words and the console, and for one that
+# gives engines up the idle that it waits in.
+set(smlm_zephyr_board_says ${smlm_zephyr_dir}/test_says.c
+    ${smlm_zephyr_dir}/host/board_says.c)
+set(smlm_zephyr_board_gives_up ${smlm_zephyr_board_says} ${smlm_zephyr_dir}/test_quiet.c
+    ${smlm_zephyr_dir}/host/board_idle.c)
+
 # The I2C buses, from their entries' state to a chip's controller: the cases of every I2C
 # driver, on each bus, over a model of that controller, whose name, the glue's and the
 # directory of the board's sizes follow the test's.  The seeds: a transfer without an end
@@ -484,6 +491,37 @@ smlm_zephyr_i2c_tests(zephyr_i2c_buses SMLM_ZEPHYR_SEED_STALE_AMOUNT
     twim nrf_twim microbit)
 smlm_zephyr_i2c_tests(zephyr_esp32s3_i2c SMLM_ESP32S3_SEED_OWN_BOUND
     esp32s3_i2c esp32s3_i2c host/two_buses)
+
+# The micro:bit's own test of its sensors' bus, over the same model with a sensor on it: one
+# that is stopped in the middle of a read, and one that no stop reaches, which holds the data
+# line then.  The seeds: a transfer that is told of as over and keeps the bus, whose late bytes
+# are written behind the quiet; and a quiet that rings no doorbell.
+function(smlm_zephyr_i2c_board_test name)
+	add_executable(${name} ${smlm_zephyr_dir}/test_i2c_board.c
+	    ${smlm_zephyr_board_gives_up} ${smlm_zephyr_dir}/host/i2c_board.c
+	    ${smlm_zephyr_dir}/host/i2c_model.c ${smlm_zephyr_dir}/host/twim_model.c
+	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/glue/i2c_alarm.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_twim.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/glue
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TWIM ${ARGN})
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_bus)
+endfunction()
+smlm_zephyr_i2c_board_test(zephyr_i2c_board)
+add_test(NAME zephyr_i2c_board COMMAND zephyr_i2c_board)
+add_test(NAME zephyr_i2c_board_unstopped COMMAND zephyr_i2c_board unstopped)
+foreach(seed_caught IN ITEMS
+    "STOP_KEEPS_BUS|FAILED, the place written behind the quiet: "
+    "QUIET_UNRUNG|FAILED, no doorbell for the quiet: ")
+	string(REPLACE "|" ";" seed_caught "${seed_caught}")
+	list(GET seed_caught 0 seed)
+	list(GET seed_caught 1 caught)
+	string(TOLOWER zephyr_i2c_board_seed_${seed} name)
+	smlm_zephyr_i2c_board_test(${name} SMLM_ZEPHYR_SEED_${seed})
+	add_test(NAME ${name} COMMAND ${name})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${caught}")
+endforeach()
 
 # Programs on the T-Deck's bus, over the model of its controller and a keyboard that the
 # test plays.  Their images are the compiler's, so make app-images runs it.
@@ -575,11 +613,13 @@ foreach(seed_case IN ITEMS LAST_TRUSTED:test_flow LAPPED:test_late
 endforeach()
 
 # The board's own test of the line, over the same model: a mistake in it is found here
-# and not on a desk.  The seed is one that a board found: a test that gives up at a slow
-# speed while bytes still come.
+# and not on a desk.  The seeds: one that a board found, a test that gives up at a slow
+# speed while bytes still come; a ring that was written over read; bytes that arrived for a
+# holder left to the next, and the last of them alone; a quiet that rings no doorbell; and one that is told before the
+# receiver has stopped, whose late bytes the last case alone may find.
 function(smlm_zephyr_line_board_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/test_line_board.c
-	    ${smlm_zephyr_dir}/test_says.c
+	    ${smlm_zephyr_board_gives_up}
 	    ${smlm_zephyr_dir}/host/line_board.c
 	    ${smlm_zephyr_dir}/host/uarte_model.c ${smlm_zephyr_dir}/serial_line.c
 	    ${smlm_zephyr_dir}/glue/boards/nrf_uarte.c)
@@ -593,12 +633,27 @@ endfunction()
 smlm_zephyr_line_board_test(zephyr_line_board)
 add_test(NAME zephyr_line_board COMMAND zephyr_line_board)
 add_test(NAME zephyr_line_board_counted COMMAND zephyr_line_board counted)
-smlm_zephyr_line_board_test(zephyr_line_board_seed_waits_less
-    SMLM_ZEPHYR_SEED_WAITS_LESS)
-add_test(NAME zephyr_line_board_seed_waits_less
-    COMMAND zephyr_line_board_seed_waits_less)
-set_tests_properties(zephyr_line_board_seed_waits_less PROPERTIES
-    PASS_REGULAR_EXPRESSION "1200 baud.*FAILED, neither taken nor told as lost: ")
+foreach(seed_caught IN ITEMS
+    "SMLM_ZEPHYR_SEED_WAITS_LESS|1200 baud.*FAILED, neither taken nor told as lost: "
+    "SMLM_ZEPHYR_SEED_LAPPED|FAILED, a lap, bytes out of their place: "
+    "SMLM_SERIAL_SEED=8|FAILED, another tail than what was unsent: "
+    "SMLM_ZEPHYR_SEED_ONE_LEFT|FAILED, another tail than what was unsent: "
+    "SMLM_ZEPHYR_SEED_QUIET_UNRUNG|FAILED, no doorbell for the quiet: "
+    "SMLM_ZEPHYR_SEED_QUIET_AT_ONCE|FAILED, the reader's place written behind the quiet: ")
+	string(REPLACE "|" ";" seed_caught "${seed_caught}")
+	list(GET seed_caught 0 seed)
+	list(GET seed_caught 1 caught)
+	string(REGEX REPLACE "^SMLM_ZEPHYR_SEED_" "" name ${seed})
+	string(REPLACE "SMLM_SERIAL_SEED=8" "queue_kept" name ${name})
+	string(TOLOWER zephyr_line_board_seed_${name} name)
+	smlm_zephyr_line_board_test(${name} ${seed})
+	add_test(NAME ${name} COMMAND ${name})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${caught}")
+endforeach()
+target_sources(zephyr_line_board_seed_queue_kept PRIVATE
+    ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+set_property(TEST zephyr_line_board_seed_quiet_at_once PROPERTY
+    FAIL_REGULAR_EXPRESSION "FAILED, a place written")
 
 # The times out of a controller's samples of a pad.
 add_executable(zephyr_pulse_samples ${smlm_zephyr_dir}/host/test_pulse_samples.c
@@ -657,7 +712,7 @@ endforeach()
 # refuse, which is taken a sample late.  The seed is a pulse that is a step short.
 function(smlm_zephyr_pulse_model_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/test_pulse_board.c
-	    ${smlm_zephyr_dir}/test_says.c ${smlm_zephyr_dir}/host/pulse_board.c
+	    ${smlm_zephyr_board_says} ${smlm_zephyr_dir}/host/pulse_board.c
 	    ${smlm_zephyr_dir}/host/recorder_model.c ${smlm_zephyr_dir}/recorder.c
 	    ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/glue/boards/nrf_recorder.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c)
@@ -714,7 +769,7 @@ endfunction()
 # and a seed that only the wire shows, whose data in is sampled late.
 function(smlm_zephyr_spi_board_twin name board)
 	add_executable(${name} ${smlm_zephyr_dir}/test_spi_board.c
-	    ${smlm_zephyr_dir}/test_says.c ${smlm_zephyr_dir}/host/spi_board.c
+	    ${smlm_zephyr_board_says} ${smlm_zephyr_dir}/host/spi_board.c
 	    ${smlm_zephyr_dir}/host/spi_model.c ${smlm_zephyr_dir}/host/spim_model.c
 	    ${smlm_zephyr_dir}/spi.c
 	    ${smlm_zephyr_dir}/glue/boards/nrf_spim.c ${PROJECT_SOURCE_DIR}/test/spi_wire.c
@@ -1130,7 +1185,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

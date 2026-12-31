@@ -130,7 +130,13 @@ set(name rp2350_interstate75w_recorder)
 smlm_rp2_port_test(${name}
     "test_recorder.c;rp2350/board_interstate75w.c;${smlm_rp2350_hub75}"
     panel_dark_engine SMLM_RP2_RECORDER_PANEL)
-foreach(test IN LISTS recorder_tests ITEMS ${name})
+
+# The serial lines of the Pico 2, in SRAM; and over a wire from GP2 to GP3 too, pads that
+# have the UART by the chip's second function for one.
+smlm_rp2_serial_tests(rp2350_sram rp2350/board_pico2.c serial_tests
+    "serial_wire_second|SMLM_RP2_SERIAL_WIRE|SMLM_RP2_SERIAL_WRITER=2|SMLM_RP2_SERIAL_READER=3")
+set_target_properties(${serial_tests} PROPERTIES SMLM_IN_SRAM ON)
+foreach(test IN LISTS recorder_tests serial_tests ITEMS ${name})
 	smlm_rp2350_definition(${test})
 endforeach()
 

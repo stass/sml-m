@@ -148,9 +148,15 @@ i2c_model_leap(uint64_t until)
 
 /* ---- the kernel ---- */
 
+void (*i2c_model_plays)(void);
+
 uint64_t
 smlm_zephyr_now(void)
 {
+	if (i2c_model_plays != NULL && masked == 0 && !handling) {
+		i2c_model_pass(now + 1);
+		i2c_model_plays();
+	}
 	return (announcing ? announced : now);
 }
 

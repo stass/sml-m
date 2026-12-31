@@ -21,6 +21,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/*
+ * The emptying of a receiver that has stopped takes the time of a byte from here on, in
+ * which a thread runs, and no longer none.
+ */
+void	uarte_model_empties_late(void);
+
 /* The controller off, no pad its own, and nothing on its way. */
 void	uarte_model_reset(bool counts_damaged);
 
