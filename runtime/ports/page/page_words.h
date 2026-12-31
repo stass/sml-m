@@ -13,6 +13,7 @@
 #ifndef SMLM_PAGE_WORDS_H
 #define	SMLM_PAGE_WORDS_H
 
+#include "judge.h"
 #include "smlmicro.h"
 
 /* Forgets the program and its project file. */
@@ -25,6 +26,9 @@ void	smlm_page_words_clear(void);
  */
 void	smlm_page_words_begin(const smlm_config_t *config, smlm_engine_t *engine,
 	    const smlm_image_t *image, smlm_err loaded);
+
+/* The words are of an image that the verdict did not admit, and are said once. */
+void	smlm_page_words_refused(const smlm_verdict_t *verdict);
 
 /*
  * Makes the words of what became of the program since the last call, and gives their

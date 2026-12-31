@@ -11,8 +11,9 @@ smlm_err      smlm_size_arenas(smlm_arena_t arenas[], size_t count,
 smlm_err      smlm_init(smlm_engine_t **out, const smlm_arena_t arenas[],
                         size_t count, const smlm_config_t *cfg,
                         const smlm_port_t *port);
-smlm_err      smlm_verify(const void *image, size_t bytes,
-                          void *scratch, size_t scratch_bytes);
+smlm_err      smlm_verify(const smlm_image_t *image, const smlm_kind_t kinds[],
+                          uint32_t kind_count, void *scratch,
+                          size_t scratch_bytes);
 smlm_err      smlm_load(smlm_engine_t *e,
                         const smlm_catalog_entry_t selection[], size_t count);
 smlm_err      smlm_start(smlm_engine_t *e);
@@ -115,6 +116,15 @@ Each gate names the refusals of the calls it settles, in this form.
 | `SMLM_ERR_IDENTITY` | The digest of the range is not the entry's | The entry |
 | `SMLM_ERR_IMAGE` | A rule of the image's header or body (section 10, "Verification") | The entry |
 | `SMLM_ERR_CAPACITY` | More entries than app slots; the demand exceeds what is left of a class's share | The call, for the count of entries; else the entry |
+
+**Verifying without an engine.** `smlm_verify` judges an app's image as `smlm-verify` does (section 10, "Verification"), by the table of kinds it is handed, and touches no engine: it is for a host that takes an image in before it stores or loads it. It allocates nothing. The caller lends scratch memory at any address, and `SMLM_VERIFY_SCRATCH_BYTES` of the image's size is enough for every image of that size: half of the size with addresses of 64 bits, a quarter with 32, and 4,608 bytes. With less it may give no verdict and never gives another one. The checks at build read again what admission read, so nothing may write the image during the call, and the scratch memory shares no byte with it. An image that it admits can still find no room, no device or no policy on a board, which a load alone knows. It says no rule: a tool that names one calls the same judging inside the runtime.
+
+| Code | Refused when |
+|---|---|
+| `SMLM_ERR_CONFIG` | A table of kinds that `smlm_init` refuses |
+| `SMLM_ERR_IMAGE` | The image is null, or breaks a rule of the container, of admission or of the checks at build |
+| `SMLM_ERR_ARENA_OVERLAP` | The image shares a byte with the scratch memory, or wraps |
+| `SMLM_ERR_MEMORY` | The scratch memory is null or too small to judge this image |
 
 `smlm_start` refuses nothing. It makes one change for each admitted app that has not been stopped, and a second call does nothing. `smlm_stop` refuses with `SMLM_ERR_NO_APP` a number that names no admitted app; a stop before `smlm_start` leaves the app out of the start, though its devices are configured as those of every admitted app, so each is as it is before its holder first uses it, and a second stop of an app does nothing.
 

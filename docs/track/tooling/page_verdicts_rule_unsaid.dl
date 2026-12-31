@@ -10,4 +10,5 @@ item(id: :page_verdicts_rule_unsaid, title: "The board's module does not say the
     sink (tools/smlm-verify/sink.h) as the other words do, and the page's words
     have it. Settled by check_page.rb on an image with one bit changed: smlm's own words.
     """).
+  closed(as: :done, note: "Y1.2: verdict_say (tools/smlm-verify/verdict_words.c) writes to a sink, and smlm_page_words() says the rule and its place; check_page.rb compares them with smlm's on an image with one bit changed, and page_forbidden.mjs on every forbidden sample.").
 }

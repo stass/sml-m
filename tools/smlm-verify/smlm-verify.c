@@ -23,7 +23,7 @@
  * verifier (verifier.h) then judges the admitted code by the rules a load
  * does not run.  The debug metadata has no reader yet, so nothing judges its
  * contents.  The judging and the
- * verdict's words are verdict.h's, which smlm shares.
+ * verdict's words are the runtime's (judge.h) and verdict_words.h's, which smlm shares.
  *
  * The verdict is one line on standard output, and the exit status says
  * which it is:
@@ -50,10 +50,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "file_sink.h"
 #include "kinds_file.h"
 #include "section_file.h"
 #include "smlm_isa.h"
 #include "verdict.h"
+#include "verdict_words.h"
 
 /* The tool's name, which starts every diagnostic. */
 #define	TOOL	"smlm-verify"
@@ -117,7 +119,7 @@ int
 main(int argc, char *argv[])
 {
 	section_file_t file = { .bytes = NULL };
-	image_verdict_t verdict;
+	smlm_verdict_t verdict;
 	smlm_isa_role_t role;
 	const char *kinds_path = NULL;
 	kinds_table_t kinds = { .kinds = NULL };
@@ -166,20 +168,20 @@ main(int argc, char *argv[])
 	free(file.bytes);
 	kinds_free(&kinds);
 	switch (verdict.kind) {
-	case IMAGE_ADMITTED:
+	case SMLM_VERDICT_ADMITTED:
 		status = VERDICT_ADMITTED;
 		break;
-	case IMAGE_REFUSED:
+	case SMLM_VERDICT_REFUSED:
 		status = VERDICT_REFUSED;
 		break;
-	case IMAGE_UNJUDGED:
+	case SMLM_VERDICT_UNJUDGED:
 	default:
 		fputs("smlm-verify: ", stderr);
-		image_verdict_put(stderr, &verdict);
+		verdict_say(file_sink(stderr), &verdict);
 		fputc('\n', stderr);
 		return (VERDICT_NONE);
 	}
-	image_verdict_put(stdout, &verdict);
+	verdict_say(file_sink(stdout), &verdict);
 	putchar('\n');
 
 	/* A verdict that did not reach its stream is no verdict. */

@@ -1710,6 +1710,15 @@ target_link_libraries(smlm_container_samples PRIVATE smlm_test_base smlmicro
     smlm_tables)
 target_link_libraries(test_container PRIVATE smlm_container_samples)
 
+# The forbidden samples as whole images (forbidden_samples.h), for test_judge and for
+# the tests of the board that a page draws.
+add_library(smlm_forbidden_samples STATIC forbidden_samples.c)
+target_include_directories(smlm_forbidden_samples PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_forbidden_samples PUBLIC smlm_container_samples
+    smlm_vectors smlmicro smlm_tables)
+target_link_libraries(test_judge PRIVATE smlm_forbidden_samples)
+
 # The images of the ports' blink test, which the firmware builds take from the
 # Makefile's app-images as they do the compiled programs; and that test and the
 # one of every pin, over the table of each board with this host's pins and a clock

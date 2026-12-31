@@ -26,6 +26,12 @@
  *     the policy lets a request name;
  *   - a device goes without a pad only where its kind lets it;
  *   - no byte of the image is written, whatever its process does.
+ *
+ * And it judges that image (judge.h), and aborts where the verdict breaks a promise:
+ *
+ *   - SMLM_VERIFY_SCRATCH_BYTES is enough, and with less there is no other verdict;
+ *   - no load takes an image that the container reader or admission refuses, nor
+ *     finds fault with the form of one that is admitted.
  */
 
 #include <stdint.h>
@@ -37,6 +43,7 @@
 #include "engine.h"
 #include "fuzz_container.h"
 #include "image_kinds.h"
+#include "judge.h"
 #include "sample_devices.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
@@ -296,6 +303,41 @@ correct_crc(uint8_t *image, size_t size)
 		at[i] = (uint8_t)(~crc >> 8 * i);
 }
 
+/* The verdict on the image in an allocation of exactly scratch_bytes. */
+static smlm_verdict_t
+judged(const smlm_image_t *image, size_t scratch_bytes)
+{
+	void *scratch = malloc(scratch_bytes);
+	smlm_verdict_t v;
+
+	if (scratch == NULL)
+		abort();
+	v = smlm_judge(SMLM_ISA_ROLE_APP, sample_kinds, SAMPLE_KINDS,
+	    image->bytes, image->size, scratch, scratch_bytes);
+	free(scratch);
+	return (v);
+}
+
+/* The verdict on the image, which a load answered with loaded. */
+static void
+check_verdict(const smlm_image_t *image, smlm_err loaded)
+{
+	const size_t enough = SMLM_VERIFY_SCRATCH_BYTES(image->size);
+	const smlm_verdict_t v = judged(image, enough);
+	/* The bytes of the image choose how much less than enough there is. */
+	const smlm_verdict_t less = judged(image, 1 +
+	    ((const uint8_t *)image->bytes)[image->size - 1] * enough / 256);
+
+	if (v.kind == SMLM_VERDICT_UNJUDGED ||
+	    (less.kind != SMLM_VERDICT_UNJUDGED && (less.kind != v.kind ||
+	    less.container != v.container || less.unverified != v.unverified)))
+		abort();
+	if (v.kind == SMLM_VERDICT_ADMITTED && loaded == SMLM_ERR_IMAGE)
+		abort();
+	if (v.kind == SMLM_VERDICT_REFUSED && !v.unverified && loaded == SMLM_OK)
+		abort();
+}
+
 /*
  * Loads and runs a copy of the image in arenas of exactly their sizes, on a clock
  * that goes to the wake time of each run, so that what waits for one goes on.
@@ -318,6 +360,7 @@ check_load(const uint8_t *data, size_t size)
 	smlm_layout_t layout;
 	smlm_image_t image;
 	uint8_t *bytes, *copy, *fast, *normal, *tables;
+	smlm_err loaded;
 
 	bytes = malloc(size);
 	copy = malloc(size);
@@ -346,7 +389,9 @@ check_load(const uint8_t *data, size_t size)
 		abort();
 	memcpy(tables, normal, layout.tables_end);
 	image = (smlm_image_t){ .bytes = bytes, .size = size };
-	if (smlm_load(e, &image, &policy, NULL) != SMLM_OK) {
+	loaded = smlm_load(e, &image, &policy, NULL);
+	check_verdict(&image, loaded);
+	if (loaded != SMLM_OK) {
 		/* All but the report of the refusal, which was empty. */
 		smlm_engine_refused(e, &(smlm_device_refusal_t){
 		    .rule = SMLM_RULE_NONE });

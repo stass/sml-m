@@ -15,31 +15,23 @@
 
 #include <stddef.h>
 
-#include "hosted/stdlib.h"
+#include "judge.h"
 #include "light.h"
 #include "page.h"
 #include "page_words.h"
 #include "pins.h"
-#include "schemas.h"
-#include "smlm_image.h"
 #include "start.h"
-#include "verdict.h"
 
 enum {
 	TICK_HZ = 1000000,
 	/* The largest image that the board's own firmware takes. */
 	IMAGE_BYTES = SMLM_SLOT_RP2040_CAPACITY,
-	/*
-	 * What the verdict takes beside the image: a pointer for each need, two bits
-	 * for each byte of the code, one for each word of the constants, and a room of
-	 * its own for the schemas.  These are parts of the image that share no byte, so
-	 * an image of needs alone takes the most.  Each of its four loans is rounded up.
-	 */
-	JUDGING_BYTES = IMAGE_BYTES / SMLM_IMAGE_PROCESS_NEED_SIZE *
-	    sizeof(void *) + SMLM_SCHEMAS_SCRATCH_BYTES +
-	    4 * 2 * alignof(max_align_t),
 };
-static_assert(sizeof(void *) * 8 / SMLM_IMAGE_PROCESS_NEED_SIZE >= 2);
+
+/* The role in which an image is judged: another only in a module that a test tries. */
+#ifndef SMLM_PAGE_ROLE
+#define	SMLM_PAGE_ROLE	SMLM_ISA_ROLE_APP
+#endif
 
 /* From this on a double skips whole numbers. */
 #define	CLOCK_END	0x1p53
@@ -52,9 +44,8 @@ static const smlm_app_id_t the_app = { .number = 1 };
 /* The board: all the memory that there is. */
 static struct {
 	alignas(SMLM_ARENA_ALIGN) uint8_t	arena[SMLM_PAGE_ARENA_BYTES];
-	alignas(max_align_t) uint8_t	judging[JUDGING_BYTES];
+	uint8_t		judging[SMLM_VERIFY_SCRATCH_BYTES(IMAGE_BYTES)];
 	alignas(SMLM_ARENA_ALIGN) uint8_t	image[IMAGE_BYTES];
-	size_t		judging_used;
 	uint32_t	image_bytes;	/* of the room that waits for its start */
 	smlm_engine_t	*engine;	/* of the program that runs, or null */
 	uint64_t	clock;		/* its last reading for this program */
@@ -66,24 +57,6 @@ static struct {
 	uint32_t	lines_lost;
 	uint64_t	lines_told;	/* those said that the caller knows of */
 } board;
-
-/* The verdict's memory (hosted/stdlib.h), which a new verdict has whole. */
-void *
-smlm_page_lend(size_t count, size_t bytes)
-{
-	const size_t from = board.judging_used;
-	size_t all;
-
-	if (__builtin_mul_overflow(count, bytes, &all) ||
-	    __builtin_add_overflow(all, alignof(max_align_t) - 1, &all))
-		return (NULL);
-	all -= all % alignof(max_align_t);
-	if (all > sizeof(board.judging) - from)
-		return (NULL);
-	board.judging_used += all;
-	__builtin_memset(&board.judging[from], 0, all);
-	return (&board.judging[from]);
-}
 
 static uint64_t
 port_now([[maybe_unused]] void *ctx)
@@ -172,17 +145,19 @@ smlm_page_room_for(uint32_t bytes)
 static bool
 judged(const smlm_image_t *image, smlm_page_start_t *out)
 {
-	image_verdict_t verdict;
+	smlm_verdict_t verdict;
 
 #ifdef SMLM_PAGE_SEED_UNJUDGED
 	return (true);
 #endif
-	board.judging_used = 0;
-	verdict = image_judge(SMLM_ISA_ROLE_APP, smlm_kinds_table,
-	    SMLM_KINDS_COUNT, image->bytes, image->size);
-	*out = verdict.kind == IMAGE_UNJUDGED ? SMLM_PAGE_START_UNJUDGED :
+	verdict = smlm_judge(SMLM_PAGE_ROLE, smlm_kinds_table, SMLM_KINDS_COUNT,
+	    image->bytes, image->size, board.judging, sizeof(board.judging));
+	if (verdict.kind == SMLM_VERDICT_ADMITTED)
+		return (true);
+	smlm_page_words_refused(&verdict);
+	*out = verdict.kind == SMLM_VERDICT_UNJUDGED ? SMLM_PAGE_START_UNJUDGED :
 	    SMLM_PAGE_START_REFUSED;
-	return (verdict.kind == IMAGE_ADMITTED);
+	return (false);
 }
 
 /* An engine for the one app in an arena of null bytes, or null; *config is its own. */

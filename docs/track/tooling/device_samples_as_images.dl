@@ -1,0 +1,14 @@
+item(id: :device_samples_as_images, title: "Some forbidden samples are not judged as whole images: those of devices, and most of quotas, classes and schemas", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    runtime/test/forbidden_samples.c lays out every forbidden sample of the vector tables as an
+    image for test_judge, test_page and the page's module, but for smlm_device_vectors[]: those
+    rest on the needs and the table of kinds that tools/gen/vectors.rb writes beside them, which
+    test_devices hands to admission itself. Wanted: forbidden_samples gives each sample its table
+    of kinds too, and its image the needs; the module, whose table is the release's, then judges
+    those that this table can state. Of the quota, class, schema and endpoint rules one sample
+    each stands for its kind (show_apps); the others are test_admission's (test_class_rules and
+    those of restarts and needs) and runtime/test/schema_admission.rb's, which hand admission the
+    sections alone. Wanted: the schema samples in a table of vectors, so that it joins tables[].
+    """).
+}

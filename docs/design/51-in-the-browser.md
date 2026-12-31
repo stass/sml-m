@@ -125,7 +125,7 @@ The page prints this table beside the board, in these words or shorter ones.
 **Run** takes the two texts of the editor, the project file and the program.
 
 1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries and the libraries that the file names, or a diagnostic.
-2. The board's worker judges the image as `smlm-verify` does: the container reader, admission, the verifier's checks at build. This is the step that `smlmc` takes before it keeps an image, and a refusal here is a defect of the compiler, said as one.
+2. The board's worker judges the image as `smlm-verify` does, by the same function of the runtime (section 10, "Verification"), in a room of the module that is enough for every image that has a place on the board: the container reader, admission, the verifier's checks at build. This is the step that `smlmc` takes before it keeps an image, and a refusal here is a defect of the compiler, said as one.
 3. The same worker ends the engine that ran before, makes a new one in a cleared arena, loads and starts. A refusal of the load is shown at the line of the project file's entry that it concerns.
 4. The worker says which parts are on the bench, and the picture draws them. Then the loop runs.
 
@@ -247,7 +247,7 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 | What | Figure |
 |---|---|
-| The board's module: the runtime, the verdict, `smlm`'s words, the driver of output pins, the Pico's contacts | 217 KB; 92 KB by gzip, 78 KB by Brotli |
+| The board's module: the runtime, the verdict, `smlm`'s words, the driver of output pins, the Pico's contacts | 223 KB; 94 KB by gzip, 80 KB by Brotli |
 | Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict and for the words | 640 KiB |
 | Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.6 ms, then 3.0 ms |
 | `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |

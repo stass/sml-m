@@ -16,10 +16,8 @@
  *
  * The code is admitted, so every read here is of an instruction start that
  * admission found whole (load.h), every branch lands on a start of its own
- * function, and every shape an allocation names is of the table.  The
- * public smlm_verify over a whole image is not offered: the host tools
- * verify through smlm_verify_code once the container reader and admission
- * have admitted the image.
+ * function, and every shape an allocation names is of the table.  A whole
+ * image is judged by judge.h.
  */
 
 #include <stdbool.h>
@@ -27,11 +25,9 @@
 #include <stdint.h>
 
 #include "admission.h"
-#include "defs.h"
 #include "load.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
-#include "smlmicro.h"
 #include "units.h"
 #include "verifier.h"
 
@@ -67,13 +63,6 @@ static void	read_at(const smlm_code_t *code, uint32_t pc,
     instruction_t *in);
 static bool	walk_balance(const smlm_code_t *code,
     const smlm_function_t *function, const uint8_t *map, uint32_t *pc);
-
-smlm_err
-smlm_verify(const void *image SMLM_UNUSED, size_t bytes SMLM_UNUSED,
-    void *scratch SMLM_UNUSED, size_t scratch_bytes SMLM_UNUSED)
-{
-	return (SMLM_ERR_UNSUPPORTED);
-}
 
 size_t
 smlm_verifier_scratch_bytes(const smlm_code_t *code)

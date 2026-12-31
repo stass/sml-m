@@ -113,6 +113,13 @@ smlm_sample_t	smlm_sample_image(const uint8_t *code, uint32_t code_bytes,
 void	smlm_sample_speaks(smlm_sample_t *s);
 
 /*
+ * Gives s the bytes bytes at contents as its section of kind and moves those behind it
+ * to follow; s has one, and its records stand in the order of their sections.
+ */
+void	smlm_sample_section(smlm_sample_t *s, smlm_image_section_kind_t kind,
+    const uint8_t *contents, uint32_t bytes);
+
+/*
  * Where smlm_sample_program() puts the code section: right after the
  * header and a directory of the seven required records.
  */

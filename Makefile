@@ -1065,12 +1065,12 @@ page-module: kinds-c
 	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
 	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted \
-	    page_seed_one_word
+	    page_seed_one_word page_test_role page_seed_unjudged
 
 # The checks of the page, which make gate does not run: the compiler's module against
 # smlmc, and the board's module against the native build of the same board, under Node.
 check-web: page-node stage-smlmc page-module check-page-compiler
-	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS)
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
 	    '$(NODE)' '$(BUILD)/runtime/page/ports/page'

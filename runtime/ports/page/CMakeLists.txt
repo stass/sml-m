@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The board that a page draws, as a WebAssembly module: page.wasm, and two with a seeded
-# fault each that check_page.rb must find.
+# The board that a page draws, as a WebAssembly module: page.wasm, three with a seeded
+# fault each that check_page.rb must find, and one that judges in the role of the tests, in
+# which most forbidden samples are written.
 #
 # The module's memory is the stack, the constants and the board (page.c), all of it
 # there from the start, and it never grows.  The stack lies first, so that one that is
@@ -46,3 +47,5 @@ endfunction()
 smlm_page_module(page)
 smlm_page_module(page_seed_inverted SMLM_PAGE_SEED_INVERTED)
 smlm_page_module(page_seed_one_word SMLM_WORDS_SEED_ONE_WORD)
+smlm_page_module(page_seed_unjudged SMLM_PAGE_SEED_UNJUDGED)
+smlm_page_module(page_test_role SMLM_PAGE_ROLE=SMLM_ISA_ROLE_TEST)

@@ -71,10 +71,11 @@ endforeach()
 set(smlm_profile_options -Werror=profile-instr-out-of-date
     -Werror=profile-instr-missing -Werror=profile-instr-unprofiled
     -ffunction-sections)
-# What no program of the profile reaches: the verifier, which only host tools
-# call, and the snapshot, which a host takes between two runs.  What the profile never saw run the compiler builds small and slow, so
-# a file that a program does reach belongs in the profile and not here.
-set(smlm_never_profiled verifier.c refusal_text.c snapshot.c heap_use.c)
+# What no program of the profile reaches: the verdict and the verifier, which only
+# host tools and a page call, and the snapshot, which a host takes between two runs.
+# What the profile never saw run the compiler builds small and slow, so a file that a
+# program does reach belongs in the profile and not here.
+set(smlm_never_profiled judge.c verifier.c refusal_text.c snapshot.c heap_use.c)
 list(TRANSFORM smlm_never_profiled PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/src/)
 
 # What the sources of the target name need beside the options of

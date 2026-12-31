@@ -41,7 +41,10 @@ enum {
 	SMLM_OK = 0,
 	/* The call belongs to the interface; this build does not offer it. */
 	SMLM_ERR_UNSUPPORTED,
-	/* smlm_init(): the configuration, or cfg or out is null. */
+	/*
+	 * smlm_init(): the configuration, or cfg or out is null.
+	 * smlm_verify(): the table of kinds.
+	 */
 	SMLM_ERR_CONFIG,
 	/* smlm_init(): the port is null or incomplete, or its tick rate. */
 	SMLM_ERR_PORT,
@@ -52,15 +55,22 @@ enum {
 	/*
 	 * smlm_init(): an arena shares a byte with something else, or wraps.
 	 * smlm_load(): the image shares a byte with an arena, or wraps.
+	 * smlm_verify(): the image shares a byte with the scratch memory, or wraps.
 	 */
 	SMLM_ERR_ARENA_OVERLAP,
 	/* smlm_init(): an arena is smaller than smlm_required() gives. */
 	SMLM_ERR_ARENA_SIZE,
-	/* smlm_load(): the image is null, or its container or code refused. */
+	/*
+	 * smlm_load() and smlm_verify(): the image is null, or its container or
+	 * code refused.
+	 */
 	SMLM_ERR_IMAGE,
 	/* smlm_load(): every app slot holds an app. */
 	SMLM_ERR_APPS,
-	/* smlm_load(): the app needs more of a class than its share has left. */
+	/*
+	 * smlm_load(): the app needs more of a class than its share has left.
+	 * smlm_verify(): the scratch memory is too small to judge the image.
+	 */
 	SMLM_ERR_MEMORY,
 	/* smlm_load(): the bindings, or their agreement with the image. */
 	SMLM_ERR_CATALOG,
@@ -975,9 +985,26 @@ smlm_err	smlm_size_arenas(smlm_arena_t arenas[], size_t count,
 smlm_err	smlm_init(smlm_engine_t **out, const smlm_arena_t arenas[],
     size_t count, const smlm_config_t *cfg, const smlm_port_t *port);
 
-/* Checks an image without an engine, using only the scratch memory given. */
-smlm_err	smlm_verify(const void *image, size_t bytes, void *scratch,
-    size_t scratch_bytes);
+/* The scratch memory with which smlm_verify() judges any image of image_bytes. */
+#define	SMLM_VERIFY_SCRATCH_BYTES(image_bytes)				\
+	((size_t)(image_bytes) / 16 * sizeof(void *) + 4608)
+
+/*
+ * Judges an app's image as smlm-verify does, without an engine: by every rule on its
+ * form that a load applies, and by those that the compiler's images hold and no load
+ * tries.  SMLM_ERR_IMAGE refuses the image, a null one too; SMLM_OK is no promise
+ * that a board has the devices, the memory or the policy for it.  The kind_count kinds
+ * at kinds are those that the image may need, as in smlm_config_t; a table that
+ * smlm_init() would refuse is SMLM_ERR_CONFIG.
+ *
+ * It keeps nothing, and uses no memory but its stack and the scratch_bytes at scratch,
+ * at any address, whose contents it leaves undefined.  SMLM_ERR_MEMORY says that they
+ * are too few to judge this image; SMLM_VERIFY_SCRATCH_BYTES are always enough.
+ * Nothing may write the image during the call, no interrupt and no transfer; scratch
+ * memory that shares a byte with it is SMLM_ERR_ARENA_OVERLAP.
+ */
+smlm_err	smlm_verify(const smlm_image_t *image, const smlm_kind_t kinds[],
+    uint32_t kind_count, void *scratch, size_t scratch_bytes);
 
 /*
  * Validates an app's image against policy and reserves everything it needs;

@@ -1,24 +1,14 @@
-item(id: :smlm_verify_reads_sections, title: "smlm-verify judges only an image's container, function table and code, by the reader and smlm_admit directly", severity: :medium) {
+item(id: :smlm_verify_reads_sections, title: "No judge reads an image's debug section, and the container rules' names are written by hand", severity: :low) {
   tag(name: :tooling).
   tag(name: :residual).
   body(text: """
     Design 10 "Verification": the verifier decodes an image and checks its tables, its functions
-    and then its process classes. tools/smlm-verify/smlm-verify.c takes `ROLE IMAGE`, reads the
-    image once (tools/smlm-verify/section_file.c, under image_cap()), and judges it by
-    smlm_container_read (runtime/src/container.h) and then smlm_admit (runtime/src/admission.h)
-    on the code section and function table: the container rules, the rules on form of
-    spec/image and the instruction rules of spec/isa. Not judged until a reader takes it:
-    the debug section (only the container reader's rules on every section
-    apply). Each such section's bound joins image_cap()
-    when it gets a reader (today a fixed 64 KiB of room covers the header, directory, padding
-    and those sections).
-    Wanted: the tool calls the public smlm_verify (runtime/src/verifier.c, which answers
-    unsupported) rather than the container reader and smlm_admit separately; smlm_verify then
-    needs a way to give the refusal (rule and place; it returns only an smlm_err) and the role
-    (tracker test_image_role_undeclared: a host-policy argument, or app only, which would leave
-    the test role to the tests). The tool takes the role on its command line so that
-    runtime/test/test_smlm_verify.c runs every vector, the test-role ones (HALT) included,
-    through it; smlmc passes app only. The container rule names the tool prints are written in
-    its own switch, since the reader exports none (tracker image_spec_container_refusals).
+    and then its process classes. smlm_judge (runtime/src/judge.c), by which smlm-verify, smlm, the
+    page's board and the public smlm_verify answer, does so for every section but the debug
+    section, to which only the container reader's rules on every section apply; smlm reads it for
+    a fault with bounds of its own (tools/smlm/source_map.c). Its bound joins image_cap() when a
+    judge reads it (today a fixed 64 KiB of room covers the header, directory, padding and that
+    section). The container rule names that verdict_words.c prints are written in its own switch, since
+    the reader exports none (tracker image_spec_container_refusals).
     """).
 }

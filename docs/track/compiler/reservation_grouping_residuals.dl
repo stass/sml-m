@@ -7,7 +7,7 @@ item(id: :reservation_grouping_residuals, title: "Reservation grouping: review r
     reserve value instead and keep Slots_ir's meaning. (2) The differential runner verifies
     the image once per mode; the verdict depends only on code and constants, so verify
     once before the mode loop, and place verified() beside admit(). (3) The runner's
-    constant_rule_name and verifier_rule_name repeat tools/smlm-verify/verdict.c's name
+    constant_rule_name and verifier_rule_name repeat tools/smlm-verify/verdict_words.c's name
     tables: a shared test-support helper. (4) No seeded case shows the runner reports
     "refused at verification" (a hand-made ALLOC with no RESERVE, status 2 expected).
     (5) No test pins that the one RESERVE's root map lists a reference used only by a

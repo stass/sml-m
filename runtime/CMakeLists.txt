@@ -305,6 +305,7 @@ function(smlm_runtime_archive name)
 		${PROJECT_SOURCE_DIR}/src/container.c
 		${PROJECT_SOURCE_DIR}/src/engine.c
 		${PROJECT_SOURCE_DIR}/src/interp.c
+		${PROJECT_SOURCE_DIR}/src/judge.c
 		${PROJECT_SOURCE_DIR}/src/loader.c
 		${PROJECT_SOURCE_DIR}/src/mailbox.c
 		${PROJECT_SOURCE_DIR}/src/text_queue.c
@@ -420,9 +421,10 @@ if(NOT CMAKE_CROSSCOMPILING)
 	target_compile_definitions(smlm_section_file PRIVATE
 	    _FILE_OFFSET_BITS=64)
 
-	# The verdict on an image and its words (verdict.h), which smlm-verify
+	# The verdict on an image and its words (verdict_words.h), which smlm-verify
 	# prints and smlm refuses by.
 	add_library(smlm_verdict STATIC ${smlm_root}/tools/smlm-verify/verdict.c
+	    ${smlm_root}/tools/smlm-verify/verdict_words.c
 	    ${smlm_root}/tools/smlm-verify/kinds_file.c)
 	target_include_directories(smlm_verdict PUBLIC
 	    ${smlm_root}/tools/smlm-verify src)

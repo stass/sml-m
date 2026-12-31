@@ -95,7 +95,7 @@
  * sentences to the person (board_say).  A path is the user's text and reaches
  * standard error only through put_untrusted(), the host tools' one escaping
  * funnel; nothing of an image's bytes is printed, and a refusal's words are
- * the verifier's (image_verdict_put).
+ * the verifier's (verdict_say).
  */
 
 #define	_XOPEN_SOURCE	700
@@ -118,6 +118,7 @@
 #include "board.h"
 #include "engine.h"
 #include "fault_words.h"
+#include "file_sink.h"
 #include "host_loop.h"
 #include "new_project.h"
 #include "project.h"
@@ -128,6 +129,7 @@
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 #include "verdict.h"
+#include "verdict_words.h"
 
 /* The program's name, which starts every diagnostic. */
 #define	TOOL	"smlm"
@@ -240,7 +242,7 @@ static void		 say_load_refusal(const char *path, smlm_err err);
 static void		 say_prefix(const char *path);
 static const char	*section_name(smlm_image_section_kind_t kind);
 static void		 say_verdict(const char *path,
-			    const image_verdict_t *v);
+			    const smlm_verdict_t *v);
 static bool		 take_images(held_t *h, size_t count,
 			    char *const paths[], bool for_board);
 static void		 usage(void);
@@ -285,10 +287,10 @@ say(const char *path, const char *what)
 
 /* "smlm: PATH: " and the verifier's words on the image. */
 static void
-say_verdict(const char *path, const image_verdict_t *v)
+say_verdict(const char *path, const smlm_verdict_t *v)
 {
 	say_prefix(path);
-	image_verdict_put(stderr, v);
+	verdict_say(file_sink(stderr), v);
 	fputc('\n', stderr);
 }
 
@@ -323,7 +325,7 @@ hold_console(void)
 static bool
 read_images(image_t images[], size_t count, bool for_board)
 {
-	image_verdict_t verdict;
+	smlm_verdict_t verdict;
 	size_t image_max, left, cap;
 
 	if (!image_cap(TOOL, &cap))
@@ -354,7 +356,7 @@ read_images(image_t images[], size_t count, bool for_board)
 		    for_board ? smlm_kinds_table : NULL,
 		    for_board ? SMLM_KINDS_COUNT : 0, image->file.bytes,
 		    image->file.size);
-		if (verdict.kind != IMAGE_ADMITTED) {
+		if (verdict.kind != SMLM_VERDICT_ADMITTED) {
 			say_verdict(image->path, &verdict);
 			return (false);
 		}

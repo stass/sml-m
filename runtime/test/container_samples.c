@@ -343,12 +343,8 @@ smlm_sample_app(const uint8_t *code, size_t code_bytes, const uint8_t *table,
 	    table_bytes, classes, count, NULL, 0, out));
 }
 
-/*
- * Gives the section of kind bytes bytes at contents and moves those behind it
- * to follow: the records of the base stand in the order of their sections.
- */
-static void
-replace_section(smlm_sample_t *s, smlm_image_section_kind_t kind,
+void
+smlm_sample_section(smlm_sample_t *s, smlm_image_section_kind_t kind,
     const uint8_t *contents, uint32_t bytes)
 {
 	size_t at = 0;
@@ -523,11 +519,11 @@ sample_app(const uint8_t *code, size_t code_bytes,
 		s.features = SMLM_IMAGE_SETTINGS_FEATURE;
 	if (text_ring != 0)
 		s.features |= SMLM_IMAGE_TEXT_FEATURE;
-	replace_section(&s,
+	smlm_sample_section(&s,
 	    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES, quotas,
 	    (uint32_t)at);
 	if (schemas != NULL)
-		replace_section(&s, SMLM_IMAGE_SECTION_KIND_MESSAGE_SCHEMAS,
+		smlm_sample_section(&s, SMLM_IMAGE_SECTION_KIND_MESSAGE_SCHEMAS,
 		    (const uint8_t *)schemas, (uint32_t)(schema_words * 4));
 	if (s.total > SMLM_SAMPLE_MAX)
 		return (0);

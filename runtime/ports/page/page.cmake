@@ -8,22 +8,20 @@
 include(${CMAKE_CURRENT_LIST_DIR}/../rp2/rp2040/ready_arena.cmake)
 
 # Adds the board to the target name, with the given definitions for its port.  A Pico
-# has the 30 GPIOs of its chip.  The verdict finds its C library in hosted/.
+# has the 30 GPIOs of its chip.
 function(smlm_page_board name)
 	set(page ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
 	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
 	    ${page}/board_pico.c ${page}/../pins/pin_driver.c
-	    ${page}/../readymade/start.c
-	    ${smlm_root}/tools/smlm-verify/verdict.c)
+	    ${page}/../readymade/start.c)
 	# smlm's words, by the report of a board's firmware.
 	target_sources(${name} PRIVATE ${page}/page_words.c
 	    ${page}/../readymade/report.c)
 	foreach(source IN ITEMS smlm/fault_words.c smlm/heap_words.c smlm/places.c
 	    smlm/program_words.c smlm/source_map.c smlm-verify/sink.c
-	    smlm-verify/untrusted_text.c)
+	    smlm-verify/untrusted_text.c smlm-verify/verdict_words.c)
 		target_sources(${name} PRIVATE ${smlm_root}/tools/${source})
 	endforeach()
-	target_include_directories(${name} BEFORE PRIVATE ${page}/hosted)
 	target_include_directories(${name} PRIVATE ${page}/../pins
 	    ${page}/../readymade ${page}/../rp2 ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)

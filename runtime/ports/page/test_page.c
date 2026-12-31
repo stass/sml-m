@@ -17,6 +17,7 @@
 
 #include "assembly.h"
 #include "container_samples.h"
+#include "forbidden_samples.h"
 #include "light.h"
 #include "page.h"
 #include "smlm_image.h"
@@ -26,6 +27,7 @@
 #include "smlm_slot.h"
 #include "smlmicro.h"
 #include "unit.h"
+#include "verdict_words.h"
 
 enum {
 	LED,			/* the word of the program's one device */
@@ -311,31 +313,55 @@ test_room(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
 }
 
-/*
- * Code that the engine's own load admits and the verdict does not: an object made of
- * words that were not reserved.
- */
-static void
-test_unverified(smlm_unit_t *unit)
-{
-	/* Two shapes, by words: the function's closure, and an object of one slot. */
-	static const uint8_t shapes[] = { 2, 0, 0, 0,
-	    SMLM_IMAGE_SHAPE_KIND_CLOSURE, 0, 0, 0, 0, 0, 0, 0,
-	    SMLM_IMAGE_SHAPE_KIND_CONSTRUCTOR, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-	enum { CELL = 5 };
-	const smlm_class_t class = { .stack_bytes = SLOTS * sizeof(uint32_t),
-	    .heap_space_bytes = 512, .scratch_bytes = 128, SMLM_STARTS(1) };
-	smlm_asm_t p = { .size = 0 };
-	image_t image;
+/* Words in memory, of which the last byte stays zero. */
+typedef struct words {
+	char	text[256];
+	size_t	count;
+} words_t;
 
-	smlm_op_li(&p, VIA, 0);
-	smlm_op_alloc(&p, LEVEL, VIA, CELL);
-	smlm_op_ret(&p, 0, 0);
-	image.size = smlm_sample_calling_app(p.bytes, smlm_asm_finish(&p), table,
-	    sizeof(table), &class, 1, NULL, shapes, sizeof(shapes), image.bytes);
-	SMLM_CHECK(unit, image.size != 0);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_REFUSED);
+static void
+take_words(void *context, const char *bytes, size_t count)
+{
+	words_t *words = context;
+
+	if (count < sizeof(words->text) - words->count) {
+		memcpy(&words->text[words->count], bytes, count);
+		words->count += count;
+	}
+}
+
+static void
+refuse(void *ctx, const smlm_forbidden_t *sample)
+{
+	smlm_unit_t *unit = ctx;
+	uint8_t *room = smlm_page_room_for((uint32_t)sample->size);
+	words_t wanted = { .count = 0 };
+	uint32_t count;
+
+	/* No bytes are no program. */
+	SMLM_CHECK(unit, (room == NULL) == (sample->size == 0));
+	if (room == NULL)
+		return;
+	memcpy(room, sample->bytes, sample->size);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_REFUSED);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
+	verdict_say((sink_t){ .take = take_words, .context = &wanted },
+	    &sample->verdict);
+	take_words(&wanted, "\n", 1);
+	count = smlm_page_words();
+	if (sample->role == SMLM_ISA_ROLE_APP && (count != wanted.count ||
+	    memcmp(smlm_page_words_address(), wanted.text, count) != 0))
+		smlm_unit_fail(unit, __FILE__, __LINE__, sample->name);
+	/* They are said once. */
+	SMLM_CHECK_EQ(unit, smlm_page_words(), 0);
+}
+
+/* Every forbidden sample is refused, and one for an app by the rule that it breaks. */
+static void
+test_forbidden(smlm_unit_t *unit)
+{
+	now = 0;
+	SMLM_CHECK(unit, smlm_each_forbidden(refuse, unit) > 100);
 }
 
 /* No image with one byte changed is taken, and none ends anything but itself. */
@@ -548,7 +574,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_blinks),
 		SMLM_UNIT_CASE(test_never_waits),
 		SMLM_UNIT_CASE(test_room),
-		SMLM_UNIT_CASE(test_unverified),
+		SMLM_UNIT_CASE(test_forbidden),
 		SMLM_UNIT_CASE(test_damaged),
 		SMLM_UNIT_CASE(test_not_on_board),
 		SMLM_UNIT_CASE(test_lines),

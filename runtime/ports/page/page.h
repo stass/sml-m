@@ -119,16 +119,16 @@ SMLM_PAGE_EXPORT(lines_lost) uint32_t	smlm_page_lines_lost(void);
 SMLM_PAGE_EXPORT(line_cut) bool	smlm_page_line_cut(void);
 
 /*
- * Says in smlm's words what became of the program since the last call: why the board
- * refused it, or of each process that a fault ended, where and why.  Processes past the
+ * Says in smlm's words what became of the program since the last call: by which rule the
+ * verdict refused its image, why the board refused it, or of each process that a fault
+ * ended, where and why.  Processes past the
  * SMLM_SLOT_REPORT_PROCESSES that a board's report lists are left out.  Gives their
  * bytes' count, 0 for none; they are at smlm_page_words_address() until the next call.
  * Each line ends in a newline.  Words that there is no room for are gone, and a line of
  * three dots stands for them.  A name in the words is the program's, or its author's,
  * and is escaped.
  *
- * There are none while a line that the program said waits: those are taken first.  Nor
- * are there any of an image that the verdict refused.
+ * There are none while a line that the program said waits: those are taken first.
  */
 SMLM_PAGE_EXPORT(words) uint32_t	smlm_page_words(void);
 SMLM_PAGE_EXPORT(words_address) const uint8_t	*smlm_page_words_address(void);

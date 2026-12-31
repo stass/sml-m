@@ -5,8 +5,9 @@ item(id: :shape_samples_outside_two_suites, title: "smlm-verify's test and the a
     smlm_vectors[], because the input of fuzz_admission (header, table, schedule, code) has no
     shape section and test_smlm_verify builds its images from table and code alone.
     test_admission and test_fuzz_shapes run them; smlm-verify reads and reports the shape
-    section (verdict.c) but its test does not check that. Option: give test_smlm_verify's image
+    section (verdict_words.c) but its test does not check that. Option: give test_smlm_verify's image
     builder the shape section and merge the arrays; give fuzz_admission's input a shape-section
-    length byte pair. Found implementing M5.1d1.
+    length byte pair. Found implementing M5.1d1. test_judge runs the samples as whole images by
+    rule and place, so what is left is smlm-verify's words for them and fuzz_admission's input.
     """).
 }

@@ -14,10 +14,12 @@
 #
 # With NODE and MODULES, the directory of the board's WebAssembly modules, NODE runs
 # each image in the module too (web/test/page_runner.mjs), whose output must be the same to the
-# byte, and looks at the module itself (web/test/check_module.mjs).
+# byte, looks at the module itself (web/test/check_module.mjs), and hands the module
+# every forbidden sample of the verifier's suites (web/test/page_forbidden.mjs).
 #
 # Seeded faults, which must be found: a level inverted at the port and one word of smlm's
-# changed, each in the native build and in the module, and a run that goes past its grant.
+# changed, each in the native build and in the module, a run that goes past its grant, and
+# a module that loads without judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -112,8 +114,8 @@ class PageCheck
     image = built("blink", File.read("#{BLINK}.sml"))
     bytes = File.binread(image)
     bytes.setbyte(bytes.size / 2, bytes.getbyte(bytes.size / 2) ^ 1)
-    told("an image with one bit changed", file("changed", bytes), 5, REFUSED)
-    told("no image", file("zeros", "\0" * ROOM), 5, REFUSED)
+    refused("an image with one bit changed", file("changed", bytes))
+    refused("no image", file("zeros", "\0" * ROOM))
     told("an image that is too large", file("large", "\0" * (ROOM + 1)), 5, "too_large\n")
     told("a contact that the board has not", built("elsewhere", File.read("#{BLINK}.sml"), pin: "GP23"), 5,
          NO_DEVICE + NOT_THERE, project: "elsewhere")
@@ -164,7 +166,29 @@ class PageCheck
     wrong("the module", said) unless said.empty?
   end
 
+  # Every forbidden sample is refused in the module, and by the rule that it breaks in the
+  # role for which it is written.  Without the verdict the loader still takes one that only
+  # the verifier refuses.
+  def forbids
+    samples = File.join(@work, "forbidden")
+    FileUtils.mkdir_p(samples)
+    said = output(File.join(@runners, "page_forbidden"), samples)
+    return wrong("the forbidden samples", said) unless said.empty?
+
+    count = File.readlines(File.join(samples, "list")).size
+    seen = refusals(samples, "page")
+    wrong("the forbidden samples in the module", seen) unless count > 300 && seen == "#{count} samples\n"
+    return if refusals(samples, "page_seed_unjudged").match?(/: start 0 /)
+
+    wrong("a module that loads without judging, seeded", "not found out")
+  end
+
   private
+
+  def refusals(samples, name)
+    output(@node, File.join(IN_NODE, "page_forbidden.mjs"), samples,
+           *[name, "page_test_role"].map { File.join(@modules, "#{_1}.wasm") })
+  end
 
   def wrong(what, message)
     @failures += 1
@@ -182,6 +206,14 @@ class PageCheck
   end
 
   def words(seen) = seen.lines.filter_map { _1.delete_prefix("> ") if _1.start_with?("> ") }.join
+
+  # The verdict's words are those of smlm, which is beside smlmc.
+  def refused(what, image)
+    words = output(File.join(File.dirname(@smlmc), "smlm"), image)[/ (refused: .*\n)/, 1]
+    return wrong(what, "smlm does not refuse it") unless words
+
+    told(what, image, 5, "#{REFUSED}> #{words}")
+  end
 
   def told(what, image, runs, expected, project: nil)
     seen = run(what, image, runs, project)
@@ -262,5 +294,8 @@ check.refuses
 check.faults
 check.never_waits
 check.speaks
-check.module_itself if ARGV.size == 5
+if ARGV.size == 5
+  check.module_itself
+  check.forbids
+end
 exit(check.failures.zero? ? 0 : 1)

@@ -18,11 +18,18 @@ endforeach()
 add_library(smlm_page_seed_one_word STATIC)
 smlm_page_board(smlm_page_seed_one_word SMLM_WORDS_SEED_ONE_WORD)
 
+# What writes the forbidden samples for the test of the module.
+add_executable(page_forbidden ${CMAKE_CURRENT_LIST_DIR}/page_forbidden.c)
+target_link_libraries(page_forbidden PRIVATE smlm_forbidden_samples
+    smlm_verdict smlm_section_file)
+
 function(smlm_page_test name board)
 	add_executable(${name} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/test_page.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/test
+	    ${smlm_root}/tools/smlm-verify
 	    ${PROJECT_SOURCE_DIR}/src)
-	target_link_libraries(${name} PRIVATE ${board} smlm_container_samples
+	target_link_libraries(${name} PRIVATE ${board} smlm_forbidden_samples
+	    smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
 	add_test(NAME ${name} COMMAND ${name})
 	if(SMLM_SANITIZE)
@@ -33,7 +40,7 @@ endfunction()
 smlm_page_test(test_page smlm_page)
 
 foreach(seed_case IN ITEMS "inverted|test_blinks|smlm_page_level.PIN. is"
-    "unjudged|test_unverified|start.&image. is 0, expected 2"
+    "unjudged|test_forbidden|smlm_page_start.CHANCE. is 0, expected 2"
     "any_size|test_room|smlm_page_room_for.most . 1. == NULL"
     "clock_back|test_clock|smlm_page_level.PIN. is 2")
 	string(REPLACE "|" ";" seed_case "${seed_case}")

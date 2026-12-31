@@ -12,9 +12,9 @@ item(id: :verifier_review_lows, title: "Follow-ups of the verifier review: edge 
     figure, admission.c smlm_code_creation_words (clamped to the chunk) and object.c; one
     smlm_code_object_words in admission.h. (L4) An instruction's end is computed in
     verifier.c read_at, admission.c decode and steps.h past(); one smlm_instruction_end beside
-    smlm_operands_at in load.h. (L5) tools/smlm-verify/verdict.h marks a verifier refusal by
-    the flag unverified beside kind IMAGE_REFUSED, right only because image_verdict_put tests
-    it first: a verdict kind of its own (IMAGE_UNVERIFIED) or a tagged union; and the helper
+    smlm_operands_at in load.h. (L5) runtime/src/judge.h marks a verifier refusal by
+    the flag unverified beside kind SMLM_VERDICT_REFUSED, right only because verdict_say tests
+    it first: a verdict kind of its own (SMLM_VERDICT_UNVERIFIED) or a tagged union; and the helper
     verified() returns a verdict, not a predicate. (L6) test_verifier's
     test_scratch_too_small does not check that the scratch is left unwritten.
     """).

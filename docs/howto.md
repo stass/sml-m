@@ -3507,8 +3507,13 @@ each test's comment names its seed).
   breach = `SMLM_BREACH_CONSTANT` w/ byte offset; seed
   `verifier|any_image_word`); vectors `smlm_constant_vectors[]` (vectors.rb
   `image_constants`, from spec/image constant samples) read by
-  test_admission, test_verifier, test_smlm_verify, test_fuzz_shapes. The public
-  `smlm_verify(image)` stays unsupported. Step tests over created objects:
+  test_admission, test_verifier, test_smlm_verify, test_fuzz_shapes. Whole
+  image -> verdict w/ rule + place: `runtime/src/judge.{h,c}` `smlm_judge` (container,
+  `smlm_admit`, `smlm_verify_code`; caller's scratch, enough =
+  `SMLM_VERIFY_SCRATCH_BYTES(size)`), behind public `smlm_verify`, smlm-verify, smlm, the
+  page's board; `test_judge` runs every sample of `forbidden_samples.{h,c}` (each vector +
+  container sample as an image, w/ role + wanted verdict); new vector table -> its `tables[]`.
+  Step tests over created objects:
   `test_object.c` `test_step_*`;
   `admission.{h,c}` = M1.1
   decoder `smlm_admit`: role + function table + code section + shape
@@ -3820,7 +3825,7 @@ each test's comment names its seed).
   header values + records, encoded w/ CRC; empty base = M0.6 fixture
   `spec/bytes/empty_image.hex`, compared byte for byte; replays
   `fuzz/container/`), `fuzz_container.{h,c}` (fuzz target: input = image
-  bytes, loaded + run; seeds = the samples + the apps of
+  bytes, loaded + run + judged: verdict vs load; seeds = the samples + the apps of
   `exchange_samples.{h,c}`, which reach SEND SENDS RECV RECVR, written by
   `fuzz_container_seeds.c`),
   `test_trace_reader.c` (trace reader `src/trace_reader.{h,c}`; both
@@ -4197,15 +4202,17 @@ each test's comment names its seed).
 * `tools/smlm-verify/smlm-verify.c`: verifier host tool, hosted C, built
   by the RT CMake (not when cross-compiling) as
   `$BUILD/runtime/<plain|sanitize>/smlm-verify`. `smlm-verify ROLE
-  IMAGE` (ROLE `app`|`test`); judging + words in
-  `tools/smlm-verify/verdict.{h,c}` (lib `smlm_verdict`, shared w/ smlm):
+  IMAGE` (ROLE `app`|`test`); judging = the runtime's `smlm_judge`
+  (`runtime/src/judge.c`), its malloc in
+  `tools/smlm-verify/verdict.{h,c}`, the words in `verdict_words.{h,c}` (`verdict_say` to a
+  sink; the page's too) (lib `smlm_verdict`, shared w/ smlm):
   `smlm_container_read` (container
   rule -> `refused: NAME`, NAME = `SMLM_CONTAINER_*` lower-cased, written
-  in verdict.c's one exhaustive switch: the reader exports no names) then
+  in verdict_words.c's one exhaustive switch: the reader exports no names) then
   `smlm_admit` on the code, function + shape sections, then
   `smlm_verify_code` on the admitted code (breach -> `refused:
   allocation_exceeds_reservation, function F, pc P`; verdict field
-  `unverified`), no rule of its own; other sections unjudged (tracker
+  `unverified`), no rule of its own; debug section unjudged (tracker
   `smlm_verify_reads_sections`). Test images: `smlm_sample_image(code,
   table, shapes)` (container_samples.h). Reads the file
   only up to `image_cap()` (both section caps, one unit/word past each
@@ -5927,7 +5934,7 @@ Run from repo root.
 * RT: `make check C=runtime BUILD=DIR` = builds `plain` (RelWithDebInfo
   + link check) + `sanitize` (ASan + UBSan, strict options set in
   `runtime/test/CMakeLists.txt`) under `DIR/runtime/`; one build: `make
-  check-runtime-plain`; one case: `DIR/runtime/plain/test/test_interface
+  check-runtime-plain`; one case: `DIR/runtime/plain/test/test_judge
   CASE`; other compiler: `CC=` a clang >= 20 on a fresh build dir (C23,
   clang only: configure refuses gcc, upstream clang < 20 + any clang
   failing `runtime/cmake/c23_probe.c`; c-style.md "Language and
@@ -6520,19 +6527,20 @@ Run from repo root.
 * **In a page (design 51).** `runtime/ports/page/` = the drawn board: `page.h` = the
   module's functions (all it exports; clock = all it imports), `page.c` the port,
   `board_pico.c` its table (contacts = `ports/rp2/pico_contacts.h`, the one list that
-  `rp2/board_pico.c` is made from too), `light.c` the light's model, `hosted/` = what
-  `verdict.c` takes of libc, until it takes its memory from its caller. Same C natively:
+  `rp2/board_pico.c` is made from too), `light.c` the light's model. Same C natively:
   `test_page` (ctest, w/ 4 seeds), `page_runner IMAGE FUEL RUNS [PROJECT]`. `page_words.c` =
   `smlm`'s words (`tools/smlm/program_words.c`, `places.c`) by the firmware's report
   (`readymade/report.c` -> `slot_report.c`); PROJECT = the toml's name in a line + what
   `smlmc build --places` wrote. `make page-module` ->
   `$(BUILD)/runtime/page/ports/page/page.wasm`; `make check-web` = it against
-  `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`). Needs
+  `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`), and every
+  forbidden sample in it (`page_forbidden.c` writes them w/ the words wanted,
+  `web/test/page_forbidden.mjs` compares; `page_test_role.wasm` judges in role `test`). Needs
   `wasm-ld` (Homebrew `lld`), Node, `make fetch-web` once per BUILD. Sizes + times:
   `node web/test/measure_module.mjs MODULE IMAGE`. New export -> `page.h` +
   the list in `web/test/check_module.mjs`. Traps: `switch` = fastest dispatch there; 128-bit
   products call `__multi3` (compiler-rt); clang links wasm by `-fuse-ld=PATH`, ignores
-  `--ld-path`; `smlm_verify` of `smlmicro.h` answers unsupported; `smlm IMAGE` on a host
+  `--ld-path`; `smlm IMAGE` on a host
   has no board's table (`need_kind_unknown` for blink), and `app_runner_*` reads none
   either.
 * **What the page and its workers say** = `spec/page/page.dl` (parts + what places each, what each

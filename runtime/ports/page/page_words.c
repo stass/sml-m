@@ -14,6 +14,7 @@
 #include "sink.h"
 #include "slot_report.h"
 #include "source_map.h"
+#include "verdict_words.h"
 
 enum {
 	/* The most needs and the most classes of a project file, and its text. */
@@ -30,6 +31,8 @@ static const char cut_mark[] = "...\n";
 
 static struct {
 	bool		begun;
+	bool		refused;	/* by the verdict, not said yet */
+	smlm_verdict_t	verdict;
 	smlm_ready_report_t	writer;
 	smlm_slot_reader_t	reader;
 	smlm_slot_report_t	was;	/* the report said last */
@@ -115,7 +118,16 @@ void
 smlm_page_words_clear(void)
 {
 	said.begun = false;
+	said.refused = false;
 	forget_project();
+}
+
+void
+smlm_page_words_refused(const smlm_verdict_t *verdict)
+{
+	smlm_page_words_clear();
+	said.refused = true;
+	said.verdict = *verdict;
 }
 
 void
@@ -138,11 +150,18 @@ smlm_page_words_begin(const smlm_config_t *config, smlm_engine_t *engine,
 uint32_t
 smlm_page_words_make(uint64_t now)
 {
+	const sink_t to = { .take = take };
 	const char *piece;
 	size_t count;
 
 	said.count = 0;
 	said.cut = false;
+	if (said.refused) {
+		said.refused = false;
+		verdict_say(to, &said.verdict);
+		sink_text(to, "\n");
+		return (said.count);
+	}
 	if (!said.begun)
 		return (0);
 	while ((piece = smlm_ready_report_next(&said.writer, now, OPENING,
