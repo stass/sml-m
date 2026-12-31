@@ -158,10 +158,11 @@ class TestPage < Minitest::Test
     rules(:alphabet_not_64, ["0123456789-_", "0123456789-"], found: [[:alphabet_not_64]]),
     rules(:separator_in_text, ['value: "."', 'value: "-"'], found: [[:separator_in_text]]),
     rules(:marker_not_a_letter, ['marker: "d"', 'marker: "."'], found: [[:marker_not_a_letter, :deflated]]),
+    rules(:marker_not_a_letter, ['marker: "i"', 'marker: "."'], found: [[:marker_not_a_letter, :interstate75w]]),
     cased(:half_missing, :links, ["pieces: 2)", "pieces: 3)"],
           found: [[:half_missing, :one_text, :program], [:half_missing, :one_text, :project], [:opened_unsound, :one_text],
                   [:reading_differs, :one_text]]),
-    cased(:half_extra, :links, ['id: :image, chars: 5000, marker: "t", pieces: 3', 'id: :image, chars: 5000, marker: "t", pieces: 2'],
+    cased(:half_extra, :links, ['id: :image, chars: 5000, marker: "tp", pieces: 3', 'id: :image, chars: 5000, marker: "tp", pieces: 2'],
           ["expected_reading(link: :image, reading: :not_text)", "expected_reading(link: :image, reading: :not_two_texts)"],
           found: [[:half_extra, :image]]),
     cased(:reading_differs, :links, ["expected_reading(link: :bomb, reading: :text_too_long)", "expected_reading(link: :bomb, reading: :two_texts)"],
@@ -185,7 +186,7 @@ class TestPage < Minitest::Test
     field_of_nothing: %i[s n], said_of_no_field: %i[s n], bound_unknown: %i[s n], frame_without_bound: %i[s n],
     event_gap: %i[x], two_workers: %i[x], answer_to_nothing: %i[x o], number_not_new: %i[x o], taking_differs: %i[x o],
     stale_taken: %i[x o], used_after_its_end: %i[x o], asked_out_of_turn: %i[x o], of_another_run: %i[x o], alphabet_not_64: [], separator_in_text: [],
-    marker_not_a_letter: %i[f], half_missing: %i[l s], half_extra: %i[l], reading_differs: %i[l], opened_unsound: %i[l]
+    marker_not_a_letter: %i[n], half_missing: %i[l s], half_extra: %i[l], reading_differs: %i[l], opened_unsound: %i[l]
   }.freeze
 
   def summary(finding)
@@ -301,7 +302,7 @@ class TestPage < Minitest::Test
   def test_every_program_within_the_bounds_has_a_link
     constants = rows(PROGRAM.database, :constant).to_h { [_1[:name], _1[:value]] }
     texts = constants.fetch_values(:project_bytes, :program_bytes).map { ["\0" * _1].pack("m0").delete("=") }
-    assert_equal ["t", *texts].join(".").size, constants.fetch(:link_chars)
+    assert_equal ["tp", *texts].join(".").size, constants.fetch(:link_chars)
     alphabet = rows(PROGRAM.database, :text_constant).find { _1[:name] == :link_alphabet }.fetch(:value)
     every = (0..63).map { _1.to_s(2).rjust(6, "0") }.join
     assert_equal alphabet, [[every].pack("B*")].pack("m0").tr("+/", "-_")

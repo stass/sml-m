@@ -6665,18 +6665,18 @@ Run from repo root.
   time (`smlm_page_led_line_serve`), `dht.c` = a DHT11's + DHT22's answer (pure; the runners'
   `runner_pulse.c` has it too), `pulses.c` = the recorder that the rows of `rp2/recorder.h` name + the
   sensors on its lines: a turn ends on the page's clock (`smlm_page_pulses_due`), reported by the
-  first run behind it (`smlm_page_pulses_serve`). New part: model in its own file + entry in `board_pico.c` + driver in
+  first run behind it (`smlm_page_pulses_serve`). `panel.c` = a HUB75 panel's LEDs from the driver's list of transfers (pure), `panel_line.c` = the block of `pins/hub75_block.h` that the page has. A drawn board = its own module: `board_NAME.c` (table by the board's own `*_contacts.h`) + a row of `smlm_page_board` in `page.cmake` + `board` in `spec/page` + `web/build/boards.ts` + a picture (`Picture` of `web/picture.ts`) in `web/page.ts`. New part: model in its own file + entry in `board_NAME.c` + driver in
   `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
   `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
-  `test_page` (board w/ programs), `test_parts` (models + rule), `test_page_pulses` (the line), `page_runner IMAGE FUEL RUNS
+  `test_page` (board w/ programs), `test_parts` (models + rule), `test_page_pulses` (the line), `page_runner_BOARD IMAGE FUEL RUNS
   [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]` (PROJECT = the toml's name in a line + what
   `smlmc build --places` wrote, `-` for none; LIBRARIES = bits `1 << code` of `library`, a hand
   sets WHAT = code of `takes`). `page_words.c` = `smlm`'s words (`tools/smlm/program_words.c`,
   `places.c`) by the firmware's report (`readymade/report.c` -> `slot_report.c`). `make page-module` ->
-  `$(BUILD)/runtime/page/ports/page/page.wasm`; `make check-web` = it against
-  `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`), and every
+  `$(BUILD)/runtime/page/ports/page/page_BOARD.wasm`; `make check-web` = it against
+  `page_runner_BOARD` in Node (`check_page.rb`; natively alone in `check-end-to-end`), and every
   forbidden sample in it (`page_forbidden.c` writes them w/ the words wanted,
-  `web/test/page_forbidden.mjs` compares; `page_test_role.wasm` judges in role `test`). Needs
+  `web/test/page_forbidden.mjs` compares; `page_pico_test_role.wasm` judges in role `test`). Needs
   `wasm-ld` (Homebrew `lld`), Node, `make fetch-web` once per BUILD. Sizes + times:
   `node web/test/measure_module.mjs MODULE IMAGE`. New export -> `page.h` +
   the list in `web/test/check_module.mjs`. Traps: `switch` = fastest dispatch there; 128-bit
@@ -6698,22 +6698,22 @@ Run from repo root.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
   `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `page.ts` (wiring),
-  `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
+  `seat.ts` (which board is drawn + its worker, ended w/ it), `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
   `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each example's two texts: shipped, visitor's, put back), `editor.ts` (a clear
   `textarea` over the same text drawn; marks, bars for signs unseen), `paint.ts` (text -> pieces by line, shared w/ `build/paint.ts`),
   `texts.ts` (localStorage), `link.ts` (two texts <-> the address after `#`; every bound of a link), `sharing.ts` (its button,
   field, what is said of a link), `opening.ts` (the address followed, at load + at `hashchange`; the refusals' sentences), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
   `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
-  `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
+  `board_worker.ts` (the same on a real worker), `picture.ts` (the Pico's: the parts on the bench + their wires), `interstate75w.ts` + `wall.ts` + `led_wall.ts` (that board, where all lies, its LEDs on a canvas), `pointing.ts` (what a pointer is on, for every picture),
   `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press by pointer or key, turn, sliders),
   `programs.ts` (the last example asked for comes, each fetched once),
   `teller.ts` (for a screen reader: `#shows` = each part now, `#voice` = what is new, paced; `console.ts` tells it all that it prints),
   `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
-  the picture, `examples.ts` the list of examples (tab, sentences), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
+  the picture, `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
   `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
-  a hand against `page_runner`, the native board),
+  a hand against `page_runner_BOARD`, the native board),
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
   `web/test/compiler.mjs`; needs `BUILD/page-site` alone),
   `web/test/link.mjs` (a fragment for each case of `spec/page/cases/links.dl`; fuzz `web/test/fuzz_link.mjs`, longer in `make soak`
@@ -6725,9 +6725,9 @@ Run from repo root.
   `hidden`, so the board pauses; a text focused by Tab has its caret at the start in WebKit, at the end elsewhere;
   a stream's answer is no longer the click's own work there, so no copy after it (`sharing.ts`); a second load comes from the cache, so files are counted in a fresh visitor; a page that still scrolls moves under a click. `budget.mjs` = bytes by gzip (`site.mjs`). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
   A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
-  `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
+  `smlm`'s words -> `words_about` of the module. An example's project file for its drawn board (`board` in `examples.ts`) =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
-  Others' notices: `make page-notices` = `tools/archive/site_notices.rb` -> `notices.txt` in the site: `page.map` + dune's
+  Others' notices: `make page-notices` = `tools/archive/site_notices.rb` -> `notices.txt` in the site: `page_BOARD.map` + dune's
   packages + the pinned sources of `wasm_of_ocaml`'s runtime, against `parts.rb`; `has no notice here` / `terms that are not
   known here` -> a row there (`grants:` = the source's own words). `test_site_notices.rb` (`check-web`) leaves each part out.
   Trap: never run it, its test or `archive.rb` on a BUILD that is building: `ninja -t deps` cuts `.ninja_deps` at a half-written

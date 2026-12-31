@@ -1,8 +1,7 @@
 // sharing: the button that makes a link to the texts, the field that holds it, and the
 // line beside them that says what became of a link, one made here or one that was opened.
 
-import { written } from "./link.ts";
-import type { Texts } from "./texts.ts";
+import { written, type Linked } from "./link.ts";
 import { show } from "./text.ts";
 
 export type Sharing = {
@@ -17,8 +16,8 @@ export type Page = {
   told: HTMLElement;
   // The page's address, with a link in it or without.
   address(): string;
-  // The texts as they are now, or why they make no link.
-  texts(): Texts | string;
+  // The texts as they are now, with their board, or why they make no link.
+  texts(): Linked | string;
 };
 
 // In this time a link is made as a rule; one that takes longer is not copied in WebKit.

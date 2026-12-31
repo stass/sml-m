@@ -12,6 +12,8 @@ relation constant(name: symbol, value: integer) lone per name.
 
 constant(name: :bench_devices, value: 64).       # the most devices that the bench tells of
 constant(name: :strip_leds, value: 512).         # the most of a strip: the board's own bound, which its port checks
+constant(name: :panel_columns, value: 64).      # of the LEDs of a panel on a board's socket
+constant(name: :panel_rows, value: 32).
 constant(name: :screen_columns, value: 128).     # of the dots of an SSD1306's glass
 constant(name: :screen_rows, value: 64).
 constant(name: :frame_lines, value: 64).         # the most lines in one answer to a frame
@@ -145,7 +147,8 @@ relation shows(part: part, name: symbol, unit: unit, width: 1..65535, height: 1.
 
 shows(part: :light, name: :brightness, unit: :share, width: 1, height: 1).
 shows(part: :strip, name: :colors, unit: :color, width: n, height: 1) if constant(name: :strip_leds, value: n).
-shows(part: :panel, name: :colors, unit: :color, width: 64, height: 32).
+shows(part: :panel, name: :colors, unit: :color, width: w, height: h) if
+  constant(name: :panel_columns, value: w), constant(name: :panel_rows, value: h).
 shows(part: :screen, name: :dots, unit: :dot, width: w, height: h) if
   constant(name: :screen_columns, value: w), constant(name: :screen_rows, value: h).
 shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
@@ -603,10 +606,11 @@ forbid of_another_run if event(exchange: x, ord: o, message: m), message(name: m
 
 # ---------------------------------------------------------------- a program in a link
 #
-# The part of an address after its # is a form's marker, the separator, the
-# project file, the separator, and the program. Each text is its UTF-8, or that
-# compressed, in the alphabet of URLs with no padding (base64url). A writer
-# takes the form that gives the shorter link.
+# The part of an address after its # is the marker of a form and that of a
+# board, the separator, the project file, the separator, and the program. The
+# board is the one that was drawn when the link was made, whose names the project
+# file has. Each text is its UTF-8, or that compressed, in the alphabet of URLs
+# with no padding (base64url). A writer takes the form that gives the shorter link.
 
 relation text_constant(name: symbol, value: string) lone per name.
 
@@ -618,6 +622,16 @@ relation link_form(name: symbol, marker: string, compressed: 0..1) lone per name
 link_form(name: :plain, marker: "t", compressed: 0).
 link_form(name: :deflated, marker: "d", compressed: 1).    # deflate, with no header (RFC 1951)
 
+# The boards that the page draws.
+relation board(name: symbol, marker: string) lone per name, lone per marker.
+
+board(name: :pico, marker: "p").
+board(name: :interstate75w, marker: "i").
+
+relation link_marker(form: link_form, board: board, marker: string) lone per (form, board), lone per marker.
+
+link_marker(form: f, board: b, marker: cat(m, n)) if link_form(name: f, marker: m), board(name: b, marker: n).
+
 # The longest fragment is that of the two longest texts in the plain form, so
 # every program within the bounds has a link, and in every browser.
 relation encoded_chars(source: source, chars: integer) lone per source.
@@ -625,7 +639,7 @@ relation encoded_chars(source: source, chars: integer) lone per source.
 encoded_chars(source: :project, chars: (4 * n + 2) / 3) if constant(name: :project_bytes, value: n).
 encoded_chars(source: :program, chars: (4 * n + 2) / 3) if constant(name: :program_bytes, value: n).
 
-constant(name: :link_chars, value: 3 + a + b) if encoded_chars(source: :project, chars: a),
+constant(name: :link_chars, value: 4 + a + b) if encoded_chars(source: :project, chars: a),
   encoded_chars(source: :program, chars: b).
 
 relation place(at: 1..64).
@@ -640,7 +654,8 @@ letter(char: c, at: i) if text_constant(name: :link_alphabet, value: a), place(a
 forbid alphabet_not_64 if text_constant(name: :link_alphabet, value: a), length(a) != 64.
 forbid alphabet_not_64 if letter(char: c, at: i), letter(char: c, at: j), i < j.
 forbid separator_in_text if text_constant(name: :link_separator, value: s), letter(char: s).
-forbid marker_not_a_letter if link_form(name: f, marker: m), not letter(char: m).
+forbid marker_not_a_letter if link_form(name: n, marker: m), not letter(char: m).
+forbid marker_not_a_letter if board(name: n, marker: m), not letter(char: m).
 
 # ---- the reading of a link: a case
 #
@@ -648,7 +663,7 @@ forbid marker_not_a_letter if link_form(name: f, marker: m), not letter(char: m)
 relation refusal(name: symbol, rank: 1..16) lone per name, lone per rank.
 
 refusal(name: :too_long, rank: 1).        # more than link_chars characters
-refusal(name: :unknown_form, rank: 2).    # no marker of a form
+refusal(name: :unknown_form, rank: 2).    # no marker of a form and a board
 refusal(name: :not_two_texts, rank: 3).   # not three pieces
 refusal(name: :not_encoded, rank: 4).     # a piece that is no base64url
 refusal(name: :text_too_long, rank: 5).   # past the text's bound, where the expanding stops, so nothing is known of the rest
@@ -674,10 +689,10 @@ limit(source: :program, bytes: n) if constant(name: :program_bytes, value: n).
 relation wrong(link: link, refusal: refusal).
 
 wrong(link: l, refusal: :too_long) if link(id: l, chars: n), constant(name: :link_chars, value: m), n > m.
-wrong(link: l, refusal: :unknown_form) if link(id: l, marker: m), not link_form(marker: m).
+wrong(link: l, refusal: :unknown_form) if link(id: l, marker: m), not link_marker(marker: m).
 wrong(link: l, refusal: :not_two_texts) if link(id: l, pieces: n), n != 3.
 wrong(link: l, refusal: :not_encoded) if half(link: l, encoded: 0).
-wrong(link: l, refusal: :not_expanded) if link(id: l, marker: m), link_form(marker: m, compressed: 1), half(link: l, expands: 0).
+wrong(link: l, refusal: :not_expanded) if link(id: l, marker: m), link_marker(form: f, marker: m), link_form(name: f, compressed: 1), half(link: l, expands: 0).
 wrong(link: l, refusal: :text_too_long) if half(link: l, source: s, bytes: n), limit(source: s, bytes: m), n > m.
 wrong(link: l, refusal: :not_text) if half(link: l, utf8: 0).
 
@@ -697,13 +712,13 @@ forbid reading_differs if link(id: l), not expected_reading(link: l).
 # What the editor may get, stated apart from the refusals.
 relation sound(link: link).
 
-sound(link: l) if link(id: l, marker: m), link_form(marker: m),
+sound(link: l) if link(id: l, marker: m), link_marker(marker: m),
   half(link: l, source: :project, encoded: 1, bytes: a, utf8: 1), constant(name: :project_bytes, value: p), a <= p,
   half(link: l, source: :program, encoded: 1, bytes: b, utf8: 1), constant(name: :program_bytes, value: q), b <= q,
   link(id: l, chars: n, pieces: 3), constant(name: :link_chars, value: c), n <= c, not cut_short(link: l).
 
 relation cut_short(link: link).
 
-cut_short(link: l) if link(id: l, marker: m), link_form(marker: m, compressed: 1), half(link: l, expands: 0).
+cut_short(link: l) if link(id: l, marker: m), link_marker(form: f, marker: m), link_form(name: f, compressed: 1), half(link: l, expands: 0).
 
 forbid opened_unsound if reading(link: l, reading: :two_texts), not sound(link: l).

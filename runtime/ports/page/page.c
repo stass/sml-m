@@ -17,6 +17,7 @@
 #include <stddef.h>
 
 #include "bench.h"
+#include "chip.h"
 #include "hand.h"
 #include "i2c_pads.h"
 #include "i2c_pair.h"
@@ -26,6 +27,7 @@
 #include "page.h"
 #include "page_time.h"
 #include "page_words.h"
+#include "panel_line.h"
 #include "pins.h"
 #include "pulses.h"
 #include "pwm.h"
@@ -35,7 +37,7 @@
 enum {
 	TICK_HZ = 1000000,
 	/* The largest image that the board's own firmware takes. */
-	IMAGE_BYTES = SMLM_SLOT_RP2040_CAPACITY,
+	IMAGE_BYTES = SMLM_CHIP_SLOT(CAPACITY),
 };
 
 /* The role in which an image is judged: another only in a module that a test tries. */
@@ -179,6 +181,7 @@ end_program(void)
 	if (board.engine != NULL)
 		smlm_reset_devices(board.engine);
 	smlm_page_led_line_end();
+	smlm_page_panel_line_end();
 #ifndef SMLM_PAGE_SEED_TURN_LEFT
 	smlm_page_pulses_end();
 #endif
@@ -336,13 +339,15 @@ smlm_page_run(uint32_t fuel)
 	if (board.engine == NULL)
 		return (0);
 	smlm_page_led_line_serve(smlm_page_now());
+	smlm_page_panel_line_serve(smlm_page_now());
 	smlm_page_pulses_serve(smlm_page_now());
 	result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #ifdef SMLM_PAGE_SEED_WHOLE_RUN
 	for (uint32_t more = 0; result.reason == SMLM_RUN_GRANT && more < 9; more++)
 		result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #endif
-	due = earlier(smlm_page_led_line_due(), smlm_page_pulses_due());
+	due = earlier(smlm_page_led_line_due(), smlm_page_panel_line_due());
+	due = earlier(due, smlm_page_pulses_due());
 	board.wake = earlier(result.wake, due);
 	return (result.reason);
 }
@@ -412,9 +417,12 @@ smlm_page_device_leds(uint32_t device)
 const uint8_t *
 smlm_page_device_colors(uint32_t device)
 {
-	if (device_at(device)->part != SMLM_PAGE_PART_STRIP)
-		return (NULL);
-	return (smlm_page_led_line_colors(smlm_page_now()));
+	const smlm_page_device_t *at = device_at(device);
+
+	if (at->part == SMLM_PAGE_PART_STRIP)
+		return (smlm_page_led_line_colors(smlm_page_now()));
+	return (at->part == SMLM_PAGE_PART_PANEL ?
+	    smlm_page_panel_line_colors(smlm_page_now()) : NULL);
 }
 
 const char *

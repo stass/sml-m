@@ -190,17 +190,13 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
   }
 
   // What a part shows, and what it shows before a program acts.
+  const colors = (device: number): Uint8Array => bytesAt(module.device_colors(device), 3 * module.device_leds(device));
   type Read = { readonly now: (device: number) => Change["reading"]; readonly first: (placed: Placed) => Change["reading"] };
   const reads: Readonly<Partial<Record<Part, Read>>> = {
     light: { now: (device) => module.brightness(module.device_pin(device)), first: () => 0 },
     buzzer: { now: (device) => module.pitch(module.device_pin(device)), first: () => 0 },
-    strip: {
-      now(device) {
-        const count = 3 * module.device_leds(device);
-        return bytesAt(module.device_colors(device), count);
-      },
-      first: ({ width }) => new Uint8Array(3 * width),
-    },
+    strip: { now: colors, first: ({ width }) => new Uint8Array(3 * width) },
+    panel: { now: colors, first: ({ width, height }) => new Uint8Array(3 * width * height) },
     screen: {
       now: (device) => bytesAt(module.device_dots(device), showing.screen.width * showing.screen.height),
       first: ({ width, height }) => new Uint8Array(width * height),

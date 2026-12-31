@@ -14,6 +14,7 @@
  */
 
 #include "board.h"
+#include "panel_line.h"
 #include "pico_contacts.h"
 #include "recorder.h"
 
@@ -34,6 +35,8 @@ enum {
 };
 
 SMLM_RP2_STRIP_GENERATOR;
+
+smlm_hub75_t *const smlm_page_panel = NULL;
 
 static const smlm_unit_t units[] = {
 	SMLM_PICO_CONTACTS(SMLM_PIN_UNIT)

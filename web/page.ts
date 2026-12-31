@@ -7,23 +7,26 @@ import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
 import { madeDesk } from "./desk.ts";
 import { madeFigures } from "./figures.ts";
 import { madeHands, type Dial } from "./hands.ts";
+import { madeInterstate75w } from "./interstate75w.ts";
+import { madeWall } from "./led_wall.ts";
 import { madeOpening } from "./opening.ts";
-import { constants, library, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
-import { madePicture } from "./picture.ts";
+import { constants, library, type Board, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
+import { madePicture, type Picture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
 import { madePrograms } from "./programs.ts";
 import { madeSharing } from "./sharing.ts";
+import { madeSeat } from "./seat.ts";
 import { madeTeller } from "./teller.ts";
 import { isTurn, named, show, unseenIn } from "./text.ts";
 import type { Texts } from "./texts.ts";
 import { canStand, type Placeable } from "./wiring.ts";
 
 const HINT = "Point at a pin, a part or a line of the project file.";
-const WORDS: Readonly<Record<Placeable, string>> = {
+const WORDS: Readonly<Record<Placeable | "panel", string>> = {
   light: "a light", button: "a button", potentiometer: "a knob", buzzer: "a buzzer", strip: "a strip of color LEDs",
-  screen: "a screen", dht11: "a thermometer", dht22: "a thermometer",
+  screen: "a screen", dht11: "a thermometer", dht22: "a thermometer", panel: "a panel of 64 by 32 LEDs",
 };
-const called = (part: Part): string => (canStand(part) ? WORDS[part] : "nothing that this page draws");
+const called = (part: Part): string => (canStand(part) || part === "panel" ? WORDS[part] : "nothing that this page draws");
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const board = byId("board");
@@ -41,7 +44,14 @@ function hide(hidden: boolean): void {
 }
 const teller = madeTeller({ now: seen, speak, list: (text) => show(byId("shows"), text) });
 const console = madeConsole(out, teller);
-const picture = madePicture(board, over);
+const drawnOf = (name: Board): HTMLElement => board.querySelector(`[data-board="${name}"]`)!;
+const pictures: Readonly<Record<Board, Picture>> = {
+  pico: madePicture(drawnOf("pico"), over),
+  interstate75w: madeInterstate75w(drawnOf("interstate75w"), madeWall, over),
+};
+// The board that is drawn, on which the program shown runs.
+const FIRST: Board = "pico";
+let picture = pictures[FIRST];
 const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
 
 // A screen reader says each element that is put here, the same words again too.
@@ -101,8 +111,8 @@ function benchSaid(leftOut: number): Said[] {
 }
 
 // A worker of the page, which speaks until it is ended and not after.
-function madeWorker<Message>(file: string, take: (message: Message) => void, fell: () => void): Worker {
-  const worker = new Worker(new URL(file, import.meta.url), { type: "module" });
+function madeWorker<Message>(file: string, take: (message: Message) => void, fell: () => void, name = ""): Worker {
+  const worker = new Worker(new URL(file, import.meta.url), { type: "module", name });
   worker.onmessage = ({ data }: MessageEvent<Message>) => take(data);
   worker.onerror = fell;
   return worker;
@@ -114,7 +124,9 @@ function end(worker: Worker | undefined): void {
   worker.terminate();
 }
 
-const newBoard = (): Worker => madeWorker("board_worker.js", player.take, boardFell);
+const seat = madeSeat<Worker>(FIRST, {
+  made: (name) => madeWorker("board_worker.js", player.take, boardFell, name), ended: end, player: () => player,
+});
 
 // What smlmc said of the program that runs.
 let ofBuild: readonly Said[] = [];
@@ -132,7 +144,7 @@ function noteBusy(isBusy: boolean): void {
 }
 
 const player = madePlayer({
-  send: (message) => (boardWorker ??= newBoard()).postMessage(message),
+  send: (message) => seat.worker().postMessage(message),
   atFrame: (work) => void requestAnimationFrame(work),
   started(message) {
     lay(message.bench);
@@ -158,32 +170,42 @@ const player = madePlayer({
   },
   silent: () => renewBoard("The board did not answer for a while and was reset. Press Run to start the program again."),
 });
-let boardWorker: Worker | undefined;
 
-// Ends the board.  The next program makes another, so one that cannot come is not asked
-// for without end.
+// Ends the board, and the next program makes another.
 function renewBoard(why: string): void {
-  end(boardWorker);
-  boardWorker = undefined;
+  seat.clear();
   if (state === "runs") rests(said(why));
 }
 
 // Where no board ever answered, none has come, or none can run here.
 function boardFell(): void {
-  if (!player.hasAnswered()) return broken();
-  player.renewed();
-  renewBoard("The board failed at this program, which is a defect of this page, and was reset.");
+  const how = seat.fell();
+  if (how === "none_runs") return broken();
+  renewBoard(how === "not_come" ? "The board did not come. Press Run to ask for it again."
+    : "The board failed at this program, which is a defect of this page, and was reset.");
+}
+
+// Draws the board of the program shown.  Another one's worker is of no use to it.
+function draw(name: Board): void {
+  if (name === seat.board()) return;
+  lay([]);
+  drawnOf(seat.board()).hidden = true;
+  seat.change(name);
+  picture = pictures[name];
+  drawnOf(name).hidden = false;
+  if (state !== "broken") console.printAfresh([said("The board is coming.")]);
 }
 
 const dial = (of: Dial["of"]): Dial =>
   ({ of, slider: byId(of) as HTMLInputElement, label: byId(`${of}-dial`), told: byId(`${of}-told`) });
 const hands = madeHands({
   key: over.button, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
-  dials: [dial("temperature"), dial("humidity")], picture,
+  dials: [dial("temperature"), dial("humidity")],
   does(...what) {
     teller.hand();
     player.set(...what);
   },
+  picture: { press: (down) => picture.press(down), turn: (share) => picture.turn(share) },
 });
 
 function ownStorage(): Storage | undefined {
@@ -233,6 +255,9 @@ function showMistakes(places: readonly Mark[]): void {
 }
 
 const tabOf = (name: string): HTMLButtonElement => tabs.find(({ dataset }) => dataset["example"] === name)!;
+// The board that each example is for, and the program that came in a link.
+let boardOfLink: Board = FIRST;
+const boardOf = (name: string): Board => (name === SHARED ? boardOfLink : tabOf(name).dataset["board"] as Board);
 
 async function fetched(name: string): Promise<Uint8Array> {
   const answer = await fetch(new URL(name, import.meta.url));
@@ -311,7 +336,7 @@ const sharing = madeSharing({
   address: () => location.href,
   texts() {
     const texts = wholeTexts();
-    return typeof texts === "string" ? texts : desk.texts();
+    return typeof texts === "string" ? texts : { board: seat.board(), ...desk.texts() };
   },
 });
 
@@ -345,6 +370,7 @@ function broken(): void {
 function choose(name: string): void {
   desk.choose(name);
   sharing.forget();
+  draw(boardOf(name));
   lay([]);
   for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab === tabOf(name)));
   for (const each of document.querySelectorAll<HTMLElement>("[data-of]")) {
@@ -363,7 +389,8 @@ function choose(name: string): void {
 
 const follow = madeOpening({
   fragment: () => location.hash.slice(1), shown: desk.link, last: desk.lastLink,
-  hold(link, texts) {
+  hold(link, { board: name, ...texts }) {
+    boardOfLink = name;
     desk.hold(link, texts);
     tabOf(SHARED).hidden = false;
   },

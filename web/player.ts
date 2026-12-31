@@ -34,6 +34,8 @@ export type Player = {
   second(): void;
   // The board is gone, with its program.
   renewed(): void;
+  // The same, and the next is a board of another kind, whose files are not here yet.
+  another(): void;
   hasAnswered(): boolean;
 };
 
@@ -43,7 +45,7 @@ export function madePlayer(page: Page): Player {
   let hidden = false;
   let frameIsDue = false;
   // The first answer of all may be long in coming, with the board's files.  Those of a
-  // board that takes the place of another are here.
+  // board that takes the place of another of its kind are here.
   let hasAnswered = false;
   // The seconds since something was asked that has no answer yet.
   let silent: number | undefined;
@@ -90,6 +92,10 @@ export function madePlayer(page: Page): Player {
       if (state !== "ended") page.send({ message: hidden ? "pause" : "resume", run: number });
     },
     renewed,
+    another() {
+      renewed();
+      hasAnswered = false;
+    },
     hasAnswered: () => hasAnswered,
     second() {
       if (!hasAnswered || silent === undefined || ++silent < MOST_SILENT_SECONDS) return;

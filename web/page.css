@@ -42,8 +42,9 @@ h1 .line { display: block; margin-top: 18px; }
 nav { display: flex; gap: 20px; font-weight: 700; margin-bottom: 14px; }
 nav span { margin-right: auto; font-weight: 400; }
 
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
-.tabs button { padding: 7px 14px 8px; font-weight: 700; text-align: left; }
+/* Two rows of five: the examples, and the place of a program that came in a link. */
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
+.tabs button { padding: 7px 10px 8px; font-weight: 700; text-align: left; }
 .tabs button:hover { background: var(--pale); }
 .tabs [aria-pressed=true], .tabs [aria-pressed=true]:hover { background: var(--ink); color: var(--sun); }
 [hidden] { display: none !important; }
@@ -132,6 +133,12 @@ pre, .program, .scroll { scrollbar-width: auto; }
 .bulb { stroke: var(--ink); stroke-width: 1.8; }
 .shine { fill: none; stroke: var(--ink); stroke-width: 1.2; }
 
+/* The panel of the Interstate 75 W, whose LEDs the page paints, and the board under it. */
+.wall { background: var(--ink); padding: calc(100% * 8 / 336); }
+.wall canvas { display: block; width: 100%; height: auto; }
+.ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
+.lines { stroke: var(--ink); stroke-width: .8; }
+
 [data-part=button] .cap { fill: var(--red); }
 [data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
 .tick { stroke: var(--ink); stroke-width: 1.4; }
@@ -151,8 +158,8 @@ pre, .program, .scroll { scrollbar-width: auto; }
 #grip { cursor: grab; border-radius: 50%; }
 #grip:active { cursor: grabbing; }
 @media (hover: hover) {
-  #key:hover ~ svg [data-part=button]:not(.down) .cap { fill: var(--sun); }
-  #grip:hover ~ svg .hand { stroke: var(--sun); }
+  #key:hover ~ .drawn [data-part=button]:not(.down) .cap { fill: var(--sun); }
+  #grip:hover ~ .drawn .hand { stroke: var(--sun); }
 }
 
 /* Three figures below, at the same place as the three above. */
@@ -188,6 +195,10 @@ footer.row { padding-top: 60px; padding-bottom: 72px; }
 footer ul { list-style: none; padding: 0; }
 footer li { margin-bottom: 8px; }
 footer h2 { margin-bottom: 14px; }
+
+@media (max-width: 1100px) {
+  .tabs { grid-template-columns: repeat(3, 1fr); }
+}
 
 @media (max-width: 1240px) {
   .row { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 24px; }

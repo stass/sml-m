@@ -64,7 +64,8 @@ kind_of(const smlm_device_health_t *held)
 static uint32_t
 leds_of(const smlm_device_health_t *held, smlm_page_part_t part)
 {
-	return (part == SMLM_PAGE_PART_STRIP ? (uint32_t)held->parameters[
+	return (part == SMLM_PAGE_PART_STRIP || part == SMLM_PAGE_PART_PANEL ?
+	    (uint32_t)held->parameters[
 	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] : 0);
 }
 

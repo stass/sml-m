@@ -5,10 +5,9 @@
  */
 
 /*
- * The table of the Pimoroni Interstate 75 W with an RP2350, from the maker's software
- * for it (interstate75.py): the two lines of its I2C connector, each as an output pin and
- * as an input pin; its three buttons, each of which shorts its pin to ground; and LED,
- * the board's color LED, a part that takes green, red, blue.
+ * The table of the Pimoroni Interstate 75 W with an RP2350, from the lists of what it
+ * has (interstate75w_contacts.h): the two lines of its I2C connector, each as an output
+ * pin and as an input pin; its three buttons; and LED, the board's color LED.
  *
  * BOOT also takes the chip into its loader at a reset, so its pin is held as that of
  * every such button: an input with its pull up alone.
@@ -21,31 +20,24 @@
  */
 
 #include "board.h"
+#include "interstate75w_contacts.h"
 #ifdef SMLM_READY_PANEL
 #include "panel.h"
 #endif
 
 SMLM_RP2_BOARD_ON(RP2350);
 
-#define	CONNECTOR(ROW)	\
-	ROW(SDA, "SDA", 20)	\
-	ROW(SCL, "SCL", 21)
+#define	CONNECTOR	SMLM_INTERSTATE75W_CONNECTOR
+#define	SERIAL_WRITERS	SMLM_INTERSTATE75W_SERIAL_WRITERS
+#define	SERIAL_READERS	SMLM_INTERSTATE75W_SERIAL_READERS
+#define	BUTTONS		SMLM_INTERSTATE75W_BUTTONS
+#define	BOOT		SMLM_INTERSTATE75W_BOOT
 
-/* The pads that send for a serial line, and those that receive. */
-#define	SERIAL_WRITERS(ROW)	\
-	ROW(SDA, "SDA", 20)
-
-#define	SERIAL_READERS(ROW)	\
-	ROW(SCL, "SCL", 21)
-
-#define	BUTTONS(ROW)	\
-	ROW(A, "A", 14)	\
-	ROW(B, "B", 15)
-
-#define	BOOT(ROW)	\
-	ROW(BOOT, "BOOT", 22)
-
-#define	LED_GPIO	18
+#define	OWN_LED_UNIT(id, printed, pad)	SMLM_RP2_OWN_LED_UNIT(UNIT_##id, pad)
+#define	OWN_LED_ENTRY(id, printed, pad)	\
+	SMLM_RP2_OWN_LED_ENTRY(UNIT_##id, printed, pad)
+#define	PANEL_ENTRY(id, printed, pad)	\
+	SMLM_HUB75_ENTRY(UNIT_##id, printed, pad, panel)
 
 enum {
 	CONNECTOR(SMLM_PIN_NUMBER)
@@ -93,12 +85,9 @@ static const smlm_unit_t units[] = {
 	BUTTONS(SMLM_INPUT_UNIT)
 	BOOT(SMLM_INPUT_UNIT)
 	SMLM_RP2_RECORDER_UNIT
-	SMLM_RP2_OWN_LED_UNIT(UNIT_LED, LED_GPIO)
+	SMLM_INTERSTATE75W_LED(OWN_LED_UNIT)
 #ifdef SMLM_READY_PANEL
-	[UNIT_PANEL] = {
-	    .pins = (const uint16_t[SMLM_PANEL_LINES]){ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
-		10, 11, 12, 13 },
-	    .pin_count = SMLM_PANEL_LINES },
+	SMLM_PANEL_SOCKET_UNIT(UNIT_PANEL)
 #endif
 };
 
@@ -110,9 +99,9 @@ static const smlm_device_t devices[] = {
 	BUTTONS(SMLM_INPUT_ENTRY)
 	BOOT(SMLM_RP2_BUTTON_ENTRY)
 	SMLM_RP2_RECORDER_ENTRY
-	SMLM_RP2_OWN_LED_ENTRY(UNIT_LED, "LED", LED_GPIO)
+	SMLM_INTERSTATE75W_LED(OWN_LED_ENTRY)
 #ifdef SMLM_READY_PANEL
-	SMLM_HUB75_ENTRY(UNIT_PANEL, "HUB75", SMLM_PANEL_DARK, panel)
+	SMLM_INTERSTATE75W_PANEL(PANEL_ENTRY)
 #endif
 };
 

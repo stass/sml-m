@@ -14,8 +14,6 @@
  * follow planes that are lit for the same time.
  */
 
-#include <string.h>
-
 #include "hub75.h"
 
 enum {
@@ -255,7 +253,7 @@ change_frames(smlm_hub75_t *panel, smlm_hub75_place_t *place)
 	smlm_hub75_frame_t *const shown = shown_frame(place);
 
 	smlm_hub75_block_report(false);
-	memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));
+	__builtin_memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));
 	atomic_store(&place->drawn, 1 - atomic_load(&place->drawn));
 	smlm_color_led_ended(place->generator);
 	if (atomic_load(&panel->sent) != NULL)

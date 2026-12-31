@@ -46,13 +46,12 @@ static uint32_t copied;
 static uint32_t copies_refused;
 static void	copy(void *to, const void *from, size_t size);
 
-#undef memcpy
-#define	memcpy	copy
+#define	__builtin_memcpy	copy
 #define	smlm_hub75_block_link(list, next)				\
 	(interrupted(), smlm_hub75_block_link((list), (next)))
 #include SMLM_COLOR_LED_SOURCE
 #include SMLM_HUB75_SOURCE
-#undef memcpy
+#undef __builtin_memcpy
 #undef smlm_hub75_block_link
 
 enum {

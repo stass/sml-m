@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
 //
 // The page's and the worker's code as the site has it, talking with one another on a
-// clock of this test's own, with the board's module between them:
+// clock of this test's own, with the module of a board between them:
 //
 //	node --test conversation.mjs
 //
-// SITE is the site's directory, SMLMC the compiler, RUNNER the native build of the same
-// board (runtime/ports/page/page_runner.c) and WORK a directory of this test's own, in
+// SITE is the site's directory, SMLMC the compiler, RUNNERS the directory of the native build
+// of each board (runtime/ports/page/page_runner.c) and WORK a directory of this test's own, in
 // the environment.
 
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ import { madeCompiler } from "./compiler.mjs";
 import { elementOf, Stand } from "./elements.mjs";
 import { seeded } from "./seeded.mjs";
 
-const { SITE, SMLMC, RUNNER, WORK } = process.env;
+const { SITE, SMLMC, RUNNERS, WORK } = process.env;
 const FRAME_US = 16_667;
 // What a turn of either side takes.
 const A_TURN_US = 1000;
@@ -37,14 +37,14 @@ const pictures = await import(pathToFileURL(join(SITE, "picture.js")));
 const { colorOf, outlined, standing } = pictures;
 const { show } = await import(pathToFileURL(join(SITE, "text.js")));
 const { madeBoard, ofBoard } = await import(pathToFileURL(join(SITE, "board.js")));
-const module = readFileSync(join(SITE, "page.wasm"));
+const modules = Object.fromEntries(["pico", "interstate75w"].map((name) => [name, readFileSync(join(SITE, `${name}.wasm`))]));
 
 // An example as the site has it, with the libraries that its tab names.
 const page = readFileSync(join(SITE, "index.html"), "utf8");
 function example(name) {
-  const [, libraries] = new RegExp(`data-example="${name}" data-libraries="([^"]*)"`).exec(page);
+  const [, libraries, board] = new RegExp(`data-example="${name}" data-libraries="([^"]*)" data-board="([^"]*)"`).exec(page);
   const [image, places] = ["img", "places"].map((kind) => readFileSync(join(SITE, `${name}.${kind}`)));
-  return { image, places, libraries: libraries.split(" ").filter((each) => Object.hasOwn(library, each)) };
+  return { board, image, places, libraries: libraries.split(" ").filter((each) => Object.hasOwn(library, each)) };
 }
 const blink = example("blink");
 
@@ -61,20 +61,22 @@ function built(name, program, { toml = '[devices]\nled = "GP15"\n', libraries = 
 
 // What the native board shows of the program in so many milliseconds, with these hands:
 // each a time, a device, what it sets and the value.
-function natively(name, { image, places, libraries }, ms, hands) {
+function natively(name, { board = "pico", image, places, libraries }, ms, hands) {
   const [file, project] = ["img", "project"].map((kind) => join(WORK, `native_${name}.${kind}`));
   writeFileSync(file, image);
   writeFileSync(project, places);
   const bits = libraries.reduce((sum, each) => sum | (1 << library[each].code), 0);
   const script = hands.map(([at, device, what, value]) => `${at * 1000}:${device}:${takes[what].code}:${value}`);
-  const seen = execFileSync(RUNNER, [file, "500000", "3000", project, String(bits), ...script], { encoding: "utf8" });
+  const seen = execFileSync(join(RUNNERS, `page_runner_${board}`), [file, "500000", "3000", project, String(bits), ...script], { encoding: "utf8", maxBuffer: 1 << 26 });
   const acts = (shown) => [...seen.matchAll(shown)].map(([, time, value]) => ({ ms: Number(time) / 1000, value })).filter((act) => act.ms < ms);
   return {
     levels: acts(/^(\d+) pin 15 (low|high)$/gm).map(({ ms, value }) => ({ ms, value: value === "high" ? 1 : 0 })),
     shares: acts(/^(\d+) light 15 (\d+)$/gm).map(({ ms, value }) => ({ ms, value: Number(value) / 1000 })),
     pitches: acts(/^(\d+) pitch 16 (\d+)$/gm).map(({ ms, value }) => ({ ms, value: Number(value) })),
-    // The colors of the strip's LEDs, and the dots of the screen, eight in two digits.
+    // The colors of the strip's LEDs and of the panel's, and the dots of the screen, eight
+    // in two digits.
     strips: acts(/^(\d+) strip \d+ (\w+)$/gm),
+    walls: acts(/^(\d+) panel \d+ (\w+)$/gm),
     glasses: acts(/^(\d+) screen \d+ (\w+)$/gm),
     words: [...seen.matchAll(/^> (.*)$/gm)].map(([, words]) => words),
   };
@@ -84,7 +86,7 @@ const seededBoard = async (...seed) => (await seeded("board.js", ...seed)).madeB
 
 // A page and its board's worker, whose messages take no time, and everything that they
 // say to one another with its time.
-async function meeting(made = madeBoard) {
+async function meeting(made = madeBoard, name = "pico") {
   let now = 7 * SECOND_US;
   const began = now;
   const due = [];
@@ -100,7 +102,7 @@ async function meeting(made = madeBoard) {
   let turns = 0;
   let turnsDue = 0;
 
-  const board = await made(module, {
+  const board = await made(modules[name], {
     now: () => now,
     after: (milliseconds, work) => {
       turnsDue++;
@@ -327,13 +329,15 @@ const HANDS = {
   screen: [[1000, 0, "dht11_temperature", 260], [5000, 0, "dht11_humidity", 620]],
   // In the middle between two frames, so that both boards hear it before the same one.
   gaps: [[120, 0, "pressed", 1], [225, 0, "pressed", 0]],
+  flames: [],
 };
-const MS = { blink: 1100, switch: 1200, dimmer: 1200, melody: 4500, restart: 4500, rainbow: 600, screen: 9000, gaps: 2500 };
+const MS = { blink: 1100, switch: 1200, dimmer: 1200, melody: 4500, restart: 4500, rainbow: 600, screen: 9000, gaps: 2500, flames: 4500 };
 
 // The example with those hands: everything that was said and seen of it.
 async function shownOf(name, made) {
-  const it = await meeting(made);
-  it.player.run(example(name), 1);
+  const program = example(name);
+  const it = await meeting(made, program.board);
+  it.player.run(program, 1);
   let from = 0;
   for (const [ms, device, what, value] of HANDS[name]) {
     it.pass((ms - from) * 1000);
@@ -395,11 +399,15 @@ function assertAsNative(name, it) {
   const native = natively(name, example(name), MS[name], HANDS[name]);
   const of = (part) => it.readings.filter((each) => each.part === part).map(({ ms, reading }) => ({ ms, value: reading }));
   assertOrderly(it.said);
-  if (name === "dimmer") assertSameShares(of("light"), native.shares);
+  if (name === "flames") assert.ok(of("light").length === 0);
+  else if (name === "dimmer") assertSameShares(of("light"), native.shares);
   else assertSameActs([{ ms: 0, value: 0 }, ...of("light")], [{ ms: 0, value: 0 }, ...native.levels], MS[name], 0);
   if (name === "rainbow") {
     assert.equal(it.bench()[0].width, 30);
     assertSamePictures(of("strip").map(({ ms, value }) => ({ ms, value: hexOf(value) })), native.strips, 0.7);
+  }
+  if (name === "flames") {
+    assertSamePictures(of("panel").map(({ ms, value }) => ({ ms, value: hexOf(value) })), native.walls, 1 - 2 / native.walls.length);
   }
   if (name === "screen" || name === "gaps") {
     assertSamePictures(of("screen").map(({ ms, value }) => ({ ms, value: packed(value) })), native.glasses, 0.7);
@@ -409,11 +417,11 @@ function assertAsNative(name, it) {
   // The page asks once for a frame, and by then the process may have started again.
   const uncounted = (all) => all.map((line) => line.replace(/\d+ so far/, "N so far"));
   assert.deepEqual(uncounted(words), uncounted(native.words.slice(0, words.length)));
-  assert.equal(words.length > 0, name === "restart");
+  assert.equal(words.length > 0, name === "restart" || name === "flames");
   // The line that the words name is told as a number too.
   for (const { text, marks } of it.lines.filter(({ by }) => by === "board")) {
     const [, file, line] = /^(\w+\.sml):(\d+): /.exec(Buffer.from(text).toString());
-    assert.deepEqual([file, marks], ["restart.sml", [{ source: "program", line: Number(line), from: 0, to: 0 }]]);
+    assert.deepEqual([file, marks], [`${name}.sml`, [{ source: "program", line: Number(line), from: 0, to: 0 }]]);
   }
 }
 
@@ -432,7 +440,8 @@ test("a seeded worker shows the page something else", async () => {
     ["melody", "no libraries", "module.start(chance, bits)", "module.start(chance, 0)"],
     ["melody", "a buzzer read as a light", "module.pitch(", "module.brightness("],
     ["dimmer", "no share", "now: (device) => module.brightness(module.device_pin(device))", "now: () => 1"],
-    ["rainbow", "a strip without its last LED", "3 * module.device_leds(device)", "3 * module.device_leds(device) - 3"],
+    ["rainbow", "a strip without its last LED", "3 * module.device_leds(device))", "3 * module.device_leds(device) - 3)"],
+    ["flames", "a panel one row late", "module.device_colors(device),", "module.device_colors(device) + 3 * 64,"],
     ["rainbow", "a strip told once", "reading.last = typeof now === \"number\" ? now : now.slice()", "reading.last = now"],
     ["screen", "a glass that begins one dot late", "bytesAt(module.device_dots(device),", "bytesAt(module.device_dots(device) + 1,"],
     ["screen", "a temperature that is not heard", "return set(message);", 'return message.what === "dht11_temperature" ? undefined : set(message);'],
@@ -696,6 +705,151 @@ test("the picture has the parts of the bench, and each shows what it is told", a
   for (const [check, what, right, wrong] of seeds) {
     const made = await seeded("picture.js", what.replaceAll(" ", "_"), right, wrong);
     assert.throws(() => check(made), what);
+  }
+});
+
+// The page's picture of the Interstate 75 W, and what its panel was given.
+async function wallOf(seed) {
+  const [drawn] = /<div class="drawn" data-board="interstate75w"[^]*?<\/svg><\/div>/.exec(page);
+  const root = elementOf(drawn);
+  const over = { button: new Stand(), potentiometer: new Stand() };
+  const given = [];
+  const made = { walls: 0 };
+  const { madeInterstate75w } = seed ?? await import(pathToFileURL(join(SITE, "interstate75w.js")));
+  const picture = madeInterstate75w(root, () => { made.walls++; return (colors) => given.push(colors); }, over);
+  const lay = (...devices) => picture.place(devices.map(([part, contact]) => ({ field: part, part, contacts: [contact], width: 1, height: 1 })));
+  const at = (contact) => root.querySelector(`svg [data-contact="${contact}"]`);
+  return { root, over, given, made, picture, lay, at };
+}
+
+async function assertBoardShows(seed) {
+  const { root, over, given, made, picture, lay, at } = await wallOf(seed);
+  assert.equal(made.walls, 0);
+  // What is the board's own has its place, and what would hang on it has none.
+  assert.deepEqual(lay(["button", "B"], ["button", "A"], ["strip", "LED"], ["panel", "HUB75"], ["light", "SDA"]), [true, false, true, true, false]);
+  assert.deepEqual([over.button.hidden, over.potentiometer.hidden], [false, true]);
+  const colors = new Uint8Array(3 * 64 * 32).fill(7);
+  picture.show(3, colors);
+  picture.show(2, Uint8Array.of(0, 0, 255));
+  assert.equal(given.at(-1), colors);
+  assert.equal(root.querySelector("svg .lens").getAttribute("fill"), "rgb(0 0 255)");
+  picture.press(true);
+  assert.deepEqual(["A", "B"].map((name) => at(name).classList.contains("down")), [false, true]);
+  assert.deepEqual([picture.deviceAt(at("B")), picture.deviceAt(at("A")), picture.deviceAt(root.querySelector(".wall"))], [0, 1, 3]);
+  assert.equal(picture.described("HUB75"), "HUB75, the socket for a panel");
+  picture.darken();
+  assert.deepEqual([given.at(-1), root.querySelector("svg .lens").getAttribute("fill")], [undefined, "#000"]);
+  lay(["panel", "HUB75"]);
+  assert.equal(over.button.hidden, true);
+  assert.equal(made.walls, 1);
+}
+
+test("the Interstate 75 W has what is its own, and each shows what it is told", async () => {
+  await assertBoardShows();
+  const seeds = [
+    ["a panel that is not told", "light(reading)", "light(undefined)"],
+    ["a second button", 'device === first', "true"],
+    ["a panel that stays lit", "light(undefined);", ""],
+  ];
+  for (const [what, right, wrong] of seeds) {
+    const made = await seeded("interstate75w.js", what.replaceAll(" ", "_"), [right, wrong]);
+    await assert.rejects(assertBoardShows(made), assert.AssertionError, what);
+  }
+});
+
+// Each LED of the panel is lit by its own color, which is as bright on the page as its
+// light is, and one with no light is a lens all the same.
+function assertLights({ lightsOf }) {
+  const colors = new Uint8Array(3 * 64 * 32);
+  colors.set([255, 0, 0], 0);
+  colors.set([0, 0, 255], 3 * 64);
+  colors.set([170, 110, 0], 3 * 2047);
+  const lights = lightsOf(colors);
+  const [red, unlit, blue, last] = [0, 1, 64, 2047].map((led) => [...lights.subarray(4 * led, 4 * led + 4)]);
+  assert.equal(lights.length, 4 * 64 * 32);
+  assert.ok(unlit.every((part, i) => i === 3 || part < 40));
+  assert.deepEqual([red, blue], [[255, unlit[1], unlit[2], 255], [unlit[0], unlit[1], 255, 255]]);
+  assert.deepEqual(last, [213, 175, unlit[2], 255]);
+}
+
+test("a panel's LEDs have the colors that the program gave them", async () => {
+  const wall = await import(pathToFileURL(join(SITE, "led_wall.js")));
+  assertLights(wall);
+  assert.doesNotThrow(() => wall.madeWall({ getContext: () => null })(new Uint8Array(3 * 64 * 32)));
+  const seeds = [
+    ["red for blue on the panel", "colors[3 * led + part]", "colors[3 * led + 2 - part]"],
+    ["a row shifted on the panel", "colors[3 * led + part]", "(colors[3 * (led + 64) + part] ?? 0)"],
+  ];
+  for (const [what, right, wrong] of seeds) {
+    const made = await seeded("led_wall.js", what.replaceAll(" ", "_"), right, wrong);
+    assert.throws(() => assertLights(made), assert.AssertionError, what);
+  }
+});
+
+test("a board of another kind may be long in coming, as the first", () => {
+  let silences = 0;
+  const player = madePlayer({ send() {}, atFrame() {}, started() {}, refused() {}, shown() {}, silent: () => { silences++; } });
+  const wait = () => { for (let i = 0; i < 20; i++) player.second(); };
+  player.run(blink, 1);
+  player.take({ message: "started", run: 1 });
+  player.another();
+  assert.equal(player.hasAnswered(), false);
+  player.run(blink, 1);
+  wait();
+  assert.equal(silences, 0);
+  player.take({ message: "started", run: 2 });
+  player.run(blink, 1);
+  wait();
+  assert.equal(silences, 1);
+});
+
+// One board's worker, and then another's: each worker by the name of its board, with what
+// it was sent and whether it has ended.
+function assertBoardsChange({ madeSeat }) {
+  const workers = [];
+  const player = madePlayer({
+    send: (message) => seat.worker().sent.push(message.message), atFrame() {}, started() {}, refused() {}, shown() {},
+    silent() { assert.fail("a board that has not come yet was given up"); },
+  });
+  const seat = madeSeat("pico", {
+    made(name) {
+      workers.push({ name, sent: [], hasEnded: false });
+      return workers.at(-1);
+    },
+    ended(worker) { worker.hasEnded = true; },
+    player: () => player,
+  });
+  const boards = () => workers.map(({ name, sent, hasEnded }) => [name, sent.length, hasEnded]);
+  // A board that never answers, with none before it, is none that runs here.
+  player.run(blink, 1);
+  assert.deepEqual([seat.fell(), boards()], ["none_runs", [["pico", 1, true]]]);
+  player.run(blink, 1);
+  player.take({ message: "started", run: 2 });
+  seat.change("interstate75w");
+  assert.deepEqual([seat.board(), boards()], ["interstate75w", [["pico", 1, true], ["pico", 1, true]]]);
+  player.stop();
+  player.run(blink, 1);
+  assert.deepEqual(boards().slice(2), [["interstate75w", 1, false]]);
+  // Its files may be long in coming, and where they do not, it can be asked for again.
+  for (let i = 0; i < 20; i++) player.second();
+  assert.equal(seat.fell(), "not_come");
+  player.run(blink, 1);
+  assert.deepEqual(boards().slice(2), [["interstate75w", 1, true], ["interstate75w", 1, false]]);
+  player.take({ message: "started", run: 4 });
+  assert.equal(seat.fell(), "failed");
+}
+
+test("a program runs on the board that it is for, and the other board is gone", async () => {
+  assertBoardsChange(await import(pathToFileURL(join(SITE, "seat.js"))));
+  const seeds = [
+    ["a board that keeps its worker", "around.ended(worker);\n        worker = undefined;", "around.ended(worker);"],
+    ["a worker that is not ended", "around.ended(worker);", ";"],
+    ["a board that has answered before it came", "around.player().another();", ""],
+    ["a page that forgets the first board", "hasAnyAnswered ||= around.player().hasAnswered();", ""],
+  ];
+  for (const [what, right, wrong] of seeds) {
+    const made = await seeded("seat.js", what.replaceAll(" ", "_"), right, wrong);
+    assert.throws(() => assertBoardsChange(made), assert.AssertionError, what);
   }
 });
 

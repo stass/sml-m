@@ -1,0 +1,13 @@
+# The panel is plugged into the board's HUB75 socket.  It has 64 x 32 = 2048 LEDs.
+[devices]
+panel = { at = "HUB75", pixels = 2048 }
+
+# One table for each process: the function that it starts in.
+[[process]]
+entry = "flames"
+
+[[process]]
+entry = "careless"
+on_fault = "restart"      # start this process again after a mistake
+restart_limit = 5         # but a sixth mistake
+restart_window_ms = 2000  # within two seconds of its running stops the program

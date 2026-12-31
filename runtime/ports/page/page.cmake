@@ -1,24 +1,31 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# What the board that a page draws (page.h) is made of, for the two builds of it: the
+# What each board that a page draws (page.h) is made of, for the two builds of it: the
 # module for WebAssembly (CMakeLists.txt here) and the library for a computer
 # (host_tests.cmake).
 
-# The arena is what the board's own firmware promises a program.
-include(${CMAKE_CURRENT_LIST_DIR}/../rp2/rp2040/ready_arena.cmake)
+# The boards by the names of spec/page, each with the directory of its chip.  A board's
+# table is board_NAME.c.
+set(smlm_page_boards pico interstate75w)
+set(smlm_page_chip_of_pico rp2040)
+set(smlm_page_chip_of_interstate75w rp2350)
 
-# Adds the board to the target name, with the given definitions for its port.  A Pico
-# has the 30 GPIOs of its chip.
-function(smlm_page_board name)
+# Adds the board to the target name, with the given definitions for its port.  Both chips
+# have 30 GPIOs in the packages of these boards.
+function(smlm_page_board name board)
 	set(page ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+	set(chip ${page}/../rp2/${smlm_page_chip_of_${board}})
+	# The arena is what the board's own firmware promises a program.
+	include(${chip}/ready_arena.cmake)
 	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
 	    ${page}/bench.c ${page}/hand.c ${page}/place.c
 	    ${page}/strip.c ${page}/led_line.c
+	    ${page}/panel.c ${page}/panel_line.c ${page}/../pins/hub75.c
 	    ${page}/i2c_pair.c ${page}/ssd1306.c
 	    ${page}/dht.c ${page}/pulses.c
 	    ${page}/../bus/bus.c ${page}/../bus/i2c_driver.c
 	    ${page}/../bus/pulse_driver.c
-	    ${page}/board_pico.c ${page}/../pins/analog_driver.c
+	    ${page}/board_${board}.c ${page}/../pins/analog_driver.c
 	    ${page}/../pins/color_led.c ${page}/../pins/input_driver.c
 	    ${page}/../pins/pin_driver.c
 	    ${page}/../pins/pwm_driver.c
@@ -31,9 +38,10 @@ function(smlm_page_board name)
 	    smlm-verify/untrusted_text.c smlm-verify/verdict_words.c)
 		target_sources(${name} PRIVATE ${smlm_root}/tools/${source})
 	endforeach()
-	target_include_directories(${name} PRIVATE ${page}/../pins ${page}/../bus
+	# The page's hub75_list.h stands before the one of the chip's port.
+	target_include_directories(${name} PRIVATE ${page} ${page}/../pins ${page}/../bus
 	    ${page}/../serial ${page}/../readymade ${page}/../rp2
-	    ${page}/../rp2/rp2040 ${PROJECT_SOURCE_DIR}/src
+	    ${chip} ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)
 	target_include_directories(${name} PUBLIC ${page})
 	target_compile_definitions(${name} PRIVATE SMLM_PINS=30

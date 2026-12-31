@@ -2,11 +2,11 @@ item(id: :page_one_strip_line, title: "The page's port has one data line of colo
   tag(name: :design).
   body(text: """
     runtime/ports/page/led_line.c keeps one line with one strip on it. The drawn Pico has one
-    generator, so this is whole there. The Interstate 75 W (plan Y1.9) has a color LED of its own
-    on a second generator, as the KB2040 and the Feather have: with both in its drawn table the
+    generator, and the Interstate 75 W has one for its color LED, beside the panel, whose driver
+    has a block of its own (panel_line.c): so this is whole for both. The KB2040 and the Feather
+    have a color LED on a second generator beside their strips: with both in a drawn table the
     second frame would take the place of the first, whose driver would stay busy for ever. Then
     the line is one for each generator, by the number of its state machine (generator.h), at 3.6 KB
-    of the module's memory each, and smlm_page_device_colors() finds the line by the device. The
-    two runners (page_runner.c, web/test/page_runner.mjs) keep one last picture too.
+    of the module's memory each, and smlm_page_device_colors() finds the line by the device.
     """).
 }

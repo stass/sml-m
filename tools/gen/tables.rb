@@ -275,6 +275,7 @@ module Gen
             EnumSource.new(relation: :speaker, name: :name),
             EnumSource.new(relation: :source, name: :name),
             EnumSource.new(relation: :link_form, name: :name),
+            EnumSource.new(relation: :board, name: :name),
             EnumSource.new(relation: :refusal, name: :name)]
   )
 

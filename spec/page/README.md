@@ -19,7 +19,8 @@ The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/
 | `worker`, `side`, `message`, `answer` | The messages, who sends each, which open a new number, after which the worker is of no more use, and which of the page's each of a worker's answers | "What runs where", "One build, one run" |
 | `record`, `field`, `of`, `many`, `most`, `form` | What a message holds, and the bound of each list and text | "Interfaces", "Errors" |
 | `activity`, `speaker`, `source` | What the program is about to do; who says a line; the two texts | "Time", "Errors" |
-| `text_constant`, `link_form`, `refusal` | A link's alphabet, separator and forms; why a fragment is refused, the first reason first. A fragment with no separator is no program, and nothing is said of it | "A shared program" |
+| `board` | The boards that are drawn, each with its letter in a link | "The drawn board" |
+| `text_constant`, `link_form`, `link_marker`, `refusal` | A link's alphabet, separator and forms; what a link begins with, the form's letter and the board's; why a fragment is refused, the first reason first. A fragment with no separator is no program, and nothing is said of it | "A shared program" |
 
 Of a case: `program`, `names_library`, `held` and the derived `placed`; `exchange`, `event` and the derived `taken`; `link`, `half` and the derived `reading`.
 

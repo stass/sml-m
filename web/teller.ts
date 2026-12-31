@@ -71,18 +71,31 @@ export function colorNamed([red, green, blue]: readonly [number, number, number]
   return HUES.find(([to]) => angle <= to)![1];
 }
 
-// The colors of a strip from its first LED on, as many as one can keep in mind.
-const MOST_RUNS = 4;
-function stripSaid(colors: Uint8Array): string {
-  const runs: { readonly color: string; count: number }[] = [];
+// The colors of LEDs from the first on, each with how many in a row have it.
+type Run = { readonly color: string; count: number };
+function runsOf(colors: Uint8Array): readonly Run[] {
+  const runs: Run[] = [];
   for (let i = 0; i < colors.length; i += 3) {
     const color = colorNamed([colors[i]!, colors[i + 1]!, colors[i + 2]!]);
     const last = runs.at(-1);
     if (last?.color === color) last.count++;
     else runs.push({ color, count: 1 });
   }
+  return runs;
+}
+
+// Of a strip as many as one can keep in mind.
+const MOST_RUNS = 4;
+function stripSaid(colors: Uint8Array): string {
+  const runs = runsOf(colors);
   if (runs.length > MOST_RUNS) return "shows many colors";
   return runs.length === 1 ? `is ${runs[0]!.color}` : `shows ${runs.map(({ color, count }) => `${count} ${color}`).join(", ")}`;
+}
+
+// The LEDs of a panel are a picture, unless all have one color.
+function panelSaid(colors: Uint8Array): string {
+  const runs = runsOf(colors);
+  return runs.length === 1 ? `is ${runs[0]!.color}` : "shows a picture";
 }
 
 // What a part shows, at first before the program acts, and what of it goes on changing,
@@ -96,6 +109,7 @@ const WORDS: Readonly<Partial<Record<Part, Words>>> = {
   },
   buzzer: { first: 0, shows: (hertz) => (hertz === 0 ? "is silent" : `plays ${Math.round(Number(hertz))} Hz`), goesOn: "changes its pitch" },
   strip: { first: new Uint8Array(3), shows: (colors) => stripSaid(colors as Uint8Array), goesOn: "changes its colors" },
+  panel: { first: new Uint8Array(3), shows: (colors) => panelSaid(colors as Uint8Array), goesOn: "changes its picture" },
   screen: { first: new Uint8Array(1), shows: (dots) => ((dots as Uint8Array).includes(1) ? "shows a picture" : "is dark"), goesOn: "changes its picture" },
 };
 

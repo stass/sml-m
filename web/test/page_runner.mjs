@@ -11,6 +11,7 @@ const PINS = 64;
 const A_RUN_US = 1000;
 const LEVELS = ["released", "low", "high", "wave"];
 const NO_LINE = -1;
+const PANEL = 5;
 const BUZZER = 10;
 
 let clock = 0;
@@ -54,15 +55,17 @@ function printPitches() {
 }
 
 const hex = (address, count) => Buffer.from(bytesAt(address, count)).toString("hex");
-// A board has one strip at most.
-let strip = "";
+// The colors of each strip and panel as they were told last, dark at first.
+const colorsOf = new Map();
 function printStrips() {
   for (let device = 0; device < board.devices(); device++) {
     const leds = board.device_leds(device);
     if (leds === 0) continue;
     const colors = hex(board.device_colors(device), 3 * leds);
-    if (colors !== (strip || "0".repeat(colors.length))) print(`${clock} strip ${device} ${colors}`);
-    strip = colors;
+    if (colors !== (colorsOf.get(device) ?? "0".repeat(colors.length))) {
+      print(`${clock} ${board.device_part(device) === PANEL ? "panel" : "strip"} ${device} ${colors}`);
+    }
+    colorsOf.set(device, colors);
   }
 }
 

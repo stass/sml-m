@@ -66,6 +66,7 @@ ZEPHYR_CASES += $(addprefix radio_,app fault clock wake post tick float \
 ZEPHYR_SCRIPTS = $(basename $(notdir $(wildcard runtime/ports/scripted/schedules/*.sched))) seed_changed
 empty =
 space = $(empty) $(empty)
+comma = ,
 
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
@@ -1131,28 +1132,31 @@ check-riscv32:
 	@sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'
 endif
 
-# The native build of the board that a page draws, and with its seeded faults.
-PAGE_RUNNERS = page_runner page_runner_seed_inverted page_runner_seed_whole_run \
-	page_runner_seed_one_word page_runner_seed_pulled page_runner_seed_one_short \
-	page_runner_seed_bit_exchanged
+# The native builds of the boards that a page draws, and with their seeded faults.
+PAGE_RUNNERS = page_runner_pico $(addprefix page_runner_pico_seed_,inverted whole_run \
+	one_word pulled one_short bit_exchanged) \
+	page_runner_interstate75w $(addprefix page_runner_interstate75w_seed_,row_shifted \
+	red_for_blue named_wrong)
 
 # The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
 # LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.
+PAGE_BOARDS = pico interstate75w
 page-module: kinds-c
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/page' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=page \
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/page/toolchain.cmake)' \
 	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
-	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted \
-	    page_seed_one_word page_test_role page_seed_unjudged
+	$(CMAKE) --build '$(BUILD)/runtime/page' --target $(PAGE_BOARDS:%=page_%) \
+	    page_pico_seed_inverted page_pico_seed_one_word page_pico_test_role \
+	    page_pico_seed_unjudged
 
 # What the site is made of beside web/: the tables of what the page and its workers say,
-# the board's module, and the image of each example with its places, built by smlmc as
+# each board's module, and the image of each example with its places, built by smlmc as
 # smlm run has it build, so that a fault says its line.
 PAGE_EXAMPLES = $(basename $(notdir $(wildcard web/examples/*.toml)))
 PAGE_PARTS = $(abspath $(BUILD))/page-parts
-PAGE_MODULE = $(abspath $(BUILD))/runtime/page/ports/page/page.wasm
+PAGE_MODULES = $(abspath $(BUILD))/runtime/page/ports/page
 page-parts: page-node stage-smlmc page-module
 	mkdir -p '$(PAGE_PARTS)'
 	$(RUBY) tools/gen/gen.rb typescript '$(PAGE_PARTS)'
@@ -1160,9 +1164,10 @@ page-parts: page-node stage-smlmc page-module
 	    --places '$(PAGE_PARTS)/$(name).places' web/examples/$(name).toml \
 	    examples/$(name)/$(name).sml '$(PAGE_PARTS)/$(name).img' &&) :
 
-# The notices of what the site holds of others, by what its two modules are linked from
+# The notices of what the site holds of others, by what its modules are linked from
 # (tools/archive/site_notices.rb); a part without a notice ends the build of the site.
-SITE_LINKED = --packages '$(PAGE_COMPILER)/packages.txt' --map '$(PAGE_MODULE:.wasm=.map)' \
+SITE_LINKED = --packages '$(PAGE_COMPILER)/packages.txt' \
+	--maps '$(subst $(space),$(comma),$(PAGE_BOARDS:%=$(PAGE_MODULES)/page_%.map))' \
 	--script '$(PAGE_COMPILER)/page_compiler.js' \
 	--ocaml "$$($(DUNE) exec --root . --build-dir '$(PAGE_COMPILER)/dune' -- ocamlc -where)" \
 	--build '$(abspath $(BUILD))'
@@ -1175,7 +1180,7 @@ page-notices: page-parts page-compiler
 # The page as a directory of static files, which any host of such files can publish.
 PAGE_SITE = $(abspath $(BUILD))/page-site
 web: page-notices
-	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULE)' \
+	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULES)' \
 	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
 # The checks of the page, which make gate does not run: the page's own code, with the
@@ -1186,12 +1191,12 @@ check-web: web check-page-compiler
 	'$(NODE)' '$(TYPESCRIPT)/lib/tsc.js' -p web/build
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
 	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
-	    RUNNER='$(abspath $(BUILD))/runtime/plain/page_runner' WORK='$(PAGE_SITE)-check/conversation' \
+	    RUNNERS='$(abspath $(BUILD))/runtime/plain' WORK='$(PAGE_SITE)-check/conversation' \
 	    '$(NODE)' --test web/test/conversation.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/editing' '$(NODE)' --test web/test/editing.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs
-	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
+	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULES='$(PAGE_MODULES)' \
 	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	SITE='$(PAGE_SITE)' PLAYWRIGHT='$(PLAYWRIGHT)' '$(NODE)' --test --test-force-exit web/test/browsers.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \

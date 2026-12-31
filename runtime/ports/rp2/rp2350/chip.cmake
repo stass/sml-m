@@ -38,7 +38,7 @@ set(SMLM_CHIP_READY_STACK 2952)
 if(SMLM_CORE STREQUAL "hazard3")
 	set(SMLM_CHIP_READY_STACK 2368)
 endif()
-set(SMLM_CHIP_READY_ARENA 434176)
+include(${CMAKE_CURRENT_LIST_DIR}/ready_arena.cmake)
 # The list of what runs once for a firmware that names no other, a test's: that of the
 # firmware with the most drivers.  The stack bound refuses one that runs a function of
 # the list while an engine runs.

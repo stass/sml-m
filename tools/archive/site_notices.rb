@@ -11,28 +11,27 @@ require_relative "places"
 
 # Writes the notices of what others hold in the site of the page, as one text:
 #
-#   ruby site_notices.rb --packages FILE --ocaml DIR --script FILE --map FILE --build DIR
+#   ruby site_notices.rb --packages FILE --ocaml DIR --script FILE --maps FILES --build DIR
 #
 # --packages dune's description of the directory of the page's compiler (packages.rb)
 # --ocaml    the directory of OCaml's library, as ocamlc -where says it
 # --script   the script of the page's compiler
-# --map      the linker's map of the board's module
+# --maps     the linker's map of each board's module, page_BOARD.map, with commas between
 # --build    the build directory, with the pinned sources in its external/
 #
-# What the site has of others is what these say that its two modules are linked from, and
+# What the site has of others is what these say that its modules are linked from, and
 # the notices in the Basis and the libraries, which are in the compiler and in the images.
 # The fonts' licenses are in the site beside them.  The text goes to the standard output;
 # a finding is refused with a line for each.
 class SiteNotices
   COMPILER = "page_compiler.js and page_compiler.assets/, the compiler"
-  BOARD = "page.wasm, the board"
   # The end of the script where no JavaScript of js_of_ocaml's own runtime is linked in: the
   # notices of that are not read.
   NO_JAVASCRIPT = '{"use strict";return{}}(globalThis))'
   INTRODUCTION = <<~TEXT
     SML/M and what is in this site
 
-    The page, its board and its compiler are SML/M's. The two modules hold parts of
+    The page, its boards and its compiler are SML/M's. The modules hold parts of
     others as well: the list after the notices of SML/M names each, and the terms of
     each follow it. The letters have their licenses beside them, in fonts/.
   TEXT
@@ -42,7 +41,8 @@ class SiteNotices
     @places = Places.new(options.fetch(:build), @packages)
     @parts = parts
     @script = File.read(options.fetch(:script))
-    modules = { BOARD => Linked.new(options.fetch(:map)), COMPILER => Runtime.new(@packages, @places) }
+    boards = options.fetch(:maps).split(",").to_h { ["#{File.basename(_1, ".map").delete_prefix("page_")}.wasm, a board", Linked.new(_1)] }
+    modules = { **boards, COMPILER => Runtime.new(@packages, @places) }
     @linked = FirmwareParts.new(modules, @places.sources, parts)
   end
 
@@ -92,7 +92,7 @@ class SiteNotices
 
   def self.main(argv)
     options = {}
-    names = %i[packages ocaml script map build]
+    names = %i[packages ocaml script maps build]
     parser = OptionParser.new
     names.each { |name| parser.on("--#{name} VALUE") { options[name] = _1 } }
     parser.parse!(argv)

@@ -283,3 +283,20 @@ test("what a part shows is said in words", () => {
   teller.place([]);
   assert.equal(list(), "The parts show nothing now.");
 });
+
+test("a panel is a picture and not a row of LEDs, and a fire on it is said once", () => {
+  const { teller, pass, list, said } = told(["panel"]);
+  const picture = (...colors) => Uint8Array.from({ length: 3 * 64 * 32 }, (_, i) => colors[Math.floor(i / 3) % colors.length][i % 3]);
+  assert.equal(list(), "A panel is dark.");
+  teller.show(0, picture([255, 0, 0]));
+  pass(1000);
+  assert.equal(list(), "A panel is red.");
+  teller.show(0, picture([255, 0, 0], [0, 0, 255]));
+  pass(1000);
+  assert.equal(list(), "A panel shows a picture.");
+  pass(10_000);
+  said.splice(0);
+  pass(60_000, (now) => teller.show(0, picture([255, 0, 0], [now % 200, 0, 0])));
+  assert.equal(list(), "A panel changes its picture many times a second.");
+  assert.ok(said.length <= 2, `${said.length} sayings in a minute`);
+});

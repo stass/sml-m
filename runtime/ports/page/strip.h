@@ -35,6 +35,12 @@ typedef struct smlm_page_strip {
 } smlm_page_strip_t;
 
 /*
+ * The colors of an LED's bytes in the order of a word of the kind but default, a letter
+ * for each: r, g, b or w.
+ */
+const char	*smlm_page_letters_of(uint32_t order);
+
+/*
  * Makes *strip a dark one of leds LEDs, at most SMLM_PAGE_STRIP_LEDS, whose bytes have
  * this order: a word of the kind but default.
  */

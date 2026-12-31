@@ -1,33 +1,43 @@
 # Fragments of a link, each with what the page reads in it.
 
 # Two short texts, plain and compressed, and two that are empty.
-link(id: :plain, chars: 900, marker: "t", pieces: 3).
+link(id: :plain, chars: 900, marker: "tp", pieces: 3).
 half(link: :plain, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :plain, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
 expected_reading(link: :plain, reading: :two_texts).
-link(id: :deflated, chars: 500, marker: "d", pieces: 3).
+link(id: :deflated, chars: 500, marker: "dp", pieces: 3).
 half(link: :deflated, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :deflated, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
 expected_reading(link: :deflated, reading: :two_texts).
-link(id: :empty, chars: 3, marker: "t", pieces: 3).
+link(id: :empty, chars: 4, marker: "tp", pieces: 3).
 half(link: :empty, source: :project, encoded: 1, expands: 1, bytes: 0, utf8: 1).
 half(link: :empty, source: :program, encoded: 1, expands: 1, bytes: 0, utf8: 1).
 expected_reading(link: :empty, reading: :two_texts).
 
+# The same for another board, and one for a board that this page does not draw.
+link(id: :other_board, chars: 900, marker: "ti", pieces: 3).
+half(link: :other_board, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
+half(link: :other_board, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
+expected_reading(link: :other_board, reading: :two_texts).
+link(id: :unknown_board, chars: 900, marker: "tz", pieces: 3).
+half(link: :unknown_board, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
+half(link: :unknown_board, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
+expected_reading(link: :unknown_board, reading: :unknown_form).
+
 # Both texts at their bounds, in the longest link that there is.
-link(id: :longest, chars: 98308, marker: "t", pieces: 3).
+link(id: :longest, chars: 98309, marker: "tp", pieces: 3).
 half(link: :longest, source: :project, encoded: 1, expands: 1, bytes: 8192, utf8: 1).
 half(link: :longest, source: :program, encoded: 1, expands: 1, bytes: 65536, utf8: 1).
 expected_reading(link: :longest, reading: :two_texts).
 
 # One character more, whatever it holds.
-link(id: :one_longer, chars: 98309, marker: "t", pieces: 3).
+link(id: :one_longer, chars: 98310, marker: "tp", pieces: 3).
 half(link: :one_longer, source: :project, encoded: 1, expands: 1, bytes: 8192, utf8: 1).
 half(link: :one_longer, source: :program, encoded: 1, expands: 1, bytes: 65536, utf8: 1).
 expected_reading(link: :one_longer, reading: :too_long).
 
 # A form that this page does not know.
-link(id: :later_form, chars: 700, marker: "e", pieces: 3).
+link(id: :later_form, chars: 700, marker: "ep", pieces: 3).
 half(link: :later_form, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :later_form, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
 expected_reading(link: :later_form, reading: :unknown_form).
@@ -39,41 +49,41 @@ link(id: :nothing, chars: 0, marker: "", pieces: 1).
 expected_reading(link: :nothing, reading: :no_program).
 
 # A link cut short: in the middle, and in a text.
-link(id: :one_text, chars: 300, marker: "t", pieces: 2).
+link(id: :one_text, chars: 300, marker: "tp", pieces: 2).
 expected_reading(link: :one_text, reading: :not_two_texts).
-link(id: :cut_plain, chars: 800, marker: "t", pieces: 3).
+link(id: :cut_plain, chars: 800, marker: "tp", pieces: 3).
 half(link: :cut_plain, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :cut_plain, source: :program, encoded: 0, expands: 1, bytes: 480, utf8: 1).
 expected_reading(link: :cut_plain, reading: :not_encoded).
-link(id: :cut_deflated, chars: 400, marker: "d", pieces: 3).
+link(id: :cut_deflated, chars: 400, marker: "dp", pieces: 3).
 half(link: :cut_deflated, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :cut_deflated, source: :program, encoded: 1, expands: 0, bytes: 300, utf8: 1).
 expected_reading(link: :cut_deflated, reading: :not_expanded).
 
 # A short link that expands past the bound of a text.
-link(id: :bomb, chars: 2000, marker: "d", pieces: 3).
+link(id: :bomb, chars: 2000, marker: "dp", pieces: 3).
 half(link: :bomb, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :bomb, source: :program, encoded: 1, expands: 1, bytes: 65537, utf8: 1).
 expected_reading(link: :bomb, reading: :text_too_long).
 
 # The same with no end: the reader stopped before it could know.
-link(id: :bomb_unfinished, chars: 2000, marker: "d", pieces: 3).
+link(id: :bomb_unfinished, chars: 2000, marker: "dp", pieces: 3).
 half(link: :bomb_unfinished, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :bomb_unfinished, source: :program, encoded: 1, expands: 0, bytes: 65537, utf8: 1).
 expected_reading(link: :bomb_unfinished, reading: :text_too_long).
-link(id: :long_project, chars: 12000, marker: "t", pieces: 3).
+link(id: :long_project, chars: 12000, marker: "tp", pieces: 3).
 half(link: :long_project, source: :project, encoded: 1, expands: 1, bytes: 8193, utf8: 1).
 half(link: :long_project, source: :program, encoded: 1, expands: 1, bytes: 550, utf8: 1).
 expected_reading(link: :long_project, reading: :text_too_long).
 
 # Bytes that are no text, as an image of a program is.
-link(id: :image, chars: 5000, marker: "t", pieces: 3).
+link(id: :image, chars: 5000, marker: "tp", pieces: 3).
 half(link: :image, source: :project, encoded: 1, expands: 1, bytes: 120, utf8: 1).
 half(link: :image, source: :program, encoded: 1, expands: 1, bytes: 3600, utf8: 0).
 expected_reading(link: :image, reading: :not_text).
 
 # Several things wrong: the first is said.
-link(id: :several, chars: 90000, marker: "d", pieces: 3).
+link(id: :several, chars: 90000, marker: "dp", pieces: 3).
 half(link: :several, source: :project, encoded: 1, expands: 1, bytes: 9000, utf8: 0).
 half(link: :several, source: :program, encoded: 1, expands: 0, bytes: 550, utf8: 1).
 expected_reading(link: :several, reading: :text_too_long).

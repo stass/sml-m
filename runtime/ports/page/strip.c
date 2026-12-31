@@ -19,9 +19,8 @@ static_assert(SMLM_COLOR_LED_ONE_HIGH_NS + SMLM_COLOR_LED_ONE_LOW_NS ==
     SMLM_COLOR_LED_ZERO_HIGH_NS + SMLM_COLOR_LED_ZERO_LOW_NS,
     "a byte is as long whatever it says");
 
-/* An LED's bytes in the order in which it takes them, a letter for the color of each. */
-static const char *
-letters_of(uint32_t order)
+const char *
+smlm_page_letters_of(uint32_t order)
 {
 	static const char *const letters[] = {
 		[SMLM_KINDS_WORD_ColorLed_strip_order_rbg] = "rbg",
@@ -103,7 +102,7 @@ smlm_page_strip_lay(smlm_page_strip_t *strip, uint32_t leds, uint32_t order)
 	leds--;
 #endif
 	strip->leds = leds;
-	strip->letters = letters_of(order);
+	strip->letters = smlm_page_letters_of(order);
 	while (strip->letters[strip->led_bytes] != '\0')
 		strip->led_bytes++;
 }

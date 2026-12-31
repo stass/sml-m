@@ -1,13 +1,13 @@
 // site: writes the page as one directory of static files, which any host that serves a
 // directory unchanged can publish.  Run where the repository begins:
 //
-//   node web/build/site.ts TABLES TYPESCRIPT MODULE COMPILER IMAGES WORK SITE
+//   node web/build/site.ts TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE
 //
 // TABLES is the directory of page_tables.ts and of notices.txt, the notices of what the
-// site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULE the board's
-// module, COMPILER the script of the compiler's, with its wasm in the directory of the
-// same name beside it, and IMAGES the directory with what smlmc made of each example:
-// NAME.img and its places, NAME.places.  WORK is this command's own, and SITE is written
+// site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULES that of each
+// board's module, page_BOARD.wasm, COMPILER the script of the compiler's, with its wasm in
+// the directory of the same name beside it, and IMAGES the directory with what smlmc made
+// of each example: NAME.img and its places, NAME.places.  WORK is this command's own, and SITE is written
 // new.  It uses no network.  What it refuses it says in one line, and then there is no
 // SITE.
 
@@ -15,14 +15,14 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
-import { drawing, pictured } from "./drawing.ts";
+import { boards, type DrawnBoard } from "./boards.ts";
+import { pictured } from "./drawing.ts";
 import { examples, type Example } from "./examples.ts";
 import { foreignIn } from "./origins.ts";
 import { drawnProgram, drawnProject, escaped, painted } from "./paint.ts";
 import { tuneFigure } from "./tune.ts";
 
 const WEB = join(import.meta.dirname, "..");
-const CONTACTS = "runtime/ports/rp2/pico_contacts.h";
 
 // The kinds of file on the site: those that a browser reads for more to ask for, which
 // are looked through, and those that it does not.
@@ -36,29 +36,31 @@ class Refusal extends Error {}
 const refuse = (why: string): never => { throw new Refusal(why); };
 
 const places = process.argv.slice(2);
-if (places.length !== 7) throw new Error("usage: site.ts TABLES TYPESCRIPT MODULE COMPILER IMAGES WORK SITE");
-const [tables, typescript, module, compiler, images, work, site] = places as [string, string, string, string, string, string, string];
+if (places.length !== 7) throw new Error("usage: site.ts TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE");
+const [tables, typescript, modules, compiler, images, work, site] = places as [string, string, string, string, string, string, string];
 
 const read = (path: string): string => readFileSync(path, "utf8");
 const programFile = (name: string): string => join("examples", name, `${name}.sml`);
 const projectFile = (name: string): string => join(WEB, "examples", `${name}.toml`);
 const program = (name: string): string => read(programFile(name));
 
-// The names of these lists of the board's table, each with the number of its first GPIO.
-function boardsContacts(...lists: string[]): Map<string, number> {
-  const header = read(CONTACTS);
+// The names of these lists of the header, each with the number of its first GPIO.
+function boardsContacts(file: string, lists: readonly string[]): Map<string, number> {
+  const header = read(file);
   const list = (name: string): string =>
-    new RegExp(`#define\\s+${name}\\(ROW\\)((?:.*\\\\\\n)*.*)`).exec(header)?.[1] ?? refuse(`${CONTACTS} has no ${name}`);
+    new RegExp(`#define\\s+${name}\\(ROW\\)((?:.*\\\\\\n)*.*)`).exec(header)?.[1] ?? refuse(`${file} has no ${name}`);
   const rows = [...lists.map(list).join("").matchAll(/ROW\(\w+, "([^"]+)", (\d+)\)/g)];
   return new Map(rows.map(([, name, pin]) => [name!, Number(pin)]));
 }
+
+type Contacts = Readonly<Record<string, readonly string[]>>;
 
 // The names in the picture of each contact of the board, which prints some under two: one
 // of a pin, and two of a pair for the I2C bus, its data and its clock.  Each pin that the
 // picture has is one of the board's, and each GPIO that the board takes to a contact is
 // in the picture once.
-function picturesContacts(picture: string): Record<string, readonly string[]> {
-  const board = boardsContacts("SMLM_PICO_CONTACTS", "SMLM_PICO_LED");
+function picturesContacts({ header, contacts, pairs }: DrawnBoard, picture: string): Contacts {
+  const board = boardsContacts(header, contacts);
   const named = pictured(picture);
   const strange = named.filter((name) => !board.has(name));
   if (strange.length > 0) refuse(`the picture names contacts that the board has not: ${strange.join(", ")}`);
@@ -69,12 +71,12 @@ function picturesContacts(picture: string): Record<string, readonly string[]> {
   const pinned = (pin: number): string => named[pins.indexOf(pin)] ?? refuse(`the picture has no GPIO ${pin}, which a pair has`);
   return Object.fromEntries([
     ...[...board].map(([name, pin]) => [name, [pinned(pin)]]),
-    ...[...boardsContacts("SMLM_PICO_I2C")].map(([name, data]) => [name, [pinned(data), pinned(data + 1)]]),
+    ...[...boardsContacts(header, pairs)].map(([name, data]) => [name, [pinned(data), pinned(data + 1)]]),
   ]);
 }
 
 // The page's own code, checked and turned into JavaScript.
-function compiled(contacts: Record<string, readonly string[]>, into: string): void {
+function compiled(contacts: Readonly<Record<string, Contacts>>, into: string): void {
   const code = join(work, "code");
   mkdirSync(code);
   for (const path of globSync(join(WEB, "*.ts"))) {
@@ -85,8 +87,10 @@ function compiled(contacts: Record<string, readonly string[]>, into: string): vo
   copyFileSync(join(WEB, "tsconfig.json"), join(code, "tsconfig.json"));
   copyFileSync(join(tables, "page_tables.ts"), join(code, "page_tables.ts"));
   writeFileSync(join(code, "contacts.ts"),
-    `// The board's contacts, each with the names of its pins in the picture.\n` +
-    `export const contacts: Readonly<Record<string, readonly string[] | undefined>> = ${JSON.stringify(contacts, null, 2)};\n`);
+    `// The contacts of each board, each with the names of its pins in the picture.\n` +
+    `import type { Board } from "./page_tables.ts";\n` +
+    `export type Contacts = Readonly<Record<string, readonly string[] | undefined>>;\n` +
+    `export const contacts: Readonly<Record<Board, Contacts>> = ${JSON.stringify(contacts, null, 2)};\n`);
   const checker = join(typescript, "lib/tsc.js");
   if (!existsSync(checker)) refuse("TypeScript is not here: make fetch-web fetches it");
   const command = [checker, "-p", code, "--outDir", into];
@@ -121,14 +125,17 @@ function copied(into: string): void {
   mkdirSync(join(into, "fonts"), { recursive: true });
   for (const name of ["page.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
   for (const path of globSync(join(WEB, "fonts/*.{woff2,txt}"))) copyFileSync(path, join(into, "fonts", basename(path)));
-  copyFileSync(module, join(into, "page.wasm"));
+  for (const { name } of boards) copyFileSync(join(modules, `page_${name}.wasm`), join(into, `${name}.wasm`));
   copyFileSync(compiler, join(into, "page_compiler.js"));
   // Only what the script asks for: an older build may have left its own beside it.
   const [name] = /\bcode-[0-9a-f]+/.exec(read(compiler)) ?? refuse("the compiler's script names no wasm");
   mkdirSync(join(into, "page_compiler.assets"));
   copyFileSync(join(compiler.replace(/\.js$/, ".assets"), `${name}.wasm`), join(into, "page_compiler.assets", `${name}.wasm`));
   copyFileSync("LICENSE", join(into, "license.txt"));
-  copyFileSync(join(tables, "notices.txt"), join(into, "notices.txt"));
+  const notices = read(join(tables, "notices.txt"));
+  const unread = boards.filter(({ name }) => !notices.includes(`${name}.wasm, a board`));
+  if (unread.length > 0) refuse(`the notices are not those of ${unread.map(({ name }) => `${name}.wasm`).join(", ")}`);
+  writeFileSync(join(into, "notices.txt"), notices);
 }
 
 // What the page's compiler makes of each example, by its name.
@@ -181,8 +188,8 @@ function chosenAmong(projects: ReadonlyMap<Example, Project>): Record<"tabs" | "
     [...projects].map(([example, project], i) =>
       drawn(example, project, `data-of="${example.name}"${i === 0 ? "" : " hidden"}`)).join(between);
   return {
-    tabs: [...projects].map(([{ name, tab }, { libraries }], i) =>
-      `<button type="button" aria-pressed="${i === 0}" data-example="${name}" data-libraries="${escaped(libraries.join(" "))}">${tab}</button>`).join(""),
+    tabs: [...projects].map(([{ name, board, tab }, { libraries }], i) =>
+      `<button type="button" aria-pressed="${i === 0}" data-example="${name}" data-libraries="${escaped(libraries.join(" "))}" data-board="${board}">${tab}</button>`).join(""),
     sheets: each(({ name }, project, attributes) =>
       `<div class="sheet" ${attributes}>\n` +
       `      <div class="program"><div class="pair"><pre>${drawnProgram(program(name))}</pre></div></div>\n` +
@@ -196,10 +203,10 @@ function written(): void {
   const answers = builtInPage();
   const projects = new Map(examples.map((example) => [example, projectOf(example, answers.get(example.name)!)]));
   const [first] = projects.values();
-  const picture = drawing(first!.contacts[0]!);
-  const contacts = picturesContacts(picture);
-  for (const [{ name }, project] of projects) {
-    const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts, contact));
+  const pictures = new Map(boards.map((board) => [board, board.picture(first!.contacts[0]!)]));
+  const contacts = Object.fromEntries([...pictures].map(([board, picture]) => [board.name, picturesContacts(board, picture)]));
+  for (const [{ name, board }, project] of projects) {
+    const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts[board]!, contact));
     if (strange.length > 0) refuse(`${name}.toml names ${strange.join(", ")}, which the board has not`);
   }
   const next = join(work, "site");
@@ -207,7 +214,8 @@ function written(): void {
   shipped(answers, next);
   compiled(contacts, next);
   writeFileSync(join(next, "index.html"), filled(read(join(WEB, "index.html")), {
-    board: picture,
+    boards: [...pictures].map(([{ name }, picture], i) =>
+      `<div class="drawn" data-board="${name}"${i === 0 ? "" : " hidden"}>${picture}</div>`).join(""),
     ...chosenAmong(projects),
     "tune.sml": painted(program("tune")),
     "sonar.sml": painted(program("sonar")),

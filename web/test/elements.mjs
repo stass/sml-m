@@ -72,6 +72,7 @@ class Drawn {
     return all;
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  closest(piece) { return this.fits(piece) ? this : this.parent?.closest(piece) ?? null; }
 }
 
 export function elementOf(markup) {

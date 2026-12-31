@@ -4,13 +4,15 @@
 
 # check_page.rb SMLMC RUNNERS WORK [NODE MODULES]
 #
-# Programs on the board that a page draws. SMLMC builds each, and page_runner, which is in
-# the directory RUNNERS, says what a page would see of it: which level a pin has and when,
+# Programs on the boards that a page draws, the Pico where no other is named. SMLMC builds
+# each, and page_runner_BOARD, which is in the directory RUNNERS, says what a page would
+# see of it: which level a pin has and when,
 # how bright its light was, how high its buzzer sounds, the colors of its strip, what is on
 # its screen, and what the program said. The pins of examples/blink are told line by line,
 # and so is every image that the board refuses. The other examples run under presses and
 # turns at stated times, with their own project files, whose contacts are named as the Pico
-# prints them.
+# prints them. The flames burn on the Interstate 75 W, and each picture on its panel is the
+# one that this file works out by itself.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -23,7 +25,8 @@
 # Seeded faults, which must be found: a level inverted at the port and one word of smlm's
 # changed, each in the native build and in the module, a run that goes past its grant, a
 # button that gives the level of its pull while it is down, a strip without its last LED, a
-# humidity with two bits in each other's place, and a module that loads without judging.
+# humidity with two bits in each other's place, a panel with a row in another's place and one
+# with red for blue, a table with one name wrong, and a module that loads without judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -33,7 +36,7 @@ require "timeout"
 require_relative "../../../compiler/test/end_to_end/acts"
 require_relative "../../../compiler/test/end_to_end/fault_lines"
 
-# The glass of a screen by the dots that page_runner tells: eight in two digits of hex.
+# The glass of a screen by the dots that page_runner_BOARD tells: eight in two digits of hex.
 class ToldGlass < Glass
   def initialize(told)
     super()
@@ -163,6 +166,33 @@ class PageCheck
     > held.toml:8: heap_space_bytes = 200000: the program needs more memory than this board has, and this is its largest size.
     > The board runs no program until this is put right.
   WORDS
+
+  # The board with the panel, whose program has more to do in a turn, and what is on it.
+  WALL = { board: "interstate75w", grant: 500_000 }.freeze
+  WALL_WIDTH = 64
+  WALL_LEDS = WALL_WIDTH * 32
+  # The panel and the board's own light and button at once: a press lights the one, and an
+  # LED in a corner of the other.
+  ALL_AT_ONCE = <<~SML
+    val (red, black) = (Color.rgb (200, 0, 0), Color.rgb (0, 0, 0))
+    fun main {panel : ColorLed.strip, led : ColorLed.strip, a : Pin.input} =
+      let
+        val color = if Pin.read a then black else red
+      in
+        ( ColorLed.set (panel, 2047, color); ColorLed.show panel
+        ; ColorLed.set (led, 0, color); ColorLed.show led
+        ; Process.sleep (Time.fromMilliseconds 50)
+        ; main {panel = panel, led = led, a = a} )
+      end
+  SML
+  OWN_PARTS = <<~TOML
+    [devices]
+    panel = { at = "HUB75", pixels = 2048 }
+    led = { at = "LED", pixels = 1 }
+    a = { at = "A", pull = "up" }
+  TOML
+  # The names that the table of the board has for an output pin.
+  NO_SUCH_PIN = 'this board has no output pin GP15. It has: SDA SCL$'
 
   # Of the wave of examples/dimmer.
   PERIOD_US = 983
@@ -303,6 +333,33 @@ class PageCheck
     found_out("a strip without its last LED", native(image, 60, "_seed_one_short"), seen)
   end
 
+  # Each picture of the fire, from the first that is not black, and no other: the program
+  # shows thirty in a second, and the panel has each before the next.
+  def burns
+    image = example("flames", {})
+    seen = run("examples/flames", image, 150, **WALL)
+    pictures = panels(seen).map(&:last)
+    expected = fires.lazy.drop_while { |picture| picture.flatten.sum.zero? }.first(pictures.size)
+    unlike = pictures.zip(expected).index { |shown, burnt| shown != burnt }
+    wrong("examples/flames", "picture #{unlike} of #{pictures.size} is another") if unlike || pictures.size < 40
+    ["a row in another's place", "red for blue"].zip(%w[_seed_row_shifted _seed_red_for_blue]) do |fault, seed|
+      found_out(fault, native(image, 150, seed, **WALL), seen)
+    end
+    found_out("a name wrong in the table", native(image, 150, "_seed_named_wrong", **WALL), seen, start: NO_DEVICE)
+  end
+
+  def lights_all_at_once
+    image = built("own_parts", ALL_AT_ONCE, toml: OWN_PARTS)
+    presses = hands(PRESSED, 100_000 => 1, 200_000 => 0)
+    seen = run("a panel, a light and a button", image, 60, hands: presses, **WALL)
+    corners = panels(seen).map { |time, colors| [time / 100_000, colors.last] }
+    lights = strips(seen).map { |time, colors| [time / 100_000, *colors] }
+    expected = [[1, [200, 0, 0]], [2, [0, 0, 0]]]
+    wrong("a panel, a light and a button", "#{corners} and #{lights}:\n#{seen}") unless [corners, lights] == [expected, expected]
+    elsewhere = run("a pin that the board has not", built("no_pin", File.read("#{BLINK}.sml")), 5, project: "no_pin", **WALL)
+    wrong("a pin that the board has not", elsewhere) unless elsewhere.match?(/#{NO_SUCH_PIN}/)
+  end
+
   # The sensor's two numbers on the screen, as they are at first and as a hand sets them
   # then; and with the screen's address changed to one at which the board has nothing, the
   # library's words.
@@ -364,8 +421,10 @@ class PageCheck
   end
 
   def module_itself
-    said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page.wasm"))
-    wrong("the module", said) unless said.empty?
+    { "pico" => 704, "interstate75w" => 960 }.each do |board, kib|
+      said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page_#{board}.wasm"), kib.to_s)
+      wrong("the module of #{board}", said) unless said.empty?
+    end
   end
 
   # Every forbidden sample is refused in the module, and by the rule that it breaks in the
@@ -378,9 +437,9 @@ class PageCheck
     return wrong("the forbidden samples", said) unless said.empty?
 
     count = File.readlines(File.join(samples, "list")).size
-    seen = refusals(samples, "page")
+    seen = refusals(samples, "page_pico")
     wrong("the forbidden samples in the module", seen) unless count > 300 && seen == "#{count} samples\n"
-    return if refusals(samples, "page_seed_unjudged").match?(/: start 0 /)
+    return if refusals(samples, "page_pico_seed_unjudged").match?(/: start 0 /)
 
     wrong("a module that loads without judging, seeded", "not found out")
   end
@@ -389,7 +448,7 @@ class PageCheck
 
   def refusals(samples, name)
     output(@node, File.join(IN_NODE, "page_forbidden.mjs"), samples,
-           *[name, "page_test_role"].map { File.join(@modules, "#{_1}.wasm") })
+           *[name, "page_pico_test_role"].map { File.join(@modules, "#{_1}.wasm") })
   end
 
   def wrong(what, message)
@@ -439,21 +498,21 @@ class PageCheck
   end
 
   # project: the name of the program whose project file the board is told of; libraries:
-  # the bits of those that the file names; hands: what a hand sets.
-  def native(image, runs, seed = "", **told)
-    output(File.join(@runners, "page_runner#{seed}"), image, GRANT.to_s, runs.to_s, *arguments(**told))
+  # the bits of those that the file names; hands: what a hand sets; grant: the fuel of a run.
+  def native(image, runs, seed = "", board: "pico", grant: GRANT, **told)
+    output(File.join(@runners, "page_runner_#{board}#{seed}"), image, grant.to_s, runs.to_s, *arguments(**told))
   end
 
-  def in_module(image, runs, seed = "", **told)
-    output(@node, File.join(IN_NODE, "page_runner.mjs"), File.join(@modules, "page#{seed}.wasm"),
-           image, GRANT.to_s, runs.to_s, *arguments(**told))
+  def in_module(image, runs, seed = "", board: "pico", grant: GRANT, **told)
+    output(@node, File.join(IN_NODE, "page_runner.mjs"), File.join(@modules, "page_#{board}#{seed}.wasm"),
+           image, grant.to_s, runs.to_s, *arguments(**told))
   end
 
   def arguments(project: nil, libraries: 0, hands: [])
     [project ? File.join(@work, "#{project}.project") : "-", libraries.to_s, *hands]
   end
 
-  # A hand on the program's first device, for page_runner: each value of what at its time.
+  # A hand on the program's first device, for page_runner_BOARD: each value of what at its time.
   def hands(what, values) = values.map { |time, value| "#{time}:0:#{what}:#{value}" }
 
   def file(name, bytes)
@@ -463,9 +522,32 @@ class PageCheck
   end
 
   # What the program's strip showed: each time and the colors of its LEDs from then on.
-  def strips(seen)
-    seen.scan(/^(\d+) strip \d+ (\h+)$/).map { |time, colors| [Integer(time), [colors].pack("H*").bytes.each_slice(3).to_a] }
+  def strips(seen, part = "strip")
+    seen.scan(/^(\d+) #{part} \d+ (\h+)$/).map { |time, colors| [Integer(time), [colors].pack("H*").bytes.each_slice(3).to_a] }
   end
+
+  def panels(seen) = strips(seen, "panel")
+
+  # The pictures of examples/flames, one after another, by its own rule: a heat for each LED
+  # and for a row of embers below the last, and a row of numbers that looks like chance.
+  def fires
+    heats = Array.new(WALL_LEDS + WALL_WIDTH + 1, 0)
+    number = 1
+    Enumerator.produce do
+      WALL_LEDS.upto(heats.size - 2) do |ember|
+        heats[ember] = (heats[ember] + number / 410 - 80).clamp(0, 255)
+        number = following(number)
+      end
+      WALL_LEDS.times do |led|
+        below = heats[led + WALL_WIDTH - 1, 3]
+        heats[led] = [(below[0] + 2 * below[1] + below[2] - number / 2048) / 4, 0].max
+        number = following(number)
+      end
+      heats.first(WALL_LEDS).map { |heat| [(2 * heat - 20).clamp(0, 170), ((heat - 70) * 3 / 4).clamp(0, 110), 0] }
+    end
+  end
+
+  def following(number) = (number * 25_173 + 13_849) % 65_536
 
   # The color of the rainbow at a place of the wheel of 256: red, green and blue in thirds
   # of it, each of which rises to 255 and falls, dimmed to 40 of 255.
@@ -535,6 +617,8 @@ check.follows_the_knob
 check.plays
 check.lights_a_color
 check.runs_a_rainbow
+check.burns
+check.lights_all_at_once
 check.prints
 check.tells_the_climate
 check.reads_both_numbers

@@ -35,20 +35,22 @@ const image = readFileSync(join(SITE, "blink.img"));
 const FRAGMENTS = {
   plain: plain(PROJECT, PROGRAM),
   deflated: deflated(PROJECT, PROGRAM),
-  empty: "t..",
+  empty: "tp..",
   longest: plain("a".repeat(projectBytes), "b".repeat(programBytes)),
   one_longer: `${plain("a".repeat(projectBytes), "b".repeat(programBytes))}A`,
   later_form: plain(PROJECT, PROGRAM).replace("t", "e"),
+  other_board: plain(PROJECT, PROGRAM).replace("p", "i"),
+  unknown_board: plain(PROJECT, PROGRAM).replace("p", "z"),
   heading: "download",
   nothing: "",
-  one_text: `t.${encoded(PROJECT)}`,
-  cut_plain: `t.${encoded(PROJECT)}.${encoded(PROGRAM).slice(0, 41)}`,
-  cut_deflated: `d.${pressed(PROJECT)}.${encoded(deflateRawSync(PROGRAM).subarray(0, 30))}`,
+  one_text: `tp.${encoded(PROJECT)}`,
+  cut_plain: `tp.${encoded(PROJECT)}.${encoded(PROGRAM).slice(0, 41)}`,
+  cut_deflated: `dp.${pressed(PROJECT)}.${encoded(deflateRawSync(PROGRAM).subarray(0, 30))}`,
   bomb: deflated(PROJECT, "b".repeat(programBytes + 1)),
-  bomb_unfinished: `d.${pressed(PROJECT)}.${encoded(deflateRawSync("b".repeat(50_000_000)).subarray(0, 40_000))}`,
+  bomb_unfinished: `dp.${pressed(PROJECT)}.${encoded(deflateRawSync("b".repeat(50_000_000)).subarray(0, 40_000))}`,
   long_project: plain("a".repeat(projectBytes + 1), PROGRAM),
   image: plain(PROJECT, image),
-  several: `d.${encoded(deflateRawSync(Buffer.alloc(9000, 0xff)))}.${encoded(deflateRawSync(PROGRAM).subarray(0, 30))}`,
+  several: `dp.${encoded(deflateRawSync(Buffer.alloc(9000, 0xff)))}.${encoded(deflateRawSync(PROGRAM).subarray(0, 30))}`,
 };
 
 async function assertRead({ read }) {
@@ -71,17 +73,18 @@ test("the two texts come back as they went in, each by a short link", async () =
   const noise = Array.from({ length: programBytes }, ((random) => () => String.fromCharCode(33 + random(94)))(madeRandom(1))).join("");
   const strange = [["", ""], ["\ufeff\r\n", "<b>&amp;</b>\0\u202e\u{1f600}"], [noise.slice(0, projectBytes), noise], ["a".repeat(projectBytes), "\u00e9".repeat(programBytes / 2)]];
   for (const [project, program] of [...shipped, ...strange]) {
-    const fragment = await link.written({ project, program });
-    assert.match(fragment, /^[td]\.[\w-]*\.[\w-]*$/);
+    const board = project.includes("HUB75") ? "interstate75w" : "pico";
+    const fragment = await link.written({ board, project, program });
+    assert.match(fragment, /^[td][pi]\.[\w-]*\.[\w-]*$/);
     assert.ok(fragment.length <= Math.min(linkChars, plain(project, program).length));
-    assert.deepEqual(await link.read(fragment), { project, program });
+    assert.deepEqual(await link.read(fragment), { board, project, program });
   }
   // The longer of two forms is not taken, and a browser that compresses nothing has a link too.
-  assert.equal(await link.written({ project: "", program: "x" }), "t..eA");
+  assert.equal(await link.written({ board: "pico", project: "", program: "x" }), "tp..eA");
   const { CompressionStream } = globalThis;
   try {
     globalThis.CompressionStream = class { constructor() { throw new TypeError("no such format"); } };
-    assert.equal(await link.written({ project: PROJECT, program: PROGRAM.repeat(9) }), plain(PROJECT, PROGRAM.repeat(9)));
+    assert.equal(await link.written({ board: "pico", project: PROJECT, program: PROGRAM.repeat(9) }), plain(PROJECT, PROGRAM.repeat(9)));
   } finally {
     globalThis.CompressionStream = CompressionStream;
   }
@@ -92,7 +95,7 @@ test("a browser that unpacks nothing refuses a packed link and reads another", a
   try {
     globalThis.DecompressionStream = undefined;
     assert.equal(await link.read(FRAGMENTS.deflated), "not_expanded");
-    assert.deepEqual(await link.read(FRAGMENTS.plain), { project: PROJECT, program: PROGRAM });
+    assert.deepEqual(await link.read(FRAGMENTS.plain), { board: "pico", project: PROJECT, program: PROGRAM });
   } finally {
     globalThis.DecompressionStream = DecompressionStream;
   }
@@ -144,6 +147,7 @@ test("a reader with no bound, or with another fault, is seen", async () => {
     ["text", "fatal: true", "fatal: false"],
     ["rank", "refusal[one].rank - refusal[other].rank", "refusal[other].rank - refusal[one].rank"],
     ["more", "pieces.length > 2", "false"],
+    ["any_board", "each].marker === marker.slice(1)", "each].marker !== marker.slice(1)"],
   ];
   for (const [name, right, wrong] of seeds) {
     const other = await seeded(name, "link.js", right, wrong);
@@ -185,7 +189,7 @@ function madeVisit({ madeOpening }, last) {
 
 test("a link is followed when the page begins and whenever the address changes", async () => {
   const opening = await of(SITE, "opening.js");
-  const [A, B, damaged] = ["t..eA", "t..eQ", "t..e"];
+  const [A, B, damaged] = ["tp..eA", "tp..eQ", "tp..e"];
   const { go, did, leave } = madeVisit(opening);
   await go(A);
   // The page's own program does not begin beneath it.
@@ -240,9 +244,9 @@ test("a shared link holds the texts as they are, and goes when they change", asy
   const [button, field, told] = [new Plain(), new Plain(), new Plain()];
   Object.assign(field, { focus: () => field.dispatchEvent(new Event("focus")), select() { this.isSelected = true; } });
   let copied = true;
-  let texts = { project: PROJECT, program: PROGRAM };
+  let texts = { board: "interstate75w", project: PROJECT, program: PROGRAM };
   globalThis.document = { execCommand: (command) => copied && command === "copy" && field.isSelected };
-  const sharing = madeSharing({ button, field, told, address: () => "http://page.example/dir/?from=1#t..eA", texts: () => texts });
+  const sharing = madeSharing({ button, field, told, address: () => "http://page.example/dir/?from=1#tp..eA", texts: () => texts });
   const press = async (meanwhile = () => {}) => {
     button.dispatchEvent(new Event("click"));
     meanwhile();
@@ -310,35 +314,35 @@ function assertKept(code) {
   const { desk, type, press, back } = madePage(code, storage);
   assert.ok(desk.isShipped());
   type("mine");
-  open(desk, "t.one", one);
+  open(desk, "tp.one", one);
   // What a link brought is no text of the site's, which alone runs unasked.
   assert.deepEqual([desk.name(), desk.texts(), desk.isShipped(), desk.isOfLink(), back.hidden], ["shared", one, false, true, true]);
-  assert.deepEqual([desk.link(), desk.lastLink()], ["t.one", undefined]);
+  assert.deepEqual([desk.link(), desk.lastLink()], ["tp.one", undefined]);
   desk.choose("blink");
   assert.deepEqual([desk.texts().program, desk.link()], ["mine", undefined]);
   // A change to a link's program goes back to it, and is found again behind it.
   desk.choose("shared");
   type("one of mine");
   assert.deepEqual([desk.isShipped(), desk.isOfLink(), back.textContent], [false, false, "Put the link's program back"]);
-  open(desk, "t.two", two);
+  open(desk, "tp.two", two);
   assert.deepEqual([desk.texts(), back.hidden], [two, true]);
   type("two of mine");
-  open(desk, "t.one", one);
+  open(desk, "tp.one", one);
   assert.equal(desk.texts().program, "one of mine");
   press();
   assert.deepEqual([desk.texts(), desk.isOfLink(), back.textContent], [one, true, "Take my text again"]);
   // Every end of a line is one in an editor, and that is no change.
-  open(desk, "t.ends", { project: "a\r\nb", program: "c\rd" });
+  open(desk, "tp.ends", { project: "a\r\nb", program: "c\rd" });
   assert.deepEqual([desk.texts(), desk.isOfLink()], [{ project: "a\nb", program: "c\nd" }, true]);
   // The page loaded again: at its own address with the visitor's example, and at the
   // link with what was put aside.
   const again = madePage(code, storage);
-  assert.deepEqual([again.desk.name(), again.desk.texts().program, again.desk.lastLink()], ["blink", "mine", "t.two"]);
-  open(again.desk, "t.one", one);
+  assert.deepEqual([again.desk.name(), again.desk.texts().program, again.desk.lastLink()], ["blink", "mine", "tp.two"]);
+  open(again.desk, "tp.one", one);
   assert.deepEqual(again.desk.texts(), one);
   again.press();
   assert.equal(again.desk.texts().program, "one of mine");
-  open(again.desk, "t.two", two);
+  open(again.desk, "tp.two", two);
   assert.equal(again.desk.texts().program, "two of mine");
 }
 
@@ -359,7 +363,7 @@ test("whatever a link's program is made of, it is shown whole", async () => {
   const { desk, inks } = madePage(await of(SITE, "desk.js"), madeStorage());
   for (const sign of ["\u0001", "\n", "x ", "\u202e\n", "(*"]) {
     const texts = { project: sign.repeat(projectBytes / 4), program: sign.repeat(programBytes / Buffer.byteLength(sign)) };
-    desk.hold("t.many", texts);
+    desk.hold("tp.many", texts);
     desk.choose("shared");
     assert.deepEqual(desk.texts(), texts);
     // Its lines are drawn one below another, with no sign between them.

@@ -2,11 +2,14 @@
 // A browser sends that part to no server.  What a link holds is whatever its maker wrote,
 // so it is read within bounds: its length, and that of each text while it is unpacked.
 
-import { constants, linkForm, refusal, type Refusal } from "./page_tables.ts";
+import { board as boards, constants, linkForm, refusal, type Board, type Refusal } from "./page_tables.ts";
 import type { Texts } from "./texts.ts";
 
+// The texts with the board that they were written for.
+export type Linked = Texts & { readonly board: Board };
+
 // "no_program": the fragment is a place in the page, or nothing.
-export type Reading = Texts | Refusal | "no_program";
+export type Reading = Linked | Refusal | "no_program";
 
 const LETTERS = constants.linkAlphabet;
 const valueOf: ReadonlyMap<string, number> = new Map([...LETTERS].map((letter, value) => [letter, value]));
@@ -95,13 +98,14 @@ export async function read(fragment: string): Promise<Reading> {
   if (!fragment.includes(constants.linkSeparator)) return "no_program";
   if (fragment.length > constants.linkChars) return "too_long";
   const [marker, ...pieces] = fragment.split(constants.linkSeparator);
-  const form = Object.values(linkForm).find((each) => each.marker === marker);
-  if (form === undefined) return "unknown_form";
+  const form = Object.values(linkForm).find((each) => each.marker === marker!.slice(0, 1));
+  const board = (Object.keys(boards) as Board[]).find((each) => boards[each].marker === marker!.slice(1));
+  if (form === undefined || board === undefined) return "unknown_form";
   const [first, second] = pieces;
   if (first === undefined || second === undefined || pieces.length > 2) return "not_two_texts";
   const project = await half(first, form.compressed, constants.projectBytes);
   const program = await half(second, form.compressed, constants.programBytes);
-  if (typeof project !== "string" && typeof program !== "string") return { project: project.text, program: program.text };
+  if (typeof project !== "string" && typeof program !== "string") return { board, project: project.text, program: program.text };
   // Of two reasons the one that comes first is given.
   const [why] = [project, program].filter((each) => typeof each === "string").sort((one, other) => refusal[one].rank - refusal[other].rank);
   return why!;
@@ -109,10 +113,10 @@ export async function read(fragment: string): Promise<Reading> {
 
 // The fragment for texts within the bounds: compressed where the browser has the means
 // and the link gets shorter by it.
-export async function written({ project, program }: Texts): Promise<string> {
+export async function written({ board, project, program }: Linked): Promise<string> {
   const texts = [project, program].map((text) => toBytes.encode(text));
   const inForm = (form: keyof typeof linkForm, pieces: readonly Uint8Array[]): string =>
-    [linkForm[form].marker, ...pieces.map(encoded)].join(constants.linkSeparator);
+    [linkForm[form].marker + boards[board].marker, ...pieces.map(encoded)].join(constants.linkSeparator);
   const plain = inForm("plain", texts);
   try {
     const pressed = await Promise.all(texts.map((text) => through(new CompressionStream("deflate-raw"), text, Infinity)));

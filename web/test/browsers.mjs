@@ -13,7 +13,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { firstScreen } from "./budget.mjs";
+import { examples } from "../build/examples.ts";
+import { BOARDS, filesOfBoard, firstScreen } from "./budget.mjs";
 import { madeInternet, PAGE } from "./internet.mjs";
 import { ENGINES, engineOf } from "./visitor.mjs";
 
@@ -135,24 +136,35 @@ async function firstVisit(visitor, internet) {
   assert.ok(again.length === 0 || again.join() === "page_tables.js", `asked for again: ${again}`);
 }
 
-async function everyExample(visitor) {
+async function everyExample(visitor, internet) {
   await visitor.open(PAGE);
   const names = await visitor.ask(() =>
     [...document.querySelectorAll("#tabs button:not([hidden])")].map(({ dataset }) => dataset.example));
   assert.ok(names.length > 7);
+  const chosen = new Set();
   for (const name of names) {
     await visitor.click(tab(name));
     await runs(visitor);
+    chosen.add(examples.find((example) => example.name === name).board);
+    const early = BOARDS.filter((board) => !chosen.has(board)).flatMap((board) => filesOfBoard(SITE, board))
+      .filter((file) => internet.files.includes(file));
+    assert.deepEqual(early, [], "asked for with no program for its board");
     // The parts as they are drawn from here on, and not what a hand's own part shows of it.
+    // A panel is a canvas, whose elements stay as they are: there the dots have to change.
     await visitor.ask(() => {
+      const drawn = document.querySelector("#board .drawn:not([hidden])");
+      const canvas = drawn.querySelector("canvas");
+      const dots = () => canvas?.toDataURL();
+      const before = dots();
+      globalThis.hasChanged = () => changes > 0 || dots() !== before;
       globalThis.changes = 0;
       globalThis.watcher?.disconnect();
       globalThis.watcher = new MutationObserver((records) => { changes += records.length; });
-      watcher.observe(document.querySelector("#board svg"), { subtree: true, childList: true, attributeFilter: ["d", "fill", "opacity"] });
+      watcher.observe(drawn.querySelector("svg"), { subtree: true, childList: true, attributeFilter: ["d", "fill", "opacity"] });
     });
     const hands = await visitor.ask(() => ["key", "turn", "temperature", "humidity"].filter((id) => document.getElementById(id).checkVisibility()));
     for (const id of hands) await visitor.click(`#${id}`, id === "key" ? 0.5 : 0.8);
-    await visitor.until(`something new in the picture of ${name}`, () => changes > 0);
+    await visitor.until(`something new in the picture of ${name}`, () => hasChanged());
     await visitor.ask(() => { watcher.disconnect(); });
     assert.ok(await visitor.ask(() => document.documentElement.scrollWidth <= innerWidth), `${name} is wider than the window`);
     assert.equal(await visitor.text("go"), "Stop");
@@ -160,6 +172,10 @@ async function everyExample(visitor) {
     await says(visitor, "Stopped.");
     await isStopped(visitor);
   }
+  // From the last board back to the first.
+  await visitor.click(tab(names[0]));
+  await blinks(visitor);
+  assert.ok(await visitor.ask(() => document.querySelector('[data-part="light"]').checkVisibility()));
 }
 
 async function pressAndSlider(visitor) {
@@ -213,7 +229,7 @@ async function waitsForRun(reader, internet, link, text) {
   assert.equal(await reader.text("out"), CAME);
   assert.equal(await reader.ask((field) => document.querySelector(field).value, FIELD), text);
   await isStopped(reader);
-  assert.deepEqual(internet.files.filter((name) => ["board_worker.js", "board.js", "page.wasm"].includes(name)), []);
+  assert.deepEqual(internet.files.filter((name) => ["board_worker.js", "board.js", ...BOARDS.map((board) => `${board}.wasm`)].includes(name)), []);
 }
 
 // The reader's own text of an example stays when the link is opened again.
@@ -246,6 +262,22 @@ async function linkMadeAndOpened(visitor, internet, another) {
   await reader.click("#go");
   await isSteady(reader);
   await keepsOwnText(reader, link);
+}
+
+// The board of a link is that of its program, whichever the page draws at first.
+async function linkOfAnotherBoard(visitor, internet, another) {
+  await visitor.open(PAGE);
+  await visitor.click(tab("flames"));
+  await runs(visitor, "a panel");
+  await visitor.click("#share");
+  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
+  const [link, text] = await visitor.ask((field) => [document.getElementById("link").value, document.querySelector(field).value], FIELD);
+  const reader = await another();
+  await waitsForRun(reader, internet, link, text);
+  await reader.click("#go");
+  await reader.until("a word of the board", () => /Running|no device/.test(document.getElementById("out").textContent));
+  assert.match(await reader.text("out"), /^Running, with a panel of 64 by 32 LEDs on HUB75\./);
+  assert.ok(!internet.files.includes("pico.wasm"), "the first board is asked for too");
 }
 
 async function tabTo(visitor, name, key = "Tab") {
@@ -325,6 +357,7 @@ const DRIVES = {
   "a press and a slider arrive": pressAndSlider,
   "an edit and Run change the light, and a mistake is marked at its line": editAndMistake,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
+  "a link for another board runs on that one": linkOfAnotherBoard,
   "the keys alone do all of it": keysAlone,
 };
 
@@ -362,8 +395,14 @@ const SEEDS = {
     drive: linkMadeAndOpened, faults: { "page.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
     said: /'Running, with a light on GP15\.'/,
   },
+  "a link's program on the first board": {
+    drive: linkOfAnotherBoard, faults: { "page.js": changed("boardOfLink = name;", "") }, said: /no device/,
+  },
+  "a board that nobody chose": {
+    drive: everyExample, faults: { "page.js": (text) => `${text}\nfetch("interstate75w.wasm");` }, said: /asked for with no program for its board/,
+  },
   "a board that comes before Run": {
-    drive: linkMadeAndOpened, faults: { "page.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); newBoard();") }, said: /board_worker\.js/,
+    drive: linkMadeAndOpened, faults: { "page.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); seat.worker();") }, said: /board_worker\.js/,
   },
 };
 

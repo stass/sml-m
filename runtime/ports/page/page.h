@@ -134,10 +134,11 @@ SMLM_PAGE_EXPORT(device_field_bytes) uint32_t	smlm_page_device_field_bytes(
     uint32_t device);
 
 /*
- * A strip of color LEDs: how many it has, by the program's project file and at most
- * SMLM_PAGE_STRIP_LEDS, and the color of each as it is now, from the contact on: three
- * bytes, red, green and blue, with what the LED has of white in each.  They are there
- * until the next call of any function.  Of another device no LEDs, and null.
+ * A strip of color LEDs or a panel: how many LEDs it has, of a strip by the program's
+ * project file and at most SMLM_PAGE_STRIP_LEDS, and the color of each as it is now, from
+ * the contact on or, of a panel, along the rows from the top left: three bytes, red, green
+ * and blue, with what the LED has of white in each.  They are there until the next call of
+ * any function.  Of another device no LEDs, and null.
  */
 SMLM_PAGE_EXPORT(device_leds) uint32_t	smlm_page_device_leds(uint32_t device);
 SMLM_PAGE_EXPORT(device_colors) const uint8_t	*smlm_page_device_colors(

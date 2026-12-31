@@ -2,9 +2,8 @@
 // it changes: a program in a link, which is shown and waits for Run, or a place in the
 // page, at which nothing changes.
 
-import { read } from "./link.ts";
+import { read, type Linked } from "./link.ts";
 import type { Refusal } from "./page_tables.ts";
-import type { Texts } from "./texts.ts";
 
 export type Page = {
   // What the address holds after its # now.
@@ -13,7 +12,7 @@ export type Page = {
   shown(): string | undefined;
   last(): string | undefined;
   // Puts what a link holds in the place for it, and shows that place.
-  hold(link: string, texts: Texts): void;
+  hold(link: string, held: Linked): void;
   show(): void;
   // Begins with a program of the page's own.
   begin(): void;
@@ -37,9 +36,9 @@ export function madeOpening(page: Page): () => Promise<void> {
   let isHeld = false;
   let isRefused = false;
 
-  function hold(link: string, texts: Texts): void {
+  function hold(link: string, held: Linked): void {
     isHeld = true;
-    page.hold(link, texts);
+    page.hold(link, held);
   }
 
   // The program that the visitor changed last of those that came in links is at hand,

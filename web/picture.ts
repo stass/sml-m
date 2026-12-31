@@ -1,8 +1,10 @@
-// picture: the drawn board in the page.  The build drew each part in its place; the page
-// shows those that are on its bench, each with its wires to the program's contacts.
+// picture: the drawn Pico in the page, and what the picture of any board is to the page.
+// The build drew each part in its place; the page shows those that are on its bench, each
+// with its wires to the program's contacts.
 
 import { contacts } from "./contacts.ts";
 import { showing, type Change, type Placed } from "./page_tables.ts";
+import { madePointing, pinsOf } from "./pointing.ts";
 import { show } from "./text.ts";
 import {
   BUTTON, canStand, HALF_TURN, heightWith, KNOB, LED_PITCH, ledAt, LEDS_IN_ROW, line, places, SCALE, tips, waysTo, WIDTH, x, y,
@@ -12,16 +14,13 @@ import {
 // The contact of the board's own light, which has no wire.
 const OWN = "LED";
 
-// The pins of a device in the picture's names, or none where it has not got its contact.
-const pinsOf = ({ contacts: [name] }: Placed): readonly string[] => (name === undefined ? undefined : contacts[name]) ?? [];
-
 // What the picture has for each device of the bench: the board's own light, the part in
 // its place, or nothing where that place is taken or there is none.
 export function standing(bench: readonly Placed[]): readonly (Placeable | typeof OWN | undefined)[] {
   const taken = new Set<string>();
   return bench.map((placed) => {
     const { part } = placed;
-    const pins = pinsOf(placed);
+    const pins = pinsOf(contacts.pico, placed);
     if (pins.length === 0 || !canStand(part)) return undefined;
     if (pins[0] === OWN) return part === "light" ? OWN : undefined;
     const { spot } = places[part];
@@ -47,7 +46,7 @@ export function outlined(dots: Uint8Array): string {
 }
 
 // The share of a screen's light that a share of the LED's light needs.
-const encoded = (light: number): number => (light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055);
+export const encoded = (light: number): number => (light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055);
 
 // The color of an LED on a page.  Its hue is the one that was sent.  An eye finds an LED
 // at a sixth of its light nearly as bright as at all of it, and a page would show that
@@ -97,9 +96,8 @@ export function madePicture(root: Element, over: Readonly<Record<"button" | "pot
   const dots = found(".dots");
   const leds = found(".leds");
   const [led] = leds.children;
-  // The pins or the light of the picture that each device of the bench is on, and what is
-  // drawn for it.
-  let pins: (readonly string[])[] = [];
+  const pointing = madePointing(root, contacts.pico);
+  // What is drawn for each device of the bench.
   let drawn: (Element | undefined)[] = [];
 
   function glow(element: Element, brightness: number): void {
@@ -162,14 +160,15 @@ export function madePicture(root: Element, over: Readonly<Record<"button" | "pot
   }
 
   return {
+    ...pointing,
     place(bench) {
-      pins = bench.map(pinsOf);
       const stand = standing(bench);
       drawn = stand.map((stands, device) => {
         if (stands === undefined) return undefined;
         if (stands === OWN) return own;
-        return wired(found(`svg [data-part="${stands}"]`), waysTo(stands, pins[device]!));
+        return wired(found(`svg [data-part="${stands}"]`), waysTo(stands, pinsOf(contacts.pico, bench[device]!)));
       });
+      pointing.lay(bench, drawn);
       for (const element of root.querySelectorAll("svg [data-part]")) {
         element.classList.toggle("away", !drawn.includes(element));
       }
@@ -190,29 +189,11 @@ export function madePicture(root: Element, over: Readonly<Record<"button" | "pot
       else if (part === "strip") showColors(reading);
     },
     darken: quiet,
-    mark(device) {
-      for (const element of root.querySelectorAll("svg .lit")) element.classList.remove("lit");
-      if (device !== undefined) drawn[device]?.classList.add("lit");
-    },
     press(down) {
       found('svg [data-part="button"]').classList.toggle("down", down);
     },
     turn(share) {
       found(".hand").setAttribute("transform", `rotate(${(2 * share - 1) * HALF_TURN})`);
-    },
-    deviceAt(element) {
-      const part = element.closest("[data-part]")?.getAttribute("data-part");
-      const pin = element.closest("[data-contact]")?.getAttribute("data-contact");
-      const device = part !== undefined
-        ? drawn.findIndex((each) => each?.getAttribute("data-part") === part)
-        : pins.findIndex((each) => pin != null && each.includes(pin));
-      return device < 0 ? undefined : device;
-    },
-    described(contact) {
-      const drawnPins = [...root.querySelectorAll("[data-contact]")];
-      const says = (contacts[contact] ?? []).map((pin) =>
-        drawnPins.find((each) => each.getAttribute("data-contact") === pin)!.getAttribute("data-says"));
-      return says.join(", and ") || contact;
     },
   };
 }

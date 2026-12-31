@@ -1,25 +1,35 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The board that a page draws, built for this machine: test_parts looks at the parts
+# The boards that a page draws, built for this machine: test_parts looks at the parts
 # apart from any program, test_page_pulses at the line of timed pulses, test_page drives
-# the board on programs written by hand, and page_runner on a program's image, for the
-# comparison with the WebAssembly module (check_page.rb).  Each seed is the port with one
-# fault, which one named case of test_page or test_parts finds, or the comparison.
+# the Pico on programs written by hand, and page_runner_BOARD a board on a program's image,
+# for the comparison with its WebAssembly module (check_page.rb).  Each seed is the port
+# with one fault, which one named case of test_page or test_parts finds, or the comparison.
 
 include(${CMAKE_CURRENT_LIST_DIR}/page.cmake)
 
 # The board alone, and with each fault: a library of each, which has no C library in it.
 add_library(smlm_page STATIC)
-smlm_page_board(smlm_page)
+smlm_page_board(smlm_page pico)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
     whole_period pulled half_turn no_library red_first no_latch one_short
-    column_right any_address bit_exchanged no_sign turn_left)
+    column_right any_address bit_exchanged no_sign turn_left row_shifted red_for_blue)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
-	smlm_page_board(smlm_page_seed_${seed} SMLM_PAGE_SEED_${fault})
+	smlm_page_board(smlm_page_seed_${seed} pico SMLM_PAGE_SEED_${fault})
 endforeach()
 add_library(smlm_page_seed_one_word STATIC)
-smlm_page_board(smlm_page_seed_one_word SMLM_WORDS_SEED_ONE_WORD)
+smlm_page_board(smlm_page_seed_one_word pico SMLM_WORDS_SEED_ONE_WORD)
+
+# The Interstate 75 W, with the faults that its panel and its table can have.
+add_library(smlm_page_interstate75w STATIC)
+smlm_page_board(smlm_page_interstate75w interstate75w)
+foreach(seed IN ITEMS row_shifted red_for_blue named_wrong)
+	string(TOUPPER ${seed} fault)
+	add_library(smlm_page_interstate75w_seed_${seed} STATIC)
+	smlm_page_board(smlm_page_interstate75w_seed_${seed} interstate75w
+	    SMLM_PAGE_SEED_${fault})
+endforeach()
 
 # What writes the forbidden samples for the test of the module.
 add_executable(page_forbidden ${CMAKE_CURRENT_LIST_DIR}/page_forbidden.c)
@@ -43,7 +53,8 @@ function(smlm_page_test name test board)
 	add_executable(${name} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${test}.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/test
 	    ${smlm_root}/tools/smlm-verify
-	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/ports/pins)
+	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/rp2)
 	target_link_libraries(${name} PRIVATE ${board} smlm_forbidden_samples
 	    smlm_container_samples smlm_page_vectors
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
@@ -70,6 +81,8 @@ foreach(seed_case IN ITEMS
     "no_library|test_parts|test_placing|part is 1, expected 0"
     "red_first|test_parts|test_order_of_colors|smlm_page_strip_colors.&strip, LATER..0. is 9, expected 5"
     "no_latch|test_page|test_strip|strip_shows.0, 9."
+    "row_shifted|test_parts|test_panel|colors.i. is"
+    "red_for_blue|test_parts|test_panel|colors.i. is"
     "column_right|test_parts|test_screen|smlm_ssd1306_glass.&chip, 2, 5. is 159, expected 1"
     "any_address|test_parts|test_addresses|exchange_at.0x3e, opens, sizeof.opens., 1. is 67, expected 258"
     "bit_exchanged|test_parts|test_dht_reading|dht22_says.210, humidity."
@@ -88,7 +101,13 @@ endforeach()
 
 foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run _seed_one_word
     _seed_pulled _seed_one_short _seed_bit_exchanged)
-	add_executable(page_runner${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
-	target_link_libraries(page_runner${seed} PRIVATE smlm_page${seed}
+	add_executable(page_runner_pico${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
+	target_link_libraries(page_runner_pico${seed} PRIVATE smlm_page${seed}
 	    smlm_section_file)
+endforeach()
+foreach(seed IN ITEMS "" _seed_row_shifted _seed_red_for_blue _seed_named_wrong)
+	add_executable(page_runner_interstate75w${seed}
+	    ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
+	target_link_libraries(page_runner_interstate75w${seed} PRIVATE
+	    smlm_page_interstate75w${seed} smlm_section_file)
 endforeach()

@@ -5,7 +5,7 @@
  */
 
 /*
- * The lines of the Interstate 75 W's socket for a HUB75 panel of 64 by 32 LEDs, and
+ * The Interstate 75 W's HUB75 panel of 64 by 32 LEDs, on the lines of panel_socket.h:
  * a row that the processor sends by itself: startup clears the panel's latches so,
  * from flash and before the watchdog rule's decision, after which the panel lights
  * nothing whatever becomes of the line that enables its LEDs.
@@ -18,21 +18,9 @@
 #include <stdint.h>
 
 #include "chip_registers.h"
+#include "panel_socket.h"
 
-/*
- * Each line's pad.  The colors come first, red, green and blue as the socket names
- * them, of the upper half and of the lower.  The LEDs are off while DARK is high.
- */
-enum {
-	SMLM_PANEL_RED = 0,
-	SMLM_PANEL_ADDRESS = 6,		/* the lowest of five, the fifth held low */
-	SMLM_PANEL_CLOCK = 11,
-	SMLM_PANEL_LATCH = 12,
-	SMLM_PANEL_DARK = 13,
-	SMLM_PANEL_LINES = 14,		/* from pad 0 on */
-
-	SMLM_PANEL_COLUMNS = 64,
-};
+enum { SMLM_PANEL_COLUMNS = 64 };
 
 /*
  * The handler of the panel's DMA, the board's; a stray interrupt, which forces the reset,

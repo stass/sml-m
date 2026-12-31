@@ -1,11 +1,12 @@
-// board_worker: the worker in which a board runs, apart from the page.  Its file is
-// loaded beside page.wasm, and it asks for nothing else.
+// board_worker: the worker in which a board runs, apart from the page.  Its name is the
+// board's, whose module it loads beside its own file, and it asks for nothing else.
 
 import { type Around, madeBoard } from "./board.ts";
 import type { FromBoard, ToBoard } from "./page_tables.ts";
 
 // What a worker has of its page.
 declare const self: {
+  readonly name: string;
   onmessage: ((event: MessageEvent<ToBoard>) => void) | null;
   postMessage(message: FromBoard): void;
 };
@@ -36,5 +37,5 @@ async function fetched(url: URL): Promise<ArrayBuffer> {
 }
 
 // The page's messages wait, in their order, for the module.
-const board = fetched(new URL("page.wasm", import.meta.url)).then((bytes) => madeBoard(bytes, around));
+const board = fetched(new URL(`${self.name}.wasm`, import.meta.url)).then((bytes) => madeBoard(bytes, around));
 self.onmessage = ({ data }) => void board.then((take) => take(data)).catch(reportError);

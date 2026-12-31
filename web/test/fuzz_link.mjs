@@ -26,15 +26,15 @@ export function madeRandom(seed) {
 }
 
 const encoded = (bytes) => Buffer.from(bytes).toString("base64url");
-export const plain = (project, program) => `t.${encoded(project)}.${encoded(program)}`;
-export const deflated = (project, program) => `d.${encoded(deflateRawSync(project))}.${encoded(deflateRawSync(program))}`;
+export const plain = (project, program) => `tp.${encoded(project)}.${encoded(program)}`;
+export const deflated = (project, program) => `dp.${encoded(deflateRawSync(project))}.${encoded(deflateRawSync(program))}`;
 
 const TEXTS = [
   ["", ""], ['[devices]\nled = "GP15"\n', "fun main {led : Pin.output} = Pin.set (led, true)\n"],
   ["\ufeff\u202e\u{1f600}\0", "<script>\r\n".repeat(200)], ["a".repeat(8192), "b".repeat(65_536)], ["a".repeat(8193), "\u00e9".repeat(40_000)],
 ];
 const SEEDS = [...TEXTS.flatMap((texts) => [plain(...texts), deflated(...texts)]), "", "begin", "."];
-const LETTERS = [..."AZaz09-_.=+/%#td", "\0", "\u00e9", "\ud800"];
+const LETTERS = [..."AZaz09-_.=+/%#tdpi", "\0", "\u00e9", "\ud800"];
 
 // A place in the text near its beginning as often as anywhere.
 function changedText(text, random, letters) {
@@ -67,7 +67,7 @@ export function changed(random) {
 // Fails unless the reading of the fragment keeps the reader's promises: it is one that the
 // tables know, or two texts within their bounds that are, byte for byte, what the link
 // holds, and that a link of the page's own brings back.
-export async function check({ read, written }, { constants, refusal }, fragment) {
+export async function check({ read, written }, { board, constants, refusal }, fragment) {
   const reading = await read(fragment);
   if (typeof reading === "string") {
     assert.ok(reading === "no_program" || Object.hasOwn(refusal, reading), reading);
@@ -76,9 +76,10 @@ export async function check({ read, written }, { constants, refusal }, fragment)
   }
   const [marker, ...pieces] = fragment.split(".");
   assert.ok(fragment.length <= constants.linkChars);
+  assert.equal(marker.slice(1), board[reading.board].marker);
   const bytes = pieces.map((piece) => Buffer.from(piece, "base64url"));
   assert.deepEqual(bytes.map(encoded), pieces);
-  const held = marker === "d" ? bytes.map((each) => inflateRawSync(each)) : bytes;
+  const held = marker.startsWith("d") ? bytes.map((each) => inflateRawSync(each)) : bytes;
   assert.equal(held.length, 2);
   assert.ok(held[0].length <= constants.projectBytes && held[1].length <= constants.programBytes);
   assert.deepEqual([reading.project, reading.program].map((text) => Buffer.from(text)), held);

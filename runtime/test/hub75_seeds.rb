@@ -26,8 +26,8 @@ SEEDS = {
     "8 >> plane & 1) * SMLM_HUB75_BLUE" => "16 >> plane & 1) * SMLM_HUB75_BLUE"
   },
   "copied_twice" => {
-    "memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));" =>
-      "for (int i = 0; i < 2; i++)\n\t\tmemcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));"
+    "__builtin_memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));" =>
+      "for (int i = 0; i < 2; i++)\n\t\t__builtin_memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));"
   },
   # An engine's end that leaves the show without a proof out for ever.
   "left_out" => {

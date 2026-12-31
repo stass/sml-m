@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The board that a page draws, as a WebAssembly module: page.wasm, three with a seeded
-# fault each that check_page.rb must find, and one that judges in the role of the tests, in
-# which most forbidden samples are written.
+# The boards that a page draws, each as a WebAssembly module: page_BOARD.wasm; and of the
+# Pico three with a seeded fault each that check_page.rb must find, and one that judges in
+# the role of the tests, in which most forbidden samples are written.
 #
 # The module's memory is the stack, the constants and the board (page.c), all of it
 # there from the start, and it never grows.  The stack lies first, so that one that is
@@ -35,9 +35,9 @@ set_property(TARGET smlm_page_builtins PROPERTY COMPILE_OPTIONS -ffreestanding -
 
 include(${CMAKE_CURRENT_LIST_DIR}/page.cmake)
 
-function(smlm_page_module name)
+function(smlm_page_module name board)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/../hazard3/memory.c)
-	smlm_page_board(${name} ${ARGN})
+	smlm_page_board(${name} ${board} ${ARGN})
 	set_target_properties(${name} PROPERTIES SUFFIX .wasm)
 	target_link_libraries(${name} PRIVATE smlm_page_builtins)
 	# The map says what the module has of others, whose notices go with it.
@@ -46,8 +46,10 @@ function(smlm_page_module name)
 	    -Wl,--stack-first -Wl,-z,stack-size=65536 -Wl,--no-growable-memory
 	    -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map)
 endfunction()
-smlm_page_module(page)
-smlm_page_module(page_seed_inverted SMLM_PAGE_SEED_INVERTED)
-smlm_page_module(page_seed_one_word SMLM_WORDS_SEED_ONE_WORD)
-smlm_page_module(page_seed_unjudged SMLM_PAGE_SEED_UNJUDGED)
-smlm_page_module(page_test_role SMLM_PAGE_ROLE=SMLM_ISA_ROLE_TEST)
+foreach(board IN LISTS smlm_page_boards)
+	smlm_page_module(page_${board} ${board})
+endforeach()
+smlm_page_module(page_pico_seed_inverted pico SMLM_PAGE_SEED_INVERTED)
+smlm_page_module(page_pico_seed_one_word pico SMLM_WORDS_SEED_ONE_WORD)
+smlm_page_module(page_pico_seed_unjudged pico SMLM_PAGE_SEED_UNJUDGED)
+smlm_page_module(page_pico_test_role pico SMLM_PAGE_ROLE=SMLM_ISA_ROLE_TEST)

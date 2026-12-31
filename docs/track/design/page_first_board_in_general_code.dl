@@ -1,0 +1,12 @@
+item(id: :page_first_board_in_general_code, title: "Some of the page's general code is still written for the Pico", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    A third drawn board would meet these. web/picture.ts holds both the picture of the Pico and
+    the type Picture that each board's picture has: the first belongs in a file of its own, and
+    colorOf and encoded with the type. In web/page.ts called() has a panel beside canStand(),
+    which knows only what stands on the Pico's breadboard; a picture could say itself what it has
+    a place for. DrawnBoard.picture(contact) in web/build/boards.ts gives each board the contact
+    of the first example's light, which only a board with a breadboard uses. The first board is
+    named in web/page.ts and is the first of boards.ts, and nothing compares the two.
+    """).
+}

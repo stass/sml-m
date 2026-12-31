@@ -8,7 +8,7 @@
  * Runs the program of an image on the board that a page draws, on a clock of its own,
  * and prints what a page would see:
  *
- *	page_runner IMAGE FUEL RUNS [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]
+ *	page_runner_BOARD IMAGE FUEL RUNS [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]
  *
  * FUEL is the grant of each run and RUNS how many there are at most.  PROJECT has what
  * the board is told of the program's project file (page.h), and is a hyphen for nothing.
@@ -27,6 +27,7 @@
  *	T light P SHARE			in thousandths, over the time since the last
  *	T pitch P HERTZ			of a buzzer, rounded down
  *	T strip D COLORS		of a strip, where they changed: each LED's in hex
+ *	T panel D COLORS		of a panel, likewise
  *	T screen D DOTS			of a screen, where they changed: eight of a row in
  *					two digits of hex, the left one highest
  *	T said HEX [cut]		a line of the program, a hyphen for none
@@ -128,20 +129,22 @@ print_pitches(void)
 static void
 print_strips(void)
 {
-	enum { BYTES = 3 * SMLM_PAGE_STRIP_LEDS };
-	static uint8_t last[BYTES];	/* a board has one strip at most */
+	enum { BYTES = 3 * SMLM_PAGE_PANEL_COLUMNS * SMLM_PAGE_PANEL_ROWS };
+	static uint8_t last[SMLM_PAGE_BENCH_DEVICES][BYTES];
 
 	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
 		const uint32_t count = 3 * smlm_page_device_leds(i);
 		const uint8_t *const colors = smlm_page_device_colors(i);
 
-		if (count == 0 || memcmp(colors, last, count) == 0)
+		if (count == 0 || memcmp(colors, last[i], count) == 0)
 			continue;
-		printf("%.0f strip %" PRIu32 " ", clock_us, i);
+		printf("%.0f %s %" PRIu32 " ", clock_us,
+		    smlm_page_device_part(i) == SMLM_PAGE_PART_PANEL ? "panel" :
+		    "strip", i);
 		for (uint32_t b = 0; b < count; b++)
 			printf("%02x", colors[b]);
 		putchar('\n');
-		memcpy(last, colors, count);
+		memcpy(last[i], colors, count);
 	}
 }
 
@@ -324,7 +327,7 @@ main(int argc, char *argv[])
 	smlm_page_start_t answer;
 
 	if (argc < 4) {
-		fputs("usage: page_runner IMAGE FUEL RUNS [PROJECT [LIBRARIES "
+		fputs("usage: page_runner_BOARD IMAGE FUEL RUNS [PROJECT [LIBRARIES "
 		    "[T:DEVICE:WHAT:VALUE]...]]\n", stderr);
 		return (FAILED);
 	}

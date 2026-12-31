@@ -5,7 +5,7 @@
 //
 //	node --test site.mjs
 //
-// Run where the repository begins.  In the environment are TABLES, TYPESCRIPT, MODULE,
+// Run where the repository begins.  In the environment are TABLES, TYPESCRIPT, MODULES,
 // COMPILER and IMAGES, as web/build/site.ts has them, SITE, which it wrote, and WORK, a
 // directory of this test's own.
 
@@ -22,7 +22,7 @@ import { drawnProgram, painted } from "../build/paint.ts";
 import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
 import { overBudget } from "./budget.mjs";
 
-const { TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, SITE, WORK } = process.env;
+const { TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, SITE, WORK } = process.env;
 
 rmSync(WORK, { recursive: true, force: true });
 
@@ -39,7 +39,7 @@ function saidOf(name, file, right, wrong, images = IMAGES) {
   cpSync("web", join(place, "web"), { recursive: true });
   for (const name of ["page_tables.ts", "notices.txt"]) cpSync(join(TABLES, name), join(place, name));
   changed(join(place, file), right, wrong);
-  const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULE, COMPILER, images, join(place, "work"), join(place, "site")];
+  const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULES, COMPILER, images, join(place, "work"), join(place, "site")];
   const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
   assert.equal(status, 1, stderr);
   assert.ok(!existsSync(join(place, "site")), "a site is written all the same");
@@ -66,6 +66,9 @@ test("code that a message of the tables does not fit is refused", () => {
 
 test("a picture with other contacts than the board's is refused", () => {
   assert.match(saidOf("strange", "web/wiring.ts", "GP12 GP13", "GP12 GP23"), /has not: GP23/);
+  assert.match(saidOf("unread_module", "notices.txt", "interstate75w.wasm, a board", "pico.wasm, a board"), /the notices are not those of interstate75w\.wasm/);
+  assert.match(saidOf("strange_button", "web/build/drawing_interstate75w.ts", 'line("SCL"', 'line("SLC"'), /has not: SLC/);
+  assert.match(saidOf("socket", "web/examples/flames.toml", 'at = "HUB75"', 'at = "HUB57"'), /flames\.toml names HUB57, which the board has not/);
   assert.match(saidOf("lacking", "web/wiring.ts", "GP12 GP13", "GP12 GND"), /lacks contacts of the board: GP13/);
   assert.match(saidOf("twice", "web/wiring.ts", "GP12 GP13 GND", "GP12 GP13 GP13"), /has a contact twice/);
   assert.match(saidOf("line", "web/examples/screen.toml", "GP17", "GP23"), /screen\.toml names GP23, which the board has not/);
@@ -79,7 +82,7 @@ test("code that writes markup into the page is refused", () => {
 test("a site over the page's own source is refused", () => {
   const place = join(WORK, "over");
   cpSync("web", join(place, "web"), { recursive: true });
-  const words = [join(place, "web/build/site.ts"), TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
+  const words = [join(place, "web/build/site.ts"), TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
   assert.notEqual(spawnSync(process.execPath, words).status, 0);
   assert.ok(existsSync(join(place, "web/index.html")));
 });
@@ -102,7 +105,10 @@ test("the site is within its budget of bytes, and a module without its optimizat
   assert.deepEqual(overBudget(SITE), []);
   // What the module that clang makes at -O0 takes by gzip, about, in bytes that stay so.
   const large = randomBytes(3_500_000);
-  assert.deepEqual(overBudget(SITE, { "page.wasm": large }).map((said) => said.replace(/ takes .*/, "")), ["the first screen", "the site"]);
+  const over = (name) => overBudget(SITE, { [name]: large }).map((said) => said.replace(/ takes .*/, ""));
+  assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board"]);
+  assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
+  assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds"]);
 });
 
 test("the page's foot leads to every notice that the site has", () => {

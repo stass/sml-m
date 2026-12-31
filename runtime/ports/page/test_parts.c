@@ -7,10 +7,10 @@
 /*
  * The parts that a page draws, each apart from any program: how bright a light is and
  * how high a buzzer sounds by the wave on its pin, the level of a button, what a
- * converter counts of a potentiometer, what a strip shows of the bytes on its line, the
- * dots of a screen by the bytes that it is sent, which part of an I2C bus answers, the
- * reading in a thermometer's pulses; and the
- * rule that places the parts, on the programs of spec/page (smlm_page_vectors.h).
+ * converter counts of a potentiometer, what a strip shows of the bytes on its line and a
+ * panel of the words on its socket's, the dots of a screen by the bytes that it is sent,
+ * which part of an I2C bus answers, the reading in a thermometer's pulses; and the rule
+ * that places the parts, on the programs of spec/page (smlm_page_vectors.h).
  */
 
 #include <math.h>
@@ -19,9 +19,11 @@
 
 #include "dht.h"
 #include "hand.h"
+#include "hub75.h"
 #include "i2c_pair.h"
 #include "light.h"
 #include "page.h"
+#include "panel.h"
 #include "pins.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_I2c_device.h"
@@ -242,6 +244,39 @@ enum { STATUS_LIT = 0x03, STATUS_DARK = 0x43 };
 static const uint8_t lights_up[] = { 0x00, 0x8d, 0x14, 0x20, 0x00, 0xa1, 0xc8, 0xaf };
 static const uint8_t opens[] = { 0x00, 0x21, 5, 6, 0x22, 2, 3 };
 static const uint8_t fills[] = { 0x40, 0x01, 0x80, 0xff, 0x00 };
+
+/* A color for each part of each LED, unlike those of the LEDs around it. */
+static uint32_t
+color_part(uint32_t led, uint32_t part)
+{
+	return ((led * (7 + 6 * part) + led / SMLM_HUB75_COLUMNS * 31) % 256);
+}
+
+SMLM_HUB75_PANEL(wall);
+
+/*
+ * The board's own driver of such a panel writes the words, and each LED shows the color
+ * that it was set to; with two of the lines exchanged, those two colors are.
+ */
+static void
+test_panel(smlm_unit_t *unit)
+{
+	static smlm_hub75_place_t place;
+	static uint8_t colors[SMLM_PAGE_PANEL_BYTES];
+	const smlm_hub75_list_t *const list = &place.frames[0].list;
+
+	(void)smlm_hub75_functions.darken(&wall, &place, 3);
+	for (uint32_t i = 0; i < SMLM_HUB75_PIXELS; i++)
+		smlm_hub75_functions.store(&wall, &place, i, color_part(i, 0) << 24 |
+		    color_part(i, 1) << 16 | color_part(i, 2) << 8);
+	smlm_page_panel_light(list, "rgb", colors);
+	for (uint32_t i = 0; i < SMLM_PAGE_PANEL_BYTES; i++)
+		SMLM_CHECK_EQ(unit, colors[i], color_part(i / 3, i % 3));
+	/* An order that is not its own inverse: the first color sent is an LED's green. */
+	smlm_page_panel_light(list, "gbr", colors);
+	for (uint32_t i = 0; i < SMLM_PAGE_PANEL_BYTES; i++)
+		SMLM_CHECK_EQ(unit, colors[i], color_part(i / 3, (i + 2) % 3));
+}
 
 static void
 test_screen(smlm_unit_t *unit)
@@ -477,6 +512,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_order_of_colors),
 		SMLM_UNIT_CASE(test_frames_of_a_strip),
 		SMLM_UNIT_CASE(test_longest_strip),
+		SMLM_UNIT_CASE(test_panel),
 		SMLM_UNIT_CASE(test_screen),
 		SMLM_UNIT_CASE(test_addresses),
 		SMLM_UNIT_CASE(test_dht_answers),
