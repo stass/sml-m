@@ -630,6 +630,7 @@ mistake](../guide/3-a-change-and-a-mistake.md) shows how to read one.
 - Every type of number and every function for it: [Numbers](numbers.md).
 - Texts, characters and every function for them: [Text](text.md).
 - Lists, vectors, arrays, `option` and `result`, and every function for them: [Many values, or none](many-values.md).
+- What a sensor or a radio sends, and what it wants to be sent: [Bytes](bytes.md).
 - Processes that send each other messages: [Waiting for messages](waiting.md).
 - Lines of text for you: [Saying a line of text](log.md).
 - Pins and parts: [Where to go next](../guide/8-where-to-go-next.md#join-another-part).

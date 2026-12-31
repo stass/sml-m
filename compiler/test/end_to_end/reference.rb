@@ -8,8 +8,9 @@
 # PAGES that SEEDS names, and no other.
 #
 # A block of the word sh is the commands of SETUP, which make the project try; its project
-# file is then emptied, as the page says.  Every other block is of one of two words, by turns:
+# file is then emptied, as the page says.  Every other block is of one of three words, by turns:
 #
+#   toml   for a program that has a part, and for it alone: the project file;
 #   sml    a whole program, the project's;
 #   text   what it says when it runs (APP_RUNNER, runtime/test/app_runner.c), or, where
 #          that begins with "smlmc build:", all that the compiler says of it.
@@ -24,6 +25,7 @@
 #   and one whose rows are words alone.
 #
 # In a table what is written is a declaration, or an expression in which a and b are values.
+# A | in it stands behind a \, as Markdown wants it.
 # Blocks and tables stand at the left edge of the page, or they are refused.
 #
 # A seeded fault is a page with one change, which must be found, by the words behind it.
@@ -83,11 +85,13 @@ class Reference
     FileUtils.mkdir_p(@work)
     @project = File.join(@work, "try")
     @program = nil
+    @parts = ""
     unread = page.gsub(PIECE, "")[OPENS]
     raise Wrong, "a block or a table that is not read: #{unread}" if unread
 
     page.scan(PIECE) { |word, text, table| table ? judge(table) : follow(word, text) }
     raise Wrong, "a program without its text:\n#{@program}" if @program
+    raise Wrong, "a project file out of its place:\n#{@parts}" unless @parts.empty?
 
     nil
   rescue Wrong => e
@@ -99,6 +103,10 @@ class Reference
   def follow(word, text)
     case word
     when "sh" then make_project(text)
+    when "toml"
+      raise Wrong, "a project file out of its place:\n#{text}" if @program || !@parts.empty?
+
+      @parts = text
     when "sml"
       raise Wrong, "a program without its text:\n#{@program}" if @program
 
@@ -108,19 +116,18 @@ class Reference
 
       held(text, text.start_with?(COMPILER) ? refusal(@program) : said(@program), @program)
       @program = nil
+      @parts = ""
     else raise Wrong, "a block of the word #{word.inspect}"
     end
   end
 
-  # The project's file has the two lines that the reader deletes.
+  # The project's file has the two lines that the reader deletes; `build` writes the file.
   def make_project(commands)
     raise Wrong, "the commands are not those that make the project:\n#{commands}" unless commands == SETUP
 
     out, status = capture("smlm", "new", "try", chdir: @work)
     file = File.join(@project, "try.toml")
     raise Wrong, "the project: #{out}" unless status.success? && File.readlines(file).size == 2
-
-    File.write(file, "")
   end
 
   def judge(table)
@@ -138,7 +145,7 @@ class Reference
     end
   end
 
-  def code(cell) = cell.match(CODE)&.captures&.compact&.first
+  def code(cell) = cell.match(CODE)&.captures&.compact&.first&.gsub("\\|", "|")
 
   def of_a_type(type, value)
     builds("val it : #{type} = #{value}\nfun main () = ()\n")
@@ -163,9 +170,10 @@ class Reference
     end
   end
 
-  # The text VALUE if the pattern fits.  Nothing else than () could come where that is the pattern.
+  # The text VALUE if the pattern fits, in which a field's kind, as :u8, is no name.  Nothing
+  # else than () could come where that is the pattern.
   def told(expression, pattern, value)
-    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(QUOTED, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
+    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(/#{QUOTED}|:[iu]\d+\b/, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
 
     "case #{expression} of #{pattern} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\"#{" | _ => \"another value\"" unless pattern == "()"}"
   end
@@ -221,6 +229,7 @@ class Reference
   end
 
   def build(program, *options)
+    File.write(File.join(@project, "try.toml"), @parts)
     File.write(File.join(@project, "try.sml"), program)
     capture("smlmc", "build", *options, "try.toml", "try.sml", "try.img")
   end
@@ -229,7 +238,7 @@ class Reference
   def once(how, program)
     raise Wrong, "a program before the project" unless Dir.exist?(@project)
 
-    @tried[[how, program]] ||= yield
+    @tried[[how, @parts, program]] ||= yield
   rescue Timeout::Error
     raise Wrong, "after #{SECONDS} seconds there is no end of\n#{program}"
   end
@@ -301,6 +310,19 @@ SEEDS = {
     "a value where none is told of" => ["`List.app ignore [5, 6]`", "`List.map ignore [5, 6]`", "found unit"],
     "what stops a program" => ["`List.take ([5, 6, 7], 4)`", "`List.take ([5, 6, 7], 3)`",
                                "of List.take ([5, 6, 7], 3) smlm says"]
+  },
+  "bytes.md" => {
+    "a word of a program" => ["<<count:i12, _:u4>>", "<<count:u12, _:u4>>", "type mismatch"],
+    "a number of a program" => ["used div 8", "used div 4", "faulted bounds"],
+    "a value of a table" => ["| `<<0x85:u8>>` |", "| `<<0x86:u8>>` |", "what comes is\nanother value\n"],
+    "a field with a name" => ["| `<<0x85:u8>>` |", "| `<<low:u8>>` |", "a value with a name in it: <<low:u8>>"],
+    "a part of another address" => ["address = 0x68", "address = 0x69", "what comes is\nno answer\n"],
+    "a project file for no program" => ["And bytes that", "```toml\n[devices]\n```\nAnd bytes that",
+                                         "a project file out of its place"],
+    "two project files" => ["```toml\n", "```toml\n[devices]\n```\n```toml\n", "a project file out of its place"],
+    "a project file behind its program" => ["```text\nit is 68", "```toml\n[devices]\n```\n```text\nit is 68",
+                                             "a project file out of its place"],
+    "a pattern that is not refused" => ["_:bytes>> => n` |", "_:bytes>> => n \\| _ => 0` |", "it is not refused"]
   }
 }.freeze
 

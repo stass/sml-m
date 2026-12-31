@@ -121,6 +121,8 @@ fun main ({knob : Spi.device, led : Pwm.output}, inbox) =
   ; follow (knob, led, inbox) )
 ```
 
+[Bytes](bytes.md) explains what stands between `<<` and `>>`.
+
 `main` asks to be told of every answer, has a `Tick` sent to itself every 20 ms, and waits.
 At a `Tick` it asks the converter. At `Answered` it reads the reply and sets the LED. The
 number goes from 0 (the knob at GND) to 1023 (at 3V3).

@@ -309,7 +309,8 @@ How far to move is a `u32`. A number that you write is one by itself, and an `in
 
 `int` has none of them. `Int.toBits` gives its bits as a `u32`, and `Int.fromBits` makes an `int` of them again.
 
-Many sensors send a number in two bytes, the upper one first. This puts them together:
+Many sensors send a number in two bytes, the upper one first. This puts them together, and [Bytes](bytes.md) has a shorter
+way:
 
 ```sml
 fun joined (high, low) =

@@ -138,8 +138,9 @@ answer:
   the program goes on waiting.
 - `I2c.answer (sensor, read)` takes the answer, and `read` sees its bytes.
 
-What a part wants to be sent, and what its answer means, is in its maker's data sheet. This
-asks an MPU6050 who it is once a second, by the number 0x75 of a register that holds 0x68, and
+What a part wants to be sent, and what its answer means, is in its maker's data sheet.
+[Bytes](bytes.md) shows how to write both down, between `<<` and `>>`. This asks an MPU6050 who it is once a second,
+by the number 0x75 of a register that holds 0x68, and
 is free for any other message meanwhile:
 
 ```toml
