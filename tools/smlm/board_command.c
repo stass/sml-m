@@ -412,17 +412,6 @@ radio(void *context, const board_program_t *program,
 	end_words(context, &w, stdout);
 }
 
-/* How smlm exits when a command that had the board ended so. */
-static int
-status_of(const board_outcome_t *o)
-{
-	if (o->end == BOARD_RUNS || o->end == BOARD_CLEARED ||
-	    o->end == BOARD_INSTALLED || o->end == BOARD_LEFT ||
-	    (o->end == BOARD_PROGRAM_ENDED && !board_has_fault(&o->report)))
-		return (HOST_EXIT_SUCCESS);
-	return (o->changed ? HOST_EXIT_FAILED : HOST_EXIT_REFUSED);
-}
-
 static void
 ended(void *context, const board_outcome_t *outcome)
 {
@@ -430,7 +419,7 @@ ended(void *context, const board_outcome_t *outcome)
 	FILE *stream;
 	words_t w;
 
-	c->status = status_of(outcome);
+	c->status = board_exit_status(outcome);
 	stream = c->status == HOST_EXIT_SUCCESS ? stdout : stderr;
 	begin_words(&w, stream);
 	board_say(w.to, outcome, SMLM_RELEASE);

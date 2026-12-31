@@ -1,0 +1,11 @@
+item(id: :smlm_help_and_version, title: "smlm has no --help and no --version", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    A person who types smlm --help reads "smlm: --help: no such option" above the usage, with exit
+    status 118, and smlmc --help is an "unknown command". Neither program says its release: smlm run
+    names it only where the board has another one, and a report of a defect needs it. The usage
+    names the commands and not what they do; docs/smlm.md has that.
+    Fix: smlm --help and smlmc --help print the usage with a line on each command and end with 0,
+    and smlm --version prints the release.
+    """).
+}

@@ -82,6 +82,7 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 
 ## Know more
 
+- [`smlm`, command by command](../smlm.md): looking for mistakes without a board, and what its messages mean.
 - [The language, piece by piece](../language/the-language.md): lists, choices, kinds of your own, and what to
   write if you know another language.
 - [Reading a button](../language/buttons.md): a button that wakes the program, in the place of one that is

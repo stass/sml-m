@@ -6089,6 +6089,14 @@ Run from repo root.
   (`PRESSES`, for `app_runner`'s last argument, HANDS). Not checked: the picotool step, a message in
   running text. A page whose
   program does not fit the runners' parts: change the numbers the page prints, not the runner.
+* The page about `smlm` (`docs/smlm.md`): `compiler/test/end_to_end/smlm_page.rb` (in `make
+  check-end-to-end`; alone: `ruby compiler/test/end_to_end/smlm_page.rb BUILD/bin-no-boards
+  BUILD/runtime/plain/smlm_on_a_desk docs/smlm.md runtime/ports/scripted/schedules
+  BUILD/runtime/plain/gen/c/smlm_slot.h WORK`, 30 s) types
+  each `sh` block, holds all it prints to the `text` block behind it (none = prints nothing) and the
+  line `Exit status: N` (none = 0). New command, option or status of `smlm` or `smlmc build`,
+  or a changed message -> it fails until the page has it: a block that types it + a row under "You
+  type". No stand-in takes `smlm install`: what it says of a board = rows of messages. `followed.rb` = what it shares w/ `guide.rb`.
 * The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`,
   `processes.md`, `project-file.md`; the parts still to write = plan M10.6g, M10.6i on):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby

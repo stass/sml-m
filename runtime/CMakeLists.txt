@@ -511,7 +511,8 @@ if(NOT CMAKE_CROSSCOMPILING)
 		    "-framework CoreFoundation")
 	endif()
 	add_library(smlm_board_command STATIC
-	    ${smlm_root}/tools/smlm/board_command.c)
+	    ${smlm_root}/tools/smlm/board_command.c
+	    ${smlm_root}/tools/smlm/board_status.c)
 	target_compile_definitions(smlm_board_command PRIVATE
 	    SMLM_RELEASE="${SMLM_RELEASE}")
 	target_link_libraries(smlm_board_command PUBLIC smlm_board)
@@ -635,6 +636,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# smlm with that desk's board in the place of the computer's: what a person sees
 	# who follows the guide.
 	add_library(smlm_desk_command STATIC EXCLUDE_FROM_ALL
+	    ${smlm_root}/tools/smlm/board_status.c
 	    ${smlm_root}/tools/smlm/test/desk_command.c)
 	target_compile_definitions(smlm_desk_command PRIVATE
 	    SMLM_RELEASE="${SMLM_RELEASE}")

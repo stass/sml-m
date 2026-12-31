@@ -503,6 +503,13 @@ void	board_say_refused(FILE *to, const board_program_t *program,
 void	board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
     const board_chip_t *chip, const char *release);
 
+/*
+ * How smlm exits when a command that had the board ended so: with success where the
+ * board runs the program or has none, as asked, or the program came to its end without
+ * a fault, and else by whether the board was changed.
+ */
+int	board_exit_status(const board_outcome_t *outcome);
+
 /* Writes the outcome in words, release being this smlm's own version. */
 void	board_say(FILE *to, const board_outcome_t *outcome,
     const char *release);

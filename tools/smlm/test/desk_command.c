@@ -19,6 +19,8 @@
 #define	_XOPEN_SOURCE	700
 
 #include <inttypes.h>
+#include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -135,14 +137,17 @@ never_interrupted(void)
 	return (0);
 }
 
-/* The command's words to the person, and smlm's exit status. */
+/*
+ * The command's words to the person, and smlm's exit status; *signo is the signal of
+ * the Ctrl-C that ended it, or 0.
+ */
 static int
-work(const board_program_t *program, const char *which)
+work(const board_program_t *program, const char *which, int *signo)
 {
 	static doings_t doings;
 	static char words[8192], running[32], returned[128];
 	board_end_t end;
-	bool is_success;
+	int status;
 
 	desk.which = which;
 	if (program != NULL) {
@@ -166,11 +171,13 @@ work(const board_program_t *program, const char *which)
 	end = desk_command(program != NULL ? program->image : NULL,
 	    program != NULL ? program->size : 0,
 	    program != NULL ? program->project : NULL, words, sizeof(words));
-	is_success = end == BOARD_RUNS || end == BOARD_CLEARED ||
-	    end == BOARD_LEFT || end == BOARD_PROGRAM_ENDED;
+	status = board_exit_status(&desk.outcome);
+	*signo = end == BOARD_LEFT ? SIGINT : 0;
 	fputs(desk.said, stdout);
-	fputs(words, is_success ? stdout : stderr);
-	return (is_success ? HOST_EXIT_SUCCESS : HOST_EXIT_FAILED);
+	fputs(words, status == HOST_EXIT_SUCCESS ? stdout : stderr);
+	/* The signal that ends smlm then writes out nothing. */
+	fflush(stdout);
+	return (status);
 }
 
 int
@@ -183,13 +190,14 @@ board_command(board_maker_t *make, void *context, const char *which, int *signo)
 	*signo = 0;
 	lay();
 	if (make == NULL) {
-		status = work(NULL, which);
+		status = work(NULL, which, signo);
 		if (status == HOST_EXIT_SUCCESS)
 			keep(NULL);
 	} else if (make(context, directory, never_interrupted, &program,
 	    &status)) {
-		status = work(&program, which);
-		if (status == HOST_EXIT_SUCCESS)
+		status = work(&program, which, signo);
+		/* A program that a fault stopped is on the board too. */
+		if (status == HOST_EXIT_SUCCESS || desk.outcome.changed)
 			keep(&program);
 	}
 	desk_clear();

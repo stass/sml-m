@@ -16,10 +16,11 @@ class AppSlot
   def identity_address = @numbers.fetch("#{@chip}_IDENTITY_ADDRESS")
   def capacity = @numbers.fetch("#{@chip}_CAPACITY")
   def unit = @numbers.fetch("#{@chip}_ERASE_BYTES")
+  def format = @numbers.fetch("FORMAT")
   def line_bytes = @numbers.fetch("LINE_BYTES")
 
   def header(image, length: image.bytesize)
-    fields = { "MAGIC" => [@numbers.fetch("MAGIC")].pack("V"), "FORMAT" => [@numbers.fetch("FORMAT")].pack("V"),
+    fields = { "MAGIC" => [@numbers.fetch("MAGIC")].pack("V"), "FORMAT" => [format].pack("V"),
                "LENGTH" => [length].pack("V"), "DIGEST" => Digest::SHA256.digest(image) }
     bytes = erased_unit
     fields.each { |name, value| bytes[@numbers.fetch("HEADER_#{name}_OFFSET"), value.bytesize] = value }

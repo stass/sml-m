@@ -426,6 +426,8 @@ stage-smlmc: kinds-c
 # Then smlm run on projects, and smlm new, whose program is built and run.
 # Then the guide for newcomers, followed from its first page to its last, on a computer
 # whose one board is played (compiler/test/end_to_end/guide.rb).
+# Then the page about smlm, all of whose commands are typed, with and without that board
+# (compiler/test/end_to_end/smlm_page.rb).
 # Then the pages of the language reference: each program they print, and each row of
 # their tables (compiler/test/end_to_end/reference.rb).
 # Then the Bluetooth programs of examples/, its four games and the programs that
@@ -465,6 +467,10 @@ check-end-to-end: stage-smlmc
 	    '$(abspath $(BUILD))/runtime/plain/smlm_on_a_desk' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/guide \
 	    '$(abspath $(BUILD))/guide'
+	$(RUBY) compiler/test/end_to_end/smlm_page.rb '$(abspath $(BUILD))/bin-no-boards' \
+	    '$(abspath $(BUILD))/runtime/plain/smlm_on_a_desk' docs/smlm.md \
+	    runtime/ports/scripted/schedules '$(abspath $(BUILD))/runtime/plain/gen/c/smlm_slot.h' \
+	    '$(abspath $(BUILD))/smlm-page'
 	$(RUBY) compiler/test/end_to_end/reference.rb '$(abspath $(BUILD))/bin' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/language \
 	    '$(abspath $(BUILD))/reference'

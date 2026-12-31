@@ -37,14 +37,15 @@
 # was any.
 
 require "fileutils"
-require "timeout"
 require_relative "acts"
+require_relative "followed"
 
 # The pages have letters that are not ASCII, whatever the locale is.
 Encoding.default_external = Encoding::UTF_8
 
 class Guide
-  ROOT = File.expand_path("../../..", __dir__)
+  include Followed
+
   BLOCK = /^```([^\n`]*)\n(.*?)^```$/m
   # What the reader puts in the place of these words of the first page.
   FILE = "smlmicro-download.tar.gz"
@@ -62,13 +63,10 @@ class Guide
     "climate" => '{ at = "PULSES", line = "GP17" }', "speaker" => '{ at = "GP16", end = "low" }',
     "oled" => '{ at = "I2C", address = 0x3C, speed = 400000 }'
   }.freeze
-  SECONDS = 60
   LINES = 3000
   # The mistakes of the table "You wrote", in the order of its rows.
   SLIPS = [["Pin.set", "Pin.Set"], ["true);", "true)"], ["Milliseconds 600", "Milliseconds 2.5"]].freeze
   LEFT = "\nThe program runs on. To stop it: smlm stop\n"
-
-  class Wrong < StandardError; end
 
   # PROMISES: for each page, what each program does that its smlm run starts.
   def initialize(bin:, smlm:, runner:, pages:, work:, promises:)
@@ -126,8 +124,6 @@ class Guide
     File.write(path, "#!/bin/sh\n#{line}\n")
     File.chmod(0o755, path)
   end
-
-  def release = File.read(File.join(ROOT, "runtime/CMakeLists.txt"))[/^set\(SMLM_RELEASE "?([\w.-]+)"?\)/, 1]
 
   def follow(name, text)
     @promised = @promises.fetch(name, []).dup
@@ -206,18 +202,6 @@ class Guide
   # The same of a program that the reader's PATH finds.
   def program(*argv) = captured({}, "/bin/sh", "-c", 'exec "$0" "$@"', *argv)
 
-  # What the block reads of the output of a program, the first of a group of its own, and
-  # how it ended.
-  def within(output)
-    read = Timeout.timeout(SECONDS) { yield output }
-    output.close
-    [read, $?]
-  rescue Timeout::Error
-    Process.kill(:KILL, -output.pid)
-    output.close
-    raise Wrong, "nothing for #{SECONDS} seconds"
-  end
-
   # smlm run: the program does on the runners' parts what the page promises, and the board
   # on the desk says what it said there.
   def run_project
@@ -227,7 +211,8 @@ class Guide
     said = @refused ? "running\n" : what_it_says
     File.write(File.join(@desk, "said"), said)
     @shown, status = program("smlm", "run")
-    raise Wrong, "smlm run: #{@shown}" if status.success? == @refused
+    # Ctrl-C ends the smlm of a program that runs on.
+    raise Wrong, "smlm run: #{@shown}" if (status.success? || status.termsig == Signal.list["INT"]) == @refused
 
     @shown = @shown.delete_suffix(LEFT)
   end
@@ -324,16 +309,6 @@ class Guide
     raise Wrong, "no file of the project has: #{body}"
   end
 
-  # The messages of a table are texts of the programs and of the libraries, whose
-  # literals are written over several lines and with places for names.
-  def messages(table)
-    table.lines.grep(/\A\|/).drop(2).each do |row|
-      row.split(" | ").first.scan(/`([^`]+)`/).flatten.each do |message|
-        raise Wrong, "nothing says: #{message}" unless sources.include?(message)
-      end
-    end
-  end
-
   def slips(table)
     rows = table.lines.grep(/\A\|/).drop(2).map { |row| row.split(" | ", 2).last.scan(/`` ?(.+?) ?``/).flatten }
     raise Wrong, "the table has not #{SLIPS.size} rows" unless rows.size == SLIPS.size
@@ -346,11 +321,6 @@ class Guide
       raise Wrong, "of #{wrong} the compiler says #{said}" unless messages.any? && messages.all? { said.include?(_1) }
     end
     File.write(program, whole)
-  end
-
-  def sources
-    @sources ||= Dir.glob(File.join(ROOT, "{tools/smlm/*.c,compiler/{bin,lib}/**/*.ml,libraries/*/*.sml}"))
-                    .map { |path| File.read(path).gsub(/"\s*\n\s*"|\\\n\s*/, "") }.join
   end
 
   def run!(*argv, **) = system(*argv, **) || abort("guide.rb: #{argv.first} failed")
