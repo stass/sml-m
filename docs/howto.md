@@ -6098,14 +6098,15 @@ Run from repo root.
   or a changed message -> it fails until the page has it: a block that types it + a row under "You
   type". No stand-in takes `smlm install`: what it says of a board = rows of messages. `followed.rb` = what it shares w/ `guide.rb`.
 * The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`,
-  `processes.md`, `project-file.md`; the parts still to write = plan M10.6g, M10.6i on):
+  `processes.md`, `project-file.md`, `standard-ml.md`; the parts still to write = plan M10.6g, M10.6l):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 2 min)
   builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
   what it says, or to the whole message where `smlmc` refuses it. A `toml` block = the project file of
   the next program alone, for one w/ a part (`runner_devices.c` has them) or several processes: `text` = the
   lines of the first, which has to return once. Tables: the head says what a row is
-  (`TABLES`: value, stop, refusal + replacement, type); a head "With `Int`, `I8` or `U8` | It gives
+  (`TABLES`: value, stop, refusal + replacement, type; a row w/ `fun main` in it = a whole program,
+  needed where only what a program uses is checked: marks, regions, top-level functions); a head "With `Int`, `I8` or `U8` | It gives
   | ..." = each row is tried w/ each structure named, in the place of the first. A
   vector's value = `vector [...]`, an array's `Array.fromList [...]`, a step's `()`; `self` in a row = main's
   mailbox of `int`. "Answer | What it says" = patterns that together match every answer; "The line that holds

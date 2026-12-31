@@ -1,0 +1,9 @@
+item(id: :smlnj_word_negation_left_out, title: "The comparison with SML/NJ leaves out the negation of words for a reason that no longer holds", severity: :low) {
+  body(text: """
+    compiler/test/smlnj/classification has `U8.~`, `U32.~` and `U64.~` as `differs`, "faults with
+    Overflow on a nonzero operand where SML's word negation wraps". It wraps: `U8.~ 0w5` and
+    `~ (0w5 : u8)` give 0wxFB in a compiled program, as `Word8.~ 0w5` does in SML/NJ 2026.3 and
+    as design 4 states. Fix: pair the three with `NJ.Word8.~`, `NJ.Word32.~` and `NJ.Word64.~`, and
+    run make check-smlnj. Found while writing docs/language/standard-ml.md.
+    """).
+}

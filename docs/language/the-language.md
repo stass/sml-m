@@ -627,6 +627,7 @@ mistake](../guide/3-a-change-and-a-mistake.md) shows how to read one.
 
 ## Know more
 
+- You know Standard ML already: [Coming from Standard ML](standard-ml.md) tells what is different.
 - Every type of number and every function for it: [Numbers](numbers.md).
 - Every line that a `.toml` can have: [The project file](project-file.md).
 - Texts, characters and every function for them: [Text](text.md).

@@ -402,7 +402,7 @@ These go through all of them, as those of `List` do:
 | `let val n = ref 0 in Bytes.appi (fn (i, _) => n := !n + i) (Bytes.fromList [5, 6]); !n end` | `1` | `app` with the byte's number |
 
 These put what they make into a region, a place in memory that is given back all at once. You need them only when the
-memory gets short. [Regions and locality](locality.md) explains them.
+memory gets short. [Regions](standard-ml.md#regions) explains them.
 
 | You write | It gives | What it does |
 |---|---|---|
@@ -443,7 +443,7 @@ on
 | `Bits.exists (fn bit => bit) (Bytes.toBits (Bytes.fromList [0]))` | `false` | Whether the answer is yes for one of them |
 | `Bits.all (fn bit => bit) (Bytes.toBits (Bytes.fromList [0xFF]))` | `true` | Whether it is yes for all |
 | `let val n = ref 0 in Bits.app (fn bit => if bit then n := !n + 1 else ()) (Bytes.toBits (Bytes.fromList [0xF1])); !n end` | `5` | A step for each bit |
-| `region r limit 64 in Bits.length (Bits.buildIn (r, <<5:u3>>)) end` | `3` | Of fields that need not make whole bytes, [in a region](locality.md). There is no `Bits.buildHeap` |
+| `region r limit 64 in Bits.length (Bits.buildIn (r, <<5:u3>>)) end` | `3` | Of fields that need not make whole bytes, [in a region](standard-ml.md#regions). There is no `Bits.buildHeap` |
 
 To make `bytes` of `bits`, put them in a `bits` field, as in [the table of fields](#every-kind-of-field).
 

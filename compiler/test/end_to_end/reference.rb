@@ -33,8 +33,8 @@
 #     same as a shorter one, it builds, or it is refused;
 #   and one whose rows are words alone.
 #
-# In a table what is written is a declaration, or an expression in which a and b are values
-# and self is a mailbox for messages of the type int.
+# In a table what is written is a program, a declaration, or an expression in which a and b are
+# values and self is a mailbox for messages of the type int.
 # A | in it stands behind a \, as Markdown wants it.
 # Blocks and tables stand at the left edge of the page, or they are refused.
 #
@@ -69,6 +69,7 @@ class Reference
     "You write | It gives | What it is" => :gives,
     "With | It gives | What it does" => :gives,
     "You write | The program stops, since" => :stops,
+    "You write | The program stops, since | Standard ML raises" => :stops,
     "Answer | What it says" => :answers,
     "The line that holds when you write none | What it sets" => :left_out,
     "You wrote | The compiler says | Write" => :refuses,
@@ -81,6 +82,9 @@ class Reference
   SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
   # The words of a value.  In a pattern any other is a name, which fits whatever comes.
   WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
+  # What begins a declaration.
+  DECLARES = /\A(?:@\w+|val\*?|fun|type|datatype|abstype|exception|local|open|structure|signature|functor|
+                infixr?|nonfix)\ /x
   # How many of a row's first cells are codes.
   CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, refuses: 3,
             left_out_of_file: 1, same_line: 2, takes_line: 1, refuses_line: 3 }.freeze
@@ -300,8 +304,8 @@ class Reference
   end
 
   def as_program(written)
-    return "#{written}\n" if written.start_with?("fun main ")
-    return "#{written}\nfun main () = ()\n" if written.match?(/\A(val|fun|datatype) /)
+    return "#{written}\n" if written.include?("fun main ")
+    return "#{written}\nfun main () = ()\n" if written.match?(DECLARES)
 
     taken = taken(written)
     return "fun main #{taken} = ignore (#{written})\n" if taken != "()"
@@ -470,6 +474,14 @@ SEEDS = {
     "what the compiler says of a line" => ["is not from 1 to 16`", "is not from 1 to 15`",
                                            "of restart_limit = 0 the compiler says"],
     "what to write in a line's place" => ["| `[devices]` |", "| `[device]` |", "did you mean devices?"]
+  },
+  "standard-ml.md" => {
+    "a word of a program" => ["foldl (insert op <)", "foldl (insert op >)", "what comes is\n3 2 1\n7\n"],
+    "what the compiler says" => ["SML/M has no `abstype`", "SML/M has no abstype", "of abstype id"],
+    "a whole program that is not refused" => ["| `@nosuspend fun main", "| `@noalloc fun main", "it is not refused"],
+    "what to write for a declaration" => ["| `signature PAIR = sig type a type b = a end` |",
+                                          "| `signature PAIR = sig type a type b = c end` |", "there is no type `c`"],
+    "what stops a program" => ["`chr 300`", "`chr 30`", "of chr 30 smlm says"]
   }
 }.freeze
 

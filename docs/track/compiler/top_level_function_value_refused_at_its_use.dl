@@ -1,0 +1,11 @@
+item(id: :top_level_function_value_refused_at_its_use, title: "A top-level partial application is refused where it is used, and accepted where it is not", severity: :low) {
+  body(text: """
+    Design 4 ("What a top-level value may not do") refuses a function value that captured values
+    when the evaluation of the binding reaches it. The compiler accepts `val up = List.map (fn n =>
+    n + 1)` in a program that never uses `up`, and otherwise refuses it at the use, `up [1]` in
+    `main`, with a text that says "this top-level value" and names neither `up` nor the line of
+    its `val`. Found while writing docs/language/standard-ml.md, which says what the compiler
+    does. Settle which it is: refuse at the binding, as design 4 has it, or keep the refusal at
+    the use, name the binding and its place in the text, and correct design 4.
+    """).
+}

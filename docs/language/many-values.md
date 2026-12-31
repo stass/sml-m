@@ -449,7 +449,7 @@ The last row holds for vectors too: one of them has room for at most 65535 numbe
 memory there is.
 
 Four more functions put a vector or an array into a **region**, a piece of memory that is given back all at once.
-[Regions and locality](locality.md) explains it. Few programs need it.
+[Regions](standard-ml.md#regions) explains it. Few programs need it.
 
 | You write | It gives | What it does |
 |---|---|---|

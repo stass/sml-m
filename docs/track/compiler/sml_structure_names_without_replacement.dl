@@ -1,0 +1,13 @@
+item(id: :sml_structure_names_without_replacement, title: "The names of SML's word and input structures are refused without what replaces them", severity: :low) {
+  body(text: """
+    Found while writing docs/language/standard-ml.md, whose table of the Basis gives the
+    replacements. `Word`, `Word8`, `Word32`, `Int32`, `IntInf`, `LargeInt`, `Substring` and `TextIO`
+    are told "there is no structure `Word8` here: a name is declared above the place that uses it",
+    which says nothing of `U8`, `U32`, `I64`, `String.substring` or `Log.line`; `Timer` is told "did
+    you mean `Time`?". `U32.<<` is told "`U32` has no `<<`" and not `U32.shiftLeft`, and `a << 2`
+    is a syntax error at the token behind it, though design 4 says that shifts are named
+    functions. Fix: a replacement for each of these names, in the place where `print` and
+    `Time.now` have theirs, with a negative test. The monomorphic vector structures, whose
+    diagnostic design 4 states, are in vector_refusals_negative_tests.
+    """).
+}

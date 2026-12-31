@@ -35,8 +35,8 @@ end
 - `r` is a name for the region. It is used only after `at` and as an
   argument of a call (below).
 - `limit 256` is an upper bound in bytes, headers and padding included. It
-  reserves nothing. It must be a constant. A region that would grow past
-  its limit faults with `RegionLimit`, which ends the process; there is no
+  reserves nothing. It may be any expression of an integer or word type. A
+  region that would grow past its limit faults with `RegionLimit`, which ends the process; there is no
   silent fallback to the heap. A nested region gets the smaller of its
   parent's ceiling and its own.
 - A process has a fixed number of open regions at once, set by the host's
