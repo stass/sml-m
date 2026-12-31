@@ -12,8 +12,10 @@ const KINDS = {
   ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".txt": "text/plain",
   ".wasm": "application/wasm", ".woff2": "font/woff2",
 };
-// The site's address, for a browser that has this server as its proxy.
-export const PAGE = "http://page.test/";
+// The site's address, for a browser that has this server as its proxy: below a path, as a
+// host of many sites has it, so a file that is asked for at the host's own root is no file
+// of the site.
+export const PAGE = "http://page.test/sml-m/";
 
 // Serves the directory of the site.  Faults are texts of it that are served changed: for
 // a file's name a function from its text to another.
@@ -22,10 +24,13 @@ export async function madeInternet(site, faults = {}) {
   // or a file that the site has not.
   const files = [];
   const strange = [];
-  const server = createServer((request, response) => {
+  // The files that are slow in coming, each with what its answer waits for.
+  const late = new Map();
+  const server = createServer(async (request, response) => {
     const { host, pathname } = new URL(request.url, `http://${request.headers.host}`);
-    const name = pathname === "/" ? "index.html" : pathname.slice(1);
-    const isOwn = host === new URL(PAGE).host;
+    const root = new URL(PAGE);
+    const isOwn = host === root.host && pathname.startsWith(root.pathname);
+    const name = pathname.slice(root.pathname.length) || "index.html";
     let bytes;
     try {
       if (isOwn) bytes = readFileSync(join(site, name));
@@ -33,11 +38,12 @@ export async function madeInternet(site, faults = {}) {
       // Said below: the site has no such file.
     }
     if (bytes === undefined) {
-      strange.push(`${request.method} ${isOwn ? pathname : `http://${host}${pathname}`}`);
+      strange.push(`${request.method} ${host === root.host ? pathname : `http://${host}${pathname}`}`);
       response.writeHead(404).end();
       return;
     }
     files.push(name);
+    await late.get(name);
     response.setHeader("content-type", KINDS[extname(name)] ?? "application/octet-stream");
     response.setHeader("cache-control", "max-age=600");
     response.end(faults[name] === undefined ? bytes : faults[name](bytes.toString()));
@@ -55,6 +61,14 @@ export async function madeInternet(site, faults = {}) {
   await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
   return {
     port: server.address().port, files, strange,
+    // Holds a file of the site back, until the function that is given is called.
+    holdBack(name) {
+      const { promise, resolve } = Promise.withResolvers();
+      late.set(name, promise);
+      return resolve;
+    },
+    // Serves a text of the site changed from now on.
+    change: (name, fault) => { faults = { ...faults, [name]: fault }; },
     close() {
       server.closeAllConnections();
       server.close();

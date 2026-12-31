@@ -51,7 +51,7 @@ async function madeView({ width, height }, { port }) {
     if (said !== "ok") throw new Error(answer);
     return answer;
   };
-  const names = ["version", "open", "ask", "press", "hold", "release", "down", "up"];
+  const names = ["version", "begin", "open", "ask", "press", "hold", "release", "down", "up"];
   return {
     ...Object.fromEntries(names.map((name) => [name, command(name)])),
     async close() {
@@ -67,6 +67,7 @@ async function madePage(browser, viewport, { port }) {
   const page = await context.newPage();
   const { keyboard, mouse } = page;
   return {
+    begin: (address) => page.goto(address, { waitUntil: "commit" }),
     open: (address) => page.goto(address),
     ask: (code) => page.evaluate(code),
     press: (key) => keyboard.press(key),
@@ -121,6 +122,8 @@ function visitorOf(hands) {
         throw new Error("nothing keeps what goes wrong in the page");
       }
     },
+    // Opens the page and waits for none of it.
+    begin: hands.begin,
     async until(what, work, ...given) {
       const end = performance.now() + MOST_MS;
       while (!(await ask(work, ...given))) {

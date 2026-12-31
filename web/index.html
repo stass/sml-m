@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Scripts, styles, fonts and requests from the page's own directory alone, and
+<!-- Scripts, styles, fonts and requests from the page's own host alone, and
      nothing written into the page's text.  The page's workers alone compile WebAssembly,
      and a browser takes a worker's policy from the header of the worker's own file. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
@@ -12,6 +12,8 @@
 <meta name="theme-color" content="#FFCE4A">
 <link rel="icon" type="image/svg+xml" href="mark.svg">
 <link rel="stylesheet" href="page.css">
+<!-- Before the first control: it keeps what is pressed until the page can hear it. -->
+<script src="held.js"></script>
 <script type="module" src="page.js"></script>
 </head>
 <body>
@@ -21,6 +23,14 @@
   <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
   <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
   <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+  <!-- The boards of the list, each by what a person tells it by. -->
+  <symbol id="a-pico" viewBox="0 0 84 36"><rect width="80" height="36" x="4"/><path class="pads" d="M7 2.5H82M7 33.5H82"/><rect class="sun" y="12" width="11" height="12"/><rect class="sun" x="40" y="11" width="14" height="14"/><circle class="red" cx="19" cy="9" r="2.6"/></symbol>
+  <symbol id="a-microbit" viewBox="0 0 72 58"><rect width="72" height="58" rx="7"/><path class="grid" d="M26 13H48M26 18.500H48M26 24H48M26 29.500H48M26 35H48"/><circle class="red" cx="12" cy="25" r="5.5"/><circle class="red" cx="60" cy="25" r="5.5"/><rect class="sun" y="44" width="72" height="1.5"/><g class="sun"><circle cx="9" cy="51.5" r="3.5"/><circle cx="22.5" cy="51.5" r="3.5"/><circle cx="36" cy="51.5" r="3.5"/><circle cx="49.5" cy="51.5" r="3.5"/><circle cx="63" cy="51.5" r="3.5"/></g></symbol>
+  <symbol id="a-dongle" viewBox="0 0 84 30"><path d="M0 5H20V0H84V30H20V25H0Z"/><path class="sun" d="M3 8H17V10.500H3ZM3 13.500H17V16H3ZM3 19H17V21.500H3Z"/><rect class="sun" x="42" y="9" width="12" height="12"/><circle class="red" cx="29" cy="8" r="2.6"/><circle class="sun" cx="74" cy="15" r="4"/></symbol>
+  <symbol id="a-pdk" viewBox="0 0 84 52"><rect width="84" height="52"/><rect class="sun" y="20" width="9" height="12"/><path class="pads" d="M20 3.500H78M20 48.500H78"/><rect class="sun" x="46" y="19" width="14" height="14"/><circle class="red" cx="18" cy="14" r="2.6"/><g class="sun"><circle cx="70" cy="13" r="3.2"/><circle cx="70" cy="22" r="3.2"/><circle cx="70" cy="31" r="3.2"/><circle cx="70" cy="40" r="3.2"/></g></symbol>
+  <symbol id="a-tdeck" viewBox="0 0 84 58"><rect width="84" height="58" rx="5"/><rect class="sun" x="12" y="5" width="60" height="26"/><circle class="red" cx="42" cy="36" r="2.8"/><path class="letters" d="M10 42.500H74M10 47.500H74M10 52.500H74"/></symbol>
+  <symbol id="a-kb2040" viewBox="0 0 60 33"><rect x="3" width="57" height="33"/><path class="pads" d="M12 2.500H58M12 30.500H58"/><rect class="sun" y="11" width="10" height="11"/><rect class="sun" x="30" y="10.5" width="12" height="12"/><circle class="red" cx="20" cy="16.5" r="2.6"/></symbol>
+  <symbol id="a-feather" viewBox="0 0 84 38"><rect x="3" width="78" height="38" rx="4"/><path class="pads" d="M20 35.500H66M30 2.500H66"/><rect class="sun" y="13" width="10" height="12"/><rect class="sun" x="38" y="12" width="13" height="13"/><path class="sun" d="M70 11H84V27H70Z"/><circle class="red" cx="20" cy="10" r="2.6"/></symbol>
 </svg>
 <main>
 <section class="row top">
@@ -33,7 +43,7 @@
   </svg>
   <header class="head">
     <h1><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg><span class="line">small typed programs<br>for small boards</span></h1>
-    <p class="lead-in">Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.</p>
+    <p class="lead-in">Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen. A mistake stops one part of the program and names its line, and the rest goes on.</p>
   </header>
   <div class="tools" id="tools">
     <div class="tabs" id="tabs" role="group" aria-label="Examples">{{tabs}}<button type="button" aria-pressed="false" data-example="shared" hidden>From a link</button></div>
@@ -46,16 +56,22 @@
     <p class="keys" id="keys">In the text, Ctrl+Enter runs the program, and Tab leaves the text.</p>
   </div>
   <div class="stage">
-    <nav aria-label="Page"><span>Nothing is released yet</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
+    <nav aria-label="Page"><span>{{headline}}</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
     <!-- What a hand takes hold of lies over what is drawn. -->
     <div id="board"><button class="key" id="key" type="button" data-part="button" aria-label="The button on the board" hidden></button><button class="key" id="other-key" type="button" data-part="button" aria-label="Another button on the board" hidden></button><div id="grip" data-part="potentiometer" hidden></div>{{boards}}</div>
     <!-- What the parts show, for who does not see them: as it is now, and what is new. -->
     <section class="heard" aria-label="What the board shows"><p id="shows"></p></section>
     <div class="heard" id="voice" role="log" aria-label="What is new"></div>
     <div class="below"><p id="info"></p><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label></div>
-    <pre id="out" tabindex="0" role="region" aria-label="What the program and the page say"></pre>
+    <pre id="out" tabindex="0" role="region" aria-label="What the program and the page say">The board is coming.</pre>
     <noscript><p>The board runs in a browser that has scripts on.</p></noscript>
-    <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run. What you write stays in this browser until you share it. A hidden tab pauses the board.</p>
+    <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run.</p>
+    <div class="tries"><h2>three to try</h2><p>Choose <b>Blink</b> first.</p>
+    <ol>
+      <li><b>Move the light.</b> In blink.toml, change GP15 to GP16 and press Run.</li>
+      <li><b>Make a mistake.</b> Change <code>true</code> to <code>1</code> and press Run. The page marks the line.</li>
+      <li><b>Give it away.</b> Share this program makes a link with your program in it.</li>
+    </ol></div>
   </div>
 </section>
 
@@ -82,19 +98,36 @@
   <pre class="code" tabindex="0" role="region" aria-label="lamp.sml">{{lamp.sml}}</pre>
 </section>
 
+<section class="row same">
+  <h2 class="big">a board<br>in a page</h2>
+  <div><h2>the same</h2><ul>
+    <li>The language, every result, and every mistake that a program makes</li>
+    <li>The project file, the names of the pins, and what you are told when one is wrong</li>
+    <li>The libraries, and what they send to a part</li>
+    <li>The memory that a program can count on</li>
+    <li>Several things at once, the messages between them, and a new start after a mistake</li></ul></div>
+  <div><h2>not the same</h2><ul>
+    <li><b>Speed.</b> The page is as fast as your computer. It says nothing of how fast a board is.</li>
+    <li><b>Time.</b> A wait may end a few thousandths of a second late, and a hidden tab pauses the board.</li>
+    <li><b>Wires.</b> A wrong one breaks nothing here, and a pin is high or low, never in between.</li>
+    <li><b>Parts.</b> Only those that you see here. None of them ever fails, and the buzzer is silent.</li>
+    <li><b>Left out.</b> Radio, a USB keyboard, recorded sound, and what a board keeps without power.</li></ul></div>
+  <p><b>What you write is yours.</b> It stays in this browser. The page has no cookies and sends your program nowhere. A shared link holds the program in the link itself, in a part that a browser sends to no server.</p>
+</section>
+
 <section class="row boards">
   <h2 class="big">boards<br>that run<br>it today</h2>
   <ul>
-    <li><b>Raspberry Pi Pico, Pico W</b><span>Only on a Pico W: programs loaded by smlm run, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob.</span></li>
-    <li><b>Raspberry Pi Pico 2</b><span>The program blink loaded by smlm run, with each of the board's two files; nobody looked at the light.</span></li>
-    <li><b>BBC micro:bit V2</b><span>Programs loaded by smlm run, heart and marble among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard beacon and read battery, and another board connected to thermometer.</span></li>
-    <li><b>Nordic nRF52840 Dongle</b><span>Programs loaded by smlm run: blink; restart and rgb_lamp, at whose lights nobody looked; a laptop heard beacon, read battery and set the color of rgb_lamp; and with an earlier firmware one that started again after the board was unplugged.</span></li>
-    <li><b>Nordic nRF54L15-PDK</b><span>Programs loaded by smlm run, blink and lamp among them, of which lamp said that it advertises.</span></li>
-    <li><b>LilyGO T-Deck</b><span>Only on a T-Deck Plus: smlm install, smlm run and smlm stop; its keyboard, its trackball and its screen.</span></li>
-    <li><b>Adafruit KB2040</b><span>Programs loaded by smlm run that switch four pins, with a stopwatch added to the board's file.</span></li>
-    <li><b>Adafruit Feather RP2040 DVI</b><span>Programs loaded by smlm run that drive its red LED and its color LED; no word of the light was kept.</span></li>
+    <li><b>Raspberry Pi Pico, Pico W <svg aria-hidden="true"><use href="#a-pico"/></svg></b><span>Only on a Pico W: programs loaded by smlm run, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob.</span></li>
+    <li><b>Raspberry Pi Pico 2 <svg aria-hidden="true"><use href="#a-pico"/></svg></b><span>The program blink loaded by smlm run, with each of the board's two files; nobody looked at the light.</span></li>
+    <li><b>BBC micro:bit V2 <svg aria-hidden="true"><use href="#a-microbit"/></svg></b><span>Programs loaded by smlm run, heart and marble among them, at whose lights nobody looked; its motion sensor; and with the file for Bluetooth a laptop heard beacon and read battery, and another board connected to thermometer.</span></li>
+    <li><b>Nordic nRF52840 Dongle <svg aria-hidden="true"><use href="#a-dongle"/></svg></b><span>Programs loaded by smlm run: blink; restart and rgb_lamp, at whose lights nobody looked; a laptop heard beacon, read battery and set the color of rgb_lamp; and with an earlier firmware one that started again after the board was unplugged.</span></li>
+    <li><b>Nordic nRF54L15-PDK <svg aria-hidden="true"><use href="#a-pdk"/></svg></b><span>Programs loaded by smlm run, blink and lamp among them, of which lamp said that it advertises.</span></li>
+    <li><b>LilyGO T-Deck <svg aria-hidden="true"><use href="#a-tdeck"/></svg></b><span>Only on a T-Deck Plus: smlm install, smlm run and smlm stop; its keyboard, its trackball and its screen.</span></li>
+    <li><b>Adafruit KB2040 <em>experimental</em> <svg aria-hidden="true"><use href="#a-kb2040"/></svg></b><span>Programs loaded by smlm run that switch four pins, with a stopwatch added to the board's file.</span></li>
+    <li><b>Adafruit Feather RP2040 DVI <em>experimental</em> <svg aria-hidden="true"><use href="#a-feather"/></svg></b><span>Programs loaded by smlm run that drive its red LED and its color LED; no word of the light was kept.</span></li>
   </ul>
-  <p class="more">This is what was tried on each; the rest is not tried. Programs that use no pin run on macOS, Linux and FreeBSD too.</p>
+  <p class="more">This is what was tried on each; the rest is not tried. The first release fully supports all of them but the two marked experimental, of which it promises nothing. Programs that use no pin run on macOS, Linux and FreeBSD too.</p>
 </section>
 
 <section class="begin" id="begin"><div class="row">
@@ -104,19 +137,21 @@
     <li><code>cd blink</code><span>goes there</span></li>
     <li><code>smlm run</code><span>builds the program and puts it on the board over USB</span></li>
   </ol>
-  <p>Before that, the board gets its firmware, once. There is no download yet: today you build <b>smlm</b> and the firmware from the source.</p>
+  <p>Before that, the board gets its firmware, once. {{download}}</p>
+  <p>New to all of this? <a href="{{docs}}/guide/README.md">The guide</a> begins with a Raspberry Pi Pico in its box, and says what to buy.</p>
 </div></section>
 </main>
 
 <footer class="row">
   <svg class="end" viewBox="0 0 377 250" aria-hidden="true"><use href="#mark" width="377" height="250"/></svg>
   <div id="guide"><h2>guide</h2><ul>
-    <li><b>Blink an LED</b>, from a board in its box</li>
-    <li><b>Text and pictures on a small screen</b></li>
-    <li><b>Reading a button</b></li>
-    <li><b>Playing a tune</b></li></ul></div>
+    <li><a href="{{docs}}/guide/1-first-blink.md">Blink an LED</a>, from a board in its box</li>
+    <li><a href="{{docs}}/guide/4-a-button.md">Read a button</a></li>
+    <li><a href="{{docs}}/guide/7-a-screen.md">Write on a small screen</a></li>
+    <li><a href="{{docs}}/language/tones.md">Play a tune</a></li>
+    <li><a href="{{docs}}/language/README.md">Everything else</a>, page by page</li></ul></div>
   <div id="source"><h2>source</h2><ul>
-    <li><b>The language, the runtime and every example</b></li>
+    <li><a href="{{source}}">The language, the runtime and every example</a></li>
     <li><a href="license.txt">BSD 2-Clause license</a></li>
     <li><a href="notices.txt">What this page has of others</a>, and their licenses</li>
     <li>The letters: <a href="fonts/archivo-OFL.txt">Archivo</a>, <a href="fonts/big-shoulders-OFL.txt">Big Shoulders</a>, <a href="fonts/mplus-1-code-OFL.txt">M PLUS 1 Code</a></li></ul></div>

@@ -1,9 +1,10 @@
 // site: writes the page as one directory of static files, which any host that serves a
 // directory unchanged can publish.  Run where the repository begins:
 //
-//   node web/build/site.ts TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE
+//   node web/build/site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE
 //
-// TABLES is the directory of page_tables.ts and of notices.txt, the notices of what the
+// VERSION is the runtime's, from which follows what the page says of the release.  TABLES is
+// the directory of page_tables.ts and of notices.txt, the notices of what the
 // site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULES that of each
 // board's module, page_BOARD.wasm, COMPILER the script of the compiler's, with its wasm in
 // the directory of the same name beside it, and IMAGES the directory with what smlmc made
@@ -19,6 +20,7 @@ import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
 import { foreignIn } from "./origins.ts";
 import { drawnProgram, drawnProject, escaped, painted } from "./paint.ts";
+import { docsIn, releaseOf, withoutLinks } from "./release.ts";
 import { tuneFigure } from "./tune.ts";
 
 const WEB = join(import.meta.dirname, "..");
@@ -35,8 +37,8 @@ class Refusal extends Error {}
 const refuse = (why: string): never => { throw new Refusal(why); };
 
 const places = process.argv.slice(2);
-if (places.length !== 7) throw new Error("usage: site.ts TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE");
-const [tables, typescript, modules, compiler, images, work, site] = places as [string, string, string, string, string, string, string];
+if (places.length !== 8) throw new Error("usage: site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE");
+const [version, tables, typescript, modules, compiler, images, work, site] = places as [string, string, string, string, string, string, string, string];
 
 const read = (path: string): string => readFileSync(path, "utf8");
 const programFile = (name: string): string => join("examples", name, `${name}.sml`);
@@ -119,7 +121,7 @@ function refuseForeign(directory: string): void {
     const kind = extname(path);
     if (NOT_READ.includes(kind)) continue;
     if (!READ.includes(kind)) refuse(`${basename(path)} is of a kind that the site has not`);
-    const foreign = foreignIn(read(path));
+    const foreign = foreignIn(kind === ".html" ? withoutLinks(read(path)) : read(path));
     if (foreign.length > 0) refuse(`${basename(path)} names another site: ${foreign.join(", ")}`);
   }
 }
@@ -217,11 +219,13 @@ function written(): void {
     const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts[board]!, contact));
     if (strange.length > 0) refuse(`${name}.toml names ${strange.join(", ")}, which the board has not`);
   }
+  const release = releaseOf(version) ?? refuse(`${version} is no version`);
   const next = join(work, "site");
   copied(next);
   shipped(answers, next);
   compiled(contacts, next);
-  writeFileSync(join(next, "index.html"), filled(read(join(WEB, "index.html")), {
+  const page = filled(read(join(WEB, "index.html")), {
+    ...release,
     boards: [...pictures].map(([{ name }, picture]) =>
       `<div class="drawn" data-board="${name}"${name === first!.board ? "" : " hidden"}>${picture}</div>`).join(""),
     ...chosenAmong(projects),
@@ -229,7 +233,10 @@ function written(): void {
     "sonar.sml": painted(program("sonar")),
     "lamp.sml": painted(program("lamp")),
     tune: tuneFigure(program("tune")),
-  }));
+  });
+  const gone = docsIn(page, release).filter((path) => !existsSync(path));
+  if (gone.length > 0) refuse(`index.html leads to pages that there are not: ${gone.join(", ")}`);
+  writeFileSync(join(next, "index.html"), page);
   refuseForeign(next);
   renameSync(next, site);
 }

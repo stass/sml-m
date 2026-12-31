@@ -1182,9 +1182,11 @@ page-notices: page-parts page-compiler
 	mv '$(PAGE_PARTS)/notices.new' '$(PAGE_PARTS)/notices.txt'
 
 # The page as a directory of static files, which any host of such files can publish.
+# What it says of the release follows from the runtime's version.
 PAGE_SITE = $(abspath $(BUILD))/page-site
+PAGE_VERSION = $(shell sed -n 's/^set(SMLM_RELEASE \(.*\))$$/\1/p' runtime/CMakeLists.txt)
 web: page-notices
-	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULES)' \
+	'$(NODE)' web/build/site.ts '$(PAGE_VERSION)' '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULES)' \
 	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
 # The checks of the page, which make gate does not run: the page's own code, with the

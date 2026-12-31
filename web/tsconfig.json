@@ -14,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "rewriteRelativeImportExtensions": true
   },
-  "files": ["page.ts", "board_worker.ts", "compiler_worker.ts"]
+  "files": ["held.ts", "page.ts", "board_worker.ts", "compiler_worker.ts"]
 }

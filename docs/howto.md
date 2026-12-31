@@ -6707,7 +6707,7 @@ Run from repo root.
   field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
-  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `page.ts` (wiring),
+  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `held.ts` (a plain script before the first control: keeps presses until `page.ts` hears them, says so where its code never comes), `page.ts` (wiring),
   `seat.ts` (which board is drawn + its worker, ended w/ it), `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
   `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each example's two texts: shipped, visitor's, put back), `editor.ts` (a clear
   `textarea` over the same text drawn; marks, bars for signs unseen), `paint.ts` (text -> pieces by line, shared w/ `build/paint.ts`),
@@ -6720,8 +6720,8 @@ Run from repo root.
   `programs.ts` (the last example asked for comes, each fetched once),
   `teller.ts` (for a screen reader: `#shows` = each part now, `#voice` = what is new, paced; `console.ts` tells it all that it prints),
   `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing_BOARD.ts`
-  the pictures (`shapes.ts`), `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
-  `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
+  the pictures (`shapes.ts`), `release.ts` what is said of the release + the links to the repository (from `SMLM_RELEASE` alone), `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
+  `origins.ts` refuses a file that names another site (an `https:` link too, but `<a href>` to the repository: `{{source}}`, `{{docs}}/PAGE` in `index.html`; a `PAGE` not in the tree is refused). Tests in `make check-web`:
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
   a hand against `page_runner_BOARD`, the native board),
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
@@ -6730,7 +6730,7 @@ Run from repo root.
   where Node is; needs `BUILD/page-site` alone), `web/test/keys_and_voice.mjs` (the editor's keys, what is said and how often; the same need); `web/test/seeded.mjs` = a site's module w/ a fault.
   `web/test/browsers.mjs` = `page.ts`'s wiring, in 3 engines at 1440 + 390 wide, ~1 min
   (once `make fetch-browsers`; `SITE=... PLAYWRIGHT=BUILD/external/playwright-core-* node --test --test-force-exit web/test/browsers.mjs`; missing engine -> skipped, "not run"):
-  `internet.mjs` = the one server a browser reaches (proxy; lists files asked + strange requests), `visitor.mjs` = keys, pointer, `until`; new drive -> `DRIVES`. A Mac's WebKit = `webkit_view.js` (JXA, `osascript`): real NSEvents to a `WKWebView`
+  `internet.mjs` = the one server a browser reaches (proxy; lists files asked + strange requests), `visitor.mjs` = keys, pointer, `until`; `PAGE` lies below a path, `/sml-m/`, as at the repository's static pages; `holdBack(file)` = a slow connection; `change(file, fault)`; new drive -> `DRIVES`. A Mac's WebKit = `webkit_view.js` (JXA, `osascript`): real NSEvents to a `WKWebView`
   off screen, needs nobody logged in; Playwright's WebKit does (`applicationDidFinishLaunching` never comes else). Traps there: no display -> no `requestAnimationFrame` (timer stands in); a view in no window is
   `hidden`, so the board pauses; a text focused by Tab has its caret at the start in WebKit, at the end elsewhere;
   a stream's answer is no longer the click's own work there, so no copy after it (`sharing.ts`); a second load comes from the cache, so files are counted in a fresh visitor; a page that still scrolls moves under a click. `budget.mjs` = bytes by gzip (`site.mjs`). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
@@ -6751,6 +6751,23 @@ Run from repo root.
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once
   nested, so work due at once goes through a `MessageChannel`.
+* **The day of the release: the page.** The owner does it; nothing is published before. The page leads to the release, so the release comes first.
+  1. `SMLM_RELEASE` in `runtime/CMakeLists.txt` -> `0.1`. The page follows by itself (`make web`): head, download, links to tag `v0.1`.
+     The Markdown pages do not: `git grep -n -e '0\.1-dev' -e 'no download' -e 'nothing released' -- README.md docs` finds what they say; read README's "Status" too.
+     Commit; tag that commit `v0.1` (`web/build/release.ts` expects `v` + the version); push `master` + the tag.
+  2. In a clean checkout of the tag `make archive`, on an arm64 Mac + on an x86-64 one (an untidy tree puts `+changes` in the name).
+     On GitHub a release of tag `v0.1` w/ both archives + their SHA-256. The page links to `releases/tag/v0.1`, and the guide's
+     first page asks for the file's address and its 64 digits, so both stand there.
+  3. In the same checkout, a fresh `BUILD`: `make fetch-web fetch-browsers`, `make check-web`. Never from later sources: `-dev` says "Nothing is released yet".
+  4. See it below a path: `mkdir -p T && cp -R BUILD/page-site T/sml-m && python3 -m http.server -d T 8000`, then
+     `http://localhost:8000/sml-m/` w/ the slash. By hand in Safari, Chrome, Firefox + on a phone: each example, one game.
+  5. Branch `gh-pages` of the repository = the files of `page-site` at its root + an empty `.nojekyll` (GitHub then serves the files as they are),
+     nothing else; push it. Settings, Pages: Source "Deploy from a branch", `gh-pages`, `/(root)`.
+     Address: `https://OWNER.github.io/REPOSITORY/`.
+  6. There: the first example blinks, a shared link opens in another browser, every link of the foot + "SML/M 0.1" leads somewhere.
+     A later change of address breaks the links that people shared, unless the old one stays.
+  7. The next commit takes the next `-dev` version.
+  A later version of the page = steps 3 to 6 from its own tag, the whole branch replaced.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make

@@ -23,6 +23,7 @@ const WIDE = { width: 1440, height: 1000 };
 const NARROW = { width: 390, height: 844 };
 
 const FIELD = ".sheet:not([hidden]) .program textarea";
+const PROJECT = ".sheet:not([hidden]) .project textarea";
 const tab = (name) => `[data-example="${name}"]`;
 // The caret stands behind the last letter, and there these two go: a light that is on and
 // stays on, in place of one that blinks, and a mistake.
@@ -84,17 +85,17 @@ async function isStopped(visitor) {
   assert.deepEqual(await lightFor(visitor, 400), [0]);
 }
 
-// The mistake is said and marked at the line where it was typed, the last one.
-async function isMarked(visitor) {
+// The mistake is said and marked at the line where it was typed, the last one that has it.
+async function isMarked(visitor, mistake) {
   await says(visitor, "blink.sml:");
-  const { last, marked, said } = await visitor.ask((field) => ({
-    last: document.querySelector(field).value.split("\n").length,
+  const { line, marked, said } = await visitor.ask((field, mistake) => ({
+    line: document.querySelector(field).value.split("\n").findLastIndex((line) => line.includes(mistake)) + 1,
     marked: [...document.querySelectorAll(".sheet:not([hidden]) .program pre > *")]
       .flatMap((line, i) => (line.classList.contains("bad") ? [i + 1] : [])),
     said: document.getElementById("out").textContent,
-  }), FIELD);
-  assert.deepEqual(marked, [last]);
-  assert.match(said, new RegExp(`blink\\.sml:${last}[:.]`));
+  }), FIELD, mistake);
+  assert.deepEqual(marked, [line]);
+  assert.match(said, new RegExp(`blink\\.sml:${line}[:.]`));
 }
 
 // What has the focus, by its name in the page.
@@ -227,6 +228,45 @@ async function bothButtons(visitor) {
   await snakeLies(visitor, ACROSS);
 }
 
+// The page is there to be seen, and its code is still on the way: a visitor with a slow
+// connection presses a control, and the page does it once it can.
+async function pressBeforePage(visitor, internet) {
+  const comes = internet.holdBack("page.js");
+  await visitor.begin(PAGE);
+  await visitor.until("the last control of the page", () => document.getElementById("source") !== null);
+  for (const name of ["switch", "dimmer", "switch"]) await visitor.click(tab(name));
+  await sleep(200);
+  assert.equal(await visitor.text("out"), "The board is coming.");
+  comes();
+  await runs(visitor, "a button");
+}
+
+// A press on Run before the visitor can have seen a link's program does not run it.
+async function runBeforePage(visitor, internet, another) {
+  await visitor.open(PAGE);
+  await visitor.click(tab("switch"));
+  await runs(visitor, "a button");
+  const link = await linkMade(visitor);
+  const reader = await another();
+  const comes = internet.holdBack("page.js");
+  await reader.begin(link);
+  await reader.until("the last control of the page", () => document.getElementById("source") !== null);
+  await reader.click("#go");
+  comes();
+  await says(reader, CAME);
+  await sleep(500);
+  assert.equal(await reader.text("out"), CAME);
+}
+
+async function codeThatNeverComes(visitor, internet) {
+  internet.change("page.js", changed("./teller.js", "./gone.js"));
+  await visitor.open(PAGE);
+  await says(visitor, "The board does not run here.");
+  // That is what went wrong, and it was meant to.
+  assert.deepEqual(internet.strange.splice(0), ["GET /sml-m/gone.js"]);
+  await visitor.ask(() => { wrongs.length = 0; });
+}
+
 async function editAndMistake(visitor) {
   await visitor.open(PAGE);
   await blinks(visitor);
@@ -239,7 +279,7 @@ async function editAndMistake(visitor) {
   await clickInText(visitor);
   await visitor.type(MISTAKE);
   await visitor.click("#go");
-  await isMarked(visitor);
+  await isMarked(visitor, MISTAKE.trim());
   await isStopped(visitor);
   await visitor.click("#back");
   await blinks(visitor);
@@ -276,14 +316,47 @@ async function keepsOwnText(reader, link) {
   assert.match(await reader.ask((field) => document.querySelector(field).value, FIELD), /\(\* mine \*\)$/);
 }
 
+// Puts a text in the place of another, by keys.
+async function change(visitor, field, right, wrong) {
+  await visitor.ask((field, right) => {
+    const text = document.querySelector(field);
+    const at = text.value.indexOf(right);
+    text.focus();
+    text.setSelectionRange(at, at + right.length);
+  }, field, right);
+  await visitor.type(wrong);
+}
+
+// What the page says to try does what it says, in its own words.
+async function threeToTry(visitor) {
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  const [move, mistake, share] = await visitor.ask(() => [...document.querySelectorAll(".tries li")].map((line) => line.textContent));
+  const [, from, to] = / blink\.toml, change (\S+) to (\S+) and press Run/.exec(move);
+  await change(visitor, PROJECT, from, to);
+  await visitor.click("#go");
+  await runs(visitor, `a light on ${to}.`);
+  await lightComes(visitor, 1, 1);
+  const [, right, wrong] = / Change (\S+) to (\S+) and press Run\. The page marks the line/.exec(mistake);
+  await change(visitor, FIELD, right, wrong);
+  await visitor.click("#go");
+  await isMarked(visitor, `(led, ${wrong})`);
+  assert.ok(share.includes(await visitor.text("share")), "no button is called so");
+}
+
+async function linkMade(visitor) {
+  await visitor.click("#share");
+  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
+  return visitor.ask(() => document.getElementById("link").value);
+}
+
 async function linkMadeAndOpened(visitor, internet, another) {
   await visitor.open(PAGE);
   await blinks(visitor);
   await clickInText(visitor);
   await visitor.type(STEADY);
-  await visitor.click("#share");
-  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
-  const [link, text] = await visitor.ask((field) => [document.getElementById("link").value, document.querySelector(field).value], FIELD);
+  const link = await linkMade(visitor);
+  const text = await visitor.ask((field) => document.querySelector(field).value, FIELD);
   assert.ok(link.startsWith(`${PAGE}#`), link);
   assert.equal(await visitor.ask(() => globalThis.copied), link, "the link is not copied");
   assert.ok(text.endsWith(STEADY));
@@ -299,9 +372,8 @@ async function linkOfAnotherBoard(visitor, internet, another) {
   await visitor.open(PAGE);
   await visitor.click(tab("flames"));
   await runs(visitor, "a panel");
-  await visitor.click("#share");
-  await visitor.until("a link", () => document.getElementById("told").textContent.includes("link"));
-  const [link, text] = await visitor.ask((field) => [document.getElementById("link").value, document.querySelector(field).value], FIELD);
+  const link = await linkMade(visitor);
+  const text = await visitor.ask((field) => document.querySelector(field).value, FIELD);
   const reader = await another();
   await waitsForRun(reader, internet, link, text);
   await reader.click("#go");
@@ -332,7 +404,7 @@ async function keysAlone(visitor) {
   await goToEnd(visitor);
   await visitor.type(MISTAKE);
   await visitor.press("Control+Enter");
-  await isMarked(visitor);
+  await isMarked(visitor, MISTAKE.trim());
   await tabTo(visitor, "back");
   await visitor.press("Enter");
   await blinks(visitor);
@@ -385,8 +457,12 @@ const DRIVES = {
   "a first visit asks for the first screen, and then for the compiler": firstVisit,
   "each example runs and is stopped": everyExample,
   "a press and a slider arrive": pressAndSlider,
+  "a press before the page's code has come is kept": pressBeforePage,
   "both buttons of a board turn the snake": bothButtons,
   "an edit and Run change the light, and a mistake is marked at its line": editAndMistake,
+  "a press on Run before the page's code has come runs no link's program": runBeforePage,
+  "code of the page that never comes is said": codeThatNeverComes,
+  "the three things to try do what the page says": threeToTry,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
   "a link for another board runs on that one": linkOfAnotherBoard,
   "the keys alone do all of it": keysAlone,
@@ -413,6 +489,15 @@ const SEEDS = {
   },
   "a worker, which has no policy, that asks another site": {
     drive: firstVisit, faults: { "board_worker.js": (text) => `${text}\nfetch("http://elsewhere.test/count").catch(() => 0);` }, said: ELSEWHERE,
+  },
+  "a file at the root of a host that has the site below a path": {
+    drive: pressBeforePage, faults: { "index.html": changed('href="page.css"', 'href="/page.css"') }, said: /GET \/page\.css/,
+  },
+  "a press that the page does not keep": {
+    drive: pressBeforePage, faults: { "held.js": changed("heldPresses.push(control);", "") }, said: /never comes: a program that runs with a button/,
+  },
+  "a press on Run that is kept": {
+    drive: runBeforePage, faults: { "held.js": changed("button:not(#go)", "button") }, said: /Expected values to be strictly equal|never comes: This program came in a link/,
   },
   "an editor that keeps the Tab key": {
     drive: keysAlone,

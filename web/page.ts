@@ -370,7 +370,7 @@ function stop(): void {
 function broken(): void {
   callOff();
   become("broken");
-  console.printAfresh([said("The board does not run here. Loading the page again may help; an old browser cannot run it.")]);
+  console.printAfresh([said(DOES_NOT_RUN)]);
 }
 
 function choose(name: string): void {
@@ -403,7 +403,7 @@ const follow = madeOpening({
   show: () => choose(SHARED), begin: () => choose(desk.name()), say: sharing.say,
 });
 // A defect here leaves no text under which another would run.
-const followed = (): void => void follow().catch(broken);
+const followed = (): Promise<void> => follow().catch(broken);
 
 // The line of the project file and the part in the picture that a device joins are
 // marked together.
@@ -459,5 +459,6 @@ go.addEventListener("click", () => {
   if (getComputedStyle(go).position === "sticky") board.scrollIntoView({ block: "nearest" });
 });
 for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset["example"]!));
-addEventListener("hashchange", followed);
-followed();
+addEventListener("hashchange", () => void followed());
+// The address is followed first, and then what the visitor pressed before has the last word.
+void followed().then(makeHeldPresses);

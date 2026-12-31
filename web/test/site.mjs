@@ -13,17 +13,22 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { pictured } from "../build/boards.ts";
 import { drawingPico } from "../build/drawing_pico.ts";
 import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
+import { releaseOf } from "../build/release.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
 import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
 import { overBudget } from "./budget.mjs";
 
 const { TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, SITE, WORK } = process.env;
+
+// Two versions, whatever that of these sources is.
+const BEFORE = "0.1-dev";
+const RELEASED = "0.1";
 
 rmSync(WORK, { recursive: true, force: true });
 
@@ -40,7 +45,7 @@ function saidOf(name, file, right, wrong, images = IMAGES) {
   cpSync("web", join(place, "web"), { recursive: true });
   for (const name of ["page_tables.ts", "notices.txt"]) cpSync(join(TABLES, name), join(place, name));
   changed(join(place, file), right, wrong);
-  const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULES, COMPILER, images, join(place, "work"), join(place, "site")];
+  const words = [join(place, "web/build/site.ts"), BEFORE, place, TYPESCRIPT, MODULES, COMPILER, images, join(place, "work"), join(place, "site")];
   const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
   assert.equal(status, 1, stderr);
   assert.ok(!existsSync(join(place, "site")), "a site is written all the same");
@@ -53,6 +58,9 @@ test("a file that names another site is refused", () => {
     ["bare_host", "web/page.css", 'url("fonts/archivo.woff2")', "url(//other.example/a.woff2)"],
     ["request", "web/page.ts", "new URL(name, import.meta.url)", '"wss://other.example"'],
     ["link", "web/index.html", 'href="license.txt"', 'href="https:&#47;&#47;other.example"'],
+    ["like_ours", "web/index.html", '<a href="{{source}}">', '<a href="https://github.com/stass/sml-m.other.example/"></a><a href="{{source}}">'],
+    ["way_out", "web/index.html", '<a href="{{source}}">', '<a href="{{source}}/../../../../other.example"></a><a href="{{source}}">'],
+    ["picture", "web/index.html", "<main>", '<img src="{{source}}/other.example.png"><main>'],
   ];
   for (const [name, file, right, wrong] of seeds) {
     assert.match(saidOf(name, file, right, wrong), /names another site: \S*other\.example/, name);
@@ -85,7 +93,7 @@ test("code that writes markup into the page is refused", () => {
 test("a site over the page's own source is refused", () => {
   const place = join(WORK, "over");
   cpSync("web", join(place, "web"), { recursive: true });
-  const words = [join(place, "web/build/site.ts"), TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
+  const words = [join(place, "web/build/site.ts"), BEFORE, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
   assert.notEqual(spawnSync(process.execPath, words).status, 0);
   assert.ok(existsSync(join(place, "web/index.html")));
 });
@@ -93,6 +101,35 @@ test("a site over the page's own source is refused", () => {
 test("a part of the page's text without a place is refused", () => {
   assert.match(saidOf("no_place", "web/index.html", "{{tune}}", ""), /no place for tune/);
   assert.match(saidOf("no_part", "web/index.html", "{{tune}}", "{{song}}"), /not: song/);
+});
+
+test("a link to a page of docs/ that is not there is refused", () => {
+  assert.match(saidOf("gone", "web/index.html", "/guide/4-a-button.md", "/guide/4-a-knob.md"), /pages that there are not: docs\/guide\/4-a-knob\.md/);
+});
+
+// All that the page says of a release follows from the version: before the first, and of one.
+test("the version alone makes the page a release's", () => {
+  const [first, second] = [BEFORE, RELEASED].map((version) => {
+    const site = join(WORK, version);
+    const words = ["web/build/site.ts", version, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, `${site}-work`, site];
+    const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+    return site;
+  });
+  const files = (site) => readdirSync(site, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map(({ parentPath, name }) => relative(site, join(parentPath, name))).sort();
+  assert.deepEqual(files(second), files(first));
+  const differ = files(first).filter((name) => !readFileSync(join(first, name)).equals(readFileSync(join(second, name))));
+  assert.deepEqual(differ, ["index.html"]);
+
+  const before = readFileSync(join(first, "index.html"), "utf8");
+  const after = readFileSync(join(second, "index.html"), "utf8");
+  assert.match(before, /<nav [^>]*><span>Nothing is released yet<\/span>/);
+  assert.match(before, /There is no download yet/);
+  assert.doesNotMatch(before, /releases\/|blob\/v|tree\/v/);
+  assert.match(after, /<nav [^>]*><span><a href="[^"]*\/releases\/tag\/v0\.1">SML\/M 0\.1<\/a><\/span>/);
+  assert.doesNotMatch(after, /released yet|no download|\/master\b/);
+  assert.equal(releaseOf("0.1; else"), undefined);
 });
 
 test("the policy of the page allows its own directory alone, and nothing in it is inline", () => {

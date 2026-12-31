@@ -99,8 +99,11 @@ function run([width, height, port, script]) {
 
   const commands = {
     version: () => ObjC.unwrap($.NSBundle.bundleForClass($.WKWebView).objectForInfoDictionaryKey("CFBundleVersion")),
-    open(address) {
+    begin(address) {
       view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(address)));
+    },
+    open(address) {
+      commands.begin(address);
       until("the page", () => !view.isLoading);
     },
     ask,
