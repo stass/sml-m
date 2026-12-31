@@ -16,7 +16,8 @@
 #
 # Every table has one of the heads of TABLES, which says what its rows are:
 #
-#   what is written, and its value;
+#   what is written, and its value, which may hold for several structures: the head names
+#     them, and what is written is tried with each in the place of the first;
 #   what is written, and why smlm says that the program stopped;
 #   what is written, a part of what the compiler says of it, and what builds in its place;
 #   a type, and a value of it;
@@ -50,9 +51,14 @@ class Reference
     "Piece | For" => :words,
     "Type | A value | What it is" => :of_a_type,
     "You write | It gives" => :gives,
+    "You write | It gives | What it does" => :gives,
+    "You write | It gives | What it is" => :gives,
+    "With | It gives | What it does" => :gives,
     "You write | The program stops, since" => :stops,
     "You wrote | The compiler says | Write" => :refuses
   }.freeze
+  # What begins the head of a table that holds for several structures.
+  SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
   # How many of a row's first cells are codes.
   CODES = { of_a_type: 2, gives: 2, stops: 2, refuses: 3 }.freeze
   COMPILER = "smlmc build:"
@@ -115,12 +121,16 @@ class Reference
 
   def judge(table)
     head, _rule, *rows = table.lines.map { |line| line.strip.delete_prefix("| ").delete_suffix(" |") }
-    judge = TABLES[head] or raise Wrong, "a table with the head #{head}"
+    first, *others = head[SEVERAL].to_s.scan(/\w+(?=`)/)
+    judge = TABLES[others.empty? ? head : head.sub(SEVERAL, "With")] or
+      raise Wrong, "a table with the head #{head}"
     return if judge == :words
 
     rows.each do |row|
       codes = row.split(" | ").first(CODES[judge]).map { |cell| code(cell) or raise Wrong, "the row #{row}" }
-      send(judge, *codes)
+      raise Wrong, "the row #{row} is without #{first}" if first && !codes.first.include?("#{first}.")
+
+      send(judge, *codes, *others.map { |other| codes.first.gsub(/\b#{first}\./, "#{other}.") })
     end
   end
 
@@ -130,24 +140,26 @@ class Reference
     builds("val it : #{type} = #{value}\nfun main () = ()\n")
   end
 
-  def gives(expression, value)
-    held("#{value}\n", said("fun main () = Log.line (#{as_text(expression, value)})\n"), expression)
+  # Each of the expressions gives the value.  A real's text has no .0.
+  def gives(expression, value, *others)
+    lines = [expression, *others].map { |each| "Log.line (#{as_text(each, value)})" }
+    program = "fun main () =\n  ( #{lines.join("\n  ; ")} )\n"
+    held("#{value.delete_suffix(".0")}\n" * lines.size, said(program), program)
   end
 
   # The text of what the expression gives, as the page writes the value.
   def as_text(expression, value)
     case value
-    when /\A~?\d+\z/ then "Int.toString (#{expression})"
-    when /\A~?\d+\.\d+\z/ then "Real.toString (#{expression})"
-    when /\A(true|false)\z/ then "if #{expression} then \"true\" else \"false\""
+    when /\A~?\d+\.\d+\z/ then "#{expression[/\AF32\b/] || "Real"}.toString (#{expression})"
     when /\A"/ then "\"\\\"\" ^ (#{expression}) ^ \"\\\"\""
     when /\A\[/ then "\"[\" ^ String.concatWith \", \" (List.map Int.toString (#{expression})) ^ \"]\""
-    else raise Wrong, "a value of no known shape: #{value}"
+    when /\b(?!true\b|false\b)[a-z_]/ then raise Wrong, "a value with a name in it: #{value}"
+    else "case #{expression} of #{value} => \"#{value}\" | _ => \"another value\""
     end
   end
 
   def stops(expression, words)
-    program = "fun main () = Log.line (Int.toString (#{expression}))\n"
+    program = "fun main () = case #{expression} of _ => ()\n"
     out, status = run(program, "smlm", "try.img", debug: true)
     return if !status.success? && out.include?(" stopped: #{words}")
 
@@ -239,7 +251,7 @@ SEEDS = {
     "a line that a program says" => ["done\n5\n", "done\n4\n", "what comes is\nworking\ndone\n5\n"],
     "a refusal" => ["no rule matches 2", "no rule matches 3", "what comes is\nsmlmc build:"],
     "a refused program" => ["  | 1 => \"one\"\n\nfun main", "  | _ => \"one\"\n\nfun main", "it is not refused"],
-    "a value of a table" => ["| `14` |", "| `20` |", "what comes is\n14\n"],
+    "a value of a table" => ["| `14` |", "| `20` |", "what comes is\nanother value\n"],
     "a value of a type" => ["| `real` | `21.5` |", "| `real` | `21` |", "expected real, found int"],
     "what stops a program" => ["`10 div (5 - 5)`", "`10 div (5 - 4)`", "of 10 div (5 - 4) smlm says"],
     "what the compiler says" => ["equality is written `=`", "equality is written `:=`", "of a == 1 the compiler says"],
@@ -250,6 +262,17 @@ SEEDS = {
     "a block in a list" => ["```sml\nstructure", "  ```sml\nstructure", "that is not read:   ```sml"],
     "a program without its text" => ["```text\ndesk on\n```\n", "", "a program without its text"],
     "a command" => ["smlm new try", "smlm run", "the commands are not those"]
+  },
+  "numbers.md" => {
+    "a word of a program" => ["U8.orb (byte, bit n)", "U8.andb (byte, bit n)", "what comes is\n10000001\n00000000\n"],
+    "a value of a table" => ["| `0x30` |", "| `0x31` |", "what comes is\nanother value\n"],
+    "a value with a name" => ["| `SOME 200` |", "| `SOME n` |", "a value with a name in it: SOME n"],
+    "a structure in no code" => ["With `Real` or `F32` |", "With `Real`, F32 |", "a table with the head"],
+    "a real of a table" => ["| `3.4` |", "| `3.5` |", "what comes is\n3.4\n"],
+    "a value that one structure lacks" => ["`Int.toBits 5` | `5`", "`Int.toBits 200` | `200`",
+                                           "this literal is outside the range of i8"],
+    "a row for no structure" => ["`Int.max (3, 7)`", "`max (3, 7)`", "is without Int"],
+    "what stops a program" => ["`U8.fromInt 256`", "`U8.fromInt 255`", "of U8.fromInt 255 smlm says"]
   }
 }.freeze
 

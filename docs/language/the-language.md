@@ -102,7 +102,8 @@ fun main () =
 ```
 
 `Real.fromInt` makes a `real` of an `int`. `Real.round` gives the nearest `int`, and of two that are
-equally near the even one: 2.5 gives 2, and 3.5 gives 4. `Real.floor` gives the one below.
+equally near the even one: 2.5 gives 2, and 3.5 gives 4. `Real.floor` gives the one below. [Numbers](numbers.md) has
+the other types, and every function for them.
 
 In a text, `\n` is a new line, `\"` is a quotation mark, and `\\` is one `\`.
 
@@ -624,6 +625,7 @@ mistake](../guide/3-a-change-and-a-mistake.md) shows how to read one.
 
 ## Know more
 
+- Every type of number and every function for it: [Numbers](numbers.md).
 - Processes that send each other messages: [Waiting for messages](waiting.md).
 - Lines of text for you: [Saying a line of text](log.md).
 - Pins and parts: [Where to go next](../guide/8-where-to-go-next.md#join-another-part).
