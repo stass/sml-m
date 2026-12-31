@@ -82,7 +82,7 @@ test("the caret's line is known while the field has the focus", () => {
 test("a slider says its value as it is written, not its own number", () => {
   const [key, knob, slider, label] = [new Stand(), new Stand(), new Stand(), new Stand()];
   const dials = ["temperature", "humidity"].map((of) => ({ of, slider: new Stand(), label: new Stand(), told: new Stand() }));
-  const hands = madeHands({ key, knob, slider, label, dials, picture: { press() {}, turn() {} }, does() {} });
+  const hands = madeHands({ keys: [key], knob, slider, label, dials, picture: { press() {}, turn() {} }, does() {} });
   hands.place([{ part: "potentiometer" }, { part: "dht22" }], [true, true]);
   const values = () => [slider, ...dials.map((dial) => dial.slider)].map((each) => each.getAttribute("aria-valuetext"));
   assert.deepEqual(values(), ["50 %", "21.0 \u00b0C", "45.0 %"]);
@@ -284,19 +284,19 @@ test("what a part shows is said in words", () => {
   assert.equal(list(), "The parts show nothing now.");
 });
 
-test("a panel is a picture and not a row of LEDs, and a fire on it is said once", () => {
-  const { teller, pass, list, said } = told(["panel"]);
-  const picture = (...colors) => Uint8Array.from({ length: 3 * 64 * 32 }, (_, i) => colors[Math.floor(i / 3) % colors.length][i % 3]);
-  assert.equal(list(), "A panel is dark.");
+for (const [part, leds] of [["panel", 64 * 32], ["matrix", 25]]) test(`a ${part} is a picture and not a row of LEDs, and a fire on it is said once`, () => {
+  const { teller, pass, list, said } = told([part]);
+  const picture = (...colors) => Uint8Array.from({ length: 3 * leds }, (_, i) => colors[Math.floor(i / 3) % colors.length][i % 3]);
+  assert.equal(list(), `A ${part} is dark.`);
   teller.show(0, picture([255, 0, 0]));
   pass(1000);
-  assert.equal(list(), "A panel is red.");
+  assert.equal(list(), `A ${part} is red.`);
   teller.show(0, picture([255, 0, 0], [0, 0, 255]));
   pass(1000);
-  assert.equal(list(), "A panel shows a picture.");
+  assert.equal(list(), `A ${part} shows a picture.`);
   pass(10_000);
   said.splice(0);
   pass(60_000, (now) => teller.show(0, picture([255, 0, 0], [now % 200, 0, 0])));
-  assert.equal(list(), "A panel changes its picture many times a second.");
+  assert.equal(list(), `A ${part} changes its picture many times a second.`);
   assert.ok(said.length <= 2, `${said.length} sayings in a minute`);
 });

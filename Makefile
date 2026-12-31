@@ -1136,14 +1136,18 @@ endif
 PAGE_RUNNERS = page_runner_pico $(addprefix page_runner_pico_seed_,inverted whole_run \
 	one_word pulled one_short bit_exchanged) \
 	page_runner_interstate75w $(addprefix page_runner_interstate75w_seed_,row_shifted \
-	red_for_blue named_wrong)
+	red_for_blue named_wrong) \
+	page_runner_microbit $(addprefix page_runner_microbit_seed_,led_right any_time \
+	rows_for_columns buttons_exchanged)
 
 # The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
 # LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.
-PAGE_BOARDS = pico interstate75w
+PAGE_BOARDS = pico interstate75w microbit
+# A visitor waits for its bytes: clang's -Os makes a seventh less of them by gzip than -O2,
+# and runs a program at most a twentieth slower.
 page-module: kinds-c
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/page' -G Ninja \
-	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=page \
+	    -DCMAKE_BUILD_TYPE=MinSizeRel -DSMLM_PORT=page \
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/page/toolchain.cmake)' \
 	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
@@ -1909,7 +1913,7 @@ $(DONGLE_FAILS:%=zephyr-%): zephyr-%: zephyr-dongle-archives
 # what the rest leaves of RAM, but for 1.5 at least that are kept for the board's next
 # drivers.
 MICROBIT_READY = microbit_ready microbit_bluetooth
-MICROBIT_ARENA_microbit_ready = 111
+MICROBIT_ARENA_microbit_ready := $(shell echo $$(($$(sed -n 's/^set(SMLM_CHIP_READY_ARENA \([0-9]*\))$$/\1/p' runtime/ports/zephyr/microbit/ready_arena.cmake) / 1024)))
 MICROBIT_ARENA_microbit_bluetooth = 86
 MICROBIT_CONF_microbit_bluetooth = '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)' \
 	-DCONFIG_SYSTEM_WORKQUEUE_STACK_SIZE=4096

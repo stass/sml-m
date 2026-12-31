@@ -15,6 +15,7 @@
 
 #include "board.h"
 #include "interstate75w_contacts.h"
+#include "matrix.h"
 #include "panel_line.h"
 
 SMLM_RP2_BOARD_ON(RP2350);
@@ -46,6 +47,7 @@ enum {
 SMLM_RP2_OWN_LED_GENERATOR;
 
 SMLM_PAGE_OWN_PANEL(panel);
+const smlm_page_matrix_wires_t *const smlm_page_matrix = NULL;
 
 static const smlm_unit_t units[] = {
 	SMLM_INTERSTATE75W_CONNECTOR(SMLM_PIN_UNIT)

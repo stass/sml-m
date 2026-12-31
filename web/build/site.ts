@@ -15,8 +15,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
-import { boards, type DrawnBoard } from "./boards.ts";
-import { pictured } from "./drawing.ts";
+import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
 import { foreignIn } from "./origins.ts";
 import { drawnProgram, drawnProject, escaped, painted } from "./paint.ts";
@@ -49,8 +48,13 @@ function boardsContacts(file: string, lists: readonly string[]): Map<string, num
   const header = read(file);
   const list = (name: string): string =>
     new RegExp(`#define\\s+${name}\\(ROW\\)((?:.*\\\\\\n)*.*)`).exec(header)?.[1] ?? refuse(`${file} has no ${name}`);
-  const rows = [...lists.map(list).join("").matchAll(/ROW\(\w+, "([^"]+)", (\d+)\)/g)];
-  return new Map(rows.map(([, name, pin]) => [name!, Number(pin)]));
+  const rows = [...lists.map(list).join("").matchAll(/ROW\(\w+, "([^"]+)", (?:(\d+) \* 32 \+ )?(\d+)\)/g)];
+  return new Map(rows.map(([, name, port, pin]) => [name!, 32 * Number(port ?? 0) + Number(pin)]));
+}
+
+function sharingOn({ header, contacts }: DrawnBoard): Sharing {
+  const pins = boardsContacts(header, contacts);
+  return (name) => [...pins].filter(([other, pin]) => other !== name && pin === pins.get(name)).map(([other]) => other);
 }
 
 type Contacts = Readonly<Record<string, readonly string[]>>;
@@ -202,8 +206,12 @@ function chosenAmong(projects: ReadonlyMap<Example, Project>): Record<"tabs" | "
 function written(): void {
   const answers = builtInPage();
   const projects = new Map(examples.map((example) => [example, projectOf(example, answers.get(example.name)!)]));
-  const [first] = projects.values();
-  const pictures = new Map(boards.map((board) => [board, board.picture(first!.contacts[0]!)]));
+  // The page's first board is that of its first example.
+  const [first] = examples;
+  const pictures = new Map(boards.map((board) => {
+    const own = examples.find((example) => example.board === board.name) ?? refuse(`${board.name} has no example`);
+    return [board, board.picture(projects.get(own)!.contacts, sharingOn(board))];
+  }));
   const contacts = Object.fromEntries([...pictures].map(([board, picture]) => [board.name, picturesContacts(board, picture)]));
   for (const [{ name, board }, project] of projects) {
     const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts[board]!, contact));
@@ -214,8 +222,8 @@ function written(): void {
   shipped(answers, next);
   compiled(contacts, next);
   writeFileSync(join(next, "index.html"), filled(read(join(WEB, "index.html")), {
-    boards: [...pictures].map(([{ name }, picture], i) =>
-      `<div class="drawn" data-board="${name}"${i === 0 ? "" : " hidden"}>${picture}</div>`).join(""),
+    boards: [...pictures].map(([{ name }, picture]) =>
+      `<div class="drawn" data-board="${name}"${name === first!.board ? "" : " hidden"}>${picture}</div>`).join(""),
     ...chosenAmong(projects),
     "tune.sml": painted(program("tune")),
     "sonar.sml": painted(program("sonar")),

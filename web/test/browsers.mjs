@@ -162,8 +162,8 @@ async function everyExample(visitor, internet) {
       globalThis.watcher = new MutationObserver((records) => { changes += records.length; });
       watcher.observe(drawn.querySelector("svg"), { subtree: true, childList: true, attributeFilter: ["d", "fill", "opacity"] });
     });
-    const hands = await visitor.ask(() => ["key", "turn", "temperature", "humidity"].filter((id) => document.getElementById(id).checkVisibility()));
-    for (const id of hands) await visitor.click(`#${id}`, id === "key" ? 0.5 : 0.8);
+    const hands = await visitor.ask(() => ["key", "other-key", "turn", "temperature", "humidity"].filter((id) => document.getElementById(id).checkVisibility()));
+    for (const id of hands) await visitor.click(`#${id}`, id.endsWith("key") ? 0.5 : 0.8);
     await visitor.until(`something new in the picture of ${name}`, () => hasChanged());
     await visitor.ask(() => { watcher.disconnect(); });
     assert.ok(await visitor.ask(() => document.documentElement.scrollWidth <= innerWidth), `${name} is wider than the window`);
@@ -195,6 +195,36 @@ async function pressAndSlider(visitor) {
   await lightComes(visitor, 0.15, 0.35);
   await visitor.click("#turn", 0.75);
   await lightComes(visitor, 0.65, 0.85);
+}
+
+// The micro:bit's LEDs that are lit, each by its column and its row.
+const LIT = () => [...document.querySelectorAll(".face .glow")]
+  .flatMap((glow, led) => (Number(glow.getAttribute("opacity")) > 0 ? [[led % 5, Math.floor(led / 5)]] : []));
+
+// Waits until the snake, which is three LEDs long or more, lies in one of these ways: each is
+// three LEDs side by side, whatever else is lit with them.
+async function snakeLies(visitor, ways) {
+  for (const end = performance.now() + 20_000; performance.now() < end; await sleep(20)) {
+    const lit = (await visitor.ask(LIT)).map(String);
+    const way = Object.keys(ways).find((name) => [0, 1, 2, 3, 4].some((line) => ways[name](line).every((led) => lit.includes(String(led)))));
+    if (way !== undefined) return way;
+  }
+  assert.fail(`the snake never lies ${Object.keys(ways).join(" or ")}`);
+}
+const ACROSS = { across: (row) => [[1, row], [2, row], [3, row]] };
+const UP_OR_DOWN = { up: (column) => [[column, 2], [column, 1], [column, 0]], down: (column) => [[column, 2], [column, 3], [column, 4]] };
+
+// The snake goes to the right in the middle row.  A turns it to its left, up, and B to its
+// right again: the one by a pointer and the other by its key.
+async function bothButtons(visitor) {
+  await visitor.open(PAGE);
+  await visitor.click(tab("snake_leds"));
+  await runs(visitor, "a square of 25 LEDs");
+  await snakeLies(visitor, ACROSS);
+  await visitor.click("#key");
+  assert.equal(await snakeLies(visitor, UP_OR_DOWN), "up", "the snake goes down");
+  await visitor.press("b");
+  await snakeLies(visitor, ACROSS);
 }
 
 async function editAndMistake(visitor) {
@@ -355,6 +385,7 @@ const DRIVES = {
   "a first visit asks for the first screen, and then for the compiler": firstVisit,
   "each example runs and is stopped": everyExample,
   "a press and a slider arrive": pressAndSlider,
+  "both buttons of a board turn the snake": bothButtons,
   "an edit and Run change the light, and a mistake is marked at its line": editAndMistake,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
   "a link for another board runs on that one": linkOfAnotherBoard,
@@ -393,10 +424,17 @@ const SEEDS = {
   },
   "a link's program that runs at once": {
     drive: linkMadeAndOpened, faults: { "page.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
-    said: /'Running, with a light on GP15\.'/,
+    // It is built or it runs, as fast as the machine is.
+    said: /'(Running, with a light on GP15\.|The compiler is loading, and then it builds this\.)'/,
   },
   "a link's program on the first board": {
     drive: linkOfAnotherBoard, faults: { "page.js": changed("boardOfLink = name;", "") }, said: /no device/,
+  },
+  "two buttons in each other's place": {
+    drive: bothButtons, faults: { "hands.js": changed("button.place(devices[number])", "button.place(devices[1 - number])") }, said: /the snake goes down/,
+  },
+  "a letter that presses nothing": {
+    drive: bothButtons, faults: { "hands.js": changed("buttons[letters.indexOf(key)]", "undefined") }, said: /never lies across/,
   },
   "a board that nobody chose": {
     drive: everyExample, faults: { "page.js": (text) => `${text}\nfetch("interstate75w.wasm");` }, said: /asked for with no program for its board/,

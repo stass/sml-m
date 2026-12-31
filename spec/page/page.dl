@@ -14,6 +14,8 @@ constant(name: :bench_devices, value: 64).       # the most devices that the ben
 constant(name: :strip_leds, value: 512).         # the most of a strip: the board's own bound, which its port checks
 constant(name: :panel_columns, value: 64).      # of the LEDs of a panel on a board's socket
 constant(name: :panel_rows, value: 32).
+constant(name: :matrix_columns, value: 5).      # of the LEDs of a board that have rows and columns of pins
+constant(name: :matrix_rows, value: 5).
 constant(name: :screen_columns, value: 128).     # of the dots of an SSD1306's glass
 constant(name: :screen_rows, value: 64).
 constant(name: :frame_lines, value: 64).         # the most lines in one answer to a frame
@@ -67,6 +69,7 @@ part(name: :dht11, code: 7).
 part(name: :dht22, code: 8).
 part(name: :serial, code: 9).    # what the program writes to a serial pin
 part(name: :buzzer, code: 10).   # a small speaker, which is drawn and makes no sound
+part(name: :matrix, code: 11).   # the board's own LEDs in rows and columns, one part whose every pin is a device
 
 # The part that a device gets by its kind alone, for every kind that there is.
 relation kind(name: symbol, text: string, part: part) lone per name, lone per text.
@@ -98,6 +101,16 @@ at_address(id: :screen_second, kind: :i2c_device, address: 0x3D, part: :screen).
 relation at_entry(id: symbol, kind: kind, entry: string, part: part) lone per id, lone per (kind, entry).
 
 at_entry(id: :panel, kind: :color_led_strip, entry: "HUB75", part: :panel).
+at_entry(id: :row1, kind: :pin_output, entry: "ROW1", part: :matrix).
+at_entry(id: :row2, kind: :pin_output, entry: "ROW2", part: :matrix).
+at_entry(id: :row3, kind: :pin_output, entry: "ROW3", part: :matrix).
+at_entry(id: :row4, kind: :pin_output, entry: "ROW4", part: :matrix).
+at_entry(id: :row5, kind: :pin_output, entry: "ROW5", part: :matrix).
+at_entry(id: :col1, kind: :pin_output, entry: "COL1", part: :matrix).
+at_entry(id: :col2, kind: :pin_output, entry: "COL2", part: :matrix).
+at_entry(id: :col3, kind: :pin_output, entry: "COL3", part: :matrix).
+at_entry(id: :col4, kind: :pin_output, entry: "COL4", part: :matrix).
+at_entry(id: :col5, kind: :pin_output, entry: "COL5", part: :matrix).
 
 # The library that drives the device. A device does not carry its library, so
 # the libraries are those that the project file names. One of the kind's has to
@@ -133,7 +146,8 @@ forbid part_never_placed if part(name: p), not given(part: p).
 # A part shows one reading: values of one unit in rows from the top, each row
 # from the left. width is the most values of a row: a strip has as many as its
 # project file states, and a serial pin shows what was written since the
-# reading before.
+# reading before. Where several devices are one part, as the rows and columns of
+# LEDs, the first of them on the bench shows the reading.
 
 relation unit(name: symbol, bytes: 1..8) lone per name.
 
@@ -149,6 +163,8 @@ shows(part: :light, name: :brightness, unit: :share, width: 1, height: 1).
 shows(part: :strip, name: :colors, unit: :color, width: n, height: 1) if constant(name: :strip_leds, value: n).
 shows(part: :panel, name: :colors, unit: :color, width: w, height: h) if
   constant(name: :panel_columns, value: w), constant(name: :panel_rows, value: h).
+shows(part: :matrix, name: :colors, unit: :color, width: w, height: h) if
+  constant(name: :matrix_columns, value: w), constant(name: :matrix_rows, value: h).
 shows(part: :screen, name: :dots, unit: :dot, width: w, height: h) if
   constant(name: :screen_columns, value: w), constant(name: :screen_rows, value: h).
 shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
@@ -441,7 +457,7 @@ many(shape: :failed, field: :marks).
 field(shape: :placed, position: 1, name: :field, form: :text).
 field(shape: :placed, position: 2, name: :part, form: :choice).
 field(shape: :placed, position: 3, name: :contacts, form: :text).    # as the board prints them
-field(shape: :placed, position: 4, name: :width, form: :number).     # of its reading: a strip's own count of LEDs
+field(shape: :placed, position: 4, name: :width, form: :number).     # of its reading: a strip's own count of LEDs; 0 where it shows none
 field(shape: :placed, position: 5, name: :height, form: :number).
 of(shape: :placed, field: :part, name: :part).
 many(shape: :placed, field: :contacts).
@@ -627,6 +643,7 @@ relation board(name: symbol, marker: string) lone per name, lone per marker.
 
 board(name: :pico, marker: "p").
 board(name: :interstate75w, marker: "i").
+board(name: :microbit, marker: "m").
 
 relation link_marker(form: link_form, board: board, marker: string) lone per (form, board), lone per marker.
 

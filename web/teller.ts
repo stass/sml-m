@@ -92,7 +92,7 @@ function stripSaid(colors: Uint8Array): string {
   return runs.length === 1 ? `is ${runs[0]!.color}` : `shows ${runs.map(({ color, count }) => `${count} ${color}`).join(", ")}`;
 }
 
-// The LEDs of a panel are a picture, unless all have one color.
+// The LEDs of a panel, or of a board, are a picture, unless all have one color.
 function panelSaid(colors: Uint8Array): string {
   const runs = runsOf(colors);
   return runs.length === 1 ? `is ${runs[0]!.color}` : "shows a picture";
@@ -110,6 +110,7 @@ const WORDS: Readonly<Partial<Record<Part, Words>>> = {
   buzzer: { first: 0, shows: (hertz) => (hertz === 0 ? "is silent" : `plays ${Math.round(Number(hertz))} Hz`), goesOn: "changes its pitch" },
   strip: { first: new Uint8Array(3), shows: (colors) => stripSaid(colors as Uint8Array), goesOn: "changes its colors" },
   panel: { first: new Uint8Array(3), shows: (colors) => panelSaid(colors as Uint8Array), goesOn: "changes its picture" },
+  matrix: { first: new Uint8Array(3), shows: (colors) => panelSaid(colors as Uint8Array), goesOn: "changes its picture" },
   screen: { first: new Uint8Array(1), shows: (dots) => ((dots as Uint8Array).includes(1) ? "shows a picture" : "is dark"), goesOn: "changes its picture" },
 };
 

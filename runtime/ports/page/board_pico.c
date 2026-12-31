@@ -14,9 +14,11 @@
  */
 
 #include "board.h"
+#include "matrix.h"
 #include "panel_line.h"
 #include "pico_contacts.h"
 #include "recorder.h"
+#include "smlm_page.h"
 
 SMLM_RP2_BOARD_ON(RP2040);
 
@@ -34,9 +36,12 @@ enum {
 	SMLM_PICO_LED(SMLM_PWM_NUMBER)
 };
 
+static_assert(SMLM_RP2_STRIP_PIXELS == SMLM_PAGE_STRIP_LEDS,
+    "a page tells of as many LEDs as the longest strip of a board has");
 SMLM_RP2_STRIP_GENERATOR;
 
 smlm_hub75_t *const smlm_page_panel = NULL;
+const smlm_page_matrix_wires_t *const smlm_page_matrix = NULL;
 
 static const smlm_unit_t units[] = {
 	SMLM_PICO_CONTACTS(SMLM_PIN_UNIT)

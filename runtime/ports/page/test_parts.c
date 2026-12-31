@@ -22,6 +22,7 @@
 #include "hub75.h"
 #include "i2c_pair.h"
 #include "light.h"
+#include "matrix.h"
 #include "page.h"
 #include "panel.h"
 #include "pins.h"
@@ -231,6 +232,113 @@ test_longest_strip(smlm_unit_t *unit)
 	shown = smlm_page_strip_colors(&strip, LATER);
 	for (uint32_t i = 0; i < SMLM_PAGE_STRIP_LEDS; i++)
 		SMLM_CHECK_EQ(unit, shown[3 * i], i % 251);
+}
+
+/* Rows on the pins from 1 on, and columns on those from 11 on. */
+static const smlm_page_matrix_wires_t in_rows = {
+	.rows = { 1, 2, 3, 4, 5 }, .columns = { 11, 12, 13, 14, 15 }
+};
+enum { A_ROW_US = 3000, WHOLE = 255 };
+
+static void
+drive(smlm_page_matrix_t *matrix, uint32_t pin, bool high, uint64_t now)
+{
+	smlm_page_matrix_drive(matrix, &in_rows, pin, high ? SMLM_PAGE_LEVEL_HIGH :
+	    SMLM_PAGE_LEVEL_LOW, now);
+}
+
+/* Lights the row y for its turn, with the LED of the column x in it for the time lit. */
+static void
+light_row(smlm_page_matrix_t *matrix, uint32_t y, uint32_t x, uint32_t lit,
+    uint64_t *now)
+{
+	for (uint32_t i = 0; i < SMLM_PAGE_MATRIX_COLUMNS; i++)
+		drive(matrix, in_rows.columns[i], i != x, *now);
+	drive(matrix, in_rows.rows[y], true, *now);
+	drive(matrix, in_rows.columns[x], true, *now + lit);
+	*now += A_ROW_US;
+	drive(matrix, in_rows.rows[y], false, *now);
+}
+
+static uint32_t
+red_of(smlm_page_matrix_t *matrix, uint32_t y, uint32_t x, uint64_t now)
+{
+	return (smlm_page_matrix_colors(matrix, now)[
+	    3 * (y * SMLM_PAGE_MATRIX_COLUMNS + x)]);
+}
+
+/* A picture whose LED in each row is another, one of them lit for a third of its turn. */
+static uint64_t
+light_round(smlm_page_matrix_t *matrix, uint64_t now, uint32_t shift)
+{
+	for (uint32_t y = 0; y < SMLM_PAGE_MATRIX_ROWS; y++)
+		light_row(matrix, y, (2 * y + shift) % SMLM_PAGE_MATRIX_COLUMNS,
+		    y == 3 ? A_ROW_US / 3 : A_ROW_US, &now);
+	return (now);
+}
+
+/*
+ * Each round is told once the next one begins, whole and with nothing of another; an LED
+ * that is lit for less of its row's turn is less bright.
+ */
+static void
+test_matrix(smlm_unit_t *unit)
+{
+	uint64_t now = 1234567;
+	smlm_page_matrix_t matrix = smlm_page_matrix_from(0);
+
+	now = light_round(&matrix, now, 1);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 0, 1, now), 0);
+	for (uint32_t shift = 2; shift < 5; shift++) {
+		now = light_round(&matrix, now, shift);
+		for (uint32_t y = 0; y < SMLM_PAGE_MATRIX_ROWS; y++)
+			for (uint32_t x = 0; x < SMLM_PAGE_MATRIX_COLUMNS; x++)
+				SMLM_CHECK_EQ(unit, red_of(&matrix, y, x, now),
+				    (2 * y + shift - 1) % 5 != x ? 0 :
+				    y == 3 ? 8 * WHOLE / 15 : WHOLE);
+	}
+	SMLM_CHECK_EQ(unit, smlm_page_matrix_colors(&matrix, now)[4], 0);
+}
+
+/*
+ * An LED that is lit and stays so is seen within a round's longest time, and stays seen
+ * however long nobody looks; and it is dark as soon behind the last of it.
+ */
+static void
+test_matrix_at_rest(smlm_unit_t *unit)
+{
+	const uint64_t hour = 3600ull * 1000000;
+	smlm_page_matrix_t matrix = smlm_page_matrix_from(0);
+
+	drive(&matrix, in_rows.rows[4], true, 100);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 4, 0, hour), 0);
+	drive(&matrix, in_rows.columns[0], false, hour);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 4, 0, hour + 100000), WHOLE);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 4, 0, 3 * hour + 1), WHOLE);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 3, 0, 3 * hour + 1), 0);
+	smlm_page_matrix_drive(&matrix, &in_rows, in_rows.rows[4],
+	    SMLM_PAGE_LEVEL_RELEASED, 3 * hour + 2);
+	SMLM_CHECK_EQ(unit, red_of(&matrix, 4, 0, 3 * hour + 100002), 0);
+}
+
+/* A row that is pulsed within its turn, as to dim it, is still one row of the round. */
+static void
+test_matrix_pulsed(smlm_unit_t *unit)
+{
+	enum { PULSE_US = 200, PULSES = 6 };
+	uint64_t now = 0;
+	smlm_page_matrix_t matrix = smlm_page_matrix_from(0);
+
+	drive(&matrix, in_rows.columns[2], false, now);
+	for (uint32_t turn = 0; turn < 3 * SMLM_PAGE_MATRIX_ROWS; turn++) {
+		for (uint32_t i = 0; i < 2 * PULSES; i++, now += PULSE_US)
+			drive(&matrix, in_rows.rows[turn % SMLM_PAGE_MATRIX_ROWS],
+			    i % 2 == 0, now);
+		for (uint32_t y = 0; y < SMLM_PAGE_MATRIX_ROWS &&
+		    turn >= SMLM_PAGE_MATRIX_ROWS; y++)
+			SMLM_CHECK_EQ(unit, red_of(&matrix, y, 2, now),
+			    8 * WHOLE / 10);
+	}
 }
 
 /* The status of a screen: lit, and dark. */
@@ -513,6 +621,9 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_frames_of_a_strip),
 		SMLM_UNIT_CASE(test_longest_strip),
 		SMLM_UNIT_CASE(test_panel),
+		SMLM_UNIT_CASE(test_matrix),
+		SMLM_UNIT_CASE(test_matrix_at_rest),
+		SMLM_UNIT_CASE(test_matrix_pulsed),
 		SMLM_UNIT_CASE(test_screen),
 		SMLM_UNIT_CASE(test_addresses),
 		SMLM_UNIT_CASE(test_dht_answers),

@@ -24,6 +24,7 @@
 #include "judge.h"
 #include "led_line.h"
 #include "light.h"
+#include "matrix.h"
 #include "page.h"
 #include "page_time.h"
 #include "page_words.h"
@@ -54,6 +55,7 @@ static_assert(SMLM_PAGE_ARENA_BYTES % SMLM_ARENA_ALIGN == 0);
  * Each device of the board has a GPIO to itself, but for the parts on its one I2C bus,
  * which share two: so the bench has room for all.
  */
+static_assert(SMLM_PINS == SMLM_CHIP_PADS, "the build's count of the pads");
 static_assert(SMLM_PINS + SMLM_RP2_I2C_PARTS <= SMLM_PAGE_BENCH_DEVICES);
 
 /* The one app of the engine. */
@@ -70,6 +72,7 @@ static struct {
 	uint64_t	wake;
 	smlm_page_level_t	levels[SMLM_PINS];
 	smlm_page_light_t	lights[SMLM_PINS];
+	smlm_page_matrix_t	matrix;
 	smlm_page_bench_t	bench;
 	uint8_t		line[SMLM_TEXT_SHOWN_BYTES];
 	bool		line_cut;
@@ -105,9 +108,12 @@ port_alarm([[maybe_unused]] void *ctx, [[maybe_unused]] uint64_t at)
 static void
 set_level(uint32_t pin, smlm_page_level_t level)
 {
+	const uint64_t now = smlm_page_now();
+
 	board.levels[pin] = level;
-	smlm_page_light_set(&board.lights[pin], level == SMLM_PAGE_LEVEL_HIGH,
-	    smlm_page_now());
+	smlm_page_light_set(&board.lights[pin], level == SMLM_PAGE_LEVEL_HIGH, now);
+	if (smlm_page_matrix != NULL)
+		smlm_page_matrix_drive(&board.matrix, smlm_page_matrix, pin, level, now);
 }
 
 void
@@ -254,6 +260,7 @@ begin_time(void)
 	now = smlm_page_now();
 	for (uint32_t pin = 0; pin < SMLM_PINS; pin++)
 		board.lights[pin] = smlm_page_light_from(now);
+	board.matrix = smlm_page_matrix_from(now);
 }
 
 static bool
@@ -419,10 +426,13 @@ smlm_page_device_colors(uint32_t device)
 {
 	const smlm_page_device_t *at = device_at(device);
 
+	if (at->leds == 0)
+		return (NULL);
 	if (at->part == SMLM_PAGE_PART_STRIP)
 		return (smlm_page_led_line_colors(smlm_page_now()));
-	return (at->part == SMLM_PAGE_PART_PANEL ?
-	    smlm_page_panel_line_colors(smlm_page_now()) : NULL);
+	if (at->part == SMLM_PAGE_PART_PANEL)
+		return (smlm_page_panel_line_colors(smlm_page_now()));
+	return (smlm_page_matrix_colors(&board.matrix, smlm_page_now()));
 }
 
 const char *

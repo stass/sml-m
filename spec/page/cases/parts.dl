@@ -49,6 +49,20 @@ held(program: :colors, field: "panel", kind: :color_led_strip, entry: "HUB75", a
 expected_part(program: :colors, field: "strip", part: :strip).
 expected_part(program: :colors, field: "panel", part: :panel).
 
+# The LEDs of a board in rows and columns, of which a program may hold only some, beside a
+# light on a contact that is one of the columns' own pin, and a button.
+program(id: :leds_in_rows).
+held(program: :leds_in_rows, field: "row", kind: :pin_output, entry: "ROW1", address: 0).
+held(program: :leds_in_rows, field: "left", kind: :pin_output, entry: "COL1", address: 0).
+held(program: :leds_in_rows, field: "right", kind: :pin_output, entry: "COL5", address: 0).
+held(program: :leds_in_rows, field: "lamp", kind: :pin_output, entry: "P4", address: 0).
+held(program: :leds_in_rows, field: "button", kind: :pin_input, entry: "A", address: 0).
+expected_part(program: :leds_in_rows, field: "row", part: :matrix).
+expected_part(program: :leds_in_rows, field: "left", part: :matrix).
+expected_part(program: :leds_in_rows, field: "right", part: :matrix).
+expected_part(program: :leds_in_rows, field: "lamp", part: :light).
+expected_part(program: :leds_in_rows, field: "button", part: :button).
+
 # A screen at each of its addresses, and a chip with no model on the same pair;
 # a thermometer, whose library the project file names beside another kind's.
 program(id: :climate).

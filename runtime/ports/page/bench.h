@@ -26,7 +26,7 @@ typedef struct smlm_page_device {
 	uint32_t		 pin;		/* the first of its contacts, a GPIO */
 	smlm_page_part_t	 part;
 	uint8_t			 address;	/* on its bus, or 0 */
-	uint32_t		 leds;		/* of a strip or a panel */
+	uint32_t		 leds;		/* that it tells the colors of */
 } smlm_page_device_t;
 
 /* A bench of null bytes is empty. */

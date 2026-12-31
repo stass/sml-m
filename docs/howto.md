@@ -6671,7 +6671,7 @@ Run from repo root.
   time (`smlm_page_led_line_serve`), `dht.c` = a DHT11's + DHT22's answer (pure; the runners'
   `runner_pulse.c` has it too), `pulses.c` = the recorder that the rows of `rp2/recorder.h` name + the
   sensors on its lines: a turn ends on the page's clock (`smlm_page_pulses_due`), reported by the
-  first run behind it (`smlm_page_pulses_serve`). `panel.c` = a HUB75 panel's LEDs from the driver's list of transfers (pure), `panel_line.c` = the block of `pins/hub75_block.h` that the page has. A drawn board = its own module: `board_NAME.c` (table by the board's own `*_contacts.h`) + a row of `smlm_page_board` in `page.cmake` + `board` in `spec/page` + `web/build/boards.ts` + a picture (`Picture` of `web/picture.ts`) in `web/page.ts`. New part: model in its own file + entry in `board_NAME.c` + driver in
+  first run behind it (`smlm_page_pulses_serve`). `panel.c` = a HUB75 panel's LEDs from the driver's list of transfers (pure), `panel_line.c` = the block of `pins/hub75_block.h` that the page has, `matrix.c` = LEDs on rows + columns of pins, told a round at a time (pure). A drawn board = its own module: `board_NAME.c` (table by the board's own `*_contacts.h`) + `PAGE_BOARDS` (`Makefile`) + a row in `page.cmake` (chip's dir, pins, arena's file, lists' dir) + `board` in `spec/page` + a row in `web/build/boards.ts` w/ its drawing + a picture (`Picture` of `web/picture.ts`; only parts of its own -> `own_parts.ts`) in `web/page.ts`. New part: model in its own file + entry in `board_NAME.c` + driver in
   `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
   `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
   `test_page` (board w/ programs), `test_parts` (models + rule), `test_page_pulses` (the line), `page_runner_BOARD IMAGE FUEL RUNS
@@ -6711,12 +6711,12 @@ Run from repo root.
   field, what is said of a link), `opening.ts` (the address followed, at load + at `hashchange`; the refusals' sentences), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
   `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
-  `board_worker.ts` (the same on a real worker), `picture.ts` (the Pico's: the parts on the bench + their wires), `interstate75w.ts` + `wall.ts` + `led_wall.ts` (that board, where all lies, its LEDs on a canvas), `pointing.ts` (what a pointer is on, for every picture),
-  `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press by pointer or key, turn, sliders),
+  `board_worker.ts` (the same on a real worker), `picture.ts` (what every board's picture has; colors), `pico.ts` (its parts on the bench + their wires), `own_parts.ts` (a board w/ only parts of its own), `interstate75w.ts` + `wall.ts` + `led_wall.ts` (that board, where all lies, its LEDs on a canvas), `microbit.ts` + `face.ts` (that board, where all lies), `pointing.ts` (what a pointer is on, for every picture),
+  `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (two buttons by pointer, key or the board's letter; turn, sliders),
   `programs.ts` (the last example asked for comes, each fetched once),
   `teller.ts` (for a screen reader: `#shows` = each part now, `#voice` = what is new, paced; `console.ts` tells it all that it prints),
-  `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
-  the picture, `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
+  `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing_BOARD.ts`
+  the pictures (`shapes.ts`), `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
   `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
   a hand against `page_runner_BOARD`, the native board),
@@ -6741,8 +6741,8 @@ Run from repo root.
   Trap: another `js_of_ocaml` in the switch -> `JS_OF_OCAML_VERSION` + `ZSTD_VERSION` + hashes in the Makefile w/ it.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
   letters (75 in a program of more than 12 lines) or the page scrolls them sideways. New part in the
-  picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing.ts`, a word in
-  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `picture.ts` + in words in `WORDS` (`teller.ts`) (tested on
+  picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing_pico.ts`, a word in
+  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `pico.ts` + in words in `WORDS` (`teller.ts`) (tested on
   `web/test/elements.mjs`, stand-ins for a browser's elements). Traps: the policy allows no inline
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once

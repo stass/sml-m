@@ -42,7 +42,7 @@ h1 .line { display: block; margin-top: 18px; }
 nav { display: flex; gap: 20px; font-weight: 700; margin-bottom: 14px; }
 nav span { margin-right: auto; font-weight: 400; }
 
-/* Two rows of five: the examples, and the place of a program that came in a link. */
+/* Two rows of five are the examples.  A program that came in a link has a row below them. */
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
 .tabs button { padding: 7px 10px 8px; font-weight: 700; text-align: left; }
 .tabs button:hover { background: var(--pale); }
@@ -139,8 +139,15 @@ pre, .program, .scroll { scrollbar-width: auto; }
 .ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
 .lines { stroke: var(--ink); stroke-width: .8; }
 
+/* The micro:bit V2, whose LEDs and buttons are larger than they are. */
+.lamp { fill: none; stroke: var(--sun); stroke-width: 1.1; }
+.finger text { font-weight: 700; }
+.face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
+.letter { font: 900 22px Shoulders; }
+
 [data-part=button] .cap { fill: var(--red); }
 [data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
+.face [data-part=button].down .cap { r: 18px; }
 .tick { stroke: var(--ink); stroke-width: 1.4; }
 [data-part=potentiometer] .cap { stroke: var(--sun); stroke-width: 1.1; }
 .hand { fill: none; stroke: var(--red); stroke-width: 5; }
@@ -153,12 +160,14 @@ pre, .program, .scroll { scrollbar-width: auto; }
 .dots, .led rect { fill: var(--pale); }
 /* What a hand takes hold of.  A finger on it moves it, and not the page. */
 #board { position: relative; }
-#key, #grip { position: absolute; z-index: 1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-#key { cursor: pointer; }
+.key, #grip { position: absolute; z-index: 1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.key { cursor: pointer; }
+/* The buttons of the micro:bit lie on its black. */
+.key:has(~ .drawn:not([hidden]) .face):focus-visible { outline-color: var(--sun); outline-offset: -12px; }
 #grip { cursor: grab; border-radius: 50%; }
 #grip:active { cursor: grabbing; }
 @media (hover: hover) {
-  #key:hover ~ .drawn [data-part=button]:not(.down) .cap { fill: var(--sun); }
+  #key:hover ~ .drawn [data-hand="0"]:not(.down) .cap, #other-key:hover ~ .drawn [data-hand="1"]:not(.down) .cap { fill: var(--sun); }
   #grip:hover ~ .drawn .hand { stroke: var(--sun); }
 }
 
@@ -197,7 +206,10 @@ footer li { margin-bottom: 8px; }
 footer h2 { margin-bottom: 14px; }
 
 @media (max-width: 1100px) {
-  .tabs { grid-template-columns: repeat(3, 1fr); }
+  .tabs { grid-template-columns: repeat(4, 1fr); }
+  .tabs button { padding-left: 8px; padding-right: 8px; }
+  /* Ten examples leave it half of the third row. */
+  .tabs [data-example=shared] { grid-column: span 2; }
 }
 
 @media (max-width: 1240px) {

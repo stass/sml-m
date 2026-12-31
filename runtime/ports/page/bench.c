@@ -61,12 +61,23 @@ kind_of(const smlm_device_health_t *held)
 	return (kind);
 }
 
+/*
+ * The LEDs that the next device of the bench tells of, whose part this is.  The rows and the
+ * columns of LEDs are one part, of which the first of them tells.
+ */
 static uint32_t
-leds_of(const smlm_device_health_t *held, smlm_page_part_t part)
+leds_of(const smlm_page_bench_t *bench, const smlm_device_health_t *held,
+    smlm_page_part_t part)
 {
-	return (part == SMLM_PAGE_PART_STRIP || part == SMLM_PAGE_PART_PANEL ?
-	    (uint32_t)held->parameters[
-	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] : 0);
+	if (part == SMLM_PAGE_PART_STRIP || part == SMLM_PAGE_PART_PANEL)
+		return ((uint32_t)held->parameters[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels]);
+	if (part != SMLM_PAGE_PART_MATRIX)
+		return (0);
+	for (uint32_t i = 0; i < bench->count; i++)
+		if (bench->devices[i].part == part)
+			return (0);
+	return (SMLM_PAGE_MATRIX_ROWS * SMLM_PAGE_MATRIX_COLUMNS);
 }
 
 /* The address that the project file states, or 0 for a kind that has none. */
@@ -109,11 +120,12 @@ smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
 		    .address = address_of(&held), .entry = held.entry->name };
 		part = smlm_page_part_of(&asked, of_kind[asked.kind], libraries);
 		contact = contact_of(&held, board);
-		bench->devices[bench->count++] = (smlm_page_device_t){
+		bench->devices[bench->count] = (smlm_page_device_t){
 			.field = held.field, .contact = contact->name,
 			.pin = board->units[contact->unit].pins[0],
 			.part = part, .address = asked.address,
-			.leds = leds_of(&held, part) };
+			.leds = leds_of(bench, &held, part) };
+		bench->count++;
 	}
 }
 

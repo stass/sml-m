@@ -12,16 +12,14 @@
  * bit, before the line has rested.
  */
 
-#include "board.h"
+#include "generator.h"
 #include "led_line.h"
 #include "page_time.h"
+#include "pins.h"
 #include "smlmicro.h"
 #include "strip.h"
 
 enum { NS_PER_US = 1000 };
-
-static_assert(SMLM_RP2_STRIP_PIXELS == SMLM_PAGE_STRIP_LEDS,
-    "a page tells of as many LEDs as the longest strip of a board has");
 
 static struct {
 	smlm_page_strip_t		 strip;		/* of no LEDs: none yet */

@@ -49,4 +49,8 @@ export const examples: readonly Example[] = [
     name: "flames", board: "interstate75w", tab: "Flames",
     says: "A fire of 2,048 color LEDs, beside a process that makes a mistake. The real Interstate 75 W is experimental, and draws on its panel only with a test firmware.",
   },
+  {
+    name: "snake_leds", board: "microbit", tab: "Snake",
+    says: "Eat the apple, which blinks. A turns the snake left, B right. Press one on the board, and from then on the keys A and B press them too.",
+  },
 ];

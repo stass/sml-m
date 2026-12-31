@@ -1,4 +1,4 @@
-// drawing: a Raspberry Pi Pico on a breadboard with the parts of the examples, as the
+// drawing_pico: a Raspberry Pi Pico on a breadboard with the parts of the examples, as the
 // text of an SVG, in the places of ../wiring.ts.  What is on the Pico itself is in
 // millimeters from the corner at its USB end beside pin 1, as its data sheet measures.
 //
@@ -198,13 +198,9 @@ function part(name: Placeable, contact: string | undefined): string {
 }
 
 // The whole picture, with a light on the contact, and the other parts put away.
-export function drawing(contact: string): string {
+export function drawingPico(contact: string): string {
   const ground = wire([[18, 14], [18, 15.3], [17, 15.3], [17, 16]]);
   const parts = Object.keys(places).filter(canStand).map((name) => part(name, name === "light" ? contact : undefined));
   return `<svg viewBox="0 0 ${WIDTH * SCALE} ${HEIGHT * SCALE}" role="img" aria-label="A Raspberry Pi Pico on a breadboard">` +
     `${breadboard()}${pico()}${names()}${ground}${parts.join("")}</svg>`;
 }
-
-// The contacts that the picture names, in its order.
-export const pictured = (svg: string): string[] =>
-  [...svg.matchAll(/ data-contact="([^"]*)"/g)].map((match) => match[1]!);

@@ -1,48 +1,40 @@
-// picture: the drawn Pico in the page, and what the picture of any board is to the page.
-// The build drew each part in its place; the page shows those that are on its bench, each
-// with its wires to the program's contacts.
+// picture: what the picture of any board is to the page, and what the pictures of the
+// boards have in common.
 
-import { contacts } from "./contacts.ts";
-import { showing, type Change, type Placed } from "./page_tables.ts";
-import { madePointing, pinsOf } from "./pointing.ts";
-import { show } from "./text.ts";
-import {
-  BUTTON, canStand, HALF_TURN, heightWith, KNOB, LED_PITCH, ledAt, LEDS_IN_ROW, line, places, SCALE, tips, waysTo, WIDTH, x, y,
-  type Placeable, type Point,
-} from "./wiring.ts";
+import type { Change, Placed } from "./page_tables.ts";
 
-// The contact of the board's own light, which has no wire.
-const OWN = "LED";
+export type Picture = {
+  // Lays the bench of a program that has started, and says of each device whether the
+  // picture has it.
+  place(bench: readonly Placed[]): readonly boolean[];
+  // What the part of the device at this place of the bench shows.
+  show(device: number, reading: Change["reading"]): void;
+  // The parts stay, and show nothing.
+  darken(): void;
+  // Marks the device's part and its wires, or none.
+  mark(device: number | undefined): void;
+  // The button of the bench of that number, from 0, of those that the picture has.
+  press(button: number, down: boolean): void;
+  // The share of the knob's turn, from 0 to 1.
+  turn(share: number): void;
+  // The device that this place of the picture belongs to: its part, or its pin.
+  deviceAt(element: Element): number | undefined;
+  // The contact in the picture's words, its pin among them.
+  described(contact: string): string;
+};
 
-// What the picture has for each device of the bench: the board's own light, the part in
-// its place, or nothing where that place is taken or there is none.
-export function standing(bench: readonly Placed[]): readonly (Placeable | typeof OWN | undefined)[] {
-  const taken = new Set<string>();
-  return bench.map((placed) => {
-    const { part } = placed;
-    const pins = pinsOf(contacts.pico, placed);
-    if (pins.length === 0 || !canStand(part)) return undefined;
-    if (pins[0] === OWN) return part === "light" ? OWN : undefined;
-    const { spot } = places[part];
-    if (taken.has(spot)) return undefined;
-    taken.add(spot);
-    return part;
-  });
-}
+// What lies over a picture for a hand: over each button that a picture can have, the first
+// over the first of the bench, and over the knob.
+export type Over = { readonly buttons: readonly HTMLElement[]; readonly potentiometer: HTMLElement };
 
-// The lit dots of a glass as the outline of an SVG, a dot one wide and high: of each row
-// the pieces that have no dark one in them.
-export function outlined(dots: Uint8Array): string {
-  const { width } = showing.screen;
-  const pieces: string[] = [];
-  for (let from = dots.indexOf(1); from >= 0; ) {
-    const rowsEnd = (Math.floor(from / width) + 1) * width;
-    let to = from + 1;
-    while (to < rowsEnd && dots[to] === 1) to++;
-    pieces.push(`M${from % width} ${Math.floor(from / width)}h${to - from}v1h${from - to}z`);
-    from = dots.indexOf(1, to);
-  }
-  return pieces.join("");
+// Lays the element over a place of the picture, by shares of the whole, so that it keeps its
+// place at every width.
+type Place = readonly [left: number, top: number, width: number, height: number];
+export function layOver(element: HTMLElement, [left, top, width, height]: Place, [allLeft, allTop, allWidth, allHeight]: Place): void {
+  element.style.left = `${(100 * (left - allLeft)) / allWidth}%`;
+  element.style.top = `${(100 * (top - allTop)) / allHeight}%`;
+  element.style.width = `${(100 * width) / allWidth}%`;
+  element.style.height = `${(100 * height) / allHeight}%`;
 }
 
 // The share of a screen's light that a share of the LED's light needs.
@@ -56,144 +48,4 @@ export function colorOf([red, green, blue]: readonly [number, number, number]): 
   if (most === 0) return "#000";
   const bright = 255 * (most / 255) ** (1 / 6);
   return `rgb(${[red, green, blue].map((each) => Math.round(bright * encoded(each / most))).join(" ")})`;
-}
-
-export type Picture = {
-  // Lays the bench of a program that has started, and says of each device whether the
-  // picture has it.
-  place(bench: readonly Placed[]): readonly boolean[];
-  // What the part of the device at this place of the bench shows.
-  show(device: number, reading: Change["reading"]): void;
-  // The parts stay, and show nothing.
-  darken(): void;
-  // Marks the device's part and its wires, or none.
-  mark(device: number | undefined): void;
-  press(down: boolean): void;
-  // The share of the knob's turn, from 0 to 1.
-  turn(share: number): void;
-  // The device that this place of the picture belongs to: its part, or its pin.
-  deviceAt(element: Element): number | undefined;
-  // The contact in the picture's words, its pin among them.
-  described(contact: string): string;
-};
-
-// Lays the element over the square of the picture around the middle, by shares of the
-// picture, which has the top and the height, so that it keeps its place at every width.
-function layOver(element: HTMLElement, [u, v]: Point, half: number, [top, height]: readonly [number, number]): void {
-  const width = WIDTH * SCALE;
-  element.style.left = `${(100 * x(u + half)) / width}%`;
-  element.style.top = `${(100 * (y(v + half) - top)) / height}%`;
-  element.style.width = `${(200 * half * SCALE) / width}%`;
-  element.style.height = `${(200 * half * SCALE) / height}%`;
-}
-
-// over: what lies over the drawn button and over the drawn knob, for a hand.
-export function madePicture(root: Element, over: Readonly<Record<"button" | "potentiometer", HTMLElement>>): Picture {
-  const found = (chosen: string): Element => root.querySelector(chosen)!;
-  const own = found(`[data-contact="${OWN}"]`);
-  const pitch = found(".pitch");
-  const hertz = found(".hertz");
-  const dots = found(".dots");
-  const leds = found(".leds");
-  const [led] = leds.children;
-  const pointing = madePointing(root, contacts.pico);
-  // What is drawn for each device of the bench.
-  let drawn: (Element | undefined)[] = [];
-
-  function glow(element: Element, brightness: number): void {
-    element.querySelector(".glow")?.setAttribute("opacity", String(brightness));
-  }
-
-  function showPitch(buzzer: Element, reading: number): void {
-    glow(buzzer, reading > 0 ? 1 : 0);
-    show(pitch, reading > 0 ? String(Math.round(reading)) : "");
-    show(hertz, reading > 0 ? "Hz" : "");
-  }
-
-  function showColors(colors: Uint8Array): void {
-    leds.querySelectorAll("circle").forEach((lens, i) =>
-      lens.setAttribute("fill", colorOf([colors[3 * i]!, colors[3 * i + 1]!, colors[3 * i + 2]!])));
-  }
-
-  function quiet(): void {
-    for (const element of [own, ...root.querySelectorAll("[data-part]")]) glow(element, 0);
-    show(pitch, "");
-    show(hertz, "");
-    dots.setAttribute("d", "");
-    for (const lens of leds.querySelectorAll("circle")) lens.setAttribute("fill", "#000");
-  }
-
-  function wired(element: Element, ways: readonly (readonly Point[])[]): Element {
-    const [wires, ends] = [".wire.signal", ".tip.signal"].map((kind) => element.querySelectorAll(kind));
-    ways.forEach((way, i) => {
-      wires![i]!.setAttribute("d", line(way));
-      ends![i]!.setAttribute("d", tips(way));
-    });
-    return element;
-  }
-
-  // Lays a strip of so many LEDs.
-  function layStrip(count: number): void {
-    leds.replaceChildren(...Array.from({ length: count }, (_, i) => {
-      const each = led!.cloneNode(true) as Element;
-      each.setAttribute("transform", `translate(${ledAt(i).join(" ")})`);
-      return each;
-    }));
-    const [[right, top], [left], [, bottom]] = [ledAt(0), ledAt(Math.min(count, LEDS_IN_ROW) - 1), ledAt(count - 1)];
-    const tape = found(".tape");
-    // As long as its LEDs, and at least as its three pads.
-    const from = Math.min(left, 260) - 4;
-    tape.setAttribute("x", String(from));
-    tape.setAttribute("y", String(top - 4));
-    tape.setAttribute("width", String(right + LED_PITCH + 4 - from));
-    tape.setAttribute("height", String(bottom - top + LED_PITCH + 8));
-  }
-
-  // Lays the picture of a bench that has these parts.
-  function layFrame(has: (part: Placeable) => boolean, count: number): void {
-    const [top, height] = heightWith(has("screen"), count);
-    found("svg").setAttribute("viewBox", `0 ${top} ${WIDTH * SCALE} ${height}`);
-    layOver(over.button, BUTTON, 2.1, [top, height]);
-    layOver(over.potentiometer, KNOB, 2.7, [top, height]);
-    over.button.hidden = !has("button");
-    over.potentiometer.hidden = !has("potentiometer");
-  }
-
-  return {
-    ...pointing,
-    place(bench) {
-      const stand = standing(bench);
-      drawn = stand.map((stands, device) => {
-        if (stands === undefined) return undefined;
-        if (stands === OWN) return own;
-        return wired(found(`svg [data-part="${stands}"]`), waysTo(stands, pinsOf(contacts.pico, bench[device]!)));
-      });
-      pointing.lay(bench, drawn);
-      for (const element of root.querySelectorAll("svg [data-part]")) {
-        element.classList.toggle("away", !drawn.includes(element));
-      }
-      const count = bench[stand.indexOf("strip")]?.width ?? 0;
-      if (count > 0) layStrip(count);
-      layFrame((part) => stand.includes(part), count);
-      quiet();
-      return drawn.map((element) => element !== undefined);
-    },
-    show(device, reading) {
-      const element = drawn[device];
-      if (element === undefined) return;
-      const part = element.getAttribute("data-part");
-      if (typeof reading === "number") {
-        if (part === "buzzer") showPitch(element, reading);
-        else glow(element, reading);
-      } else if (part === "screen") dots.setAttribute("d", outlined(reading));
-      else if (part === "strip") showColors(reading);
-    },
-    darken: quiet,
-    press(down) {
-      found('svg [data-part="button"]').classList.toggle("down", down);
-    },
-    turn(share) {
-      found(".hand").setAttribute("transform", `rotate(${(2 * share - 1) * HALF_TURN})`);
-    },
-  };
 }

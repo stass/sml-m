@@ -1,0 +1,17 @@
+item(id: :page_microbit_rest, title: "The micro:bit V2 that a page draws has its LEDs and buttons, and not its other parts", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :design).
+  body(text: """
+    The page's table has the contacts as output and input pins, the buttons A and B and the pins
+    of the LEDs. A program that asks for more is refused at load, as one for a board without the
+    part. What is left, by what a program would show with it:
+    - The accelerometer, for examples/marble and examples/roll: a model of the chip on the bus
+      INTERNAL, and a control by which a hand tilts the board.
+    - The speaker and a tone at a contact: PWM outputs, with the buzzer's words and later sound.
+    - The analog inputs P0 to P4 and P10, with a potentiometer on the edge connector. hand.c
+      takes the input n as the pad SMLM_CHIP_FIRST_ANALOG + n, which is wrong for P4 and P10.
+    - The touch of the logo and the microphone.
+    - The I2C bus at the edge, serial pins, SPI, timed pulses, a strip of LEDs, the radio.
+    What hangs on the edge connector needs a place in the picture, where nothing is wired now.
+    """).
+}

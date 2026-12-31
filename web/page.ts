@@ -9,9 +9,11 @@ import { madeFigures } from "./figures.ts";
 import { madeHands, type Dial } from "./hands.ts";
 import { madeInterstate75w } from "./interstate75w.ts";
 import { madeWall } from "./led_wall.ts";
+import { madeMicrobit } from "./microbit.ts";
 import { madeOpening } from "./opening.ts";
 import { constants, library, type Board, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
-import { madePicture, type Picture } from "./picture.ts";
+import { madePico } from "./pico.ts";
+import type { Over, Picture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
 import { madePrograms } from "./programs.ts";
 import { madeSharing } from "./sharing.ts";
@@ -19,19 +21,19 @@ import { madeSeat } from "./seat.ts";
 import { madeTeller } from "./teller.ts";
 import { isTurn, named, show, unseenIn } from "./text.ts";
 import type { Texts } from "./texts.ts";
-import { canStand, type Placeable } from "./wiring.ts";
 
 const HINT = "Point at a pin, a part or a line of the project file.";
-const WORDS: Readonly<Record<Placeable | "panel", string>> = {
+const WORDS: Readonly<Partial<Record<Part, string>>> = {
   light: "a light", button: "a button", potentiometer: "a knob", buzzer: "a buzzer", strip: "a strip of color LEDs",
   screen: "a screen", dht11: "a thermometer", dht22: "a thermometer", panel: "a panel of 64 by 32 LEDs",
+  matrix: "a square of 25 LEDs",
 };
-const called = (part: Part): string => (canStand(part) || part === "panel" ? WORDS[part] : "nothing that this page draws");
+const called = (part: Part): string => WORDS[part] ?? "nothing that this page draws";
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const board = byId("board");
 const go = byId("go") as HTMLButtonElement;
-const over = { button: byId("key"), potentiometer: byId("grip") };
+const over: Over = { buttons: [byId("key"), byId("other-key")], potentiometer: byId("grip") };
 const out = byId("out");
 // The time for which the page has been seen.  The board's stands still with it.
 let seenFor = 0;
@@ -46,11 +48,13 @@ const teller = madeTeller({ now: seen, speak, list: (text) => show(byId("shows")
 const console = madeConsole(out, teller);
 const drawnOf = (name: Board): HTMLElement => board.querySelector(`[data-board="${name}"]`)!;
 const pictures: Readonly<Record<Board, Picture>> = {
-  pico: madePicture(drawnOf("pico"), over),
+  pico: madePico(drawnOf("pico"), over),
   interstate75w: madeInterstate75w(drawnOf("interstate75w"), madeWall, over),
+  microbit: madeMicrobit(drawnOf("microbit"), over),
 };
-// The board that is drawn, on which the program shown runs.
-const FIRST: Board = "pico";
+// The board that is drawn, on which the program shown runs: at first the one that the site
+// shows.
+const FIRST = board.querySelector<HTMLElement>(".drawn:not([hidden])")!.dataset["board"] as Board;
 let picture = pictures[FIRST];
 const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
 
@@ -93,7 +97,9 @@ function lay(placed: readonly Placed[]): void {
   hands.place(bench, stands);
 }
 
-const nameOf = ({ part, contacts }: Placed): string => `${called(part)} on ${contacts.join(", ")}`;
+// The LEDs in rows and columns are one part on many contacts.
+const nameOf = ({ part, contacts }: Placed): string =>
+  (part === "matrix" ? called(part) : `${called(part)} on ${contacts.join(", ")}`);
 
 // "a, b and c"
 const listed = (names: readonly string[]): string =>
@@ -101,7 +107,7 @@ const listed = (names: readonly string[]): string =>
 
 // Which parts the board has for the program, and which devices have none here.
 function benchSaid(leftOut: number): Said[] {
-  const parts = bench.filter((_, device) => stands[device]).map(nameOf);
+  const parts = [...new Set(bench.filter((_, device) => stands[device]).map(nameOf))];
   const without = bench.filter((_, device) => !stands[device])
     .map(({ field, contacts }) => said(`${field}, on ${contacts.join(", ")}, has no part here.`));
   return [
@@ -148,7 +154,7 @@ const player = madePlayer({
   atFrame: (work) => void requestAnimationFrame(work),
   started(message) {
     lay(message.bench);
-    teller.place(bench.map((placed, device) => ({ part: stands[device] ? placed.part : "none", name: nameOf(placed) })));
+    teller.place(bench.map((placed, device) => ({ part: stands[device] && placed.width > 0 ? placed.part : "none", name: nameOf(placed) })));
     console.printAfresh([...ofBuild, ...benchSaid(message.leftOut)]);
     builder.load();
   },
@@ -199,13 +205,13 @@ function draw(name: Board): void {
 const dial = (of: Dial["of"]): Dial =>
   ({ of, slider: byId(of) as HTMLInputElement, label: byId(`${of}-dial`), told: byId(`${of}-told`) });
 const hands = madeHands({
-  key: over.button, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
+  keys: over.buttons, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
   dials: [dial("temperature"), dial("humidity")],
   does(...what) {
     teller.hand();
     player.set(...what);
   },
-  picture: { press: (down) => picture.press(down), turn: (share) => picture.turn(share) },
+  picture: { press: (button, down) => picture.press(button, down), turn: (share) => picture.turn(share) },
 });
 
 function ownStorage(): Storage | undefined {

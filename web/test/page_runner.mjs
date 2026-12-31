@@ -11,7 +11,8 @@ const PINS = 64;
 const A_RUN_US = 1000;
 const LEVELS = ["released", "low", "high", "wave"];
 const NO_LINE = -1;
-const PANEL = 5;
+// The names of what has colors, by its part.
+const COLORED = { 4: "strip", 5: "panel", 11: "matrix" };
 const BUZZER = 10;
 
 let clock = 0;
@@ -63,7 +64,7 @@ function printStrips() {
     if (leds === 0) continue;
     const colors = hex(board.device_colors(device), 3 * leds);
     if (colors !== (colorsOf.get(device) ?? "0".repeat(colors.length))) {
-      print(`${clock} ${board.device_part(device) === PANEL ? "panel" : "strip"} ${device} ${colors}`);
+      print(`${clock} ${COLORED[board.device_part(device)]} ${device} ${colors}`);
     }
     colorsOf.set(device, colors);
   }

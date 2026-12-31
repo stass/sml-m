@@ -1,12 +1,12 @@
-item(id: :page_one_button, title: "The board that a page draws has a place for one button, so a game with two is not among its examples", severity: :low) {
+item(id: :page_one_button, title: "The breadboard that a page draws has a place for one button, so a game with two on the Pico is not among its examples", severity: :low) {
   serves(criterion: "0.1: a landing page with a board in it").
   tag(name: :design).
   body(text: """
-    examples/catch and examples/snake have a left and a right button. The board's module has both
-    on its bench and hears both; the picture draws the first and names the second as a device
-    that has no part here, so such a program runs with half of its hands. It needs a second place
-    in web/wiring.ts with a drawing of its own, where the picture now finds a part by its kind,
-    and a second key, as the focus is on one button at a time. The page's game is examples/gaps,
-    which has one button.
+    examples/catch and examples/snake have a left and a right button. The page has two buttons to
+    press, and a board whose buttons are its own shows both: the micro:bit V2 with
+    examples/snake_leds, and the Interstate 75 W. The Pico's picture draws the first and names the
+    second as a device that has no part here, so such a program runs with half of its hands. It
+    needs a second place in web/wiring.ts with a drawing of its own, where web/pico.ts now finds a
+    part by its kind. The Pico's game on the page is examples/gaps, which has one button.
     """).
 }

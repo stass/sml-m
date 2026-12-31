@@ -1,5 +1,5 @@
-// hands: what a visitor's hand does at the parts that take something: a button that is
-// down while a pointer or a key is on it, a knob that is dragged around or moved by a
+// hands: what a visitor's hand does at the parts that take something: buttons, each of which
+// is down while a pointer or a key is on it, a knob that is dragged around or moved by a
 // slider, and a thermometer with a slider for each of its two numbers.
 
 import { takes, type Placed, type Takes } from "./page_tables.ts";
@@ -21,9 +21,9 @@ export type Dial = {
 };
 
 type Around = {
-  // What lies over the drawn button and over the drawn knob, and the knob's slider with
+  // What lies over each drawn button and over the drawn knob, and the knob's slider with
   // the label around it.
-  readonly key: HTMLElement;
+  readonly keys: readonly HTMLElement[];
   readonly knob: HTMLElement;
   readonly slider: HTMLInputElement;
   readonly label: HTMLElement;
@@ -56,15 +56,9 @@ export const valueSaid = (what: Takes, tenths: number): string => {
   return `${(tenths / 10).toFixed(digits)} ${UNITS[name as Dial["of"]]}`;
 };
 
-export function madeHands({ key, knob, slider, label, dials, picture, does }: Around): Hands {
-  let button: number | undefined;
+export function madeHands({ keys, knob, slider, label, dials, picture, does }: Around): Hands {
   let potentiometer: number | undefined;
   let share = 0;
-
-  function press(down: boolean): void {
-    picture.press(down);
-    if (button !== undefined) does(button, "pressed", valueAt("pressed", down ? 1 : 0));
-  }
 
   function turnTo(next: number): void {
     share = next;
@@ -105,54 +99,114 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
     return Math.hypot(across, up) < NEAREST ? undefined : (Math.atan2(across, up) * 180) / Math.PI;
   }
 
-  // What holds the button: a pointer, or a key by its name.  Another that comes meanwhile
-  // does nothing.
-  let holder: string | undefined;
-  let pressedAt = 0;
-  let release: number | undefined;
-  function take(by: string): void {
-    if (holder !== undefined) return;
-    holder = by;
-    clearTimeout(release);
-    pressedAt = performance.now();
-    press(true);
+  // The button of that number of the bench: which device it is, and what holds it down: a
+  // pointer, or a key by its name.  Another that comes meanwhile does nothing.
+  type Button = {
+    place(device: number | undefined): void;
+    take(by: string): void;
+    letGo(by: string): void;
+    // The focus is gone, and the keys with it; to the other button it leaves the letters.
+    letKeysGo(lettersStay: boolean): void;
+  };
+  function madeButton(number: number): Button {
+    let button: number | undefined;
+    let holder: string | undefined;
+    let pressedAt = 0;
+    let release: number | undefined;
+
+    function press(down: boolean): void {
+      picture.press(number, down);
+      if (button !== undefined) does(button, "pressed", valueAt("pressed", down ? 1 : 0));
+    }
+    function letGo(by: string): void {
+      if (holder !== by) return;
+      holder = undefined;
+      release = setTimeout(() => press(false), pressedAt + SHORTEST_PRESS_MS - performance.now());
+    }
+    return {
+      place(device) {
+        // A key that goes up when the button is not there is not heard.
+        holder = undefined;
+        clearTimeout(release);
+        picture.press(number, false);
+        button = device;
+      },
+      take(by) {
+        if (holder !== undefined) return;
+        holder = by;
+        clearTimeout(release);
+        pressedAt = performance.now();
+        press(true);
+      },
+      letGo,
+      letKeysGo(lettersStay) {
+        if (holder === undefined || holder === "pointer") return;
+        if (!(lettersStay && letters.includes(holder))) letGo(holder);
+      },
+    };
   }
-  function letGo(by: string): void {
-    if (holder !== by) return;
-    holder = undefined;
-    release = setTimeout(() => press(false), pressedAt + SHORTEST_PRESS_MS - performance.now());
+  const buttons = keys.map((_, number) => madeButton(number));
+  // The key with the letter that the board prints beside each button, if it prints one.
+  let letters: readonly (string | undefined)[] = [];
+
+  // What the key presses while the focus is on this button: this one, or the one with its
+  // letter.
+  function pressedBy(key: string, own: Button): Button | undefined {
+    return key === " " || key === "enter" ? own : buttons[letters.indexOf(key)];
   }
-  held(key, {
-    down() {
-      // The keys need the focus, which not every browser gives to a button that is clicked:
-      // one of them takes it away again, as what it does by itself at mousedown.
-      key.focus({ preventScroll: true });
-      take("pointer");
-    },
-    up: () => letGo("pointer"),
+
+  keys.forEach((key, number) => {
+    const own = buttons[number]!;
+    held(key, {
+      down() {
+        // The keys need the focus, which not every browser gives to a button that is clicked:
+        // one of them takes it away again, as what it does by itself at mousedown.
+        key.focus({ preventScroll: true });
+        own.take("pointer");
+      },
+      up: () => own.letGo("pointer"),
+    });
+    key.addEventListener("mousedown", (event) => event.preventDefault());
+    key.addEventListener("keydown", (event) => {
+      const name = event.key.toLowerCase();
+      const button = pressedBy(name, own);
+      if (button === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+      // The page does not scroll by it.
+      event.preventDefault();
+      if (!event.repeat) button.take(name);
+    });
+    key.addEventListener("keyup", (event) => {
+      const name = event.key.toLowerCase();
+      const button = pressedBy(name, own);
+      if (button === undefined) return;
+      event.preventDefault();
+      button.letGo(name);
+    });
+    key.addEventListener("blur", ({ relatedTarget }) => {
+      const lettersStay = keys.some((other) => other === relatedTarget);
+      for (const button of buttons) button.letKeysGo(lettersStay);
+    });
+    // A click with no pointer behind it is a screen reader's.
+    key.addEventListener("click", ({ detail }) => {
+      if (detail !== 0) return;
+      own.take("click");
+      own.letGo("click");
+    });
   });
-  key.addEventListener("mousedown", (event) => event.preventDefault());
-  const presses = (event: KeyboardEvent): boolean => event.key === " " || event.key === "Enter";
-  key.addEventListener("keydown", (event) => {
-    if (!presses(event) || event.ctrlKey || event.metaKey || event.altKey) return;
-    // The page does not scroll by it.
-    event.preventDefault();
-    if (!event.repeat) take(event.key);
-  });
-  key.addEventListener("keyup", (event) => {
-    if (!presses(event)) return;
-    event.preventDefault();
-    letGo(event.key);
-  });
-  key.addEventListener("blur", () => {
-    if (holder !== undefined && holder !== "pointer") letGo(holder);
-  });
-  // A click with no pointer behind it is a screen reader's.
-  key.addEventListener("click", ({ detail }) => {
-    if (detail !== 0) return;
-    take("click");
-    letGo("click");
-  });
+
+  // Lays the buttons that the picture has, in the order of the bench.
+  function placeButtons(bench: readonly Placed[], stands: readonly boolean[]): void {
+    const devices = bench.flatMap(({ part }, device) => (part === "button" && stands[device] ? [device] : []));
+    const names = devices.map((device) => bench[device]!.contacts[0] ?? "");
+    letters = names.map((name) => (/^[A-Z]$/.test(name) ? name.toLowerCase() : undefined));
+    buttons.forEach((button, number) => button.place(devices[number]));
+    names.slice(0, keys.length).forEach((name, number) => {
+      const letter = letters[number];
+      keys[number]!.setAttribute("aria-label", letter !== undefined ? `Button ${name} on the board`
+        : devices.length > 1 ? `The button on ${name}` : "The button on the board");
+      keys[number]!.setAttribute("aria-keyshortcuts", `${letter === undefined ? "" : `${name} `}Space`);
+    });
+  }
 
   let angle: number | undefined;
   held(knob, {
@@ -214,11 +268,7 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
       potentiometer = undefined;
       const { low, high, start } = takes.turn;
       turnTo((start - low) / (high - low));
-      // A key that goes up when the button is not there is not heard.
-      holder = undefined;
-      clearTimeout(release);
-      picture.press(false);
-      button = deviceOf("button");
+      placeButtons(bench, stands);
       potentiometer = deviceOf("potentiometer");
       label.hidden = potentiometer === undefined;
       for (const dial of dials) placeDial(dial, deviceOf);

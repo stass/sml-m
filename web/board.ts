@@ -183,9 +183,12 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const shows = showingByCode[code];
     const { width, height } = shows === undefined ? { width: 0, height: 0 } : showing[shows];
     const part = partByCode[code] ?? "none";
+    const leds = module.device_leds(device);
+    // Of the rows and columns of LEDs the first shows them all, and each other one nothing.
+    const isShown = part !== "matrix" || leds > 0;
     return {
       field: utf8.decode(bytesAt(module.device_field(device), module.device_field_bytes(device))),
-      part, contacts: [contactOf(device)], width: part === "strip" ? module.device_leds(device) : width, height,
+      part, contacts: [contactOf(device)], width: part === "strip" ? leds : isShown ? width : 0, height: isShown ? height : 0,
     };
   }
 
@@ -197,6 +200,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     buzzer: { now: (device) => module.pitch(module.device_pin(device)), first: () => 0 },
     strip: { now: colors, first: ({ width }) => new Uint8Array(3 * width) },
     panel: { now: colors, first: ({ width, height }) => new Uint8Array(3 * width * height) },
+    matrix: { now: colors, first: ({ width, height }) => new Uint8Array(3 * width * height) },
     screen: {
       now: (device) => bytesAt(module.device_dots(device), showing.screen.width * showing.screen.height),
       first: ({ width, height }) => new Uint8Array(width * height),
@@ -213,7 +217,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const bench = Array.from({ length: module.devices() }, (_, device) => placed(device));
     readings = bench.flatMap((placed, device) => {
       const read = reads[placed.part];
-      return read === undefined ? [] : [{ device, now: () => read.now(device), last: read.first(placed) }];
+      return read === undefined || placed.width === 0 ? [] : [{ device, now: () => read.now(device), last: read.first(placed) }];
     });
     takeTurn();
     // The module's bench has a place for each device that the board can give.

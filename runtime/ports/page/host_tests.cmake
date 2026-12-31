@@ -13,7 +13,8 @@ add_library(smlm_page STATIC)
 smlm_page_board(smlm_page pico)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
     whole_period pulled half_turn no_library red_first no_latch one_short
-    column_right any_address bit_exchanged no_sign turn_left row_shifted red_for_blue)
+    column_right any_address bit_exchanged no_sign turn_left row_shifted red_for_blue
+    led_right any_time)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} pico SMLM_PAGE_SEED_${fault})
@@ -29,6 +30,15 @@ foreach(seed IN ITEMS row_shifted red_for_blue named_wrong)
 	add_library(smlm_page_interstate75w_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_interstate75w_seed_${seed} interstate75w
 	    SMLM_PAGE_SEED_${fault})
+endforeach()
+
+# The micro:bit V2, with the faults that its LEDs and its table can have.
+add_library(smlm_page_microbit STATIC)
+smlm_page_board(smlm_page_microbit microbit)
+foreach(seed IN ITEMS led_right any_time rows_for_columns buttons_exchanged)
+	string(TOUPPER ${seed} fault)
+	add_library(smlm_page_microbit_seed_${seed} STATIC)
+	smlm_page_board(smlm_page_microbit_seed_${seed} microbit SMLM_PAGE_SEED_${fault})
 endforeach()
 
 # What writes the forbidden samples for the test of the module.
@@ -83,6 +93,8 @@ foreach(seed_case IN ITEMS
     "no_latch|test_page|test_strip|strip_shows.0, 9."
     "row_shifted|test_parts|test_panel|colors.i. is"
     "red_for_blue|test_parts|test_panel|colors.i. is"
+    "led_right|test_parts|test_matrix|red_of.&matrix, y, x, now. is 0, expected 255"
+    "any_time|test_parts|test_matrix|red_of.&matrix, y, x, now. is 255, expected 136"
     "column_right|test_parts|test_screen|smlm_ssd1306_glass.&chip, 2, 5. is 159, expected 1"
     "any_address|test_parts|test_addresses|exchange_at.0x3e, opens, sizeof.opens., 1. is 67, expected 258"
     "bit_exchanged|test_parts|test_dht_reading|dht22_says.210, humidity."
@@ -110,4 +122,10 @@ foreach(seed IN ITEMS "" _seed_row_shifted _seed_red_for_blue _seed_named_wrong)
 	    ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner_interstate75w${seed} PRIVATE
 	    smlm_page_interstate75w${seed} smlm_section_file)
+endforeach()
+foreach(seed IN ITEMS "" _seed_led_right _seed_any_time _seed_rows_for_columns
+    _seed_buttons_exchanged)
+	add_executable(page_runner_microbit${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
+	target_link_libraries(page_runner_microbit${seed} PRIVATE
+	    smlm_page_microbit${seed} smlm_section_file)
 endforeach()

@@ -28,6 +28,7 @@
  *	T pitch P HERTZ			of a buzzer, rounded down
  *	T strip D COLORS		of a strip, where they changed: each LED's in hex
  *	T panel D COLORS		of a panel, likewise
+ *	T matrix D COLORS		of LEDs in rows and columns, likewise
  *	T screen D DOTS			of a screen, where they changed: eight of a row in
  *					two digits of hex, the left one highest
  *	T said HEX [cut]		a line of the program, a hyphen for none
@@ -126,6 +127,14 @@ print_pitches(void)
 	}
 }
 
+/* What has colors, by its part. */
+static const char *
+colored_name(smlm_page_part_t part)
+{
+	return (part == SMLM_PAGE_PART_PANEL ? "panel" :
+	    part == SMLM_PAGE_PART_MATRIX ? "matrix" : "strip");
+}
+
 static void
 print_strips(void)
 {
@@ -139,8 +148,7 @@ print_strips(void)
 		if (count == 0 || memcmp(colors, last[i], count) == 0)
 			continue;
 		printf("%.0f %s %" PRIu32 " ", clock_us,
-		    smlm_page_device_part(i) == SMLM_PAGE_PART_PANEL ? "panel" :
-		    "strip", i);
+		    colored_name(smlm_page_device_part(i)), i);
 		for (uint32_t b = 0; b < count; b++)
 			printf("%02x", colors[b]);
 		putchar('\n');

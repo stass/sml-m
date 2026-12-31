@@ -15,7 +15,8 @@ import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { drawing, pictured } from "../build/drawing.ts";
+import { pictured } from "../build/boards.ts";
+import { drawingPico } from "../build/drawing_pico.ts";
 import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
@@ -68,6 +69,8 @@ test("a picture with other contacts than the board's is refused", () => {
   assert.match(saidOf("strange", "web/wiring.ts", "GP12 GP13", "GP12 GP23"), /has not: GP23/);
   assert.match(saidOf("unread_module", "notices.txt", "interstate75w.wasm, a board", "pico.wasm, a board"), /the notices are not those of interstate75w\.wasm/);
   assert.match(saidOf("strange_button", "web/build/drawing_interstate75w.ts", 'line("SCL"', 'line("SLC"'), /has not: SLC/);
+  assert.match(saidOf("strange_finger", "web/face.ts", "P13 P14", "P13 P17"), /has not: P17/);
+  assert.match(saidOf("strange_row", "web/build/drawing_microbit.ts", 'data-contact="ROW${y + 1}"', 'data-contact="ROW${y + 2}"'), /has not: ROW6/);
   assert.match(saidOf("socket", "web/examples/flames.toml", 'at = "HUB75"', 'at = "HUB57"'), /flames\.toml names HUB57, which the board has not/);
   assert.match(saidOf("lacking", "web/wiring.ts", "GP12 GP13", "GP12 GND"), /lacks contacts of the board: GP13/);
   assert.match(saidOf("twice", "web/wiring.ts", "GP12 GP13 GND", "GP12 GP13 GP13"), /has a contact twice/);
@@ -109,6 +112,7 @@ test("the site is within its budget of bytes, and a module without its optimizat
   assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board"]);
   assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
   assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds"]);
+  assert.deepEqual(over("microbit.wasm"), ["what microbit adds"]);
 });
 
 test("the page's foot leads to every notice that the site has", () => {
@@ -168,7 +172,7 @@ test("the text of a program is painted and never markup, and stays as it was", (
 });
 
 test("a wire leads from every pin to every part, along the lines of the breadboard", () => {
-  const pins = pictured(drawing("GP15")).filter((name) => name !== "LED");
+  const pins = pictured(drawingPico("GP15")).filter((name) => name !== "LED");
   for (const [part, { wires }] of Object.entries(places)) {
     wires.forEach(({ joins }, wire) => {
       const wayOf = (pin) => waysTo(part, wires.map(() => pin))[wire];

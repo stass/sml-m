@@ -9,4 +9,5 @@ item(id: :page_first_board_in_general_code, title: "Some of the page's general c
     of the first example's light, which only a board with a breadboard uses. The first board is
     named in web/page.ts and is the first of boards.ts, and nothing compares the two.
     """).
+  closed(as: :done, note: "The type and its colors are web/picture.ts, the Pico's picture is web/pico.ts, a board whose parts are all its own is web/own_parts.ts, each picture says what it has a place for, and the first board is that of the first example.").
 }

@@ -12,7 +12,8 @@
 # and so is every image that the board refuses. The other examples run under presses and
 # turns at stated times, with their own project files, whose contacts are named as the Pico
 # prints them. The flames burn on the Interstate 75 W, and each picture on its panel is the
-# one that this file works out by itself.
+# one that this file works out by itself. The snake crawls on the BBC micro:bit V2, turned by
+# both of its buttons, and each picture on its LEDs is the one that the levels of their pins mean.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -26,7 +27,9 @@
 # changed, each in the native build and in the module, a run that goes past its grant, a
 # button that gives the level of its pull while it is down, a strip without its last LED, a
 # humidity with two bits in each other's place, a panel with a row in another's place and one
-# with red for blue, a table with one name wrong, and a module that loads without judging.
+# with red for blue, a table with one name wrong, LEDs one column to the right, LEDs whose rows
+# are taken for their columns, an LED that is lit for a third of its turn taken for a whole one,
+# the two buttons in each other's place, and a module that loads without judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -35,6 +38,7 @@ require "timeout"
 
 require_relative "../../../compiler/test/end_to_end/acts"
 require_relative "../../../compiler/test/end_to_end/fault_lines"
+require_relative "../../../compiler/test/end_to_end/pictures"
 
 # The glass of a screen by the dots that page_runner_BOARD tells: eight in two digits of hex.
 class ToldGlass < Glass
@@ -193,6 +197,21 @@ class PageCheck
   TOML
   # The names that the table of the board has for an output pin.
   NO_SUCH_PIN = 'this board has no output pin GP15. It has: SDA SCL$'
+
+  # The board with 25 LEDs, and the pins of their rows from the top and columns from the left.
+  FACE = { board: "microbit" }.freeze
+  ROW_PINS = [21, 22, 15, 24, 19].freeze
+  COLUMN_PINS = [28, 11, 31, 37, 30].freeze
+  # Two LEDs of a round of 15 ms, one lit for a row's turn and one for a third of it.
+  A_THIRD = <<~SML
+    fun light (row, lit, dark) =
+      ( Pin.set (row, true); Process.sleep (Time.fromMilliseconds lit)
+      ; Pin.set (row, false); Process.sleep (Time.fromMilliseconds dark) )
+    fun main {row1 : Pin.output, row2 : Pin.output, col1 : Pin.output} =
+      ( Pin.set (col1, false); light (row1, 3, 0); light (row2, 1, 11)
+      ; main {row1 = row1, row2 = row2, col1 = col1} )
+  SML
+  TWO_LEDS = "[devices]\nrow1 = \"ROW1\"\nrow2 = \"ROW2\"\ncol1 = \"COL1\"\n"
 
   # Of the wave of examples/dimmer.
   PERIOD_US = 983
@@ -360,6 +379,37 @@ class PageCheck
     wrong("a pin that the board has not", elsewhere) unless elsewhere.match?(/#{NO_SUCH_PIN}/)
   end
 
+  # Each picture on the LEDs is that of a whole round of their rows, by the pins: none is
+  # missed, and there is no other. The snake is turned by A and then by B.
+  def crawls
+    image = example("snake_leds", {})
+    presses = [*hands(PRESSED, 700_000 => 1, 760_000 => 0), *hands_at(1, PRESSED, 1_500_000 => 1, 1_560_000 => 0)]
+    seen = run("examples/snake_leds", image, 1500, hands: presses, **FACE)
+    shown = matrices(seen).map { |picture| picture.map { |light| light == 255 ? 1 : light } }
+    expected = by_pins(seen)
+    wrong("examples/snake_leds", "it shows\n#{shown}\nand its pins\n#{expected}") unless shown.size > 15 && [shown.size, shown.size + 1].include?(expected.size) && expected.first(shown.size) == shown
+    { "LEDs one column to the right" => "_seed_led_right", "rows taken for columns" => "_seed_rows_for_columns",
+      "the buttons exchanged" => "_seed_buttons_exchanged" }.each do |fault, seed|
+      found_out(fault, native(image, 1500, seed, hands: presses, **FACE), seen)
+    end
+  end
+
+  # The heart as it is kept, without the text before it.
+  def leaves_a_heart
+    project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, "heart/heart.#{_1}")) }
+    seen = run("examples/heart", built("heart", program.sub(/ignore \(Grid\.scroll .*\n  ; /, ""), toml: project), 200, **FACE)
+    shown = matrices(seen).last.to_a.each_slice(COLUMN_PINS.size).map { |row| row.map { _1 == 255 ? "1" : "0" }.join }
+    wrong("examples/heart", Pictures.against("heart", shown)) if Pictures.against("heart", shown)
+  end
+
+  def dims_an_led
+    image = built("third", A_THIRD, toml: TWO_LEDS)
+    seen = run("an LED lit for a third of its turn", image, 60, **FACE)
+    whole, third, *others = matrices(seen).last.to_a.values_at(0, COLUMN_PINS.size, 1, COLUMN_PINS.size + 1)
+    wrong("an LED lit for a third of its turn", seen) unless whole == 255 && third&.between?(130, 140) && others.sum.zero?
+    found_out("a third of a turn taken for all of it", native(image, 60, "_seed_any_time", **FACE), seen)
+  end
+
   # The sensor's two numbers on the screen, as they are at first and as a hand sets them
   # then; and with the screen's address changed to one at which the board has nothing, the
   # library's words.
@@ -421,7 +471,7 @@ class PageCheck
   end
 
   def module_itself
-    { "pico" => 704, "interstate75w" => 960 }.each do |board, kib|
+    { "pico" => 704, "interstate75w" => 960, "microbit" => 512 }.each do |board, kib|
       said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page_#{board}.wasm"), kib.to_s)
       wrong("the module of #{board}", said) unless said.empty?
     end
@@ -512,8 +562,9 @@ class PageCheck
     [project ? File.join(@work, "#{project}.project") : "-", libraries.to_s, *hands]
   end
 
-  # A hand on the program's first device, for page_runner_BOARD: each value of what at its time.
-  def hands(what, values) = values.map { |time, value| "#{time}:0:#{what}:#{value}" }
+  # A hand on a device of the program, for page_runner_BOARD: each value of what at its time.
+  def hands_at(device, what, values) = values.map { |time, value| "#{time}:#{device}:#{what}:#{value}" }
+  def hands(what, values) = hands_at(0, what, values)
 
   def file(name, bytes)
     path = File.join(@work, "#{name}.img")
@@ -527,6 +578,25 @@ class PageCheck
   end
 
   def panels(seen) = strips(seen, "panel")
+
+  # The pictures of the board's LEDs, each as the red of every LED: they have no other color.
+  def matrices(seen)
+    strips(seen, "matrix").map do |_, colors|
+      colors.map { |red, green, blue| green + blue == 0 ? red : abort("an LED of the board is green or blue") }
+    end
+  end
+
+  # The pictures that whole rounds of the rows show, one after another, from the first that is
+  # not dark: an LED is lit, 1, while the pin of its row is high and that of its column low.
+  def by_pins(seen)
+    levels = {}
+    rows = seen.scan(/^(\d+) pin (\d+) (\w+)$/).chunk_while { |one, other| one[0] == other[0] }.filter_map do |changes|
+      changes.each { |_, pin, level| levels[pin.to_i] = level }
+      COLUMN_PINS.map { levels[_1] == "low" ? 1 : 0 } if ROW_PINS.any? { levels[_1] == "high" }
+    end
+    rounds = rows.each_slice(ROW_PINS.size).select { _1.size == ROW_PINS.size }.map(&:flatten)
+    rounds.chunk_while { |one, other| one == other }.map(&:first).drop_while { _1.sum.zero? }
+  end
 
   # The pictures of examples/flames, one after another, by its own rule: a heat for each LED
   # and for a row of embers below the last, and a row of numbers that looks like chance.
@@ -619,6 +689,9 @@ check.lights_a_color
 check.runs_a_rainbow
 check.burns
 check.lights_all_at_once
+check.crawls
+check.leaves_a_heart
+check.dims_an_led
 check.prints
 check.tells_the_climate
 check.reads_both_numbers

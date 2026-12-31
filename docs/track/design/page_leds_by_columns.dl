@@ -1,0 +1,13 @@
+item(id: :page_leds_by_columns, title: "A page shows the micro:bit's LEDs one column at a time when a program lights them by columns", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    runtime/ports/page/matrix.c ends a round where a row rises that has risen in it already. The
+    library grid goes by rows, and so does each example. A program of a visitor's own that goes
+    from column to column, and at each raises the rows whose LEDs are lit, has a rise of the same
+    row at each column, and then each column is told as a picture of its own. A board and an eye
+    show all five columns. One that holds the rows high and pulls the columns low in turn is
+    shown right: only the 50 ms end its rounds. A round could end where any of the ten pins
+    begins again, rows and columns alike; a case with a scan by columns in
+    runtime/ports/page/test_parts.c settles it.
+    """).
+}

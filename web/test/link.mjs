@@ -73,9 +73,9 @@ test("the two texts come back as they went in, each by a short link", async () =
   const noise = Array.from({ length: programBytes }, ((random) => () => String.fromCharCode(33 + random(94)))(madeRandom(1))).join("");
   const strange = [["", ""], ["\ufeff\r\n", "<b>&amp;</b>\0\u202e\u{1f600}"], [noise.slice(0, projectBytes), noise], ["a".repeat(projectBytes), "\u00e9".repeat(programBytes / 2)]];
   for (const [project, program] of [...shipped, ...strange]) {
-    const board = project.includes("HUB75") ? "interstate75w" : "pico";
+    const board = project.includes("HUB75") ? "interstate75w" : project.includes("ROW1") ? "microbit" : "pico";
     const fragment = await link.written({ board, project, program });
-    assert.match(fragment, /^[td][pi]\.[\w-]*\.[\w-]*$/);
+    assert.match(fragment, /^[td][pim]\.[\w-]*\.[\w-]*$/);
     assert.ok(fragment.length <= Math.min(linkChars, plain(project, program).length));
     assert.deepEqual(await link.read(fragment), { board, project, program });
   }
