@@ -1,0 +1,9 @@
+item(id: :tone_twice_on_nordic, title: "Whether one pitch set twice sounds without a click on a Nordic board is not checked", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    docs/language/tones.md says that a pitch which stands twice in the row of Tone.next sounds
+    twice as long. The second turn sets the wave that already runs. On the RP2040 that is so by
+    reading its port; for the nRF54L15 and the nRF52 chips nobody has read it or listened. The
+    wave's pad across two equal settings, or the ear, settles it.
+    """).
+}
