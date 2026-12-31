@@ -1139,6 +1139,29 @@ bool		smlm_health_place(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, smlm_place_t *out);
 
 /*
+ * A device that a process of an app holds: the field under which the process has it,
+ * the entry of the board's table, and a value for each parameter of the entry's kind,
+ * in their order, null for a kind without one.  The values stay where they are as
+ * long as the engine.
+ */
+typedef struct smlm_device_health smlm_device_health_t;
+
+struct smlm_device_health {
+	const smlm_device_t	*entry;
+	const int64_t		*parameters;
+	smlm_name_t		 field;
+};
+
+/*
+ * Fills *out with the device of app that has so many before it, in the order of its
+ * image's needs; false, with *out unchanged, where there is none.  From its load on
+ * an app has the same devices, whatever its processes do.  A setting, which no
+ * process holds, is none of them.
+ */
+bool		smlm_health_device(const smlm_engine_t *e, smlm_app_id_t app,
+    uint32_t device, smlm_device_health_t *out);
+
+/*
  * What an app says: each call of Log.line in its program is one record, and the
  * app's text queue keeps those that it has room for until the host takes them.
  * The engine gives them to nobody and writes them nowhere.  An app whose host

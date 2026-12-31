@@ -1612,3 +1612,24 @@ smlm_bound_commit(const smlm_binding_load_t *load)
 		bound->last->after = load->first;
 	bound->last = load->last;
 }
+
+bool
+smlm_bound_device(const smlm_bound_t *bound, uint32_t app, uint32_t device,
+    smlm_device_health_t *out)
+{
+	uint32_t before = 0;
+
+	for (const smlm_held_t *row = bound->first; row != NULL; row = row->after) {
+		if (row->app != app || smlm_held_setting(row))
+			continue;
+		if (before == device) {
+			out->entry = row->entry;
+			out->parameters = row->entry->kind->parameter_count == 0 ?
+			    NULL : smlm_held_values(row);
+			copy_name(&out->field, row->field, row->field_bytes);
+			return (true);
+		}
+		before++;
+	}
+	return (false);
+}

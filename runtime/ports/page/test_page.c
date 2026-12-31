@@ -6,9 +6,9 @@
 
 /*
  * The board that a page draws, driven as a page drives it, on programs written by
- * hand and a clock that the test sets: a light's share of the time, a program that
- * waits, one that never does, what the board refuses, the lines that a program says,
- * the clock's promises, and smlm's words on a fault and on a refusal.
+ * hand and a clock that the test sets: a program that waits, one that never does, the
+ * bench and what a hand sets on it, what the board refuses, the lines that a program
+ * says, the clock's promises, and smlm's words on a fault and on a refusal.
  */
 
 #include <math.h>
@@ -18,11 +18,13 @@
 #include "assembly.h"
 #include "container_samples.h"
 #include "forbidden_samples.h"
-#include "light.h"
 #include "page.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
+#include "smlm_kind_Analog_input.h"
+#include "smlm_kind_Pin_input.h"
 #include "smlm_kind_Pin_output.h"
+#include "smlm_kind_Pwm_output.h"
 #include "smlm_kinds.h"
 #include "smlm_slot.h"
 #include "smlmicro.h"
@@ -68,23 +70,40 @@ typedef struct {
 /* One function at 0, and its last slot. */
 static const uint8_t table[] = { 0, 0, 0, SLOTS - 1 };
 
-/* The image of the code, one process that asks for the pin and has heap bytes. */
+/* The need of a device of the kind, a SMLM_KINDS_KIND_ constant, by its request. */
+static smlm_sample_need_t
+need_of(uint32_t kind, const char *field, const char *asked, uint32_t end)
+{
+	smlm_sample_need_t need = { .field = field, .asked = asked, .end = end };
+
+	memcpy(need.kind, smlm_kinds_table[kind].identification,
+	    sizeof(need.kind));
+	return (need);
+}
+
+/* The image of the code, one process that asks for the needs and has heap bytes. */
+static void
+image_with(smlm_unit_t *unit, smlm_asm_t *code, const smlm_sample_need_t needs[],
+    uint32_t count, uint32_t heap, image_t *out)
+{
+	const smlm_class_t class = { .stack_bytes = SLOTS * sizeof(uint32_t),
+	    .heap_space_bytes = heap, .scratch_bytes = 128, SMLM_STARTS(1),
+	    .needs = count };
+
+	out->size = smlm_sample_speaking_app(code->bytes, smlm_asm_finish(code),
+	    table, sizeof(table), &class, 1, needs, RING, out->bytes);
+	SMLM_CHECK(unit, out->size != 0);
+}
+
+/* The same with the pin alone. */
 static void
 image_of(smlm_unit_t *unit, smlm_asm_t *code, const char *pin, uint32_t heap,
     image_t *out)
 {
-	smlm_sample_need_t need = { .field = "led", .asked = pin,
-	    .end = SMLM_KINDS_END_Pin_output_release };
-	const smlm_class_t class = { .stack_bytes = SLOTS * sizeof(uint32_t),
-	    .heap_space_bytes = heap, .scratch_bytes = 128, SMLM_STARTS(1),
-	    .needs = 1 };
+	const smlm_sample_need_t need = need_of(SMLM_KINDS_KIND_Pin_output, "led",
+	    pin, SMLM_KINDS_END_Pin_output_release);
 
-	memcpy(need.kind,
-	    smlm_kinds_table[SMLM_KINDS_KIND_Pin_output].identification,
-	    sizeof(need.kind));
-	out->size = smlm_sample_speaking_app(code->bytes, smlm_asm_finish(code),
-	    table, sizeof(table), &class, 1, &need, RING, out->bytes);
-	SMLM_CHECK(unit, out->size != 0);
+	image_with(unit, code, &need, 1, heap, out);
 }
 
 static void
@@ -173,9 +192,46 @@ divider(smlm_unit_t *unit, image_t *out)
 	image_of(unit, &p, "GP15", 512, out);
 }
 
-/* The start's image and project file, whose text is project unless that is null. */
+/*
+ * The pin follows a button with the pull, which is asked every WAIT_US.  Beside the two
+ * the program holds a knob and two PWM outputs.
+ */
+static void
+follower(smlm_unit_t *unit, int64_t pull, image_t *out)
+{
+	smlm_sample_need_t needs[] = {
+		need_of(SMLM_KINDS_KIND_Pin_output, "led", "GP15",
+		    SMLM_KINDS_END_Pin_output_release),
+		need_of(SMLM_KINDS_KIND_Pin_input, "button", "GP14",
+		    SMLM_KINDS_END_Pin_input_release),
+		need_of(SMLM_KINDS_KIND_Analog_input, "knob", "A1",
+		    SMLM_KINDS_END_Analog_input_release),
+		need_of(SMLM_KINDS_KIND_Pwm_output, "servo", "GP9",
+		    SMLM_KINDS_END_Pwm_output_release),
+	};
+	smlm_asm_t p = { .size = 0 };
+	smlm_label_t again;
+
+	needs[1].values = &pull;
+	needs[1].value_count = 1;
+	/* The words of the devices are the first slots, so the others lie above. */
+	again = smlm_asm_here(&p);
+	smlm_op_device(&p, VIA, 1, 1, SMLM_KINDS_OPERATION_Pin_input_read);
+	smlm_op_device(&p, VIA, LED, 0, SMLM_KINDS_OPERATION_Pin_output_set);
+	smlm_op_li(&p, TEXT, WAIT_US);
+	smlm_op_li(&p, TEXT + 1, 0);
+	smlm_op_due(&p, TEXT, TEXT);
+	smlm_op_sleep(&p, TEXT);
+	smlm_op_jmp(&p, again);
+	image_with(unit, &p, needs, 4, 512, out);
+}
+
+/*
+ * Starts the image as a page does, with what the board is told of its project file: the
+ * text project, unless that is null, and the libraries; the clock is at 0.
+ */
 static smlm_page_start_t
-start_project(const image_t *image, const char *project)
+start_told(const image_t *image, const char *project, uint32_t libraries)
 {
 	uint8_t *room = smlm_page_room_for((uint32_t)image->size);
 
@@ -189,10 +245,15 @@ start_project(const image_t *image, const char *project)
 			return (SMLM_PAGE_START_NO_PROGRAM);
 		memcpy(room, project, strlen(project));
 	}
-	return (smlm_page_start(CHANCE));
+	return (smlm_page_start(CHANCE, libraries));
 }
 
-/* Starts the image as a page does; the clock is at 0. */
+static smlm_page_start_t
+start_project(const image_t *image, const char *project)
+{
+	return (start_told(image, project, 0));
+}
+
 static smlm_page_start_t
 start(const image_t *image)
 {
@@ -223,28 +284,6 @@ run_out(void)
 	for (uint32_t i = 0; i < MANY && reason == SMLM_RUN_GRANT; i++)
 		reason = smlm_page_run(GRANT);
 	return (reason);
-}
-
-static void
-test_light(smlm_unit_t *unit)
-{
-	smlm_page_light_t light = { .began = 0 };
-
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 0) == 0);
-	smlm_page_light_set(&light, true, 0);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 0) == 1);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 100) == 1);
-	/* High for 25 of 100, in two parts, and set twice to what it is. */
-	smlm_page_light_set(&light, true, 110);
-	smlm_page_light_set(&light, false, 120);
-	smlm_page_light_set(&light, false, 130);
-	smlm_page_light_set(&light, true, 195);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 200) == 0.25);
-	/* What was before the span counts no more, but for the level. */
-	smlm_page_light_set(&light, false, 250);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 300) == 0.5);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 400) == 0);
-	SMLM_CHECK(unit, smlm_page_light_share(&light, 400) == 0);
 }
 
 static void
@@ -305,12 +344,12 @@ test_room(smlm_unit_t *unit)
 
 	SMLM_CHECK(unit, room != NULL);
 	memset(room, 0xff, most);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_REFUSED);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_REFUSED);
 	SMLM_CHECK(unit, smlm_page_room_for(most + 1) == NULL);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_NO_PROGRAM);
 	SMLM_CHECK(unit, smlm_page_room_for(UINT32_MAX) == NULL);
 	SMLM_CHECK(unit, smlm_page_room_for(0) == NULL);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_NO_PROGRAM);
 }
 
 /* Words in memory, of which the last byte stays zero. */
@@ -343,7 +382,7 @@ refuse(void *ctx, const smlm_forbidden_t *sample)
 	if (room == NULL)
 		return;
 	memcpy(room, sample->bytes, sample->size);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_REFUSED);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_REFUSED);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
 	verdict_say((sink_t){ .take = take_words, .context = &wanted },
 	    &sample->verdict);
@@ -467,7 +506,7 @@ test_later_start(smlm_unit_t *unit)
 		memcpy(room, image.bytes, image.size);
 		SMLM_CHECK(unit, smlm_page_brightness(PIN) == 0);
 		now = starts[i];
-		SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_STARTED);
 		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
 		SMLM_CHECK_EQ(unit, (int64_t)(smlm_page_wake_time() - now),
 		    WAITED_US);
@@ -552,17 +591,143 @@ test_refusal_words(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_page_project_room_for(0) == NULL);
 }
 
+/* The bench has what the program holds, under its names, and none behind a stop. */
+static void
+test_bench(smlm_unit_t *unit)
+{
+	static const struct {
+		const char		*field, *contact;
+		uint32_t		 pin;
+		smlm_page_part_t	 part, under_tone;
+	} held[] = {
+		{ "led", "GP15", 15, SMLM_PAGE_PART_LIGHT, SMLM_PAGE_PART_LIGHT },
+		{ "button", "GP14", 14, SMLM_PAGE_PART_BUTTON,
+		    SMLM_PAGE_PART_BUTTON },
+		{ "knob", "A1", 27, SMLM_PAGE_PART_POTENTIOMETER,
+		    SMLM_PAGE_PART_POTENTIOMETER },
+		{ "servo", "GP9", 9, SMLM_PAGE_PART_LIGHT, SMLM_PAGE_PART_BUZZER },
+	};
+	enum { HELD = sizeof(held) / sizeof(held[0]) };
+	image_t image;
+
+	follower(unit, SMLM_KINDS_WORD_Pin_input_pull_up, &image);
+	for (uint32_t tone = 0; tone <= 1; tone++) {
+		SMLM_CHECK_EQ(unit, start_told(&image, NULL,
+		    tone << SMLM_PAGE_LIBRARY_TONE), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, smlm_page_devices(), HELD);
+		for (uint32_t i = 0; i < HELD; i++) {
+			SMLM_CHECK_EQ(unit, smlm_page_device_part(i),
+			    tone != 0 ? held[i].under_tone : held[i].part);
+			SMLM_CHECK_EQ(unit, smlm_page_device_pin(i), held[i].pin);
+			SMLM_CHECK(unit, strcmp(smlm_page_device_contact(i),
+			    held[i].contact) == 0);
+			SMLM_CHECK_EQ(unit, smlm_page_device_field_bytes(i),
+			    (int64_t)strlen(held[i].field));
+			SMLM_CHECK(unit, memcmp(smlm_page_device_field(i),
+			    held[i].field, strlen(held[i].field)) == 0);
+		}
+	}
+	smlm_page_stop();
+	SMLM_CHECK_EQ(unit, smlm_page_devices(), 0);
+}
+
+/* A program finds a button's level as the pull and the hand have it. */
+static void
+test_button(smlm_unit_t *unit)
+{
+	static const struct {
+		int64_t			pull;
+		smlm_page_level_t	up, down;
+	} pulls[] = {
+		{ SMLM_KINDS_WORD_Pin_input_pull_up, SMLM_PAGE_LEVEL_HIGH,
+		    SMLM_PAGE_LEVEL_LOW },
+		{ SMLM_KINDS_WORD_Pin_input_pull_down, SMLM_PAGE_LEVEL_LOW,
+		    SMLM_PAGE_LEVEL_HIGH },
+		{ SMLM_KINDS_WORD_Pin_input_pull_none, SMLM_PAGE_LEVEL_LOW,
+		    SMLM_PAGE_LEVEL_HIGH },
+	};
+	image_t image;
+
+	for (size_t i = 0; i < sizeof(pulls) / sizeof(pulls[0]); i++) {
+		follower(unit, pulls[i].pull, &image);
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		for (int32_t down = 0; down <= 1; down++) {
+			SMLM_CHECK(unit, smlm_page_set(1, SMLM_PAGE_TAKES_PRESSED,
+			    down));
+			SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+			SMLM_CHECK_EQ(unit, smlm_page_level(PIN),
+			    down != 0 ? pulls[i].down : pulls[i].up);
+			now = smlm_page_wake_time();
+		}
+		/* A hand that held it is gone with the program. */
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), pulls[i].up);
+	}
+}
+
+/*
+ * A press that a program was to be told of, and that came behind its last run, is not
+ * told to the one that holds the pin after it.
+ */
+static void
+test_press_before_a_stop(smlm_unit_t *unit)
+{
+	image_t image;
+
+	follower(unit, SMLM_KINDS_WORD_Pin_input_pull_up, &image);
+	for (uint32_t starts = 0; starts < 2; starts++) {
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_HIGH);
+		SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(), WAITED_US);
+		SMLM_CHECK(unit, smlm_page_set(1, SMLM_PAGE_TAKES_PRESSED, 1));
+		SMLM_CHECK(unit, smlm_page_wake_time() == 0);
+		smlm_page_stop();
+	}
+}
+
+/* A part takes what is its own, in its range, and nothing else. */
+static void
+test_takes(smlm_unit_t *unit)
+{
+	image_t image;
+
+	follower(unit, SMLM_KINDS_WORD_Pin_input_pull_up, &image);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	SMLM_CHECK(unit, smlm_page_set(2, SMLM_PAGE_TAKES_TURN, 0));
+	SMLM_CHECK(unit, smlm_page_set(2, SMLM_PAGE_TAKES_TURN, UINT16_MAX));
+	SMLM_CHECK(unit, !smlm_page_set(2, SMLM_PAGE_TAKES_TURN, UINT16_MAX + 1));
+	SMLM_CHECK(unit, !smlm_page_set(2, SMLM_PAGE_TAKES_TURN, -1));
+	SMLM_CHECK(unit, !smlm_page_set(2, SMLM_PAGE_TAKES_PRESSED, 1));
+	SMLM_CHECK(unit, !smlm_page_set(1, SMLM_PAGE_TAKES_PRESSED, 2));
+	SMLM_CHECK(unit, !smlm_page_set(0, SMLM_PAGE_TAKES_PRESSED, 1));
+	SMLM_CHECK(unit, !smlm_page_set(1, 0, 0));
+	SMLM_CHECK(unit, !smlm_page_set(1, UINT8_MAX + 1 + SMLM_PAGE_TAKES_PRESSED,
+	    1));
+	SMLM_CHECK(unit, !smlm_page_set(4, SMLM_PAGE_TAKES_PRESSED, 1));
+	SMLM_CHECK(unit, !smlm_page_set(UINT32_MAX, SMLM_PAGE_TAKES_TURN, 1));
+}
+
 /* Any call with nothing started, and with any number. */
 static void
 test_any_order(smlm_unit_t *unit)
 {
 	smlm_page_stop();
 	smlm_page_stop();
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_NO_PROGRAM);
 	SMLM_CHECK_EQ(unit, smlm_page_run(UINT32_MAX), 0);
 	SMLM_CHECK_EQ(unit, smlm_page_next_line(), SMLM_PAGE_NO_LINE);
 	SMLM_CHECK_EQ(unit, smlm_page_level(UINT32_MAX), SMLM_PAGE_LEVEL_RELEASED);
 	SMLM_CHECK(unit, smlm_page_brightness(UINT32_MAX) == 0);
+	SMLM_CHECK(unit, smlm_page_pitch(UINT32_MAX) == 0);
+	SMLM_CHECK(unit, !smlm_page_set(0, SMLM_PAGE_TAKES_PRESSED, 1));
+	SMLM_CHECK_EQ(unit, smlm_page_devices(), 0);
+	SMLM_CHECK_EQ(unit, smlm_page_device_part(0), SMLM_PAGE_PART_NONE);
+	SMLM_CHECK_EQ(unit, smlm_page_device_pin(0), SMLM_PAGE_NO_PIN);
+	SMLM_CHECK_EQ(unit, smlm_page_device_contact(UINT32_MAX)[0], '\0');
+	SMLM_CHECK_EQ(unit, smlm_page_device_field_bytes(0), 0);
+	SMLM_CHECK(unit, smlm_page_device_field(0) != NULL);
 }
 
 int
@@ -570,8 +735,11 @@ main(int argc, char *argv[])
 {
 	static const smlm_unit_case_t cases[] = {
 		SMLM_UNIT_CASE(test_any_order),
-		SMLM_UNIT_CASE(test_light),
 		SMLM_UNIT_CASE(test_blinks),
+		SMLM_UNIT_CASE(test_bench),
+		SMLM_UNIT_CASE(test_button),
+		SMLM_UNIT_CASE(test_press_before_a_stop),
+		SMLM_UNIT_CASE(test_takes),
 		SMLM_UNIT_CASE(test_never_waits),
 		SMLM_UNIT_CASE(test_room),
 		SMLM_UNIT_CASE(test_forbidden),

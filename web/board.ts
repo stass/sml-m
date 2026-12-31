@@ -14,7 +14,8 @@ import {
 type Module = {
   memory: WebAssembly.Memory;
   room_for(bytes: number): number;
-  start(chance: number): number;
+  // libraries: a bit for each that the program's project file names (spec/page).
+  start(chance: number, libraries: number): number;
   run(fuel: number): number;
   wake_time(): number;
   stop(): void;
@@ -101,11 +102,11 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const room = module.room_for(image.length);
     if (room === 0) return "no_memory";
     bytesAt(room, image.length).set(image);
-    return startByCode[module.start(chance)] ?? "not_loaded";
+    return startByCode[module.start(chance, 0)] ?? "not_loaded";
   }
 
-  // A light on each pin that the program drives.  The module does not tell the devices
-  // that a program holds, so their fields have no names here.  A pin is driven once its
+  // A light on each pin that the program drives, whatever device the module tells of on
+  // it, so the fields have no names here.  A pin is driven once its
   // process has opened it, so this is asked behind the first turn.  A pin that is first
   // driven later has no light.
   function bench(): Placed[] {

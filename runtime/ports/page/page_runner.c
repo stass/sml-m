@@ -8,17 +8,24 @@
  * Runs the program of an image on the board that a page draws, on a clock of its own,
  * and prints what a page would see:
  *
- *	page_runner IMAGE FUEL RUNS [PROJECT]
+ *	page_runner IMAGE FUEL RUNS [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]
  *
- * PROJECT has what the board is told of the program's project file (page.h).
- * FUEL is the grant of each run and RUNS how many there are at most.  Behind a run
- * after which nothing can run the clock moves to the time that the program waits for,
- * and behind any other by a thousandth of a second.  The lines, whose T is the clock:
+ * FUEL is the grant of each run and RUNS how many there are at most.  PROJECT has what
+ * the board is told of the program's project file (page.h), and is a hyphen for nothing.
+ * LIBRARIES is the number of the bits that smlm_page_start() takes.  Each of what follows is a hand, in
+ * the order of its times: once the clock is at T it sets WHAT, a number of
+ * smlm_page_takes_t, of the device to VALUE.  Behind a run after which nothing can run
+ * the clock moves to the time that the program waits for, or to that of the next hand if
+ * that is before it, and behind any other by a thousandth of a second.  The lines,
+ * whose T is the clock:
  *
  *	too_large			the board has no room for such an image
  *	start ANSWER			the number of an answer of smlm_page_start()
- *	T pin P LEVEL			released, low or high
+ *	device D PART PIN CONTACT FIELD	of the bench, by numbers; the field in hex
+ *	T hand D WHAT VALUE [refused]
+ *	T pin P LEVEL			released, low, high or wave
  *	T light P SHARE			in thousandths, over the time since the last
+ *	T pitch P HERTZ			of a buzzer, rounded down
  *	T said HEX [cut]		a line of the program, a hyphen for none
  *	T lost COUNT			lines that the board did not keep
  *	> WORDS				a line of smlm's, behind a start or a run
@@ -43,6 +50,20 @@ enum { PINS = 64, FILE_CAP = 1 << 20, FAILED = 4 };
 
 #define	A_RUN_US	1000.0
 
+/* A hand that sets a part. */
+typedef struct {
+	uint32_t	at, device, what;
+	int32_t		value;
+} hand_t;
+
+enum { HANDS = 64 };
+
+typedef struct {
+	hand_t		hands[HANDS];
+	uint32_t	count;
+	uint32_t	done;
+} script_t;
+
 static double	clock_us;
 
 double
@@ -54,7 +75,8 @@ smlm_page_clock(void)
 static void
 print_levels(void)
 {
-	static const char *const names[] = { "released", "low", "high" };
+	static const char *const names[] = { "released", "low", "high",
+	    "wave" };
 	static smlm_page_level_t last[PINS];
 
 	for (uint32_t pin = 0; pin < PINS; pin++) {
@@ -81,6 +103,53 @@ print_lights(void)
 			    clock_us, pin, share);
 		last[pin] = share;
 	}
+}
+
+static void
+print_pitches(void)
+{
+	static uint32_t last[PINS];
+
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		const uint32_t pin = smlm_page_device_pin(i);
+		const uint32_t hertz = (uint32_t)smlm_page_pitch(pin);
+
+		if (smlm_page_device_part(i) != SMLM_PAGE_PART_BUZZER ||
+		    hertz == last[pin])
+			continue;
+		printf("%.0f pitch %" PRIu32 " %" PRIu32 "\n", clock_us, pin, hertz);
+		last[pin] = hertz;
+	}
+}
+
+static void
+print_bench(void)
+{
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		printf("device %" PRIu32 " %" PRIu32 " %" PRIu32 " %s ", i,
+		    (uint32_t)smlm_page_device_part(i), smlm_page_device_pin(i),
+		    smlm_page_device_contact(i));
+		for (uint32_t b = 0; b < smlm_page_device_field_bytes(i); b++)
+			printf("%02x", (unsigned char)smlm_page_device_field(i)[b]);
+		putchar('\n');
+	}
+}
+
+/* The hands whose time has come; the time of the next, or infinity. */
+static double
+move_hands(script_t *script)
+{
+	for (; script->done < script->count; script->done++) {
+		const hand_t *hand = &script->hands[script->done];
+
+		if (hand->at > clock_us)
+			return (hand->at);
+		printf("%.0f hand %" PRIu32 " %" PRIu32 " %" PRId32 "%s\n", clock_us,
+		    hand->device, hand->what, hand->value,
+		    smlm_page_set(hand->device, hand->what, hand->value) ? "" :
+		    " refused");
+	}
+	return ((double)INFINITY);
 }
 
 static void
@@ -117,20 +186,22 @@ print_words(void)
 
 /* Runs the started program, and stops it. */
 static void
-run(uint32_t fuel, uint32_t runs)
+run(uint32_t fuel, uint32_t runs, script_t *script)
 {
-	double wake = 0;
+	double wake = 0, next = 0;
 
-	for (uint32_t i = 0; i < runs && !isinf(wake); i++) {
+	for (uint32_t i = 0; i < runs && !isinf(fmin(wake, next)); i++) {
+		next = move_hands(script);
 		(void)smlm_page_run(fuel);
 		print_levels();
+		print_pitches();
 		print_lines();
 		print_words();
 		wake = smlm_page_wake_time();
 		if (wake == 0)
 			clock_us += A_RUN_US;
-		else if (!isinf(wake) && wake > clock_us)
-			clock_us = wake;
+		else if (!isinf(fmin(wake, next)) && fmin(wake, next) > clock_us)
+			clock_us = fmin(wake, next);
 		print_lights();
 	}
 	printf("%.0f %s\n", clock_us,
@@ -149,7 +220,8 @@ number_of(const char *text)
 	const unsigned long number = strtoul(text, &end, 10);
 
 	if (*text < '0' || *text > '9' || *end != '\0' || number > UINT32_MAX) {
-		fputs("page_runner: FUEL and RUNS are numbers\n", stderr);
+		fputs("page_runner: FUEL, RUNS and LIBRARIES are numbers\n",
+		    stderr);
 		exit(FAILED);
 	}
 	return ((uint32_t)number);
@@ -171,25 +243,56 @@ hand_over(const char *path, uint8_t *(*room_for)(uint32_t bytes))
 	return (room != NULL);
 }
 
+/* Reads the hands of the arguments at texts. */
+static void
+read_hands(char *const texts[], uint32_t count, script_t *script)
+{
+	int used;
+
+	if (count > HANDS) {
+		fputs("page_runner: too many hands\n", stderr);
+		exit(FAILED);
+	}
+	for (uint32_t i = 0; i < count; i++) {
+		hand_t *hand = &script->hands[i];
+
+		used = 0;
+		if (sscanf(texts[i], "%" SCNu32 ":%" SCNu32 ":%" SCNu32 ":%" SCNd32
+		    "%n", &hand->at, &hand->device, &hand->what, &hand->value,
+		    &used) != 4 || texts[i][used] != '\0') {
+			fputs("page_runner: a hand is T:DEVICE:WHAT:VALUE\n", stderr);
+			exit(FAILED);
+		}
+	}
+	script->count = count;
+}
+
 int
 main(int argc, char *argv[])
 {
+	static script_t script;
 	smlm_page_start_t answer;
 
-	if (argc != 4 && argc != 5) {
-		fputs("usage: page_runner IMAGE FUEL RUNS [PROJECT]\n", stderr);
+	if (argc < 4) {
+		fputs("usage: page_runner IMAGE FUEL RUNS [PROJECT [LIBRARIES "
+		    "[T:DEVICE:WHAT:VALUE]...]]\n", stderr);
 		return (FAILED);
 	}
+	if (argc > 6)
+		read_hands(&argv[6], (uint32_t)argc - 6, &script);
 	if (!hand_over(argv[1], smlm_page_room_for)) {
 		puts("too_large");
 	} else {
-		if (argc == 5 && !hand_over(argv[4], smlm_page_project_room_for))
+		if (argc > 4 && strcmp(argv[4], "-") != 0 &&
+		    !hand_over(argv[4], smlm_page_project_room_for))
 			puts("no room for the project");
-		answer = smlm_page_start(1);
+		answer = smlm_page_start(1, argc > 5 ? number_of(argv[5]) : 0);
 		printf("start %" PRIu32 "\n", (uint32_t)answer);
 		print_words();
-		if (answer == SMLM_PAGE_START_STARTED)
-			run(number_of(argv[2]), number_of(argv[3]));
+		if (answer == SMLM_PAGE_START_STARTED) {
+			print_bench();
+			run(number_of(argv[2]), number_of(argv[3]), &script);
+		}
 	}
 	return (fflush(stdout) == 0 ? 0 : FAILED);
 }

@@ -1284,6 +1284,13 @@ smlm_health_place(const smlm_engine_t *e, smlm_app_id_t app, uint32_t process,
 	return (true);
 }
 
+bool
+smlm_health_device(const smlm_engine_t *e, smlm_app_id_t app, uint32_t device,
+    smlm_device_health_t *out)
+{
+	return (smlm_bound_device(&e->bound, slot_of(app), device, out));
+}
+
 /* Hands the driver of each device that a loaded app holds its binding's values. */
 static void
 configure_devices(const smlm_engine_t *e)

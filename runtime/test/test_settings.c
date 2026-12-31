@@ -604,6 +604,8 @@ test_settings_bound(smlm_unit_t *unit)
 {
 	const smlm_sample_need_t needs[] = { ASK_PIN("led"),
 		ASK_TEXT(LABEL_ID, "led", "NAME", 4, "lamp") };
+	const smlm_app_id_t the_app = { .number = 1 };
+	smlm_device_health_t told;
 	const smlm_held_t *held;
 	host_t h;
 	app_t a;
@@ -617,6 +619,10 @@ test_settings_bound(smlm_unit_t *unit)
 		    states[LABEL_AT].values[0] == 4 &&
 		    memcmp(states[LABEL_AT].strings, "lamp", 4) == 0);
 		SMLM_CHECK_EQ(unit, states[LED_AT].configured, fields);
+		/* A setting is no device of a process. */
+		SMLM_CHECK_EQ(unit, smlm_health_device(h.e, the_app, 0, &told),
+		    fields != 0);
+		SMLM_CHECK(unit, !smlm_health_device(h.e, the_app, fields, &told));
 		if (fields != 0) {
 			held = smlm_engine_peers(h.e, 0)->slots[0].held[0];
 			SMLM_CHECK(unit, held->devices == 1 && held->after != NULL &&

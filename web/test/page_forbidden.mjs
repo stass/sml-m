@@ -23,7 +23,7 @@ const bytesAt = (board, address, count) => new Uint8Array(board.memory.buffer, a
 
 function refused(name, board, image, wanted) {
   bytesAt(board, board.room_for(image.length), image.length).set(image);
-  const answer = board.start(1);
+  const answer = board.start(1, 0);
   const count = board.words();
   const words = Buffer.from(bytesAt(board, board.words_address(), count)).toString("utf8").trimEnd();
   if (answer !== REFUSED || (wanted !== null && words !== wanted)) {

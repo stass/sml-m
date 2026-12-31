@@ -645,7 +645,8 @@ each test's comment names its seed).
   `smlm_health_callers` (kept over a restart; test `test_restarts` `test_callers_*`)
   -> report lines `caller`; place + callers of a LIVE process (idle engine: where it
   waits) = `smlm_health_place` (`test_place_of_a_wait`; read from its stack, nothing
-  kept) -> `wait_say`.
+  kept) -> `wait_say`. Devices an app holds (field, entry, values) = `smlm_health_device`
+  (`bound.c`; `test_devices` `test_told_of`).
   Snapshot: layout = `spec/snapshot` (`smlm_snapshot.h`; the one source w/
   `decoders:` in `tables.rb`: `smlm_snapshot_get_*` beside `_put_*`); writer
   `runtime/src/snapshot.c` (own archive member; reads the engine by accessors
@@ -6528,11 +6529,17 @@ Run from repo root.
 * **In a page (design 51).** `runtime/ports/page/` = the drawn board: `page.h` = the
   module's functions (all it exports; clock = all it imports), `page.c` the port,
   `board_pico.c` its table (contacts = `ports/rp2/pico_contacts.h`, the one list that
-  `rp2/board_pico.c` is made from too), `light.c` the light's model. Same C natively:
-  `test_page` (ctest, w/ 4 seeds), `page_runner IMAGE FUEL RUNS [PROJECT]`. `page_words.c` =
-  `smlm`'s words (`tools/smlm/program_words.c`, `places.c`) by the firmware's report
-  (`readymade/report.c` -> `slot_report.c`); PROJECT = the toml's name in a line + what
-  `smlmc build --places` wrote. `make page-module` ->
+  `rp2/board_pico.c` is made from too, rows of `rp2/board.h`). Parts: `place.c` = the one rule (pure; tests = `spec/page/cases/parts.dl` via `tools/gen/page_vectors.rb`),
+  `bench.c` = devices of the program from `smlm_health_device`, `light.c` = light + buzzer
+  from the pin's wave, `hand.c` = button + potentiometer + the port's side of `input.h` /
+  `analog.h`. New part: model in its own file + entry in `board_pico.c` + driver in
+  `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
+  `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
+  `test_page` (board w/ programs), `test_parts` (models + rule), `page_runner IMAGE FUEL RUNS
+  [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]` (PROJECT = the toml's name in a line + what
+  `smlmc build --places` wrote, `-` for none; LIBRARIES = bits `1 << code` of `library`, a hand
+  sets WHAT = code of `takes`). `page_words.c` = `smlm`'s words (`tools/smlm/program_words.c`,
+  `places.c`) by the firmware's report (`readymade/report.c` -> `slot_report.c`). `make page-module` ->
   `$(BUILD)/runtime/page/ports/page/page.wasm`; `make check-web` = it against
   `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`), and every
   forbidden sample in it (`page_forbidden.c` writes them w/ the words wanted,
@@ -6552,7 +6559,8 @@ Run from repo root.
   field: `message`, `answer`, `field` (+ `of`, `many`, `most`), an exchange in
   `cases/exchanges.dl`; `test_page.rb` also steps every conversation of 6 messages; a new constraint needs a broken variant in `test_page.rb` (it checks).
   New kind of device in `basis/kinds` -> a `kind` row, new library w/ `type ... = Pulse.line` ->
-  a `library` row (the test fails until then). A table that a
+  a `library` row (the test fails until then); a library that makes another part of a kind
+  that has one (`tone`) -> a `library` row too, and the test's list. A table that a
   field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).

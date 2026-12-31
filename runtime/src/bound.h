@@ -234,4 +234,8 @@ void	smlm_binding_refused(const smlm_binding_load_t *load, uint32_t binding,
 /* Makes the rows of the load count, whose room the engine has kept. */
 void	smlm_bound_commit(const smlm_binding_load_t *load);
 
+/* What smlm_health_device() answers of the record, for the app by its number from 0. */
+bool	smlm_bound_device(const smlm_bound_t *bound, uint32_t app, uint32_t device,
+	    smlm_device_health_t *out);
+
 #endif /* !SMLM_BOUND_H */

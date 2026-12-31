@@ -2,21 +2,22 @@
 //
 // What page_runner.c does and prints, of the board's WebAssembly module:
 //
-//	node page_runner.mjs MODULE IMAGE FUEL RUNS [PROJECT]
+//	node page_runner.mjs MODULE IMAGE FUEL RUNS [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]
 
 import { readFileSync } from "node:fs";
 
 // More pins than a drawn board has.
 const PINS = 64;
 const A_RUN_US = 1000;
-const LEVELS = ["released", "low", "high"];
+const LEVELS = ["released", "low", "high", "wave"];
 const NO_LINE = -1;
+const BUZZER = 10;
 
 let clock = 0;
 const lines = [];
 const print = (line) => lines.push(line);
 
-const [modulePath, imagePath, fuel, runs, projectPath] = process.argv.slice(2);
+const [modulePath, imagePath, fuel, runs, projectPath = "-", libraries = "0", ...hands] = process.argv.slice(2);
 const { instance } = await WebAssembly.instantiate(readFileSync(modulePath), {
   page: { clock: () => clock },
 });
@@ -41,13 +42,45 @@ function printLights() {
   }
 }
 
+const pitches = new Array(PINS).fill(0);
+function printPitches() {
+  for (let device = 0; device < board.devices(); device++) {
+    const pin = board.device_pin(device);
+    const hertz = Math.floor(board.pitch(pin));
+    if (board.device_part(device) !== BUZZER || hertz === pitches[pin]) continue;
+    print(`${clock} pitch ${pin} ${hertz}`);
+    pitches[pin] = hertz;
+  }
+}
+
+const hex = (address, count) => Buffer.from(bytesAt(address, count)).toString("hex");
+function printBench() {
+  for (let device = 0; device < board.devices(); device++) {
+    const contact = Buffer.from(board.memory.buffer, board.device_contact(device));
+    const name = contact.subarray(0, contact.indexOf(0)).toString("latin1");
+    const field = hex(board.device_field(device), board.device_field_bytes(device));
+    print(`device ${device} ${board.device_part(device)} ${board.device_pin(device)} ${name} ${field}`);
+  }
+}
+
+// The hands whose time has come; the time of the next, or infinity.
+const script = hands.map((hand) => hand.split(":").map(Number));
+function moveHands() {
+  while (script.length > 0) {
+    const [at, device, what, value] = script[0];
+    if (at > clock) return at;
+    print(`${clock} hand ${device} ${what} ${value}${board.set(device, what, value) ? "" : " refused"}`);
+    script.shift();
+  }
+  return Infinity;
+}
+
 function printLines() {
   for (;;) {
     const count = board.next_line();
     if (board.lines_lost() !== 0) print(`${clock} lost ${board.lines_lost() >>> 0}`);
     if (count === NO_LINE) return;
-    const hex = Buffer.from(bytesAt(board.line_address(), count)).toString("hex");
-    print(`${clock} said ${hex || "-"}${board.line_cut() ? " cut" : ""}`);
+    print(`${clock} said ${hex(board.line_address(), count) || "-"}${board.line_cut() ? " cut" : ""}`);
   }
 }
 
@@ -59,14 +92,17 @@ function printWords() {
 
 function run() {
   let wake = 0;
-  for (let i = 0; i < Number(runs) && wake !== Infinity; i++) {
+  let next = 0;
+  for (let i = 0; i < Number(runs) && Math.min(wake, next) !== Infinity; i++) {
+    next = moveHands();
     board.run(Number(fuel));
     printLevels();
+    printPitches();
     printLines();
     printWords();
     wake = board.wake_time();
     if (wake === 0) clock += A_RUN_US;
-    else if (wake !== Infinity && wake > clock) clock = wake;
+    else if (Math.min(wake, next) !== Infinity) clock = Math.max(clock, Math.min(wake, next));
     printLights();
   }
   print(`${clock} ${wake === 0 ? "runs" : wake === Infinity ? "quiet" : "waits"}`);
@@ -88,12 +124,15 @@ function handOver(path, roomFor) {
 if (!handOver(imagePath, board.room_for)) {
   print("too_large");
 } else {
-  if (projectPath && !handOver(projectPath, board.project_room_for)) {
+  if (projectPath !== "-" && !handOver(projectPath, board.project_room_for)) {
     print("no room for the project");
   }
-  const answer = board.start(1);
+  const answer = board.start(1, Number(libraries));
   print(`start ${answer}`);
   printWords();
-  if (answer === 0) run();
+  if (answer === 0) {
+    printBench();
+    run();
+  }
 }
 process.stdout.write(lines.map((line) => `${line}\n`).join(""));

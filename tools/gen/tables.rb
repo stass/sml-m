@@ -250,8 +250,8 @@ module Gen
     enums: BLUETOOTH.enums + [EnumSource.new(relation: :console_identifier, name: :name)]
   )
 
-  # The board that a page draws: the port's C places the parts, and says what
-  # each shows and takes; the page and its workers have the messages.
+  # The board that a page draws: the port's C places the parts and gives them what
+  # a hand sets; the page and its workers have what each shows, and the messages.
   PAGE = Source.new(
     spec: :page, path: "spec/page/page.dl", uses: [PROGRAM_TEXT], languages: %w[c],
     constants: :constant,
@@ -262,16 +262,16 @@ module Gen
             EnumSource.new(relation: :at_address, name: :id, key: :address),
             EnumSource.new(relation: :at_entry, name: :id),
             EnumSource.new(relation: :library, name: :name, key: :code),
-            EnumSource.new(relation: :unit, name: :name),
-            EnumSource.new(relation: :showing, name: :part, key: :code),
             EnumSource.new(relation: :takes, name: :id, key: :code),
             EnumSource.new(relation: :rest, name: :pull)],
     layouts: false
   )
   PAGE_MESSAGES = PAGE.with(
     languages: %w[typescript], texts: :text_constant, shapes: true,
-    enums: PAGE.enums.select { %i[start level part library unit showing takes].include?(_1.relation) } +
-           [EnumSource.new(relation: :activity, name: :name),
+    enums: PAGE.enums.select { %i[start level part library takes].include?(_1.relation) } +
+           [EnumSource.new(relation: :unit, name: :name),
+            EnumSource.new(relation: :showing, name: :part, key: :code),
+            EnumSource.new(relation: :activity, name: :name),
             EnumSource.new(relation: :speaker, name: :name),
             EnumSource.new(relation: :source, name: :name),
             EnumSource.new(relation: :link_form, name: :name),

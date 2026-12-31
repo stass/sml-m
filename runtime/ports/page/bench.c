@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* The bench: bench.h. */
+
+#include "bench.h"
+#include "place.h"
+#include "smlm_kinds.h"
+
+/* The kind's number in the engine's table. */
+static uint32_t
+number_of(smlm_page_kind_t kind)
+{
+	switch (kind) {
+	case SMLM_PAGE_KIND_ANALOG_INPUT:
+		return (SMLM_KINDS_KIND_Analog_input);
+	case SMLM_PAGE_KIND_BLUETOOTH_ADVERTISEMENT:
+		return (SMLM_KINDS_KIND_Bluetooth_advertisement);
+	case SMLM_PAGE_KIND_BLUETOOTH_CHARACTERISTIC:
+		return (SMLM_KINDS_KIND_Bluetooth_characteristic);
+	case SMLM_PAGE_KIND_COLOR_LED_STRIP:
+		return (SMLM_KINDS_KIND_ColorLed_strip);
+	case SMLM_PAGE_KIND_I2C_DEVICE:
+		return (SMLM_KINDS_KIND_I2c_device);
+	case SMLM_PAGE_KIND_PIN_INPUT:
+		return (SMLM_KINDS_KIND_Pin_input);
+	case SMLM_PAGE_KIND_PIN_OUTPUT:
+		return (SMLM_KINDS_KIND_Pin_output);
+	case SMLM_PAGE_KIND_PULSE_LINE:
+		return (SMLM_KINDS_KIND_Pulse_line);
+	case SMLM_PAGE_KIND_PWM_OUTPUT:
+		return (SMLM_KINDS_KIND_Pwm_output);
+	case SMLM_PAGE_KIND_SPI_DEVICE:
+		return (SMLM_KINDS_KIND_Spi_device);
+	case SMLM_PAGE_KIND_STREAM_READER:
+		return (SMLM_KINDS_KIND_Stream_reader);
+	case SMLM_PAGE_KIND_STREAM_WRITER:
+		return (SMLM_KINDS_KIND_Stream_writer);
+	case SMLM_PAGE_KIND_TEMPERATURE_SENSOR:
+		return (SMLM_KINDS_KIND_Temperature_sensor);
+	}
+	return (SMLM_KINDS_COUNT);
+}
+static_assert(SMLM_KINDS_COUNT == SMLM_PAGE_KIND_COUNT, "a name for each kind");
+
+/* The kind by the name that the parts are told by; the names count from 1. */
+static smlm_page_kind_t
+kind_of(const smlm_device_health_t *held)
+{
+	const uint32_t number = (uint32_t)(held->entry->kind - smlm_kinds_table);
+	smlm_page_kind_t kind = 1;
+
+	while (kind < SMLM_PAGE_KIND_COUNT && number_of(kind) != number)
+		kind++;
+	return (kind);
+}
+
+void
+smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
+    smlm_app_id_t app, const smlm_board_t *board, uint32_t libraries)
+{
+	uint32_t of_kind[SMLM_PAGE_KIND_COUNT + 1] = { 0 };
+	smlm_device_health_t held;
+	smlm_page_held_t asked;
+
+	for (uint32_t i = 0; smlm_health_device(engine, app, i, &held); i++)
+		of_kind[kind_of(&held)]++;
+	bench->count = 0;
+	for (uint32_t i = 0; i < SMLM_PAGE_BENCH_DEVICES &&
+	    smlm_health_device(engine, app, i, &held); i++) {
+		asked = (smlm_page_held_t){ .kind = kind_of(&held),
+		    .entry = held.entry->name };
+		bench->devices[bench->count++] = (smlm_page_device_t){
+			.field = held.field, .contact = held.entry->name,
+			.pin = board->units[held.entry->unit].pins[0],
+			.part = smlm_page_part_of(&asked, of_kind[asked.kind],
+			    libraries) };
+	}
+}
+
+const smlm_page_device_t *
+smlm_page_bench_device(const smlm_page_bench_t *bench, uint32_t device)
+{
+	return (device < bench->count ? &bench->devices[device] : NULL);
+}
+
+bool
+smlm_page_device_takes(const smlm_page_device_t *device, uint32_t what,
+    int32_t value)
+{
+	smlm_page_takes_info_t row;
+
+	return (what <= UINT8_MAX && smlm_page_takes_lookup((uint8_t)what, &row) &&
+	    row.part == device->part && value >= row.low && value <= row.high &&
+	    ((uint32_t)value - (uint32_t)row.low) % row.step == 0);
+}

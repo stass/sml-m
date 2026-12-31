@@ -42,6 +42,7 @@ relation level(name: symbol, code: 0..31) lone per name, lone per code.
 level(name: :released, code: 0).      # the program does not drive the pin
 level(name: :low, code: 1).
 level(name: :high, code: 2).
+level(name: :wave, code: 3).          # high and low in turn, by a wave that runs by itself
 
 # ---------------------------------------------------------------- the parts
 #

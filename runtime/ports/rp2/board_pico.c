@@ -25,11 +25,10 @@
 
 SMLM_RP2_BOARD_ON(RP2040);
 
-/* The converter's reference is the board's supply of 3.3 V, not measured. */
 #ifdef SMLM_ANALOG_SEED_REFERENCE
 const uint32_t smlm_analog_full_scale = 3000000;
 #else
-const uint32_t smlm_analog_full_scale = 3300000;
+const uint32_t smlm_analog_full_scale = SMLM_PICO_SUPPLY_MICROVOLTS;
 #endif
 
 enum {

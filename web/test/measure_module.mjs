@@ -25,7 +25,7 @@ if (once) {
   const board = instance.exports;
   const room = board.room_for(image.length);
   new Uint8Array(board.memory.buffer, room, image.length).set(image);
-  if (board.start(1) !== 0) throw new Error("the program does not start");
+  if (board.start(1, 0) !== 0) throw new Error("the program does not start");
   console.log(JSON.stringify([made - began, performance.now() - made]));
 } else {
   const best = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };

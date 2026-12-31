@@ -21,6 +21,9 @@
 #ifndef SMLM_RP2_PICO_CONTACTS_H
 #define	SMLM_RP2_PICO_CONTACTS_H
 
+/* The converter's reference is the board's supply of 3.3 V, not measured. */
+#define	SMLM_PICO_SUPPLY_MICROVOLTS	3300000
+
 /* By the number of the GPIO. */
 #define	SMLM_PICO_CONTACTS(ROW)	\
 	ROW(GP0, "GP0", 0)	\

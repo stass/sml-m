@@ -807,6 +807,53 @@ test_held_alone(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/*
+ * A host is told of each device that an app holds, by its field, its entry and what
+ * its binding states, and of no other: not of another app's, and of none that is not
+ * there.
+ */
+static void
+test_told_of(smlm_unit_t *unit)
+{
+	const smlm_app_id_t first = { .number = 1 }, second = { .number = 2 };
+	smlm_device_health_t told = { .entry = NULL };
+	host_t h;
+	app_t a, b;
+
+	pin_and_bus(&a);
+	smlm_op_ret(&a.code, 0, 0);
+	finish(unit, &a);
+	host_open(unit, &h);
+	SMLM_CHECK(unit, !smlm_health_device(h.e, first, 0, &told));
+	SMLM_CHECK_EQ(unit, load(&h, &a, led_and_rx, 2), SMLM_OK);
+	/* An image stays where it is as long as the engine, and the names with it. */
+	pin_and_bus(&b);
+	smlm_op_ret(&b.code, 0, 0);
+	b.needs[1] = (smlm_sample_need_t){ .kind = SLOW_BYTES, .field = "heat" };
+	finish(unit, &b);
+	SMLM_CHECK_EQ(unit, load(&h, &b, (const smlm_binding_t[]){
+	    BIND("heat", 0, HEATER), BIND("led", 0, RELAY) }, 2), SMLM_OK);
+	SMLM_CHECK(unit, !smlm_health_device(h.e, first, 2, &told));
+	SMLM_CHECK(unit, !smlm_health_device(h.e, first, UINT32_MAX, &told));
+	SMLM_CHECK(unit, !smlm_health_device(h.e, (smlm_app_id_t){ .number = 0 }, 0,
+	    &told));
+	SMLM_CHECK(unit, told.entry == NULL);
+	SMLM_CHECK(unit, smlm_health_device(h.e, first, 0, &told));
+	SMLM_CHECK(unit, told.entry == &devices[LED] && told.parameters == NULL);
+	SMLM_CHECK(unit, smlm_health_device(h.e, first, 1, &told));
+	SMLM_CHECK(unit, told.entry == &devices[SENSOR]);
+	SMLM_CHECK(unit, told.parameters[0] == 8 && told.parameters[1] == -1);
+	SMLM_CHECK_EQ(unit, told.field.bytes, 2);
+	SMLM_CHECK(unit, memcmp(told.field.untrusted, "rx", 2) == 0);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_run(h.e, 10000, SMLM_NEVER).reason, SMLM_RUN_IDLE);
+	SMLM_CHECK(unit, smlm_health_device(h.e, second, 1, &told));
+	SMLM_CHECK(unit, told.entry == &devices[HEATER]);
+	SMLM_CHECK_EQ(unit, told.field.bytes, 4);
+	SMLM_CHECK(unit, !smlm_health_device(h.e, second, 2, &told));
+	free(h.normal);
+}
+
 /* The table of one function, whose frame is one slot. */
 static const uint8_t frame_of_one[] = { 0, 0, 0, 0 };
 
@@ -1923,6 +1970,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_tables_apart),
 	SMLM_UNIT_CASE(test_bindings),
 	SMLM_UNIT_CASE(test_held_alone),
+	SMLM_UNIT_CASE(test_told_of),
 	SMLM_UNIT_CASE(test_needs_refused),
 	SMLM_UNIT_CASE(test_specified),
 	SMLM_UNIT_CASE(test_calls),

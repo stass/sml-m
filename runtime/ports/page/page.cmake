@@ -12,7 +12,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/../rp2/rp2040/ready_arena.cmake)
 function(smlm_page_board name)
 	set(page ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
 	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
-	    ${page}/board_pico.c ${page}/../pins/pin_driver.c
+	    ${page}/bench.c ${page}/hand.c ${page}/place.c
+	    ${page}/board_pico.c ${page}/../pins/analog_driver.c
+	    ${page}/../pins/input_driver.c ${page}/../pins/pin_driver.c
+	    ${page}/../pins/pwm_driver.c
 	    ${page}/../readymade/start.c)
 	# smlm's words, by the report of a board's firmware.
 	target_sources(${name} PRIVATE ${page}/page_words.c
@@ -22,8 +25,9 @@ function(smlm_page_board name)
 	    smlm-verify/untrusted_text.c smlm-verify/verdict_words.c)
 		target_sources(${name} PRIVATE ${smlm_root}/tools/${source})
 	endforeach()
-	target_include_directories(${name} PRIVATE ${page}/../pins
-	    ${page}/../readymade ${page}/../rp2 ${PROJECT_SOURCE_DIR}/src
+	target_include_directories(${name} PRIVATE ${page}/../pins ${page}/../bus
+	    ${page}/../serial ${page}/../readymade ${page}/../rp2
+	    ${page}/../rp2/rp2040 ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)
 	target_include_directories(${name} PUBLIC ${page})
 	target_compile_definitions(${name} PRIVATE SMLM_PINS=30

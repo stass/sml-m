@@ -2,7 +2,7 @@
 
 What a page that draws a board, the worker that runs the board and the worker that has the compiler say to one another: which part each of a program's devices gets, what a part shows and what it takes from a hand, the messages, and a program in a link. Run with `ruby -I tools/strata/lib spec/page/test_page.rb`.
 
-The program is `page.dl`, read after `spec/isa/program_text.dl`, which states the longest line that a program says. Design 51 keeps the contract. This specification is the one source of the tables: `tools/gen/gen.rb c` renders those that the board's C has a use for into `smlm_page.h`, and `gen.rb typescript` the others, with a type for each message, into `page_tables.ts`.
+The program is `page.dl`, read after `spec/isa/program_text.dl`, which states the longest line that a program says. Design 51 keeps the contract. This specification is the one source of the tables: `tools/gen/gen.rb c` renders those by which the board's C places the parts and takes a hand's values into `smlm_page.h`, and `gen.rb typescript` those of the page and its workers, what each part shows among them, with a type for each message, into `page_tables.ts`.
 
 The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/exchanges.dl`, conversations of a page and a worker; and `cases/links.dl`, fragments and their readings.
 

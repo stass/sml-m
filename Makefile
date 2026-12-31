@@ -1059,7 +1059,7 @@ endif
 
 # The native build of the board that a page draws, and with its seeded faults.
 PAGE_RUNNERS = page_runner page_runner_seed_inverted page_runner_seed_whole_run \
-	page_runner_seed_one_word
+	page_runner_seed_one_word page_runner_seed_pulled
 
 # The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
 # LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.

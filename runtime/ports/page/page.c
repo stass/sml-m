@@ -15,11 +15,15 @@
 
 #include <stddef.h>
 
+#include "bench.h"
+#include "hand.h"
 #include "judge.h"
 #include "light.h"
 #include "page.h"
 #include "page_words.h"
 #include "pins.h"
+#include "pwm.h"
+#include "pwm_wave.h"
 #include "start.h"
 
 enum {
@@ -38,6 +42,9 @@ enum {
 
 static_assert(SMLM_PAGE_ARENA_BYTES % SMLM_ARENA_ALIGN == 0);
 
+/* Each device of the board has a GPIO to itself, so the bench has room for all. */
+static_assert(SMLM_PINS <= SMLM_PAGE_BENCH_DEVICES);
+
 /* The one app of the engine. */
 static const smlm_app_id_t the_app = { .number = 1 };
 
@@ -52,6 +59,7 @@ static struct {
 	uint64_t	wake;
 	smlm_page_level_t	levels[SMLM_PINS];
 	smlm_page_light_t	lights[SMLM_PINS];
+	smlm_page_bench_t	bench;
 	uint8_t		line[SMLM_TEXT_SHOWN_BYTES];
 	bool		line_cut;
 	uint32_t	lines_lost;
@@ -100,6 +108,40 @@ smlm_pin_drive(uint32_t pin, bool high)
 	set_level(pin, high ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_LOW);
 }
 
+/* The pad of a PWM output, whose place this is. */
+static uint32_t
+pad_of(const void *output)
+{
+	return (((const smlm_pwm_place_t *)output)->pad);
+}
+
+void
+smlm_pwm_release(void *output)
+{
+	smlm_pin_release(pad_of(output));
+}
+
+void
+smlm_pwm_level(void *output, bool high)
+{
+	smlm_pin_drive(pad_of(output), high);
+}
+
+/* The waves that the board's chip makes, and no other. */
+bool
+smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
+{
+	smlm_rp2040_wave_t made;
+
+	if (!smlm_rp2040_wave_of(period, high, &made))
+		return (false);
+	board.levels[pad_of(output)] = high == 0 ? SMLM_PAGE_LEVEL_LOW :
+	    high == period ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_WAVE;
+	smlm_page_light_wave(&board.lights[pad_of(output)], period, high,
+	    port_now(NULL));
+	return (true);
+}
+
 /* The board as it is with no program and no room given. */
 static void
 clear(void)
@@ -109,6 +151,7 @@ clear(void)
 	board.wake = SMLM_NEVER;
 	__builtin_memset(board.levels, 0, sizeof(board.levels));
 	__builtin_memset(board.lights, 0, sizeof(board.lights));
+	__builtin_memset(&board.bench, 0, sizeof(board.bench));
 	board.line_cut = false;
 	board.lines_lost = 0;
 	board.lines_told = 0;
@@ -187,8 +230,7 @@ begin_time(void)
 	board.clock = 0;
 	now = port_now(NULL);
 	for (uint32_t pin = 0; pin < SMLM_PINS; pin++)
-		board.lights[pin] = (smlm_page_light_t){ .began = now,
-		    .changed = now };
+		board.lights[pin] = smlm_page_light_from(now);
 }
 
 static smlm_page_start_t
@@ -207,7 +249,7 @@ answer_of(smlm_err loaded)
 }
 
 smlm_page_start_t
-smlm_page_start(uint32_t chance)
+smlm_page_start(uint32_t chance, uint32_t libraries)
 {
 	const smlm_image_t image = { .bytes = board.image,
 	    .size = board.image_bytes };
@@ -226,11 +268,14 @@ smlm_page_start(uint32_t chance)
 		return (SMLM_PAGE_START_NOT_LOADED);
 	loaded = smlm_ready_load(board.engine, &image);
 	smlm_page_words_begin(&config, board.engine, &image, loaded);
-	if (loaded != SMLM_OK)
+	if (loaded != SMLM_OK) {
 		end_program();
-	else
-		board.wake = 0;
-	return (answer_of(loaded));
+		return (answer_of(loaded));
+	}
+	smlm_page_bench_lay(&board.bench, board.engine, the_app, &smlm_board,
+	    libraries);
+	board.wake = 0;
+	return (SMLM_PAGE_START_STARTED);
 }
 
 uint32_t
@@ -267,6 +312,74 @@ smlm_page_brightness(uint32_t pin)
 	if (pin >= SMLM_PINS)
 		return (0);
 	return (smlm_page_light_share(&board.lights[pin], port_now(NULL)));
+}
+
+double
+smlm_page_pitch(uint32_t pin)
+{
+	return (pin < SMLM_PINS ? smlm_page_light_pitch(&board.lights[pin]) : 0);
+}
+
+uint32_t
+smlm_page_devices(void)
+{
+	return (board.bench.count);
+}
+
+/* The device of that number; of one that there is not, a contact with nothing. */
+static const smlm_page_device_t *
+device_at(uint32_t device)
+{
+	static const smlm_page_device_t nothing = { .contact = "",
+	    .pin = SMLM_PAGE_NO_PIN, .part = SMLM_PAGE_PART_NONE };
+	const smlm_page_device_t *found =
+	    smlm_page_bench_device(&board.bench, device);
+
+	return (found != NULL ? found : &nothing);
+}
+
+smlm_page_part_t
+smlm_page_device_part(uint32_t device)
+{
+	return (device_at(device)->part);
+}
+
+uint32_t
+smlm_page_device_pin(uint32_t device)
+{
+	return (device_at(device)->pin);
+}
+
+const char *
+smlm_page_device_contact(uint32_t device)
+{
+	return (device_at(device)->contact);
+}
+
+const char *
+smlm_page_device_field(uint32_t device)
+{
+	return (device_at(device)->field.untrusted);
+}
+
+uint32_t
+smlm_page_device_field_bytes(uint32_t device)
+{
+	const uint32_t bytes = device_at(device)->field.bytes;
+
+	return (bytes < SMLM_NAME_BYTES_MAX ? bytes : SMLM_NAME_BYTES_MAX);
+}
+
+bool
+smlm_page_set(uint32_t device, uint32_t what, int32_t value)
+{
+	const smlm_page_device_t *at = device_at(device);
+
+	if (!smlm_page_device_takes(at, what, value))
+		return (false);
+	if (smlm_page_hand_sets(at->pin, (uint32_t)value))
+		board.wake = 0;
+	return (true);
 }
 
 int32_t

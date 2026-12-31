@@ -6,8 +6,10 @@
 #
 # Programs on the board that a page draws. SMLMC builds each, and page_runner, which
 # is in the directory RUNNERS, says what a page would see of it: which level a pin
-# has and when, how bright its light was, and what the program said. The pins of
-# examples/blink are told line by line, and so is every image that the board refuses.
+# has and when, how bright its light was, how high its buzzer sounds, and what the
+# program said. The pins of examples/blink are told line by line, and so is every image
+# that the board refuses. The other examples run under presses and turns at stated times,
+# with their own project files, whose contacts are named as the Pico prints them.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -18,8 +20,9 @@
 # every forbidden sample of the verifier's suites (web/test/page_forbidden.mjs).
 #
 # Seeded faults, which must be found: a level inverted at the port and one word of smlm's
-# changed, each in the native build and in the module, a run that goes past its grant, and
-# a module that loads without judging.
+# changed, each in the native build and in the module, a run that goes past its grant, a
+# button that gives the level of its pull while it is down, and a module that loads without
+# judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -29,7 +32,8 @@ require "timeout"
 require_relative "../../../compiler/test/end_to_end/fault_lines"
 
 class PageCheck
-  BLINK = File.expand_path("../../../examples/blink/blink", __dir__)
+  EXAMPLES = File.expand_path("../../../examples", __dir__)
+  BLINK = File.join(EXAMPLES, "blink/blink")
   IN_NODE = File.expand_path("../../../web/test", __dir__)
   SECONDS = 60
   GRANT = 2000
@@ -39,9 +43,14 @@ class PageCheck
   REFUSED = "start 2\n"
   NO_DEVICE = "start 4\n"
   NO_MEMORY = "start 5\n"
+  # What a hand sets, and the library that tells a buzzer, by its bit (spec/page).
+  PRESSED = 1
+  TURN = 2
+  TONE = 1 << 4
 
   BLINKS = <<~LINES
     start 0
+    device 0 1 15 GP15 6c6564
     0 pin 15 high
     1 light 15 1000
     250002 pin 15 low
@@ -70,6 +79,20 @@ class PageCheck
        Process.sleep (Time.fromMilliseconds 1);
        again ("more", 400))
   SML
+  # A program that a press alone wakes: its lamp is lit while the button is down.
+  WAITS_FOR_A_PRESS = <<~SML
+    datatype message = Changed
+    fun follow (button, lamp, inbox) =
+      ( Pin.set (lamp, not (Pin.read button))
+      ; case Process.receive inbox of Changed => follow (button, lamp, inbox) )
+    fun main ({button : Pin.input, lamp : Pin.output}, inbox) =
+      (Process.watch (button, inbox, Changed); follow (button, lamp, inbox))
+  SML
+  BUTTON_AND_LAMP = <<~TOML
+    [devices]
+    button = { at = "GP14", pull = "up" }
+    lamp = "GP15"
+  TOML
   HELD = <<~TOML
     [[process]]
     name = "main"
@@ -161,6 +184,48 @@ class PageCheck
     wrong("a program that speaks", "#{more.size} lines and #{lost} lost:\n#{seen}")
   end
 
+  # Each press switches the lamp, at one of the looks that the program takes at the button.
+  def switches
+    image = example("switch", "D5" => "GP14", "D7" => "GP15")
+    presses = hands(PRESSED, 100_000 => 1, 200_000 => 0, 300_000 => 1, 400_000 => 0)
+    seen = run("examples/switch", image, 100, hands: presses)
+    told = seen.scan(/^(\d+) pin 15 (low|high)$/).map { |time, level| [level, Integer(time) / 50_000] }
+    wrong("examples/switch", "the lamp was #{told}:\n#{seen}") unless told == [["low", 0], ["high", 2], ["low", 6]]
+    found_out("a button that answers its pull while it is down", native(image, 100, "_seed_pulled", hands: presses), seen)
+  end
+
+  # The servo's wave is high for 1.5 ms of its 20 with the knob in the middle, for 0.5 ms
+  # with no turn and for 2.5 ms with all of it. The light is asked for twice in each
+  # period, and the first time within its first millionths of a second. A wave comes at the
+  # end of the one before it.
+  def follows_the_knob
+    image = example("knob", "D9" => "GP9")
+    turns = hands(TURN, 200_000 => 0, 400_000 => 65_535, 600_000 => 65_536)
+    seen = run("examples/knob", image, 80, hands: turns)
+    shares = seen.scan(/^(\d+) light 9 (\d+)$/).map { |found| found.map(&:to_i) }.reject { |_, share| share == 1000 }
+    told = [0...200_000, 225_000...400_000, 425_000...600_000].map do |span|
+      shares.select { |time, _| span.cover?(time) }.map(&:last).uniq
+    end
+    wrong("examples/knob", "the light is #{told}:\n#{seen}") unless told == [[75], [25], [125]]
+    wrong("examples/knob", "a turn past the last was taken:\n#{seen}") unless seen.match?(/ hand 0 2 65536 refused$/)
+  end
+
+  # The notes, each as long as the program has it: a buzzer, by the library that it names.
+  def plays
+    seen = run("examples/tune", example("tune", "D9" => "GP9"), 40, libraries: TONE)
+    heard = seen.scan(/^\d+ pitch 9 (\d+)$/).flatten.map(&:to_i)
+    wrong("examples/tune", "it plays #{heard}:\n#{seen}") unless heard == [330, 262, 294, 196, 0, 262, 294, 330, 262, 0]
+  end
+
+  # A program that waits for no time has something to do at a press, and no sooner.
+  def wakes
+    image = built("wakes", WAITS_FOR_A_PRESS, toml: BUTTON_AND_LAMP)
+    seen = run("a program that waits for a press", image, 20, hands: hands(PRESSED, 70_000 => 1, 90_000 => 0))
+    told = seen.scan(/^(\d+) pin 15 (low|high)$/)
+    expected = [%w[0 low], %w[70000 high], %w[90000 low]]
+    wrong("a program that waits for a press", "the lamp was #{told}:\n#{seen}") unless told == expected
+  end
+
   def module_itself
     said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page.wasm"))
     wrong("the module", said) unless said.empty?
@@ -216,7 +281,7 @@ class PageCheck
   end
 
   def told(what, image, runs, expected, project: nil)
-    seen = run(what, image, runs, project)
+    seen = run(what, image, runs, project:)
     wrong(what, "expected\n#{expected}and got\n#{seen}") unless seen == expected
   end
 
@@ -224,31 +289,45 @@ class PageCheck
     wrong("#{fault}, seeded", "not found out:\n#{seen}") if seen == right || !seen.start_with?(start)
   end
 
-  # What a page sees of the image, which is the same natively and in the module; with
-  # the name of its project where the board is told of that.
-  def run(what, image, runs, project = nil)
-    known = project ? [File.join(@work, "#{project}.project")] : []
-    seen = native(image, runs, "", *known)
+  # What a page sees of the image, which is the same natively and in the module.
+  def run(what, image, runs, **told)
+    seen = native(image, runs, **told)
     return seen unless @node
 
-    there = in_module(image, runs, "", *known)
+    there = in_module(image, runs, **told)
     wrong(what, "natively\n#{seen}and in the module\n#{there}") unless there == seen
     seen
   end
 
-  def native(image, runs, seed = "", *project)
-    output(File.join(@runners, "page_runner#{seed}"), image, GRANT.to_s, runs.to_s, *project)
+  # project: the name of the program whose project file the board is told of; libraries:
+  # the bits of those that the file names; hands: what a hand sets.
+  def native(image, runs, seed = "", **told)
+    output(File.join(@runners, "page_runner#{seed}"), image, GRANT.to_s, runs.to_s, *arguments(**told))
   end
 
-  def in_module(image, runs, seed = "", *project)
+  def in_module(image, runs, seed = "", **told)
     output(@node, File.join(IN_NODE, "page_runner.mjs"), File.join(@modules, "page#{seed}.wasm"),
-           image, GRANT.to_s, runs.to_s, *project)
+           image, GRANT.to_s, runs.to_s, *arguments(**told))
   end
+
+  def arguments(project: nil, libraries: 0, hands: [])
+    [project ? File.join(@work, "#{project}.project") : "-", libraries.to_s, *hands]
+  end
+
+  # A hand on the program's first device, for page_runner: each value of what at its time.
+  def hands(what, values) = values.map { |time, value| "#{time}:0:#{what}:#{value}" }
 
   def file(name, bytes)
     path = File.join(@work, "#{name}.img")
     File.binwrite(path, bytes)
     path
+  end
+
+  # The image of the example, whose project file has each contact under its name here.
+  def example(name, contacts)
+    project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, name, "#{name}.#{_1}")) }
+    contacts.each { |from, to| project.sub!("\"#{from}\"", "\"#{to}\"") || abort("#{name} has no #{from}") }
+    built(name, program, toml: project)
   end
 
   # The image of the program, whose LED is on the contact pin unless its project file is
@@ -294,6 +373,10 @@ check.refuses
 check.faults
 check.never_waits
 check.speaks
+check.switches
+check.follows_the_knob
+check.plays
+check.wakes
 if ARGV.size == 5
   check.module_itself
   check.forbids

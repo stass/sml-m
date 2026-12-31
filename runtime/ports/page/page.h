@@ -6,9 +6,10 @@
 
 /*
  * A board that a page draws: one engine with one program, the pins of the board and
- * the lights on them.  Built for WebAssembly, the functions below are all that the
- * module exports beside its memory, each under its name without the prefix, and the
- * clock is all that it imports; built for a computer, the same source is a library.
+ * the bench, which is the parts on them.  Built for WebAssembly, the functions below
+ * are all that the module exports beside its memory, each under its name without the
+ * prefix, and the clock is all that it imports; built for a computer, the same source
+ * is a library.
  *
  * The caller has the time and the order of things.  It asks for room, writes a
  * program's image there, starts it, and then runs it a grant at a time; between two
@@ -71,10 +72,12 @@ uint8_t	*smlm_page_project_room_for(uint32_t bytes);
 
 /*
  * Judges the image in the room that was given last, loads it and starts it.  What the
- * program draws of chance follows from the word chance.  A second start needs a new
- * room.
+ * program draws of chance follows from the word chance.  libraries has a bit, at its
+ * code (smlm_page_library_t), for each library that the program's project file names,
+ * which the image does not say.  A second start needs a new room.
  */
-SMLM_PAGE_EXPORT(start) smlm_page_start_t	smlm_page_start(uint32_t chance);
+SMLM_PAGE_EXPORT(start) smlm_page_start_t	smlm_page_start(uint32_t chance,
+    uint32_t libraries);
 
 /*
  * Runs the program for at most fuel units of work, and says why it came back: an
@@ -103,6 +106,40 @@ SMLM_PAGE_EXPORT(level) smlm_page_level_t	smlm_page_level(uint32_t pin);
  * start: from 0 to 1, the share of the time in which the pin was high.
  */
 SMLM_PAGE_EXPORT(brightness) double	smlm_page_brightness(uint32_t pin);
+
+/*
+ * The pitch in hertz of a buzzer on the GPIO pin, by the wave that it has now: 0 for
+ * silence.
+ */
+SMLM_PAGE_EXPORT(pitch) double	smlm_page_pitch(uint32_t pin);
+
+/*
+ * The bench, which each start lays anew: how many devices of the program it has,
+ * numbered from 0.  Of each: its part; the GPIO of its contact, by which the two functions above tell what it shows,
+ * and of a number that is no device SMLM_PAGE_NO_PIN; the contact's name, as the board
+ * prints it, to a zero byte; and the name of its field, so many bytes of the image that
+ * nobody checked.
+ */
+#define	SMLM_PAGE_NO_PIN	UINT32_MAX
+
+SMLM_PAGE_EXPORT(devices) uint32_t	smlm_page_devices(void);
+SMLM_PAGE_EXPORT(device_part) smlm_page_part_t	smlm_page_device_part(
+    uint32_t device);
+SMLM_PAGE_EXPORT(device_pin) uint32_t	smlm_page_device_pin(uint32_t device);
+SMLM_PAGE_EXPORT(device_contact) const char	*smlm_page_device_contact(
+    uint32_t device);
+SMLM_PAGE_EXPORT(device_field) const char	*smlm_page_device_field(
+    uint32_t device);
+SMLM_PAGE_EXPORT(device_field_bytes) uint32_t	smlm_page_device_field_bytes(
+    uint32_t device);
+
+/*
+ * A hand sets the part of the device: what, a member of smlm_page_takes_t, to value.
+ * False, with nothing changed, where the part does not take that.  A program that
+ * waits to be told of it has something to do at once.
+ */
+SMLM_PAGE_EXPORT(set) bool	smlm_page_set(uint32_t device, uint32_t what,
+    int32_t value);
 
 /*
  * Takes the oldest line that the program said, and gives its bytes' count; they are
