@@ -49,6 +49,12 @@ item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to
       is told how a comment is written: true, but not its cause.
     - `None =>` and `True =>` in a pattern bind a name, and only the rule
       after them is told to be redundant.
+    - `r.high`, a field in the way of C: `there is no structure `r` here: a name is declared above`,
+      though `r` is, as a value; `#high r` is meant.
+    - `for n in list do ...` in an expression is told that `in` is not expected, `case x of 1 -> 2` that
+      `->` is not; neither text names `List.app` or `=>`.
+    - `fun main () = a; b` without parentheses: the text for `b` names `val _ = e`, where a `(` before `a`
+      and a `)` behind `b` are meant. docs/language/the-language.md says so beside the message.
     - `c ? a : b`, `elif`, `x => e`, `fn x -> e`, `[i]` as an index, `''` and `'two words'`.
     """).
 }

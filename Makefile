@@ -426,6 +426,8 @@ stage-smlmc: kinds-c
 # Then smlm run on projects, and smlm new, whose program is built and run.
 # Then the guide for newcomers, followed from its first page to its last, on a computer
 # whose one board is played (compiler/test/end_to_end/guide.rb).
+# Then the pages of the language reference: each program they print, and each row of
+# their tables (compiler/test/end_to_end/reference.rb).
 # Then the Bluetooth programs of examples/, its three games and the programs that
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
@@ -462,6 +464,9 @@ check-end-to-end: stage-smlmc
 	    '$(abspath $(BUILD))/runtime/plain/smlm_on_a_desk' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/guide \
 	    '$(abspath $(BUILD))/guide'
+	$(RUBY) compiler/test/end_to_end/reference.rb '$(abspath $(BUILD))/bin' \
+	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/language \
+	    '$(abspath $(BUILD))/reference'
 	$(RUBY) compiler/test/layout_facts/admitted.rb \
 	    '$(abspath $(BUILD))/compiler/default/compiler/test/layout_facts/shape_image.exe' \
 	    '$(abspath $(BUILD))/bin/smlm-verify' compiler/test/layout_facts \

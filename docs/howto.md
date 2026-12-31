@@ -6079,6 +6079,15 @@ Run from repo root.
   (`PRESSES`, for `app_runner`'s last argument, HANDS). Not checked: the picotool step, a message in
   running text. A page whose
   program does not fit the runners' parts: change the numbers the page prints, not the runner.
+* The language reference (`docs/language/the-language.md`; the parts still to write = plan M10.6b on):
+  `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
+  compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 20 s)
+  builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
+  what it says, or to the whole message where `smlmc` refuses it. Tables: the head says what a row is
+  (`TABLES`: value, stop, refusal + replacement, type); a table with another head fails, and so
+  does a block or a table that is indented. A new page =
+  an entry in `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
+  the page. Not checked: running text; try its claims by hand.
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +

@@ -81,6 +81,8 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 
 ## Know more
 
+- [The language, piece by piece](../language/the-language.md): lists, choices, kinds of your own, and what to
+  write if you know another language.
 - [Reading a button](../language/buttons.md): a button that wakes the program, in the place of one that is
   asked again and again.
 - [Waiting for messages](../language/waiting.md): processes that send each other messages.

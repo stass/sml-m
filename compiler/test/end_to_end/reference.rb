@@ -1,0 +1,271 @@
+#!/usr/bin/env ruby
+# SPDX-License-Identifier: BSD-2-Clause
+# frozen_string_literal: true
+
+# reference.rb BIN APP_RUNNER PAGES WORK
+#
+# Holds the pages of the language reference to the programs of BIN: those of the directory
+# PAGES that SEEDS names, and no other.
+#
+# A block of the word sh is the commands of SETUP, which make the project try; its project
+# file is then emptied, as the page says.  Every other block is of one of two words, by turns:
+#
+#   sml    a whole program, the project's;
+#   text   what it says when it runs (APP_RUNNER, runtime/test/app_runner.c), or, where
+#          that begins with "smlmc build:", all that the compiler says of it.
+#
+# Every table has one of the heads of TABLES, which says what its rows are:
+#
+#   what is written, and its value;
+#   what is written, and why smlm says that the program stopped;
+#   what is written, a part of what the compiler says of it, and what builds in its place;
+#   a type, and a value of it;
+#   and one whose rows are words alone.
+#
+# In a table what is written is a declaration, or an expression in which a and b are values.
+# Blocks and tables stand at the left edge of the page, or they are refused.
+#
+# A seeded fault is a page with one change, which must be found, by the words behind it.
+#
+# Run by `make check-end-to-end`.  Prints a line for each failure and exits 1 if there
+# was any.
+
+require "fileutils"
+require "open3"
+require "timeout"
+require_relative "acts"
+
+# The pages have letters that are not ASCII, whatever the locale is.
+Encoding.default_external = Encoding::UTF_8
+
+class Reference
+  # A block with its word, or a table.
+  PIECE = /^```([^\n]*)\n(.*?)^```$|^(\|.*?\n)(?!\|)/m
+  # What begins a block or a table in Markdown, wherever it stands.
+  OPENS = /^[ \t]*(?:```|~~~|\|).*/
+  # A table's cell that is one code, in a pair of backquotes or, where it has some itself, two.
+  CODE = /\A(?:`` (.+?) ``|`([^`]+)`)\z/
+  SETUP = "smlm new try\ncd try\n"
+  TABLES = {
+    "Piece | For" => :words,
+    "Type | A value | What it is" => :of_a_type,
+    "You write | It gives" => :gives,
+    "You write | The program stops, since" => :stops,
+    "You wrote | The compiler says | Write" => :refuses
+  }.freeze
+  # How many of a row's first cells are codes.
+  CODES = { of_a_type: 2, gives: 2, stops: 2, refuses: 3 }.freeze
+  COMPILER = "smlmc build:"
+  SECONDS = 60
+
+  class Wrong < StandardError; end
+
+  def initialize(bin:, runner:, work:)
+    @bin = bin
+    @runner = runner
+    @work = work
+    @tried = {}
+  end
+
+  # What is wrong with a page, or nil.
+  def against(page)
+    FileUtils.rm_rf(@work)
+    FileUtils.mkdir_p(@work)
+    @project = File.join(@work, "try")
+    @program = nil
+    unread = page.gsub(PIECE, "")[OPENS]
+    raise Wrong, "a block or a table that is not read: #{unread}" if unread
+
+    page.scan(PIECE) { |word, text, table| table ? judge(table) : follow(word, text) }
+    raise Wrong, "a program without its text:\n#{@program}" if @program
+
+    nil
+  rescue Wrong => e
+    e.message
+  end
+
+  private
+
+  def follow(word, text)
+    case word
+    when "sh" then make_project(text)
+    when "sml"
+      raise Wrong, "a program without its text:\n#{@program}" if @program
+
+      @program = text
+    when "text"
+      raise Wrong, "a text without its program:\n#{text}" unless @program
+
+      held(text, text.start_with?(COMPILER) ? refusal(@program) : said(@program), @program)
+      @program = nil
+    else raise Wrong, "a block of the word #{word.inspect}"
+    end
+  end
+
+  # The project's file has the two lines that the reader deletes.
+  def make_project(commands)
+    raise Wrong, "the commands are not those that make the project:\n#{commands}" unless commands == SETUP
+
+    out, status = capture("smlm", "new", "try", chdir: @work)
+    file = File.join(@project, "try.toml")
+    raise Wrong, "the project: #{out}" unless status.success? && File.readlines(file).size == 2
+
+    File.write(file, "")
+  end
+
+  def judge(table)
+    head, _rule, *rows = table.lines.map { |line| line.strip.delete_prefix("| ").delete_suffix(" |") }
+    judge = TABLES[head] or raise Wrong, "a table with the head #{head}"
+    return if judge == :words
+
+    rows.each do |row|
+      codes = row.split(" | ").first(CODES[judge]).map { |cell| code(cell) or raise Wrong, "the row #{row}" }
+      send(judge, *codes)
+    end
+  end
+
+  def code(cell) = cell.match(CODE)&.captures&.compact&.first
+
+  def of_a_type(type, value)
+    builds("val it : #{type} = #{value}\nfun main () = ()\n")
+  end
+
+  def gives(expression, value)
+    held("#{value}\n", said("fun main () = Log.line (#{as_text(expression, value)})\n"), expression)
+  end
+
+  # The text of what the expression gives, as the page writes the value.
+  def as_text(expression, value)
+    case value
+    when /\A~?\d+\z/ then "Int.toString (#{expression})"
+    when /\A~?\d+\.\d+\z/ then "Real.toString (#{expression})"
+    when /\A(true|false)\z/ then "if #{expression} then \"true\" else \"false\""
+    when /\A"/ then "\"\\\"\" ^ (#{expression}) ^ \"\\\"\""
+    when /\A\[/ then "\"[\" ^ String.concatWith \", \" (List.map Int.toString (#{expression})) ^ \"]\""
+    else raise Wrong, "a value of no known shape: #{value}"
+    end
+  end
+
+  def stops(expression, words)
+    program = "fun main () = Log.line (Int.toString (#{expression}))\n"
+    out, status = run(program, "smlm", "try.img", debug: true)
+    return if !status.success? && out.include?(" stopped: #{words}")
+
+    raise Wrong, "of #{expression} smlm says: #{out}"
+  end
+
+  def refuses(wrong, words, right)
+    out = refusal(as_program(wrong))
+    raise Wrong, "of #{wrong} the compiler says: #{out}" unless out.include?(words)
+
+    builds(as_program(right))
+  end
+
+  def as_program(written)
+    return "#{written}\n" if written.start_with?("fun main ")
+    return "#{written}\nfun main () = ()\n" if written.match?(/\A(val|fun|datatype) /)
+
+    "fun try (a, b) = (#{written})\nfun main () = ()\n"
+  end
+
+  def held(printed, shown, program)
+    return if printed == shown
+
+    raise Wrong, "the page prints\n#{printed}and what comes is\n#{shown}of\n#{program}"
+  end
+
+  # What the compiler says of a program that it must refuse.
+  def refusal(program)
+    out, status = once(:build, program) { build(program) }
+    raise Wrong, "it is not refused:\n#{program}" if status.success?
+
+    out
+  end
+
+  def builds(program) = clean(program, *once(:build, program) { build(program) })
+
+  # Builds the program, with the lines of its source if DEBUG, and what COMMAND makes of the image.
+  def run(program, *command, debug: false)
+    once(command, program) do
+      clean(program, *build(program, *("--debug" if debug)))
+      capture(*command)
+    end
+  end
+
+  def clean(program, out, status)
+    raise Wrong, "#{out}of\n#{program}" unless status.success? && out.empty?
+  end
+
+  def build(program, *options)
+    File.write(File.join(@project, "try.sml"), program)
+    capture("smlmc", "build", *options, "try.toml", "try.sml", "try.img")
+  end
+
+  # What came of it the first time, since most of a page is as it was behind each change.
+  def once(how, program)
+    raise Wrong, "a program before the project" unless Dir.exist?(@project)
+
+    @tried[[how, program]] ||= yield
+  rescue Timeout::Error
+    raise Wrong, "after #{SECONDS} seconds there is no end of\n#{program}"
+  end
+
+  # The lines that a program says, which must come to its end by itself.
+  def said(program)
+    out, status = run(program, @runner, "try.img", "1000000", "0", "0", "-", "0")
+    acts = Acts.new(out.lines(chomp: true))
+    wrong = acts.fault || (out.lines.last if !status.success? || out.lines.last != "quiet\n")
+    raise Wrong, "it ends with #{wrong}, of\n#{program}" if wrong
+
+    acts.said.map { |_, line| "#{line}\n" }.join.force_encoding(Encoding::UTF_8)
+  end
+
+  def capture(*argv, chdir: @project)
+    Open3.popen2e({ "PATH" => "#{@bin}:/usr/bin:/bin" }, *argv, chdir:) do |input, output, child|
+      input.close
+      [Timeout.timeout(SECONDS) { output.read }, child.value]
+    rescue Timeout::Error
+      Process.kill(:KILL, child.pid)
+      raise
+    end
+  end
+end
+
+# Each a change of a page that the check must find, and words of what it says then.
+SEEDS = {
+  "the-language.md" => {
+    "a word of a program" => ["val limit = warm + 3", "val limit = warm - 3", "in the kitchen: 22"],
+    "a name of a program" => ["Log.line (Lamp.say true)", "Log.line (Lamp.tell true)", "`Lamp` has no `tell`"],
+    "a line that a program says" => ["done\n5\n", "done\n4\n", "what comes is\nworking\ndone\n5\n"],
+    "a refusal" => ["no rule matches 2", "no rule matches 3", "what comes is\nsmlmc build:"],
+    "a refused program" => ["  | 1 => \"one\"\n\nfun main", "  | _ => \"one\"\n\nfun main", "it is not refused"],
+    "a value of a table" => ["| `14` |", "| `20` |", "what comes is\n14\n"],
+    "a value of a type" => ["| `real` | `21.5` |", "| `real` | `21` |", "expected real, found int"],
+    "what stops a program" => ["`10 div (5 - 5)`", "`10 div (5 - 4)`", "of 10 div (5 - 4) smlm says"],
+    "what the compiler says" => ["equality is written `=`", "equality is written `:=`", "of a == 1 the compiler says"],
+    "what is not refused" => ["| `a == 1` |", "| `a = 1` |", "it is not refused"],
+    "what to write" => ["| `a andalso b` |", "| `a and b` |", "`and` is not expected here"],
+    "a cell with more than its code" => ["| `a mod 2` |", "| `a mod 2` or `mod` |", "the row `a % 2`"],
+    "a table of no known head" => ["| You write | It gives |", "| You write | It makes |", "a table with the head"],
+    "a block in a list" => ["```sml\nstructure", "  ```sml\nstructure", "that is not read:   ```sml"],
+    "a program without its text" => ["```text\ndesk on\n```\n", "", "a program without its text"],
+    "a command" => ["smlm new try", "smlm run", "the commands are not those"]
+  }
+}.freeze
+
+abort "usage: reference.rb BIN APP_RUNNER PAGES WORK" unless ARGV.size == 4
+bin, runner, pages, work = ARGV.map { File.expand_path(_1) }
+reference = Reference.new(bin:, runner:, work:)
+failures = SEEDS.flat_map do |name, seeds|
+  page = File.read(File.join(pages, name))
+  wrong = reference.against(page)
+  next ["#{name}: #{wrong}"] if wrong
+
+  seeds.filter_map do |what, (from, to, words)|
+    page.include?(from) or abort "reference.rb: #{name} has no #{from}"
+    said = reference.against(page.sub(from) { to })
+    "#{name}: #{what}: #{said || "not found out"}" unless said&.include?(words)
+  end
+end
+failures.each { puts "reference.rb: #{_1}" }
+exit(failures.empty? ? 0 : 1)
