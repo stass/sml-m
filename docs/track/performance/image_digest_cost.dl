@@ -3,13 +3,14 @@ item(id: :image_digest_cost, title: "SHA-256 of every image at each device load 
   tag(name: :hypothesis).
   idea(name: :digest_affordable,
        claim: "Hashing the reference images with the runtime's portable SHA-256 adds at most 10 percent to their load time on a board; a timed load of each reference image with and without the digest settles it, and a port hash engine is the remedy if not",
-       verdict: :untested, evidence: "").
+       verdict: :refuted, evidence: "records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8: on a Pico WH the check of the slot, which is the digest, takes 172 cycles a byte: 0.36 s before a load of 0.92 s for a full slot, 25 ms before 54 for examples/catch, 4 before 14 for a program of 2.3 KB. So 19 to 46 percent of the load, and under half a second.").
   idea(name: :digest_and_crc_one_pass,
        claim: "Computing the container CRC in the same traversal as the SHA-256, the CRC field read as zero and identity still reported first, saves one read of every image byte per load; settled by timing a load of the largest reference image on a board both ways (Astra G8a simplicity review, load-path cost 4)",
        verdict: :untested, evidence: "").
   body(text: """
     Design 10, "Load": smlm_load computes the SHA-256 of each image's range before it reserves
-    anything, one read of every image byte per load, on the device as on a host. The cost has not
-    been measured.
+    anything, one read of every image byte per load, on the device as on a host. On the RP2040
+    it is measured (digest_affordable), as the pass of the ready-made firmware over its slot, since
+    smlm_load computes none (slot_digest_outside_the_loader); on the other boards it is not.
     """).
 }

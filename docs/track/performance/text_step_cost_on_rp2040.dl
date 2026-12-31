@@ -1,4 +1,4 @@
-item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes 272 bytes of the RP2040's arena, and its cycles on a board are not known", severity: :high) {
+item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes 272 bytes of the RP2040's arena", severity: :high) {
   serves(criterion: "0.1: hardening, measurements, package").
   body(text: """
     Measured with a probe of design 39 linked into the firmwares, at 98e314eb3, under design
@@ -42,16 +42,17 @@ item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes 272 bytes
       2,448 (with the watchdog at 2,448), code in flash +356 (without the console's writer)
       Interstate 75 W and Pico 2: code in RAM +156, static RAM the same, arena 152 and 160 less,
       stack bound 2,952 -> 2,920 of 2,952, code in flash +352
-    Still to do: on a board the cycles of the longest append and of the loop's other steps.
-
-    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
-    up item 12 for one measurement, the cycles of the longest append on a Pico. The bytes are
-    settled above: the arenas stay above the promise.
+    On a Pico WH the longest append across the ring's end takes 2,783 cycles from a text in the
+    flash and 1,305 from one in the heap, at the row's price of 12 units: 232 and 109 a unit, below
+    the 275 of LI, a row of the bring-up slice, so the price stands
+    (records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8,
+    with the loop's other steps).
     """).
   idea(name: :step_in_ram_keeps_the_promise, claim: "With the step in RAM by the placement rule, calling the mailbox's append that is there already, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, gain no word of static RAM, keep the stack's bound within the stack, and no other step of the loop gains a cycle",
        verdict: :refuted, evidence: "264 bytes short on the KB2040 and the Feather, 200 on the Pico, and 8 bytes of static RAM. The bound stays within the stack, at its last byte, and no other step gains a cycle by the core's table of instruction times.").
   idea(name: :smaller_step_and_apart_frames_keep_it, claim: "With the load's frames apart, the smaller step and the writer's figure in the queue, the three firmwares keep the promise under the placement rule as it stands",
        verdict: :confirmed, evidence: "Linked with a stack of 2,592 bytes, its bound: arenas of 167,168 (KB2040, Feather) and 167,232 (Pico) against 166,912, with 184 bytes more code in RAM and no static RAM more than before.").
   idea(name: :append_in_one_unit_on_a_board, claim: "On the KB2040 or a Pico the longest append across the ring's end, with its draw, takes fewer cycles than one unit of fuel is worth there: settled by the cycles of the step on the board",
-       verdict: :untested, evidence: "").
+       verdict: :refuted, evidence: "records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8: 2,783 cycles from a text in the flash, against 2,541 for the dearest unit of an older tree and 1,594 of this one; 1,305 from a text in the heap. The row is priced at 12 units.").
+  closed(as: :done, note: "The cycles are measured on a Pico WH, 232 a unit at the most, so the price of 12 stands; the arenas stay above the promise.").
 }

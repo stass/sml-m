@@ -447,7 +447,7 @@ Each case is paired with the seed that shows the code under test ran.
 | RAM and flash for the load mode | One line of input, the UART driver's receive buffers and the loader's few words of state, in a start that has no arenas in use; its code, which is unmeasured | The same | The size report of the firmware with and without the load mode |
 | Flash wear | By the firmware, none. By a write, the erases that the loading tool makes, which F1.1 counts; in the load mode one erase of the header's unit, one write of each byte of the image and one of the header | One erase of each unit written | F1.1's record |
 
-The time of the digest pass on the Cortex-M0+ is unmeasured (tracker `image_digest_cost`).
+**A start against the watchdog's period on the RP2040.** The firmware feeds the watchdog before the digest pass, after it and after the load, and not within them. Of the period of 8.4 s the digest of a full slot takes 0.36 s, 172 cycles a byte, the load of one full of code 0.92 s and of the dearest other content found, a table of process classes, 1.65 s. An image made to load slowly takes longer than the period: the slowest one of the slot's size that a search found takes 152.7 s, and one of 27 KB 15.7 s, all but a little of it in the tables of messages, which admission passes over once more for each size that the elements of their vectors have. Such an image ends in the chip's loader without a report; `smlm` says that SML/M itself failed, and the next program loads as on any day (`records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8`). Whether the number of such sizes has a limit is open (tracker `ready_load_unfed`).
 
 ## Alternatives considered
 

@@ -1032,7 +1032,7 @@ opcode(number: 0xEC, mnemonic: "MONITOR", trailing: :descriptor, a: :watched_pro
 # nothing. Its price is one, that of the longest record: the length of a text is
 # state of the process, so no price could follow it. It is that of a step of a
 # send, the last of which appends a longer record to a ring of the same form
-# (text_beyond_a_message), and provisional until a board measures it.
+# (text_beyond_a_message).
 opcode(number: 0xED, mnemonic: "LOG", trailing: :none, a: :view_in, b: :none, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 
 # DEVICE A,B,n,k calls operation k of the kind that need n of the image states,

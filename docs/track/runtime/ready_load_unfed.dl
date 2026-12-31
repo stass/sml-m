@@ -1,13 +1,29 @@
-item(id: :ready_load_unfed, title: "How long a hostile image of the slot's size keeps the ready-made firmware from feeding", severity: :low) {
+item(id: :ready_load_unfed, title: "How long a hostile image of the slot's size keeps the ready-made firmware from feeding", severity: :medium) {
   serves(criterion: "0.1: a full slot loads within the Pico's watchdog").
   tag(name: :hypothesis).
   idea(name: :hostile_load_within_a_period, claim: "The load of any image of 256 KiB takes less than the watchdog's 8.4 s on the RP2040; a load of the slowest image that the verifier's fuzz corpus and a search give, timed on a KB2040, settles it",
-       verdict: :untested, evidence: "").
+       verdict: :refuted, evidence: "records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8: on a Pico WH an image of 262,004 bytes takes 152.71 s to load, three times of three, and one of 27,096 bytes 15.70 s. Without such tables of messages the dearest full slot found takes 1.65 s, with 0.36 s before it for the digest.").
+  asks(question: "May an image be refused when one message type holds vectors whose elements come in more than 16 different sizes (words in memory, least and most bytes sent)? No program of the repository has more than 2. With the limit a full slot of such tables loads in 4.9 s of the watchdog's 8.4 s on the Pico and the board says loaded or refused; without it a 27 KB image made for it sends the board to its loader with no report. Recommended: yes, with an error of smlmc that names the type.").
   body(text: """
     The ready-made firmware feeds the watchdog before and after smlm_load and not within it. An
     image that takes the verifier longer than a period ends in the chip's loader instead of in a
     report that says refused: the board stays reachable, and smlm names SML/M as the cause.
     The digest of a full slot and the refusal at its container pass within the period (a case of
     make board).
+
+    The time goes into the tables of messages (schema_growth_passes). Seen on the Pico with
+    the firmware as it ships: no report, the board in its loader, "SML/M itself failed" from
+    smlm run, three times of three, one of them the image of 27 KB, and the next program loads and runs. So the board is not lost, but
+    row 7 of the first release asks for a report after each load.
+    A full slot of tables of 4,096 nodes loads in 1.38 s at 4 growths a table, 2.53 at 8, 4.93 at
+    16, 7.37 at 24 and 9.53 at 32. The ways out:
+      1. a limit of 16 growths a table, a rule of spec/image that admission and smlmc keep.
+      2. the watchdog fed under the load: the report comes after up to 153 s, longer than smlm
+         waits, and a load that hangs is found later.
+      3. weighing several growths in a pass: 18 times fewer are needed, so it does not do alone.
+      4. nothing: a published limitation, and row 7 changed.
+    The case of make board (the slowest image, three loads) and its seed (a firmware whose period is
+    below that time) land with the answer; the record has the writer of the image and the
+    timed firmware.
     """).
 }

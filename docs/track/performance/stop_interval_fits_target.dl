@@ -52,5 +52,9 @@ item(id: :stop_interval_fits_target, title: "Each board's stop bound and p99 lat
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
     up item 12: each fully supported board's stop bound enters its section and its suite. The
     latency under the demonstration's load follows 0.1 with the demonstration.
+    The Pico's part: 64,001 cycles, 512 us, stands in design 23
+    (records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8); its
+    suite does not hold it yet, since no firmware of the tree steps the rows
+    (budget_spec_board_cycle_table). No p99 of the Pico is owed for 0.1.
     """).
 }

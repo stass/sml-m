@@ -5676,7 +5676,12 @@ Run from repo root.
   `smlm_peers_serve_timer`):
   `records:measurements/2026-12-24-timers-on-boards/scripts@703d463`
   (`programs.rb`, `cmake.py`, `build.sh`, `run1.sh`, `table.rb`). Trap: the
-  RP2040 keeps images in flash only from a file named `app_images.c`.
+  RP2040 keeps images in flash only from a file named `app_images.c`, or data in section `.images`.
+  With goto and images in the slot: `records:measurements/2026-12-31-longest-load-and-steps-on-a-pico/scripts@7e309b8`,
+  whose `steps_ready.c` steps any image in the app slot (`images.rb`). Trap: such a call gets the reader
+  `smlm_unstopped`, else the interpreter takes its next turn from the engine, which traps.
+* The slowest image to load (tables of messages w/ many sizes of a vector's elements): `best.rb` there
+  writes it, `timed-firmware.patch` = the ready-made firmware that leaves its load's time in the witness.
 * Compiled programs on a board, cycles per step under each strategy:
   `make fetch` once, then `make measure-alif-hp ALIF_HP_CONFIG=FILE` or
   `make measure-nrf54l15 NRF54L15_CONFIG=FILE` or
