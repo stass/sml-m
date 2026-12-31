@@ -4,7 +4,6 @@
 import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
 import { madeFigures } from "./figures.ts";
 import { madeHands } from "./hands.ts";
-import { madeMarks } from "./marks.ts";
 import { library, type Library, type Part, type Placed } from "./page_tables.ts";
 import { madePicture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
@@ -24,7 +23,6 @@ const go = byId("go") as HTMLButtonElement;
 const over = { button: byId("key"), potentiometer: byId("grip") };
 const console = madeConsole(byId("out"));
 const picture = madePicture(board, over);
-const marks = madeMarks([...byId("levels").children]);
 const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
 
 const said = (text: string): Said => ({ text, isOfBoard: false });
@@ -40,7 +38,6 @@ function become(next: typeof state): void {
   go.textContent = state === "runs" ? "Stop" : "Run";
   go.classList.toggle("on", state === "runs");
   picture.darken();
-  marks.reset();
 }
 
 let bench: readonly Placed[] = [];
@@ -73,8 +70,6 @@ const player = madePlayer({
   atFrame: (work) => void requestAnimationFrame(work),
   started(message) {
     lay(message.bench);
-    // The board tells of a light once it is on.
-    if (bench.some(({ part }) => part === "light")) marks.mark(false);
     console.printAfresh(benchSaid(message.leftOut));
   },
   refused({ why, words }) {
@@ -85,11 +80,9 @@ const player = madePlayer({
       : lines.map((text) => ({ text, isOfBoard: true })));
   },
   shown(message) {
-    const light = bench.findIndex(({ part }) => part === "light");
     for (const { device, reading } of message.changes) {
       if (typeof reading !== "number") continue;
       picture.show(device, reading);
-      if (device === light) marks.mark(reading >= 0.5);
     }
     console.print(saidIn(message));
   },
