@@ -9,7 +9,7 @@
  * did that another process can tell (app_record.h), for the comparison of a
  * compiled app with the evaluator:
  *
- *	app_runner IMAGE FUEL OPTIONS [PACE [STOP [TAKES [HANDS]]]]
+ *	app_runner IMAGE FUEL OPTIONS [PACE [STOP [TAKES [HANDS [TILTS]]]]]
  *
  * FUEL is the grant of each run and OPTIONS the configuration's option bits,
  * both decimal.  PACE is the count of ticks that the clock moves on by at each
@@ -18,7 +18,8 @@
  * there and no hyphen, the host stops the app before the next run.  Behind each
  * run whose number TAKES divides the host takes all that the app's text queue
  * holds, and never where TAKES is 0 or absent.  HANDS are the hands on the buttons
- * (runner_devices.h).
+ * (runner_devices.h) and TILTS how a hand tilts the sensor of motion
+ * (runner_motion.h), each empty where none is stated.
  *
  * A reading that moves the clock is the line "clock" and its value, and a timer
  * that is served the line "fired", its process's slot and generation, its token and
@@ -104,6 +105,7 @@
 #include "engine.h"
 #include "engine_start.h"
 #include "runner_devices.h"
+#include "runner_motion.h"
 #include "smlmicro.h"
 #include "section_file.h"
 
@@ -200,13 +202,17 @@ number_of(const char *name, const char *text)
 int
 main(int argc, char *argv[])
 {
-	if (argc > 8) {
+	if (argc > 9) {
 		fputs("usage: app_runner IMAGE FUEL OPTIONS"
-		    " [PACE [STOP [TAKES [HANDS]]]]\n", stderr);
+		    " [PACE [STOP [TAKES [HANDS [TILTS]]]]]\n", stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 7 && *argv[7] != '\0' && !runner_hands(argv[7])) {
 		fputs("app_runner: HANDS are not of their form\n", stderr);
+		return (RUNNER_FAILED);
+	}
+	if (argc > 8 && *argv[8] != '\0' && !runner_motion_tilts(argv[8])) {
+		fputs("app_runner: TILTS are not of their form\n", stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 6)

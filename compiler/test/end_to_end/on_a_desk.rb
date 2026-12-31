@@ -104,10 +104,13 @@ class Desk
   # The first LINES lines of a run, whose clock moves on by PACE at each reading, or
   # with 0 only once every process waits; and whether there were as many or it ended as
   # a run does.  The host stops it at the time STOP, if there is one.  HANDS has the counts
-  # of a button's looks, let go and held by turns, by the button's number.
-  def run(image, pace: 0, lines: LINES, stop: "-", hands: {})
+  # of a button's looks, let go and held by turns, by the button's number.  TILTS has how a hand
+  # tilts the sensor of motion: each a count of measurements, and the pulls along x and y in
+  # thousandths of g.
+  def run(image, pace: 0, lines: LINES, stop: "-", hands: {}, tilts: [])
     held = hands.map { |button, counts| "#{button}:#{counts.join(",")}" }.join("/")
-    output = IO.popen([@runner, image, "1000000", "0", pace.to_s, stop.to_s, "0", held], in: File::NULL)
+    tilted = tilts.map { |count, x, y| "#{count}:#{x},#{y}" }.join("/")
+    output = IO.popen([@runner, image, "1000000", "0", pace.to_s, stop.to_s, "0", held, tilted], in: File::NULL)
     read = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(lines) }
     output.close
     [read, read.size == lines || ($?.success? && %w[quiet cut].include?(read.last))]

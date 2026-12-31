@@ -133,6 +133,8 @@ The three numbers are in thousandths of the earth's pull. A minus sign is writte
   another sensor one day, the FXOS8700CQ, which has another address and which no library reads.
   If your board says this line, please report it.
 
+`examples/roll` makes [a game](language/games.md#a-game-that-you-tilt-on-the-microbit) of the marble.
+
 [Sensors on two wires](language/i2c.md) has the rest, also for a part of your own: its data goes to
 `P20` and its clock to `P19`, and the file says `at = "I2C"`.
 

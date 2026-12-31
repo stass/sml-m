@@ -10,5 +10,10 @@ item(id: :led_screens_unseen, title: "No LED has shown a picture of Screen.grid 
     (plan row L6.5) played by a person for a minute on a micro:bit V2: whether A and B answer at once, whether
     the blinking apple is told from the snake, whether the pace is right, and the time of a frame. What is found
     goes to the records repo and to designs 46 and 50.
+    Of examples/roll on a micro:bit V2 (plan L6.11), played by hand for some minutes: whether the marble rolls
+    to the edge that is lowest, on both axes; the time of a frame, with its reading of the sensor; whether
+    a board that lies on a table keeps the marble where it is for long enough, since every pull moves it and
+    none is too small; whether one tells the marble from the light by its blinking; whether 2,000 for
+    an LED and three seconds for the first light are fun, which only a hand can say.
   """).
 }

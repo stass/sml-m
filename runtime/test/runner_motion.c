@@ -7,6 +7,8 @@
 /* The runners' sensor of motion: see runner_motion.h. */
 
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "runner_motion.h"
@@ -28,7 +30,7 @@ enum { FORM_WHOLE_NUMBERS = 0x80, FORM_HIGH_FIRST = 0x40, FORM_FINE = 0x08 };
  * What pulls at the three axes, in the counts of the range of 2 g by twelve bits at the top
  * of sixteen: flat, on its sides, at a half of a thousandth either way, and at both ends.
  */
-enum { AXES = 3, PULL_BYTES = 2 * AXES };
+enum { AXES = 3, PULL_BYTES = 2 * AXES, COUNTS_IN_ONE_G = 16384 };
 static const int16_t pulls[][AXES] = { { 0, 0, 16384 }, { 8192, 0, 14192 },
 	{ -16384, 0, 0 }, { 0, -4096, 15856 }, { 1024, -1024, 1008 },
 	{ 32752, INT16_MIN, -1008 } };
@@ -36,11 +38,57 @@ static const int16_t pulls[][AXES] = { { 0, 0, 16384 }, { 8192, 0, 14192 },
 /* How much more one count is in each range than in that of 2 g, to a whole number. */
 static const int32_t coarser[] = { 1, 2, 4, 12 };
 
+/* The pulls that a test states in their place, each until so many measurements are over. */
+enum { MOST_TILTS = 64, MOST_PULL = 1999, ONE_G = 1000 };
+static struct {
+	uint32_t	until;
+	int16_t		pull[AXES];
+} tilts[MOST_TILTS];
+static uint32_t	tilts_stated;
+
 static struct {
 	uint8_t		registers[MOTION_REGISTERS];
 	bool		half_read[AXES];
 	uint32_t	measured;
 } motion;
+
+/* Whether a number begins here, where a scan would also take spaces and other signs. */
+static bool
+is_number(const char *text, bool may_be_below_0)
+{
+	text += may_be_below_0 && *text == '-';
+	return (*text >= '0' && *text <= '9');
+}
+
+bool
+runner_motion_tilts(const char *text)
+{
+	uint32_t until = 0;
+
+	for (uint32_t i = 0; i < MOST_TILTS; i++) {
+		unsigned int count;
+		int x, y, x_at, y_at, used;
+
+		if (sscanf(text, "%5u:%n%5d,%n%5d%n", &count, &x_at, &x, &y_at,
+		    &y, &used) != 3 || !is_number(text, false) ||
+		    !is_number(text + x_at, true) ||
+		    !is_number(text + y_at, true) ||
+		    abs(x) > MOST_PULL || abs(y) > MOST_PULL)
+			return (false);
+		until += count;
+		tilts[i].until = until;
+		tilts[i].pull[0] = (int16_t)(x * COUNTS_IN_ONE_G / ONE_G);
+		tilts[i].pull[1] = (int16_t)(y * COUNTS_IN_ONE_G / ONE_G);
+		tilts[i].pull[2] = COUNTS_IN_ONE_G;
+		tilts_stated = i + 1;
+		text += used;
+		if (*text == '\0')
+			return (true);
+		if (*text++ != '/')
+			return (false);
+	}
+	return (false);
+}
 
 void
 runner_motion_power_on(void)
@@ -70,6 +118,19 @@ number_of(uint32_t axis, int32_t pull)
 	return (number);
 }
 
+/* What pulls at the axes in the measurement of this number, the first being 0. */
+static const int16_t *
+pull_of(uint32_t measurement)
+{
+	uint32_t i = 0;
+
+	if (tilts_stated == 0)
+		return (pulls[measurement % (sizeof(pulls) / sizeof(*pulls))]);
+	while (i + 1 < tilts_stated && measurement >= tilts[i].until)
+		i++;
+	return (tilts[i].pull);
+}
+
 static void
 measure(void)
 {
@@ -79,7 +140,7 @@ measure(void)
 
 	if (motion.registers[MOTION_RATE] >> RATE_SHIFT == RATE_ASLEEP)
 		return;
-	pull = pulls[motion.measured++ % (sizeof(pulls) / sizeof(*pulls))];
+	pull = pull_of(motion.measured++);
 	for (uint32_t axis = 0; axis < AXES; axis++) {
 		uint8_t *number = &motion.registers[MOTION_PULLS + 2 * axis];
 		const uint32_t counts = number_of(axis, pull[axis]);

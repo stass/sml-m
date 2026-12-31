@@ -2,8 +2,8 @@
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
 step is a whole program that shows something. Behind them come a snake, which a micro:bit plays too, with
-nothing wired; a game with one button; a ship among rocks; a game in color on the T-Deck; and what to know
-of a moving picture.
+nothing wired; a game with one button; a ship among rocks; a game in color on the T-Deck; one that is
+played by tilting a micro:bit; and what to know of a moving picture.
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -520,6 +520,26 @@ that board's speaker yet. [Its project file](../../examples/wall/wall.toml) name
   picture is there.
 
 To change it: a larger `batStep` is a faster bat, and a larger `batWidth` an easier game.
+
+## A game that you tilt, on the micro:bit
+
+In [`examples/roll`](../../examples/roll/roll.sml) a marble rolls to the edge of the board that is lowest,
+and another LED blinks: roll the marble there. Each light reached is a point, and the next one waits for
+nine tenths of the time. When a light has waited in vain, the score moves over the LEDs and a new game
+begins. It runs on a [BBC micro:bit V2](../microbit.md), with that board's own LEDs and motion sensor, so
+nothing is wired. The game has no sound, since programs cannot use that board's speaker yet.
+[Its project file](../../examples/roll/roll.toml) names the parts.
+
+- **The LEDs are a screen** of 5 by 5 dots ([LEDs as a screen](screens.md#leds-as-a-screen)). The marble
+  and the light are both boxes of one dot. The light blinks, so that you can tell them apart.
+- **The tilt is the speed.** `Lsm303agr.read` says how the earth pulls the board to its right edge and
+  to its top edge, in thousandths. Each frame adds that to the marble's way, of which 2,000 are one LED,
+  so a steeper board rolls it faster. `Int.max` and `Int.min` stop it at the edges.
+- **A new light is never under the marble.** `Random.below 24` counts on from the marble's LED, through
+  the 24 others.
+
+To change it: a smaller `led` is a faster marble, and a smaller number for the `90` a harder game. If the
+marble rolls uphill on your board, please report it: no board has shown yet which way it goes.
 
 ## When it does not work
 

@@ -1,0 +1,28 @@
+# On a BBC micro:bit V2, whose LEDs and motion sensor these are.  Nothing is wired.
+libraries = ["grid", "lsm303agr", "registers", "screen"]
+
+# The motion sensor, on the wires inside the board.
+[devices]
+sensor = { at = "INTERNAL", address = 0x19 }
+
+# The five rows and five columns of the LEDs, for Grid.scan.
+row1 = "ROW1"
+row2 = "ROW2"
+row3 = "ROW3"
+row4 = "ROW4"
+row5 = "ROW5"
+col1 = "COL1"
+col2 = "COL2"
+col3 = "COL3"
+col4 = "COL4"
+col5 = "COL5"
+
+# The program, which starts in the function main.
+[[process]]
+entry = "main"
+
+# The process that lights the rows in turn.
+[[process]]
+entry = "Grid.scan"
+name = "screen"
+heap_space_bytes = 2048

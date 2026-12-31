@@ -12,7 +12,8 @@
  *	- The first byte sent is the number of a register, whose bit 0x80 has the part go on
  *	  to the next register with each byte; without it every byte is of the one register.
  *	- Before each exchange that begins at the numbers of the axes or runs into them the
- *	  part measured once more: the next of its pulls, round and round, by its settings.
+ *	  part measured once more: the next of its six pulls, round and round, or what
+ *	  runner_motion_tilts() stated, by its settings.
  *	  The range, the resolution, the order of the bytes, the filter that takes the earth's
  *	  pull away and each axis that is left out are told in its numbers.
  *	- A measurement leaves an axis as it is while only the low byte of its number was
@@ -29,9 +30,22 @@
 #ifndef SMLM_RUNNER_MOTION_H
 #define SMLM_RUNNER_MOTION_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 enum { RUNNER_MOTION_ADDRESS = 0x19 };
+
+/*
+ * States how a hand tilts the part, for a run that plays a program:
+ *
+ *	COUNT:X,Y[/COUNT:X,Y]...
+ *
+ * For COUNT measurements, at most 99999, the first two axes are pulled by X and Y, in
+ * thousandths of g from -1999 to 1999, and the third as in a part that lies flat; the last
+ * pulls stay.  A start of the library lsm303agr is one measurement and each reading
+ * another.  False, and of no use, where the text is not of this form or has more than 64 pulls.
+ */
+bool	runner_motion_tilts(const char *text);
 
 void	runner_motion_power_on(void);
 

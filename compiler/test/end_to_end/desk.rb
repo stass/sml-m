@@ -7,15 +7,15 @@
 # are the project file and the program that DESIGN prints, to the byte. Each is built
 # and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h). The games, and each program that the page
-# docs/language/games.md prints, are played by hands on the runner's buttons or its
-# trackball, and the page's games are the examples to the byte. So are the program of
+# (runner_bluetooth.h). The games, and each program that the page docs/language/games.md
+# prints, are played by hands on the runner's buttons, its trackball or its sensor of
+# motion, and the page's games are the examples to the byte. So are the program of
 # docs/language/tones.md that plays a row of pitches beside its loop, and two of
-# docs/language/screens.md: the clock, by its hand, and the one on 25 LEDs. The lines that
-# RUNNER prints must say what the program is for, and none that a process faulted. A seeded
-# fault is a program, a project file or a library with one change, which must be found out
-# by the same words. What a person sees on the glass of a screen, in color too, on 25 LEDs or
-# on a panel is held against a picture that is kept (pictures.rb).
+# docs/language/screens.md: the clock, by its hand, and the one on 25 LEDs. The lines
+# that RUNNER prints must say what the program is for, and none that a process faulted.
+# A seeded fault is a program, a project file or a library with one change, which must
+# be found out by the same words. What a person sees on the glass of a screen, in color
+# too, on 25 LEDs or on a panel is held against a picture that is kept (pictures.rb).
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -1019,6 +1019,77 @@ games.holds("wall", program: one_brick, **won, &wins)
   "a ball that leaves the screen at the top" => { "else if y <= 0 then ballSpeed" => "" } }.each do |what, change|
   games.caught(what, "wall", program: { **one_brick, **change }, **won, &wins)
 end
+
+# Hands that hold the board level for two readings of the sensor behind the one of its start, tilt it
+# until the marble is at each of six lights, and then hold it at the top edge until the seventh has
+# waited in vain.  Behind the first light the marble is held against the right edge for twelve frames.
+TILTS = [[3, 0, 0], [18, 500, 0], [2, 0, -500], [8, -500, 0], [5, 0, 500], [5, 500, 0], [9, -500, 0],
+         [9, 0, -500], [13, 0, 500]].freeze
+WAITING = [[4, 2], [4, 3], [2, 1], [4, 1], [1, 4], [1, 0], [1, 2]].freeze
+ROLLED = [[2, 2], [3, 2], [4, 2], [4, 3], [3, 3], [2, 3], [2, 2], [2, 1], [3, 1], [4, 1], [3, 1], [2, 1],
+          [1, 1], [1, 2], [1, 3], [1, 4], [1, 3], [1, 2], [1, 1], [1, 0]].freeze
+SIX_LIGHTS = moved("0110", "1000", "1110", "1001", "0110").drop(1).freeze
+
+# The lit LEDs of a picture, each by its column and its row.
+def lit_on(picture) = [*0...SIDE].product([*0...SIDE]).select { |x, y| picture[y][x] == "1" }
+
+# The place of the marble in each picture, up to the first that has more than the marble and the
+# light that waits.
+def marbles_on(pictures)
+  waiting = WAITING.dup
+  pictures.each_with_object([]) do |picture, places|
+    marble, *others = lit_on(picture) - waiting.first(1)
+    return places unless others.empty?
+
+    places << (marble || waiting.shift) # with none beside the light it is there, and the next one waits
+  end
+end
+
+# A game of six lights, whose seventh waits for 49 frames.
+rolls_to_lights = lambda do |acts|
+  shown = acts.led_pictures(**LEDS).drop(1)
+  marbles = marbles_on(shown.map(&:first))
+  game, behind = [shown.first(marbles.size), shown.drop(marbles.size)]
+  at_the_end = game.zip(marbles).reverse.take_while { |_, marble| marble == ROLLED.last }.map(&:first)
+  last_wait = at_the_end.sum { |_, time| time }
+  if marbles.chunk_while { _1 == _2 }.map(&:first) != ROLLED then "the marble rolls over #{marbles}"
+  elsif game.any? { |_, time| time > 170 } then "a picture stays for #{game.map(&:last).max}"
+  elsif !last_wait.between?(1_600, 1_850) then "the seventh light waits for #{last_wait}"
+  elsif behind.first(SIX_LIGHTS.size).map(&:first) != SIX_LIGHTS then "the score is #{behind.map(&:first).first(SIX_LIGHTS.size)}"
+  elsif !lit_on(behind[SIX_LIGHTS.size].first).include?([2, 2]) then "no game follows"
+  else Pictures.against("roll", game.last.first)
+  end
+end
+tilted_hands = { tilts: TILTS, lines: 60_000, stop: 7_500 }
+games.holds("roll", **tilted_hands, &rolls_to_lights)
+{ "a marble that rolls uphill" => { "~pullUp" => "pullUp" },
+  "a marble that leaves the LEDs" => { "Int.max (0, Int.min (way + pull, 5 * led - 1))" => "way + pull" },
+  "a light that is where the marble is" => { "x + 1 + Random.below 24" => "x" },
+  "a light that waits as long as the one before" => { "wait - wait div 10" => "wait" },
+  "a light that waits without end" => { "else if waited + 1 = wait then score" => "" },
+  "a light that does not blink" => { "waited mod 8 < 4" => "true" },
+  "a light that is no point" => { "score + 1" => "score" } }.each do |what, change|
+  games.caught(what, "roll", program: change, **tilted_hands, &rolls_to_lights)
+end
+
+# What a frame takes of both processes, between two times of the game, by the readings of the sensor.
+roll_cost = lambda do |program|
+  early, late = [500, 4_000].map { |stop| games.play("roll", program:, **tilted_hands, stop:) }
+  frames = [late, early].map { _1.sent(0).size }.reduce(:-)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 2_320, bytes: 1, exchanges: 1)
+end
+roll_cost.call(nil)&.then { games.wrong("roll", _1) }
+turned_lights = { "(x, y, dot) :: lights" => "if waited mod 2 = 0 then List.rev ((x, y, dot) :: lights) else (x, y, dot) :: lights" }
+games.wrong("roll, a list that is turned round at each second frame", "not found out") unless roll_cost.call(turned_lights)
+
+# The sensor loses its power while the marble is held against the edge: behind the four exchanges of
+# its start and 13 readings.  The game stands still, starts it again and goes on.
+cut = { "= games (Screen.grid Services.screen, sensor)" =>
+  "=\n  ( ignore (I2c.exchange (sensor, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 144:u8, 7:u8, 0:u8>>)))\n" \
+  "  ; games (Screen.grid Services.screen, sensor) )" }
+games.holds("roll", program: cut, **tilted_hands, &rolls_to_lights)
+games.caught("a sensor that is not started again", "roll",
+             program: { **cut, "find sensor, (right" => "started, (right" }, **tilted_hands, &rolls_to_lights)
 
 # The programs that the page prints, as examples of their own, and the changes that it prints for the game.
 PAGE = File.read(File.expand_path("../../../docs/language/games.md", __dir__))
