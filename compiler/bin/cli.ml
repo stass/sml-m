@@ -44,6 +44,7 @@ type output =
   | File of file
   | Image of {
       sources : string list;
+      libraries : string list;
       image : file;
       kinds : file option;
       beside : file list;
@@ -54,6 +55,7 @@ type outcome = {
   status : int;
   stdout : string;
   stderr : string;
+  places : Span.t list;
   output : output;
 }
 
@@ -104,7 +106,7 @@ let usage =
   ^ String.concat "" (List.map line commands)
 
 let answer ~status ~stdout ~stderr =
-  { status; stdout; stderr; output = Nothing }
+  { status; stdout; stderr; places = []; output = Nothing }
 
 let refuse message = answer ~status:refused_status ~stdout:"" ~stderr:message
 
@@ -112,6 +114,10 @@ let refuse message = answer ~status:refused_status ~stdout:"" ~stderr:message
 let input_refused command message =
   answer ~status:input_refused_status ~stdout:""
     ~stderr:(Printf.sprintf "smlmc %s: %s\n" command message)
+
+(* The same of a file of TOML, at its place there. *)
+let toml_refused command ({ text; place } : Toml_table.refused) =
+  { (input_refused command text) with places = Option.to_list place }
 
 let not_implemented command item =
   refuse
@@ -179,8 +185,9 @@ let driver_refused ~excerpt (refusal : Driver.refusal) =
       let place = if index < most_excerpts then place else None in
       Printf.sprintf "smlmc build: %s\n%s" text (Option.fold ~none:"" ~some:excerpt place)
     in
-    answer ~status:input_refused_status ~stdout:""
-      ~stderr:(String.concat "" (List.mapi shown refused))
+    { (answer ~status:input_refused_status ~stdout:""
+         ~stderr:(String.concat "" (List.mapi shown refused))) with
+      places = List.filter_map (fun ({ place; _ } : Driver.refused) -> place) refused }
   | Internal message -> internal "build" message
 
 (* The stages after the program is accepted refuse it as a whole, at no place. *)
@@ -194,7 +201,7 @@ let kinds_table ~kinds ~image compiled =
     Some
       { role = Kinds_table; path = image ^ ".kinds"; contents = Kinds_c.verifier_table needed }
 
-let image ~sources ~kinds ~debug ~image ~beside compiled =
+let image ~sources ~libraries ~kinds ~debug ~image ~beside compiled =
   match Driver.image ~debug compiled with
   | Ok contents ->
     let warnings =
@@ -207,15 +214,15 @@ let image ~sources ~kinds ~debug ~image ~beside compiled =
     in
     { (answer ~status:0 ~stdout:(String.concat "" sounds) ~stderr:(String.concat "" warnings)) with
       output =
-        Image { sources; image = { role = Image; path = image; contents };
+        Image { sources; libraries; image = { role = Image; path = image; contents };
           kinds = kinds_table ~kinds ~image compiled; beside }
     }
   | Error refusal -> driver_refused ~excerpt:no_excerpt refusal
 
 (* The image, once each of the files [asked] for beside it is made. *)
-let rec with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled =
+let rec with_beside ~sources ~libraries ~kinds ~debug ~image:path ~made asked compiled =
   match asked with
-  | [] -> image ~sources ~kinds ~debug ~image:path ~beside:(List.rev made) compiled
+  | [] -> image ~sources ~libraries ~kinds ~debug ~image:path ~beside:(List.rev made) compiled
   | (role, file) :: asked -> (
     let text =
       if role = Places then Ok (Driver.places ~kinds compiled) else Driver.listing compiled
@@ -223,12 +230,12 @@ let rec with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled =
     match text with
     | Ok contents ->
       let made = { role; path = file; contents } :: made in
-      with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled
+      with_beside ~sources ~libraries ~kinds ~debug ~image:path ~made asked compiled
     | Error refusal -> driver_refused ~excerpt:no_excerpt refusal)
 
-let compiled ~excerpt ~sources ~kinds ~debug ~image ~beside program =
+let compiled ~excerpt ~sources ~libraries ~kinds ~debug ~image ~beside program =
   match program with
-  | Ok compiled -> with_beside ~sources ~kinds ~debug ~image ~made:[] beside compiled
+  | Ok compiled -> with_beside ~sources ~libraries ~kinds ~debug ~image ~made:[] beside compiled
   | Error refusal -> driver_refused ~excerpt refusal
 
 (* The bytes of one input of [command], as [word] calls it, and what [next]
@@ -277,7 +284,7 @@ let with_manifest ~read { manifest; _ } next =
     input "build" ~read ~word:"the manifest" ~path
       ~limit:Toml_table.max_bytes (fun text ->
         match Manifest.read ~path text with
-        | Error reason -> input_refused "build" reason
+        | Error refused -> toml_refused "build" refused
         | Ok manifest -> next manifest)
 
 (* The libraries that the manifest names, its sounds, and the files of both in the
@@ -295,10 +302,10 @@ let with_project_files ~read ~shipped { manifest = path; _ } (manifest : Manifes
       | Unreadable reason -> Refused reason
     in
     match Libraries.read reader ~shipped manifest.libraries with
-    | Error reason -> input_refused "build" reason
+    | Error refused -> toml_refused "build" refused
     | Ok libraries -> (
       match Sound_table.converted ~libraries reader manifest.sounds with
-      | Error reason -> input_refused "build" reason
+      | Error refused -> toml_refused "build" refused
       | Ok sounds ->
         let files = Libraries.project_files libraries @ Sound_table.files manifest.sounds in
         next libraries sounds (List.map in_project files)))
@@ -319,7 +326,8 @@ let build_files ~read ~shipped ({ source; image; beside; debug; _ } as build) =
               input "build" ~read ~word:"the source" ~path:source
                 ~limit:Parse.max_source_bytes (fun text ->
                   let excerpt = excerpt_of ~path:source ~text libraries in
-                  compiled ~excerpt ~sources:(inputs build @ files) ~kinds ~debug ~image ~beside
+                  compiled ~excerpt ~sources:(inputs build @ files)
+                    ~libraries:(Library_names.names manifest.libraries) ~kinds ~debug ~image ~beside
                     (Driver.app ~sounds Driver.chosen ~kinds ~libraries ~manifest ~path:source text)))))
 
 let too_many_kinds command =

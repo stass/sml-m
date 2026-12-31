@@ -6632,7 +6632,11 @@ Run from repo root.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
   `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `page.ts` (wiring),
-  `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame), `board.ts` (worker's
+  `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
+  `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each example's two texts: shipped, visitor's, put back), `editor.ts` (a clear
+  `textarea` over the same text drawn; marks, bars for signs unseen), `paint.ts` (text -> pieces by line, shared w/ `build/paint.ts`),
+  `texts.ts` (localStorage), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
+  `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
   `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
   `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press, turn, slider),
@@ -6642,7 +6646,10 @@ Run from repo root.
   `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
   a hand against `page_runner`, the native board),
-  `web/test/site.mjs` (seeded faults of the build). An example's project file for the drawn Pico =
+  `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
+  `web/test/compiler.mjs`; needs `BUILD/page-site` alone). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
+  A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
+  `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
   letters or the page breaks them. New part in the picture -> a place in `wiring.ts`, a drawing in

@@ -9,7 +9,7 @@ let two_files = [ ("bell.wav", bell); ("tune.wav", tune) ]
 let two_lines = "bell = \"bell.wav\"\ntune = \"tune.wav\"\n"
 
 let manifest_of text =
-  match Manifest.read ~path:"p.toml" text with Ok manifest -> manifest | Error text -> failwith text
+  match Manifest.read ~path:"p.toml" text with Ok manifest -> manifest | Error { Toml_table.text = text; _ } -> failwith text
 
 (* The app of the program [text] with the project file [project], or why it is
    refused. *)

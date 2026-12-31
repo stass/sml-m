@@ -11,7 +11,7 @@ let manifest lines =
   in
   match Manifest.read ~path:"p.toml" text with
   | Ok manifest -> manifest
-  | Error reason -> failwith reason
+  | Error { Toml_table.text = reason; _ } -> failwith reason
 
 (* A line for each device that the entry of [body] takes, as [entry] writes it. *)
 let lines_of body =

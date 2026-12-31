@@ -160,8 +160,7 @@ help:
 	@echo '                           uses the network)'
 	@echo 'make web                   the page, with a board that runs a program in'
 	@echo '                           it, as a directory of static files in'
-	@echo '                           $$(BUILD)/page-site (needs wasm-ld, node and what'
-	@echo '                           make fetch-web fetches)'
+	@echo '                           $$(BUILD)/page-site (needs what check-web does)'
 	@echo 'make check-web             the page and its code, and'
 	@echo '                           the board that a page draws and the compiler,'
 	@echo '                           as WebAssembly modules, against their native'
@@ -1102,9 +1101,9 @@ page-parts: page-node stage-smlmc page-module
 
 # The page as a directory of static files, which any host of such files can publish.
 PAGE_SITE = $(abspath $(BUILD))/page-site
-web: page-parts
-	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULE)' '$(PAGE_PARTS)' \
-	    '$(PAGE_SITE)-work' '$(PAGE_SITE)'
+web: page-parts page-compiler
+	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULE)' \
+	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
 # The checks of the page, which make gate does not run: the page's own code, with the
 # seeded faults that the site's build must refuse; the compiler's module against smlmc;
@@ -1115,8 +1114,9 @@ check-web: web check-page-compiler
 	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
 	    RUNNER='$(abspath $(BUILD))/runtime/plain/page_runner' WORK='$(PAGE_SITE)-check/conversation' \
 	    '$(NODE)' --test web/test/conversation.mjs
+	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/editing' '$(NODE)' --test web/test/editing.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
-	    IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
+	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
 	    '$(NODE)' '$(BUILD)/runtime/page/ports/page'

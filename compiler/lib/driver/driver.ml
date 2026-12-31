@@ -56,7 +56,7 @@
    Entry points: [program]; [sections] and [listing] of what it built.
    Caller: Cli (smlmc build). *)
 
-type refused = { text : string; place : Span.t option }
+type refused = Toml_table.refused = { text : string; place : Span.t option }
 
 type refusal = Refused of refused list | Internal of string
 
@@ -178,7 +178,7 @@ let typed ~libraries (answer : (Infer.closed, Type_error.t) result) =
 
 (* What a judge says of the project file, a refusal at the place it names. *)
 let placed judge =
-  match Toml_table.judged judge with Ok answer -> answer | Error reason -> refuse reason
+  match Toml_table.judged judge with Ok answer -> answer | Error refused -> refuse_each [ refused ]
 
 (* Why the entry that [stated] names, or that its table leaves out, is no entry
    of a process class, if so. *)
@@ -205,7 +205,7 @@ let entry_refusal ~libraries ~untaken_line (closed : Infer.closed) (stated : Man
               "so the entry is main, and %s" found)
       with
       | Ok no_text -> no_text
-      | Error text -> Some (without_place text)
+      | Error refused -> Some refused
   in
   let refused ~curried (var : Value_var.t) ty =
     let handed : Entry_refusal.handed =
@@ -1247,7 +1247,7 @@ let short_stack (stated : Manifest.process_class) (depth : Call_depth.depth) =
               bytes (Project_listing.chain depth) needed key needed)
       with
       | Ok no_warning -> no_warning
-      | Error text -> Some text)
+      | Error { text; place = _ } -> Some text)
   | Some _, _ | None, _ -> None
 
 (* What to say of stated registrations that are fewer than the [watches] that a
@@ -1267,7 +1267,7 @@ let few_registrations (stated : Manifest.process_class) ~watches =
               registrations watches key watches)
       with
       | Ok no_warning -> no_warning
-      | Error text -> Some text)
+      | Error { text; place = _ } -> Some text)
   | Some _ | None -> None
 
 (* The app of the source [text], of [libraries], [sounds] and [manifest], prepared to
@@ -1327,7 +1327,7 @@ let prepare ~kinds ~libraries ~sounds ~(manifest : Manifest.t) ~path text =
     let requests =
       match Project_needs.requests manifest ~kinds taken with
       | Ok requests -> requests
-      | Error reason -> refuse reason
+      | Error refused -> refuse_each [ refused ]
     in
     let given = List.combine rings (List.map (List.map (need_of requests)) taken) in
     fun emitted ~text_ring_bytes depths ids ->

@@ -35,7 +35,7 @@ val files : t -> string list
     size is judged before a sample is converted: the files have at most
     [Wav.max_bytes] together, a sound has at most {!most_samples}, and all have
     at most [Slot.greatest_capacity], since no board takes a longer image. *)
-val converted : libraries:Libraries.t -> Libraries.reader -> t -> (sound list, string) result
+val converted : libraries:Libraries.t -> Libraries.reader -> t -> (sound list, Toml_table.refused) result
 
 (** [line_for libraries file name] says how the source [file] comes to have the
     structure [name] where that is the sounds' and the file the program's: a line of

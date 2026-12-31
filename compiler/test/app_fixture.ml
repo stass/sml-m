@@ -51,6 +51,7 @@ let libraries_of ?(files = []) ?(shipped = Shipped_libraries.all) (manifest : Ma
     | Some text -> Contents text
   in
   Libraries.read reader ~shipped manifest.libraries
+  |> Result.map_error (fun ({ text; place = _ } : Toml_table.refused) -> text)
 
 let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0L) ?(sounds = []) ~step_bound (manifest : Manifest.t) text =
   let libraries =
@@ -103,7 +104,7 @@ let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) 
 let manifest_at path text =
   match Manifest.read ~path text with
   | Ok manifest -> manifest
-  | Error text -> failwith text
+  | Error { Toml_table.text = text; _ } -> failwith text
 
 let manifest = manifest_at "p.toml"
 

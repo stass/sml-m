@@ -6,7 +6,7 @@ let files (output : Cli.output) =
   match output with
   | Nothing -> []
   | File file -> [ file ]
-  | Image { sources = _; image; kinds; beside } -> (image :: Option.to_list kinds) @ beside
+  | Image { sources = _; libraries = _; image; kinds; beside } -> (image :: Option.to_list kinds) @ beside
   | Files { sources = _; files } -> files
 
 let text value = Js.Unsafe.inject (Js.string value)
@@ -16,11 +16,23 @@ let file ({ role; path; contents } : Cli.file) =
   Js.Unsafe.obj
     [| ("role", text (Cli.role_word role)); ("path", text path); ("contents", Js.Unsafe.inject bytes) |]
 
-let answer ({ status; stdout; stderr; output } : Cli.outcome) =
-  let files = Js.array (Array.of_list (List.map file (files output))) in
+let libraries (output : Cli.output) =
+  match output with Image { libraries; _ } -> libraries | Nothing | File _ | Files _ -> []
+
+let list make values = Js.Unsafe.inject (Js.array (Array.of_list (List.map make values)))
+
+(* A place that goes on past its line's end ends there. *)
+let place ({ file; start; stop } : Span.t) =
+  let last = if stop.line > start.line then 0 else max start.column (stop.column - 1) in
+  Js.Unsafe.obj
+    [| ("path", text (Source_text.escaped_path file)); ("line", Js.Unsafe.inject start.line);
+       ("from", Js.Unsafe.inject start.column); ("to", Js.Unsafe.inject last) |]
+
+let answer ({ status; stdout; stderr; places; output } : Cli.outcome) =
   Js.Unsafe.obj
     [| ("status", Js.Unsafe.inject status); ("stdout", text stdout); ("stderr", text stderr);
-       ("files", Js.Unsafe.inject files) |]
+       ("places", list place places); ("libraries", list text (libraries output));
+       ("files", list file (files output)) |]
 
 let smlmc words read =
   let read ~path ~limit : Cli.input =

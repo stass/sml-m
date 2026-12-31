@@ -172,6 +172,7 @@ say_place(sink_t to, const fault_image_t *image, const project_t *project,
 	    told->callers, told->caller_count, stop);
 
 	if (stop->has_own) {
+		sink_about(to, SINK_PROGRAM, stop->own.line);
 		put_name(to, stop->own.file);
 		sink_numbered(to, ":", stop->own.line, ": t");
 	} else {

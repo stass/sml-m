@@ -28,7 +28,7 @@ const read = (path: string): Uint8Array | null => {
 // Answers the commands of lines, to the first that is cut off, and tells how many.
 async function answered({ url, lines, out }: Work): Promise<number> {
   const started = performance.now();
-  const compile = await loaded(url);
+  const compile = await loaded(() => import(url), 30_000);
   console.log(`ready ${(performance.now() - started).toFixed(1)}`);
   for (const [index, line] of lines.entries()) {
     const [name, ...words] = line.split("\t");

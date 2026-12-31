@@ -39,6 +39,8 @@ need_of(const project_t *project, uint32_t number)
 static void
 say_place(sink_t to, const project_t *project, uint32_t line)
 {
+	if (line != 0)
+		sink_about(to, SINK_PROJECT, line);
 	put(to, project->file_untrusted);
 	if (line != 0)
 		sink_numbered(to, ":", line, "");

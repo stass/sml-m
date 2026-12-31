@@ -14,7 +14,7 @@ type refusal = Refused of refused list | Internal of string
 (** One diagnostic: its text, one line without a newline that names a place only
     through [Span.describe], and the place that the line opens with, where it opens
     with one of a source. *)
-and refused = { text : string; place : Span.t option }
+and refused = Toml_table.refused = { text : string; place : Span.t option }
 
 (** The texts of the diagnostics alone. *)
 val texts : refused list -> string list

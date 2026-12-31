@@ -3,7 +3,13 @@
 
 // A file that smlmc would write, by its role in the command.
 export type Written = { role: string; path: string; contents: Uint8Array };
-export type Answer = { status: number; stdout: string; stderr: string; files: Written[] };
+// The place of a diagnostic in the file at path: a line, and there the bytes of the
+// first column and the last, from 1.  Where to is 0 it goes to the end of the line.
+export type Place = { path: string; line: number; from: number; to: number };
+// libraries are those that the project file itself names.
+export type Answer = {
+  status: number; stdout: string; stderr: string; places: Place[]; libraries: string[]; files: Written[];
+};
 // The bytes of a file, or null where there is none.  It does not throw.
 export type Read = (path: string) => Uint8Array | null;
 
@@ -14,21 +20,20 @@ type Module = {
 
 // What an engine throws where its stack ends: V8 and JavaScriptCore name the call
 // stack, SpiderMonkey the recursion.
+const STACK_ENDED = ["call stack", "too much recursion"];
 const isOverflow = (thrown: unknown): boolean =>
-  thrown instanceof Error && /call stack|too much recursion/.test(thrown.message);
+  thrown instanceof Error && STACK_ENDED.some((words) => thrown.message.includes(words));
 
 export type Build = { answer: Answer; over: boolean };
 
-// How long a module that has come may take to start; a browser that cannot run it
-// says nothing where this waits.
-const mostToStart = 30_000;
-
-// The module at url, ready to answer a command of smlmc.  It puts its two names among
-// the globals, so a worker loads it once.  A call that ended the stack, or threw, was
-// cut off at any point and the module may hold anything after it: whoever called ends
-// the worker, on over as on an error, and starts another.
-export async function loaded(url: string): Promise<(words: string[], read: Read) => Build> {
-  await import(url);
+// The module whose script this imports, ready to answer a command of smlmc.  It puts its
+// two names among the globals, so a worker loads it once.  Why it does not start is said
+// elsewhere, as a rejection that nobody handles, so whoever hears none gives the most
+// milliseconds to wait.  A call that ended the stack, or threw, was cut off at any point
+// and the module may hold anything after it: whoever called ends the worker, on over as
+// on an error, and starts another.
+export async function loaded(script: () => Promise<unknown>, mostToStart = Infinity): Promise<(words: string[], read: Read) => Build> {
+  await script();
   const module = globalThis as unknown as Module;
   const started = performance.now();
   while (module.smlmc === undefined || module.smlmcTooDeep === undefined) {
@@ -47,4 +52,21 @@ export async function loaded(url: string): Promise<(words: string[], read: Read)
       return { answer: smlmcTooDeep, over };
     }
   };
+}
+
+// The words of a build of a program and its project file: the image with the places of
+// its instructions, so that a fault says its line, and those of the project file.
+export const wordsFor = (project: string, program: string): string[] =>
+  ["build", "--debug", "--places", "places", project, program, "image"];
+
+export const imageIn = ({ files }: Answer): Uint8Array => files.find(({ role }) => role === "IMAGE")!.contents;
+
+// What the board is to know of the project file called name, from such a build.
+export function placesIn({ files }: Answer, name: string): Uint8Array {
+  const first = new TextEncoder().encode(`${name}\n`);
+  const places = files.find(({ role }) => role === "PLACES")!.contents;
+  const both = new Uint8Array(first.length + places.length);
+  both.set(first);
+  both.set(places, first.length);
+  return both;
 }

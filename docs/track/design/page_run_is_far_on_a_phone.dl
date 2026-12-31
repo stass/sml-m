@@ -1,0 +1,9 @@
+item(id: :page_run_is_far_on_a_phone, title: "On a phone Run stands above the board's words, a screen's part away from the text", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    On a page of 390 points the order is the board, Run, what is said, the texts. Who changed a
+    line scrolls up to press Run, and the phone's keyboard has no key for it. The result is then in
+    sight, which is why the order is so. To try with row Y1.6e: Run once more under the texts while
+    one of them has the focus, or the texts between the board and Run.
+    """).
+}

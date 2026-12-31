@@ -1,0 +1,12 @@
+item(id: :page_compiler_notices, title: "The site ships the compiler's module without the notices of the libraries linked into it", severity: :high) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    The page's compiler (page_compiler.js and its wasm) holds code of others: OCaml's standard
+    library, the runtimes of js_of_ocaml and wasm_of_ocaml, menhirLib, otoml and what these link.
+    Their licenses ask for a notice beside copies. The site has our license and those of the
+    letters alone. The board's module has compiler-rt's builtins in the same way. Best: the site's
+    build writes one file of notices from the licenses of the packages that dune links, and the
+    page's foot names it; the download needs the same for smlmc, so one list serves both. It is
+    wanted before the site is published.
+    """).
+}

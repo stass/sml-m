@@ -48,6 +48,8 @@ type t = {
    the parser named, a line and a column; or a key that the text repeats. *)
 type fault = At of step list | Position of int * int | Repeated_key
 
+type refused = { text : string; place : Span.t option }
+
 exception Refused of { source : source; fault : fault; reason : string }
 
 let refuse_at source fault format =
@@ -439,13 +441,17 @@ let position text fault =
 let judged judge =
   match judge () with
   | judged -> Ok judged
-  | exception Refused { source = No_file; reason; _ } -> Error reason
+  | exception Refused { source = No_file; reason; _ } -> Error { text = reason; place = None }
   | exception Refused { source = File { path; text }; fault; reason } ->
-    let path = shown path in
     Error
       (match position text fault with
-      | Some (line, column) -> Printf.sprintf "%s:%d:%d: %s" path line column reason
-      | None -> Printf.sprintf "%s: %s" path reason)
+      | Some (line, column) ->
+        let place : Span.t =
+          { file = Source_text.path path; start = { line; column };
+            stop = { line = line + 1; column = 1 } }
+        in
+        { text = Printf.sprintf "%s:%d:%d: %s" (shown path) line column reason; place = Some place }
+      | None -> { text = Printf.sprintf "%s: %s" (shown path) reason; place = None })
 
 let read judge ~path text =
   let source = File { path; text } in

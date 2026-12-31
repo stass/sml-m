@@ -3,7 +3,7 @@
 
 let built ?(kinds = App_fixture.kinds) file text =
   match Manifest.read ~path:"p.toml" file with
-  | Error text -> Error [ text ]
+  | Error { Toml_table.text; _ } -> Error [ text ]
   | Ok manifest -> (
       match Driver.app Driver.chosen ~kinds ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" text with
       | Ok built -> Ok built

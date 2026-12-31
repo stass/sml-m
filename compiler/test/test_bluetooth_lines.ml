@@ -209,7 +209,7 @@ let short digits = "0000" ^ digits ^ "00001000800000805f9b34fb"
 let asks () =
   let is what devices text requests settings =
     match asked devices text with
-    | Error reason -> Alcotest.failf "%s: %s" what reason
+    | Error { Toml_table.text = reason; _ } -> Alcotest.failf "%s: %s" what reason
     | Ok (got, set) ->
       Alcotest.(check bool) (what ^ ": the requests") true (got = requests);
       Alcotest.(check bool) (what ^ ": the settings") true
@@ -274,7 +274,7 @@ let asks () =
 let identified () =
   let identifiers text devices =
     match asked devices text with
-    | Error reason -> Alcotest.fail reason
+    | Error { Toml_table.text = reason; _ } -> Alcotest.fail reason
     | Ok (requests, _) ->
       List.map (fun (_, ({ values; _ } : Container.request)) -> (List.nth values 7, List.nth values 3)) requests
   in
@@ -525,12 +525,12 @@ let refusal (what, devices, text, expected) =
   Alcotest.test_case what `Quick (fun () ->
       match asked devices text with
       | Ok _ -> Alcotest.fail "not refused"
-      | Error reason -> Alcotest.(check string) "the line" expected reason)
+      | Error { Toml_table.text = reason; _ } -> Alcotest.(check string) "the line" expected reason)
 
 let without_file () =
   match Project_needs.requests Manifest.none ~kinds [ [ characteristic "b" ] ] with
   | Ok _ -> Alcotest.fail "not refused"
-  | Error reason ->
+  | Error { Toml_table.text = reason; _ } ->
     Alcotest.(check string) "the line"
       "the entry of the class main takes b, a Bluetooth.characteristic, and no line of the project file states it: \
        write a project file with [bluetooth.service.NAME] and under it b = { bytes = 1, phone = [\"read\"] }"
@@ -548,7 +548,7 @@ let listed () =
   let listing text =
     match Manifest.read ~path:"p.toml" text with
     | Ok manifest -> Bluetooth_needs.listing manifest.bluetooth
-    | Error reason -> Alcotest.fail reason
+    | Error { Toml_table.text = reason; _ } -> Alcotest.fail reason
   in
   let line text origin = Printf.sprintf "%-32s # %s\n" text origin in
   let expected =
@@ -619,7 +619,7 @@ let answered text =
   let lamp = [ characteristic "b"; characteristic "brightness" ] in
   let is_answered devices =
     match asked devices text with
-    | Error reason -> String.starts_with ~prefix:"p.toml:" reason && String.for_all is_printable reason
+    | Error { Toml_table.text = reason; _ } -> String.starts_with ~prefix:"p.toml:" reason && String.for_all is_printable reason
     | Ok (requests, settings) ->
       incr (if settings = [] then with_data else with_setting);
       List.for_all

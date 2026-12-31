@@ -1,14 +1,17 @@
-// page: the page as a visitor has it.  It starts the board's worker, runs the example
-// that the visitor chose, the first one at first, and draws what the worker says of it.
+// page: the page as a visitor has it.  It runs the example that the visitor chose, the
+// first one at first, as it ships or as the visitor changed it, and draws what the
+// board's worker says of it.  The compiler's worker comes behind the first example.
 
+import { madeBuilder, type Page as BuildersPage } from "./builder.ts";
 import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
+import { madeDesk } from "./desk.ts";
 import { madeFigures } from "./figures.ts";
 import { madeHands } from "./hands.ts";
-import { library, type Library, type Part, type Placed } from "./page_tables.ts";
+import { constants, library, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
 import { madePicture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
 import { madePrograms } from "./programs.ts";
-import { show } from "./text.ts";
+import { isTurn, named, show, unseenIn } from "./text.ts";
 import { canStand, type Placeable } from "./wiring.ts";
 
 const HINT = "Point at a pin, a part or a line of the project file.";
@@ -21,23 +24,32 @@ const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const board = byId("board");
 const go = byId("go") as HTMLButtonElement;
 const over = { button: byId("key"), potentiometer: byId("grip") };
-const console = madeConsole(byId("out"));
+const out = byId("out");
+const console = madeConsole(out);
 const picture = madePicture(board, over);
 const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
 
 const said = (text: string): Said => ({ text, isOfBoard: false });
+const linesIn = (text: string): string[] => text.split("\n").filter((line) => line !== "");
 
 // What the button says and does follows from this alone.  A board that is broken stays
 // so until the page is loaded again.
-let state: "coming" | "stopped" | "runs" | "broken" = "coming";
+let state: "coming" | "builds" | "stopped" | "runs" | "broken" = "coming";
+const isAtWork = (): boolean => state === "runs" || state === "builds";
 function become(next: typeof state): void {
   if (state === "broken") return;
   state = next;
   // A button that is disabled in earnest loses the focus.
   go.setAttribute("aria-disabled", String(state === "coming" || state === "broken"));
-  go.textContent = state === "runs" ? "Stop" : "Run";
-  go.classList.toggle("on", state === "runs");
+  go.textContent = isAtWork() ? "Stop" : "Run";
+  go.classList.toggle("on", isAtWork());
   picture.darken();
+}
+
+// The program is not running, and why.
+function rests(...lines: Said[]): void {
+  become("stopped");
+  console.printAfresh(lines);
 }
 
 let bench: readonly Placed[] = [];
@@ -64,20 +76,50 @@ function benchSaid(leftOut: number): Said[] {
   ];
 }
 
-const worker = new Worker(new URL("board_worker.js", import.meta.url), { type: "module" });
+// A worker of the page, which speaks until it is ended and not after.
+function madeWorker<Message>(file: string, take: (message: Message) => void, fell: () => void): Worker {
+  const worker = new Worker(new URL(file, import.meta.url), { type: "module" });
+  worker.onmessage = ({ data }: MessageEvent<Message>) => take(data);
+  worker.onerror = fell;
+  return worker;
+}
+function end(worker: Worker | undefined): void {
+  if (worker === undefined) return;
+  worker.onmessage = null;
+  worker.onerror = null;
+  worker.terminate();
+}
+
+const newBoard = (): Worker => madeWorker("board_worker.js", player.take, boardFell);
+
+// What smlmc said of the program that runs.
+let ofBuild: readonly Said[] = [];
+// Since when the program has waited for nothing; undefined once that is said of it.
+let busySince: number | undefined;
+let isBusySaid = false;
+
+// Says once of a program that it has waited for nothing for a second.
+function noteBusy(isBusy: boolean): void {
+  const now = performance.now();
+  busySince = isBusy ? busySince ?? now : undefined;
+  if (isBusySaid || busySince === undefined || now - busySince < 1000) return;
+  isBusySaid = true;
+  console.print([said("Busy: the program has waited for nothing for a second.")]);
+}
+
 const player = madePlayer({
-  send: (message) => worker.postMessage(message),
+  send: (message) => (boardWorker ??= newBoard()).postMessage(message),
   atFrame: (work) => void requestAnimationFrame(work),
   started(message) {
     lay(message.bench);
-    console.printAfresh(benchSaid(message.leftOut));
+    console.printAfresh([...ofBuild, ...benchSaid(message.leftOut)]);
+    builder.load();
   },
-  refused({ why, words }) {
-    become("stopped");
-    const lines = textOf(words).split("\n").filter((line) => line !== "");
-    console.printAfresh(lines.length === 0
-      ? [said(`The board does not start this program (${why}).`)]
-      : lines.map((text) => ({ text, isOfBoard: true })));
+  refused({ why, words, marks }) {
+    const lines = linesIn(textOf(words)).map((text) => ({ text, isOfBoard: true }));
+    rests(...(lines.length === 0 ? [said(`The board does not start this program (${why}).`)] : lines));
+    showMistakes(marks);
+    builder.load();
   },
   shown(message) {
     for (const { device, reading } of message.changes) {
@@ -85,15 +127,72 @@ const player = madePlayer({
       picture.show(device, reading);
     }
     console.print(saidIn(message));
+    const faults = message.lines.flatMap(({ marks }) => marks);
+    if (faults.length > 0) desk.mark(faults.slice(-1));
+    noteBusy(message.activity === "busy");
   },
+  silent: () => renewBoard("The board did not answer for a while and was reset. Press Run to start the program again."),
 });
+let boardWorker: Worker | undefined;
+
+// Ends the board.  The next program makes another, so one that cannot come is not asked
+// for without end.
+function renewBoard(why: string): void {
+  end(boardWorker);
+  boardWorker = undefined;
+  if (state === "runs") rests(said(why));
+}
+
+// Where no board ever answered, none has come, or none can run here.
+function boardFell(): void {
+  if (!player.hasAnswered()) return broken();
+  player.renewed();
+  renewBoard("The board failed at this program, which is a defect of this page, and was reset.");
+}
+
 const hands = madeHands({
   key: over.button, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
   picture, does: player.set,
 });
 
-// The tab of the example that the visitor chose.
-let chosen = tabs[0]!;
+function ownStorage(): Storage | undefined {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+// The texts are what runs, so a change ends the program.
+function changed(isKept: boolean): void {
+  const { program, project } = desk.texts();
+  const unseen = [...new Set(unseenIn(`${program}\n${project}`).map(({ sign }) => sign))];
+  if (!callOff()) return;
+  rests(
+    said(isKept ? "Changed. Press Run." : "Changed. Press Run. This browser keeps no text for the page, so a reload loses it."),
+    ...(unseen.length === 0 ? [] : [said(`A red bar stands for a sign that does not show: ${unseen.map(named).join(", ")}.`)]),
+    ...(unseen.some(isTurn) ? [said("One of them turns the text around: from there on in its line, the caret may stand at another letter than it seems.")] : []),
+  );
+}
+
+const desk = madeDesk(tabs.map(({ dataset }) => dataset["example"]!), {
+  sheet: (name) => document.querySelector(`.sheet[data-of="${name}"]`)!,
+  back: byId("back"),
+  storage: ownStorage(),
+  changed,
+  replaced: () => choose(desk.name()),
+  run: () => {
+    if (state !== "coming") start();
+  },
+});
+
+// Marks what an answer to Run is about, and brings its words into view.
+function showMistakes(places: readonly Mark[]): void {
+  desk.mark(places);
+  out.scrollIntoView({ block: "nearest" });
+}
+
+const tabOf = (name: string): HTMLButtonElement => tabs.find(({ dataset }) => dataset["example"] === name)!;
 
 async function fetched(name: string): Promise<Uint8Array> {
   const answer = await fetch(new URL(name, import.meta.url));
@@ -103,45 +202,104 @@ async function fetched(name: string): Promise<Uint8Array> {
 
 const programs = madePrograms(async (name): Promise<Program> => {
   const [image, places] = await Promise.all(["img", "places"].map((kind) => fetched(`${name}.${kind}`)));
-  const named = tabs.find(({ dataset }) => dataset["example"] === name)!.dataset["libraries"]!.split(" ");
+  const named = tabOf(name).dataset["libraries"]!.split(" ");
   return { image: image!, places: places!, libraries: (Object.keys(library) as Library[]).filter((name) => named.includes(name)) };
 });
 
-function start(): void {
-  if (state === "broken") return;
+let compilerWorker: Worker | undefined;
+const WITHOUT_COMPILER = "This browser cannot run the compiler, so here the examples run as they are. A newer browser takes a changed program, and so does smlmc on a computer.";
+const GAVE_UP: Readonly<Record<Parameters<BuildersPage["gaveUp"]>[0], string>> = {
+  deep: "The program is nested too deep for this page, or is too long a chain. smlmc on a computer goes further.",
+  long: "The program takes too long to build in this page. smlmc on a computer takes the time that it needs.",
+  defect: "The compiler failed at this program, which is a defect of the compiler. It is ready for another.",
+  lost: "The compiler did not come. Press Run to ask for it again.",
+};
+const builder = madeBuilder({
+  renew() {
+    end(compilerWorker);
+    compilerWorker = madeWorker("compiler_worker.js", builder.take, builder.fell);
+  },
+  send: (message) => compilerWorker!.postMessage(message),
+  built({ said: words, ...program }) {
+    ofBuild = linesIn(words).map(said);
+    run(program);
+  },
+  failed({ said: words, marks }) {
+    rests(...linesIn(words).map((text, i) => ({ text, isOfBoard: i === 0 })));
+    showMistakes(marks);
+  },
+  gaveUp: (why) => rests(said(GAVE_UP[why])),
+  unable() {
+    desk.readOnly();
+    show(byId("honest"), WITHOUT_COMPILER);
+    if (state === "builds") rests(said(WITHOUT_COMPILER));
+  },
+});
+
+// Ends what runs or is to run.  A broken board stays as it is, and false is given.
+function callOff(): boolean {
   player.stop();
+  builder.callOff();
+  programs.callOff();
+  desk.mark([]);
+  ofBuild = [];
+  return state !== "broken";
+}
+
+function run(program: Program): void {
+  busySince = undefined;
+  isBusySaid = false;
+  become("runs");
+  player.run(program, crypto.getRandomValues(new Uint32Array(1))[0]!);
+}
+
+// A text as its file has it.
+const whole = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
+const bytesIn = (text: string): number => new TextEncoder().encode(text).length;
+
+// Builds what the visitor wrote, and runs it.
+function build(): void {
+  const { program, project } = desk.texts();
+  const texts = { name: desk.name(), program: whole(program), project: whole(project) };
+  if (bytesIn(texts.program) > constants.programBytes || bytesIn(texts.project) > constants.projectBytes) {
+    return rests(said(`This page takes a program of ${constants.programBytes} bytes and a project file of ${constants.projectBytes}, and here is more.`));
+  }
+  become("builds");
+  console.printAfresh([said(builder.isReady() ? "Building." : "The compiler is loading, and then it builds this.")]);
+  builder.build(texts);
+}
+
+function start(): void {
+  if (!callOff()) return;
+  if (!desk.isShipped()) return build();
   become("coming");
-  programs.ask(chosen.dataset["example"]!, (program) => {
-    become("runs");
-    player.run(program, crypto.getRandomValues(new Uint32Array(1))[0]!);
-  }, () => {
-    become("stopped");
-    console.printAfresh([said("The program did not come. Press Run to ask for it again.")]);
-  });
+  programs.ask(desk.name(), run, () => rests(said("The program did not come. Press Run to ask for it again.")));
 }
 
 function stop(): void {
-  player.stop();
-  become("stopped");
-  console.printAfresh([said("Stopped.")]);
+  callOff();
+  rests(said("Stopped."));
 }
 
 function broken(): void {
-  programs.callOff();
-  player.stop();
+  callOff();
   become("broken");
   console.printAfresh([said("The board does not run here. Loading the page again may help; an old browser cannot run it.")]);
 }
 
-function choose(tab: HTMLButtonElement): void {
-  chosen = tab;
+function choose(name: string): void {
+  desk.choose(name);
   lay([]);
-  for (const each of tabs) each.setAttribute("aria-pressed", String(each === tab));
+  for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab === tabOf(name)));
   for (const each of document.querySelectorAll<HTMLElement>("[data-of]")) {
-    each.hidden = each.dataset["of"] !== tab.dataset["example"];
+    each.hidden = each.dataset["of"] !== name;
   }
   pointAt(undefined);
-  start();
+  if (desk.isShipped()) return start();
+  // A text of the visitor's own waits for Run.
+  if (!callOff()) return;
+  rests(said("This is your own text. Press Run."));
+  builder.load();
 }
 
 // The line of the project file and the part in the picture that a device joins are
@@ -152,30 +310,30 @@ function pointAt(device: number | undefined, words = HINT): void {
   picture.mark(device);
   show(byId("info"), contact === undefined ? words
     : `${placed!.field}: ${called(placed!.part)} on ${picture.described(contact)}`);
-  for (const line of document.querySelectorAll<HTMLElement>(".project [data-names]")) {
-    line.classList.toggle("lit", contact !== undefined && line.dataset["names"] === contact);
-  }
+  desk.light(placed?.field);
 }
 board.addEventListener("pointerover", ({ target }) => {
   const under = target as Element;
   pointAt(picture.deviceAt(under), under.closest<SVGElement>("[data-says]")?.dataset["says"]);
 });
 const tools = byId("tools");
-tools.addEventListener("pointerover", ({ target }) => {
-  const contact = (target as Element).closest<HTMLElement>("[data-names]")?.dataset["names"];
-  const device = bench.findIndex(({ contacts }) => contact !== undefined && contacts.includes(contact));
+tools.addEventListener("pointermove", ({ target, clientY }) => {
+  const key = (target as Element).closest(".project") === null ? undefined : desk.keyAt(clientY);
+  const device = bench.findIndex(({ field }) => field === key);
   pointAt(device < 0 ? undefined : device);
 });
 for (const place of [board, tools]) place.addEventListener("pointerleave", () => pointAt(undefined));
 
-worker.onmessage = ({ data }) => player.take(data);
-worker.onerror = broken;
 player.hide(document.hidden);
 document.addEventListener("visibilitychange", () => player.hide(document.hidden));
+setInterval(() => {
+  player.second();
+  builder.second();
+}, 1000);
 madeFigures(byId);
 go.addEventListener("click", () => {
-  if (state === "runs") stop();
+  if (isAtWork()) stop();
   else if (state === "stopped") start();
 });
-for (const tab of tabs) tab.addEventListener("click", () => choose(tab));
-choose(chosen);
+for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset["example"]!));
+choose(desk.name());

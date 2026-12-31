@@ -189,4 +189,10 @@ SMLM_PAGE_EXPORT(line_cut) bool	smlm_page_line_cut(void);
 SMLM_PAGE_EXPORT(words) uint32_t	smlm_page_words(void);
 SMLM_PAGE_EXPORT(words_address) const uint8_t	*smlm_page_words_address(void);
 
+/*
+ * The line of the author's text that the line of those words beginning at offset names:
+ * above 0 a line of the program, below 0 one of the project file, 0 for none.
+ */
+SMLM_PAGE_EXPORT(words_about) int32_t	smlm_page_words_about(uint32_t offset);
+
 #endif /* !SMLM_PAGE_H */

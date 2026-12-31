@@ -21,6 +21,8 @@ enum {
 	PLACES = 128,
 	PROJECT_BYTES = 8192,
 	WORDS_BYTES = 8192,
+	/* The lines of words that say which line of the author's they name. */
+	ABOUTS = 64,
 	/* The report's reader is there for the whole of the program. */
 	OPENING = 1,
 };
@@ -44,6 +46,12 @@ static struct {
 	project_need_t	needs[PLACES];
 	project_class_t	classes[PLACES];
 	bool		has_project;
+
+	uint32_t	about_count;
+	struct {
+		uint32_t	offset;	/* of the words' line */
+		int32_t		line;	/* as smlm_page_words_about() gives it */
+	} abouts[ABOUTS];
 
 	uint32_t	count;
 	bool		cut;
@@ -99,11 +107,23 @@ take([[maybe_unused]] void *context, const char *bytes, size_t count)
 	said.count += (uint32_t)count;
 }
 
+/* A line past the room goes without: it says its place in words. */
+static void
+note_about([[maybe_unused]] void *context, sink_source_t source, uint32_t line)
+{
+	if (said.about_count == ABOUTS || line > INT32_MAX)
+		return;
+	said.abouts[said.about_count].offset = said.count;
+	said.abouts[said.about_count].line = source == SINK_PROGRAM ?
+	    (int32_t)line : -(int32_t)line;
+	said.about_count++;
+}
+
 /* Says of the report that has come what the one before it did not. */
 static void
 say_report(void)
 {
-	const sink_t to = { .take = take };
+	const sink_t to = { .take = take, .about = note_about };
 	const smlm_slot_report_t *const report = &said.reader.report;
 	const project_t *const project = said.has_project ? &said.project : NULL;
 
@@ -155,6 +175,7 @@ smlm_page_words_make(uint64_t now)
 	size_t count;
 
 	said.count = 0;
+	said.about_count = 0;
 	said.cut = false;
 	if (said.refused) {
 		said.refused = false;
@@ -178,6 +199,15 @@ smlm_page_words_make(uint64_t now)
 		said.count += sizeof(cut_mark) - 1;
 	}
 	return (said.count);
+}
+
+int32_t
+smlm_page_words_about(uint32_t offset)
+{
+	for (uint32_t i = 0; i < said.about_count; i++)
+		if (said.abouts[i].offset == offset)
+			return (said.abouts[i].line);
+	return (0);
 }
 
 const uint8_t *

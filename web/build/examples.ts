@@ -12,7 +12,7 @@ export type Example = {
 export const examples: readonly Example[] = [
   {
     name: "blink", tab: "Blink",
-    says: "A loop is a function that calls itself. The light is on for 250 thousandths of a second, then off as long.",
+    says: "A loop is a function that calls itself. Change each 250, the thousandths of a second that it waits, to 50 and press Run.",
   },
   {
     name: "switch", tab: "Button",

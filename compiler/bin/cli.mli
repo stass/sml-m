@@ -32,6 +32,7 @@ type output =
   | File of file
   | Image of {
       sources : string list;
+      libraries : string list;  (** those that the project file itself names *)
       image : file;
       kinds : file option;
           (** the table of kinds that the verifier is handed, of an image with a
@@ -41,13 +42,15 @@ type output =
   | Files of { sources : string list; files : file list }
 
 (** The answer: what to write; text for standard output and standard
-    error; the exit status.  Smlmc writes first; if that fails, or the
+    error; the places of the diagnostics in the latter, in their order, for whoever shows
+    the source; the exit status.  Smlmc writes first; if that fails, or the
     verifier does not admit an image, it reports that in place of the
     rest. *)
 type outcome = {
   status : int;
   stdout : string;
   stderr : string;
+  places : Span.t list;
   output : output;
 }
 

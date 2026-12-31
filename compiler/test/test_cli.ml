@@ -495,7 +495,7 @@ let any_manifest_answered () =
   List.iter
     (fun (text, start) ->
       match Manifest.read ~path:"M" text with
-      | Error reason -> Alcotest.(check bool) reason true (String.starts_with ~prefix:start reason)
+      | Error { Toml_table.text = reason; _ } -> Alcotest.(check bool) reason true (String.starts_with ~prefix:start reason)
       | Ok _ -> Alcotest.fail "read")
     [ ("a.b = 1\n[[a]]\n", "M:2:1: not TOML: "); ("[process.x]\n[[process]]\n", "M:2:1: not TOML: ");
       ("a = \"\"\"x\"", "M:1:1: not TOML: ") ];
@@ -524,7 +524,7 @@ let any_manifest_answered () =
 (* The image an answer writes. *)
 let image (outcome : Cli.outcome) =
   match outcome.output with
-  | Image { sources; image; kinds; beside } ->
+  | Image { sources; libraries = _; image; kinds; beside } ->
     Alcotest.(check (list string)) "sources" [ "p.sml" ] sources;
     Alcotest.(check string) "path" "p.img" image.path;
     Alcotest.(check string) "role" "IMAGE" (Cli.role_word image.role);
@@ -739,6 +739,35 @@ let excerpts_bounded () =
   let count holds = List.length (List.filter holds (String.split_on_char '\n' outcome.stderr)) in
   Alcotest.(check int) "diagnostics" 25 (count (String.starts_with ~prefix:"smlmc build: "));
   Alcotest.(check int) "marks" 20 (count (fun line -> String.contains line '^'))
+
+(* Whoever shows the two texts gets the place of each diagnostic of theirs, where it has
+   one, and of a build the libraries that the project file itself names. *)
+let places_and_libraries () =
+  let shipped : Libraries.shipped list =
+    [ { name = "one"; source = "structure One = struct val one = 1 end\n";
+        project_file = Some "libraries = [\"two\"]\n" };
+      { name = "two"; source = "structure Two = struct val two = 2 end\n"; project_file = None } ]
+  in
+  let told what ?(toml = "") ?(sml = "fun main () = 0\n") places libraries =
+    let read = fst (reader [ ("p.toml", toml); ("p.sml", sml) ]) in
+    let outcome = Cli.run ~read ~shipped [ "build"; "p.toml"; "p.sml"; "p.img" ] in
+    let place ({ file; start; stop } : Span.t) =
+      Printf.sprintf "%s %d:%d %d:%d" (Source_text.escaped_path file) start.line start.column
+        stop.line stop.column
+    in
+    Alcotest.(check (list string)) what places (List.map place outcome.places);
+    Alcotest.(check (list string)) (what ^ ", its libraries") libraries
+      (match outcome.output with Image { libraries; _ } -> libraries | Nothing | File _ | Files _ -> [])
+  in
+  told "a build" ~toml:"libraries = [\"one\"]\n" [] [ "one" ];
+  told "the program" ~sml:"fun main () =\n  1 + true\n" [ "p.sml 2:3 2:11" ] [];
+  told "each match" ~sml:"fun f (x : int option) = case x of SOME y => y\nfun g (x : int option) = case x of SOME y => y\nfun main () = f NONE + g NONE\n"
+    [ "p.sml 1:26 1:47"; "p.sml 2:26 2:47" ] [];
+  told "a key" ~toml:"[app]\n\n  max_message_byte = 4\n" [ "p.toml 3:3 4:1" ] [];
+  told "no TOML" ~toml:"[app]\nmax_message_bytes : 4\n" [ "p.toml 2:19 3:1" ] [];
+  told "a library that is nowhere" ~toml:"# of ours\nlibraries = [\"three\"]\n" [ "p.toml 2:1 3:1" ] [];
+  told "an entry that is nowhere" ~toml:"[[process]]\nentry = \"other\"\n" [] [];
+  told "a table that the program gives no reason for" ~toml:"[devices]\nled = \"GP15\"\n" [ "p.toml 2:1 3:1" ] []
 
 (* Every match the program gets wrong, in source order. *)
 let every_match_refusal =
@@ -1945,5 +1974,6 @@ let () =
             Alcotest.test_case name `Quick (build_refuses text diagnostic))
           refusals
         @ [ Alcotest.test_case "excerpts bounded" `Quick excerpts_bounded;
+            Alcotest.test_case "places and libraries" `Quick places_and_libraries;
           Alcotest.test_case "every match refusal" `Quick
               every_match_refusal ] ) ]

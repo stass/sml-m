@@ -58,7 +58,7 @@ let names () =
     let manifest = Manifest.read ~path:"p.toml" ("libraries = " ^ libraries ^ "\n") in
     match manifest with
     | Ok _ -> Alcotest.failf "%s: read" what
-    | Error text -> Alcotest.(check string) what ("p.toml:1:1: libraries " ^ reason) text
+    | Error { Toml_table.text = text; _ } -> Alcotest.(check string) what ("p.toml:1:1: libraries " ^ reason) text
   in
   let form = ", and the name of a library is lower-case letters and digits, a letter first" in
   of_line "a capital" {|["Servo"]|} ({|names "Servo"|} ^ form ^ {|: write "servo"|});
@@ -71,7 +71,7 @@ let names () =
   of_line "too many" (many (Library.most_libraries + 1))
     "names more than 64 libraries, the most that a build may have";
   match Manifest.read ~path:"p.toml" ({|libraries = ["b", "a", "b"]|} ^ "\n") with
-  | Error text -> failwith text
+  | Error { Toml_table.text = text; _ } -> failwith text
   | Ok { libraries; _ } ->
     Alcotest.(check (list string)) "a name twice is one" [ "b"; "a" ] (Library_names.names libraries)
 
@@ -122,7 +122,7 @@ let a_file_that_cannot_be_read () =
     in
     match Libraries.read reader ~shipped:[ one ] manifest.libraries with
     | Ok _ -> Alcotest.fail "passed over"
-    | Error text -> text
+    | Error { Toml_table.text; _ } -> text
   in
   List.iter
     (fun path ->
@@ -545,13 +545,15 @@ let any_bytes_get_an_answer () =
   let printable = String.for_all (fun byte -> ' ' <= byte && byte <= '~') in
   let answered = function
     | Ok _ -> ()
-    | Error reason -> Alcotest.(check bool) reason true (printable reason)
+    | Error { Toml_table.text; _ } -> Alcotest.(check bool) text true (printable text)
   in
   for _ = 1 to 4000 do
     let text = changed (changed text) in
     (match Manifest.read ~path:"p.toml" text with
     | Error _ as refused -> answered refused
-    | Ok manifest -> answered (App_fixture.libraries_of ~shipped:[ one ] manifest));
+    | Ok manifest ->
+      App_fixture.libraries_of ~shipped:[ one ] manifest
+      |> Result.iter_error (fun text -> Alcotest.(check bool) text true (printable text)));
     answered (Library_names.of_library "one" ~path:"one/one.toml" text)
   done
 

@@ -106,7 +106,7 @@ let asks_inside path =
     Result.bind (Toml_table.read Sound_table.of_top ~path:"p.toml" text) (Sound_table.converted ~libraries:Sound_project.libraries reader)
   in
   List.for_all stays_inside !asked
-  && match answer with Ok _ -> false | Error reason -> is_ascii_line reason
+  && match answer with Ok _ -> false | Error { Toml_table.text = reason; _ } -> is_ascii_line reason
 
 let target ~name ~count ~seed gen property =
   QCheck_alcotest.to_alcotest

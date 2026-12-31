@@ -9,7 +9,7 @@ const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
 export const textOf = (bytes: Uint8Array): string => utf8.decode(bytes);
 
-// A line, and whether it is the board's, on what became of the program.
+// A line, and whether it is the board's or the compiler's, on what became of the program.
 export type Said = { readonly text: string; readonly isOfBoard: boolean };
 
 const lostWords = (count: number): Said[] =>
@@ -30,6 +30,13 @@ export type Console = {
   printAfresh(lines: readonly Said[]): void;
 };
 
+// The most that is printed at once: a text may have thousands of mistakes.
+const LINES_AT_ONCE = 100;
+
+const bounded = (lines: readonly Said[]): Said[] =>
+  lines.length <= LINES_AT_ONCE ? [...lines]
+    : [...lines.slice(0, LINES_AT_ONCE), { text: `(${lines.length - LINES_AT_ONCE} more lines)`, isOfBoard: false }];
+
 export function madeConsole(element: Element): Console {
   let kept: Said[] = [];
   function draw(lines: Said[]): void {
@@ -45,6 +52,10 @@ export function madeConsole(element: Element): Console {
     print(lines) {
       if (lines.length > 0) draw([...kept, ...lines].slice(-LINES_KEPT));
     },
-    printAfresh: (lines) => draw([...lines]),
+    // The same again is not said again by a screen reader.
+    printAfresh(lines) {
+      const next = bounded(lines);
+      if (JSON.stringify(next) !== JSON.stringify(kept)) draw(next);
+    },
   };
 }

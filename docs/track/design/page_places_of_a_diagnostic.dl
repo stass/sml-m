@@ -9,4 +9,5 @@ item(id: :page_places_of_a_diagnostic, title: "The page marks a diagnostic's lin
     smlmc's output. Better: the module gives the places beside the text, from where the text is
     made. Plan row Y1.6c needs them first.
     """).
+  closed(as: :done, note: "The compiler's answer has the places of its diagnostics (Cli.outcome, Toml_table.refused), and the board's module the line that each line of smlm's words is about (sink_about, words_about). Nothing reads them out of the words.").
 }

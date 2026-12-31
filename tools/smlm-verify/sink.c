@@ -38,6 +38,13 @@ sink_numbered(sink_t to, const char *before, uint64_t number, const char *after)
 	sink_text(to, after);
 }
 
+void
+sink_about(sink_t to, sink_source_t source, uint32_t line)
+{
+	if (to.about != NULL)
+		to.about(to.context, source, line);
+}
+
 size_t
 text_length(const char *text)
 {

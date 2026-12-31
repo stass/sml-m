@@ -24,7 +24,7 @@ let libraries =
   let read (manifest : Manifest.t) = Libraries.read absent ~shipped:[ library ] manifest.libraries in
   match Result.bind (Manifest.read ~path:"p.toml" "libraries = [\"sound\"]\n") read with
   | Ok libraries -> libraries
-  | Error text -> failwith text
+  | Error { Toml_table.text = text; _ } -> failwith text
 
 let project_file lines = "libraries = [\"sound\"]\n[sounds]\n" ^ lines
 
@@ -38,6 +38,7 @@ let read ?(shipped = [ library ]) ~files (manifest : Manifest.t) =
   Result.bind (Libraries.read reader ~shipped manifest.libraries) (fun libraries ->
       Sound_table.converted ~libraries reader manifest.sounds
       |> Result.map (fun sounds -> (libraries, sounds)))
+  |> Result.map_error (fun ({ text; place = _ } : Toml_table.refused) -> text)
 
 let every_level ?(first = 0) count =
   Wav_files.mono_16 ~rate:16_000

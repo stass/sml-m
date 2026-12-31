@@ -684,7 +684,7 @@ let a_keyboard =
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
   let manifest =
-    match Manifest.read ~path:"p.toml" project with Ok manifest -> manifest | Error text -> fail "%s" text
+    match Manifest.read ~path:"p.toml" project with Ok manifest -> manifest | Error { Toml_table.text = text; _ } -> fail "%s" text
   in
   match compiled options manifest text with
   | Error text -> fail "not built: %s" text
@@ -1743,7 +1743,7 @@ let of_directory directory =
   let program source =
     let name = Filename.chop_suffix source ".sml" in
     match Manifest.read ~path:(name ^ ".toml") (read (name ^ ".toml")) with
-    | Error text -> fail "%s" text
+    | Error { Toml_table.text = text; _ } -> fail "%s" text
     | Ok manifest ->
         { App_programs.name; manifest; text = read source; settled = [];
           shows = [ "returns" ] }

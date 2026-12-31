@@ -14,7 +14,12 @@ export type Page = {
   started(message: StartedMessage): void;
   refused(message: RefusedMessage): void;
   shown(message: ShownMessage): void;
+  // The board has not answered for MOST_SILENT_SECONDS, and its program is given up.
+  silent(): void;
 };
+
+// Each run of a program comes back to the messages within a few milliseconds.
+export const MOST_SILENT_SECONDS = 10;
 
 export type Player = {
   // Ends what runs, and starts the program.
@@ -25,6 +30,11 @@ export type Player = {
   // Whether the page is hidden.  The board is paused while it is.
   hide(hidden: boolean): void;
   take(message: FromBoard): void;
+  // To be called each second.
+  second(): void;
+  // The board is gone, with its program.
+  renewed(): void;
+  hasAnswered(): boolean;
 };
 
 export function madePlayer(page: Page): Player {
@@ -32,6 +42,21 @@ export function madePlayer(page: Page): Player {
   let state: "ended" | "starting" | "runs" = "ended";
   let hidden = false;
   let frameIsDue = false;
+  // The first answer of all may be long in coming, with the board's files.  Those of a
+  // board that takes the place of another are here.
+  let hasAnswered = false;
+  // The seconds since something was asked that has no answer yet.
+  let silent: number | undefined;
+
+  function ask(message: ToBoard): void {
+    silent ??= 0;
+    page.send(message);
+  }
+
+  function renewed(): void {
+    state = "ended";
+    silent = undefined;
+  }
 
   // Only started and shown lead here, so there is no question on its way.
   function askAtFrame(): void {
@@ -39,14 +64,15 @@ export function madePlayer(page: Page): Player {
     frameIsDue = true;
     page.atFrame(() => {
       frameIsDue = false;
-      if (state === "runs") page.send({ message: "ask", run: number });
+      if (state === "runs") ask({ message: "ask", run: number });
     });
   }
 
   return {
     run({ image, libraries, places }, chance) {
       state = "starting";
-      page.send({ message: "run", run: ++number, image, libraries, chance, places });
+      silent = 0;
+      ask({ message: "run", run: ++number, image, libraries, chance, places });
       // A new run is not paused.
       if (hidden) page.send({ message: "pause", run: number });
     },
@@ -63,7 +89,16 @@ export function madePlayer(page: Page): Player {
       hidden = nowHidden;
       if (state !== "ended") page.send({ message: hidden ? "pause" : "resume", run: number });
     },
+    renewed,
+    hasAnswered: () => hasAnswered,
+    second() {
+      if (!hasAnswered || silent === undefined || ++silent < MOST_SILENT_SECONDS) return;
+      renewed();
+      page.silent();
+    },
     take(message) {
+      hasAnswered = true;
+      if (message.run === number) silent = undefined;
       if (message.run !== number || state === "ended") return;
       switch (message.message) {
         case "started":

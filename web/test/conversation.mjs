@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { madeCompiler } from "./compiler.mjs";
 
 const { SITE, SMLMC, RUNNER, WORK } = process.env;
 const FRAME_US = 16_667;
@@ -382,6 +383,11 @@ function assertAsNative(name, it) {
   const uncounted = (all) => all.map((line) => line.replace(/\d+ so far/, "N so far"));
   assert.deepEqual(uncounted(words), uncounted(native.words.slice(0, words.length)));
   assert.equal(words.length > 0, name === "restart");
+  // The line that the words name is told as a number too.
+  for (const { text, marks } of it.lines.filter(({ by }) => by === "board")) {
+    const [, file, line] = /^(\w+\.sml):(\d+): /.exec(Buffer.from(text).toString());
+    assert.deepEqual([file, marks], ["restart.sml", [{ source: "program", line: Number(line), from: 0, to: 0 }]]);
+  }
 }
 
 for (const name of Object.keys(HANDS)) {
@@ -400,6 +406,7 @@ test("a seeded worker shows the page something else", async () => {
     ["melody", "a buzzer read as a light", "buzzer: module.pitch", "buzzer: module.brightness"],
     ["dimmer", "no share", "light: module.brightness", "light: () => 1"],
     ["restart", "no words", "unsaid = [{ ...first, lost }, ...more];", "unsaid = [];"],
+    ["restart", "a mark at another line", "Math.abs(about)", "Math.abs(about) + 1"],
     ["restart", "no places", "module.project_room_for(places.length)", "0"],
   ];
   for (const [name, what, right, wrong] of seeds) {
@@ -605,12 +612,28 @@ test("a buzzer beside another PWM output has no part, nor has the other", async 
   assert.deepEqual(readings.map(({ part, reading }) => [part, reading]), [["light", 1]]);
 });
 
+test("a program that the visitor changed is built in the page and runs on the board", async () => {
+  const { builder, answer, end } = await madeCompiler(SITE);
+  const project = readFileSync("web/examples/blink.toml", "utf8");
+  const program = readFileSync("examples/blink/blink.sml", "utf8").replaceAll("onds 250", "onds 120");
+  builder.build({ name: "blink", project, program });
+  const { what, image, places, libraries } = await answer();
+  await end();
+  assert.equal(what, "built");
+  const { player, light, said, pass } = await meeting();
+  player.run({ image, places, libraries }, 1);
+  pass(0.45 * SECOND_US);
+  assertSwitchedAt(light, [0, 120, 240, 360]);
+  assertOrderly(said);
+});
+
 test("a refusal of the load is said in the board's words", async () => {
   const program = built("elsewhere", readFileSync("examples/blink/blink.sml", "utf8"), { toml: '[devices]\nled = "GP23"\n' });
-  const { player, words, pass } = await meeting();
+  const { player, words, said, pass } = await meeting();
   player.run(program, 1);
   pass(0.1 * SECOND_US);
   const told = Buffer.from(words[0]).toString();
+  assert.deepEqual(said.find(({ message }) => message === "refused").marks, [{ source: "project", line: 2, from: 0, to: 0 }]);
   assert.match(told, /^elsewhere\.toml:2: led = "GP23": this board has no output pin GP23\./);
   assert.equal(told, natively("elsewhere", program, 0, []).words.map((line) => `${line}\n`).join(""));
 });

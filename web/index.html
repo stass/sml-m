@@ -37,7 +37,7 @@
   <div class="tools" id="tools">
     <div class="tabs" id="tabs" role="group" aria-label="Examples">{{tabs}}</div>
     {{sheets}}
-    <div class="act"><button id="go" type="button" aria-disabled="true">Run</button>{{says}}</div>
+    <div class="act"><button id="go" type="button" aria-disabled="true">Run</button><div>{{says}}<button id="back" type="button" hidden>Put the example back</button></div></div>
   </div>
   <div class="stage">
     <nav aria-label="Page"><span>Nothing is released yet</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
@@ -46,7 +46,7 @@
     <div class="below"><p id="info"></p><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label></div>
     <pre id="out" role="status"></pre>
     <noscript><p>The board runs in a browser that has scripts on.</p></noscript>
-    <p class="honest">This is SML/M's own runtime, in your browser, with the program above. It cannot take a changed program here yet. A hidden tab pauses it.</p>
+    <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run. What you write stays in this browser. A hidden tab pauses the board.</p>
   </div>
 </section>
 

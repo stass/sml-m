@@ -28,7 +28,7 @@ val none : shipped list -> t
     are refused: one that neither place has, one that cannot be read or whose project
     file is refused, one that names itself through others, or more than a build may
     have. *)
-val read : reader -> shipped:shipped list -> Library_names.t -> (t, string) result
+val read : reader -> shipped:shipped list -> Library_names.t -> (t, Toml_table.refused) result
 
 (** Whether the program itself names the library [name]. *)
 val names_library : t -> string -> bool

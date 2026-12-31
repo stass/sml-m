@@ -419,6 +419,7 @@ most(shape: :shown, field: :lines, bound: :frame_lines).
 
 field(shape: :build, position: 2, name: :project, form: :text).
 field(shape: :build, position: 3, name: :program, form: :text).
+field(shape: :build, position: 4, name: :name, form: :text).      # what the page calls its files, NAME.toml and NAME.sml
 most(shape: :build, field: :project, bound: :project_bytes).
 most(shape: :build, field: :program, bound: :program_bytes).
 
@@ -459,8 +460,8 @@ most(shape: :line, field: :marks, bound: :line_marks).
 
 field(shape: :mark, position: 1, name: :source, form: :choice).
 field(shape: :mark, position: 2, name: :line, form: :number).    # from 1
-field(shape: :mark, position: 3, name: :from, form: :number).    # the first column, from 1; 0 for the whole line
-field(shape: :mark, position: 4, name: :to, form: :number).      # the last column
+field(shape: :mark, position: 3, name: :from, form: :number).    # the first column, from 1, in bytes; 0 for the whole line
+field(shape: :mark, position: 4, name: :to, form: :number).      # the last column; 0 for the end of the line
 of(shape: :mark, field: :source, name: :source).
 
 forbid field_gap if field(shape: s, position: p), p > 1, q = p - 1, not field(shape: s, position: q).

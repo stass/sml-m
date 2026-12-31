@@ -435,4 +435,6 @@ let judged top =
   one_list_of_operations kinds;
   { structure; basis = flag_stated top "basis"; kinds = List.map fst kinds }
 
-let read = Toml_table.read judged
+let read ~path text =
+  Toml_table.read judged ~path text
+  |> Result.map_error (fun ({ text; place = _ } : Toml_table.refused) -> text)

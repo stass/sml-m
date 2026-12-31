@@ -6,7 +6,7 @@
 
 import {
   constants, library, partByCode, showing, showingByCode, startByCode, takes,
-  type Activity, type Change, type FromBoard, type Line, type Part, type Placed, type RunMessage,
+  type Activity, type Change, type FromBoard, type Line, type Mark, type Part, type Placed, type RunMessage,
   type SetMessage, type Start, type ToBoard,
 } from "./page_tables.ts";
 
@@ -36,6 +36,9 @@ type Module = {
   line_cut(): number;
   words(): number;
   words_address(): number;
+  // Of the line of the words that begins there: above 0 a line of the program, below 0
+  // one of the project file.
+  words_about(offset: number): number;
 };
 
 export type Around = {
@@ -65,18 +68,12 @@ const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 const fitsSigned = (value: number): boolean => value === (value | 0);
 const fitsUnsigned = (value: number): boolean => value === value >>> 0;
 
-// Words of smlm as a line of a message, which has room for so many bytes.
-export function ofBoard(words: Uint8Array): Line {
+// Words of smlm as a line of a message, which has room for so many bytes, and what they
+// are about, as the module tells it.
+export function ofBoard(words: Uint8Array, about = 0): Line {
   const text = words.slice(0, constants.wordsBytes);
-  return { by: "board", text, cut: text.length < words.length, lost: 0, marks: [] };
-}
-
-function linesOf(words: Uint8Array): Line[] {
-  const lines: Line[] = [];
-  for (let from = 0, end; (end = words.indexOf(NEWLINE, from)) >= 0; from = end + 1) {
-    lines.push(ofBoard(words.subarray(from, end)));
-  }
-  return lines;
+  const marks: Mark[] = about === 0 ? [] : [{ source: about > 0 ? "program" : "project", line: Math.abs(about), from: 0, to: 0 }];
+  return { by: "board", text, cut: text.length < words.length, lost: 0, marks };
 }
 
 // A board of the module's bytes, which takes the page's messages.
@@ -158,6 +155,16 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     return bytesAt(module.words_address(), count).slice();
   }
 
+  // The same, a line at a time.
+  function wordLines(): Line[] {
+    const all = words();
+    const lines: Line[] = [];
+    for (let from = 0, end; (end = all.indexOf(NEWLINE, from)) >= 0; from = end + 1) {
+      lines.push(ofBoard(all.subarray(from, end), module.words_about(from)));
+    }
+    return lines;
+  }
+
   function contactOf(device: number): string {
     const rest = new Uint8Array(module.memory.buffer, module.device_contact(device) >>> 0);
     return utf8.decode(rest.subarray(0, rest.indexOf(0)));
@@ -181,7 +188,9 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
   function run(message: RunMessage): FromBoard {
     const why = start(message);
     if (why !== "started") {
-      return { message: "refused", run: message.run, why, words: ofBoard(words()).text, marks: [] };
+      // The first line of the words says where, if any does.
+      const { text, marks } = ofBoard(words(), module.words_about(0));
+      return { message: "refused", run: message.run, why, words: text, marks };
     }
     const bench = Array.from({ length: module.devices() }, (_, device) => placed(device));
     readings = bench.flatMap(({ part }, device) => {
@@ -225,7 +234,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
         lines.push({ by: "program", text, cut: module.line_cut() !== 0, lost, marks: [] });
         continue;
       }
-      const [first, ...more] = linesOf(words());
+      const [first, ...more] = wordLines();
       if (first === undefined) return { lines, lost };
       unsaid = [{ ...first, lost }, ...more];
       lines.push(...unsaid.splice(0, room - lines.length));

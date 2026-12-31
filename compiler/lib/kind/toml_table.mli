@@ -14,11 +14,15 @@ val max_bytes : int
     it. *)
 type t
 
+(** Why a text is refused: one line, and the place that it opens with, where it opens
+    with one, from the column at fault to the end of its line. *)
+type refused = { text : string; place : Span.t option }
+
 (** [read judge ~path text] is what [judge] makes of the top level of [text], the
     file at [path], or why the text is refused: it is not TOML, or [judge]
     refused it.  The reason has no line where the whole text is at fault or is
     too tangled to find the place soon. *)
-val read : (t -> 'a) -> path:string -> string -> ('a, string) result
+val read : (t -> 'a) -> path:string -> string -> ('a, refused) result
 
 (** The top level where there is no file: it states nothing, and a refusal of it
     names no place and says that there is no project file. *)
@@ -26,7 +30,7 @@ val none : t
 
 (** [judged judge] is what [judge] makes of tables that a [read] kept, or its
     refusal of them, as [read] words it. *)
-val judged : (unit -> 'a) -> ('a, string) result
+val judged : (unit -> 'a) -> ('a, refused) result
 
 (** {1 Places} *)
 

@@ -5,8 +5,8 @@
 //
 //	node --test site.mjs
 //
-// Run where the repository begins.  In the environment are TABLES, TYPESCRIPT, MODULE
-// and IMAGES, as web/build/site.ts has them, SITE, which it wrote, and WORK, a
+// Run where the repository begins.  In the environment are TABLES, TYPESCRIPT, MODULE,
+// COMPILER and IMAGES, as web/build/site.ts has them, SITE, which it wrote, and WORK, a
 // directory of this test's own.
 
 import assert from "node:assert/strict";
@@ -17,10 +17,10 @@ import { test } from "node:test";
 import { drawing, pictured } from "../build/drawing.ts";
 import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
-import { painted } from "../build/paint.ts";
+import { drawnProgram, painted } from "../build/paint.ts";
 import { places, wayTo } from "../wiring.ts";
 
-const { TABLES, TYPESCRIPT, MODULE, IMAGES, SITE, WORK } = process.env;
+const { TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, SITE, WORK } = process.env;
 
 rmSync(WORK, { recursive: true, force: true });
 
@@ -30,14 +30,14 @@ function changed(path, right, wrong) {
   writeFileSync(path, text.replace(right, wrong));
 }
 
-// What the build says of web/ and the tables with this fault.
-function saidOf(name, file, right, wrong) {
+// What the build says of web/ and the tables with this fault, and of these images.
+function saidOf(name, file, right, wrong, images = IMAGES) {
   const place = join(WORK, name);
   mkdirSync(place, { recursive: true });
   cpSync("web", join(place, "web"), { recursive: true });
   cpSync(join(TABLES, "page_tables.ts"), join(place, "page_tables.ts"));
   changed(join(place, file), right, wrong);
-  const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULE, IMAGES, join(place, "work"), join(place, "site")];
+  const words = [join(place, "web/build/site.ts"), place, TYPESCRIPT, MODULE, COMPILER, images, join(place, "work"), join(place, "site")];
   const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
   assert.equal(status, 1, stderr);
   assert.ok(!existsSync(join(place, "site")), "a site is written all the same");
@@ -76,7 +76,7 @@ test("code that writes markup into the page is refused", () => {
 test("a site over the page's own source is refused", () => {
   const place = join(WORK, "over");
   cpSync("web", join(place, "web"), { recursive: true });
-  const words = [join(place, "web/build/site.ts"), TABLES, TYPESCRIPT, MODULE, IMAGES, join(place, "work"), join(place, "web")];
+  const words = [join(place, "web/build/site.ts"), TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
   assert.notEqual(spawnSync(process.execPath, words).status, 0);
   assert.ok(existsSync(join(place, "web/index.html")));
 });
@@ -110,9 +110,20 @@ test("an address is told from a comment and from the name of SVG", () => {
   }
 });
 
-test("the libraries that a project file names stand in one line, or it is refused", () => {
-  assert.match(saidOf("libraries", "web/examples/melody.toml", '["button", "tone"]', '["button",\n"tone"]'),
-    /melody\.toml names libraries in no line of their own/);
+test("a stale image is refused: one that the page's compiler does not make of the texts", () => {
+  // The texts changed, and smlmc was not asked again.
+  assert.match(saidOf("stale_project", "web/examples/blink.toml", "GP15", "GP16"), /blink\.img is stale/);
+  const images = join(WORK, "images");
+  cpSync(IMAGES, images, { recursive: true });
+  const image = readFileSync(join(images, "melody.img"));
+  image[image.length - 1] ^= 1;
+  writeFileSync(join(images, "melody.img"), image);
+  const same = ["web/page.css", "flat yellow", "flat yellow"];
+  assert.match(saidOf("stale_image", ...same, images), /melody\.img is stale/);
+  assert.match(saidOf("mistake", "web/examples/blink.toml", "led", "lamp"), /does not build blink: smlmc build: \S*blink\.toml:2:1: /);
+});
+
+test("the site names the libraries that the compiler read, however the file writes them", () => {
   const page = readFileSync(join(SITE, "index.html"), "utf8");
   const tabs = [...page.matchAll(/data-example="(\w+)" data-libraries="([^"]*)"/g)].map(([, name, libraries]) => [name, libraries]);
   assert.deepEqual(tabs.map(([name]) => name), examples.map(({ name }) => name));
@@ -129,6 +140,7 @@ test("the text of a program is painted and never markup, and stays as it was", (
   for (const { name } of examples) {
     const program = readFileSync(join("examples", name, `${name}.sml`), "utf8");
     assert.equal(textIn(painted(program)), `${program.trimEnd()}\n`, name);
+    assert.equal(textIn(drawnProgram(program)), `${program.trimEnd()}\n`, name);
   }
 });
 

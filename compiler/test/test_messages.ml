@@ -60,7 +60,7 @@ let allocating text =
          on_fault = \"stop\"\n"
     with
     | Ok manifest -> manifest
-    | Error text -> Alcotest.fail text
+    | Error { Toml_table.text = text; _ } -> Alcotest.fail text
   in
   match Driver.app { Driver.chosen with repeats = Compute_again } ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest ~path:"m.sml" text with
   | Error _ -> Alcotest.fail "the program was not built"

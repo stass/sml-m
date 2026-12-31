@@ -94,7 +94,7 @@ let refusal t text =
     | Stated top -> Toml_table.refuse_key top Library.key "%s" text
     | Unwritten _ | Unstated _ -> Internal_error.unlocated "a list of libraries that no file states is refused"
   in
-  match Toml_table.judged judge with Error reason | Ok reason -> reason
+  match Toml_table.judged judge with Error refused | Ok refused -> refused
 
 let line t = match t.names with [] -> None | _ :: _ -> Some (line_of t.names)
 

@@ -24,7 +24,7 @@ type t = {
 let source_file name = name ^ "/" ^ name ^ ".sml"
 let project_file name = name ^ "/" ^ name ^ ".toml"
 
-exception Stopped of string
+exception Stopped of Toml_table.refused
 
 let is_shipped shipped name =
   List.exists (fun (library : shipped) -> String.equal library.name name) shipped
@@ -43,7 +43,7 @@ let read_file (reader : reader) ~path ~limit =
   match reader ~path ~limit with
   | Contents text -> Some text
   | Absent -> None
-  | Refused reason -> raise (Stopped (Printf.sprintf "cannot read %s: %s" path reason))
+  | Refused reason -> raise (Stopped { text = Printf.sprintf "cannot read %s: %s" path reason; place = None })
 
 (* The library [name] whole from one place, or [None] where neither has it. *)
 let found reader ~shipped name =

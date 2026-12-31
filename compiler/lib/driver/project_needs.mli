@@ -10,7 +10,7 @@ val requests :
   Manifest.t ->
   kinds:Device_kind.structure list ->
   Process_entry.device list list ->
-  ((string * Container.request) list, string) result
+  ((string * Container.request) list, Toml_table.refused) result
 
 (** [settings manifest ~kinds] are the settings of the app, whose kinds are among
     [kinds]. *)

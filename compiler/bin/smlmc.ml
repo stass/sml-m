@@ -328,7 +328,7 @@ let write_output (output : Cli.output) =
   | File file ->
     write_file file;
     Written
-  | Image { sources; image; kinds; beside } -> verified_image ~sources ~image ~kinds ~beside
+  | Image { sources; libraries = _; image; kinds; beside } -> verified_image ~sources ~image ~kinds ~beside
   | Files { sources; files } -> all_files ~sources files
 
 (* A partial file that exists already is named by its output's role, and

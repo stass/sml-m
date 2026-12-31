@@ -93,4 +93,4 @@ val none : t
 (** [read ~path text] is the manifest that [text], the file at [path], spells,
     or why it is refused, as [Toml_table.read] says it.  A text of more than
     [Toml_table.max_bytes] is the caller's to refuse. *)
-val read : path:string -> string -> (t, string) result
+val read : path:string -> string -> (t, Toml_table.refused) result

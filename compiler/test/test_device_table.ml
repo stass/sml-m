@@ -138,7 +138,7 @@ let the_example () =
         Project_needs.requests manifest ~kinds (List.map snd dial))
   in
   match requests with
-  | Error reason -> Alcotest.fail reason
+  | Error { Toml_table.text = reason; _ } -> Alcotest.fail reason
   | Ok requests ->
       Alcotest.(check bool)
         "the knob's request" true
@@ -378,7 +378,7 @@ let refusal (what, classes, devices, reason) =
   Alcotest.test_case what `Quick (fun () ->
       match asked ?classes devices with
       | Ok _ -> Alcotest.fail "not refused"
-      | Error text -> Alcotest.(check string) "the line" ("blink.toml:" ^ reason) text)
+      | Error { Toml_table.text = text; _ } -> Alcotest.(check string) "the line" ("blink.toml:" ^ reason) text)
 
 (* {1 Hostile tables} *)
 
@@ -426,7 +426,7 @@ let answered lines =
     | None -> false
   in
   match asked ~classes (table lines) with
-  | Error reason ->
+  | Error { Toml_table.text = reason; _ } ->
     String.starts_with ~prefix:"blink.toml:" reason && String.for_all is_printable reason
     && (match Scanf.sscanf_opt reason "blink.toml:%u:%u:" (fun line column -> (line, column)) with
        | Some (line, column) -> is_place line column

@@ -16,13 +16,13 @@ val of_top : Toml_table.t -> t
 
 (** [of_library name ~path text] is the list of [text], the project file of the
     library [name] at [path], which holds nothing else, or why it is refused. *)
-val of_library : string -> path:string -> string -> (t, string) result
+val of_library : string -> path:string -> string -> (t, Toml_table.refused) result
 
 val names : t -> string list
 
 (** [refusal t text] is [text] said of the list of a file that states it, at its
     place there. *)
-val refusal : t -> string -> string
+val refusal : t -> string -> Toml_table.refused
 
 (** [adding t name] tells a person how to add [name] to the list: the whole line,
     and where it stands or goes. *)

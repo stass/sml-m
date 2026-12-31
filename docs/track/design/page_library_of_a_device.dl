@@ -6,19 +6,15 @@ item(id: :page_library_of_a_device, title: "The board that a page draws is told 
     the build nor an image keeps which library drives it: the library's type is a second name of
     the kind. Design 51 and spec/page take the libraries that the project file names: a pulse line
     is drawn as a thermometer where that file names one library alone of those that drive a pulse
-    line, and the program holds no second one. Three things are left.
+    line, and the program holds no second one. The compiler's module gives the names that it read,
+    to a page and to the site's build alike. Two things are left.
 
-    1. Who gives the list for a program that a visitor changed (plan Y1.6c). The message built has
-       it, but smlmc's answer does not. For the shipped examples the site's build reads the one
-       line of the project file, and refuses a file that writes it another way; that suits files of
-       our own and no visitor's. Best: the compiler's module answers with the names that it read,
-       and the site's build takes them from smlmc too.
-    2. A program with a thermometer and a distance sensor has a part for neither, and the page says
+    1. A program with a thermometer and a distance sensor has a part for neither, and the page says
        so. And a line that a program drives itself is drawn as a thermometer if the project file
        names that library and nothing uses it. A better rule needs the build to keep the name of a device's type, or the model to tell
        a thermometer by the pulse that starts it, as the runner's stand-in does; but then the
        sliders' ranges are not known until the first reading.
-    3. The same of a buzzer, which is a PWM output under the library tone: a program with one and
+    2. The same of a buzzer, which is a PWM output under the library tone: a program with one and
        a lamp on a second PWM output has a part for neither.
     The board's module takes the libraries at the start, and the message run carries them.
     """).
