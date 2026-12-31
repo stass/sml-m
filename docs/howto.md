@@ -6530,6 +6530,16 @@ Run from repo root.
   `--ld-path`; `smlm_verify` of `smlmicro.h` answers unsupported; `smlm IMAGE` on a host
   has no board's table (`need_kind_unknown` for blink), and `app_runner_*` reads none
   either.
+* **What the page and its workers say** = `spec/page/page.dl` (parts + what places each, what each
+  shows + takes, start answers, messages, link). C: `smlm_page.h` via `gen.rb c`
+  (`smlm_tables`; `page.h` includes it). TypeScript: `ruby tools/gen/gen.rb typescript DIR` ->
+  `page_tables.ts`: `constants`, a type + object per table, `partByCode`, `RunMessage`...,
+  `ToBoard`/`FromBoard`, `ToCompiler`/`FromCompiler`; Node reads it as it is. New message or
+  field: `message`, `answer`, `field` (+ `of`, `many`, `most`), an exchange in
+  `cases/exchanges.dl`; `test_page.rb` also steps every conversation of 6 messages; a new constraint needs a broken variant in `test_page.rb` (it checks).
+  New kind of device in `basis/kinds` -> a `kind` row, new library w/ `type ... = Pulse.line` ->
+  a `library` row (the test fails until then). A table that a
+  field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make

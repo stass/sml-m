@@ -3,8 +3,8 @@
 
 require "strata"
 
-# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot and spec/bluetooth, read from the checked Strata model
-# into a value both renderers (c.rb, ocaml.rb) share. Every name, number and
+# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot, spec/bluetooth and spec/page, read from the checked Strata model
+# into a value that the renderers (c.rb, ocaml.rb, typescript.rb) share. Every name, number and
 # type comes from the model and the declarations of its relations; SOURCES
 # says only which relations are tables and what shape each has. gen.rb is
 # the entry point.
@@ -84,12 +84,19 @@ module Gen
   # rather than an unsigned little-endian number.
   Field = Data.define(:name, :offset, :size, :type, :meaning, :codes, :octets)
   Layout = Data.define(:name, :size, :fields, :max_carry)
+  # A message or a record of spec/page. between: the worker and the side that
+  # sends it, nil for a record. A field's of: the Name of the enumeration or of
+  # the record that its form points to, or nil; most: the Name of the constant
+  # that bounds it, or nil.
+  Shape = Data.define(:name, :between, :fields)
+  ShapeField = Data.define(:name, :form, :of, :many, :most)
   # encoders: whether the renderers also write each layout's fields, which
   # a writer of ours needs (spec/trace), or only give their offsets and
   # sizes to readers; decoders: whether they also read each layout's fields
   # back into the values that an encoder takes. text: the TextKinds of a specification with a text
-  # form (spec/trace), by kind code; empty for the others.
-  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :decoders, :text)
+  # form (spec/trace), by kind code; empty for the others. shapes: the Shapes
+  # of a specification of messages (spec/page).
+  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :decoders, :text, :shapes)
   # A field of a line of the text form (spec/trace, text_field): its text
   # name, whether it is the header's (else its kind's payload's), the Field
   # it spells there, the most bytes it carries (nil for a field of fixed
@@ -116,6 +123,8 @@ module Gen
   # sets: columns the members gain from other relations (SetColumn);
   # joins: columns they gain from a relation of one row per member
   # (JoinColumn).
+  # shapes: whether the tables have the spec's messages and their records, as
+  # spec/page states them.
   # repeats: whether its members are those of another enumeration and more, as
   # the ends of a process are its faults and two others. Of the two it alone
   # carries a prefix in OCaml.
@@ -144,9 +153,9 @@ module Gen
   # nil for the whole file. languages: the renderers whose output has a
   # consumer; spec/sched has none in OCaml, so it renders no OCaml module.
   Source = Data.define(:spec, :path, :uses, :constants, :texts, :enums, :layouts, :section,
-                       :languages, :encoders, :decoders) do
+                       :languages, :encoders, :decoders, :shapes) do
     def initialize(spec:, path:, uses:, constants:, enums:, layouts:, texts: nil, section: nil,
-                   languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false)
+                   languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false, shapes: false)
       super
     end
 
@@ -239,6 +248,34 @@ module Gen
     path: "spec/bluetooth/console.dl", languages: %w[ocaml banglejs2],
     uses: ["spec/bluetooth/bluetooth.dl", "spec/slot/console_service.dl"],
     enums: BLUETOOTH.enums + [EnumSource.new(relation: :console_identifier, name: :name)]
+  )
+
+  # The board that a page draws: the port's C places the parts, and says what
+  # each shows and takes; the page and its workers have the messages.
+  PAGE = Source.new(
+    spec: :page, path: "spec/page/page.dl", uses: [PROGRAM_TEXT], languages: %w[c],
+    constants: :constant,
+    enums: [EnumSource.new(relation: :start, name: :name, key: :code),
+            EnumSource.new(relation: :level, name: :name, key: :code),
+            EnumSource.new(relation: :part, name: :name, key: :code),
+            EnumSource.new(relation: :kind, name: :name),
+            EnumSource.new(relation: :at_address, name: :id, key: :address),
+            EnumSource.new(relation: :at_entry, name: :id),
+            EnumSource.new(relation: :library, name: :name, key: :code),
+            EnumSource.new(relation: :unit, name: :name),
+            EnumSource.new(relation: :showing, name: :part, key: :code),
+            EnumSource.new(relation: :takes, name: :id, key: :code),
+            EnumSource.new(relation: :rest, name: :pull)],
+    layouts: false
+  )
+  PAGE_MESSAGES = PAGE.with(
+    languages: %w[typescript], texts: :text_constant, shapes: true,
+    enums: PAGE.enums.select { %i[start level part library unit showing takes].include?(_1.relation) } +
+           [EnumSource.new(relation: :activity, name: :name),
+            EnumSource.new(relation: :speaker, name: :name),
+            EnumSource.new(relation: :source, name: :name),
+            EnumSource.new(relation: :link_form, name: :name),
+            EnumSource.new(relation: :refusal, name: :name)]
   )
 
   SOURCES = [
@@ -395,7 +432,9 @@ module Gen
     ),
     RAM_SLOT,
     BLUETOOTH,
-    CONSOLE_BLUETOOTH
+    CONSOLE_BLUETOOTH,
+    PAGE,
+    PAGE_MESSAGES
   ].freeze
 
   module Reader
@@ -416,9 +455,26 @@ module Gen
         constants: constants(source, program, model) + texts(source, model),
         enums: source.enums.map { enum(_1, program, model, enum_relations) },
         layouts:, encoders: source.encoders, decoders: source.decoders,
-        text: source.layouts == :indexed ? text_kinds(model, layouts) : []
+        text: source.layouts == :indexed ? text_kinds(model, layouts) : [],
+        shapes: source.shapes ? shapes(model) : []
       )
     end
+
+    # The records, then the messages, each with its fields in their order.
+    def shapes(model)
+      records = model.rows(:record).map { shape(model, _1.name, nil) }
+      records + model.rows(:message).map { shape(model, _1.name, [Name.of(_1.worker), Name.of(_1.from)]) }
+    end
+
+    def shape(model, name, between)
+      fields = model.rows(:message_field, shape: name).sort_by(&:position).map do |row|
+        ShapeField.new(name: Name.of(row.name), form: row.form, of: named(row.of),
+                       many: row.many == 1, most: named(row.most))
+      end
+      Shape.new(name: Name.of(name), between:, fields:)
+    end
+
+    def named(symbol) = symbol == :none ? nil : Name.of(symbol)
 
     # The fields each kind's line writes (text_field), each found among the
     # layouts' Fields, so its offset and size are the ones its layout gives.

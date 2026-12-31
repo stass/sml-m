@@ -215,10 +215,10 @@ include(cmake/profile.cmake)
 
 # The instruction, image, trace, snapshot, collector, run-format, app-slot and Bluetooth
 # tables (smlm_isa.h, smlm_image.h, smlm_trace.h, smlm_snapshot.h, smlm_codec.h, smlm_sched.h,
-# smlm_run.h, smlm_slot.h, smlm_bluetooth.h, smlm_chance.h), the instructions of a program that a test writes by hand
+# smlm_run.h, smlm_slot.h, smlm_bluetooth.h, smlm_chance.h, smlm_page.h), the instructions of a program that a test writes by hand
 # (smlm_ops.h, for test/assembly.h) and the loop that the Arm ports time
 # (smlm_loop.h), generated from spec/isa, spec/image,
-# spec/trace, spec/snapshot, spec/sched, spec/run, spec/slot and spec/bluetooth by tools/gen/gen.rb into a directory it
+# spec/trace, spec/snapshot, spec/sched, spec/run, spec/slot, spec/bluetooth and spec/page by tools/gen/gen.rb into a directory it
 # owns in the build tree.  The command reruns when any specification, the
 # generator or the Strata library changes; the generator rewrites only headers
 # whose text changed, so Ninja (restat) recompiles nothing when none did.
@@ -245,9 +245,10 @@ add_custom_command(
         ${smlm_tables_dir}/smlm_ops.h ${smlm_tables_dir}/smlm_loop.h
         ${smlm_tables_dir}/smlm_slot.h ${smlm_tables_dir}/smlm_budget.h
         ${smlm_tables_dir}/smlm_bluetooth.h ${smlm_tables_dir}/smlm_chance.h
+        ${smlm_tables_dir}/smlm_page.h
     COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/gen.rb c ${smlm_tables_dir}
     DEPENDS ${smlm_tables_inputs}
-    COMMENT "Generating the C tables of spec/isa, spec/image, spec/trace, spec/budget, spec/bluetooth, spec/sched, spec/run and spec/slot"
+    COMMENT "Generating the C tables of spec/isa, spec/image, spec/trace, spec/budget, spec/bluetooth, spec/sched, spec/run, spec/slot and spec/page"
     VERBATIM)
 add_library(smlm_tables INTERFACE
     ${smlm_tables_dir}/smlm_isa.h ${smlm_tables_dir}/smlm_image.h
@@ -256,7 +257,8 @@ add_library(smlm_tables INTERFACE
     ${smlm_tables_dir}/smlm_run.h ${smlm_tables_dir}/smlm_codec.h
     ${smlm_tables_dir}/smlm_ops.h ${smlm_tables_dir}/smlm_loop.h
     ${smlm_tables_dir}/smlm_slot.h ${smlm_tables_dir}/smlm_budget.h
-    ${smlm_tables_dir}/smlm_bluetooth.h ${smlm_tables_dir}/smlm_chance.h)
+    ${smlm_tables_dir}/smlm_bluetooth.h ${smlm_tables_dir}/smlm_chance.h
+    ${smlm_tables_dir}/smlm_page.h)
 target_include_directories(smlm_tables INTERFACE ${smlm_tables_dir})
 
 # The app-slot tables of the one board whose slot is RAM, and the Bluetooth ones with

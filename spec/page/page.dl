@@ -1,0 +1,686 @@
+# spec/page: what a page that draws a board, the worker that runs the board
+# and the worker that has the compiler say to one another. Three parts: the
+# parts that a page can draw and which of a program's devices gets each; the
+# messages between the page and its workers; and a program in a link.
+#
+# The longest line that a program says is stated elsewhere, for the instruction
+# and the queue too, and read before this.
+
+# ---------------------------------------------------------------- bounds
+
+relation constant(name: symbol, value: integer) lone per name.
+
+constant(name: :bench_devices, value: 64).       # the most devices that the bench tells of
+constant(name: :frame_lines, value: 64).         # the most lines in one answer to a frame
+constant(name: :line_bytes, value: n) if text_figure(name: :shown_bytes, value: n).   # of a line that the program says
+constant(name: :words_bytes, value: 4096).       # of a line in the words of smlm
+constant(name: :line_marks, value: 1).           # the most places that one line is about
+constant(name: :project_bytes, value: 8192).     # of a project file, in UTF-8
+constant(name: :program_bytes, value: 65536).    # of a program, in UTF-8
+
+forbid words_shorter_than_a_line if constant(name: :words_bytes, value: w), constant(name: :line_bytes, value: l), w < l.
+
+# ---------------------------------------------------------------- the module's answers
+#
+# Numbers that the board's module gives and its worker reads. A code in the
+# tables below, too, is what passes between those two.
+
+# What the start of a program answers. A worker that gets no room for an image
+# says no_memory.
+relation start(name: symbol, code: 0..31) lone per name, lone per code.
+
+start(name: :started, code: 0).
+start(name: :no_program, code: 1).    # no room was asked for since the last start
+start(name: :refused, code: 2).       # the verdict: the image is not one that the compiler makes
+start(name: :unjudged, code: 3).      # the verdict takes more memory than there is for it
+start(name: :no_device, code: 4).     # the program asks for a device that the board has not
+start(name: :no_memory, code: 5).     # the program takes more memory than the board has
+start(name: :not_loaded, code: 6).    # the engine does not take the image for another reason
+
+relation level(name: symbol, code: 0..31) lone per name, lone per code.
+
+level(name: :released, code: 0).      # the program does not drive the pin
+level(name: :low, code: 1).
+level(name: :high, code: 2).
+
+# ---------------------------------------------------------------- the parts
+#
+# none is no part: the contact has nothing on it, and the page says so by the
+# field's name.
+
+relation part(name: symbol, code: 0..31) lone per name, lone per code.
+
+part(name: :none, code: 0).
+part(name: :light, code: 1).
+part(name: :button, code: 2).
+part(name: :potentiometer, code: 3).
+part(name: :strip, code: 4).
+part(name: :panel, code: 5).
+part(name: :screen, code: 6).
+part(name: :dht11, code: 7).
+part(name: :dht22, code: 8).
+part(name: :serial, code: 9).    # what the program writes to a serial pin
+
+# The part that a device gets by its kind alone, for every kind that there is.
+relation kind(name: symbol, text: string, part: part) lone per name, lone per text.
+
+kind(name: :analog_input, text: "Analog.input", part: :potentiometer).
+kind(name: :bluetooth_advertisement, text: "Bluetooth.advertisement", part: :none).
+kind(name: :bluetooth_characteristic, text: "Bluetooth.characteristic", part: :none).
+kind(name: :color_led_strip, text: "ColorLed.strip", part: :strip).
+kind(name: :i2c_device, text: "I2c.device", part: :none).
+kind(name: :pin_input, text: "Pin.input", part: :button).
+kind(name: :pin_output, text: "Pin.output", part: :light).
+kind(name: :pulse_line, text: "Pulse.line", part: :none).
+kind(name: :pwm_output, text: "Pwm.output", part: :light).
+kind(name: :spi_device, text: "Spi.device", part: :none).
+kind(name: :stream_reader, text: "Stream.reader", part: :none).
+kind(name: :stream_writer, text: "Stream.writer", part: :serial).
+kind(name: :temperature_sensor, text: "Temperature.sensor", part: :none).
+
+# What more tells the part, where the kind does not. A kind has rows in one of
+# the three at most, so no order between them is needed.
+
+# The address that the project file states.
+relation at_address(id: symbol, kind: kind, address: 0x08..0x77, part: part) lone per id, lone per (kind, address).
+
+at_address(id: :screen, kind: :i2c_device, address: 0x3C, part: :screen).
+at_address(id: :screen_second, kind: :i2c_device, address: 0x3D, part: :screen).
+
+# The board's entry that the project file names.
+relation at_entry(id: symbol, kind: kind, entry: string, part: part) lone per id, lone per (kind, entry).
+
+at_entry(id: :panel, kind: :color_led_strip, entry: "HUB75", part: :panel).
+
+# The library that drives the device. A device does not carry its library, so
+# the libraries are those that the project file names. One of the kind's has to
+# stand there alone, and the device has to be the only one of its kind: else
+# nothing says which device is whose, and none of them is drawn.
+relation library(name: symbol, code: 1..31, kind: kind, part: part) lone per name, lone per code.
+
+library(name: :dht11, code: 1, kind: :pulse_line, part: :dht11).
+library(name: :dht22, code: 2, kind: :pulse_line, part: :dht22).
+library(name: :hcsr04, code: 3, kind: :pulse_line, part: :none).
+
+relation refined_by(kind: kind, by: symbol).
+
+refined_by(kind: k, by: :address) if at_address(kind: k).
+refined_by(kind: k, by: :entry) if at_entry(kind: k).
+refined_by(kind: k, by: :library) if library(kind: k).
+
+forbid refined_twice if refined_by(kind: k, by: a), refined_by(kind: k, by: b), a < b.
+
+relation given(part: part).
+
+given(part: p) if kind(part: p).
+given(part: p) if at_address(part: p).
+given(part: p) if at_entry(part: p).
+given(part: p) if library(part: p).
+
+forbid part_never_placed if part(name: p), not given(part: p).
+
+# ---- what a part shows
+#
+# A part shows one reading: values of one unit in rows from the top, each row
+# from the left. width is the most values of a row: a strip has as many as its
+# project file states, and a serial pin shows what was written since the
+# reading before.
+
+relation unit(name: symbol, bytes: 1..8) lone per name.
+
+unit(name: :share, bytes: 8).    # a real number from 0 to 1: the share of the time that the pin was high
+unit(name: :color, bytes: 3).    # red, green and blue, with what the LED has of white in each
+unit(name: :dot, bytes: 1).      # 1 lit, 0 dark
+unit(name: :octet, bytes: 1).
+
+relation shows(part: part, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
+
+shows(part: :light, name: :brightness, unit: :share, width: 1, height: 1).
+shows(part: :strip, name: :colors, unit: :color, width: 512, height: 1).
+shows(part: :panel, name: :colors, unit: :color, width: 64, height: 32).
+shows(part: :screen, name: :dots, unit: :dot, width: 128, height: 64).
+shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
+
+# The same by the code of the part, for the tables.
+relation showing(part: part, code: 0..31, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
+
+showing(part: p, code: c, name: n, unit: u, width: w, height: h) if part(name: p, code: c),
+  shows(part: p, name: n, unit: u, width: w, height: h).
+
+# ---- what a part takes from a hand
+#
+# Whole numbers from low to high in steps, and the one that the part has before
+# a hand moves it. A turn is a fraction of 65535, all of the supply; a
+# temperature is in tenths of a degree Celsius and a humidity in tenths of a
+# percent, over the range that the part's library takes for a reading.
+
+relation takes(id: symbol, code: 1..31, part: part, name: symbol, low: -100000..100000, high: -100000..100000,
+               step: 1..100000, start: -100000..100000) lone per id, lone per code, lone per (part, name).
+
+takes(id: :pressed, code: 1, part: :button, name: :pressed, low: 0, high: 1, step: 1, start: 0).
+takes(id: :turn, code: 2, part: :potentiometer, name: :turn, low: 0, high: 65535, step: 1, start: 32768).
+takes(id: :dht11_temperature, code: 3, part: :dht11, name: :temperature, low: -200, high: 600, step: 1, start: 210).
+takes(id: :dht11_humidity, code: 4, part: :dht11, name: :humidity, low: 50, high: 1000, step: 10, start: 450).
+takes(id: :dht22_temperature, code: 5, part: :dht22, name: :temperature, low: -400, high: 800, step: 1, start: 210).
+takes(id: :dht22_humidity, code: 6, part: :dht22, name: :humidity, low: 0, high: 1000, step: 1, start: 450).
+
+forbid range_disordered if takes(id: i, low: l, high: h), l >= h.
+forbid start_outside if takes(id: i, low: l, start: s), s < l.
+forbid start_outside if takes(id: i, high: h, start: s), s > h.
+forbid step_misses if takes(id: i, low: l, high: h, step: s), (h - l) mod s != 0.
+forbid step_misses if takes(id: i, low: l, start: x, step: s), (x - l) mod s != 0.
+
+forbid part_idle if part(name: p), p != :none, not shows(part: p), not takes(part: p).
+forbid nothing_acts if shows(part: :none, name: n).
+forbid nothing_acts if takes(part: :none, name: n).
+
+# Whether a button that is up holds its pin high, by the pull that the project
+# file states. Pressed, it gives the other level. With no pull the resistor is
+# the button's own, to ground.
+relation rest(pull: symbol, high: 0..1) lone per pull.
+
+rest(pull: :up, high: 1).
+rest(pull: :down, high: 0).
+rest(pull: :none, high: 0).
+
+# ---- the parts of a program: a case
+#
+# A program: the libraries that its project file names, and each device that it
+# holds, with the board's entry and the address, 0 where the kind has none.
+
+relation program(id: symbol).
+relation names_library(program: program, library: library).
+relation held(program: program, field: string, kind: kind, entry: string, address: 0x00..0x77) lone per (program, field).
+relation expected_part(program: program, field: string, part: part) lone per (program, field).
+
+relation candidates(program: program, kind: kind, count: integer) lone per (program, kind).
+
+candidates(program: g, kind: k, count: n) if program(id: g), refined_by(kind: k, by: :library),
+  n = count { names_library(program: g, library: l), library(name: l, kind: k) }.
+
+relation devices(program: program, kind: kind, count: integer) lone per (program, kind).
+
+devices(program: g, kind: k, count: n) if held(program: g, kind: k), n = count { held(program: g, kind: k) }.
+
+relation refined(program: program, field: string, part: part) lone per (program, field).
+
+refined(program: g, field: f, part: p) if held(program: g, field: f, kind: k, address: a),
+  at_address(kind: k, address: a, part: p).
+refined(program: g, field: f, part: p) if held(program: g, field: f, kind: k, entry: e),
+  at_entry(kind: k, entry: e, part: p).
+refined(program: g, field: f, part: p) if held(program: g, field: f, kind: k), candidates(program: g, kind: k, count: 1),
+  devices(program: g, kind: k, count: 1), names_library(program: g, library: l), library(name: l, kind: k, part: p).
+
+relation placed(program: program, field: string, part: part) lone per (program, field).
+
+placed(program: g, field: f, part: p) if refined(program: g, field: f, part: p).
+placed(program: g, field: f, part: p) if held(program: g, field: f, kind: k), not refined(program: g, field: f),
+  kind(name: k, part: p).
+
+forbid part_differs if expected_part(program: g, field: f, part: p), not placed(program: g, field: f, part: p).
+forbid part_unexpected if placed(program: g, field: f), not expected_part(program: g, field: f).
+
+# No part is drawn that may be another's: where a library tells the part, every
+# library that the program names for the kind tells the same, and the program
+# holds no second device of the kind.
+forbid part_guessed if placed(program: g, field: f, part: p), p != :none, held(program: g, field: f, kind: k),
+  names_library(program: g, library: l), library(name: l, kind: k, part: q), q != p.
+forbid part_guessed if placed(program: g, field: f, part: p), p != :none, held(program: g, field: f, kind: k),
+  library(kind: k), held(program: g, field: h, kind: k), h != f.
+
+# ---------------------------------------------------------------- the messages
+#
+# The page has a conversation with each worker. A worker speaks only to answer,
+# once, a message of the page that has an answer, in the order in which those
+# came. So the page is told no more than it asked for: it asks once for a frame
+# that it draws, and not again before the answer.
+#
+# Every message carries first the number of what it is about, a run of the
+# board's worker or a build of the compiler's. The page counts them up, and
+# takes no answer of a number that is not the last.
+
+relation worker(name: symbol, number: symbol) lone per name.
+
+worker(name: :board, number: :run).
+worker(name: :compiler, number: :build).
+
+relation side(name: symbol).
+
+side(name: :page).
+side(name: :worker).
+
+# opens: whether the message opens a new number. ends: whether the worker is of
+# no more use after it, whatever number it names. The page then ends the worker.
+# After too_deep it starts another, and sends it the last build again if that
+# has no answer; of an older one it says nothing.
+relation message(name: symbol, worker: worker, from: side, opens: 0..1, ends: 0..1) lone per name.
+
+message(name: :run, worker: :board, from: :page, opens: 1, ends: 0).        # end what runs, load this image and start it
+message(name: :ask, worker: :board, from: :page, opens: 0, ends: 0).        # what changed since the answer before
+message(name: :set, worker: :board, from: :page, opens: 0, ends: 0).        # a hand's value for a part
+message(name: :pause, worker: :board, from: :page, opens: 0, ends: 0).      # run nothing, and stop the clock; a new run is not paused
+message(name: :resume, worker: :board, from: :page, opens: 0, ends: 0).
+message(name: :stop, worker: :board, from: :page, opens: 0, ends: 0).       # end what runs; a question on its way is still answered
+message(name: :started, worker: :board, from: :worker, opens: 0, ends: 0).
+message(name: :refused, worker: :board, from: :worker, opens: 0, ends: 0).
+message(name: :shown, worker: :board, from: :worker, opens: 0, ends: 0).
+message(name: :load, worker: :compiler, from: :page, opens: 1, ends: 0).    # get the compiler ready
+message(name: :build, worker: :compiler, from: :page, opens: 1, ends: 0).
+message(name: :ready, worker: :compiler, from: :worker, opens: 0, ends: 0).
+message(name: :unable, worker: :compiler, from: :worker, opens: 0, ends: 1).    # this browser cannot run the compiler
+message(name: :built, worker: :compiler, from: :worker, opens: 0, ends: 0).
+message(name: :failed, worker: :compiler, from: :worker, opens: 0, ends: 0).    # a diagnostic
+message(name: :too_deep, worker: :compiler, from: :worker, opens: 0, ends: 1).  # the program ended the stack
+
+# The messages that answer one of the page's: one of them comes.
+relation answer(to: message, by: message) lone per by.
+
+answer(to: :run, by: :started).
+answer(to: :run, by: :refused).
+answer(to: :ask, by: :shown).
+answer(to: :load, by: :ready).
+answer(to: :load, by: :unable).
+answer(to: :build, by: :built).
+answer(to: :build, by: :failed).
+answer(to: :build, by: :too_deep).
+
+forbid worker_unasked if message(name: m, from: :worker), not answer(by: m).
+forbid answer_misdirected if answer(to: q), message(name: q, from: :worker).
+forbid answer_misdirected if answer(by: m), message(name: m, from: :page).
+forbid answer_misdirected if answer(to: q, by: m), message(name: q, worker: w), message(name: m, worker: v), w != v.
+forbid opening_unanswered if message(name: m, opens: 1), not answer(to: m).
+forbid worker_opens if message(name: m, from: :worker, opens: 1).
+
+# Records that a message holds.
+relation record(name: symbol).
+
+record(name: :placed).    # a device of the program, on the bench
+record(name: :change).    # what a part shows now
+record(name: :line).      # what is said in the console
+record(name: :mark).      # a place in one of the two texts
+
+forbid record_is_message if record(name: r), message(name: r).
+
+relation shape(name: symbol).
+
+shape(name: m) if message(name: m).
+shape(name: r) if record(name: r).
+
+# Names that a field chooses from: what the program is about to do, who says a
+# line, and the two texts.
+relation activity(name: symbol).
+
+activity(name: :busy).     # it has something to do at once
+activity(name: :waits).    # until a time
+activity(name: :quiet).    # until something comes to it, if anything can
+
+relation speaker(name: symbol).
+
+speaker(name: :program).
+speaker(name: :board).     # the runtime, in the words of smlm
+
+relation source(name: symbol).
+
+source(name: :project).
+source(name: :program).
+
+relation choice(name: symbol).
+
+choice(name: :activity).
+choice(name: :library).
+choice(name: :part).
+choice(name: :source).
+choice(name: :speaker).
+choice(name: :start).
+choice(name: :takes).
+
+relation form(name: symbol).
+
+form(name: :number).
+form(name: :flag).
+form(name: :text).
+form(name: :bytes).      # as they came: whoever shows them reads them as UTF-8 that nobody checked
+form(name: :choice).     # a name out of a relation
+form(name: :record).
+form(name: :reading).    # what the part shows: a share as a number, any other unit as bytes
+
+# A field of a message or a record. The number of a message is its first, of
+# the name that the worker's numbers have.
+relation field(shape: shape, position: 1..16, name: symbol, form: form) lone per (shape, position), lone per (shape, name).
+
+field(shape: m, position: 1, name: n, form: :number) if message(name: m, worker: w), worker(name: w, number: n).
+
+# The relation that a choice is from, or the record.
+relation of(shape: shape, field: symbol, name: symbol) lone per (shape, field).
+# The fields that are a list of their form.
+relation many(shape: shape, field: symbol).
+# The constant that bounds a list's entries, or the bytes of a text or of
+# bytes. A field with none is bounded by what the message was made of.
+relation most(shape: shape, field: symbol, bound: symbol) lone per (shape, field).
+
+field(shape: :run, position: 2, name: :image, form: :bytes).
+field(shape: :run, position: 3, name: :libraries, form: :choice).
+field(shape: :run, position: 4, name: :chance, form: :number).    # of 32 bits
+of(shape: :run, field: :libraries, name: :library).
+many(shape: :run, field: :libraries).
+
+field(shape: :set, position: 2, name: :device, form: :number).    # its place in the bench, from 0
+field(shape: :set, position: 3, name: :what, form: :choice).
+field(shape: :set, position: 4, name: :value, form: :number).
+of(shape: :set, field: :what, name: :takes).
+
+field(shape: :started, position: 2, name: :bench, form: :record).
+field(shape: :started, position: 3, name: :left_out, form: :number).    # devices past the bench's bound
+of(shape: :started, field: :bench, name: :placed).
+many(shape: :started, field: :bench).
+most(shape: :started, field: :bench, bound: :bench_devices).
+
+field(shape: :refused, position: 2, name: :why, form: :choice).
+field(shape: :refused, position: 3, name: :words, form: :bytes).
+field(shape: :refused, position: 4, name: :marks, form: :record).
+of(shape: :refused, field: :why, name: :start).
+of(shape: :refused, field: :marks, name: :mark).
+many(shape: :refused, field: :marks).
+most(shape: :refused, field: :words, bound: :words_bytes).
+most(shape: :refused, field: :marks, bound: :line_marks).
+
+field(shape: :shown, position: 2, name: :activity, form: :choice).
+field(shape: :shown, position: 3, name: :changes, form: :record).
+field(shape: :shown, position: 4, name: :lines, form: :record).
+field(shape: :shown, position: 5, name: :lost, form: :number).    # lines not kept, after the last one here
+of(shape: :shown, field: :activity, name: :activity).
+of(shape: :shown, field: :changes, name: :change).
+of(shape: :shown, field: :lines, name: :line).
+many(shape: :shown, field: :changes).
+many(shape: :shown, field: :lines).
+most(shape: :shown, field: :changes, bound: :bench_devices).
+most(shape: :shown, field: :lines, bound: :frame_lines).
+
+field(shape: :build, position: 2, name: :project, form: :text).
+field(shape: :build, position: 3, name: :program, form: :text).
+most(shape: :build, field: :project, bound: :project_bytes).
+most(shape: :build, field: :program, bound: :program_bytes).
+
+field(shape: :built, position: 2, name: :image, form: :bytes).
+field(shape: :built, position: 3, name: :libraries, form: :choice).    # those that the project file names
+field(shape: :built, position: 4, name: :said, form: :text).           # what smlmc prints of a build that succeeds
+of(shape: :built, field: :libraries, name: :library).
+many(shape: :built, field: :libraries).
+
+field(shape: :failed, position: 2, name: :said, form: :text).
+field(shape: :failed, position: 3, name: :marks, form: :record).
+of(shape: :failed, field: :marks, name: :mark).
+many(shape: :failed, field: :marks).
+
+field(shape: :placed, position: 1, name: :field, form: :text).
+field(shape: :placed, position: 2, name: :part, form: :choice).
+field(shape: :placed, position: 3, name: :contacts, form: :text).    # as the board prints them
+field(shape: :placed, position: 4, name: :width, form: :number).     # of its reading: a strip's own count of LEDs
+field(shape: :placed, position: 5, name: :height, form: :number).
+of(shape: :placed, field: :part, name: :part).
+many(shape: :placed, field: :contacts).
+
+field(shape: :change, position: 1, name: :device, form: :number).    # its place in the bench, from 0
+field(shape: :change, position: 2, name: :reading, form: :reading).
+field(shape: :change, position: 3, name: :lost, form: :number).      # a serial pin's bytes not kept, before these
+
+field(shape: :line, position: 1, name: :by, form: :choice).
+field(shape: :line, position: 2, name: :text, form: :bytes).
+field(shape: :line, position: 3, name: :cut, form: :flag).           # it was longer
+field(shape: :line, position: 4, name: :lost, form: :number).        # lines not kept, before this one
+field(shape: :line, position: 5, name: :marks, form: :record).
+of(shape: :line, field: :by, name: :speaker).
+of(shape: :line, field: :marks, name: :mark).
+many(shape: :line, field: :marks).
+most(shape: :line, field: :text, bound: :words_bytes).
+most(shape: :line, field: :marks, bound: :line_marks).
+
+field(shape: :mark, position: 1, name: :source, form: :choice).
+field(shape: :mark, position: 2, name: :line, form: :number).    # from 1
+field(shape: :mark, position: 3, name: :from, form: :number).    # the first column, from 1; 0 for the whole line
+field(shape: :mark, position: 4, name: :to, form: :number).      # the last column
+of(shape: :mark, field: :source, name: :source).
+
+forbid field_gap if field(shape: s, position: p), p > 1, q = p - 1, not field(shape: s, position: q).
+forbid record_unused if record(name: r), not of(name: r).
+
+forbid field_of_nothing if field(shape: s, name: n, form: :choice), not of(shape: s, field: n).
+forbid field_of_nothing if field(shape: s, name: n, form: :record), not of(shape: s, field: n).
+forbid field_of_nothing if field(shape: s, name: n, form: :choice), of(shape: s, field: n, name: x), not choice(name: x).
+forbid field_of_nothing if field(shape: s, name: n, form: :record), of(shape: s, field: n, name: x), not record(name: x).
+forbid said_of_no_field if of(shape: s, field: n), not field(shape: s, name: n).
+forbid said_of_no_field if many(shape: s, field: n), not field(shape: s, name: n).
+forbid said_of_no_field if most(shape: s, field: n), not field(shape: s, name: n).
+forbid bound_unknown if most(shape: s, field: n, bound: b), not constant(name: b).
+
+# A field with all that is said of it, for the tables.
+relation message_field(id: symbol, shape: shape, position: 1..16, name: symbol, form: form, of: symbol, many: 0..1,
+                       most: symbol) lone per id.
+
+relation referent(shape: shape, field: symbol, name: symbol) lone per (shape, field).
+relation bound(shape: shape, field: symbol, name: symbol) lone per (shape, field).
+relation listed(shape: shape, field: symbol, many: 0..1) lone per (shape, field).
+
+referent(shape: s, field: n, name: x) if of(shape: s, field: n, name: x).
+referent(shape: s, field: n, name: :none) if field(shape: s, name: n), not of(shape: s, field: n).
+bound(shape: s, field: n, name: b) if most(shape: s, field: n, bound: b).
+bound(shape: s, field: n, name: :none) if field(shape: s, name: n), not most(shape: s, field: n).
+listed(shape: s, field: n, many: 1) if many(shape: s, field: n).
+listed(shape: s, field: n, many: 0) if field(shape: s, name: n), not many(shape: s, field: n).
+
+message_field(id: i, shape: s, position: p, name: n, form: f, of: x, many: l, most: b) if
+  field(shape: s, position: p, name: n, form: f), referent(shape: s, field: n, name: x),
+  listed(shape: s, field: n, many: l), bound(shape: s, field: n, name: b), i = symbol(cat(string(s), "_", string(n))).
+
+# What the worker says for a frame has a bound in each of its lists, texts and
+# bytes; a reading has the one of its part. So no program floods the page.
+relation of_a_frame(shape: shape).
+
+of_a_frame(shape: m) if answer(to: :ask, by: m).
+of_a_frame(shape: r) if of_a_frame(shape: s), field(shape: s, name: n, form: :record), of(shape: s, field: n, name: r).
+
+relation has_a_size(field: symbol, shape: shape).
+
+has_a_size(field: n, shape: s) if many(shape: s, field: n).
+has_a_size(field: n, shape: s) if field(shape: s, name: n, form: :text).
+has_a_size(field: n, shape: s) if field(shape: s, name: n, form: :bytes).
+
+forbid frame_without_bound if of_a_frame(shape: s), has_a_size(field: n, shape: s), not most(shape: s, field: n).
+
+# ---- a conversation: a case
+#
+# The messages of a page and one worker in the order in which the page sends
+# them and gets them, each with its number, and which of the worker's the page
+# takes.
+
+relation exchange(id: symbol).
+relation event(exchange: exchange, ord: 1..1000, message: message, number: 0..1000000) lone per (exchange, ord).
+relation expected_taken(exchange: exchange, ord: 1..1000).
+
+forbid event_gap if event(exchange: x, ord: o), o > 1, p = o - 1, not event(exchange: x, ord: p).
+forbid two_workers if event(exchange: x, message: a), event(exchange: x, message: b), message(name: a, worker: v),
+  message(name: b, worker: w), v < w.
+
+# The page's messages that have an answer, and the worker's, each counted from
+# the first: the worker answers in order.
+relation asked(exchange: exchange, ord: integer, rank: integer) lone per (exchange, ord).
+relation replied(exchange: exchange, ord: integer, rank: integer) lone per (exchange, ord).
+relation asks(exchange: exchange, ord: integer).
+relation replies(exchange: exchange, ord: integer).
+
+asks(exchange: x, ord: o) if event(exchange: x, ord: o, message: m), answer(to: m).
+replies(exchange: x, ord: o) if event(exchange: x, ord: o, message: m), message(name: m, from: :worker).
+asked(exchange: x, ord: o, rank: k) if asks(exchange: x, ord: o), k = count { asks(exchange: x, ord: j), j <= o }.
+replied(exchange: x, ord: o, rank: k) if replies(exchange: x, ord: o),
+  k = count { replies(exchange: x, ord: j), j <= o }.
+
+relation answers(exchange: exchange, ord: integer, question: integer) lone per (exchange, ord).
+
+answers(exchange: x, ord: o, question: q) if replied(exchange: x, ord: o, rank: k), asked(exchange: x, ord: q, rank: k),
+  q < o, event(exchange: x, ord: o, message: b, number: n), event(exchange: x, ord: q, message: m, number: n),
+  answer(to: m, by: b).
+
+forbid answer_to_nothing if replies(exchange: x, ord: o), not answers(exchange: x, ord: o).
+
+# The number in force: the last that the page opened, until it stops it.
+relation opened(exchange: exchange, ord: integer, number: integer) lone per (exchange, ord).
+
+opened(exchange: x, ord: o, number: n) if event(exchange: x, ord: o, message: m, number: n), message(name: m, opens: 1).
+
+forbid number_not_new if opened(exchange: x, ord: o, number: n), opened(exchange: x, ord: q, number: k), q < o, k >= n.
+
+relation in_force(exchange: exchange, ord: integer, number: integer) lone per (exchange, ord).
+
+in_force(exchange: x, ord: o, number: n) if event(exchange: x, ord: o),
+  n = max(k) { opened(exchange: x, ord: q, number: k), q < o }.
+
+relation stopped(exchange: exchange, ord: integer).
+
+stopped(exchange: x, ord: o) if in_force(exchange: x, ord: o, number: n),
+  event(exchange: x, ord: q, message: :stop, number: n), q < o.
+
+relation taken(exchange: exchange, ord: integer).
+
+taken(exchange: x, ord: o) if answers(exchange: x, ord: o), event(exchange: x, ord: o, number: n),
+  in_force(exchange: x, ord: o, number: n), not stopped(exchange: x, ord: o).
+taken(exchange: x, ord: o) if answers(exchange: x, ord: o), event(exchange: x, ord: o, message: m), message(name: m, ends: 1).
+
+forbid taking_differs if expected_taken(exchange: x, ord: o), not taken(exchange: x, ord: o).
+forbid taking_differs if taken(exchange: x, ord: o), not expected_taken(exchange: x, ord: o).
+
+# A worker that said so is used no more: the conversation ends there.
+forbid used_after_its_end if event(exchange: x, ord: q, message: m), message(name: m, ends: 1), event(exchange: x, ord: o), q < o.
+
+# Nothing of a run that the page ended reaches the picture, stated apart from
+# the rule of the taking.
+forbid stale_taken if taken(exchange: x, ord: o), event(exchange: x, ord: o, message: b, number: n), message(name: b, ends: 0),
+  event(exchange: x, ord: q, message: m, number: k), message(name: m, opens: 1), q < o, k > n.
+forbid stale_taken if taken(exchange: x, ord: o), event(exchange: x, ord: o, number: n),
+  event(exchange: x, ord: q, message: :stop, number: n), q < o.
+
+# What the page says of a run is of the one in force. It asks and sets where
+# that run has started, and asks where every question before has its answer.
+relation started_before(exchange: exchange, ord: integer).
+
+started_before(exchange: x, ord: o) if in_force(exchange: x, ord: o, number: n), not stopped(exchange: x, ord: o),
+  event(exchange: x, ord: q, message: :started, number: n), q < o.
+
+relation needs_a_start(message: message).
+
+needs_a_start(message: :ask).
+needs_a_start(message: :set).
+
+forbid asked_out_of_turn if event(exchange: x, ord: o, message: m), needs_a_start(message: m),
+  not started_before(exchange: x, ord: o).
+forbid asked_out_of_turn if event(exchange: x, ord: o, message: :ask), k = count { asks(exchange: x, ord: j), j < o },
+  n = count { replies(exchange: x, ord: j), j < o }, k != n.
+forbid of_another_run if event(exchange: x, ord: o, message: m, number: n), message(name: m, from: :page, opens: 0),
+  not in_force(exchange: x, ord: o, number: n).
+forbid of_another_run if event(exchange: x, ord: o, message: m), message(name: m, from: :page, opens: 0), stopped(exchange: x, ord: o).
+
+# ---------------------------------------------------------------- a program in a link
+#
+# The part of an address after its # is a form's marker, the separator, the
+# project file, the separator, and the program. Each text is its UTF-8, or that
+# compressed, in the alphabet of URLs with no padding (base64url). A writer
+# takes the form that gives the shorter link.
+
+relation text_constant(name: symbol, value: string) lone per name.
+
+text_constant(name: :link_separator, value: ".").
+text_constant(name: :link_alphabet, value: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_").
+
+relation link_form(name: symbol, marker: string, compressed: 0..1) lone per name, lone per marker.
+
+link_form(name: :plain, marker: "t", compressed: 0).
+link_form(name: :deflated, marker: "d", compressed: 1).    # deflate, with no header (RFC 1951)
+
+# The longest fragment is that of the two longest texts in the plain form, so
+# every program within the bounds has a link, and in every browser.
+relation encoded_chars(source: source, chars: integer) lone per source.
+
+encoded_chars(source: :project, chars: (4 * n + 2) / 3) if constant(name: :project_bytes, value: n).
+encoded_chars(source: :program, chars: (4 * n + 2) / 3) if constant(name: :program_bytes, value: n).
+
+constant(name: :link_chars, value: 3 + a + b) if encoded_chars(source: :project, chars: a),
+  encoded_chars(source: :program, chars: b).
+
+relation place(at: 1..64).
+
+place(at: 1).
+place(at: j) if place(at: i), j = i + 1, j <= 64.
+
+relation letter(char: string, at: integer).
+
+letter(char: c, at: i) if text_constant(name: :link_alphabet, value: a), place(at: i), i <= length(a), c = substr(a, i, 1).
+
+forbid alphabet_not_64 if text_constant(name: :link_alphabet, value: a), length(a) != 64.
+forbid alphabet_not_64 if letter(char: c, at: i), letter(char: c, at: j), i < j.
+forbid separator_in_text if text_constant(name: :link_separator, value: s), letter(char: s).
+forbid marker_not_a_letter if link_form(name: f, marker: m), not letter(char: m).
+
+# ---- the reading of a link: a case
+#
+# Why a fragment is refused; of several reasons, the first is given.
+relation refusal(name: symbol, rank: 1..16) lone per name, lone per rank.
+
+refusal(name: :too_long, rank: 1).        # more than link_chars characters
+refusal(name: :unknown_form, rank: 2).    # no marker of a form
+refusal(name: :not_two_texts, rank: 3).   # not three pieces
+refusal(name: :not_encoded, rank: 4).     # a piece that is no base64url
+refusal(name: :text_too_long, rank: 5).   # past the text's bound, where the expanding stops, so nothing is known of the rest
+refusal(name: :not_expanded, rank: 6).    # compressed bytes that do not end as such, or a browser that expands none
+refusal(name: :not_text, rank: 7).        # no UTF-8
+
+# A fragment: its length, its marker and its pieces, that one counted; and of
+# each text whether it is well encoded, whether it expands, the bytes that come
+# of it and whether they are UTF-8.
+relation link(id: symbol, chars: 0..100000000, marker: string, pieces: 0..1000) lone per id.
+relation half(link: link, source: source, encoded: 0..1, expands: 0..1, bytes: 0..100000000, utf8: 0..1)
+  lone per (link, source).
+relation expected_reading(link: link, reading: symbol) lone per link.
+
+forbid half_missing if link(id: l, pieces: 3), source(name: s), not half(link: l, source: s).
+forbid half_extra if half(link: l), link(id: l, pieces: n), n != 3.
+
+relation limit(source: source, bytes: integer) lone per source.
+
+limit(source: :project, bytes: n) if constant(name: :project_bytes, value: n).
+limit(source: :program, bytes: n) if constant(name: :program_bytes, value: n).
+
+relation wrong(link: link, refusal: refusal).
+
+wrong(link: l, refusal: :too_long) if link(id: l, chars: n), constant(name: :link_chars, value: m), n > m.
+wrong(link: l, refusal: :unknown_form) if link(id: l, marker: m), not link_form(marker: m).
+wrong(link: l, refusal: :not_two_texts) if link(id: l, pieces: n), n != 3.
+wrong(link: l, refusal: :not_encoded) if half(link: l, encoded: 0).
+wrong(link: l, refusal: :not_expanded) if link(id: l, marker: m), link_form(marker: m, compressed: 1), half(link: l, expands: 0).
+wrong(link: l, refusal: :text_too_long) if half(link: l, source: s, bytes: n), limit(source: s, bytes: m), n > m.
+wrong(link: l, refusal: :not_text) if half(link: l, utf8: 0).
+
+# What a fragment gives: the two texts, or the first refusal. One with no
+# separator is no link to a program but to a place in the page, and nothing is
+# said of it.
+relation reading(link: link, reading: symbol) lone per link.
+
+reading(link: l, reading: :no_program) if link(id: l, pieces: 1).
+reading(link: l, reading: x) if link(id: l, pieces: p), p != 1, n = min(k) { wrong(link: l, refusal: y), refusal(name: y, rank: k) },
+  refusal(name: x, rank: n).
+reading(link: l, reading: :two_texts) if link(id: l), not wrong(link: l).
+
+forbid reading_differs if expected_reading(link: l, reading: x), not reading(link: l, reading: x).
+forbid reading_differs if link(id: l), not expected_reading(link: l).
+
+# What the editor may get, stated apart from the refusals.
+relation sound(link: link).
+
+sound(link: l) if link(id: l, marker: m), link_form(marker: m),
+  half(link: l, source: :project, encoded: 1, bytes: a, utf8: 1), constant(name: :project_bytes, value: p), a <= p,
+  half(link: l, source: :program, encoded: 1, bytes: b, utf8: 1), constant(name: :program_bytes, value: q), b <= q,
+  link(id: l, chars: n, pieces: 3), constant(name: :link_chars, value: c), n <= c, not cut_short(link: l).
+
+relation cut_short(link: link).
+
+cut_short(link: l) if link(id: l, marker: m), link_form(marker: m, compressed: 1), half(link: l, expands: 0).
+
+forbid opened_unsound if reading(link: l, reading: :two_texts), not sound(link: l).

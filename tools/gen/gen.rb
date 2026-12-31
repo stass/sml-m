@@ -3,15 +3,15 @@
 # frozen_string_literal: true
 
 # The table generator: renders the tables of spec/isa, spec/image,
-# spec/trace, spec/codec, spec/budget, spec/bluetooth, spec/sched, spec/run
-# and spec/slot (SOURCES in tables.rb) for one language into a directory it
+# spec/trace, spec/codec, spec/budget, spec/bluetooth, spec/sched, spec/run,
+# spec/slot and spec/page (SOURCES in tables.rb) for one language into a directory it
 # owns; spec/sched, spec/run and spec/slot only in C but for the capacity of
 # the largest slot, and spec/budget/library.dl only in OCaml.
 #
 #   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h, smlm_snapshot.h,
 #                                     smlm_codec.h, smlm_sched.h, smlm_run.h,
 #                                     smlm_slot.h, smlm_budget.h,
-#                                     smlm_bluetooth.h, smlm_chance.h,
+#                                     smlm_bluetooth.h, smlm_chance.h, smlm_page.h,
 #                                     smlm_ops.h, with which a test writes a
 #                                     program by hand, and smlm_loop.h, the
 #                                     loop that the Arm ports time
@@ -26,6 +26,8 @@
 #                                     bluetooth.ml and slot_types.mli,
 #                                     slot.mli, slot.ml (spec/slot/slot.dl) and
 #                                     chance_types.mli, chance.mli, chance.ml
+#   ruby tools/gen/gen.rb typescript DIR   page_tables.ts, for the page that
+#                                     draws a board and its workers
 #   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h and smlm_bluetooth.h for
 #                                     the one board whose slot is RAM and whose
 #                                     console is Bluetooth's, in place of the
@@ -44,9 +46,11 @@ require_relative "c"
 require_relative "c_loop"
 require_relative "c_ops"
 require_relative "ocaml"
+require_relative "typescript"
 
 module Gen
-  RENDERERS = { "c" => [C, COps, CLoop], "ocaml" => [OCaml], "banglejs2" => [C] }.freeze
+  RENDERERS = { "c" => [C, COps, CLoop], "ocaml" => [OCaml], "typescript" => [TypeScript],
+                "banglejs2" => [C] }.freeze
   OWNED = "# Owned by tools/gen/gen.rb, which deletes any other file here.\n*\n"
 
   # Every file of language, or of a board with tables of its own, by name,

@@ -76,7 +76,7 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 | Part | On | The model reads | The model answers | The picture is told |
 |---|---|---|---|---|
 | Light | An output pin or a PWM output | The level, or the wave | Nothing | How bright, as the share of the frame that the pin was high |
-| Button | An input pin | The pull that the project file states | Its level: the pull's while up, the other while down | Nothing: the hand tells it |
+| Button | An input pin | The pull that the project file states | Its level: the pull's while up, the other while down; with no pull, the resistor is the button's own, to ground | Nothing: the hand tells it |
 | Potentiometer | An analog input | Nothing | A voltage between ground and the supply | Nothing: the hand tells it |
 | Strip of color LEDs | A strip's entry | The colors that the driver sends | Nothing | The color of each LED |
 | Panel of 64 by 32 | The `HUB75` socket of a board that has one | The rows that the driver shows | Nothing | The color of each dot |
@@ -84,7 +84,9 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 | Thermometer | The line of timed pulses, under the library `dht11` or `dht22` | The start that the program drives | The pulses of the part's data sheet for the slider's two values | Nothing: the sliders tell it |
 | What the program says | No contact: `Log.line` (section 39) | The app's queue of lines | Nothing | The lines, and how many were not kept |
 
-**One rule places them.** After a load the engine knows each device that the program holds: its field, its kind, its contacts and what the project file states for it. The build adds the library whose type the field has (section 45). The part is a function of these: an output pin is a light; an input pin is a button; an analog input is a potentiometer; a strip's entry is a strip of as many LEDs as the file states; an I2C device at an address that a model has is that model; a pulse line under a library that a model has is that model. The table of this function is closed and stands in `spec/page`.
+**One rule places them.** After a load the engine knows each device that the program holds: its field, its kind, its contacts and what the project file states for it. The part is a function of these: an output pin or a PWM output is a light; an input pin is a button; an analog input is a potentiometer; a strip's entry is a strip of as many LEDs as the file states, and the entry of the panel's socket is the panel; an I2C device at an address that a model has is that model; a pulse line under a library that a model has is that model. The table of this function is closed and stands in `spec/page`.
+
+**The library is the project file's.** No device tells its library: a library's type for a device is a second name of the kind (section 45), and an image has only the kind. So the board is told, with an image, which libraries its project file names. A pulse line gets a model where that file names one library alone of those that drive a pulse line, and the program holds no second one. Else nothing says which line is whose, and each of them is a contact with nothing on it.
 
 **A device with no model is a contact with nothing on it.** The program runs, and the device answers as it does on a board where nothing is wired: an I2C address that does not acknowledge, a line that stays where its pull holds it. The page says which device has no part here, by the field's name. Nothing pretends.
 
@@ -122,7 +124,7 @@ The page prints this table beside the board, in these words or shorter ones.
 
 **Run** takes the two texts of the editor, the project file and the program.
 
-1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries, or a diagnostic.
+1. The compiler's worker builds them: `smlmc build` with those two files and no other file to read; the libraries are the ones that ship inside the compiler (section 37). The answer is an image with the places of the project file's entries and the libraries that the file names, or a diagnostic.
 2. The board's worker judges the image as `smlm-verify` does: the container reader, admission, the verifier's checks at build. This is the step that `smlmc` takes before it keeps an image, and a refusal here is a defect of the compiler, said as one.
 3. The same worker ends the engine that ran before, makes a new one in a cleared arena, loads and starts. A refusal of the load is shown at the line of the project file's entry that it concerns.
 4. The worker says which parts are on the bench, and the picture draws them. Then the loop runs.
@@ -139,9 +141,9 @@ Stop ends the engine and clears the bench's lights. A new Run never reuses an en
 
 ### A shared program
 
-A link to a program holds the two texts in the fragment of the address, the part after `#`, which a browser sends to no server. The texts are written in the URL's alphabet, compressed where the browser has the means. A link holds no image and no setting of a part.
+A link to a program holds the two texts in the fragment of the address, the part after `#`, which a browser sends to no server. The texts are written in the URL's alphabet, each by itself, and compressed where the browser has the means and the link gets shorter by it. A link without compression has room for the two longest texts, so every program within the bounds has a link. A link holds no image and no setting of a part.
 
-Opening such a link puts the texts in the editor and runs nothing. The page says that the program came from a link and waits for Run. Reading is bounded: the fragment's length, the size of each text after decompression, which stops at the bound, and their encoding, which must be UTF-8. A fragment that fails any of these is dropped with one sentence, and the page opens with its first example.
+Opening such a link puts the texts in the editor and runs nothing. The page says that the program came from a link and waits for Run. Reading is bounded: the fragment's length, the size of each text after decompression, which stops at the bound, and their encoding, which must be UTF-8. A fragment that fails any of these is dropped with one sentence, and the page opens with its first example. A fragment that has not the form of a program at all is a place in the page, and nothing is said of it.
 
 ### Keyboard and touch
 
@@ -171,7 +173,7 @@ Below the first screen: the examples at length, and the language in a few short 
 - **Every image that the page runs was made in the page or shipped with it, from text.** *Why:* a link carries text alone, and the page has no control that takes an image. *Checked:* a link that holds bytes which are no text is refused.
 - **The page's compiler and `smlmc` make the same bytes and the same diagnostics.** *Why:* they are one source with one arithmetic, and `make check-web` compares them on every program of its corpus. *What would break it:* a difference between the two ways the source is built. *Checked:* the differential of "Verification".
 - **The names on the picture are the table's.** *Why:* the picture's contacts are marked with printed names, and the site's build compares them with the table's, one for one.
-- **The page takes at most one message for each frame from the board's worker, of bounded size.** *Why:* the worker keeps what changed and says it when the page asks at a frame. So no program floods the page, however fast it switches a pin or speaks.
+- **The page takes at most one message for each frame from the board's worker, of bounded size.** *Why:* a worker speaks only to answer, and answers once; the page asks at a frame, and not again before the answer. The worker keeps what changed until then. So no program floods the page, however fast it switches a pin or speaks.
 - **The board's memory is fixed.** *Why:* the engine allocates nothing beyond its arena, the verdict has a room of its own that no image can exceed, the module's memory states its greatest size as its first size, and nothing grows it. An image larger than a program's place on the board has no room.
 - **No request leaves the page's own directory.** *Why:* the page's content policy allows only its own origin, and the build refuses a file that names another. *Checked:* by the build over the built directory, and in a browser by a test that counts the requests.
 - **The board's clock never decreases, and does not move while the board is paused.**
@@ -180,7 +182,7 @@ Below the first screen: the examples at length, and the language in a few short 
 
 - **The compiler's module**: one call, `smlmc`'s words and a function that gives a file's bytes, and out the status, the two texts and the files that `smlmc` would write, an image among them. It reads no file but those it is handed and writes none. Beside the call it holds the answer for a program that is too deep, which its caller gives, since the call cannot. It is one short file of OCaml over the `js_of_ocaml` library, with its types stated in TypeScript for the page's side; the comparison holds the two together.
 - **The board's module**: room for an image; judge, load and start, with the refusal in words; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said. Its imports are the clock and nothing else. Every call takes and gives numbers, may come at any time but from within the clock, and answers. A light's first share, as a program's first wait, counts from the start of the program, wherever the clock is then. Asking for room ends the program that runs, since its engine reads the image where it lies; so new bytes never come under a running engine, and none are copied. A clock that goes back, or says what is no time, stands where it was.
-- **`spec/page`**: the kinds of part, which kind and library place each, what each shows and takes, with their bounds; and the two workers' messages. It generates the C and the TypeScript tables. Neither side types a number of the other's.
+- **`spec/page`**: the kinds of part, which kind, address, entry or library places each, what each shows and takes, with their bounds; what the start of a program answers; and the two workers' messages. Each message carries the number of the run or the build that it is about, and the page takes none of a number that is not its last, but for the two that are about the worker itself: that a program ended its stack, and that the browser cannot run the compiler. The page then ends that worker. After a program that ended the stack it makes a new one, to which a build that has no answer yet goes, and it says nothing of the older program. It generates the C and the TypeScript tables. Neither side types a number of the other's.
 - **The link**: the form of the fragment, with its bounds, in `spec/page`.
 - **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
 

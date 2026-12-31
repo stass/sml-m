@@ -28,6 +28,9 @@
 
 #include <stdint.h>
 
+/* What smlm_page_start() and smlm_page_level() answer, in names. */
+#include "smlm_page.h"
+
 #ifdef __wasm__
 #define	SMLM_PAGE_EXPORT(name)	[[clang::export_name(#name)]]
 #define	SMLM_PAGE_IMPORT(name)						\
@@ -43,31 +46,6 @@
  * as that earlier one.
  */
 SMLM_PAGE_IMPORT(clock) double	smlm_page_clock(void);
-
-/* What smlm_page_start() answers. */
-typedef enum smlm_page_start : uint32_t {
-	SMLM_PAGE_STARTED = 0,
-	/* No room was asked for since the last start. */
-	SMLM_PAGE_NO_PROGRAM,
-	/* The verdict on the image: it is not one that the compiler makes. */
-	SMLM_PAGE_REFUSED,
-	/* The verdict takes more memory than there is for it. */
-	SMLM_PAGE_UNJUDGED,
-	/* The program asks for a device that the board has not. */
-	SMLM_PAGE_NO_DEVICE,
-	/* The program takes more memory than the board has. */
-	SMLM_PAGE_NO_MEMORY,
-	/* The engine does not take the image for another reason. */
-	SMLM_PAGE_NOT_LOADED,
-} smlm_page_start_t;
-
-/* What smlm_page_level() answers. */
-typedef enum smlm_page_level : uint32_t {
-	/* The program does not drive the pin. */
-	SMLM_PAGE_RELEASED = 0,
-	SMLM_PAGE_LOW,
-	SMLM_PAGE_HIGH,
-} smlm_page_level_t;
 
 /* What smlm_page_next_line() answers where there is no line. */
 #define	SMLM_PAGE_NO_LINE	(-1)

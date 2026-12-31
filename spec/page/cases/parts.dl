@@ -1,0 +1,84 @@
+# Programs, each with the devices that it holds and the part that each gets.
+
+# A light on a pin, one on a wave, a button and a knob.
+program(id: :first_programs).
+held(program: :first_programs, field: "led", kind: :pin_output, entry: "GP15", address: 0).
+held(program: :first_programs, field: "lamp", kind: :pwm_output, entry: "GP16", address: 0).
+held(program: :first_programs, field: "button", kind: :pin_input, entry: "GP14", address: 0).
+held(program: :first_programs, field: "knob", kind: :analog_input, entry: "A0", address: 0).
+expected_part(program: :first_programs, field: "led", part: :light).
+expected_part(program: :first_programs, field: "lamp", part: :light).
+expected_part(program: :first_programs, field: "button", part: :button).
+expected_part(program: :first_programs, field: "knob", part: :potentiometer).
+
+# One kind, two parts: the entry tells the panel from a strip.
+program(id: :colors).
+held(program: :colors, field: "strip", kind: :color_led_strip, entry: "GP5", address: 0).
+held(program: :colors, field: "panel", kind: :color_led_strip, entry: "HUB75", address: 0).
+expected_part(program: :colors, field: "strip", part: :strip).
+expected_part(program: :colors, field: "panel", part: :panel).
+
+# A screen at each of its addresses, and a chip with no model on the same pair;
+# a thermometer, whose library the project file names beside another kind's.
+program(id: :climate).
+names_library(program: :climate, library: :dht11).
+held(program: :climate, field: "oled", kind: :i2c_device, entry: "I2C", address: 0x3C).
+held(program: :climate, field: "second", kind: :i2c_device, entry: "I2C", address: 0x3D).
+held(program: :climate, field: "pressure", kind: :i2c_device, entry: "I2C", address: 0x76).
+held(program: :climate, field: "climate", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :climate, field: "oled", part: :screen).
+expected_part(program: :climate, field: "second", part: :screen).
+expected_part(program: :climate, field: "pressure", part: :none).
+expected_part(program: :climate, field: "climate", part: :dht11).
+
+program(id: :outdoors).
+names_library(program: :outdoors, library: :dht22).
+held(program: :outdoors, field: "climate", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :outdoors, field: "climate", part: :dht22).
+
+# A pulse line under a library with no model, under none, and under two, where
+# nothing says which line is whose; and two lines under one.
+program(id: :sonar).
+names_library(program: :sonar, library: :hcsr04).
+held(program: :sonar, field: "sonar", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :sonar, field: "sonar", part: :none).
+
+program(id: :own_pulses).
+held(program: :own_pulses, field: "line", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :own_pulses, field: "line", part: :none).
+
+program(id: :two_libraries).
+names_library(program: :two_libraries, library: :dht11).
+names_library(program: :two_libraries, library: :hcsr04).
+held(program: :two_libraries, field: "climate", kind: :pulse_line, entry: "PULSES", address: 0).
+held(program: :two_libraries, field: "sonar", kind: :pulse_line, entry: "PULSES 2", address: 0).
+expected_part(program: :two_libraries, field: "climate", part: :none).
+expected_part(program: :two_libraries, field: "sonar", part: :none).
+
+program(id: :unused_library).
+names_library(program: :unused_library, library: :dht11).
+names_library(program: :unused_library, library: :dht22).
+held(program: :unused_library, field: "climate", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :unused_library, field: "climate", part: :none).
+
+program(id: :two_named_one_line).
+names_library(program: :two_named_one_line, library: :dht11).
+names_library(program: :two_named_one_line, library: :hcsr04).
+held(program: :two_named_one_line, field: "line", kind: :pulse_line, entry: "PULSES", address: 0).
+expected_part(program: :two_named_one_line, field: "line", part: :none).
+
+program(id: :line_beside).
+names_library(program: :line_beside, library: :dht11).
+held(program: :line_beside, field: "climate", kind: :pulse_line, entry: "PULSES", address: 0).
+held(program: :line_beside, field: "own", kind: :pulse_line, entry: "PULSES 2", address: 0).
+expected_part(program: :line_beside, field: "climate", part: :none).
+expected_part(program: :line_beside, field: "own", part: :none).
+
+# What a program writes to a serial pin is shown; it reads nothing there.
+program(id: :serial).
+held(program: :serial, field: "out", kind: :stream_writer, entry: "GP0", address: 0).
+held(program: :serial, field: "in", kind: :stream_reader, entry: "GP1", address: 0).
+held(program: :serial, field: "card", kind: :spi_device, entry: "SPI", address: 0).
+expected_part(program: :serial, field: "out", part: :serial).
+expected_part(program: :serial, field: "in", part: :none).
+expected_part(program: :serial, field: "card", part: :none).

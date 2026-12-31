@@ -159,7 +159,7 @@ start(const image_t *image)
 
 	now = 0;
 	if (room == NULL)
-		return (SMLM_PAGE_NO_PROGRAM);
+		return (SMLM_PAGE_START_NO_PROGRAM);
 	memcpy(room, image->bytes, image->size);
 	return (smlm_page_start(CHANCE));
 }
@@ -203,22 +203,22 @@ test_blinks(smlm_unit_t *unit)
 	image_t image;
 
 	blinker(unit, "GP15", 512, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
-	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_RELEASED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_RELEASED);
 	SMLM_CHECK(unit, smlm_page_wake_time() == 0);
 	for (uint32_t i = 0; i < 6; i++) {
 		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
 		SMLM_CHECK_EQ(unit, smlm_page_level(PIN),
-		    i % 2 == 0 ? SMLM_PAGE_HIGH : SMLM_PAGE_LOW);
+		    i % 2 == 0 ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_LOW);
 		SMLM_CHECK_EQ(unit, smlm_page_level(PIN + 1),
-		    SMLM_PAGE_RELEASED);
+		    SMLM_PAGE_LEVEL_RELEASED);
 		SMLM_CHECK_EQ(unit, (int64_t)(smlm_page_wake_time() - now),
 		    WAITED_US);
 		now = smlm_page_wake_time();
 		SMLM_CHECK(unit, smlm_page_brightness(PIN) == (i % 2 == 0));
 	}
 	smlm_page_stop();
-	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_RELEASED);
+	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_RELEASED);
 }
 
 /*
@@ -231,15 +231,15 @@ test_never_waits(smlm_unit_t *unit)
 	image_t image;
 
 	spinner(unit, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 	for (uint32_t i = 0; i < MANY; i++) {
 		SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), SMLM_RUN_GRANT);
 		SMLM_CHECK(unit, smlm_page_wake_time() == 0);
 	}
 	SMLM_CHECK_EQ(unit, smlm_page_run(0), SMLM_RUN_GRANT);
-	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_HIGH);
+	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_HIGH);
 	smlm_page_stop();
-	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_RELEASED);
+	SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_RELEASED);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
 	SMLM_CHECK(unit, isinf(smlm_page_wake_time()));
 	now = 100;
@@ -255,12 +255,12 @@ test_room(smlm_unit_t *unit)
 
 	SMLM_CHECK(unit, room != NULL);
 	memset(room, 0xff, most);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_REFUSED);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_REFUSED);
 	SMLM_CHECK(unit, smlm_page_room_for(most + 1) == NULL);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
 	SMLM_CHECK(unit, smlm_page_room_for(UINT32_MAX) == NULL);
 	SMLM_CHECK(unit, smlm_page_room_for(0) == NULL);
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
 }
 
 /*
@@ -286,7 +286,7 @@ test_unverified(smlm_unit_t *unit)
 	image.size = smlm_sample_calling_app(p.bytes, smlm_asm_finish(&p), table,
 	    sizeof(table), &class, 1, NULL, shapes, sizeof(shapes), image.bytes);
 	SMLM_CHECK(unit, image.size != 0);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_REFUSED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_REFUSED);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
 }
 
@@ -299,10 +299,10 @@ test_damaged(smlm_unit_t *unit)
 	blinker(unit, "GP15", 512, &image);
 	for (size_t i = 0; i < image.size; i++) {
 		image.bytes[i] ^= 0x41;
-		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_REFUSED);
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_REFUSED);
 		image.bytes[i] ^= 0x41;
 	}
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 }
 
 /* What the board has not: a contact of that name, and that much memory. */
@@ -312,13 +312,13 @@ test_not_on_board(smlm_unit_t *unit)
 	image_t image;
 
 	blinker(unit, "GP23", 512, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_NO_DEVICE);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_NO_DEVICE);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
 	blinker(unit, "GP15", TOO_MUCH_HEAP, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_NO_MEMORY);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_NO_MEMORY);
 	SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
 	blinker(unit, "LED", 512, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 }
 
 static void
@@ -328,7 +328,7 @@ test_lines(smlm_unit_t *unit)
 	image_t image;
 
 	speaker(unit, 2, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 	SMLM_CHECK_EQ(unit, smlm_page_next_line(), SMLM_PAGE_NO_LINE);
 	SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
 	for (uint32_t i = 0; i < 2; i++) {
@@ -342,7 +342,7 @@ test_lines(smlm_unit_t *unit)
 
 	/* More than the queue keeps: each is told of, as a line or as lost. */
 	speaker(unit, 60, &image);
-	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 	SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
 	while (smlm_page_next_line() != SMLM_PAGE_NO_LINE)
 		kept++;
@@ -363,14 +363,14 @@ test_clock(smlm_unit_t *unit)
 
 	blinker(unit, "GP15", 512, &image);
 	for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
-		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_STARTED);
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
 		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
-		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_HIGH);
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_HIGH);
 		now = WAITED_US;
 		SMLM_CHECK(unit, smlm_page_brightness(PIN) == 1);
 		now = wrong[i];
 		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
-		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LOW);
+		SMLM_CHECK_EQ(unit, smlm_page_level(PIN), SMLM_PAGE_LEVEL_LOW);
 		SMLM_CHECK_EQ(unit, (int64_t)smlm_page_wake_time(),
 		    2 * WAITED_US);
 	}
@@ -393,7 +393,7 @@ test_later_start(smlm_unit_t *unit)
 		memcpy(room, image.bytes, image.size);
 		SMLM_CHECK(unit, smlm_page_brightness(PIN) == 0);
 		now = starts[i];
-		SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_STARTED);
+		SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_STARTED);
 		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
 		SMLM_CHECK_EQ(unit, (int64_t)(smlm_page_wake_time() - now),
 		    WAITED_US);
@@ -408,10 +408,10 @@ test_any_order(smlm_unit_t *unit)
 {
 	smlm_page_stop();
 	smlm_page_stop();
-	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_NO_PROGRAM);
+	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE), SMLM_PAGE_START_NO_PROGRAM);
 	SMLM_CHECK_EQ(unit, smlm_page_run(UINT32_MAX), 0);
 	SMLM_CHECK_EQ(unit, smlm_page_next_line(), SMLM_PAGE_NO_LINE);
-	SMLM_CHECK_EQ(unit, smlm_page_level(UINT32_MAX), SMLM_PAGE_RELEASED);
+	SMLM_CHECK_EQ(unit, smlm_page_level(UINT32_MAX), SMLM_PAGE_LEVEL_RELEASED);
 	SMLM_CHECK(unit, smlm_page_brightness(UINT32_MAX) == 0);
 }
 

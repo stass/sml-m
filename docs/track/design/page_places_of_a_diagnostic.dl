@@ -1,0 +1,12 @@
+item(id: :page_places_of_a_diagnostic, title: "The page marks a diagnostic's line by numbers, and the compiler's module gives text alone", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :design).
+  body(text: """
+    Design 51 has the page mark the line and the columns of a diagnostic, and spec/page has a place
+    for them in the messages failed, refused and shown: the text, the line, the columns. The
+    compiler's module answers with what smlmc prints, and the words of a refused load or of a fault
+    are bytes too. To read the numbers back out of the sentences would be a second reader of
+    smlmc's output. Better: the module gives the places beside the text, from where the text is
+    made. Plan row Y1.6 needs them first.
+    """).
+}

@@ -1,0 +1,135 @@
+# Conversations, each with the page's messages and the worker's in the order in
+# which the page sends and gets them, and which of the worker's the page takes.
+
+# A run, frames, a press between two of them, the pause of a hidden tab and the
+# end.
+exchange(id: :frames).
+event(exchange: :frames, ord: 1, message: :run, number: 1).
+event(exchange: :frames, ord: 2, message: :started, number: 1).
+event(exchange: :frames, ord: 3, message: :ask, number: 1).
+event(exchange: :frames, ord: 4, message: :shown, number: 1).
+event(exchange: :frames, ord: 5, message: :ask, number: 1).
+event(exchange: :frames, ord: 6, message: :set, number: 1).
+event(exchange: :frames, ord: 7, message: :shown, number: 1).
+event(exchange: :frames, ord: 8, message: :pause, number: 1).
+event(exchange: :frames, ord: 9, message: :resume, number: 1).
+event(exchange: :frames, ord: 10, message: :ask, number: 1).
+event(exchange: :frames, ord: 11, message: :shown, number: 1).
+event(exchange: :frames, ord: 12, message: :stop, number: 1).
+expected_taken(exchange: :frames, ord: 2).
+expected_taken(exchange: :frames, ord: 4).
+expected_taken(exchange: :frames, ord: 7).
+expected_taken(exchange: :frames, ord: 11).
+
+# Run again while a frame is on its way: that frame is of the old run, and
+# dropped.
+exchange(id: :run_over).
+event(exchange: :run_over, ord: 1, message: :run, number: 1).
+event(exchange: :run_over, ord: 2, message: :started, number: 1).
+event(exchange: :run_over, ord: 3, message: :ask, number: 1).
+event(exchange: :run_over, ord: 4, message: :run, number: 2).
+event(exchange: :run_over, ord: 5, message: :shown, number: 1).
+event(exchange: :run_over, ord: 6, message: :started, number: 2).
+event(exchange: :run_over, ord: 7, message: :ask, number: 2).
+event(exchange: :run_over, ord: 8, message: :shown, number: 2).
+expected_taken(exchange: :run_over, ord: 2).
+expected_taken(exchange: :run_over, ord: 6).
+expected_taken(exchange: :run_over, ord: 8).
+
+# Run twice before the first has started: only the second reaches the picture.
+exchange(id: :run_twice).
+event(exchange: :run_twice, ord: 1, message: :run, number: 1).
+event(exchange: :run_twice, ord: 2, message: :run, number: 2).
+event(exchange: :run_twice, ord: 3, message: :started, number: 1).
+event(exchange: :run_twice, ord: 4, message: :started, number: 2).
+event(exchange: :run_twice, ord: 5, message: :ask, number: 2).
+event(exchange: :run_twice, ord: 6, message: :shown, number: 2).
+expected_taken(exchange: :run_twice, ord: 4).
+expected_taken(exchange: :run_twice, ord: 6).
+
+# Stop while a frame is on its way, and a new run after it.
+exchange(id: :stopped).
+event(exchange: :stopped, ord: 1, message: :run, number: 1).
+event(exchange: :stopped, ord: 2, message: :started, number: 1).
+event(exchange: :stopped, ord: 3, message: :ask, number: 1).
+event(exchange: :stopped, ord: 4, message: :stop, number: 1).
+event(exchange: :stopped, ord: 5, message: :shown, number: 1).
+event(exchange: :stopped, ord: 6, message: :run, number: 2).
+event(exchange: :stopped, ord: 7, message: :started, number: 2).
+expected_taken(exchange: :stopped, ord: 2).
+expected_taken(exchange: :stopped, ord: 7).
+
+# Stop before the run has started.
+exchange(id: :stopped_early).
+event(exchange: :stopped_early, ord: 1, message: :run, number: 1).
+event(exchange: :stopped_early, ord: 2, message: :stop, number: 1).
+event(exchange: :stopped_early, ord: 3, message: :started, number: 1).
+
+# A load that the board refuses, and the program mended.
+exchange(id: :refused_load).
+event(exchange: :refused_load, ord: 1, message: :run, number: 1).
+event(exchange: :refused_load, ord: 2, message: :refused, number: 1).
+event(exchange: :refused_load, ord: 3, message: :run, number: 2).
+event(exchange: :refused_load, ord: 4, message: :started, number: 2).
+event(exchange: :refused_load, ord: 5, message: :ask, number: 2).
+event(exchange: :refused_load, ord: 6, message: :shown, number: 2).
+expected_taken(exchange: :refused_load, ord: 2).
+expected_taken(exchange: :refused_load, ord: 4).
+expected_taken(exchange: :refused_load, ord: 6).
+
+# The compiler made ready, a program with a mistake, and it mended.
+exchange(id: :builds).
+event(exchange: :builds, ord: 1, message: :load, number: 1).
+event(exchange: :builds, ord: 2, message: :ready, number: 1).
+event(exchange: :builds, ord: 3, message: :build, number: 2).
+event(exchange: :builds, ord: 4, message: :failed, number: 2).
+event(exchange: :builds, ord: 5, message: :build, number: 3).
+event(exchange: :builds, ord: 6, message: :built, number: 3).
+expected_taken(exchange: :builds, ord: 2).
+expected_taken(exchange: :builds, ord: 4).
+expected_taken(exchange: :builds, ord: 6).
+
+# A build that is out of date when it comes.
+exchange(id: :edited_again).
+event(exchange: :edited_again, ord: 1, message: :load, number: 1).
+event(exchange: :edited_again, ord: 2, message: :ready, number: 1).
+event(exchange: :edited_again, ord: 3, message: :build, number: 2).
+event(exchange: :edited_again, ord: 4, message: :build, number: 3).
+event(exchange: :edited_again, ord: 5, message: :built, number: 2).
+event(exchange: :edited_again, ord: 6, message: :failed, number: 3).
+expected_taken(exchange: :edited_again, ord: 2).
+expected_taken(exchange: :edited_again, ord: 6).
+
+# A browser without what the compiler needs.
+exchange(id: :old_browser).
+event(exchange: :old_browser, ord: 1, message: :load, number: 1).
+event(exchange: :old_browser, ord: 2, message: :unable, number: 1).
+expected_taken(exchange: :old_browser, ord: 2).
+
+# A program that ends the stack.
+exchange(id: :deep).
+event(exchange: :deep, ord: 1, message: :load, number: 1).
+event(exchange: :deep, ord: 2, message: :ready, number: 1).
+event(exchange: :deep, ord: 3, message: :build, number: 2).
+event(exchange: :deep, ord: 4, message: :too_deep, number: 2).
+expected_taken(exchange: :deep, ord: 2).
+expected_taken(exchange: :deep, ord: 4).
+
+# The same with a newer build on its way: the worker is of no use for that
+# either.
+exchange(id: :deep_before).
+event(exchange: :deep_before, ord: 1, message: :load, number: 1).
+event(exchange: :deep_before, ord: 2, message: :ready, number: 1).
+event(exchange: :deep_before, ord: 3, message: :build, number: 2).
+event(exchange: :deep_before, ord: 4, message: :build, number: 3).
+event(exchange: :deep_before, ord: 5, message: :too_deep, number: 2).
+expected_taken(exchange: :deep_before, ord: 2).
+expected_taken(exchange: :deep_before, ord: 5).
+
+# Run pressed while the compiler is still coming, in a browser that cannot run
+# it.
+exchange(id: :old_browser_run).
+event(exchange: :old_browser_run, ord: 1, message: :load, number: 1).
+event(exchange: :old_browser_run, ord: 2, message: :build, number: 2).
+event(exchange: :old_browser_run, ord: 3, message: :unable, number: 1).
+expected_taken(exchange: :old_browser_run, ord: 3).

@@ -12,6 +12,7 @@
 
 require "minitest/autorun"
 require "fileutils"
+require "json"
 require "open3"
 require "tmpdir"
 require_relative "gen"
@@ -231,7 +232,7 @@ class TestGen < Minitest::Test
 
   def test_two_runs_are_byte_identical
     Dir.mktmpdir do |tmp|
-      %w[c ocaml].each do |language|
+      %w[c ocaml typescript].each do |language|
         generate(language, "#{tmp}/#{language}-1")
         generate(language, "#{tmp}/#{language}-2")
         assert_equal tree("#{tmp}/#{language}-1"),
@@ -248,7 +249,7 @@ class TestGen < Minitest::Test
       File.utime(Time.at(0), Time.at(0), header)
       File.write(File.join(dir, "stale.h"), "")
       generate("c", dir)
-      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_trace.h],
+      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_trace.h],
                    Dir.children(dir).sort
       assert_equal Gen::OWNED, File.read(File.join(dir, ".gitignore"))
       assert_equal Time.at(0), File.mtime(header),
@@ -284,6 +285,84 @@ class TestGen < Minitest::Test
       assert_equal [1, %w[.gitignore keep]],
                    [status.exitstatus, Dir.children(tmp).sort], err
     end
+  end
+
+  # ---- TypeScript -----------------------------------------------------------
+  #
+  # No tool of TypeScript is needed: the objects of the module are JSON, read
+  # here as such, and its types are compared as text.
+
+  TS_OBJECT = /^export const (\w+)(?:: [^\n]*)? = (\{.*?^\}|\{\})(?: as const)?;$/m
+
+  def typescript = @typescript ||= Dir.mktmpdir do |tmp|
+    generate("typescript", tmp)
+    File.read(File.join(tmp, "page_tables.ts"))
+  end
+
+  def camel(name) = name.to_s.gsub(/_(\w)/) { _1[1].upcase }
+
+  def test_typescript_objects_are_the_specification
+    assert typescript.ascii_only?
+    spec = specs("typescript").first
+    wanted = { "constants" => constant_rows(spec).to_h { [camel(_1.name), _1.value] } }
+    spec.source.enums.each do |enum|
+      name, *columns = spec.program[enum.relation].columns
+      rows = spec.model.rows(enum.relation).map(&:to_h)
+      cells = rows.to_h do |row|
+        [row[name.name].to_s, columns.to_h { |column| [camel(column.name), typescript_cell(column, row[column.name])] }]
+      end
+      wanted[camel(enum.relation)] = cells unless columns.empty?
+      wanted["#{camel(enum.relation)}By#{enum.key.capitalize}"] = rows.to_h { [_1[enum.key].to_s, _1[name.name].to_s] } if enum.key
+    end
+    assert_equal wanted, typescript.scan(TS_OBJECT).to_h { |name, text| [name, JSON.parse(text)] }
+  end
+
+  def typescript_cell(column, value)
+    return value == 1 if column.type in Strata::Interval[low: 0, high: 1]
+
+    value.is_a?(Integer) ? value : value.to_s
+  end
+
+  def test_typescript_has_a_type_for_each_message
+    assert_includes typescript, <<~TS
+      export type ShownMessage = {
+        readonly message: "shown";
+        readonly run: number;
+        readonly activity: Activity;
+        // At most constants.benchDevices.
+        readonly changes: readonly Change[];
+        // At most constants.frameLines.
+        readonly lines: readonly Line[];
+        readonly lost: number;
+      };
+    TS
+    assert_includes typescript, <<~TS
+      export type Change = {
+        readonly device: number;
+        readonly reading: number | Uint8Array;
+        readonly lost: number;
+      };
+    TS
+    assert_includes typescript, "export type Speaker =\n  | \"board\"\n  | \"program\";\n"
+    model = specs("typescript").first.model
+    unions = { board: "Board", compiler: "Compiler" }.flat_map do |worker, name|
+      { page: "To", worker: "From" }.map do |from, way|
+        messages = model.rows(:message, worker:, from:).map { "\n  | #{_1.name.to_s.split('_').map(&:capitalize).join}Message" }
+        "export type #{way}#{name} =#{messages.sort.join};\n"
+      end
+    end
+    unions.each { assert_includes typescript, _1 }
+    fields = model.rows(:message_field).map(&:name).uniq.map { camel(_1) }
+    assert_equal ["message", *fields].sort, typescript.scan(/^  readonly (\w+):/).flatten.uniq.sort
+  end
+
+  # A choice from a relation that has no table is refused, and not written as a
+  # type that nothing declares.
+  def test_typescript_refuses_a_choice_without_a_table
+    source = specs("typescript").first.source
+    source = source.with(enums: source.enums.reject { _1.relation == :activity })
+    error = assert_raises(Gen::Error) { Gen::TypeScript.render(Gen::Reader.read(source, source.program(ROOT))) }
+    assert_equal "shown activity: no table of activity is rendered", error.message
   end
 
   # ---- C ------------------------------------------------------------------

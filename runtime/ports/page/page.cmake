@@ -25,6 +25,6 @@ function(smlm_page_board name)
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING}
 	    -ffunction-sections -fdata-sections)
 	smlm_need_kinds("the page's board")
-	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables
-	    smlm_kinds)
+	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_kinds
+	    PUBLIC smlm_tables)
 endfunction()

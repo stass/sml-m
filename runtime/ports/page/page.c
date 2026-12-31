@@ -107,14 +107,14 @@ static void
 set_level(uint32_t pin, smlm_page_level_t level)
 {
 	board.levels[pin] = level;
-	smlm_page_light_set(&board.lights[pin], level == SMLM_PAGE_HIGH,
+	smlm_page_light_set(&board.lights[pin], level == SMLM_PAGE_LEVEL_HIGH,
 	    port_now(NULL));
 }
 
 void
 smlm_pin_release(uint32_t pin)
 {
-	set_level(pin, SMLM_PAGE_RELEASED);
+	set_level(pin, SMLM_PAGE_LEVEL_RELEASED);
 }
 
 void
@@ -123,7 +123,7 @@ smlm_pin_drive(uint32_t pin, bool high)
 #ifdef SMLM_PAGE_SEED_INVERTED
 	high = !high;
 #endif
-	set_level(pin, high ? SMLM_PAGE_HIGH : SMLM_PAGE_LOW);
+	set_level(pin, high ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_LOW);
 }
 
 /* The board as it is with no program and no room given. */
@@ -172,8 +172,8 @@ judged(const smlm_image_t *image, smlm_page_start_t *out)
 	board.judging_used = 0;
 	verdict = image_judge(SMLM_ISA_ROLE_APP, smlm_kinds_table,
 	    SMLM_KINDS_COUNT, image->bytes, image->size);
-	*out = verdict.kind == IMAGE_UNJUDGED ? SMLM_PAGE_UNJUDGED :
-	    SMLM_PAGE_REFUSED;
+	*out = verdict.kind == IMAGE_UNJUDGED ? SMLM_PAGE_START_UNJUDGED :
+	    SMLM_PAGE_START_REFUSED;
 	return (verdict.kind == IMAGE_ADMITTED);
 }
 
@@ -214,13 +214,13 @@ answer_of(smlm_err loaded)
 {
 	switch (loaded) {
 	case SMLM_OK:
-		return (SMLM_PAGE_STARTED);
+		return (SMLM_PAGE_START_STARTED);
 	case SMLM_ERR_CATALOG:
-		return (SMLM_PAGE_NO_DEVICE);
+		return (SMLM_PAGE_START_NO_DEVICE);
 	case SMLM_ERR_MEMORY:
-		return (SMLM_PAGE_NO_MEMORY);
+		return (SMLM_PAGE_START_NO_MEMORY);
 	default:
-		return (SMLM_PAGE_NOT_LOADED);
+		return (SMLM_PAGE_START_NOT_LOADED);
 	}
 }
 
@@ -232,16 +232,16 @@ smlm_page_start(uint32_t chance)
 	smlm_page_start_t answer;
 
 	if (image.size == 0)
-		return (SMLM_PAGE_NO_PROGRAM);
+		return (SMLM_PAGE_START_NO_PROGRAM);
 	board.image_bytes = 0;
 	if (!judged(&image, &answer))
 		return (answer);
 	begin_time();
 	board.engine = new_engine(chance);
 	if (board.engine == NULL)
-		return (SMLM_PAGE_NOT_LOADED);
+		return (SMLM_PAGE_START_NOT_LOADED);
 	answer = answer_of(smlm_ready_load(board.engine, &image));
-	if (answer != SMLM_PAGE_STARTED)
+	if (answer != SMLM_PAGE_START_STARTED)
 		smlm_page_stop();
 	else
 		board.wake = 0;
@@ -273,7 +273,7 @@ smlm_page_wake_time(void)
 smlm_page_level_t
 smlm_page_level(uint32_t pin)
 {
-	return (pin < SMLM_PINS ? board.levels[pin] : SMLM_PAGE_RELEASED);
+	return (pin < SMLM_PINS ? board.levels[pin] : SMLM_PAGE_LEVEL_RELEASED);
 }
 
 double

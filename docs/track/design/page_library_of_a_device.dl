@@ -1,0 +1,21 @@
+item(id: :page_library_of_a_device, title: "The board that a page draws is told which libraries a program names, and that tells one thermometer alone", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :design).
+  body(text: """
+    A DHT11, a DHT22 and a distance sensor are the same kind of device, a pulse line, and neither
+    the build nor an image keeps which library drives it: the library's type is a second name of
+    the kind. Design 51 and spec/page take the libraries that the project file names: a pulse line
+    is drawn as a thermometer where that file names one library alone of those that drive a pulse
+    line, and the program holds no second one. Two things are left.
+
+    1. Who gives the list. The message built has it, but smlmc's answer does not, and the images
+       that ship beside the examples' texts need it too. Either the compiler's module answers with
+       the names that it read, or the worker reads that one line of the project file.
+    2. A program with a thermometer and a distance sensor has a part for neither, and the page says
+       so. And a line that a program drives itself is drawn as a thermometer if the project file
+       names that library and nothing uses it. A better rule needs the build to keep the name of a device's type, or the model to tell
+       a thermometer by the pulse that starts it, as the runner's stand-in does; but then the
+       sliders' ranges are not known until the first reading.
+    Plan row Y1.4 places the parts and row Y1.6 sends the messages.
+    """).
+}

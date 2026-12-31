@@ -159,7 +159,7 @@ main(int argc, char *argv[])
 		memcpy(room, file.bytes, file.size);
 		answer = smlm_page_start(1);
 		printf("start %" PRIu32 "\n", (uint32_t)answer);
-		if (answer == SMLM_PAGE_STARTED)
+		if (answer == SMLM_PAGE_START_STARTED)
 			run(number_of(argv[2]), number_of(argv[3]));
 	}
 	free(file.bytes);

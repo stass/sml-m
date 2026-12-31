@@ -1,0 +1,67 @@
+# spec/page
+
+What a page that draws a board, the worker that runs the board and the worker that has the compiler say to one another: which part each of a program's devices gets, what a part shows and what it takes from a hand, the messages, and a program in a link. Run with `ruby -I tools/strata/lib spec/page/test_page.rb`.
+
+The program is `page.dl`, read after `spec/isa/program_text.dl`, which states the longest line that a program says. Design 51 keeps the contract. This specification is the one source of the tables: `tools/gen/gen.rb c` renders those that the board's C has a use for into `smlm_page.h`, and `gen.rb typescript` the others, with a type for each message, into `page_tables.ts`.
+
+The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/exchanges.dl`, conversations of a page and a worker; and `cases/links.dl`, fragments and their readings.
+
+## Relations and the design they come from
+
+| Relation | Content | Design 51 |
+|---|---|---|
+| `constant` | The most devices of the bench, lines of a frame, bytes of a line, of the words of `smlm` and of each text; and, derived, `link_chars`, the longest fragment | "Invariants", "A shared program" |
+| `start`, `level` | The numbers that the board's module answers | "Interfaces" |
+| `part`, `kind` | Each part, and the part that a device gets by its kind alone; every kind of `basis/kinds` has a row, and `none` is a contact with nothing on it | "Parts" |
+| `at_address`, `at_entry`, `library` | What more tells the part: the address of an I2C device, the board's entry of a strip, the library of a pulse line | "Parts" |
+| `unit`, `shows`, `showing` | The one reading of each part: its unit and its rows, each from the left, the first at the top; `showing` is the same by the part's code, for the tables | "Parts" |
+| `takes`, `rest` | What a hand sets: the range, the step and the value before a hand; and the level of a button that is up | "Parts" |
+| `worker`, `side`, `message`, `answer` | The messages, who sends each, which open a new number, after which the worker is of no more use, and which of the page's each of a worker's answers | "What runs where", "One build, one run" |
+| `record`, `field`, `of`, `many`, `most`, `form` | What a message holds, and the bound of each list and text | "Interfaces", "Errors" |
+| `activity`, `speaker`, `source` | What the program is about to do; who says a line; the two texts | "Time", "Errors" |
+| `text_constant`, `link_form`, `refusal` | A link's alphabet, separator and forms; why a fragment is refused, the first reason first. A fragment with no separator is no program, and nothing is said of it | "A shared program" |
+
+Of a case: `program`, `names_library`, `held` and the derived `placed`; `exchange`, `event` and the derived `taken`; `link`, `half` and the derived `reading`.
+
+## Invariants
+
+Each is a constraint with a broken variant in `test_page.rb`. A test compares the two lists, so none is without.
+
+| Constraint | What it holds |
+|---|---|
+| `refined_twice`, `part_never_placed` | A device's part follows from one more thing than its kind at most, so no order between rules is needed; every part is some device's |
+| `part_guessed` | No part is drawn that may be another's: where a program names two libraries for a kind, or holds two devices of it, none of them has a part |
+| `range_disordered`, `start_outside`, `step_misses` | A control's range, with its first value on one of its steps |
+| `part_idle`, `nothing_acts` | Each part shows or takes something, and `none` neither |
+| `worker_unasked`, `answer_misdirected`, `opening_unanswered`, `worker_opens` | A worker speaks only to answer the page, and each run and build has an answer |
+| `answer_to_nothing`, `asked_out_of_turn` | One answer for a question, in order; and one question for a frame at a time, of a program that has started. With `frame_without_bound`, which wants a bound on all that the answer holds, no program floods the page |
+| `number_not_new`, `of_another_run`, `stale_taken` | Nothing of a run or a build that is over reaches the page, but for what is about the worker itself. `stale_taken` is stated apart from the rule of the taking |
+| `used_after_its_end` | A worker that has said `unable` or `too_deep` gets no message more. The page takes those two whatever their number, since they are about the worker |
+| `field_gap`, `record_is_message`, `record_unused`, `field_of_nothing`, `said_of_no_field`, `bound_unknown`, `words_shorter_than_a_line` | The tables of the messages are whole |
+| `alphabet_not_64`, `separator_in_text`, `marker_not_a_letter` | A fragment comes apart in one way |
+| `opened_unsound` | Two texts reach the editor only from a whole link of a known form, well encoded, within the bounds and in UTF-8; stated apart from the refusals |
+
+The other constraints compare a case with what it expects, or hold the form of a case: `part_differs`, `part_unexpected`, `event_gap`, `two_workers`, `taking_differs`, `half_missing`, `half_extra`, `reading_differs`.
+
+The rule of the taking is also checked on every conversation of up to six messages, of the board's worker and of the compiler's, that a page which keeps the rules and a worker which answers in order can have. The test works out by itself which answers such a page takes, and that it knows of its last run or build how it went once nothing is on its way.
+
+## What is abstracted away
+
+- The models of the parts: how a screen's bytes become dots, and a slider's value pulses.
+- Time. How long a page waits for an answer before it ends a worker is the page's alone, and so is the time of a frame. An answer that never comes is no finding. A worker that fails in a way of its own, and not by the depth of a program, says so by the browser's error event and by no message; the page ends it as after `too_deep`.
+- What the bytes of a fragment are. A case states of each text what decoding it and expanding it would give. A text comes back as it went in, so a reader keeps a byte order mark, which a browser's decoder of UTF-8 drops unless it is told not to.
+- Which call of the board's module gives what a message holds.
+
+## Findings
+
+- **A device has no library.** The design had the build tell the library from the type of the field. The type of a library for a device is a transparent second name (`type sensor = Pulse.line`), and neither the build nor an image keeps it. The simplest reading is taken: the libraries are those that the project file names, and a pulse line has a part where one of its kind's stands there alone and the program holds no second pulse line. The design says so now. So a program with a thermometer and a distance sensor has a part for neither, and a line that a program drives itself is drawn as a thermometer if its project file names that library and does not use it. No part of the build gives the list of names yet (tracker `page_library_of_a_device`).
+- **A buzzer.** By its kind it is a PWM output, and so a light. Whether it is a part of its own is open (tracker `page_buzzer_is_a_light`). There is room for it: a row of `part` and a row in a relation that refines the kind.
+- **Whose models the parts are**, the page's or the runners' stand-ins, is open too (tracker `page_parts_and_runner_parts`). Nothing here depends on it.
+- **A button with no pull.** The design had its level from the pull that the project file states, which may be `none`. Taken: the resistor is the button's own, to ground, so it is low until it is pressed.
+- **A white LED.** A strip of LEDs with a white part gets colors of four bytes. The picture is told three, in each of which the model has the white.
+- **How long a strip may be.** The board bounds it, and its number is in `runtime/ports/rp2/board.h`: 512. `shows` states the same number, as the most that a reading of a strip holds. The table of the drawn board has to admit no longer one.
+- **More devices than the bench has room for** are counted in `left_out` and have no part.
+- **Where a diagnostic is.** The design has the page mark the line and the columns by numbers. The compiler's module gives text alone, so the compiler's worker has to get the numbers out of it, or the module has to give them. The messages have a place for them, `marks`, which may be empty.
+- **Two facts that are about a worker.** The design has every answer of an older number dropped. That a program ended the compiler's stack, or that the browser cannot run the compiler, has to be heard even so, or the page waits for a worker that is of no use. The design says so now.
+- **What a run ended for** (`SMLM_RUN_`) is not among the numbers here: the wake time alone tells the worker's loop what to do next, and gives the `activity` that the page shows.
+- **An image too large for the board** gets no room, which is no answer of a start. The worker says `no_memory`.
