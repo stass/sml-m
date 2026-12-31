@@ -23,6 +23,7 @@
 #include "board.h"
 #include "fuzz_rom_board.h"
 #include "line_checks.h"
+#include "md5.h"
 #include "rom_answer.h"
 #include "rom_command.h"
 #include "sha256.h"
@@ -52,10 +53,10 @@ enum {
 	PAGE_PARTS = PAGE / ROM_ANSWER_BYTES,
 	AT_ERASE_FIRST = 10 + PAGE_PARTS,
 	AT_ERASE_REST = AT_ERASE_FIRST + 1 + ROM_FIRST_UNIT_PARTS,
-	AT_READ_REST = AT_ERASE_REST + 1 + REST_BLOCKS,
-	AT_ERASE_AGAIN = AT_READ_REST + ROM_FIRMWARE_PARTS - ROM_FIRST_UNIT_PARTS,
-	AT_READ_WHOLE = AT_ERASE_AGAIN + 1 + FIRST_BLOCKS,
-	AT_START = AT_READ_WHOLE + ROM_FIRMWARE_PARTS,
+	AT_COMPARE_REST = AT_ERASE_REST + 1 + REST_BLOCKS,
+	AT_ERASE_AGAIN = AT_COMPARE_REST + 1,
+	AT_COMPARE_WHOLE = AT_ERASE_AGAIN + 1 + FIRST_BLOCKS,
+	AT_START = AT_COMPARE_WHOLE + 1,
 	CUTS = 64,
 	OUT_BYTES = 65536,
 	CHANGES = 1024,
@@ -106,8 +107,12 @@ typedef struct model {
 	int64_t		back_at;
 	uint8_t		chip[ROM_CHIP_BYTES];
 	bool		knows_chip;
+	bool		names_once;	/* and refuses to say it again */
 	bool		noisy;		/* another answer before each */
 	bool		wears;		/* a bit of the header's unit stays 0 */
+	bool		fades;		/* one goes there with the last write of all */
+	int		slow_ms;	/* for each command but a greeting */
+	size_t		digest_bytes;	/* that its loader gives of a digest */
 	bool		busy;		/* another program has the port */
 	bool		started_part;	/* a part of the firmware that is installed */
 	int		cut_starts;	/* by the lines, of what a cut installation left */
@@ -132,6 +137,8 @@ typedef struct model {
 	int		opens;
 	int		greetings;
 	int		reads;		/* of flash */
+	int		digests;
+	uint32_t	digested[2][2];	/* the first two's address and length */
 	int		registers;
 	uint32_t	writes[WRITES][3];	/* address, value, mask */
 	uint32_t	flash_size;
@@ -149,13 +156,12 @@ typedef struct desk {
 	int		refused_at;	/* a command that is refused besides */
 	const char	*which;
 	bool		installs;
-	int		read_by[4];	/* the questions at each quarter of an installation */
 	int		chooses;	/* the person: a number, below 0 none, 0 is absent */
 	bool		terminal;	/* another program has a micro:bit's port */
 	const project_t	*project;
 	int		fares;
 	int		runs;
-	char		text[512];	/* what says() and installs() are told */
+	char		text[512];	/* what says() is told */
 	board_outcome_t	outcome;
 	char		words[4096];
 } desk_t;
@@ -307,6 +313,8 @@ change_flash(model_t *m, bool erases, uint32_t from, uint32_t count,
 		m->flash[i] = erases ? 0xFF : m->flash[i] & bytes[i - from];
 	if (m->wears && from <= HEADER_AT + 100 && to > HEADER_AT + 100)
 		m->flash[HEADER_AT + 100] &= 0xFE;
+	if (m->fades && !erases && to == UNIT)
+		m->flash[HEADER_AT + 100] &= 0xFE;
 }
 
 /* The command's work; half: the power goes in the middle of it.  False: refused. */
@@ -357,6 +365,11 @@ obey(model_t *m, uint8_t command, const uint8_t *data, size_t count, uint8_t che
 	case 0x0E:
 		m->reads++;
 		return (true);
+	case 0x13:
+		for (size_t i = 0; i < 2 && m->digests < 2; i++)
+			m->digested[m->digests][i] = word(data + 4 * i);
+		m->digests++;
+		return (count == 16 && word(data + 8) == 0 && word(data + 12) == 0);
 	}
 	/* No other command is ever to come. */
 	abort();
@@ -369,6 +382,7 @@ take_frame(model_t *m)
 	const uint8_t *const data = m->frame + 8;
 	const uint8_t command = m->frame[1];
 	const size_t count = m->count - 8;
+	uint8_t digest[MD5_TEXT_BYTES];
 	const bool counts = m == &desk->boards[0];
 	const int at = counts ? m->commands++ : -1;
 	const fault_t fault = !counts ? FAULT_NONE : at == desk->fault_at ? desk->fault :
@@ -377,6 +391,8 @@ take_frame(model_t *m)
 
 	if (command == 0x08)
 		m->greetings++;
+	else
+		desk->now += m->slow_ms;
 	if (fault == FAULT_PORT || fault == FAULT_RESET || fault == FAULT_SILENT) {
 		if (fault == FAULT_PORT)
 			m->attached = false;
@@ -404,10 +420,14 @@ take_frame(model_t *m)
 		    (uint8_t[ROM_ANSWER_BYTES]){ 1 }, ROM_ANSWER_BYTES);
 	if (command == 0x0E)
 		answer(m, command, false, m->flash + word(data), word(data + 4));
-	else if (command == 0x14)
+	else if (command == 0x13) {
+		md5_text(m->flash + word(data), word(data + 4), digest);
+		answer(m, command, false, digest, m->digest_bytes);
+	} else if (command == 0x14) {
 		answer(m, command, !m->knows_chip, m->chip,
 		    m->knows_chip ? sizeof(m->chip) : 0);
-	else
+		m->knows_chip = m->knows_chip && !m->names_once;
+	} else
 		for (int i = 0; i < (command == 0x08 ? 8 : 1); i++)
 			answer(m, command, !good, NULL, 0);
 }
@@ -667,21 +687,6 @@ says_text(void *context, const board_program_t *program, const smlm_slot_said_t 
 	(void)fclose(f);
 }
 
-static void
-installs(void *context, unsigned percent)
-{
-	const size_t used = strlen(desk->text);
-	FILE *const f = fmemopen(desk->text + used, sizeof(desk->text) - used,
-	    "w");
-
-	(void)context;
-	if (f == NULL)
-		abort();
-	desk->read_by[percent / 25 % 4] = desk->boards[0].reads;
-	board_say_installs(f, percent);
-	(void)fclose(f);
-}
-
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -714,7 +719,6 @@ static const board_host_t	host = {
 	.interrupted = interrupted,
 	.is_read = is_read,
 	.choose = choose,
-	.installs = installs,
 	.found = found,
 	.runs = runs,
 	.says = says_text,
@@ -750,7 +754,8 @@ lay(void)
 	desk->now = 1000;
 	desk->board_count = 1;
 	desk->fault_at = desk->refused_at = NEVER;
-	for (size_t i = 0; i < CAPACITY + 1; i++) {
+	/* The images are the same on each desk. */
+	for (size_t i = images[0][1] == 0 ? 0 : CAPACITY + 1; i < CAPACITY + 1; i++) {
 		images[0][i] = (uint8_t)(i * 7 + (i >> 8));
 		images[1][i] = (uint8_t)(i * 13 + (i >> 8) + 5);
 	}
@@ -759,6 +764,7 @@ lay(void)
 
 		m->attached = true;
 		m->knows_chip = true;
+		m->digest_bytes = MD5_TEXT_BYTES;
 		m->chip[12] = 9;
 		memset(m->flash, 0xA5, sizeof(m->flash));
 		memcpy(m->flash + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, IDENTITY,
@@ -1429,11 +1435,6 @@ test_install(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, m->mode, MODE_FIRMWARE);
 	SMLM_CHECK(unit, says("SML/M is installed, and the board runs it. It has no "
 	    "program yet.\n"));
-	SMLM_CHECK(unit, strcmp(desk->text, "25 % is done.\n50 % is done.\n"
-	    "75 % is done.\n") == 0);
-	for (int i = 1; i < 4; i++)
-		SMLM_CHECK_EQ(unit, (desk->read_by[i] - PAGE_PARTS) * 4,
-		    i * 2 * ROM_FIRMWARE_PARTS);
 	SMLM_CHECK_EQ(unit, m->opens, 1);
 	SMLM_CHECK_EQ(unit, m->registers, 7);
 	/* Three erases, the first unit's two among them, and each block once. */
@@ -1446,8 +1447,13 @@ test_install(smlm_unit_t *unit)
 		SMLM_CHECK(unit, m->changes[i].from >= UNIT);
 	SMLM_CHECK_EQ(unit, m->changes[last].from, 0);
 	SMLM_CHECK_EQ(unit, m->commands, AT_START + 1);
-	/* A page, the erased unit, all behind it, and the whole. */
-	SMLM_CHECK_EQ(unit, m->reads, PAGE_PARTS + 2 * ROM_FIRMWARE_PARTS);
+	/* A page and the erased unit; and all behind it, and the whole. */
+	SMLM_CHECK_EQ(unit, m->reads, PAGE_PARTS + ROM_FIRST_UNIT_PARTS);
+	SMLM_CHECK_EQ(unit, m->digests, 2);
+	SMLM_CHECK_EQ(unit, m->digested[0][0], UNIT);
+	SMLM_CHECK_EQ(unit, m->digested[0][1], FIRMWARE_FILE_BYTES - UNIT);
+	SMLM_CHECK_EQ(unit, m->digested[1][0], 0);
+	SMLM_CHECK_EQ(unit, m->digested[1][1], FIRMWARE_FILE_BYTES);
 }
 
 /* A file that is full to its end, and one of a single unit, have their own bounds. */
@@ -1483,8 +1489,8 @@ test_install_limits(smlm_unit_t *unit)
 }
 
 /*
- * The commands of an installation at which it is cut: each but those of the long
- * readings and of the blocks behind the first unit, of which the first and the last.
+ * The commands of an installation at which it is cut: each but those of the erased
+ * unit's reading and of the blocks behind it, of which the first and the last.
  */
 static size_t
 install_cuts(int cuts[static CUTS])
@@ -1494,9 +1500,7 @@ install_cuts(int cuts[static CUTS])
 	for (int at = 0; at <= AT_START && count < CUTS; at++)
 		if (at <= AT_ERASE_FIRST + 1 ||
 		    (at >= AT_ERASE_REST - 1 && at <= AT_ERASE_REST + 1) ||
-		    at == AT_READ_REST - 1 || at == AT_READ_REST ||
-		    (at >= AT_ERASE_AGAIN - 1 && at <= AT_READ_WHOLE) ||
-		    at >= AT_START - 1)
+		    at >= AT_COMPARE_REST - 1)
 			cuts[count++] = at;
 	return (count);
 }
@@ -1581,7 +1585,7 @@ test_install_stays_in_loader(smlm_unit_t *unit)
 	}
 	m = lay_firmware();
 	desk->fault = FAULT_INTERRUPT;
-	desk->fault_at = AT_READ_REST;
+	desk->fault_at = AT_COMPARE_REST;
 	SMLM_CHECK_EQ(unit, install(), BOARD_INTERRUPTED);
 	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
 	SMLM_CHECK(unit, says("Interrupted. SML/M is not installed: the board may hold "
@@ -1611,6 +1615,16 @@ test_cut_board_refuses(smlm_unit_t *unit)
 			continue;
 		SMLM_CHECK_EQ(unit, m->cut_starts, desk->fault == FAULT_REFUSED &&
 		    at == AT_CHIP && desk->refused_at == AT_CHIP + 1);
+	}
+	/* A chip that has said it once is never another. */
+	for (int at = AT_CHIP + 1; at < AT_ERASE_FIRST; at++) {
+		model_t *const m = lay_cut(0);
+
+		m->names_once = true;
+		desk->fault = FAULT_REFUSED;
+		desk->fault_at = at;
+		SMLM_CHECK_EQ(unit, install(), BOARD_UNREAD);
+		SMLM_CHECK_EQ(unit, m->cut_starts, 0);
 	}
 }
 
@@ -1705,6 +1719,106 @@ test_install_worn_flash(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("does not hold what was written"));
 	SMLM_CHECK_EQ(unit, (int)m->change_count, 2 + REST_BLOCKS);
 	SMLM_CHECK_EQ(unit, m->flash[0], 0xFF);
+}
+
+/*
+ * What goes wrong with the last write, or a digest that is no whole one: that is no
+ * installation, and the chip stays in its loader.
+ */
+static void
+test_install_compares_whole(smlm_unit_t *unit)
+{
+	model_t *m = lay_firmware();
+
+	m->fades = true;
+	SMLM_CHECK_EQ(unit, install(), BOARD_WRITE_FAILED);
+	SMLM_CHECK(unit, says("does not hold what was written to it. SML/M is not "));
+	SMLM_CHECK_EQ(unit, m->digests, 2);
+	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
+	m = lay_firmware();
+	m->digest_bytes = MD5_TEXT_BYTES / 2;
+	SMLM_CHECK_EQ(unit, install(), BOARD_WRITE_FAILED);
+	SMLM_CHECK_EQ(unit, m->digests, 1);
+	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
+}
+
+/*
+ * A loader that takes long for each of a full file's thousand commands: a fifth of a
+ * second is waited for, and what would take most of an hour ends with the bound.
+ */
+static void
+test_install_bound(smlm_unit_t *unit)
+{
+	enum { BOUND_MS = 300000 };
+	model_t *m = lay_firmware();
+	int64_t began = desk->now;
+
+	firmware[sizeof(firmware) - 1] = 0;
+	m->slow_ms = 200;
+	SMLM_CHECK_EQ(unit, install(), BOARD_INSTALLED);
+	SMLM_CHECK(unit, desk->now - began < BOUND_MS);
+	m = lay_firmware();
+	began = desk->now;
+	firmware[sizeof(firmware) - 1] = 0;
+	m->slow_ms = 2900;
+	SMLM_CHECK_EQ(unit, install(), BOARD_WRITE_FAILED);
+	SMLM_CHECK(unit, desk->now - began <= BOUND_MS + m->slow_ms);
+	SMLM_CHECK(unit, says("refused, or took too long. SML/M is not installed"));
+	SMLM_CHECK_EQ(unit, m->mode, MODE_LOADER);
+	/* So near the bound that the last write passes it: it is not cut there. */
+	for (int slow_ms = 265; slow_ms < 280; slow_ms++) {
+		board_end_t end;
+
+		m = lay_firmware();
+		firmware[sizeof(firmware) - 1] = 0;
+		m->slow_ms = slow_ms;
+		end = install();
+		SMLM_CHECK(unit, end == BOARD_INSTALLED || is_cut(m));
+		SMLM_CHECK(unit, end != BOARD_INSTALLED || m->mode == MODE_FIRMWARE);
+	}
+}
+
+/* The digests that RFC 1321 lists, and texts about the end of a block. */
+static void
+test_md5(smlm_unit_t *unit)
+{
+	static const struct {
+		const char	*text;
+		const char	*digest;
+	} cases[] = {
+		{ "", "d41d8cd98f00b204e9800998ecf8427e" },
+		{ "a", "0cc175b9c0f1b6a831c399e269772661" },
+		{ "abc", "900150983cd24fb0d6963f7d28e17f72" },
+		{ "message digest", "f96b697d7cb7938d525a2f31aaf161d0" },
+		{ "abcdefghijklmnopqrstuvwxyz", "c3fcd3d76192e4007dfb496cca67e13b" },
+		{ "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+		    "d174ab98d277d9f5a5611c2c9f419d9f" },
+		{ "1234567890123456789012345678901234567890"
+		    "1234567890123456789012345678901234567890",
+		    "57edf4a22be3c955ac49da2e2107b67a" },
+		{ "0123456789012345678901234567890123456789012345678901234",
+		    "6e7a4fc92eb1c3f6e652425bcc8d44b5" },
+		{ "01234567890123456789012345678901234567890123456789012345",
+		    "8af270b2847610e742b0791b53648c09" },
+		{ "012345678901234567890123456789012345678901234567890123456789"
+		    "012",
+		    "c5e256437e758092dbfe06283e489019" },
+		{ "012345678901234567890123456789012345678901234567890123456789"
+		    "0123",
+		    "7f7bfd348709deeaace19e3f535f8c54" },
+		{ "012345678901234567890123456789012345678901234567890123456789"
+		    "01234567890123456789012345678901234567890123456789012345678",
+		    "42eec8502cb0ed8f0d05aa5a24463b6a" },
+		{ "012345678901234567890123456789012345678901234567890123456789"
+		    "012345678901234567890123456789012345678901234567890123456789",
+		    "71877a6051c58e0e9246babc177ca5f2" },
+	};
+	uint8_t text[MD5_TEXT_BYTES];
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		md5_text((const uint8_t *)cases[i].text, strlen(cases[i].text), text);
+		SMLM_CHECK(unit, memcmp(text, cases[i].digest, sizeof(text)) == 0);
+	}
 }
 
 /* Another chip is sent nothing that changes it. */
@@ -1882,6 +1996,9 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_cut_board_refuses),
 	SMLM_UNIT_CASE(test_silent_chip),
 	SMLM_UNIT_CASE(test_install_worn_flash),
+	SMLM_UNIT_CASE(test_install_compares_whole),
+	SMLM_UNIT_CASE(test_install_bound),
+	SMLM_UNIT_CASE(test_md5),
 	SMLM_UNIT_CASE(test_install_other_chips),
 	SMLM_UNIT_CASE(test_install_chosen),
 	SMLM_UNIT_CASE(test_install_by_hand),

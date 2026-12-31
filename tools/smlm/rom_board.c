@@ -29,6 +29,10 @@ enum {
 	ERASE_UNIT_MS = 5000,
 	ERASE_IMAGE_MS = 60000,
 	ERASE_FIRMWARE_MS = 120000,
+	/* The loader's digest of the firmware's file in flash, which takes it 2 s. */
+	DIGEST_MS = 20000,
+	/* An installation, from the reset to its last write. */
+	INSTALL_MS = 300000,
 	/* The firmware's start, its look at the program, and a report. */
 	REPORT_MS = 8000,
 	/*
@@ -361,8 +365,8 @@ see_firmware(talk_t *t)
 	enum { PAGE_PARTS = SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES };
 	bool erased = true;
 
-	for (unsigned i = ROM_FIRST_UNIT_PARTS - PAGE_PARTS; i < ROM_FIRST_UNIT_PARTS; i++) {
-		rom_command_read_firmware(&t->command, i);
+	for (unsigned i = PAGE_PARTS; i > 0; i--) {
+		rom_command_read_first_unit(&t->command, ROM_FIRST_UNIT_PARTS - i);
 		if (!ask(t, ANSWER_MS))
 			return (false);
 		erased = erased && is_erased(t->answer.bytes, ROM_ANSWER_BYTES);
@@ -442,20 +446,25 @@ change(talk_t *t, rom_change_t which, uint32_t block, board_holds_t holds, int m
 /* One of the reads of flash, which gives its range's part of that number. */
 typedef void	read_part_t(rom_command_t *out, unsigned part);
 
-/* Whether the parts from first to before end read as they stand in bytes. */
+/* Flash does not hold what the command wrote to it. */
 static bool
-reads_as(talk_t *t, read_part_t *read_part, const uint8_t *bytes, unsigned first,
-    unsigned end)
+fail_memory(talk_t *t)
 {
-	for (unsigned i = first; i < end; i++) {
+	t->b->out->memory_failed = true;
+	return (board_fail(t->b, BOARD_WRITE_FAILED));
+}
+
+/* Whether the count parts of an erase unit read as they stand in bytes. */
+static bool
+reads_as(talk_t *t, read_part_t *read_part, const uint8_t *bytes, unsigned count)
+{
+	for (unsigned i = 0; i < count; i++) {
 		read_part(&t->command, i);
 		if (!ask(t, ANSWER_MS))
 			return (false);
 		if (memcmp(t->answer.bytes, bytes + (size_t)i * ROM_ANSWER_BYTES,
-		    ROM_ANSWER_BYTES) != 0) {
-			t->b->out->memory_failed = true;
-			return (board_fail(t->b, BOARD_WRITE_FAILED));
-		}
+		    ROM_ANSWER_BYTES) != 0)
+			return (fail_memory(t));
 	}
 	return (true);
 }
@@ -468,7 +477,7 @@ erase_header(talk_t *t)
 	memset(unit, SMLM_SLOT_ERASED_BYTE, sizeof(unit));
 	if (!change(t, ROM_ERASE_HEADER, 0, BOARD_HOLDS_EARLIER_OR_NONE,
 	    ERASE_UNIT_MS) ||
-	    !reads_as(t, rom_command_read_header, unit, 0, ROM_HEADER_PARTS))
+	    !reads_as(t, rom_command_read_header, unit, ROM_HEADER_PARTS))
 		return (false);
 	t->b->out->holds = BOARD_HOLDS_NONE;
 	return (true);
@@ -496,7 +505,7 @@ write_header(talk_t *t)
 	rom_header_unit(&t->program, unit);
 	if (!change(t, ROM_ERASE_FOR_HEADER, 0, BOARD_HOLDS_NONE, ERASE_UNIT_MS) ||
 	    !change(t, ROM_WRITE_HEADER, 0, BOARD_HOLDS_NEW_OR_NONE, ANSWER_MS) ||
-	    !reads_as(t, rom_command_read_header, unit, 0, ROM_HEADER_PARTS))
+	    !reads_as(t, rom_command_read_header, unit, ROM_HEADER_PARTS))
 		return (false);
 	t->b->out->holds = BOARD_HOLDS_NEW;
 	return (true);
@@ -533,22 +542,22 @@ install(talk_t *t, rom_install_t step, const rom_firmware_t *firmware, int ms)
 	return (true);
 }
 
-/*
- * Compares the file from that part on with flash.  An installation does it twice, which
- * takes most of its time, so each time is half of the way that is told.  percent: how
- * much of the way lies behind when this comparison begins.
- */
+/* Compares the range of the file with flash, by the digest that the loader makes. */
 static bool
-compare(talk_t *t, const rom_firmware_t *firmware, unsigned first, unsigned percent)
+compare(talk_t *t, const rom_firmware_t *firmware, rom_compared_t range)
 {
-	const board_host_t *const host = t->b->host;
-	const unsigned middle = ROM_FIRMWARE_PARTS / 2;
+	uint8_t digest[MD5_TEXT_BYTES];
 
-	if (!reads_as(t, rom_command_read_firmware, firmware->bytes, first, middle))
+	rom_firmware_digest(firmware, range, digest);
+	rom_command_digest(&t->command, range);
+	if (!ask(t, DIGEST_MS))
 		return (false);
-	host->installs(host->context, percent + 25);
-	return (reads_as(t, rom_command_read_firmware, firmware->bytes, middle,
-	    ROM_FIRMWARE_PARTS));
+#ifndef SMLM_BOARD_SEED_ANY_DIGEST
+	/* Seeded fault: without this, the loader's digest is taken whatever it is. */
+	if (memcmp(t->answer.bytes, digest, sizeof(digest)) != 0)
+		return (fail_memory(t));
+#endif
+	return (true);
 }
 
 static bool
@@ -558,42 +567,42 @@ erase_first_unit(talk_t *t, const rom_firmware_t *firmware)
 
 	memset(unit, SMLM_SLOT_ERASED_BYTE, sizeof(unit));
 	return (install(t, ROM_ERASE_FIRST_UNIT, firmware, ERASE_UNIT_MS) &&
-	    reads_as(t, rom_command_read_firmware, unit, 0, ROM_FIRST_UNIT_PARTS));
+	    reads_as(t, rom_command_read_first_unit, unit, ROM_FIRST_UNIT_PARTS));
 }
 
 static bool
 write_rest(talk_t *t, const rom_firmware_t *firmware)
 {
-	const board_host_t *const host = t->b->host;
-
-	if (!install(t, ROM_ERASE_REST, firmware, ERASE_FIRMWARE_MS) ||
-	    !install(t, ROM_WRITE_REST, firmware, ANSWER_MS) ||
-	    !compare(t, firmware, ROM_FIRST_UNIT_PARTS, 0))
-		return (false);
-	host->installs(host->context, 50);
-	return (true);
+	return (install(t, ROM_ERASE_REST, firmware, ERASE_FIRMWARE_MS) &&
+	    install(t, ROM_WRITE_REST, firmware, ANSWER_MS) &&
+	    compare(t, firmware, ROM_COMPARED_REST));
 }
 
+/*
+ * The bound of the installation ends here: one that is so far is not cut in its last
+ * write by the clock, and each command left has its own deadline.
+ */
 static bool
 write_first_unit(talk_t *t, const rom_firmware_t *firmware)
 {
+	t->ends = INT64_MAX;
 	return (install(t, ROM_ERASE_FOR_FIRST_UNIT, firmware, ERASE_UNIT_MS) &&
 	    install(t, ROM_WRITE_FIRST_UNIT, firmware, ANSWER_MS));
 }
 
 /*
  * The first unit last: the chip starts nothing while it is erased, so it is erased
- * before anything else is touched, and written once all behind it reads as the file.
+ * before anything else is touched, and written once all behind it is the file's.
  */
 static bool
 write_firmware(talk_t *t, const rom_firmware_t *firmware)
 {
 #ifdef SMLM_BOARD_SEED_FIRST_UNIT_FIRST
 	return (erase_first_unit(t, firmware) && write_first_unit(t, firmware) &&
-	    write_rest(t, firmware) && compare(t, firmware, 0, 50));
+	    write_rest(t, firmware) && compare(t, firmware, ROM_COMPARED_WHOLE));
 #else
 	return (erase_first_unit(t, firmware) && write_rest(t, firmware) &&
-	    write_first_unit(t, firmware) && compare(t, firmware, 0, 50));
+	    write_first_unit(t, firmware) && compare(t, firmware, ROM_COMPARED_WHOLE));
 #endif
 }
 
@@ -637,7 +646,6 @@ look(talk_t *t)
 			(void)meet(t);
 			break;
 		}
-	t->ends = INT64_MAX;
 }
 
 /*
@@ -653,6 +661,7 @@ leave(talk_t *t)
 	t->leaving = true;
 	if (o->firmware == BOARD_FIRMWARE_UNSEEN)
 		look(t);
+	t->ends = INT64_MAX;
 	if (o->firmware == BOARD_FIRMWARE_WRITTEN || o->firmware == BOARD_FIRMWARE_OTHERS)
 		(void)start(t, LEAVING_MS);
 	o->end = end;
@@ -801,7 +810,7 @@ bool
 rom_board_install(board_t *b, const firmware_t *firmware)
 {
 	const rom_firmware_t file = rom_firmware_of(firmware->bytes);
-	talk_t talk = { .b = b, .ends = INT64_MAX };
+	talk_t talk = { .b = b, .ends = board_now(b) + INSTALL_MS };
 
 	b->out->rom = true;
 	if (!open_port(b))

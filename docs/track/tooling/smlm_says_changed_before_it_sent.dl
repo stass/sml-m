@@ -1,0 +1,11 @@
+item(id: :smlm_says_changed_before_it_sent, title: "Ctrl-C just before the first erase of an ESP32-S3 is told as one behind it", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    tools/smlm/rom_board.c, change() and install(), note that the board was changed before exchange() sends the
+    command, and exchange() looks for an interrupt first. Ctrl-C between the answer before the first erase and
+    that erase, some microseconds, is then told as if a part of the firmware could be there, and a whole
+    board stays in its loader. It errs to the safe side; running the command again puts it right.
+
+    To do: the note is set by what exchange() has handed to the port.
+  """).
+}

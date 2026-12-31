@@ -96,9 +96,8 @@ smlm install t-deck --board PORT
 ```
 
 This takes the board's file from the directory `firmware`, writes the first 1,052,672 bytes of the
-board's flash and leaves the rest as it is. From a Mac it took 25 to 26 seconds, and it says when a
-quarter, a half and three quarters are done. It ends with
-`SML/M is installed`; the board then runs SML/M and has no program.
+board's flash and leaves the rest as it is. From a Mac it took about 8 seconds, in which it says
+nothing. It ends with `SML/M is installed`; the board then runs SML/M and has no program.
 
 - A file from elsewhere is named behind the port, and the list `SHA256SUMS` that came with it has to lie
   beside it. A file that is damaged, or that is another board's, is refused before anything is erased.

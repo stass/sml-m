@@ -180,8 +180,8 @@ say_plan(const char *path, const firmware_t *firmware)
 	    bytes / 1000000, bytes / 1000 % 1000, bytes % 1000);
 	put(stdout, firmware->identity.board.untrusted);
 	fputs(". On another one this firmware drives the wrong pins.\n"
-	    "It can take a minute. Leave the cable in until smlm says that SML/M is "
-	    "installed.\n", stdout);
+	    "It takes some ten seconds, and a slow board minutes. Leave the cable in "
+	    "until smlm says that SML/M is installed.\n", stdout);
 	(void)fflush(stdout);
 }
 

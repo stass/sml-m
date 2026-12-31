@@ -491,7 +491,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
 	    board_console.c board_find.c board_lines.c board_lock.c board_words.c
 	    console.c fault_words.c firmware_file.c heap_words.c new_project.c output.c own_path.c
-	    picotool.c places.c program_words.c project.c rom_answer.c rom_board.c
+	    md5.c picotool.c places.c program_words.c project.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
 	    ${smlm_usb_devices})
@@ -660,6 +660,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_compile_definitions(test_rom_board PRIVATE
 	    "SMLM_FUZZ_ROM_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/rom_board\"")
 	add_test(NAME test_rom_board COMMAND test_rom_board)
+	# Its cuts at each command take over a minute under the sanitizers.
+	set_tests_properties(test_rom_board PROPERTIES TIMEOUT 300)
 	add_executable(test_project ${smlm_root}/tools/smlm/test/test_project.c)
 	target_include_directories(test_project PRIVATE test)
 	target_link_libraries(test_project PRIVATE smlm_board smlm_unit)
@@ -838,7 +840,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "looks_again|test_lost_for_good|run.SMALL. is [0-9]+, expected"
 	    "early_report|test_early_report|run.SMALL. is [0-9]+, expected"
 	    "cut_unseen|test_cut_board|m->cut_starts is [1-9]"
-	    "first_unit_first|test_install_power|!desk->boards.0..started_part")
+	    "first_unit_first|test_install_power|!desk->boards.0..started_part"
+	    "any_digest|test_install_worn_flash|install.. is [0-9]+, expected")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
 		list(GET seed_case 1 case)

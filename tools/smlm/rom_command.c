@@ -23,6 +23,7 @@ enum {
 	SET_FLASH = 0x0B,
 	ATTACH_FLASH = 0x0D,
 	READ_FLASH = 0x0E,
+	DIGEST_FLASH = 0x13,
 	ASK_CHIP = 0x14,
 };
 
@@ -41,6 +42,7 @@ static_assert(UNIT % ROM_BLOCK_BYTES == 0 && CAPACITY % UNIT == 0,
     "whole blocks fill an erase unit, and whole units the slot");
 static_assert(FIRMWARE_FILE_BYTES % UNIT == 0 && UNIT % ROM_ANSWER_BYTES == 0,
     "whole units fill the firmware's file, and whole parts a unit");
+static_assert(MD5_TEXT_BYTES <= ROM_ANSWER_BYTES, "an answer has room for a digest");
 static_assert(SMLM_SLOT_HEADER_SIZE <= ROM_BLOCK_BYTES,
     "one block has the header");
 
@@ -180,9 +182,9 @@ rom_command_read_header(rom_command_t *out, unsigned part)
 }
 
 void
-rom_command_read_firmware(rom_command_t *out, unsigned part)
+rom_command_read_first_unit(rom_command_t *out, unsigned part)
 {
-	read_flash(out, part % ROM_FIRMWARE_PARTS * ROM_ANSWER_BYTES);
+	read_flash(out, part % ROM_FIRST_UNIT_PARTS * ROM_ANSWER_BYTES);
 }
 
 /* ---- registers ---------------------------------------------------------------- */
@@ -337,6 +339,31 @@ rom_firmware_of(const uint8_t bytes[static FIRMWARE_FILE_BYTES])
 	return ((rom_firmware_t){ .bytes = bytes,
 	    .blocks = (uint32_t)((end - UNIT + ROM_BLOCK_BYTES - 1) /
 	    ROM_BLOCK_BYTES) });
+}
+
+/* Where the range begins; each ends where the file does. */
+static uint32_t
+compared_from(rom_compared_t range)
+{
+	return (range == ROM_COMPARED_REST ? UNIT : 0);
+}
+
+void
+rom_command_digest(rom_command_t *out, rom_compared_t range)
+{
+	const uint32_t from = compared_from(range);
+
+	put_words(out, DIGEST_FLASH, MD5_TEXT_BYTES,
+	    (uint32_t[]){ from, FIRMWARE_FILE_BYTES - from, 0, 0 }, 4);
+}
+
+void
+rom_firmware_digest(const rom_firmware_t *firmware, rom_compared_t range,
+    uint8_t text[static MD5_TEXT_BYTES])
+{
+	const uint32_t from = compared_from(range);
+
+	md5_text(firmware->bytes + from, FIRMWARE_FILE_BYTES - from, text);
 }
 
 bool

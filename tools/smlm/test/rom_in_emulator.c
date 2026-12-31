@@ -64,6 +64,7 @@ enum {
 	FLASH_BEGIN = 0x02,
 	FLASH_DATA = 0x03,
 	FLASH_READ = 0x0E,
+	FLASH_DIGEST = 0x13,
 	/* What stands outside the slot. */
 	PATTERN = 0xA5,
 };
@@ -351,13 +352,6 @@ fares(void *context, const board_program_t *program,
 	    program->project, was, report);
 }
 
-static void
-installs(void *context, unsigned percent)
-{
-	(void)context;
-	(void)percent;
-}
-
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -389,7 +383,6 @@ static const board_host_t	host = {
 	.sleep_ms = sleep_ms,
 	.interrupted = interrupted,
 	.is_read = is_read,
-	.installs = installs,
 	.found = found,
 	.runs = starts,
 	.says = says,
@@ -896,14 +889,12 @@ install_power(void)
 		{ FLASH_DATA, 0, true },
 		{ FLASH_DATA, rest / 2, true },
 		{ FLASH_DATA, rest - 1, true },
-		{ FLASH_READ, SEEN + ROM_FIRST_UNIT_PARTS, true },
-		{ FLASH_READ, SEEN + ROM_FIRMWARE_PARTS - 1, true },
+		{ FLASH_DIGEST, 0, true },
 		{ FLASH_BEGIN, 2, true },
 		{ FLASH_DATA, rest, false },
 		{ FLASH_DATA, rest + 1, false },
 		{ FLASH_DATA, rest + 3, false },
-		{ FLASH_READ, SEEN + ROM_FIRMWARE_PARTS, false },
-		{ FLASH_READ, SEEN + 2 * ROM_FIRMWARE_PARTS - 1, false },
+		{ FLASH_DIGEST, 1, false },
 	};
 	smlm_slot_reader_t reader;
 

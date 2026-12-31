@@ -239,8 +239,6 @@ struct board_host {
 	int		(*choose)(void *context,
 			    const board_outcome_t *outcome, board_watch_t *watch,
 			    void *watched);
-	/* An installation is so many hundredths on its way, and not at its end. */
-	void		(*installs)(void *context, unsigned percent);
 	/* The command goes on beside the outcome's boards that others have. */
 	void		(*leaves)(void *context,
 			    const board_outcome_t *outcome);
@@ -485,9 +483,6 @@ void	board_say_all(FILE *to, const board_outcome_t *outcome, bool numbered);
 
 /* Which boards other commands have, if any, and how to reach one. */
 void	board_say_held(FILE *to, const board_outcome_t *outcome);
-
-/* How far an installation is on its way, in hundredths. */
-void	board_say_installs(FILE *to, unsigned percent);
 
 /*
  * Writes that nothing on the serial port says SML/M, or why it did not open, and

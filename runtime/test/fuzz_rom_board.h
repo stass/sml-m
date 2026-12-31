@@ -32,14 +32,14 @@ enum {
 	SMLM_FUZZ_ROM_BOARD_LOST = 2,	/* the port goes with the input */
 	SMLM_FUZZ_ROM_BOARD_STALE = 4,
 	/*
-	 * smlm install, of 33,000 commands: its port goes with the input as well, but for
-	 * an input that is this byte alone, whose installation is whole.  The next byte
-	 * says how many honest answers go first, so that the others can come at any step:
-	 * so many as it is, or all before the last write, or all but ten in the end.
+	 * smlm install: its port goes with the input as well, but for an input that is this
+	 * byte alone, whose installation is whole.  The next byte says how many honest
+	 * answers go first, so that the others can come at any step: so many as it is, or
+	 * all before the first digest of flash, or all before the last.
 	 */
 	SMLM_FUZZ_ROM_BOARD_INSTALL = 8,
-	SMLM_FUZZ_ROM_BOARD_LAST_WRITE = 254,
-	SMLM_FUZZ_ROM_BOARD_LAST_READS = 255,
+	SMLM_FUZZ_ROM_BOARD_FIRST_DIGEST = 254,
+	SMLM_FUZZ_ROM_BOARD_LAST_DIGEST = 255,
 };
 
 #define	SMLM_FUZZ_ROM_BOARD_HONEST	128

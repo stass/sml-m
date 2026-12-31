@@ -175,7 +175,7 @@ smlm install t-deck smlmicro-0.1-dev-t-deck.bin
 SML/M 0.1-dev for the T-Deck, from smlmicro-0.1-dev-t-deck.bin.
 Installing it erases the first 1,052,672 bytes of the board's flash. The software and the program that are on it now start no more, and smlm keeps no copy of them. The rest of the flash stays as it is.
 Nothing tells smlm that the board is a T-Deck. On another one this firmware drives the wrong pins.
-It can take a minute. Leave the cable in until smlm says that SML/M is installed.
+It takes some ten seconds, and a slow board minutes. Leave the cable in until smlm says that SML/M is installed.
 No ESP32-S3 found. Plug the board in with a cable that carries data, and switch it on. If that is done, enter its loader by hand and run this again: hold BOOT while you press RESET, or, on a T-Deck, hold the trackball while you switch it on. Nothing was erased.
 ```
 
@@ -185,8 +185,8 @@ With the board plugged in, `smlm` lists each ESP32-S3 that it finds and asks whi
 one. Look at the port and be sure, for `smlm` cannot tell a T-Deck from another board. Type the number, or only Return to
 change nothing.
 
-Then wait. From a Mac it took 25 to 26 seconds. In a terminal it says how far it is, `25 % is done.` and so on; into a
-file or another program it says nothing before its end.
+Then wait. From a Mac it took about 8 seconds, in which it says nothing. It never takes longer than about six minutes: if the
+board is that slow, `smlm` ends and says that SML/M is not installed.
 
 It has worked when `smlm` says `SML/M is installed`. If it also says that the board was not seen to start, press the
 board's RST once. Go on with [a program for the T-Deck](t-deck.md#3-put-a-program-on-it):

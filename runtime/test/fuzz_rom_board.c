@@ -33,21 +33,20 @@ enum {
 	/* The longest that a command may take, in milliseconds, and in commands. */
 	LONGEST_MS = 200000,
 	MOST_COMMANDS = 400,
-	/* The same of an installation, which reads its file's range back twice. */
-	LONGEST_INSTALL_MS = 400000,
-	MOST_INSTALL_COMMANDS = 400 + 2 * ROM_FIRMWARE_PARTS,
+	/* An installation's bound, its last write and comparison, and the start. */
+	LONGEST_INSTALL_MS = 360000,
 	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
 	/*
-	 * An installation's commands before its last write: nine that change no flash, the
-	 * reading of a page, the first unit's erase and reading, the erase of the rest, its
-	 * blocks, its reading.
+	 * An installation's commands before the first digest that it asks for: ten that change
+	 * no flash, the reading of a page, the first unit's erase and reading, the erase of the
+	 * rest and its blocks.  Behind that digest an erase and the first unit's blocks go
+	 * ahead of the second.
 	 */
 	REST_BLOCKS = (SMLM_FUZZ_ROM_BOARD_FIRMWARE - UNIT + ROM_BLOCK_BYTES - 1) /
 	    ROM_BLOCK_BYTES,
-	BEFORE_LAST_WRITE = 9 + SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES +
-	    2 + REST_BLOCKS + ROM_FIRMWARE_PARTS,
-	ALL_BUT_TEN = BEFORE_LAST_WRITE + 1 + UNIT / ROM_BLOCK_BYTES +
-	    ROM_FIRMWARE_PARTS - 10,
+	BEFORE_FIRST_DIGEST = 10 + SMLM_SLOT_ESP32S3_WRITE_BYTES / ROM_ANSWER_BYTES +
+	    1 + ROM_FIRST_UNIT_PARTS + 1 + REST_BLOCKS,
+	BEFORE_LAST_DIGEST = BEFORE_FIRST_DIGEST + 2 + UNIT / ROM_BLOCK_BYTES,
 	/* More than smlm's longest words take, in bytes. */
 	WORDS_ROOM = 8192,
 };
@@ -238,6 +237,13 @@ obey(chip_t *c, uint8_t command, const uint8_t *data, size_t count, bool answers
 			    sizeof(part));
 		}
 		break;
+	case 0x13:
+		gives = MD5_TEXT_BYTES;
+		REQUIRE(count == 16 && word(data + 8) == 0 && word(data + 12) == 0);
+		REQUIRE(c->installs && word(data) <= sizeof(flash) &&
+		    word(data + 4) <= sizeof(flash) - word(data));
+		md5_text(flash + word(data), word(data + 4), part);
+		break;
 	case 0x14:
 		gives = sizeof(esp32s3);
 		memcpy(part, esp32s3, sizeof(esp32s3));
@@ -320,8 +326,7 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	size_t length = 0, before = 0;
 	bool answers = true;
 
-	REQUIRE(port == 3 && ++c->commands <
-	    (c->installs ? MOST_INSTALL_COMMANDS : MOST_COMMANDS));
+	REQUIRE(port == 3 && ++c->commands < MOST_COMMANDS);
 	if (c->installs && c->lost_after && c->at == c->size &&
 	    c->commands > c->honest)
 		return (false);
@@ -459,13 +464,6 @@ say(const board_outcome_t *outcome)
 	REQUIRE(words_are_shown(words, strlen(words)));
 }
 
-static void
-installs(void *context, unsigned percent)
-{
-	(void)context;
-	(void)percent;
-}
-
 /* No other command has a board here. */
 static int
 hold(void *context, const char *place)
@@ -485,8 +483,8 @@ keep(void *context, const char *place)
 static int
 honest_commands(uint8_t byte)
 {
-	return (byte == SMLM_FUZZ_ROM_BOARD_LAST_WRITE ? BEFORE_LAST_WRITE :
-	    byte == SMLM_FUZZ_ROM_BOARD_LAST_READS ? ALL_BUT_TEN : byte);
+	return (byte == SMLM_FUZZ_ROM_BOARD_FIRST_DIGEST ? BEFORE_FIRST_DIGEST :
+	    byte == SMLM_FUZZ_ROM_BOARD_LAST_DIGEST ? BEFORE_LAST_DIGEST : byte);
 }
 
 /*
@@ -531,7 +529,6 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		.sleep_ms = sleep_ms,
 		.interrupted = interrupted,
 		.is_read = is_read,
-		.installs = installs,
 		.found = found,
 		.runs = runs,
 		.says = says,

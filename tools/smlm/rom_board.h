@@ -33,6 +33,8 @@
  * keeps the same rule of one port.  Whatever flash holds is replaced, so no identity
  * is read: the first erase unit is erased and read back, all behind it is written and
  * compared with the file, then the first unit is written and the whole file compared.
+ * Both comparisons are by a digest that the loader makes of flash.  The last write begins
+ * within a bound, however long the loader takes for each answer, or the command ends.
  */
 
 #ifndef SMLM_ROM_BOARD_H
@@ -53,8 +55,8 @@
 bool	rom_board_write(board_t *b);
 
 /*
- * Writes the firmware's file on the chosen port's chip.  True once flash was read back
- * equal to it; out->in_loader then says that the firmware was not seen to start.
+ * Writes the firmware's file on the chosen port's chip.  True once the digest of flash
+ * was the file's; out->in_loader then says that the firmware was not seen to start.
  */
 bool	rom_board_install(board_t *b, const firmware_t *firmware);
 

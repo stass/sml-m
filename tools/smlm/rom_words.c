@@ -114,7 +114,8 @@ say_why(FILE *to, const board_outcome_t *o)
 	} else if (o->end == BOARD_WRITE_FAILED) {
 		fputs(o->memory_failed ?
 		    "The board's flash does not hold what was written to it. " :
-		    "The board's loader stopped answering, or refused. ", to);
+		    "The board's loader stopped answering, refused, or took too "
+		    "long. ", to);
 	} else {
 		return (false);
 	}
@@ -126,12 +127,12 @@ static void
 say_start(FILE *to, const board_outcome_t *o)
 {
 	if (o->firmware == BOARD_FIRMWARE_CUT)
-		fputs("What is on it may be a part of SML/M. Run smlm install, and do not press "
-		    "RESET or switch the board off before that.\n", to);
+		fputs("What is on it may be a part of SML/M. Run smlm install, and do "
+		    "not press RESET or switch the board off before that.\n", to);
 	else if (o->firmware == BOARD_FIRMWARE_UNSEEN)
-		fputs("If the board does not run, press RESET or switch it off and on. But if "
-		    "an installation of SML/M on it was cut, run smlm install again "
-		    "instead.\n", to);
+		fputs("If the board does not run, press RESET or switch it off and "
+		    "on. But if an installation of SML/M on it was cut, run smlm "
+		    "install again instead.\n", to);
 	else if (o->end != BOARD_STAYED_IN_LOADER && o->end != BOARD_START_UNSEEN)
 		fputs("If the board does not run, press RESET or switch it off "
 		    "and on.\n", to);

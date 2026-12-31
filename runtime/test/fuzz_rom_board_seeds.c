@@ -21,6 +21,10 @@
 	"\0\0\0\0\0\0\0\0\xC0"
 /* A refusal of the first watchdog's first write. */
 #define	REFUSAL	"\x0E\xC0\x01\x09\x04\0\0\0\0\0\x01\x05\0\0\xC0"
+/* A digest that is not the file's. */
+#define	OTHER_DIGEST							\
+	"\x2E\xC0\x01\x13\x24\0\0\0\0\0" "0123456789abcdef0123456789abcdef"	\
+	"\0\0\0\0\xC0"
 #define	REPORT	"\nsmlmicro 00000002 0.1 A board\nnone\nend\n"
 /* What a program says, between two reports. */
 #define	SPEAKS	"text 5ab8b3c6 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"	\
@@ -63,7 +67,8 @@ main(int argc, char **argv)
 	bad |= SEED("install", "\x08");
 	bad |= SEED("install_lost", "\x08\x64" HONEST HONEST HONEST);
 	bad |= SEED("install_chip", "\x08\x01" OTHER_CHIP);
+	bad |= SEED("install_digest", "\x08\xFE" OTHER_DIGEST);
 	bad |= SEED("install_write", "\x08\xFE" HONEST HONEST HONEST "\x02\xC0\xC0");
-	bad |= SEED("install_reads", "\x08\xFF" HONEST HONEST "\x02\xC0\xC0" HONEST);
+	bad |= SEED("install_whole", "\x08\xFF" "\x02\xC0\xC0" HONEST);
 	return (bad);
 }

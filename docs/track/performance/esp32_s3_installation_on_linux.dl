@@ -1,0 +1,9 @@
+item(id: :esp32_s3_installation_on_linux, title: "How long smlm install takes on an ESP32-S3 board from Linux and FreeBSD", severity: :low) {
+  tag(name: :portability).
+  tag(name: :tooling).
+  body(text: """
+    From macOS an installation takes 8 s, 3.6 of them the two digests that the chip makes. Some 360 commands
+    are left, each with an answer to wait for, whose way over the USB is the system's.
+  """).
+  idea(name: :system_adds_little, claim: "From Linux and from FreeBSD an installation takes less than 12 s; five on a T-Deck from each settle it", verdict: :untested, evidence: "").
+}
