@@ -1,0 +1,9 @@
+item(id: :sort_by_compare_real, title: "Sorting numbers with a point by `Real.compareReal` is refused without a replacement", severity: :low) {
+  body(text: """
+    `Real.compare` is refused with "`Real.compareReal` cannot" fail, and who then writes
+    `List.sort Real.compareReal [2.5, 1.5]` reads "expected real * real -> order, found
+    real * real -> real_order" and nothing of what to write. The page
+    docs/language/many-values.md gives `fn (a, b) => if a > b then GREATER else LESS`. Fix: a
+    hint where a function that gives `real_order` stands for one that gives `order`.
+    """).
+}

@@ -61,6 +61,8 @@ class Reference
   }.freeze
   # What begins the head of a table that holds for several structures.
   SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
+  # The words of a value.  In a pattern any other is a name, which fits whatever comes.
+  WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
   # How many of a row's first cells are codes.
   CODES = { of_a_type: 2, gives: 2, stops: 2, refuses: 3 }.freeze
   COMPILER = "smlmc build:"
@@ -149,18 +151,23 @@ class Reference
     held("#{value.delete_suffix(".0")}\n" * lines.size, said(program), program)
   end
 
-  # The text of what the expression gives, as the page writes the value.
+  # The text of what the expression gives, as the page writes the value.  A vector or an array
+  # is written as what makes it of a list, and that list is then its pattern.
   def as_text(expression, value)
     case value
     when /\A~?\d+\.\d+\z/ then "#{expression[/\AF32\b/] || "Real"}.toString (#{expression})"
     when /\A"[^"\\]*"\z/ then "\"\\\"\" ^ (#{expression}) ^ \"\\\"\""
-    when /\A\[[~\d]/ then "\"[\" ^ String.concatWith \", \" (List.map Int.toString (#{expression})) ^ \"]\""
-    else
-      name = value.gsub(QUOTED, "").match?(/\b(?!true\b|false\b)[a-z_]/)
-      raise Wrong, "a value with a name in it: #{value}" if name
-
-      "case #{expression} of #{value} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\" | _ => \"another value\""
+    when /\Avector (.*)/ then told("Vector.foldr (op ::) [] (#{expression})", Regexp.last_match(1), value)
+    when /\AArray\.fromList (.*)/ then told("Array.foldr (op ::) [] (#{expression})", Regexp.last_match(1), value)
+    else told(expression, value, value)
     end
+  end
+
+  # The text VALUE if the pattern fits.  Nothing else than () could come where that is the pattern.
+  def told(expression, pattern, value)
+    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(QUOTED, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
+
+    "case #{expression} of #{pattern} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\"#{" | _ => \"another value\"" unless pattern == "()"}"
   end
 
   def stops(expression, words)
@@ -283,6 +290,17 @@ SEEDS = {
     "a word of a program" => ["[\"light\", \"on\"] =>", "[\"light\", \"up\"] =>", "what comes is\nI know light on"],
     "a character of a table" => ["| `#\"m\"` |", "| `#\"w\"` |", "what comes is\nanother value\n"],
     "a list of texts" => ["| `[\"21\", \"\", \"40\"]` |", "| `[\"21\", \"40\"]` |", "what comes is\nanother value\n"]
+  },
+  "many-values.md" => {
+    "a word of a program" => ["Array.sub (counts, n) + 1", "Array.sub (counts, n) + 2", "what comes is\nred: 2\n"],
+    "a name in a list" => ["| `[6, 7]` | All but", "| `[6, N]` | All but", "a value with a name in it: [6, N]"],
+    "a list of a table" => ["| `[6, 7]` | All but", "| `[5, 7]` | All but", "what comes is\nanother value\n"],
+    "a vector of a table" => ["| `vector [5, 0, 7]` |", "| `vector [5, 6, 7]` |", "what comes is\nanother value\n"],
+    "an array of a table" => ["| `Array.fromList [5, 0]` |", "| `Array.fromList [5, 6]` |",
+                              "what comes is\nanother value\n"],
+    "a value where none is told of" => ["`List.app ignore [5, 6]`", "`List.map ignore [5, 6]`", "found unit"],
+    "what stops a program" => ["`List.take ([5, 6, 7], 4)`", "`List.take ([5, 6, 7], 3)`",
+                               "of List.take ([5, 6, 7], 3) smlm says"]
   }
 }.freeze
 

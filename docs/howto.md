@@ -6085,16 +6085,19 @@ Run from repo root.
   (`PRESSES`, for `app_runner`'s last argument, HANDS). Not checked: the picotool step, a message in
   running text. A page whose
   program does not fit the runners' parts: change the numbers the page prints, not the runner.
-* The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`; the parts still to write = plan M10.6d on):
+* The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`; the parts
+  still to write = plan M10.6e on):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 2 min)
   builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
   what it says, or to the whole message where `smlmc` refuses it. Tables: the head says what a row is
   (`TABLES`: value, stop, refusal + replacement, type); a head "With `Int`, `I8` or `U8` | It gives
-  | ..." = each row is tried w/ each structure named, in the place of the first. A table with another
-  head fails, and so does a block or a table that is indented. A new page = an entry in `SEEDS`, w/ its
-  seeded faults. A changed message of smlmc or of `fault_words.c` -> change
-  the page. Not checked: running text; try its claims by hand.
+  | ..." = each row is tried w/ each structure named, in the place of the first. A
+  vector's value = `vector [...]`, an array's `Array.fromList [...]`, a step's `()`. A table with
+  another head fails, and so does a block or a table that is indented. A new page = an entry in
+  `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
+  the page. Not checked: running text; try its claims by hand (bytes an element of `many-values.md` = the
+  largest count that runs under two values of `heap_space_bytes`).
 * The pages about parts (`docs/language/`, but for `games.md`, `waiting.md` + the reference):
   `compiler/test/end_to_end/parts.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/parts.rb SMLMC .../test/app_runner_switch docs/language examples WORK`, 10 s)

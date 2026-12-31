@@ -8,4 +8,5 @@ item(id: :reference_value_binds_a_name, title: "A misspelled constructor inside 
     type, `[E, VALUE]`: a name that is not bound is refused there. That would take the place of the
     test for lower-case names.
     """).
+  closed(as: :done, note: "A value may hold only the words that the check knows, WORDS in reference.rb.").
 }
