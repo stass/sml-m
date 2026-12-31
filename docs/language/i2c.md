@@ -38,7 +38,8 @@ thousandths of the earth's pull. One that lies flat on the table says something 
   of LEDs so, up to 50 times a second, by how the sensor is tilted, and makes the strip red while
   the sensor is away.
 
-The other libraries for parts on this bus: a
+The other libraries for parts on this bus: an
+[LSM303AGR](../microbit.md#a-marble-that-rolls), the motion sensor inside a micro:bit V2, a
 [BME280](climate.md#a-bme280-the-pressure-of-the-air-too) for the air, a [VEML7700](light.md) for light, a
 [DS3231](clock.md) for the date and the time. A part that no library knows takes
 [a few lines more](#a-parts-registers-in-one-call).
@@ -88,7 +89,7 @@ board that has a bus, so the file need not change with the board:
 
 The micro:bit V2 has a second bus, `INTERNAL`, inside the board. Its motion sensor is there:
 `{ at = "INTERNAL", address = 0x19 }`, and nothing has to be wired.
-[`examples/marble`](../../examples/marble/marble.sml) reads it.
+[`examples/marble`](../../examples/marble/marble.sml) reads it, by the library `lsm303agr`.
 
 On a Pico, a KB2040 or a Feather, name other pads by the two, the data pad first:
 `at = "GP0/GP1"`. Not every two pads make
@@ -137,9 +138,43 @@ answer:
   the program goes on waiting.
 - `I2c.answer (sensor, read)` takes the answer, and `read` sees its bytes.
 
-What a part wants to be sent, and what its answer means, is in its maker's data sheet.
-[`examples/marble`](../../examples/marble/marble.sml) asks this way. It keeps the data sheet in one
-structure, `Motion`, and the rest of the program never sees a register.
+What a part wants to be sent, and what its answer means, is in its maker's data sheet. This
+asks an MPU6050 who it is once a second, by the number 0x75 of a register that holds 0x68, and
+is free for any other message meanwhile:
+
+```toml
+[devices]
+sensor = { at = "I2C", address = 0x68 }
+```
+
+```sml
+datatype message = Tick | Answered
+
+fun ask sensor =
+  I2c.exchange (sensor, 1, fn w => Buffer.buildInto (w, <<0x75:u8>>))
+
+fun answer sensor =
+  I2c.answer (sensor, fn reply => case reply of <<who:u8>> => SOME (U8.toInt who) | _ => NONE)
+
+fun run (sensor, inbox) =
+  ( case Process.receive inbox of
+      Tick => ignore (ask sensor)          (* one that is refused is asked again *)
+    | Answered =>
+        (case answer sensor of
+           Ok (SOME who) => Log.line (Int.toString who)
+         | Ok NONE => ()
+         | Err I2c.Answer.Empty => ()
+         | Err _ => Log.line "no answer")
+  ; run (sensor, inbox) )
+
+fun main ({sensor : I2c.device}, inbox) =
+  ( Process.watch (sensor, inbox, Answered)
+  ; Process.sendEvery (inbox, Time.fromSeconds 1, Tick)
+  ; run (sensor, inbox) )
+```
+
+It says `main: 104`, which is 0x68. A board with a relative of the MPU6050 says another number,
+such as `main: 112`.
 
 ## A part's registers in one call
 

@@ -51,6 +51,8 @@ M0 in progress (repo + skeletons). Today:
   `ds3231` = the plain registers at 0x68, told the bytes of a time (`library_ds3231.sml`);
   `bme280` = the part at 0x76 (`runtime/test/runner_air.{h,c}`; counts + trimming values made up, wanted numbers = the sheet's formula in doubles);
   `veml7700` = the part at 0x10 (`runtime/test/runner_light.{h,c}`);
+  `lsm303agr` (a micro:bit's motion sensor; `start` drops one pull) = the part at 0x19 (`runtime/test/runner_motion.{h,c}`), for `examples/marble`
+  on the desk too (`desk.rb`, the dot's places); a board's axes = design 36 "How the sensor lies";
   a said line of a library <= 100 bytes, else cut;
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
@@ -4637,7 +4639,7 @@ Run from repo root.
   `host/i2c_model.{h,c}` (wires, clock, lock) + the chip's `host/{twim,esp32s3_i2c}_model.c` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`, `SMLM_ESP32S3_SEED_OWN_BOUND`. Another chip: its glue, a fake of the vendor's calls, a model, one
   `smlm_zephyr_i2c_tests` line. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
-  sensor for `examples/marble`.
+  sensor for `examples/marble` (registers, no settings: those = `runner_motion.c`).
 * **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =
   the rows of a board's table, `SMLM_ZEPHYR_SERIAL` in the archive's definitions, `CONFIG_SMLMICRO_SERIAL` in the firmware's) over
   `glue/boards/nrf_uarte.c`, the one file at the registers of the UARTE + its two timers; which ones = `line`, `line-timers` of

@@ -1,0 +1,8 @@
+libraries = ["lsm303agr", "registers"]
+
+[devices]
+part = { at = "INTERNAL", address = 0x19 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

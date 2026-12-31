@@ -101,12 +101,37 @@ A dot lights in the middle. Tilt the board, and it rolls to the edge that is low
 board level, and it stays where it is. Which way it rolls is not yet confirmed on a board: if
 it climbs instead, please report it.
 
-The sensor is a part on two wires inside the board. The project file names them `INTERNAL`, and
-the sensor by its address:
+The library `lsm303agr` reads the sensor, which is a part of that name on two wires inside the
+board. This program says how the board is held:
 
 ```toml
-sensor = { at = "INTERNAL", address = 0x19 }
+libraries = ["lsm303agr"]
+
+[devices]
+imu = { at = "INTERNAL", address = 0x19 }
 ```
+
+```sml
+fun main {imu : Lsm303agr.sensor} =
+  let val {x, y, z} = Lsm303agr.acceleration imu in
+    Log.line (Int.toString x ^ " " ^ Int.toString y ^ " " ^ Int.toString z)
+  end
+```
+
+The three numbers are in thousandths of the earth's pull. A minus sign is written `~`.
+
+| The board, held still | The line, or near it |
+|---|---|
+| Flat on the table, the LEDs up | `main: 0 0 ~1000` |
+| Upright, on its right edge | `main: 1000 0 0` |
+| Upright, on its bottom edge, where the contacts are | `main: 0 ~1000 0` |
+
+- `Lsm303agr.acceleration` starts the sensor and waits for it, a fiftieth of a second each time.
+- A program that reads faster starts it once, with `Lsm303agr.start imu`, and then reads with
+  `Lsm303agr.read`. Each gives an `Err` where the sensor does not answer. `marble.sml` does so.
+- `no LSM303AGR answers: ...` means that nobody has the address 0x19. The board's makers may fit
+  another sensor one day, the FXOS8700CQ, which has another address and which no library reads.
+  If your board says this line, please report it.
 
 [Sensors on two wires](language/i2c.md) has the rest, also for a part of your own: its data goes to
 `P20` and its clock to `P19`, and the file says `at = "I2C"`.

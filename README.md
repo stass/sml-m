@@ -310,6 +310,8 @@ handed its pin.
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico it has read a kit's sensor.
+  `lsm303agr` reads the one inside a micro:bit V2, and
+  [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it.
 - **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
   on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)

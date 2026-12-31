@@ -77,6 +77,7 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 | A servo or a motor | [Servos, motors and a robot](../language/motors.md) |
 | A piezo buzzer | [Playing a tune](../language/tones.md) |
 | The motion sensor MPU6050 | [Sensors on two wires](../language/i2c.md) |
+| The motion sensor inside a micro:bit V2 | [A marble that rolls](../microbit.md#a-marble-that-rolls) |
 | Pictures, bars and graphs on the screen | [Text and pictures on a small screen](../language/screens.md) |
 
 ## Know more

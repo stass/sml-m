@@ -11,8 +11,12 @@ item(id: :microbit_i2c_first_run, title: "Most of the micro:bit V2's I2C has not
     nearly all 0, had the first exchange Unavailable; with this one, which frees the line and then
     begins the exchange, 0 of 30, and 5 of 5 loads of a program began right. The RP2040's driver has
     the same rule and has not run with a sensor.
-    To see, with either firmware: examples/marble: that the dot rolls to the edge that is low on all
-    four sides, so that neither axis is turned round; that smlm stop in the middle of its readings
+    To see, with either firmware: examples/marble, which reads by the library lsm303agr: that the dot
+    rolls to the edge that is low on all four sides, so that neither axis is turned round; the three
+    numbers of Lsm303agr.acceleration by the table of docs/microbit.md, flat, on the right edge and on
+    the bottom edge, each within a tenth of g, right after a power-up and again after smlm run in the
+    midst of its readings, since the library trusts the sheet for the settings' names and a fiftieth of
+    a second for the first right number; that smlm stop in the middle of its readings
     and a new smlm run find the sensor again; that address 0x1E answers beside 0x19, register 0x4F
     with 0x40, from two devices of one program, whose exchanges follow one another without a pause;
     and with the radio's firmware, that a computer stays connected while the dot rolls.

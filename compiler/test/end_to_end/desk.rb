@@ -424,6 +424,40 @@ desk.holds("heart", program: stream, **long, &by_turns)
   desk.caught(what, "heart", program: stream, **long, library: { "grid" => change }, &by_turns)
 end
 
+# The marble, by the pulls of the runner's sensor (runner_motion.c), of which a start drops
+# the first: to the right, to the left, down, nowhere, right and down at once, nowhere, and
+# so on, but for the edges.
+MARBLE = [[2, 2], [3, 2], [2, 2], [2, 3], [3, 4], [4, 4], [3, 4], [4, 4]].map do |x, y|
+  Array.new(SIDE) { |row| Array.new(SIDE) { |column| [column, row] == [x, y] ? "1" : "0" }.join }
+end
+rolls = lambda do |acts|
+  rows = rows_lit.call(acts)
+  next rows if rows.is_a?(String)
+
+  rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }.map { |round| round.map(&:first) }
+  shown = rounds.chunk_while { |one, next_one| one == next_one }.map(&:first).drop(1).first(MARBLE.size)
+  "it rolls over #{shown}" unless shown == MARBLE
+end
+tilted = { pace: 1, lines: 40_000 }
+desk.holds("marble", **tilted, &rolls)
+{ "two axes exchanged" => ["x = right, y = top", "y = right, x = top"],
+  "a marble that rolls uphill" => ["(y, ~top)", "(y, top)"] }.each do |what, (from, to)|
+  desk.caught(what, "marble", program: { from => to }, **tilted, &rolls)
+end
+desk.caught("the scale of another range", "marble",
+            library: { "lsm303agr" => { "countsInOneG = 16384" => "countsInOneG = 65536" } }, **tilted, &rolls)
+
+# A board whose sensor is another part has nobody at this address: the marble stays where
+# it is, and the program says why, once.
+nobody = { "  ; roll (sensor, find sensor, (2, 2)) )" =>
+  "  ; ignore (I2c.exchange (sensor, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 1:u8>>)))\n  ; roll (sensor, find sensor, (2, 2)) )" }
+desk.holds("marble", program: nobody, **tilted) do |acts|
+  said = acts.said.map(&:last)
+  if said.size != 1 || !said.first.start_with?("no LSM303AGR answers") then "it says #{said.first(4)}"
+  else shows.call(MARBLE.first, most: 5).call(acts)
+  end
+end
+
 # What moves a text of so many rows of columns through, from the first dark picture to
 # the last: each column enters at the right and leaves at the left.
 def moved(*strip)

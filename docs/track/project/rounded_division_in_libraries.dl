@@ -1,0 +1,12 @@
+item(id: :rounded_division_in_libraries, title: "Three libraries carry the same rounded division", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    A whole number divided by another, to the nearest and a half away from zero, as design 37's
+    vocabulary has every reading: nearest in libraries/dht, and thousandths in libraries/mpu6050 and
+    libraries/lsm303agr, whose two are the same to the letter. bme280 rounds in f32. It is arithmetic
+    on the language's own values and knows no part, so by design 37's table it belongs to the Basis:
+    one function, for instance Int.nearest (number, parts), with its row in the design's Basis and its
+    test, and three copies fewer.
+  """).
+  idea(name: :one_function_of_the_basis, claim: "with the function in the Basis the images of examples/tilt, examples/marble and examples/climate are no larger than with the copies", verdict: :untested, evidence: "").
+}

@@ -1,4 +1,4 @@
-libraries = ["grid"]
+libraries = ["grid", "lsm303agr", "registers"]
 
 # The five rows and five columns of the micro:bit V2's LEDs, for Grid.scan.
 [devices]

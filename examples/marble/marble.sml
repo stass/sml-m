@@ -1,31 +1,9 @@
 (* A marble on the 25 LEDs of the micro:bit V2: tilt the board, and it rolls to the edge
    that is lowest. *)
 
-(* The board's own motion sensor, the part LSM303AGR.  It tells how it is pulled along the
-   board: the earth pulls at 16384, all of it on x with the right edge straight down, and
-   on y with the bottom edge down. *)
-structure Motion =
-struct
-  (* It starts asleep.  Register 0x20 has it measure 100 times a second, all three axes. *)
-  fun wake sensor =
-    I2c.exchange (sensor, 0, fn w => Buffer.buildInto (w, <<0x20:u8, 0x57:u8>>))
-
-  (* The four bytes from register 0x28 are x and y.  The 0x80 beside the register's number
-     asks for more than one byte. *)
-  fun ask sensor =
-    I2c.exchange (sensor, 4, fn w => Buffer.buildInto (w, <<0xA8:u8>>))
-
-  (* The two; or none, when what it answers is that it is awake. *)
-  fun answer sensor =
-    I2c.answer (sensor, fn reply =>
-      case reply of
-        <<x:i16le, y:i16le>> => SOME (I16.toInt x, ~ (I16.toInt y))
-      | _ => NONE)
-end
-
-datatype message = Tick | Answered
-
-val steep = 3000   (* the least pull that rolls it: a tilt of some ten degrees *)
+(* The least pull that rolls it, in thousandths of the earth's: a tilt of some ten
+   degrees. *)
+val steep = 180
 
 fun rolled (place, pull) =
   if pull > steep then Int.min (place + 1, 4)
@@ -42,28 +20,23 @@ fun dot (x, y) =
    whose process has ended stays dark while the marble rolls on. *)
 fun show place = ignore (Grid.show (Services.screen, dot place))
 
-(* A sensor that does not answer may have lost its power: it is woken again. *)
-fun roll (sensor, awake, x, y, inbox) =
-  case Process.receive inbox of
-    Tick =>
-      ( ignore (if awake then Motion.ask sensor else Motion.wake sensor)
-      ; roll (sensor, awake, x, y, inbox) )
-  | Answered =>
-      ( case Motion.answer sensor of
-          Ok (SOME (right, down)) =>
-            let
-              val x = rolled (x, right)
-              val y = rolled (y, down)
-            in
-              show (x, y);
-              roll (sensor, true, x, y, inbox)
-            end
-        | Ok NONE => roll (sensor, true, x, y, inbox)
-        | Err I2c.Answer.Empty => roll (sensor, awake, x, y, inbox)
-        | Err _ => roll (sensor, false, x, y, inbox) )
+(* Starts the board's own motion sensor, once a second until it answers, and says once why
+   it does not. *)
+fun find sensor = Registers.wait (sensor, Lsm303agr.start, Lsm303agr.explain)
 
-fun marble ({sensor : I2c.device}, inbox) =
+(* A step twelve times a second.  The sensor tells how the board is pulled to the right
+   and to the top.  One that fails may have lost its power, and is started again. *)
+fun roll (sensor, started, (x, y)) =
+  case Lsm303agr.read started of
+    Ok {x = right, y = top, z = _} =>
+      let val place = (rolled (x, right), rolled (y, ~top))
+      in
+        show place;
+        Process.sleep (Time.fromMilliseconds 80);
+        roll (sensor, started, place)
+      end
+  | Err _ => roll (sensor, find sensor, (x, y))
+
+fun marble {sensor : Lsm303agr.sensor} =
   ( show (2, 2)
-  ; Process.watch (sensor, inbox, Answered)
-  ; Process.sendEvery (inbox, Time.fromMilliseconds 80, Tick)
-  ; roll (sensor, false, 2, 2, inbox) )
+  ; roll (sensor, find sensor, (2, 2)) )

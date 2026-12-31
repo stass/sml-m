@@ -65,7 +65,7 @@ The first seven need nothing that sections 44 and 46 do not have. The racer and 
 | *Wall* | The T-Deck, the trackball | The ball brings down a wall of forty colored bricks. The bat follows the ball of the board, and where a ball strikes it says which way that ball goes on. A ball that passes the bat is lost, and a game has three. | Nothing: the first game of section 46 with a wall |
 | *Rocks* | The kit's screen, four buttons, the buzzer | The ship turns left and right, pushes, drifts on, and shoots. A rock that is hit breaks into two smaller ones, and a wave ends when none is left. | `Screen.lines`; `Tone.next` |
 | *Bends* | The kit's screen, two buttons, the buzzer; in color on the panel with the board's `A` and `B` | The road runs to the horizon and bends. The car drifts to the outside of a bend, the two buttons steer against it, and the score is the way made before a car ahead is hit. | `Screen.lines` on the kit's screen; nothing on the panel |
-| *Roll* | The micro:bit, tilted | One LED is the marble, and it rolls to the edge that is lowest. Another LED waits, and each time the marble reaches it the next one must be reached sooner. | The motion sensor as a library, where `examples/marble` and `examples/tilt` carry its registers themselves |
+| *Roll* | The micro:bit, tilted | One LED is the marble, and it rolls to the edge that is lowest. Another LED waits, and each time the marble reaches it the next one must be reached sooner. | The motion sensor as a library, `lsm303agr` (section 37) |
 
 *Quick* is the one to take in *Roll*'s place if the sensor's library is not wanted for the release: it needs the LEDs and the two buttons alone. *Hop* and *Rally* need nothing either, and are the next two.
 
@@ -179,7 +179,7 @@ Nothing: no byte of image, no step and no word of memory. Each addition is a fun
 Three things are general, are no part of a game, and are each a row of the plan.
 
 - **A list of things keeps its order.** `Screen.frame` walks the kept list and the new one together (section 46, "What changed"), and it is right whatever their order. But a list that is turned round at each frame pairs every thing with another one, and both rectangles of each pair are drawn. A fold that puts each rock in front of the ones before it does that without a word of the program saying so. The guide's page says it, and each game's counting test would catch it.
-- **The micro:bit's motion sensor has no library.** `examples/marble` and `examples/tilt` each carry a structure that writes its registers. It is a part, and so a library by section 37's table.
+- **The micro:bit's motion sensor is a part**, and so a library by section 37's table: `lsm303agr`, which `examples/marble` reads as well.
 - **Two speakers are out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`), and the T-Deck's is section 49's (plan row L5.7). *Snake*, *Roll* and *Wall* are silent until then, and their pages say so.
 
 A ship or a rock that leaves the glass at one edge is cut there and comes in whole at the other. Showing both halves is a second thing in the list, which the program adds if it wants it.

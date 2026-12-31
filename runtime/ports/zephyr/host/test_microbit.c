@@ -226,19 +226,21 @@ watch_leds(uint32_t pin, bool high)
 /* ---- the sensor ---- */
 
 /*
- * The part at 0x19 of the bus inside the board, as its maker's data sheet has it: it
- * sleeps until its register 0x20 is written, and what it feels is in the registers from
- * 0x28 on, the lower byte first.  The first question of all it does not hear.
+ * The part at 0x19 of the bus inside the board, as its maker's data sheet has it: its
+ * registers, of which the bit 0x80 beside a number has the next ones follow, with who it
+ * is in 0x0F.  It sleeps until its register 0x20 is written, and what it feels is in those
+ * from 0x28 on, the lower byte first.  The first question of all it does not hear.
  */
 enum { INTERNAL, EDGE, SENSOR_ADDRESS = 0x19, DEAF_TO = 1 };
+enum { WHO = 0x0f, AWAKE = 0x20, FELT = 0x28, FOLLOW = 0x80, REGISTERS = 0x80 };
 
 static struct {
 	bool			asked;		/* its bus's handler is due */
 	bool			answers;	/* once the engine idles */
 	smlm_zephyr_i2c_seen_t	seen;
-	bool			awake;
+	uint8_t			registers[REGISTERS];
 	uint32_t		questions;
-} sensor;
+} sensor = { .registers[WHO] = 0x33 };
 
 static smlm_zephyr_i2c_bus_t claimed[SMLM_ZEPHYR_I2C_BUSES];
 
@@ -267,6 +269,8 @@ smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
 	/* The board pulls down on the right and at the bottom, and later on the left. */
 	const int16_t x = screen.pictures < TO_THE_LEFT ? 8000 : -8000;
 	const int16_t y = screen.pictures < TO_THE_LEFT ? -8000 : 0;
+	const uint32_t first = bytes[0] % REGISTERS;
+	uint8_t *felt = &sensor.registers[FELT];
 
 	CHECK(bus == INTERNAL && !fast && address == SENSOR_ADDRESS && !sensor.answers);
 	sensor.answers = true;
@@ -276,17 +280,17 @@ smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
 		    .stopped = true };
 		return;
 	}
-	if (!sensor.awake) {
-		CHECK(count == 2 && wanted == 0 && bytes[0] == 0x20 &&
-		    bytes[1] == 0x57);
-		sensor.awake = true;
-		return;
+	CHECK(count > 0 && (count == 1) == (wanted > 0));
+	CHECK((bytes[0] & FOLLOW) != 0 || count - 1 + wanted == 1);
+	CHECK(first + count - 1 + wanted <= REGISTERS);
+	memcpy(&sensor.registers[first], bytes + 1, count - 1);
+	if (sensor.registers[AWAKE] >> 4 != 0) {
+		felt[0] = (uint8_t)x;
+		felt[1] = (uint8_t)((uint16_t)x >> 8);
+		felt[2] = (uint8_t)y;
+		felt[3] = (uint8_t)((uint16_t)y >> 8);
 	}
-	CHECK(count == 1 && wanted == 4 && bytes[0] == (0x80 | 0x28));
-	bytes[0] = (uint8_t)x;
-	bytes[1] = (uint8_t)((uint16_t)x >> 8);
-	bytes[2] = (uint8_t)y;
-	bytes[3] = (uint8_t)((uint16_t)y >> 8);
+	memcpy(bytes, &sensor.registers[first], wanted);
 }
 
 void

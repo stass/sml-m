@@ -3,8 +3,8 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050, keyboard, bme280, veml7700 and
-# ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
+# those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280, veml7700
+# and ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
 #
@@ -15,7 +15,7 @@
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
 #     the port's own arithmetic;
-#   - the programs of PROGRAMS that read and write registers and a motion sensor,
+#   - the programs of PROGRAMS that read and write registers and two motion sensors,
 #     which hold each answer to what it should be, return; and a reading of more bytes
 #     than a part has room for ends the process at the library's line;
 #   - the programs of PROGRAMS that show pictures on a screen, which hold every dot of the glass
@@ -317,6 +317,34 @@ class ShippedLibraries
     gone = [["1:u8, 1:u8, 0:u8, 0:u8, 0:u8, 1:u8, 0:u8", "1:u8"]]
     holds("a motion sensor that never answers", acts_of(source, program: gone)) do |acts|
       acts.ending.empty? && acts.said == lines.first(1) && acts.openings > 30
+    end
+  end
+
+  def the_motion_of_a_microbit_is_read
+    source = File.join(@programs, "library_lsm303agr")
+    returns = ->(acts) { acts.ending == ["returned"] }
+    holds("a micro:bit's motion sensor", acts_of(source), &returns)
+    { "two axes exchanged" => ["x:i16le, y:i16le", "y:i16le, x:i16le"],
+      "an axis turned round" => ["y = axis y", "y = ~ (axis y)"],
+      "the bytes of an axis exchanged" => ["x:i16le", "x:i16be"],
+      "the scale of another range" => ["countsInOneG = 16384", "countsInOneG = 8192"],
+      "a coarser number than there is" => ["0wx77000088", "0wx77000080"],
+      "a filter that takes the earth's pull" => ["0wx77000088", "0wx77080088"],
+      "a queue that an earlier program chose" => ["measuring:u32be, 0:u8>>", "measuring:u32be>>"],
+      "settings that nobody looks at" => ["^measuring:u32be", "_:u32be"],
+      "any part taken for the sensor" => ["<<0x33:u8>>", "<<_:u8>>"],
+      "a reading cut off, not rounded" => ["then ~half else half", "then 0 else 0"],
+      "a half rounded up at both signs" => ["then ~half else half", "then half else half"],
+      "an old number kept" => ["pulls, 6, fn", "pulls, 1, fn"],
+      "a slower pace at rest left on" => ["val* () = Registers.write (part, restsBelow, 0w0)", "val () = ()"],
+      "no pause behind the settings" => ["val () = settle ()", "val () = ()"] }.each do |what, change|
+      caught("#{what}, of a micro:bit", acts_of(source, libraries: { "lsm303agr" => [change] }), &returns)
+    end
+    lines = ["no LSM303AGR answers: look at its address; a micro:bit may have another motion sensor",
+             "the wires of the LSM303AGR fail: one is loose or touches another",
+             "the part that answers is no LSM303AGR, or loses its power: look at its name and its wires"]
+    holds("a plain reading of a micro:bit's motion", acts_of("#{source}_plain")) do |acts|
+      acts.ending == ["returned"] && acts.said == lines
     end
   end
 
@@ -1220,6 +1248,7 @@ checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
 checked.a_motion_is_read_plainly
+checked.the_motion_of_a_microbit_is_read
 checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
 checked.a_picture_is_its_exchanges

@@ -1,0 +1,42 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * A sensor of motion on the runners' I2C bus, which plays the accelerometer of an LSM303AGR
+ * as far as its maker's sheet (DocID027765, revision 11) says how one answers.  It is a part
+ * that a test made up, and nothing here was read from a real one.
+ *
+ *	- The first byte sent is the number of a register, whose bit 0x80 has the part go on
+ *	  to the next register with each byte; without it every byte is of the one register.
+ *	- Before each exchange that begins at the numbers of the axes or runs into them the
+ *	  part measured once more: the next of its pulls, round and round, by its settings.
+ *	  The range, the resolution, the order of the bytes, the filter that takes the earth's
+ *	  pull away and each axis that is left out are told in its numbers.
+ *	- A measurement leaves an axis as it is while only the low byte of its number was
+ *	  read, where the settings ask for that.
+ *	- Asleep it measures nothing.  Its numbers are zeros when it gets its power, which the
+ *	  sheet does not say.
+ *
+ * A measurement takes no time here, and the first ones are as right as those behind them.
+ * The part has no queue and no slower pace at rest: the registers that ask for them keep
+ * what they are told and do nothing.  A register that a real part lets nobody write takes
+ * what a test writes, such as another identity.
+ */
+
+#ifndef SMLM_RUNNER_MOTION_H
+#define SMLM_RUNNER_MOTION_H
+
+#include <stdint.h>
+
+enum { RUNNER_MOTION_ADDRESS = 0x19 };
+
+void	runner_motion_power_on(void);
+
+/* One whole exchange: the bytes sent, and the wanted bytes of the reply. */
+void	runner_motion_exchange(const uint8_t *sent, uint32_t count,
+	    uint8_t *reply, uint32_t wanted);
+
+#endif /* !SMLM_RUNNER_MOTION_H */

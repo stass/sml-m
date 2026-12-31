@@ -668,6 +668,12 @@ let a_part =
    [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
+(* The part of the runners that plays the motion sensor of a micro:bit. *)
+let a_microbit_part =
+  "libraries = [\"lsm303agr\", \"registers\"]\n\
+   [devices]\npart = { at = \"I2C\", address = 0x19 }\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
+
 (* The same part as a keyboard, which answers what its register 0 holds. *)
 let a_keyboard =
   "libraries = [\"keyboard\", \"registers\"]\n\
@@ -768,8 +774,9 @@ let calling_a_part fate call times =
     \  (ignore (Registers.write (part, 0wxF0, %d)); go (part, [], %d))\n"
     call fate times
 
-(* The same of a sensor that was started, behind the write of a value into a register. *)
-let calling_a_sensor (register, value) call times =
+(* The same of a sensor that the library [of_it] started, behind the write of a value into a
+   register. *)
+let calling_a_sensor of_it (register, value) call times =
   Printf.sprintf
     "fun pulls [] = 0\n\
     \  | pulls (Ok {x, y, z} :: rest) = Int.abs (x + y + z) + pulls rest\n\
@@ -777,10 +784,10 @@ let calling_a_sensor (register, value) call times =
      fun go (_, kept, 0) = Process.sleep (Time.fromMilliseconds (pulls kept))\n\
     \  | go (sensor, kept, left) = go (sensor, %s, left - 1)\n\
      fun main ({part : I2c.device}, _) =\n\
-    \  case Mpu6050.start part of\n\
+    \  case %s.start part of\n\
     \    Ok sensor => (ignore (Registers.write (part, 0wx%X, 0wx%X)); go (sensor, [], %d))\n\
     \  | Err _ => General.unreachable ()\n"
-    call register value times
+    call of_it register value times
 
 (* The same of a keyboard that was started, which then answers [key] each time. *)
 let calling_a_keyboard key call times =
@@ -823,11 +830,12 @@ let register_costs =
     ("(ignore (Registers.write (part, 0wx20, 0w5)); kept)", { nothing with region = 1 }) ]
 
 (* The three numbers of an acceleration are one object of the heap, a reserve and an
-   alloc more, and where there is none it is not built. *)
-let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
-  [ ("Mpu6050.read sensor :: kept",
+   alloc more, and where nothing answers it is not built.  A reply that is Unexpected costs
+   the same, for the result that the reply is handed on in. *)
+let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
+  [ (of_it ^ ".read sensor :: kept",
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
-    ("(ignore (Mpu6050.read sensor); kept)",
+    ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
 
 (* A look at a keyboard allocates nothing, whether it finds a key or none. *)
@@ -1418,11 +1426,20 @@ let costs_that_are_stated ~runners ~work_dir =
     costs_hold ?builds ~runners ~work_dir ~project:a_part ~program:(program fate) costs
   in
   List.iter (hold calling_a_part register_costs) [ whole; not_acknowledged; late ];
-  let accelerates costs = hold ~builds:builds_with_constants calling_a_sensor costs in
+  let of_it = "Mpu6050" in
+  let accelerates costs = hold ~builds:builds_with_constants (calling_a_sensor of_it) costs in
   let fate of_all = (0xF0, of_all) and loses_its_power = (0x6B, 0x80) in
-  List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 ())) [ fate whole; fate late ];
-  accelerates (acceleration_costs ~heap_of_the_axes:0 ()) (fate not_acknowledged);
-  accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 ()) loses_its_power;
+  List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 of_it)) [ fate whole; fate late ];
+  accelerates (acceleration_costs ~heap_of_the_axes:0 of_it) (fate not_acknowledged);
+  accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 of_it) loses_its_power;
+  let of_it = "Lsm303agr" in
+  let accelerates heap_of_the_axes fate =
+    costs_hold ~builds:builds_with_constants ~runners ~work_dir ~project:a_microbit_part
+      ~program:(calling_a_sensor of_it fate) (acceleration_costs ~heap_of_the_axes of_it)
+  in
+  let as_at_power_up = (0x20, 0x07) in
+  List.iter (accelerates 2) [ fate whole; fate late; as_at_power_up ];
+  accelerates 0 (fate not_acknowledged);
   let h = Char.code 'h' in
   List.iter
     (fun (key, costs) ->
