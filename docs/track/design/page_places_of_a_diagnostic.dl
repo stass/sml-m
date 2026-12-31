@@ -7,6 +7,6 @@ item(id: :page_places_of_a_diagnostic, title: "The page marks a diagnostic's lin
     compiler's module answers with what smlmc prints, and the words of a refused load or of a fault
     are bytes too. To read the numbers back out of the sentences would be a second reader of
     smlmc's output. Better: the module gives the places beside the text, from where the text is
-    made. Plan row Y1.6 needs them first.
+    made. Plan row Y1.6c needs them first.
     """).
 }

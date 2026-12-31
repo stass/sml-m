@@ -16,6 +16,6 @@ item(id: :page_library_of_a_device, title: "The board that a page draws is told 
        names that library and nothing uses it. A better rule needs the build to keep the name of a device's type, or the model to tell
        a thermometer by the pulse that starts it, as the runner's stand-in does; but then the
        sliders' ranges are not known until the first reading.
-    Plan row Y1.4 places the parts and row Y1.6 sends the messages.
+    Plan row Y1.4 places the parts and row Y1.6b sends the messages.
     """).
 }
