@@ -16,6 +16,7 @@ have every function, for looking things up. Whoever knows Standard ML can begin 
 | Throw a die | [Numbers by chance](chance.md) |
 | Do several things at once, or something every second | [Waiting for messages](waiting.md) |
 | Say which pins and parts the program uses | [The project file](project-file.md) |
+| Use a ready-made part for one sensor or motor, for two, and for work beside the rest | [Programs with libraries](programs-with-libraries.md) |
 
 ## Light, sound and movement
 
@@ -50,6 +51,7 @@ have every function, for looking things up. Whoever knows Standard ML can begin 
 | Join a part with a clock, two lines for data and a select line | [Parts on an SPI bus](spi.md) |
 | Hear a GPS module, or another board | [A serial line](serial.md) |
 | Read the bytes that a part sends | [Bytes](bytes.md) |
+| Write a library for it | [Writing a library](writing-a-library.md) |
 | Be told by a device, in the place of asking it again and again | [When a device has something to say](watching.md) |
 | Know what a pin does once your program has ended, before you join a motor or a relay | [What a pin does when your app ends](when-your-app-ends.md) |
 

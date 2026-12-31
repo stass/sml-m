@@ -2,7 +2,11 @@
 
 A library is a ready-made part of a program: it knows a sensor, a motor or a screen, so that your program need not.
 These come with SML/M, and there is nothing to download. This page has all of them, and what is said of them on no other
-page. It is for looking things up. How to join a first part is shown in [A sensor](../guide/6-a-sensor.md).
+page. It is for looking things up. Two others are for reading:
+
+- [Programs with libraries](programs-with-libraries.md) begins with a program for one part, and goes on to two and to work
+  that goes on beside the rest.
+- [Writing a library](writing-a-library.md) is for a part that none of these knows.
 
 | Library | For | Its page |
 |---|---|---|
@@ -135,6 +139,16 @@ Where `read` of a library gives an `Err`, its `explain` makes a line for a perso
 | `Lsm303agr.explain Lsm303agr.Bus` | `"the wires of the LSM303AGR fail: one is loose or touches another"` | The motion sensor in a micro:bit |
 | `Mpu6050.explain Mpu6050.NoAnswer` | `"no motion sensor answers: look at its four wires, then at its address"` | Another motion sensor |
 | `Veml7700.explain Veml7700.NoAnswer` | `"no light sensor answers: look at its four wires"` | A sensor of light |
+
+## When a program stops in a library
+
+A message that names a line of a library, such as one of `ds3231/ds3231.sml`, and says `Unreachable` means that the library
+was told something that nobody can do. So look at your call. These are some that end so:
+
+- `Ds3231.set` with a date that there is not, such as 30 February.
+- `Grid.picture` with a picture that has not five rows of five, each a 0 or a 1. Outside a function it stops the build.
+- `Registers.read` of more than 32 bytes at once, or of more than 8 on a T-Deck.
+- `Servo.set`, `Motor.set` and `Tone.set` on a pin that cannot make their pulses. The boards that SML/M ships for have none.
 
 ## The pulse of a servo
 

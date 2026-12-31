@@ -28,6 +28,10 @@ def programs_of(page)
   end
 end
 
+# A block that is the whole of a library's file, by its path in a project, as sml lamp/lamp.sml.
+WHOLE_FILE = %r{^```(?:sml|toml) (\w+/\w+\.\w+)\n(.*?)^```$}m
+def files_of(page) = page.scan(WHOLE_FILE).to_h
+
 # Writes such a pair into a directory of its own under DIRECTORY, as an example stands in examples/.
 def lay_out(directory, name, (project, program))
   own = File.join(directory, name)

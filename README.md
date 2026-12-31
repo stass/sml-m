@@ -351,6 +351,17 @@ handed its pin.
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
   Dongle to that lamp.
 
+## Libraries
+
+A library knows a sensor, a motor or a screen, so that a program need not. Many ship with SML/M, and
+nothing is downloaded: a program names those that it uses in the first line of its project file.
+With `libraries = ["servo"]` there, `Servo.set (servo, 90)` turns a servo to 90 degrees.
+
+- [Libraries](docs/language/libraries.md) lists them all, each with its page.
+- [Programs with libraries](docs/language/programs-with-libraries.md) is the place to begin: one part, two parts, and
+  a tune that plays beside them.
+- [Writing a library](docs/language/writing-a-library.md) shows how to write your own: a file in a directory of your project.
+
 ## Documents
 
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.

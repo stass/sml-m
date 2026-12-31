@@ -36,11 +36,11 @@ CODE = /``.+?``|`[^`]+`/m
 SIGN = %r{[-!%&$#+*/:<=>?@\\~^|]}
 
 SEEDS = {
-  "a function that no page names" => [LIBRARIES, "`Mpu6050.g`", "`g`", "no page names Mpu6050.g"],
-  "a part of a longer name" => [LIBRARIES, "`Mpu6050.g`", "`Mpu6050.gravity`", "no page names Mpu6050.g"],
-  "a longer name that ends so" => [LIBRARIES, "`Mpu6050.g`", "`MyMpu6050.g`", "no page names Mpu6050.g"],
-  "a name in a program alone" => [LIBRARIES, "`Mpu6050.g`", "\n```sml\nMpu6050.g\n```\n",
-                                  "no page names Mpu6050.g"],
+  "a function that no page names" => [LIBRARIES, "`Lsm303agr.g`", "`g`", "no page names Lsm303agr.g"],
+  "a part of a longer name" => [LIBRARIES, "`Lsm303agr.g`", "`Lsm303agr.gravity`", "no page names Lsm303agr.g"],
+  "a longer name that ends so" => [LIBRARIES, "`Lsm303agr.g`", "`MyLsm303agr.g`", "no page names Lsm303agr.g"],
+  "a name in a program alone" => [LIBRARIES, "`Lsm303agr.g`", "\n```sml\nLsm303agr.g\n```\n",
+                                  "no page names Lsm303agr.g"],
   "a structure that no head names" => ["numbers.md", ", `U32` or `U64` | It gives", " or `U32` | It gives",
                                        "no page names U64.max"],
   "a library that the list leaves out" => [LIBRARIES, "| `tone` |", "| `tune` |", "libraries.md does not list tone"],

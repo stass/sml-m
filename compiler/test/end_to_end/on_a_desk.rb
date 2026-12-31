@@ -10,7 +10,7 @@ require "timeout"
 require_relative "acts"
 
 # A desk on which the programs of EXAMPLES are tried, each a directory of its name with NAME.sml
-# and NAME.toml.
+# and NAME.toml, and with the libraries of its own.
 class Desk
   # Programs that never end are read as far as this, or as a test says.
   LINES = 3000
@@ -80,6 +80,7 @@ class Desk
     toml, sml = %w[toml sml].zip([project, program]).map do |kind, change|
       changed(File.join(@examples, name, "#{name}.#{kind}"), change, directory)
     end
+    FileUtils.cp_r(Dir.glob(File.join(@examples, name, "*/")), directory)
     library.each do |of, change|
       shipped = File.join(LIBRARIES, of, of)
       changed("#{shipped}.sml", change, File.join(directory, of))

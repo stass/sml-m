@@ -24,4 +24,10 @@ item(id: :library_first_hour_traps, title: "What a beginner meets in the first h
     docs/language/motors.md answers the second servo, the pads of one counter and Unreachable
     for servo, motor and robot.
   """).
+  closed(as: :done, note: """
+    docs/language/programs-with-libraries.md has the second servo, both process tables, and the
+    tune that plays to its end before the one beside a servo; writing-a-library.md has the
+    directory that is copied whole and the library that smlm new does not make; libraries.md
+    has what Unreachable at a library's line means, with calls that end so.
+  """).
 }

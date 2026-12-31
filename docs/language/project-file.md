@@ -94,7 +94,8 @@ two libraries, and neither is used
 | `libraries = []` | The names of the libraries that the program uses, with commas between them |
 
 A library that you name and do not use costs nothing on the board. Beside the ones that come with SML/M you can write your
-own: the library `lamp` is the file `lamp/lamp.sml` in the project's directory.
+own: the library `lamp` is the file `lamp/lamp.sml` in the project's directory. [Writing a library](writing-a-library.md)
+shows how.
 
 | You wrote in this file | The compiler says | Write |
 |---|---|---|

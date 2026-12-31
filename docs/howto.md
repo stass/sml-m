@@ -6163,7 +6163,9 @@ Run from repo root.
   else the last of the sections above), runs it on the runner's parts and holds it to its play. A new
   program = a play in `PLAYS`, at its place (`says`, `shows`, `example`, `refused`, `does`); a page with a
   program and w/o plays fails. A page has to print the whole project file: a line that only its text
-  names fails the build. `Desk` (`on_a_desk.rb`) = builds + runs, shared w/ `desk.rb`. Not checked:
+  names fails the build. A block `sml soil/soil.sml` (or `toml ...`) = a library's whole file: it stands in the
+  project of each program of the page, and one that `libraries/` has must equal it: change a library shown
+  in `writing-a-library.md` (`mpu6050`, `registers`) -> copy its file there. `Desk` (`on_a_desk.rb`) = builds + runs, shared w/ `desk.rb`. Not checked:
   a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
   (tracker `passages_of_part_pages`).
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`

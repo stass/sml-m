@@ -12,7 +12,8 @@
 # that answers as that one would.
 #
 # PLAYS has the pages of PAGES that print a program and are held by no other test, each with a
-# play for every program, in order.
+# play for every program, in order.  A library that a page shows whole (files_of) stands in the
+# project of each of the page's programs, and one that ships is there as LIBRARIES has it.
 #
 # Not looked at: what is no whole program; and what a project file says of a device but its name,
 # the keys and an address, since smlmc takes any pin, and the runner does not print the pull, the
@@ -28,8 +29,8 @@ require_relative "page_programs"
 abort "usage: parts.rb SMLMC RUNNER PAGES EXAMPLES WORK" unless ARGV.size == 5
 SMLMC, RUNNER, PAGES, EXAMPLES, WORK = ARGV
 
-# A program, by its page and its place there from 0, with its project file.
-Printed = Data.define(:page, :place, :project, :text)
+# A program, by its page and its place there from 0, with its project file and the page's libraries.
+Printed = Data.define(:page, :place, :project, :text, :files)
 
 # A play takes a desk, the name of the program there and the Printed, and gives what there is
 # to say against it, or nil.
@@ -134,6 +135,18 @@ def words_of(acts) = acts.said.map(&:last)
 # The part of the glass's 128 dots, or of a column's 40, that stands for a reading.
 def share(reading, whole) = reading * whole / 65_535
 
+# What a servo, by its device's number, is told: the angle of each pulse.
+def angles(acts, servo) = acts.calls(servo, 0).map { |(_, high), _| ((high - 500_000) * 180 / 2_000_000.0).round }
+
+# A servo follows the runner's sensor: 0 imu, 1 servo.
+FOLLOWS = does do |acts|
+  shown = angles(acts, 1).first(6)
+  "the servo is told #{shown}" if shown != [90, 112, 45, 90, 92, 180]
+end
+
+# A robot goes by how far the runner's sensor sees: something at a meter, at 200 mm, nothing,
+# and at 20 mm.
+AHEAD, TURNED, STOPPED = [50, 50], [50, -50], [0, 0]
 HEART = %w[0110110 1111111 1111111 0111110 0011100 0001000].freeze
 
 PLAYS = {
@@ -257,10 +270,45 @@ PLAYS = {
     end
   ],
   "spi.md" => [example("dial")],
+  "programs-with-libraries.md" => [
+    all(says("it begins", "it is over"),
+        does { |acts| "it is over after #{acts.said.last.first}" unless acts.said.last.first.between?(2000, 2030) }),
+    # 0 servo.
+    does do |acts|
+      times = acts.timed_calls(0, 0).first(4).map(&:first)
+      told = angles(acts, 0).first(4)
+      told == [45, 135, 45, 135] ? off_pace(times, 1000) : "the servo is told #{told}"
+    end,
+    FOLLOWS,
+    # 0 left_back, 1 left_forward, 2 right_back, 3 right_forward, in percent of a wave.
+    does do |acts|
+      back, ahead, right_back, right_ahead = (0..3).map do |output|
+        acts.calls(output, 0).map { |(period, high), _| high * 100 / period }.first(4)
+      end
+      told = [ahead.zip(back), right_ahead.zip(right_back)].map { |waves| waves.map { |on, off| on - off } }.transpose
+      "the motors are told #{told}" if told != [AHEAD, TURNED, STOPPED, TURNED]
+    end,
+    # The tune's process has the speaker alone.
+    all(FOLLOWS, does do |acts|
+      pitches = acts.timed_calls(0, 0, process: 1).first(6)
+      sounds = pitches.map { |_, (period, high), _| high.zero? ? 0 : (1_000_000_000.0 / period).round }
+      "it plays #{sounds}" if sounds != [262, 330, 392, 523, 0, 262]
+    end),
+    example("heart")
+  ],
   # What the second does is in desk.rb, with a fault of the library.
   "tones.md" => [example("tune"), RUNS],
   "watching.md" => [
     does { |acts| "it shows #{acts.frames(0)}" if acts.frames(0) != [[0xFF0000]] }
+  ],
+  "writing-a-library.md" => [
+    # 0 pot, whose readings are the runner's own.
+    does do |acts|
+      readings = acts.calls(0, 1).map { |_, (reading)| reading }.first(8)
+      expected = readings.map { |reading| "#{((52_000 - reading) * 100 / 30_000).clamp(0, 100)} %" }
+      "of #{readings} it says #{words_of(acts).first(8)}" if words_of(acts).first(8) != expected || expected.uniq.size < 2
+    end,
+    says("it is number 104")
   ]
 }.freeze
 
@@ -282,7 +330,21 @@ SEEDS = {
     "a program that nobody plays" => ["## What `smlm run` shows\n", "```sml\nfun main () = ()\n```\n", "it prints 4 programs, where 3 are played"]
   },
   "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "10: the counts are"] },
-  "watching.md" => { "a device of another name" => ["led = \"NEOPIXEL\"", "light = \"NEOPIXEL\"", "only led (ColorLed.strip)"] }
+  "programs-with-libraries.md" => {
+    "a word of a program" => ["Servo.set (servo, angle x)", "Servo.set (servo, x)", "3: the servo is told [0, 180"],
+    "a sensor that sees nothing" => ["Robot.stop robot", "Robot.forward robot", "4: the motors are told"],
+    "a process that is missing" => ["\n[[process]]\nentry = \"music\"\n", "", "5: it was not run: smlmc build: "]
+  },
+  "watching.md" => { "a device of another name" => ["led = \"NEOPIXEL\"", "light = \"NEOPIXEL\"", "only led (ColorLed.strip)"] },
+  "writing-a-library.md" => {
+    # The page quotes what the build says then.
+    "an example of a library that is wrong" => ["37000 = 50", "37000 = 51", "fault Unreachable at soil/soil.sml:26:24"],
+    "a number of a library" => ["val wet = 22000", "val wet = 21000", "1: "],
+    "a word of a library that ships" => ["Ok (Started part)", "Ok (Started  part)", "mpu6050/mpu6050.sml is not that of libraries/"],
+    "a comment of another" => ["the bytes that send puts", "bytes that send puts", "registers/registers.sml is not that"],
+    "the project file of a library that ships" => ["```toml mpu6050/mpu6050.toml\n", "```toml mpu6050/mpu6050.toml\n# more\n",
+                                                    "mpu6050/mpu6050.toml is not that"]
+  }
 }.freeze
 
 # The pages that another test holds: those of the reference are the keys of its own seeds.
@@ -319,14 +381,30 @@ end
 def try(printed, number)
   name = "#{printed.page.delete_suffix(".md").tr("-", "_")}_#{number}"
   examples = File.join(WORK, "printed")
+  FileUtils.rm_rf(File.join(examples, name))
   lay_out(examples, name, [printed.project, printed.text])
+  printed.files.each do |path, text|
+    file = File.join(examples, name, path)
+    FileUtils.mkdir_p(File.dirname(file))
+    File.write(file, text)
+  end
   desk = Desk.new(smlmc: SMLMC, runner: RUNNER, examples:, work: File.join(WORK, "built"))
   PLAYS.dig(printed.page, printed.place)&.call(desk, name, printed)
 end
 
 def printed_on(page, text)
+  files = files_of(text)
   programs_of(text).each_with_index.map do |(project, program), place|
-    Printed.new(page:, place:, project:, text: program)
+    Printed.new(page:, place:, project:, text: program, files:)
+  end
+end
+
+# Of the files that a page shows whole, those that are of a library that ships and are not as there.
+def not_as_shipped(files)
+  files.filter_map do |path, text|
+    shipped = File.join(Desk::LIBRARIES, path)
+    is_as_shipped = File.exist?(shipped) && File.read(shipped) == text
+    path if Dir.exist?(File.dirname(shipped)) && !is_as_shipped
   end
 end
 
@@ -335,6 +413,9 @@ def against(page, text, found)
   programs = printed_on(page, text)
   plays = PLAYS[page].size
   return "it prints #{programs.size} programs, where #{plays} are played" if programs.size != plays
+
+  other = not_as_shipped(files_of(text))
+  return "its #{other.join(" and ")} is not that of libraries/" if other.any?
 
   wrong = programs.filter_map do |printed|
     said = found[printed]
