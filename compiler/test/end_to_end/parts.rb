@@ -233,6 +233,8 @@ PLAYS = {
       elsif drawn != expected || readings.uniq.size < 3 then "of #{readings} it draws #{drawn}"
       end
     end,
+    # The dot on 25 LEDs, whose pictures desk.rb holds.
+    RUNS,
     # 0 bus, 1 command, 2 light.
     does(lines: 60_000) do |acts|
       _, (left, top, rows) = pictures_in_color(acts)
@@ -279,7 +281,7 @@ SEEDS = {
     "what is not refused" => ["val said = Log.line", "fun said () = Log.line", "2: it is not refused"],
     "a program that nobody plays" => ["## What `smlm run` shows\n", "```sml\nfun main () = ()\n```\n", "it prints 4 programs, where 3 are played"]
   },
-  "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "9: the counts are"] },
+  "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "10: the counts are"] },
   "watching.md" => { "a device of another name" => ["led = \"NEOPIXEL\"", "light = \"NEOPIXEL\"", "only led (ColorLed.strip)"] }
 }.freeze
 

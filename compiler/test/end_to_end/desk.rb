@@ -13,10 +13,9 @@
 # docs/language/tones.md that plays a row of pitches beside its loop, and two of
 # docs/language/screens.md: the clock, by its hand, and the one on 25 LEDs. The lines that
 # RUNNER prints must say what the program is for, and none that a process faulted. A seeded
-# fault is a program, a project file or a
-# library with one change, which must be found out by the same words. What a person sees
-# on the glass of a screen, in color too, on 25 LEDs or on a panel is held against a
-# picture that is kept (pictures.rb).
+# fault is a program, a project file or a library with one change, which must be found out
+# by the same words. What a person sees on the glass of a screen, in color too, on 25 LEDs or
+# on a panel is held against a picture that is kept (pictures.rb).
 #
 # Prints a line for each failure and exits 1 if there was any.
 
