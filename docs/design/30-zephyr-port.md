@@ -15,7 +15,7 @@
 
 ## Context and requirements
 
-The project owner decided on 24 December 2026 that the Nordic example uses Zephyr and a real Bluetooth app written in the language, with phone connections in 0.1 and a lamp set from a phone as the example, in which a lamp process that crashes leaves the phone connected (section 20, "Decisions recorded"). So the Zephyr port is built first on the nRF54L15-PDK, with Zephyr's own Bluetooth host and open controller beside the engine, and the M55 board follows with the same port. The ESP32-S3 follows beside 0.1, on a later release of Zephyr and with the same glue (section 33).
+The project owner decided on 24 December 2026 that the Nordic example uses Zephyr and a real Bluetooth app written in the language, with phone connections in 0.1 and a lamp set from a phone as the example, in which a lamp process that crashes leaves the phone connected (section 20, "Decisions recorded"). So the Zephyr port is built first on the nRF54L15-PDK, with Zephyr's own Bluetooth host and open controller beside the engine, and the M55 board follows 0.1 with the same port. The ESP32-S3 is in 0.1 on LilyGO's T-Deck, on a later release of Zephyr and with the same glue (section 33).
 
 **What the bare-metal port owns.** The nRF54L15's bare-metal port (section 24) owns the machine: three interrupt priorities, three channels and lines of the real-time counter, the memory protection unit, the reset path and the idle. A port under Zephyr that kept any of them would share it with the kernel or the controller.
 

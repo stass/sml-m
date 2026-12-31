@@ -1,0 +1,10 @@
+item(id: :archive_lacks_smlm_inspect, title: "The design has the release carry smlm-inspect, and the archive does not", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 21, "Release and continuous integration", lists smlm-inspect among the programs of a
+    release, and section 2 has a disassembler in 0.1. The archive's rule in the Makefile and
+    the table in design 21, "The archive", have smlmc, smlm, smlm-verify and picotool. Either the
+    archive carries it, with its reader fuzzed as every shipped reader is, or the two sentences
+    say that it is a tool of a checkout.
+    """).
+}

@@ -14,7 +14,7 @@
 
 ## Context and requirements
 
-No SML/M code runs in an interrupt handler: a driver is native code of the firmware, and a process parses, decides and replies in its turns. Work with a deadline shorter than a board shows for the engine stays native (section 16). 0.1 has pins, color LEDs, analog inputs and PWM outputs (section 29), byte streams and I2C on boards, and the console, arguments, calendar time and files on POSIX hosts (section 21). One image runs wherever policy and the board can bind each of its needs, and on a desk with fake devices.
+No SML/M code runs in an interrupt handler: a driver is native code of the firmware, and a process parses, decides and replies in its turns. Work with a deadline shorter than a board shows for the engine stays native (section 16). What 0.1 has on boards is the row "Devices" of section 2, "Release scope", pins, byte streams and I2C among it; on POSIX hosts it is the console, arguments and calendar time (section 21), and files follow 0.1. One image runs wherever policy and the board can bind each of its needs, and on a desk with fake devices.
 
 One case judges how a device is chosen: someone picks up a board, connects an LED to any pin, and turns it on and off without writing C. So the person who wires a part writes its printed name in the app's project file and loads the app again: no C, no build of firmware and no description of the board (section 19 has the case whole). The C that knows a board is written once, by whoever supports it, and a product's maker can still fix every pin (section 20).
 

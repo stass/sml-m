@@ -3,7 +3,7 @@
 ## Decisions every reader needs
 
 - **The board is section 33's chip and port, and the first ESP32-S3 board that SML/M runs on.** The loader, the slot, the watchdog, the stack and the installation are section 33's. This section has the board: its pads, its parts, and what a program can do with them.
-- **The first version is small.** A program says lines on the computer, reads the trackball, the battery and the keyboard, and hears the radio. It draws on the screen. It does not send by radio, and the card's socket is empty.
+- **The first version is small.** A program says lines on the computer, reads the trackball, the battery and the keyboard, and draws on the screen; that much is in 0.1. It hears the radio, which follows 0.1. It does not send by radio. The card, whose socket is empty here, and the receiver of positions of the Plus follow 0.1 too, and this section leaves them out.
 - **One function of the board's file, its start, runs before the engine exists and returns with the parts supplied and the bus's selects in place.** No entry of the table reaches the supply's pad, so no program orders power. What the pads do before that function runs is the board's own circuit, of which this section claims nothing: each such matter is a named case of the board's first day.
 - **Every select that is wired to the SPI bus is driven high from the start on, whichever parts a program names**, and low only in an exchange of its own part. The start drives all three; the bus's driver takes over the select of a part that a program names; and an entry of a select is a part's select and nothing else, so no program can hold one low. Nothing rests on the strength of a pad's own pull.
 - **Nothing is written to the board before a full copy of its flash is on the owner's computer and the loader has been entered by hand.** The first day has two parts, and the first only reads.
@@ -18,7 +18,7 @@ The project owner has a T-Deck Plus and no Matrix Portal S3 (section 20), so thi
 
 **Evidence, and its limit.** What this section claims was not seen on a board; the few things that the owner's board has shown are in tracker `tdeck_first_run`. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96]; the chip's pads at a reset from its data sheet and manual [H10; H60]; the module's flash voltage from the module's data sheet [H101]; the rule for a sender in the United States from its text [H99]. Unread: the data sheets of the radio chip and its module, which their publishers' pages do not give to a plain request, and those of the trackball's sensors, the touch panel and the sound parts (tracker `tdeck_parts_unread`). What rests on those says so.
 
-**Requirements.** A person with this board types on it and sees the keys on the computer, reads the trackball and the battery, and hears a packet by radio, each with a program of some ten lines and no C. Nothing that a program does keeps `smlm` from the board (section 33). Nothing replaces what the board is delivered with before a copy exists that puts it back.
+**Requirements.** A person with this board types on it and sees the keys on the computer, reads the trackball and the battery, and, after 0.1, hears a packet by radio, each with a program of some ten lines and no C. Nothing that a program does keeps `smlm` from the board (section 33). Nothing replaces what the board is delivered with before a copy exists that puts it back.
 
 Left out: the screen's touch panel; sound, for which no kind exists; the card (section 38); the chip's own radio (section 33); the receiver of the Plus; sending by radio, every region but one, and a sender that changes its channel (trackers `lora_send_us915`, `lora_regions_not_built`).
 
@@ -166,6 +166,8 @@ The card's select has no entry, so it is the firmware's.
 The rest is section 38's: the radio's rate and mode are its line's; its busy line is the program's pin; a packet of at most 255 bytes need not fit one room, since the radio gives its bytes from an offset that the command states. The controller is this chip's, read with its row for what could keep a transfer from its end (section 38, "What a controller supplies"), and the entry's figures are section 33's: 40 MHz at most, which is the rate of the maker's own setup of the screen, and 125 kHz at least.
 
 ## The radio
+
+The radio follows 0.1, with its library and its example. In 0.1 no library and no example uses it.
 
 The radio is an SX1262 in a module, an HPD16A [H96, the schematic]. It has four lines beside the bus: the select; `BUSY`, high while the radio cannot take a command; `DIO1`, which rises when something that the program asked to be told has happened; and a reset. The maker's software sets it up through a library whose defaults feed the radio's oscillator from the chip's third line and have its second line switch the antenna [H96, `lib/RadioLib/src/modules/SX126x/SX1262.h:47`; `SX126x.cpp:56`]; whether this module needs both is in its data sheet, unread. The maker has the board for 433 MHz, for 868 to 915 MHz, and without a radio. Which module and antenna the owner's board has is read from their labels on the first day, and a radio for 433 MHz gets no library here.
 

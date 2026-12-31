@@ -14,4 +14,5 @@ item(id: :design_sections_lag_the_first_release, title: "Design sections still s
     Design 20's earlier entries stay as they were written: its entry of 30 December 2026 says
     that it stands in their place where they differ.
     """).
+  closed(as: :done, note: "Designs 4, 14, 15, 16, 17, 21, 22 and 41, section 1's demonstration and the heads of the design say what 0.1 has and what follows it, and so do single sentences of 11, 13, 24, 25, 28, 30, 37, 43 and 48 that said otherwise. Fixed point follows 0.1: nothing of it is built and no item of the plan's section on the first release names it. Left named: the standard streams, arguments and calendar time of a program on a computer, whose standing is the owner's to say (release_scope_unnamed_rows). Design 19 and the notes under docs/language promise none of the later things and are unchanged.").
 }

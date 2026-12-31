@@ -2,6 +2,8 @@
 
 ## Two targets, one image
 
+In 0.1 the QEMU model is a target of the tests, and an M55 board is experimental: nothing is promised of it, and it becomes a promised target after 0.1 (section 3), with what waits only for it, the reference driver with DMA, low-power sleep and the overrides below among it.
+
 The QEMU MPS3 AN547 model tests integer and floating-point execution, faults, interrupt handoff and reset paths. Timing is established on a real M55 with a recorded board revision, clock tree, compiler, link map, cache and memory wait-state settings, and FPU and MVE configuration. Emulated timing validates nothing. Its boards include the Alif DevKit with the E3 part (section 25) and the Alif E8 on the E8-AK board. Each board's figures, its R0 and R, its stop bound (section 16) and its p99 latency, its default dispatch strategy, its placement between flash and tightly coupled memory, and the gain of each MVE override, come from that board's own records (section 16, "Own figures and shared figures"). The Alif E8 documents 0.25 MB of ITCM and 1 MB of DTCM on its HP core; that is silicon capacity, not memory the host has set aside for SML/M. [H1] [H2] [H3]
 
 | Placement | Put here first | Reason to move it |
@@ -29,7 +31,7 @@ The unit is disabled at reset, and privileged code enables it through CPACR [H1,
 
 ## MVE kernels
 
-Release 0.1 builds a scalar Thumb baseline with one call ABI across objects. The bulk kernels, their table, their chunking, their results and the interface a port will use to replace one are section 22's, and the same on every core; this section holds what is particular to the M55. The reference kernels are the only implementation until an override's measured gain brings the override interface (section 22).
+Release 0.1 builds a scalar Thumb baseline with one call ABI across objects, and has no bulk kernel: the family follows it (section 22). The bulk kernels, their table, their chunking, their results and the interface a port will use to replace one are section 22's, and the same on every core; this section holds what is particular to the M55. The reference kernels are the only implementation until an override's measured gain brings the override interface (section 22).
 
 **Overrides.** The M55 ports, bare metal on the AN547 and the E8 and Zephyr on the E8, share one set of overrides of section 22's rows, written in C with the MVE intrinsics of Arm's C Language Extensions [H15] and compiled with MVE enabled for those objects alone. The interpreter and the reference kernels are compiled without it ("Floating point" above), and a build check confirms that neither the runtime archive nor any port object other than the override objects holds an MVE instruction; the host's own code is outside the check. An override is enabled only when its worst path, a hand-off to the reference kernel included, fits its row's price under the cost floor (section 11). An override uses tail predication or a scalar tail at the end of an operand, never a read past it, and may hand an unaligned view to the reference kernel; whether MVE's contiguous loads accept addresses that are not aligned to the element is in the Armv8.1-M manual, unread here. CMSIS-DSP is not used (section 22).
 

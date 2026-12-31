@@ -12,7 +12,7 @@
 
 ## Context and requirements
 
-Section 43's kind sends one pulse and records what follows it for at most 65,535 µs. Three common parts do not fit it (tracker `pulse_left_out`). This section runs beside 0.1 and is no part of its promise.
+Section 43's kind sends one pulse and records what follows it for at most 65,535 µs. Three common parts do not fit it (tracker `pulse_left_out`). This section follows 0.1.
 
 - *A rotary encoder*, a knob that turns without end, joins two contacts to ground, one a quarter of a step behind the other, so that the order of their changes tells the direction. Bourns' PEC11R makes 12, 18 or 24 cycles in a turn, with 12, 18, 24 or no detents, may be turned at 60 turns a minute, and bounces for at most 2 ms at 15 turns a minute, both with the filter of resistors that its sheet suggests [L1]. What it does without one, as people wire it, is not stated. With 24 cycles a turn has 96 changes: one each 10 ms at the part's greatest speed, and one each 2 ms at five turns a second, faster than its sheet allows and about what a flick of the fingers makes (an estimate).
 - *An infrared receiver* takes the carrier away and pulls its output low while it hears one. A key of a remote that speaks the NEC form sends a low of 9 ms, a high of 4.5 ms and 32 bits, each a low of 0.56 ms and a distance to the next low of 1.125 ms for a 0 and 2.25 ms for a 1, 67.5 ms in all; a held key sends a short repeat in each further slot of 108 ms, and in one version of the form the whole code again [U7]. The receiver begins a low 7 to 13 periods of the carrier late, so between 0.18 and 0.34 ms at 38 kHz, and makes it up to 5 periods, 0.13 ms, longer or shorter than what was sent [U8]. So the shortest high of a code can be 0.28 ms.

@@ -12,7 +12,7 @@
 
 ## Context and requirements
 
-Of the 175 parts that the libraries of CircuitPython, MicroPython, Espruino and Arduino serve, six speak in pulses that are timed in microseconds and one more on one wire, and they are in most beginners' kits (`records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a`, `parts/report.md`, parts 1 and 2). The owner's order of the kinds is I2C, SPI and then this one. It runs beside 0.1 and is no part of its promise.
+Of the 175 parts that the libraries of CircuitPython, MicroPython, Espruino and Arduino serve, six speak in pulses that are timed in microseconds and one more on one wire, and they are in most beginners' kits (`records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a`, `parts/report.md`, parts 1 and 2). The owner's order of the kinds is I2C, SPI and then this one. 0.1 waits for no part of it, and lists a part of this kind where a board has shown it.
 
 **What the parts ask for**, each from its maker's document:
 

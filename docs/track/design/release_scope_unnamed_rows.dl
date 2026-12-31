@@ -1,0 +1,26 @@
+item(id: :release_scope_unnamed_rows, title: "The scope table promises a host program its standard input, arguments and calendar time, and no item of the first release names them", severity: :medium) {
+  serves(criterion: "0.1: critical and high items sorted").
+  tag(name: :design).
+  asks(question: "Does 0.1 give a program on a computer its standard input and output, its arguments and the date (rows M9b.7a, M9b.7b, M9b.7c and M9a.9a), or do they follow it as files do? Recommended: they follow it.").
+  body(text: """
+    The owner's answer of 16 December 2026 (design 20) puts console streams, arguments, time
+    and files on hosts in 0.1. The answer of 30 December moves files after it and says nothing
+    of the others. Section 2's table, design 13 and design 21 so still have them in 0.1. None
+    is built: smlm hands a program no device. The plan's section "The first release", which is
+    the whole list of what is left, names none of the four rows, while the head of M9b says
+    that its rows are in 0.1. Until this is answered the design keeps its text.
+
+    Options.
+    (1) They follow 0.1. Recommended: a hobbyist's program runs on a board, a program on a
+        computer still says lines with Log.line, and no item of the first release waits for
+        them. Then change the table's row "Devices", design 13's second paragraph, design 21's
+        context and the head of M9b, and list the rows in the plan's section 7.
+    (2) They are in 0.1. Then an item of the first release names the four rows, and the orderly
+        end of smlm (M9c.7b) comes back with them, since output that is still on its way needs
+        it (smlm_orderly_end).
+
+    Fixed point was in the same place: in the table's 0.1 column, not built, named by no item
+    and by neither list of the owner's answer. It now stands after 0.1 by the plan's rule. If the
+    owner wants Fixed.Q15 and Fixed.Q31 in 0.1, an item has to name that part of M7.6.
+    """).
+}
