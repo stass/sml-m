@@ -9,7 +9,12 @@ item(id: :dht11_silent_on_the_pico, title: "The DHT11 that is wired to the Pico 
     without ground, or one that is broken; without supply only where the resistor that holds the wire high
     goes to 3V3 by itself.
 
-    It takes a hand: look at the sensor's three wires, the ground first, unplug the board and plug it in, and run climate.
+    Asked again after its wires were said to be plugged in: the same silence, with the firmware of 0c658abdc too,
+    and every pin of the header reads as before, so the data wire is on GP17 and on no other pin
+    (records:measurements/2026-12-31-the-dht11-asked-again.md@5c7c647).
+
+    It takes a hand: the wire from the sensor's GND to a GND of the Pico first, at both ends and in the same row of
+    the breadboard as the leg; then its VCC to 3V3 (never VBUS). Unplug the board and plug it in, and run climate.
     Where it is still silent: the same with another DHT11. Holds up the rows of climate, screen and dht (listed_and_not_tried).
   """).
 }
