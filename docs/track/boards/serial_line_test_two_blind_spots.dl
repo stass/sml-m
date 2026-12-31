@@ -1,0 +1,10 @@
+item(id: :serial_line_test_two_blind_spots, title: "Two faults that the RP2 serial line's test on a board could miss", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    runtime/ports/rp2/test_serial_line.c. A turn of the 1,000 restarts allows two bytes between
+    what was unsent and what the next reader finds, so a fault that hands over one or two stale
+    bytes can pass. And the check that nothing writes behind the quiet of an engine given up has
+    not been shown to fail: a driver changed by hand to write there was caught by an older case
+    of the same file first. A seed that writes in that case alone would show it.
+    """).
+}
