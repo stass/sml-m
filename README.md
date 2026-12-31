@@ -362,28 +362,9 @@ handed its pin.
 - [docs/rp2350.md](docs/rp2350.md): the Raspberry Pi Pico 2 and the Interstate 75 W, whose
   steps are new and mostly untried.
 - [docs/t-deck.md](docs/t-deck.md): your own programs on the LilyGO T-Deck.
-- [docs/language/](docs/language): notes for programmers: how to write a process
-  that [waits in several steps](docs/language/waiting.md),
-  [regions and locality](docs/language/locality.md),
-  [reading a button](docs/language/buttons.md),
-  [servos, motors and a robot](docs/language/motors.md),
-  [playing a tune](docs/language/tones.md),
-  [reading a voltage](docs/language/analog.md),
-  [measuring a distance](docs/language/distance.md),
-  [measuring temperature and humidity](docs/language/climate.md),
-  [measuring light](docs/language/light.md),
-  [the date and the time](docs/language/clock.md),
-  [text and pictures on a small screen](docs/language/screens.md),
-  [a small game](docs/language/games.md),
-  [reading a keyboard](docs/language/keyboard.md),
-  [lighting a strip of color LEDs](docs/language/color-leds.md),
-  [reading the chip's temperature](docs/language/temperature.md),
-  [saying a line of text](docs/language/log.md), which `smlm run` shows as it comes,
-  [putting a light's colors right](docs/language/color-lights.md),
-  [being told by a device](docs/language/watching.md),
-  [a serial line](docs/language/serial.md),
-  [parts on an SPI bus](docs/language/spi.md), and
-  [what a pin does when the app ends](docs/language/devices.md).
+- [docs/language/](docs/language/README.md): the reference, a page for each thing that a
+  program can do, and every function. One page more,
+  [regions and locality](docs/language/locality.md), is for whoever works on SML/M itself.
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,
   work items, design gates and the working method.
 - [spec/](spec/README.md): formal specifications in Strata, and TLA+ models

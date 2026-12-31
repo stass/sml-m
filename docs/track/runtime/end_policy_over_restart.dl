@@ -7,6 +7,6 @@ item(id: :end_policy_over_restart, title: "No test takes an end policy over a re
     test_asked_images). A stop (smlm_stop) starts the reset of each device of the app's processes, shown
     with drivers of the host's (test_devices.c, test_resets_of_a_halt) and on no board. smlmc build accepts such a project file without a word. With restarts and
     stops: the cases low and hold over a restart, over the last one that the limit allows and over a
-    stop, on the boards, and the two sentences on them in docs/language/devices.md.
+    stop, on the boards, and the two sentences on them in docs/language/when-your-app-ends.md.
     """).
 }

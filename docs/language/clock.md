@@ -47,6 +47,7 @@ fun main {clock : Ds3231.clock} =
   | Err error => Log.line (Ds3231.explain error)
 ```
 
+* `Ds3231.set (clock, time)` gives `Ok ()` once the clock has the time, or an `Err`.
 * A date that there is not, such as 29 February 2027, ends the program with a fault. A program that
   takes the date from a person checks it first.
 * The clock knows no summer time and no place. It counts on from what it was given.

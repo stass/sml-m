@@ -82,6 +82,8 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 
 ## Know more
 
+[Everything about SML/M, page by page](../language/README.md) leads to every page. These are good ones to begin with:
+
 - [`smlm`, command by command](../smlm.md): looking for mistakes without a board, and what its messages mean.
 - [The language, piece by piece](../language/the-language.md): lists, choices, kinds of your own, and what to
   write if you know another language.
@@ -89,6 +91,6 @@ Each of these pages shows how to join one part, and a program for it. Each says 
   asked again and again.
 - [Waiting for messages](../language/waiting.md): processes that send each other messages.
 - [Every device](../language/every-device.md): what a program can do with each kind of part, and every answer.
-- [What a pin does when your app ends](../language/devices.md): read this before you join a relay or a motor.
+- [What a pin does when your app ends](../language/when-your-app-ends.md): read this before you join a relay or a motor.
 - [Saying a line of text](../language/log.md).
 - [Numbers by chance](../language/chance.md), for a die or a game.

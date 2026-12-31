@@ -129,7 +129,7 @@ then too, until your program runs again and sets it.
 
 **Nothing stops the motor when your program hangs**, for it has not ended. It can also go on
 when the firmware itself fails, or while you load new firmware, until the board is reset
-([what a pin does when your app ends](devices.md)). Put a switch in the wire from the motors'
+([what a pin does when your app ends](when-your-app-ends.md)). Put a switch in the wire from the motors'
 battery, where you can reach it while the robot drives.
 
 ## A robot

@@ -427,16 +427,24 @@ These have no sign:
 These lead from each type to every other, and give `NONE` for a number that does not fit. None is there for the type
 itself, so there is no `U8.toU8`, and `Int` has no `toI32`:
 
+| With `Int`, `I8`, `I16`, `I64`, `U8`, `U16`, `U32` or `U64` | It gives | What it does |
+|---|---|---|
+| `Int.toI8 100` | `SOME 100` | An `i8`, from -128 to 127 |
+| `Int.toI16 100` | `SOME 100` | An `i16` |
+| `Int.toI64 100` | `SOME 100` | An `i64` |
+| `Int.toU8 100` | `SOME 100` | A `u8` |
+| `Int.toU16 100` | `SOME 100` | A `u16` |
+| `Int.toU32 100` | `SOME 100` | A `u32` |
+| `Int.toU64 100` | `SOME 100` | A `u64` |
+
+| With `U32`, `I8`, `I16`, `I64`, `U8`, `U16` or `U64` | It gives | What it does |
+|---|---|---|
+| `U32.toI32 100` | `SOME 100` | An `int`. `U32.toInt` gives it without the `SOME` |
+
 | You write | It gives | What it does |
 |---|---|---|
-| `Int.toI8 200` | `NONE` | An `i8`, from -128 to 127 |
-| `Int.toI16 200` | `SOME 200` | An `i16` |
-| `U32.toI32 200` | `SOME 200` | An `int`. `U32.toInt` gives it without the `SOME` |
-| `Int.toI64 200` | `SOME 200` | An `i64` |
-| `Int.toU8 200` | `SOME 200` | A `u8` |
-| `Int.toU16 ~1` | `NONE` | A `u16`, and none is below zero |
-| `Int.toU32 200` | `SOME 200` | A `u32` |
-| `Int.toU64 200` | `SOME 200` | A `u64` |
+| `Int.toI8 200` | `NONE` | An `i8` ends at 127 |
+| `Int.toU16 ~1` | `NONE` | None of the types with a `u` goes below zero |
 
 ## Every function for numbers with a point
 
@@ -508,6 +516,17 @@ They take and give a `real`. None of them ever stops a program. `F32.Math` has t
 | `Real.toString (Math.ln 0.0)` | `"~inf"` | Below every number |
 | `Real.toString (Math.ln ~1.0)` | `"nan"` | A number below zero has none |
 | `Real.toString (Math.pow (~9.0, 0.5))` | `"nan"` | Nor has it a square root |
+
+With an `f32` there are fewer digits:
+
+| You write | It gives | What it does |
+|---|---|---|
+| `F32.Math.sin 1.0` | `0.84147096` | The sine |
+| `F32.Math.cos 1.0` | `0.5403023` | The cosine |
+| `F32.Math.atan2 (1.0, 1.0)` | `0.7853982` | The angle of a point |
+| `F32.Math.pow (2.0, 10.0)` | `1024.0` | 2 multiplied with itself ten times |
+| `F32.Math.exp 1.0` | `2.7182817` | e to the power of a number |
+| `F32.Math.ln 10.0` | `2.3025851` | Which power of e gives 10 |
 
 Angles are not in degrees. Half a turn is 180 degrees, and here it is π. No function gives π, but `atan2` can:
 

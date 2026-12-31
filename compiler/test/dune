@@ -36,6 +36,13 @@
  (modules kind_samples)
  (libraries kind_gen driver qcheck-core))
 
+; The names that the pages of the language's reference must have.
+
+(executable
+ (name structure_names)
+ (modules structure_names)
+ (libraries syntax typing basis driver shipped_libraries))
+
 (test
  (name test_code)
  (modules test_code)

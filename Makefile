@@ -428,7 +428,8 @@ stage-smlmc: kinds-c
 # whose one board is played (compiler/test/end_to_end/guide.rb).
 # Then the page about smlm, all of whose commands are typed, with and without that board
 # (compiler/test/end_to_end/smlm_page.rb).
-# Then the pages of the language reference: each program they print, and each row of
+# Then the pages of the language reference: that they name every function there is
+# (compiler/test/end_to_end/named.rb), each program they print, and each row of
 # their tables (compiler/test/end_to_end/reference.rb).
 # Then the Bluetooth programs of examples/, its games and the programs that
 # docs/language/games.md prints, built and run on a desk
@@ -441,7 +442,8 @@ check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \
 	  compiler/test/end_to_end/root_map_fault.exe \
-	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
+	  compiler/test/kind_samples.exe compiler/test/structure_names.exe \
+	  compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
 	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
@@ -471,6 +473,8 @@ check-end-to-end: stage-smlmc
 	    '$(abspath $(BUILD))/runtime/plain/smlm_on_a_desk' docs/smlm.md \
 	    runtime/ports/scripted/schedules '$(abspath $(BUILD))/runtime/plain/gen/c/smlm_slot.h' \
 	    '$(abspath $(BUILD))/smlm-page'
+	$(RUBY) compiler/test/end_to_end/named.rb \
+	    '$(abspath $(BUILD))/compiler/default/compiler/test/structure_names.exe' docs/language
 	$(RUBY) compiler/test/end_to_end/reference.rb '$(abspath $(BUILD))/bin' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/language \
 	    '$(abspath $(BUILD))/reference'

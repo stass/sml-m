@@ -87,7 +87,7 @@ as expected
 - Where an operation lends bytes, your function gets them as `reply` or `input`, or gets a writer for bytes to send. It
   has them until it returns and must not wait meanwhile. [Bytes](bytes.md) shows how to read and to write them.
 - `end` in the line of a device says what becomes of it when its process ends. The sections name the words, the one that
-  holds without an `end` first. [What a pin does when your app ends](devices.md) says more.
+  holds without an `end` first. [What a pin does when your app ends](when-your-app-ends.md) says more.
 - **Boards** at the end of a section says which boards have the device. The Alif DevKit is not named there: it has pins
   and nothing else.
 
@@ -151,7 +151,7 @@ it went past the end
 - **Boards:** all have pins of both types. On a T-Deck the inputs are its trackball, and the outputs belong to its
   screen.
 
-**Lessons:** [Reading a button](buttons.md), [What a pin does when your app ends](devices.md), [The first
+**Lessons:** [Reading a button](buttons.md), [What a pin does when your app ends](when-your-app-ends.md), [The first
 blink](../guide/1-first-blink.md).
 
 ## Waves

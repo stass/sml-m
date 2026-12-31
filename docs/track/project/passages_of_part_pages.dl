@@ -2,7 +2,7 @@ item(id: :passages_of_part_pages, title: "What the check of the pages about part
   body(text: """
     compiler/test/end_to_end/parts.rb holds each whole program of the pages about parts, with the
     project file that belongs to it. What is no whole program can go stale unseen: the project files
-    without a program (analog.md, devices.md, serial.md, temperature.md, the first of color-lights.md,
+    without a program (analog.md, when-your-app-ends.md, serial.md, temperature.md, the first of color-lights.md,
     the robot's and the servo's of motors.md, the last of buttons.md and of tones.md), and the
     passages of a program (the registers of i2c.md, the command of spi.md, the box, the digits, the
     bar and the heart of screens.md, the comparison of temperature.md). Each needs what stands around

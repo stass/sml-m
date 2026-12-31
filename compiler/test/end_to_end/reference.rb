@@ -20,8 +20,7 @@
 #
 # Every table has one of the heads of TABLES, which says what its rows are:
 #
-#   what is written, and its value, which may hold for several structures: the head names
-#     them, and what is written is tried with each in the place of the first;
+#   what is written, and its value, which may hold for several structures (several.rb);
 #   what is written, and why smlm says that the program stopped;
 #   what is written, a part of what the compiler says of it, and what builds in its place;
 #   a type, and a value of it;
@@ -35,7 +34,8 @@
 #   and one whose rows are words alone.
 #
 # In a table what is written is a program, a declaration, or an expression in which a and b are
-# values and self is a mailbox for messages of the type int.
+# values and self is a mailbox for messages of the type int.  Where it names the structure of a
+# library of ours the project file has that library.
 # A | in it stands behind a \, as Markdown wants it.
 # Blocks and tables stand at the left edge of the page, or they are refused.
 #
@@ -48,6 +48,7 @@ require "fileutils"
 require "open3"
 require "timeout"
 require_relative "acts"
+require_relative "several"
 
 # The pages have letters that are not ASCII, whatever the locale is.
 Encoding.default_external = Encoding::UTF_8
@@ -74,14 +75,13 @@ class Reference
     "Answer | What it says" => :answers,
     "The line that holds when you write none | What it sets" => :left_out,
     "In the rows | Its line in the project file | Its type" => :device,
+    "Library | For | Its page" => :words,
     "You wrote | The compiler says | Write" => :refuses,
     "The line of this file that holds when you write none | What it sets" => :left_out_of_file,
     "The whole line | The same, shorter | What its last key says" => :same_line,
     "You may write in this file | What it sets" => :takes_line,
     "You wrote in this file | The compiler says | Write" => :refuses_line
   }.freeze
-  # What begins the head of a table that holds for several structures.
-  SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
   # The words of a value.  In a pattern any other is a name, which fits whatever comes, but for
   # a case behind its structure.
   WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
@@ -97,6 +97,7 @@ class Reference
     fun main ((), self : int Process.mailbox) =
       (Process.sendAfter (self, Time.fromSeconds 1, 1); ignore (Process.receive self))
   SML
+  LIBRARIES = Dir.children(File.join(__dir__, "../../../libraries")).sort.freeze
   COMPILER = "smlmc build:"
   SECONDS = 60
 
@@ -170,8 +171,8 @@ class Reference
   def judge(table)
     no_file_waits
     head, _rule, *rows = table.lines.map { |line| line.strip.delete_prefix("| ").delete_suffix(" |") }
-    first, *others = head[SEVERAL].to_s.scan(/\w+(?=`)/)
-    judge = TABLES[others.empty? ? head : head.sub(SEVERAL, "With")] or
+    several = Several.of(head)
+    judge = TABLES[head.sub(Several::HEAD, "With")] or
       raise Wrong, "a table with the head #{head}"
     return if judge == :words
 
@@ -181,9 +182,11 @@ class Reference
     return answers(written.flatten) if judge == :answers
 
     rows.zip(written) do |row, codes|
-      raise Wrong, "the row #{row} is without #{first}" if first && !codes.first.include?("#{first}.")
+      if several.any? && !codes.first.include?("#{several.first}.")
+        raise Wrong, "the row #{row} is without #{several.first}"
+      end
 
-      send(judge, *codes, *others.map { |other| codes.first.gsub(/\b#{first}\./, "#{other}.") })
+      send(judge, *codes, *Several.each(codes.first, several).drop(1))
     end
     @file = ""
   end
@@ -221,10 +224,11 @@ class Reference
     end
   end
 
-  # The text VALUE if the pattern fits, in which a field's kind, as :u8, is no name.  Nothing
-  # else than () could come where that is the pattern.
+  # The text VALUE if the pattern fits, in which neither a field's kind, as :u8, nor the label of a
+  # record is a name.  Nothing else than () could come where that is the pattern.
   def told(expression, pattern, value)
-    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(/#{QUOTED}|:[iu]\d+\b|#{CASE}/, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
+    bare = pattern.gsub(/#{QUOTED}|:[iu]\d+\b|\b\w+ = |#{CASE}/, "")
+    raise Wrong, "a value with a name in it: #{value}" if (bare.scan(/\b[A-Za-z_]\w*/) - WORDS).any?
 
     "case #{expression} of #{pattern} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\"#{" | _ => \"another value\"" unless pattern == "()"}"
   end
@@ -237,11 +241,14 @@ class Reference
     raise Wrong, "of #{expression} smlm says: #{out}"
   end
 
-  # What main takes: the devices that the expression names, which the project file then has, and a
-  # mailbox where it names that, or the service that needs one.
+  # What main takes: the devices that the expression names, which the project file then has, as it
+  # has the libraries that it names, and a mailbox where it names that, or the service that needs one.
   def taken(expression)
     named = @devices.select { |name, _| expression.match?(/\b#{name}\b/) }
-    @file = named.empty? ? "" : "[devices]\n#{named.map { |_, (line, _)| "#{line}\n" }.join}"
+    written = [expression, *named.map { |_, (_, type)| type }].join(" ")
+    libraries = LIBRARIES.select { |name| written.match?(/\b#{name.capitalize}\./) }
+    @file = libraries.empty? ? "" : "libraries = #{libraries.inspect}\n"
+    @file += "[devices]\n#{named.map { |_, (line, _)| "#{line}\n" }.join}" if named.any?
     fields = named.map { |name, (_, type)| "#{name} : #{type}" }.join(", ")
     devices = named.empty? ? "()" : "{#{fields}}"
     expression.match?(/\b(?:self|Services)\b/) ? "(#{devices}, self : int Process.mailbox)" : devices
@@ -500,6 +507,14 @@ SEEDS = {
     "what to write for a declaration" => ["| `signature PAIR = sig type a type b = a end` |",
                                           "| `signature PAIR = sig type a type b = c end` |", "there is no type `c`"],
     "what stops a program" => ["`chr 300`", "`chr 30`", "of chr 30 smlm says"]
+  },
+  "libraries.md" => {
+    "a word of a program" => ["z > Lsm303agr.g div 2", "z < Lsm303agr.g div 2", "what comes is\nit does not\n"],
+    "a library that a program lacks" => ["libraries = [\"registers\"]\n", "libraries = []\n",
+                                         "libraries = [\"registers\"]"],
+    "a function of a library" => ["| `1500000` |", "| `1500` |", "what comes is\nanother value\n"],
+    "a record of a table" => ["z = 1000}` |", "z = 100}` |", "what comes is\nanother value\n"],
+    "a record with a name" => ["z = 1000}` |", "z = high}` |", "a value with a name in it: {x = 0, y = 0, z = high}"]
   },
   "every-device.md" => {
     "a word of a program" => ["Analog.read knob * 100", "Analog.read knob * 50", "what comes is\n0 %\n0 %\n8 %\n"],

@@ -20,7 +20,7 @@ item(id: :device_state_after_app_stop, title: "What a device is left in when its
     pin comes to its end policy on the boards after a return, a fault and an engine that is
     given up (runtime/ports/arm-m/test_blink.c, for the RP2040 and the nRF54L15), and a fault
     with the last of the fuel resets the holder's devices in runtime/test/test_devices.c.
-    docs/language/devices.md says when the policy does nothing, that a program that hangs leaves
+    docs/language/when-your-app-ends.md says when the policy does nothing, that a program that hangs leaves
     its pin as it is, and that what can hurt somebody needs a protection that does not depend on
     the board. What is left is a device that stays busy, and the health report, which 0.1 does
     not promise.

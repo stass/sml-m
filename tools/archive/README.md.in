@@ -33,7 +33,7 @@ export PATH="$PWD/bin:$PATH"
 | `bin/` | `smlm`, which runs your program, on a board or here; `smlmc`, the compiler, and `smlm-verify`, which checks what it makes; `picotool`, which `smlm` uses to reach the boards of Raspberry Pi's chips |
 | `firmware/` | the file for each board, which puts SML/M on it once ([which one](docs/download.md#which-file-is-for-your-board)), and `SHA256SUMS` |
 | `examples/` | programs to try and to change |
-| [`docs/language/`](docs/guide/8-where-to-go-next.md) | pages about the language, and about pins, lights, buttons, tones, sensors and waiting |
+| [`docs/language/`](docs/language/README.md) | a page for each thing that a program can do, and every function |
 | `libraries/` | the source of the libraries that a project file can name |
 | `basis/` | the source of the modules that every program has, such as `Process` |
 | `licenses/`, `NOTICE`, `LICENSE` | who holds what, and what you pass on with a product |

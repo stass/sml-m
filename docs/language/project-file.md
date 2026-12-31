@@ -189,7 +189,7 @@ from its data sheet. `select` of an `Spi.device` is the pin that is wired to the
 | `sonar = { at = "PULSES", line = "GP2", trigger = "GP3" }` | The pin that asks the part, where it has one of its own |
 
 `Analog.input` has nothing to state, and neither has the [temperature](temperature.md) of a chip that measures its own.
-[What a pin does when your app ends](devices.md) explains `end`, and the page of each part has its lines:
+[What a pin does when your app ends](when-your-app-ends.md) explains `end`, and the page of each part has its lines:
 [I2C](i2c.md), [SPI](spi.md), [serial lines](serial.md), [color LEDs](color-leds.md).
 
 | You wrote in this file | The compiler says | Write |

@@ -1,0 +1,74 @@
+# Everything about SML/M, page by page
+
+[The guide](../guide/README.md) is the place to begin. These pages come after it: some show one thing at work, and some
+have every function, for looking things up. Whoever knows Standard ML can begin at
+[Coming from Standard ML](standard-ml.md).
+
+## Write a program
+
+| You want to | Page |
+|---|---|
+| Know what a program is made of | [The language, piece by piece](the-language.md) |
+| Say a line on the computer's screen | [Saying a line of text](log.md) |
+| Calculate, or make one kind of number of another | [Numbers](numbers.md) |
+| Put a text together, or take one apart | [Text](text.md) |
+| Keep many values, or say that there is none | [Many values, or none](many-values.md) |
+| Throw a die | [Numbers by chance](chance.md) |
+| Do several things at once, or something every second | [Waiting for messages](waiting.md) |
+| Say which pins and parts the program uses | [The project file](project-file.md) |
+
+## Light, sound and movement
+
+| You want to | Page |
+|---|---|
+| Light a strip or a panel of color LEDs | [Lighting a strip of color LEDs](color-leds.md) |
+| Put its colors right, when red comes out green | [When a light shows the wrong colors](color-lights.md) |
+| Play a tune | [Playing a tune](tones.md) |
+| Turn a servo, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
+| Show text and pictures | [Text and pictures on a small screen](screens.md) |
+| Make a game | [A small game on a small screen](games.md) |
+
+## Know what goes on around the board
+
+| You want to | Page |
+|---|---|
+| Know when a button is pressed | [Reading a button](buttons.md) |
+| Read a knob, or another part that gives a voltage | [Reading a voltage](analog.md) |
+| Measure temperature, humidity or the pressure of the air | [Measuring temperature and humidity](climate.md) |
+| Measure how far away something is | [Measuring a distance](distance.md) |
+| Measure light | [Measuring light](light.md) |
+| Know the date and the time | [The date and the time](clock.md) |
+| Read what somebody types on a T-Deck | [Reading a keyboard](keyboard.md) |
+| Let a phone read or set a value, by Bluetooth | [Bluetooth](every-device.md#every-function-of-bluetooth) |
+| Know how warm the chip is | [Reading the chip's temperature](temperature.md) |
+
+## Join a part that has no page here
+
+| You want to | Page |
+|---|---|
+| Join a part with two wires, `SDA` and `SCL` | [Sensors on two wires: I2C](i2c.md) |
+| Join a part with a clock, two lines for data and a select line | [Parts on an SPI bus](spi.md) |
+| Hear a GPS module, or another board | [A serial line](serial.md) |
+| Read the bytes that a part sends | [Bytes](bytes.md) |
+| Be told by a device, in the place of asking it again and again | [When a device has something to say](watching.md) |
+| Know what a pin does once your program has ended, before you join a motor or a relay | [What a pin does when your app ends](when-your-app-ends.md) |
+
+## Look something up
+
+| You look for | Page |
+|---|---|
+| What each kind of device can do, and every answer it may give | [Every device](every-device.md) |
+| A library, a ready-made part of a program | [Libraries](libraries.md) |
+| Every function for processes, messages, waiting and time | [Processes and time](processes.md) |
+| What `smlm` can do, and what its messages mean | [`smlm`, command by command](../smlm.md) |
+| A function by its name | The page of its group, below |
+
+| Group | Page |
+|---|---|
+| `Int`, `I8` to `I64`, `U8` to `U64`, `Real`, `F32`, `Math`, `Random` | [Numbers](numbers.md) |
+| `String`, `Char`, `StringCvt` | [Text](text.md) |
+| `List`, `ListPair`, `Vector`, `Array`, `Option`, `Result`, `Bool`, `General` | [Many values, or none](many-values.md) |
+| `Bytes`, `Bits`, `Buffer`, `Parse` | [Bytes](bytes.md) |
+| `Process`, `Reply`, `Service`, `Time`, `Log` | [Processes and time](processes.md) |
+| `Pin`, `Pwm`, `Analog`, `Pulse`, `I2c`, `Spi`, `Stream`, `ColorLed`, `Color`, `Temperature`, `Bluetooth` | [Every device](every-device.md) |
+| `Button`, `Screen`, `Servo` and the others of a library | [Libraries](libraries.md) |

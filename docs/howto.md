@@ -6118,7 +6118,7 @@ Run from repo root.
   or a changed message -> it fails until the page has it: a block that types it + a row under "You
   type". No stand-in takes `smlm install`: what it says of a board = rows of messages. `followed.rb` = what it shares w/ `guide.rb`.
 * The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`,
-  `processes.md`, `project-file.md`, `standard-ml.md`, `every-device.md`; the part still to write = plan M10.6l):
+  `processes.md`, `project-file.md`, `standard-ml.md`, `every-device.md`, `libraries.md`; contents = `README.md`):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 2 min)
   builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
@@ -6139,6 +6139,13 @@ Run from repo root.
   `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
   the page. Not checked: running text; try its claims by hand (bytes an element of `many-values.md` = the
   largest count that runs under two values of `heap_space_bytes`).
+* `compiler/test/end_to_end/named.rb` (in `make check-end-to-end`; alone: `ruby
+  compiler/test/end_to_end/named.rb BUILD/compiler/default/compiler/test/structure_names.exe docs/language`,
+  1 s): `no page names X.f` = a new function of `basis/`, a kind or a library: a row on its page,
+  or in `libraries.md`; `README.md does not lead to P` = a new page: a row in the contents. `libraries.md does not list L` = a new
+  library: a row in its list. A row for
+  several structures ("With `Int`, `I8` ..." = `several.rb`) names each; a program alone does not. A row w/
+  a library's structure builds w/ that library in its project file.
 * The pages about parts (`docs/language/`, but for `games.md`, `waiting.md` + the reference):
   `compiler/test/end_to_end/parts.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/parts.rb SMLMC .../test/app_runner_switch docs/language examples WORK`, 10 s)
