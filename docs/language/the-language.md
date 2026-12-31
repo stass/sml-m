@@ -628,6 +628,7 @@ mistake](../guide/3-a-change-and-a-mistake.md) shows how to read one.
 ## Know more
 
 - Every type of number and every function for it: [Numbers](numbers.md).
+- Every line that a `.toml` can have: [The project file](project-file.md).
 - Texts, characters and every function for them: [Text](text.md).
 - Lists, vectors, arrays, `option` and `result`, and every function for them: [Many values, or none](many-values.md).
 - What a sensor or a radio sends, and what it wants to be sent: [Bytes](bytes.md).

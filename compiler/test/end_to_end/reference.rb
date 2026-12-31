@@ -28,6 +28,9 @@
 #   an answer, as a pattern: the rows together match every answer of one type,
 #     which the test does not compare with that of the function;
 #   a line of a process in the project file that changes nothing, since it holds without it;
+#   a line of the project file that the page printed last, tried in that file with its program,
+#     in the place of the line of the same key if there is one: it changes nothing, it means the
+#     same as a shorter one, it builds, or it is refused;
 #   and one whose rows are words alone.
 #
 # In a table what is written is a declaration, or an expression in which a and b are values
@@ -68,14 +71,19 @@ class Reference
     "You write | The program stops, since" => :stops,
     "Answer | What it says" => :answers,
     "The line that holds when you write none | What it sets" => :left_out,
-    "You wrote | The compiler says | Write" => :refuses
+    "You wrote | The compiler says | Write" => :refuses,
+    "The line of this file that holds when you write none | What it sets" => :left_out_of_file,
+    "The whole line | The same, shorter | What its last key says" => :same_line,
+    "You may write in this file | What it sets" => :takes_line,
+    "You wrote in this file | The compiler says | Write" => :refuses_line
   }.freeze
   # What begins the head of a table that holds for several structures.
   SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
   # The words of a value.  In a pattern any other is a name, which fits whatever comes.
   WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
   # How many of a row's first cells are codes.
-  CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, refuses: 3 }.freeze
+  CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, refuses: 3,
+            left_out_of_file: 1, same_line: 2, takes_line: 1, refuses_line: 3 }.freeze
   # A process that uses all that a line of its project file can be about.
   ANY_PROCESS = <<~SML
     fun main ((), self : int Process.mailbox) =
@@ -100,6 +108,7 @@ class Reference
     @project = File.join(@work, "try")
     @program = nil
     @file = ""
+    @printed = ["", ""]
     unread = page.gsub(PIECE, "")[OPENS]
     raise Wrong, "a block or a table that is not read: #{unread}" if unread
 
@@ -129,6 +138,7 @@ class Reference
       raise Wrong, "a text without its program:\n#{text}" unless @program
 
       held(text, text.start_with?(COMPILER) ? refusal(@program) : said(@program), @program)
+      @printed = [@file, @program] unless @file.empty?
       @program = nil
       @file = ""
     else raise Wrong, "a block of the word #{word.inspect}"
@@ -222,17 +232,64 @@ class Reference
 
   def left_out(line)
     raise Wrong, "no line of a project file: #{line}" unless line.match?(/\A\w+ = /)
-    raise Wrong, "it does not hold by itself: #{line}" if image_with("#{line}\n") != image_with("")
+
+    process = "[[process]]\n"
+    same("#{process}#{line}\n", process, ANY_PROCESS, line)
   end
 
-  def image_with(line)
-    @file = "[[process]]\n#{line}"
-    once(:image, ANY_PROCESS) do
-      clean(ANY_PROCESS, *build(ANY_PROCESS))
-      File.binread(File.join(@project, "try.img"))
+  def left_out_of_file(line)
+    before, _, after = place_of(line)
+    same(with_line(line), before + after.delete_prefix("\n"), @printed.last, line)
+  end
+
+  def same_line(line, shorter)
+    raise Wrong, "two devices in one row: #{line}" if line[/\A\w+/] != shorter[/\A\w+/]
+
+    same(with_line(line), with_line(shorter), @printed.last, line)
+  end
+
+  def takes_line(line) = image(with_line(line), @printed.last)
+
+  def refuses_line(wrong, words, right)
+    out = with_file(with_line(wrong)) { refusal(@printed.last) }
+    raise Wrong, "of #{wrong} the compiler says: #{out}" unless out.include?(words)
+
+    takes_line(right)
+  end
+
+  # Whether the program is the same with the project file that has the line and with the other.
+  def same(file, other, program, line)
+    raise Wrong, "it does not hold by itself: #{line}" if image(file, program) != image(other, program)
+  end
+
+  # It has no name of a process: a line `name` is held by the programs that send to one alone.
+  def image(file, program)
+    with_file(file) do
+      once(:image, program) do
+        clean(program, *build(program))
+        File.binread(File.join(@project, "try.img"))
+      end
     end
+  end
+
+  def with_file(file)
+    @file = file
+    yield
   ensure
     @file = ""
+  end
+
+  # The printed project file before, in and behind the last line of the same key, or of a table's
+  # head for a head.  A key that is not there has its place at the end.
+  def place_of(line)
+    same = line.start_with?("[") ? /^\[.*$/ : /^#{line[/\A\w+/]}\b.*$/
+    file = @printed.first
+    file.match?(same) ? file.rpartition(same) : [file, "", ""]
+  end
+
+  def with_line(line)
+    before, _, after = place_of(line)
+    "#{before}#{line}#{after.empty? ? "\n" : after}"
   end
 
   def refuses(wrong, words, right)
@@ -397,6 +454,22 @@ SEEDS = {
                                             "mailbox_bytes = 64\non_exit = \"restart\"\n" \
                                             "restart_limit = 1\nrestart_window_ms = 60000\n",
                                             "it ends with 0 0 returned, 0 1 returned"]
+  },
+  "project-file.md" => {
+    "a line of a project file" => ["\nled = \"GP15\"\n```", "\n```", "[devices] has no line for led"],
+    "the default of a process's key" => ["| `scratch_bytes = 1024` |", "| `scratch_bytes = 2048` |",
+                                         "it does not hold by itself: scratch_bytes = 2048"],
+    "the default of a device's key" => ["speed = 100000 }` |", "speed = 400000 }` |",
+                                        "it does not hold by itself: clock ="],
+    "the default of the app's key" => ["| `max_message_bytes = 64` |", "| `max_message_bytes = 128` |",
+                                       "it does not hold by itself: max_message_bytes = 128"],
+    "a row of two devices" => ["pixels = 1 }` | `strip = \"GP12\"`", "pixels = 1 }` | `led = \"GP15\"`",
+                               "two devices in one row: strip ="],
+    "a line that one may write" => ["| `room = { bytes = 10 }` |", "| `room = { bytes = 11 }` |",
+                                    "lower the bytes of the data"],
+    "what the compiler says of a line" => ["is not from 1 to 16`", "is not from 1 to 15`",
+                                           "of restart_limit = 0 the compiler says"],
+    "what to write in a line's place" => ["| `[devices]` |", "| `[device]` |", "did you mean devices?"]
   }
 }.freeze
 

@@ -1,0 +1,12 @@
+item(id: :fast_memory_on_ready_boards, title: "A process that asks for fast memory is refused on every ready-made board, as if the board were too small", severity: :medium) {
+  body(text: """
+    memory = "fast" builds, and design 23 and 24 say that a board without a quicker part places
+    such a process in normal memory. The ready-made configuration states no fast_bytes
+    (smlm_ready_config, runtime/ports/readymade/start.c), so its engine has no room for one:
+    a host program that loads such an image as the ready-made ports do gets SMLM_ERR_MEMORY, and
+    loads the same program without the key. A person is then told of a program that needs more
+    memory than the board has. smlm on a computer makes the room, so no test there sees it.
+    What removes it: the ready-made configuration places FAST in NORMAL, with a case of its host
+    test. docs/language/project-file.md says until then that the boards refuse the program.
+    """).
+}

@@ -5,5 +5,8 @@ item(id: :entry_that_is_no_value_names_no_place, title: "A process whose entry i
     class and value, which a beginner has not met. Page 5 of the guide says "The name behind entry is
     not that of a fun in the program". What removes it: together.toml:LINE: the program has no function
     `listen`: did you mean `listener`?
+    A stack_bytes below what the entry's own frame needs is refused in the same form: "process class
+    main: stack_bytes is 16, and the frame of its entry function alone needs 56", without the line.
+    Both messages stand in docs/language/project-file.md, which changes with them.
     """).
 }
