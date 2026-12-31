@@ -31,9 +31,9 @@ svg { fill: var(--ink); }
 
 .row { display: grid; grid-template-columns: var(--figure) var(--text); gap: 0 var(--gap); max-width: 1480px; margin: 0 auto; padding: 0 32px; }
 
-.spine { grid-row: 1 / span 2; display: block; width: 100%; fill: var(--red); }
+.spine { grid-row: 1 / span 2; display: block; width: 100%; fill: none; stroke: var(--red); stroke-width: .9; stroke-dasharray: .9 .1; }
 
-/* What the name down the side is taller by goes below the program, not above it. */
+/* What the pictures down the side are taller by goes below the program, not above it. */
 .top { grid-template-rows: auto 1fr; padding-top: 28px; padding-bottom: 56px; }
 .wordmark { display: block; width: 100%; max-width: 372px; }
 h1 .line { display: block; margin-top: 18px; }
