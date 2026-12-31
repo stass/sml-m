@@ -82,6 +82,14 @@ module Findings
     end
   end
 
+  # The firmware's files that the page about what was tried on a real board has no
+  # entry for.
+  def unlisted(tree, page)
+    listed = File.read(File.join(tree, page)).scan(FIRMWARE)
+    files(tree).grep(%r{\Afirmware/}).map { File.basename(_1) }.grep(FIRMWARE).reject { listed.include?(_1) }
+               .map { "firmware/#{_1} has no entry in #{page}" }
+  end
+
   # Those of the libraries whose source the archive does not have, and so neither a notice
   # that the source holds: a source may be made by the build, where no pattern finds it.
   def sourceless(tree, libraries)

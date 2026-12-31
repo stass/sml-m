@@ -17,7 +17,7 @@ CBMC ?= cbmc
 NODE ?= node
 
 # Suites that make gate runs: every suite that exists so far.
-GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
+GATE = check-comments check-ascii check-region-authority check-jlink-starts check-tried spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
 	check-end-to-end check-differential check-bench-programs check-smlnj check-smlnj-status \
 	check-qemu check-rp2040 check-rp2350 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32 check-rp2350-riscv
 
@@ -72,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -366,6 +366,19 @@ check-ascii:
 check-jlink-starts:
 	$(RUBY) tools/check/test_jlink_starts.rb
 	$(RUBY) tools/check/jlink_starts.rb .
+
+# What the pages say was tried on a real board is what one list says, docs/tried.md, which
+# has an entry for every example and library: the check's own seeded faults, then the check
+# over the tree.  RECORDS is the repository of the records that the list names, beside the
+# main checkout: each is looked up there, and where a machine has none, make gate's summary
+# says so.
+RECORDS ?= $(dir $(shell git rev-parse --path-format=absolute --git-common-dir))../microml-records
+check-tried:
+	$(RUBY) tools/check/test_tried.rb
+	$(RUBY) tools/check/tried.rb . '$(RECORDS)'
+	mkdir -p '$(BUILD)/not_run'
+	test -d '$(RECORDS)' && : > '$(call suite_not_run,$@)' || \
+	    echo 'the look at the records, which are not at $(RECORDS)' > '$(call suite_not_run,$@)'
 
 # Only the driver makes the program's supply of names, whose authority makes
 # every region operand, and only the copy of a region block makes a region

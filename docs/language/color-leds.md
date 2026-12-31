@@ -22,7 +22,7 @@ strip = { at = "D5", pixels = 30 }
 ```
 
 This program, [`examples/rainbow`](../../examples/rainbow/rainbow.sml), lets a rainbow run
-along the strip:
+along the strip. It is not tried on a board with a strip yet:
 
 ```sml
 fun run (strip, step) =
@@ -81,7 +81,7 @@ tick again; one that draws only when something happens uses the library or
 * One strip at a time, beside the board's own color LED. For a second one, wire it
   behind the first and count the LEDs of both.
 * A Pimoroni Interstate 75 W drives a HUB75 panel of 64 by 32 LEDs as a strip of 2048,
-  at `HUB75`, in test firmware only. The library `strip` has drawn on it.
+  at `HUB75`, in test firmware only. The example `flames` has drawn on it, without the library `strip`.
 * If red and green are exchanged, the strip wants its colors in another order: add
   `order = "rgb"`. A strip that has a white LED in each pixel takes `"grbw"` or
   `"rgbw"`.

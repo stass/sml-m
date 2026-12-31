@@ -58,26 +58,29 @@ What works today:
 - starting a process again after it stopped at a mistake;
 - saying a line of text, which `smlm run` shows ([`Log.line`](docs/language/log.md));
 - Bluetooth on Nordic's boards and the micro:bit V2: a program offers values that
-  a phone reads and writes, or tells everybody nearby a reading;
+  a phone reads and writes, or tells everybody nearby a reading (not tried with a phone);
 - pins, and on some boards parts on [I2C](docs/language/i2c.md),
   [SPI](docs/language/spi.md) and [serial lines](docs/language/serial.md), sensors
   of [distance](docs/language/distance.md) and of
   [temperature and humidity](docs/language/climate.md), and small screens.
 
-| Where | What works there |
-|---|---|
-| macOS, Linux, FreeBSD | `smlm` runs programs that use no pin |
-| QEMU `mps3-an547` | the tests; no devices |
-| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C, SPI, serial lines, sensors of distance, temperature and humidity. No part on I2C or SPI has been tried on this board |
-| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet. Tried on a Pico W, where a kit's screen and sensors work; not yet on a Pico |
-| Adafruit Feather RP2040 DVI (RP2040) | what the KB2040 has, with the red LED too; nothing on its DVI connector. [examples/sparks](examples/sparks/sparks.sml) runs on it |
-| Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth, tried with a laptop |
-| Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, SPI, an analog input, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth, to which nobody has connected yet |
-| BBC micro:bit V2 (nRF52833, Cortex-M4) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware. Confirmed on a board: loading a program, the LEDs, the motion sensor, and over Bluetooth the temperature and the beacon; the rest of this row is not yet |
-| LilyGO T-Deck (ESP32-S3) | your own programs, loaded over its USB socket with `smlm run`; [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet. Tried on a T-Deck Plus |
-| Pimoroni Interstate 75 W (RP2350, Cortex-M33) | your own programs, loaded with `smlm run`; drawing on a panel of 64 by 32 color LEDs, with a test firmware only, on which [examples/flames](examples/flames/flames.sml) and the library `strip` run |
-| Raspberry Pi Pico 2 (RP2350) | your own programs, loaded with `smlm run`; a firmware file for each of the chip's two kinds of processor, both tried on a board with a blinking program |
-| Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
+On macOS, Linux and FreeBSD `smlm` runs programs that use no pin, and QEMU's `mps3-an547` runs the
+tests. On a board you load your own programs with `smlm run`. The table says what each board's firmware
+offers them and, in its last column, what was tried on a real board ([the whole list](docs/tried.md)).
+**The rest is not tried.**
+
+| Board | What its firmware offers | Tried on a board |
+|---|---|---|
+| Raspberry Pi Pico and Pico W (RP2040, Cortex-M0+) | input and output pins, the Pico's LED among them, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C, SPI, serial lines, sensors of distance, temperature and humidity; one firmware for both, which finds out which it is on. A program cannot light the LED of the Pico W, and has no radio yet | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob |
+| Raspberry Pi Pico 2 (RP2350) | input and output pins, I2C, SPI, serial lines, sensors of distance, temperature and humidity; a firmware file for each of the chip's two kinds of processor | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light |
+| BBC micro:bit V2 (nRF52833, Cortex-M4) | input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
+| LilyGO T-Deck (ESP32-S3) | [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
+| Nordic nRF54L15-PDK (Cortex-M33) | input and output pins, its four buttons among them, two LEDs as PWM, SPI, an analog input, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises |
+| Nordic nRF52840 Dongle (Cortex-M4) | input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`: `blink`, `rgb_lamp`, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged |
+| Adafruit KB2040 (RP2040, Cortex-M0+) | what the Pico has, with a color LED in place of the Pico's LED | Programs loaded by `smlm run` that switch four pins, with a stopwatch added to the board's file |
+| Adafruit Feather RP2040 DVI (RP2040) | what the KB2040 has, with the red LED too; nothing on its DVI connector | Programs loaded by `smlm run` that drive its red LED and its color LED; no word of the light was kept |
+| Pimoroni Interstate 75 W (RP2350, Cortex-M33) | input and output pins, strips of color LEDs; drawing on a panel of 64 by 32 color LEDs, with a test firmware only | The program `flames` on a panel of 64 by 32 LEDs, with a test firmware and not with a file of the download |
+| Alif DevKit (Cortex-M55) | input and output pins, in test firmware only | SML/M's own tests, with test firmwares |
 
 What is not there yet:
 
@@ -288,34 +291,34 @@ handed its pin.
   operation that a busy color LED refused is worth another attempt.
 - **A mistake does not end everything.** The project file can ask for a process
   to be started again: in [examples/restart](examples/restart/restart.sml) an
-  LED keeps blinking while another process fails over and over.
+  LED keeps blinking while another process fails over and over (not tried on a board).
 - **Processes can be started as work comes.** In
   [examples/sparks](examples/sparks/sparks.sml) a new spark is lit on a color LED
   every half second. Each is a process of its own, four burn at most, and one
-  that fails goes out alone.
+  that fails goes out alone (not tried with an LED yet).
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
   turned. With `robot`, [examples/robot](examples/robot/robot.sml) drives two motors
-  while something moves. Neither library has run on a board yet.
+  while something moves. Neither library was tried on a board.
   [Servos, motors and a robot](docs/language/motors.md) has the wiring.
 - **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
   do what [examples/tune](examples/tune/tune.sml),
   [examples/rainbow](examples/rainbow/rainbow.sml) and
-  [examples/button](examples/button/button.sml) show, each in a few lines. `strip` has
-  run on a panel; `tone` and `button` have not run on a board yet.
+  [examples/button](examples/button/button.sml) show, each in a few lines. None of the three
+  was tried on a board yet.
 - **A picture on the micro:bit's LEDs.** The library `grid` lights them in a process of its
   own, so [examples/heart](examples/heart/heart.sml) moves a text over them and then
-  shows a heart while the program counts prime numbers without rest.
+  shows a heart while the program counts prime numbers without rest. It ran on a micro:bit V2.
 - **A sensor of motion.** The library `mpu6050` reads one on two wires, and
-  [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
+  [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted (not tried).
   `registers` reads any part of that sort, by a line or two for each
-  ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico it has read a kit's sensor.
-  `lsm303agr` reads the one inside a micro:bit V2, and
-  [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it.
+  ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico W it has read a kit's sensor.
+  `lsm303agr` reads the one inside a micro:bit V2 (not tried), and
+  [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it (tried only in an earlier form).
 - **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
   on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
-  shows the room's temperature and humidity on the small one, and the library draws bars
+  shows the room's temperature and humidity on the small one (the parts were tried, this program not yet), and the library draws bars
   and small pictures too. The same functions draw on the micro:bit's 25 LEDs and on a panel of
   color LEDs ([LEDs as a screen](docs/language/screens.md#leds-as-a-screen)), which no board has shown yet.
 - **Small games.** `Screen.frame` shows moving things thirty times a second, and
@@ -336,10 +339,10 @@ handed its pin.
   have each been tried with a kit's sensor.
 - **Air pressure.** The library `bme280` reads [a BME280](docs/language/climate.md#a-bme280-the-pressure-of-the-air-too). It has not been tried with a real part.
 - **Light.** The library `veml7700` reads [a VEML7700](docs/language/light.md). It has not been tried with a real part.
-- **Numbers by chance**, for a die or a game: [`Random.below 6`](docs/language/chance.md). Each run draws others, on a computer and on a board (not yet on the Alif boards).
+- **Numbers by chance**, for a die or a game: [`Random.below 6`](docs/language/chance.md). Each run draws others, on a computer and on a board (tried on the nRF54L15-PDK, the Dongle and a T-Deck Plus).
 - **The date and the time.** The library `ds3231` sets and reads [a DS3231](docs/language/clock.md). It has not been tried with a real part.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
-  [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed
+  [examples/keyboard](examples/keyboard/keyboard.sml), not tried in this form, says each line that is typed
   ([how](docs/language/keyboard.md)). `Keyboard.start` and
   `Keyboard.read` have read the keys of a T-Deck Plus; `Keyboard.key`, which waits for a key, has not
   run on a board yet.
@@ -348,8 +351,8 @@ handed its pin.
   file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the
   nRF52840 Dongle have [serial lines](docs/language/serial.md) too.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
-  KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
-  color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
+  KB2040's color LED into a candle (not tried). On the nRF52840 Dongle a phone can set the
+  color of the board's own light, which was not tried with a phone: [docs/dongle.md](docs/dongle.md) goes from a new
   Dongle to that lamp.
 
 ## Libraries
@@ -370,6 +373,7 @@ With `libraries = ["servo"]` there, `Servo.set (servo, 90)` turns a servo to 90 
   Raspberry Pi Pico in its box to a button, a sensor and a screen.
 - [docs/download.md](docs/download.md): which computers SML/M runs on, which file is for
   which board, and what to do when the way there was cut.
+- [docs/tried.md](docs/tried.md): what was tried on a real board, and what was not.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with

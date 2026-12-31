@@ -8,6 +8,8 @@ page. It is for looking things up. Two others are for reading:
   that goes on beside the rest.
 - [Writing a library](writing-a-library.md) is for a part that none of these knows.
 
+[What was tried](../tried.md) says which of them a real board has run, and with which part.
+
 | Library | For | Its page |
 |---|---|---|
 | `bme280` | A sensor of temperature, humidity and the pressure of the air | [Temperature and humidity](climate.md#a-bme280-the-pressure-of-the-air-too) |

@@ -170,7 +170,7 @@ More with two parts:
 |---|---|
 | [`examples/tilt`](../../examples/tilt/tilt.sml) | An MPU6050 and a strip of LEDs |
 | [`examples/robot`](../../examples/robot/robot.sml) | A sensor that sees something move, and two motors |
-| [`examples/color_lamp`](../../examples/color_lamp/color_lamp.sml) | A phone and a strip of LEDs on an nRF54L15-PDK. **Any phone nearby can set the color:** there is no password |
+| [`examples/color_lamp`](../../examples/color_lamp/color_lamp.sml) | A phone and a strip of LEDs on an nRF54L15-PDK. **Any phone nearby can set the color:** there is no password. Not tried: the board's firmware offers no strip yet |
 
 ## Work that goes on apart
 

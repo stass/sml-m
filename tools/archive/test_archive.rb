@@ -152,6 +152,16 @@ class TestArchive < Minitest::Test
                  Findings.firmware_named(@tree)
   end
 
+  def test_a_firmware_file_that_the_list_of_trials_lacks
+    put("docs/tried.md", "| Pico | `smlmicro-0.1-dev-pico.uf2` | not tried | |\n")
+    put("firmware/SHA256SUMS", "")
+    put("firmware/smlmicro-0.1-dev-pico.uf2", "")
+    assert_empty Findings.unlisted(@tree, "docs/tried.md")
+
+    put("firmware/smlmicro-0.1-dev-pico2.uf2", "")
+    assert_equal ["firmware/smlmicro-0.1-dev-pico2.uf2 has no entry in docs/tried.md"], Findings.unlisted(@tree, "docs/tried.md")
+  end
+
   def test_libraries_from_elsewhere
     answer = "/x/picotool:\n\t@rpath/libusb-1.0.0.dylib (compatibility version 7.0.0, current version 7.0.0)\n" \
              "\t/usr/local/opt/a b/libz.dylib (compatibility version 1.0.0, current version 1.0.0)\n" \

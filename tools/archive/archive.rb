@@ -48,7 +48,7 @@ class Archive
   # The files of the tree that go in as they are, each under its own path.  The page
   # on locality is about the rules and not for a person who writes programs.
   TREE = %w[LICENSE basis/*.sml libraries/**/*.{sml,toml} examples/**/*.{sml,toml}
-            docs/guide/*.md docs/{microbit,dongle,nrf54l15,rp2350,t-deck,download,smlm}.md docs/language/*.md
+            docs/guide/*.md docs/{microbit,dongle,nrf54l15,rp2350,t-deck,download,tried,smlm}.md docs/language/*.md
             docs/language/pictures/*.svg].freeze
   LEFT_OUT = %w[docs/language/locality.md].freeze
   LIST = "SHA256SUMS"
@@ -138,6 +138,7 @@ class Archive
       Findings.dated(@tree),
       Findings.links(@tree),
       Findings.firmware_named(@tree),
+      Findings.unlisted(@tree, "docs/tried.md"),
       Findings.sourceless(@tree, Dir.glob("*", base: File.join(ROOT, "libraries"))),
       Findings.unnoticed("smlmc", @packages.names, Parts::ALL),
       @parts.findings,

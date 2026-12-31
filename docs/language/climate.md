@@ -10,7 +10,7 @@ A third sensor, the BME280, also measures the pressure of the air. It is wired o
 
 **These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the
 Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
-been tried with a real part on a Raspberry Pi Pico: the DHT11 of a kit.
+been tried with a real part on a Raspberry Pi Pico W: the DHT11 of a kit.
 
 ## The program
 

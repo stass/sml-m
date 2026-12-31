@@ -6450,6 +6450,13 @@ Run from repo root.
   (an image section), and a line marked `doc-reference-ok` (an image's
   numbered sections, an external manual). Its test builds fixtures from
   split words so they are not findings themselves.
+* What was tried on a real board = `docs/tried.md`, the one list: boards w/ their firmware files, `examples/`, `libraries/`,
+  other parts; each w/ `records:PATH@COMMIT` or "not tried". `make check-tried` (in `make gate`, 2 s; `RECORDS=` = the records repo, beside the
+  main checkout; without it the gate says that no record was looked up; tools/check/tried.rb) holds the README, `docs/download.md`, `docs/guide/README.md`, a board's own page + `web/index.html` to
+  its words: column "Tried on a board", paragraph `**Tried on the BOARD:**`, the web page's list. New example or library -> a row
+  there. A run on a board -> record committed first, then its row (name, board, what was seen, record), then the texts that the
+  check prints, word for word. Tried = a record shows it w/ every part it needs joined, and the program that ran is the one in the tree (changed since = "an earlier form", written anew = not tried: `git diff` from the record's commit); a page never says more: change the list or lower the page. A new
+  firmware file -> its board's row, else `make archive` refuses it (`Findings.unlisted`).
 * `make check-ascii` (in `make gate`; tools/check/ascii_sources.rb) fails
   on a byte above 0x7f in our sources, printing FILE:LINE:COLUMN and the
   byte. Fix: write ASCII (an escape like `\u00A7` where a character is

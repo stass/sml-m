@@ -1,0 +1,34 @@
+item(id: :listed_and_not_tried, title: "Most examples and half of the libraries have no recorded run on a board", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
+  body(text: """
+    docs/tried.md has the entries, and make check-tried holds the pages to them. What each needs, the
+    runs without a hand first:
+
+    - The micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK, beside a computer whose session may
+      use Bluetooth, nothing wired: beacon and battery, and a connection to rgb_lamp, lamp and
+      remote with a value written and read back. A Mac did much of this on 26 and 27 December 2026
+      (microbit_first_run) and no record was kept, so the pages do not claim it.
+    - The Dongle or the PDK alone: restart, with the LED named as the board has it.
+    - The Feather RP2040 DVI alone, whose color LED is on the board: candle, sparks and rainbow, and
+      with them the library strip. With a hand at its button BOOT: button.
+    - The Interstate 75 W with each of its two files of the download, its panel taken off by a hand
+      first: blink on a pin.
+    - The Pico WH with the kit's screen, DHT11 and distance sensor: climate, screen and sonar, and with them the
+      library dht; then with buttons, a buzzer, an LED and the knob: catch, snake, gaps, bends, rocks,
+      switch, tune, melody, dimmer and fan, and with them button and tone; with the kit's ring
+      of LEDs and its servo: tilt and knob, and with them servo.
+    - The micro:bit V2 alone: marble as it is now, and with it the library lsm303agr. In a hand:
+      which way it rolls, snake_leds, roll, and what heart shows.
+    - The T-Deck in a hand: wall, and keyboard as it is now.
+    - Parts to buy: a BME280 (weather), a DS3231 (clock), a VEML7700 (daylight), a GPS module (gps), an
+      MCP3008 (dial), a DHT22, a DRV8833 with two motors (robot).
+    - color_lamp waits for a firmware: it names a strip and Bluetooth, and no board's offers both.
+
+    The libraries that the list calls an earlier form are due again with these runs.
+
+    A run closes nothing by itself: its record goes to the records repository and its row to
+    the list.
+  """).
+  idea(name: :trials_once_on_the_pages, claim: "The list's sentence for a board stands in up to five files, held equal by make check-tried; the web page's list made from docs/tried.md by web/build, and links in the place of the Markdown copies, would leave one, if the owner takes pages that say less", verdict: :untested, evidence: "").
+  tag(name: :residual).
+}

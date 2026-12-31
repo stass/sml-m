@@ -4,16 +4,17 @@ This page puts SML/M on a T-Deck and takes it off again. After the installation 
 loads a program over the board's own USB socket, `smlm stop` removes it, and the program
 starts whenever the board gets power.
 
-**What was tried and what was not.** On one T-Deck Plus, from a Mac, this firmware was installed
+**Tried on the LilyGO T-Deck:** Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen.
+
+More of it, [with the records](tried.md): on one T-Deck Plus, from a Mac, this firmware was installed
 by `smlm` and by `esptool`, and `smlm install`, `smlm run` and `smlm stop` worked without a hand
 on the board. `smlm install` was ended at each of its steps, and the same command repaired the
-board each time. The copy of its flash was made and, before the installation, written back whole.
-The first of the two ways into the loader by hand worked, once. Programs read the keyboard and the
+board each time. The copy of its flash was made. Programs read the keyboard and the
 trackball: at an easy pace each key came once and none was lost, shift, space, Enter and backspace
 among them, and each way of the ball came under its own name. A program drew on the screen:
-upright, with the right colors, and readable in all four fonts. Not tried: a cable pulled, the
-power lost or RST pressed in the middle of an installation, fast typing, a fast roll, the second
-way into the loader, the maker's file, a plain T-Deck, and any of this from Linux.
+upright, with the right colors, and readable in all four fonts. Not tried, or tried
+with no record of it: a cable pulled, the power lost or RST pressed in the middle of an installation, fast
+typing, a fast roll, the two ways into the loader by hand, the copy written back, the maker's file, a plain T-Deck, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), it reads the keyboard and the

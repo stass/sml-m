@@ -25,21 +25,22 @@ A board gets SML/M once, by a file from the directory `firmware`. Your own progr
 after that with `smlm run`. Each page takes you from the board in its box to a first
 program that runs on it.
 
-| Board | File in `firmware/` | Go on at |
-|---|---|---|
-| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) |
-| Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) |
-| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same |
-| BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) |
-| BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) |
-| Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) |
-| Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) |
-| Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
-| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
-| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) |
+| Board | File in `firmware/` | Go on at | Tried on a board |
+|---|---|---|---|
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob |
+| Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) | Programs loaded by `smlm run` that switch four pins, with a stopwatch added to the board's file |
+| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Programs loaded by `smlm run` that drive its red LED and its color LED; no word of the light was kept |
+| BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
+| BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
+| Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) | Programs loaded by `smlm run`: `blink`, `rgb_lamp`, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged |
+| Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises |
+| Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light |
+| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | The program `flames` on a panel of 64 by 32 LEDs, with a test firmware and not with a file of the download |
+| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
 
-**The Interstate 75 W is not yet tried with its file, and the Pico 2 with a blinking program
-only.** They have a second file each, whose name ends in `-riscv`: their page says what it is for. How much was tried on yours, its page says.
+**What the last column leaves out is not tried.** [The whole list](tried.md) has every example, library and
+part too. The Pico 2 and the Interstate 75 W have a second file each, `smlmicro-0.1-dev-pico2-riscv.uf2` and
+`smlmicro-0.1-dev-interstate75w-riscv.uf2`: [their page](rp2350.md) says what it is for.
 
 Take the file of your own board and no other. Boards that look alike have their pins in
 other places, and a file for another board may drive a pin that is joined to something

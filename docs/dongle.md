@@ -5,10 +5,10 @@ with nothing to wire. You need to know nothing about the language. The board get
 SML/M's firmware once. After that `smlm run` loads a program over the Dongle's own USB
 plug, `smlm stop` removes it, and the program starts whenever the board gets power.
 
-What was tried and what was not: the firmware, `smlm` on a Mac, and this lamp on one
-Dongle, with a laptop in the phone's place. The laptop found the board by its name,
-connected, wrote colors and read them back. Nobody has done the steps on a phone yet, nor
-any step on Linux.
+**Tried on the Nordic nRF52840 Dongle:** Programs loaded by `smlm run`: `blink`, `rgb_lamp`, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged.
+
+`rgb_lamp` is the lamp of this page. Not tried, or tried with no record of it: a phone or a computer that
+connects to it and sets a color, the colors by eye, and any step on Linux. [The list](tried.md) has the rest.
 
 ## What you need
 

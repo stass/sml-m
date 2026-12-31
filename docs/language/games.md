@@ -260,7 +260,7 @@ costs time:
 |---|---|
 | A thing that stands still | Nothing is sent |
 | A small thing that moves a little: the ball, the bat | Little. A frame of this game takes about an eighth of its time, by our reckoning |
-| The whole screen | 32 to 41 thousandths of a second, by what is on it, measured on a Pico. A frame has 33 |
+| The whole screen | 32 to 41 thousandths of a second, by what is on it, measured on a Pico W. A frame has 33 |
 
 So keep what moves small, and as many small things as you like may stand still. A background that slides
 along is the whole screen in each frame, and is too slow. The first frame, and one behind a

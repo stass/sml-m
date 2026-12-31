@@ -2,7 +2,8 @@
 
 [The guide](../guide/README.md) is the place to begin. These pages come after it: some show one thing at work, and some
 have every function, for looking things up. Whoever knows Standard ML can begin at
-[Coming from Standard ML](standard-ml.md).
+[Coming from Standard ML](standard-ml.md). [What was tried](../tried.md) says which examples, libraries and parts a
+real board has run.
 
 ## Write a program
 

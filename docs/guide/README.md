@@ -35,18 +35,20 @@ file for Windows or Linux yet.
 
 ## What was tried
 
-A screen and a DHT11 have worked on a Pico WH, with a Mac, though the DHT11 not yet with the words that these
-pages use for it. The light and the button are not confirmed on a Pico yet, and nobody has followed the guide from its first page to its last.
+**Tried on the Raspberry Pi Pico:** Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob.
+
+Not tried: a Pico without the W, the light, the button, the DHT11 with the words that these pages use for
+it, and the guide as a whole, from its first page to its last. [The list](../tried.md) has the rest.
 Each program here is built, and run against parts that a program plays, whenever SML/M changes.
 
 ## Another board
 
-| Board | What is different |
-|---|---|
-| Pico W, Pico WH | The file and the pins are the same. `smlm run` calls it "Raspberry Pi Pico W". Its own small light cannot be used by a program |
-| Pico 2 | Its file is `smlmicro-0.1-dev-pico2.uf2`; the pins have the same names and places. Only a blinking program was tried. [Its page](../rp2350.md) |
-| micro:bit V2 | It has lights and buttons of its own, and its pins have other names. Programs, the lights and the motion sensor were tried; dragging its file onto its drive, as its page says, was not. [Its page](../microbit.md) |
-| LilyGO T-Deck | It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. Its keyboard, trackball and screen were tried on a T-Deck Plus. [Its page](../t-deck.md) |
+| Board | What is different | Tried on a board |
+|---|---|---|
+| Raspberry Pi Pico W, also as Pico WH | The file and the pins are the same. `smlm run` calls it "Raspberry Pi Pico W". Its own small light cannot be used by a program | Only on a Pico W: programs loaded by `smlm run`, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob |
+| Raspberry Pi Pico 2 | Its file is `smlmicro-0.1-dev-pico2.uf2`; the pins have the same names and places. [Its page](../rp2350.md) | The program `blink` loaded by `smlm run`, with each of the board's two files; nobody looked at the light |
+| BBC micro:bit V2 | It has lights and buttons of its own, and its pins have other names. [Its page](../microbit.md) | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
+| LilyGO T-Deck | It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. [Its page](../t-deck.md) | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
 
 [The files for every board](../download.md#which-file-is-for-your-board) has the rest, some of them
 experimental.

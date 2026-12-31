@@ -69,7 +69,7 @@
     <rect width="52" height="250"/><circle class="sun" cx="26" cy="68" r="22"/><circle class="sun" cx="26" cy="182" r="22"/><circle cx="26" cy="68" r="9"/><circle cx="26" cy="182" r="9"/>
     <rect id="thing" width="24" height="250"/><text id="distance" y="137"></text>
   </svg>
-  <div><h2>measure a distance</h2><p>An HC-SR04 calls and listens for the echo. The program says how far away the nearest thing is.</p><label>Move the thing <input id="far" type="range" min="60" max="900" value="420"></label></div>
+  <div><h2>measure a distance</h2><p>An HC-SR04 calls and listens for the echo. The program says how far away the nearest thing is. The sensor was tried on a Pico W, this program not yet.</p><label>Move the thing <input id="far" type="range" min="60" max="900" value="420"></label></div>
   <pre class="code" tabindex="0" role="region" aria-label="sonar.sml">{{sonar.sml}}</pre>
 </section>
 <section class="row thing">
@@ -77,22 +77,23 @@
     <rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/>
     <rect y="236" width="377" height="14"/>
   </svg>
-  <div><h2>dim a lamp from your phone</h2><p>On a Nordic board, over Bluetooth. About a thousand times a second the light goes on for a moment. How long it stays on is how bright it looks.</p><label>Brightness, 0 to 255 <input id="dim" type="range" min="0" max="255" value="150"></label></div>
+  <div><h2>dim a lamp from your phone</h2><p>On a Nordic board, over Bluetooth. About a thousand times a second the light goes on for a moment. How long it stays on is how bright it looks. It has run on an nRF54L15-PDK; with a phone it is not tried.</p><label>Brightness, 0 to 255 <input id="dim" type="range" min="0" max="255" value="150"></label></div>
   <pre class="code" tabindex="0" role="region" aria-label="lamp.sml">{{lamp.sml}}</pre>
 </section>
 
 <section class="row boards">
   <h2 class="big">boards<br>that run<br>it today</h2>
   <ul>
-    <li><b>Raspberry Pi Pico, Pico W</b><span>A kit's screen and sensors work, tried on a Pico W. No radio yet.</span></li>
-    <li><b>Raspberry Pi Pico 2</b><span>Both kinds of its processor, tried with a blinking program.</span></li>
-    <li><b>BBC micro:bit V2</b><span>Its 25 LEDs and motion sensor. Bluetooth, with a second firmware.</span></li>
-    <li><b>Nordic nRF52840 Dongle</b><span>Pins, sensors, and Bluetooth, tried with a laptop.</span></li>
-    <li><b>Nordic nRF54L15-PDK</b><span>Its four buttons, pins, sensors. Nobody has connected to its Bluetooth yet.</span></li>
-    <li><b>LilyGO T-Deck</b><span>An ESP32-S3 with a keyboard, a trackball and a color screen. No radio yet.</span></li>
-    <li><b>Adafruit KB2040, Feather RP2040 DVI</b><span>Pins, sensors, and strips of color LEDs.</span></li>
+    <li><b>Raspberry Pi Pico, Pico W</b><span>Only on a Pico W: programs loaded by smlm run, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob.</span></li>
+    <li><b>Raspberry Pi Pico 2</b><span>The program blink loaded by smlm run, with each of the board's two files; nobody looked at the light.</span></li>
+    <li><b>BBC micro:bit V2</b><span>Programs loaded by smlm run, heart among them; its motion sensor; and with the file for Bluetooth remote, and a connection from another board to thermometer.</span></li>
+    <li><b>Nordic nRF52840 Dongle</b><span>Programs loaded by smlm run: blink, rgb_lamp, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged.</span></li>
+    <li><b>Nordic nRF54L15-PDK</b><span>Programs loaded by smlm run, blink and lamp among them, of which lamp said that it advertises.</span></li>
+    <li><b>LilyGO T-Deck</b><span>Only on a T-Deck Plus: smlm install, smlm run and smlm stop; its keyboard, its trackball and its screen.</span></li>
+    <li><b>Adafruit KB2040</b><span>Programs loaded by smlm run that switch four pins, with a stopwatch added to the board's file.</span></li>
+    <li><b>Adafruit Feather RP2040 DVI</b><span>Programs loaded by smlm run that drive its red LED and its color LED; no word of the light was kept.</span></li>
   </ul>
-  <p class="more">Programs that use no pin run on macOS, Linux and FreeBSD too.</p>
+  <p class="more">This is what was tried on each; the rest is not tried. Programs that use no pin run on macOS, Linux and FreeBSD too.</p>
 </section>
 
 <section class="begin" id="begin"><div class="row">
