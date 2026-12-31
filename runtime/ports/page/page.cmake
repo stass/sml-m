@@ -15,13 +15,22 @@ function(smlm_page_board name)
 	    ${page}/board_pico.c ${page}/../pins/pin_driver.c
 	    ${page}/../readymade/start.c
 	    ${smlm_root}/tools/smlm-verify/verdict.c)
+	# smlm's words, by the report of a board's firmware.
+	target_sources(${name} PRIVATE ${page}/page_words.c
+	    ${page}/../readymade/report.c)
+	foreach(source IN ITEMS smlm/fault_words.c smlm/heap_words.c smlm/places.c
+	    smlm/program_words.c smlm/source_map.c smlm-verify/sink.c
+	    smlm-verify/untrusted_text.c)
+		target_sources(${name} PRIVATE ${smlm_root}/tools/${source})
+	endforeach()
 	target_include_directories(${name} BEFORE PRIVATE ${page}/hosted)
 	target_include_directories(${name} PRIVATE ${page}/../pins
 	    ${page}/../readymade ${page}/../rp2 ${PROJECT_SOURCE_DIR}/src
-	    ${smlm_root}/tools/smlm-verify)
+	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)
 	target_include_directories(${name} PUBLIC ${page})
 	target_compile_definitions(${name} PRIVATE SMLM_PINS=30
-	    SMLM_PAGE_ARENA_BYTES=${SMLM_CHIP_READY_ARENA} ${ARGN})
+	    SMLM_PAGE_ARENA_BYTES=${SMLM_CHIP_READY_ARENA}
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING}
 	    -ffunction-sections -fdata-sections)
 	smlm_need_kinds("the page's board")

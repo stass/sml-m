@@ -8,10 +8,11 @@
  * The board that a page draws, driven as a page drives it, on programs written by
  * hand and a clock that the test sets: a light's share of the time, a program that
  * waits, one that never does, what the board refuses, the lines that a program says,
- * and the clock's promises.
+ * the clock's promises, and smlm's words on a fault and on a refusal.
  */
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "assembly.h"
@@ -151,9 +152,28 @@ speaker(smlm_unit_t *unit, uint32_t times, image_t *out)
 	image_of(unit, &p, "GP15", 512, out);
 }
 
-/* Starts the image as a page does; the clock is at 0. */
+/* Says "ab" once and divides by zero. */
+static void
+divider(smlm_unit_t *unit, image_t *out)
+{
+	smlm_asm_t p = { .size = 0 };
+	const smlm_label_t again = smlm_asm_here(&p);
+
+	smlm_op_li(&p, TEXT, 16);
+	smlm_op_build(&p, TEXT, 0);
+	smlm_op_li(&p, VIA, 'a' << 8 | 'b');
+	smlm_op_put(&p, VIA, 15);
+	smlm_op_seal(&p, TEXT);
+	smlm_op_log(&p, TEXT);
+	smlm_op_li(&p, LEVEL, 0);
+	smlm_op_div(&p, LEVEL, LEVEL);
+	smlm_op_jmp(&p, again);
+	image_of(unit, &p, "GP15", 512, out);
+}
+
+/* The start's image and project file, whose text is project unless that is null. */
 static smlm_page_start_t
-start(const image_t *image)
+start_project(const image_t *image, const char *project)
 {
 	uint8_t *room = smlm_page_room_for((uint32_t)image->size);
 
@@ -161,7 +181,35 @@ start(const image_t *image)
 	if (room == NULL)
 		return (SMLM_PAGE_START_NO_PROGRAM);
 	memcpy(room, image->bytes, image->size);
+	if (project != NULL) {
+		room = smlm_page_project_room_for((uint32_t)strlen(project));
+		if (room == NULL)
+			return (SMLM_PAGE_START_NO_PROGRAM);
+		memcpy(room, project, strlen(project));
+	}
 	return (smlm_page_start(CHANCE));
+}
+
+/* Starts the image as a page does; the clock is at 0. */
+static smlm_page_start_t
+start(const image_t *image)
+{
+	return (start_project(image, NULL));
+}
+
+/* Whether the board's words begin with want, or are none where that is empty. */
+static bool
+words_begin(const char *want)
+{
+	const uint32_t count = smlm_page_words();
+	const size_t length = strlen(want);
+
+	if (length == 0 ? count == 0 : count >= length &&
+	    memcmp(smlm_page_words_address(), want, length) == 0)
+		return (true);
+	fprintf(stderr, "said: %.*s\n", (int)count,
+	    (const char *)smlm_page_words_address());
+	return (false);
 }
 
 /* Runs until the program waits or has had MANY grants; the last reason. */
@@ -402,6 +450,82 @@ test_later_start(smlm_unit_t *unit)
 	}
 }
 
+/* A fault is told once, behind what the program said, and by the project's names. */
+static void
+test_fault_words(smlm_unit_t *unit)
+{
+	image_t image;
+
+	divider(unit, &image);
+	SMLM_CHECK_EQ(unit, start_project(&image, "a.toml\n"
+	    "need 2 Pin.output led GP15\nclass 4 1 ma\xe2\x80\xaein\x1b\n"),
+	    SMLM_PAGE_START_STARTED);
+	SMLM_CHECK(unit, words_begin(""));
+	(void)run_out();
+	SMLM_CHECK(unit, words_begin(""));
+	SMLM_CHECK_EQ(unit, smlm_page_next_line(), 2);
+	SMLM_CHECK_EQ(unit, smlm_page_next_line(), SMLM_PAGE_NO_LINE);
+	SMLM_CHECK(unit, words_begin("The process ma\\xe2\\x80\\xaein\\x1b stopped: "
+	    "it divided by zero (DivideByZero), at code offset "));
+	SMLM_CHECK(unit, words_begin(""));
+
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	(void)run_out();
+	while (smlm_page_next_line() != SMLM_PAGE_NO_LINE)
+		continue;
+	SMLM_CHECK(unit, words_begin("The process 0 stopped: "));
+
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	(void)run_out();
+	smlm_page_stop();
+	SMLM_CHECK(unit, words_begin(""));
+}
+
+/* A refusal is told at the project file's line, and without one by its number. */
+static void
+test_refusal_words(smlm_unit_t *unit)
+{
+	static const char by_number[] = "The board refused the program: "
+	    "request_finds_no_entry, need 0. It has: GP0 ";
+	static char many[8192 + 2];
+	uint32_t count;
+	image_t image;
+	char *end;
+
+	blinker(unit, "GP23", 512, &image);
+	SMLM_CHECK_EQ(unit, start_project(&image, "a\x1b.toml\n"
+	    "need 2 Pin.output l\x7f" "d GP23\nclass 4 1 main\n"),
+	    SMLM_PAGE_START_NO_DEVICE);
+	SMLM_CHECK(unit, words_begin("a\\x1b.toml:2: l\\x7f" "d = \"GP23\": this board "
+	    "has no output pin GP23. It has: GP0 "));
+	SMLM_CHECK(unit, words_begin(""));
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_NO_DEVICE);
+	SMLM_CHECK(unit, words_begin(by_number));
+
+	/* What is no project file, and one of more needs than there is room for. */
+	SMLM_CHECK_EQ(unit, start_project(&image, "need 2"), SMLM_PAGE_START_NO_DEVICE);
+	SMLM_CHECK(unit, words_begin(by_number));
+	end = many + snprintf(many, sizeof(many), "a.toml\n");
+	for (uint32_t i = 0; i < 129; i++)
+		end += snprintf(end, 40, "need 2 Pin.output led GP23\n");
+	SMLM_CHECK_EQ(unit, start_project(&image, many), SMLM_PAGE_START_NO_DEVICE);
+	SMLM_CHECK(unit, words_begin(by_number));
+
+	/* A name that takes more than the words have room for. */
+	end = many + snprintf(many, sizeof(many), "a.toml\nneed 2 Pin.output ");
+	memset(end, 1, 4000);
+	(void)snprintf(end + 4000, 10, " GP23\n");
+	SMLM_CHECK_EQ(unit, start_project(&image, many), SMLM_PAGE_START_NO_DEVICE);
+	count = smlm_page_words();
+	SMLM_CHECK(unit, count > 8 && count <= 8192 + 4 &&
+	    memcmp(smlm_page_words_address() + count - 8, "\\x01...\n", 8) == 0);
+
+	SMLM_CHECK(unit, smlm_page_project_room_for(8192) != NULL);
+	SMLM_CHECK(unit, smlm_page_project_room_for(8193) == NULL);
+	SMLM_CHECK(unit, smlm_page_project_room_for(UINT32_MAX) == NULL);
+	SMLM_CHECK(unit, smlm_page_project_room_for(0) == NULL);
+}
+
 /* Any call with nothing started, and with any number. */
 static void
 test_any_order(smlm_unit_t *unit)
@@ -430,6 +554,8 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_lines),
 		SMLM_UNIT_CASE(test_clock),
 		SMLM_UNIT_CASE(test_later_start),
+		SMLM_UNIT_CASE(test_fault_words),
+		SMLM_UNIT_CASE(test_refusal_words),
 	};
 
 	return (smlm_unit_main(cases, sizeof(cases) / sizeof(cases[0]), argc,

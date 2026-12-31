@@ -59,6 +59,17 @@ SMLM_PAGE_IMPORT(clock) double	smlm_page_clock(void);
 SMLM_PAGE_EXPORT(room_for) uint8_t	*smlm_page_room_for(uint32_t bytes);
 
 /*
+ * Gives room, once there is an image's, for the bytes bytes of what the start is to
+ * know of the program's project file: its name in a line, and then the places that
+ * smlmc wrote with the image (smlmc build --places).  The caller writes them there
+ * before the start and never behind it.  Null for more than there is room for, and for
+ * none.  Without it, with other bytes than those, or once room is asked for again
+ * behind the start, the words on the program are smlm's for an image alone.
+ */
+SMLM_PAGE_EXPORT(project_room_for)
+uint8_t	*smlm_page_project_room_for(uint32_t bytes);
+
+/*
  * Judges the image in the room that was given last, loads it and starts it.  What the
  * program draws of chance follows from the word chance.  A second start needs a new
  * room.
@@ -106,5 +117,20 @@ SMLM_PAGE_EXPORT(next_line) int32_t	smlm_page_next_line(void);
 SMLM_PAGE_EXPORT(line_address) const uint8_t	*smlm_page_line_address(void);
 SMLM_PAGE_EXPORT(lines_lost) uint32_t	smlm_page_lines_lost(void);
 SMLM_PAGE_EXPORT(line_cut) bool	smlm_page_line_cut(void);
+
+/*
+ * Says in smlm's words what became of the program since the last call: why the board
+ * refused it, or of each process that a fault ended, where and why.  Processes past the
+ * SMLM_SLOT_REPORT_PROCESSES that a board's report lists are left out.  Gives their
+ * bytes' count, 0 for none; they are at smlm_page_words_address() until the next call.
+ * Each line ends in a newline.  Words that there is no room for are gone, and a line of
+ * three dots stands for them.  A name in the words is the program's, or its author's,
+ * and is escaped.
+ *
+ * There are none while a line that the program said waits: those are taken first.  Nor
+ * are there any of an image that the verdict refused.
+ */
+SMLM_PAGE_EXPORT(words) uint32_t	smlm_page_words(void);
+SMLM_PAGE_EXPORT(words_address) const uint8_t	*smlm_page_words_address(void);
 
 #endif /* !SMLM_PAGE_H */

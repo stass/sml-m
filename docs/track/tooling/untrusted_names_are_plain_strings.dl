@@ -1,0 +1,13 @@
+item(id: :untrusted_names_are_plain_strings, title: "Names of a project, an image and a report are plain strings that a sink takes unescaped", severity: :low) {
+  tag(name: :tooling).
+  tag(name: :simplify).
+  body(text: """
+    sink_text(to, need->field_untrusted) compiles: the fields that end in _untrusted are
+    const char * (tools/smlm/places.h, fault_words.h, runtime/src/slot_report.h), so that each
+    goes through sink_untrusted() is held by review and by the seeds raw_name and
+    raw_source_name. Fields of the type untrusted_text_t would make the misuse a compile
+    error. With it: project_t (places.h) splits into what a board's words need, the file's name
+    and the places, and what smlm alone has (the program's name, the text that it frees); and
+    the four comparisons of texts in tools/smlm-verify/sink.h get a header of their own.
+    """).
+}

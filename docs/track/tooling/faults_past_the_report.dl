@@ -1,0 +1,15 @@
+item(id: :faults_past_the_report, title: "A fault of a process past the 64 that a board's report lists is said by nobody", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  body(text: """
+    A report of the ready-made firmware lists 64 process slots (spec/slot, report_processes)
+    and counts the others in one line. board_say_faults (tools/smlm/program_words.c) says
+    nothing of that count, and report.c looks for changes among the listed slots alone. So of a
+    program with a class of 64 slots before a class whose process divides by zero, the page's
+    board says no word, while smlm on a computer names the process 64. smlm run on a real board
+    has the same report and the same words; that was read and not tried.
+    Ways out: the listed slots are the ones with something to tell; or the words speak of those
+    left out, a new sentence; or a board refuses more slots than a report lists.
+    Settled by that program on the page's board (check_page.rb): the fault is said.
+    """).
+}

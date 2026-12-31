@@ -4,24 +4,21 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#include <inttypes.h>
-#include <string.h>
-
 #include "admission.h"
 #include "container.h"
 #include "fault_words.h"
 #include "load.h"
-#include "section_file.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
+#include "untrusted_text.h"
 
 static void
-put_name(FILE *to, source_name_t name)
+put_name(sink_t to, source_name_t name)
 {
 #ifndef SMLM_BOARD_SEED_RAW_SOURCE_NAME
-	put_untrusted(to, (untrusted_text_t){ name.untrusted, name.length });
+	sink_untrusted(to, (untrusted_text_t){ name.untrusted, name.length });
 #else
-	fwrite(name.untrusted, 1, name.length, to);
+	to.take(to.context, name.untrusted, name.length);
 #endif
 }
 
@@ -57,7 +54,7 @@ static smlm_isa_fault_t
 fault_of(const char *name)
 {
 #define	SAME_NAME(enumerator, text)					\
-	if (strcmp(name, #text) == 0)					\
+	if (same_text(name, #text))					\
 		return (enumerator);
 	SMLM_ISA_FAULT_LIST(SAME_NAME)
 #undef SAME_NAME
@@ -72,6 +69,10 @@ what_it_did(const char *name)
 	case SMLM_ISA_FAULT_OVERFLOW:
 		return ("a number left the range of its type (Overflow)");
 	case SMLM_ISA_FAULT_DIVIDE_BY_ZERO:
+#ifdef SMLM_WORDS_SEED_ONE_WORD
+		/* Seeded fault: a word that smlm does not say. */
+		return ("it divided by nothing (DivideByZero)");
+#endif
 		return ("it divided by zero (DivideByZero)");
 	case SMLM_ISA_FAULT_BOUNDS:
 		return ("it went past the end of something (Bounds)");
@@ -97,14 +98,14 @@ what_it_did(const char *name)
 }
 
 static void
-say_who(FILE *to, const project_t *project, const fault_told_t *fault)
+say_who(sink_t to, const project_t *project, const fault_told_t *fault)
 {
 	if (project != NULL && fault->class_number < project->class_count) {
-		fputs("he process ", to);
-		put_untrusted(to, untrusted_string(
+		sink_text(to, "he process ");
+		sink_untrusted(to, untrusted_string(
 		    project->classes[fault->class_number].name_untrusted));
 	} else {
-		fprintf(to, "he process %" PRIu32, fault->process);
+		sink_numbered(to, "he process ", fault->process, "");
 	}
 }
 
@@ -115,48 +116,47 @@ say_who(FILE *to, const project_t *project, const fault_told_t *fault)
  * several calls share does not tell which was made.
  */
 static void
-say_library(FILE *to, const source_stop_t *stop)
+say_library(sink_t to, const source_stop_t *stop)
 {
 	const source_place_t *const at = &stop->at;
 
-	fputs(", in ", to);
+	sink_text(to, ", in ");
 	put_name(to, at->function);
-	fputs(", ", to);
+	sink_text(to, ", ");
 	put_name(to, at->file);
-	fprintf(to, ":%" PRIu32, at->line);
+	sink_numbered(to, ":", at->line, "");
 	if (stop->has_own) {
-		fputs(", reached from ", to);
+		sink_text(to, ", reached from ");
 		put_name(to, stop->own.function);
 	}
 }
 
 /* "smlm: blink.img: t", or "T" where the project names whose the fault was. */
 static void
-say_image(FILE *to, const fault_told_t *fault)
+say_image(sink_t to, const fault_told_t *fault)
 {
 	if (fault->image_untrusted == NULL) {
-		fputc('T', to);
+		sink_text(to, "T");
 		return;
 	}
-	fputs("smlm: ", to);
-	put_untrusted(to, untrusted_string(fault->image_untrusted));
-	fputs(": t", to);
+	sink_text(to, "smlm: ");
+	sink_untrusted(to, untrusted_string(fault->image_untrusted));
+	sink_text(to, ": t");
 }
 
 void
-fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
+fault_say_unknown(sink_t to, const project_t *project, const fault_told_t *fault,
     uint32_t count)
 {
 	say_image(to, fault);
 	say_who(to, project, fault);
 	if (count == 1)
-		fputs(" stopped by a fault once. Nothing more is known of it",
-		    to);
+		sink_text(to, " stopped by a fault once. Nothing more is known of it");
 	else
-		fprintf(to, " stopped by a fault %" PRIu32 " times. Nothing more "
-		    "is known of these", count);
-	fputs(fault->started_again ? ": it has started again since.\n" :
-	    ": another process had begun in its place.\n", to);
+		sink_numbered(to, " stopped by a fault ", count,
+		    " times. Nothing more is known of these");
+	sink_text(to, fault->started_again ? ": it has started again since.\n" :
+	    ": another process had begun in its place.\n");
 }
 
 /*
@@ -165,7 +165,7 @@ fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
  * whether the image told it.
  */
 static bool
-say_place(FILE *to, const fault_image_t *image, const project_t *project,
+say_place(sink_t to, const fault_image_t *image, const project_t *project,
     const fault_told_t *told, source_stop_t *stop)
 {
 	const bool placed = source_map_stop(&image->lines, told->offset,
@@ -173,7 +173,7 @@ say_place(FILE *to, const fault_image_t *image, const project_t *project,
 
 	if (stop->has_own) {
 		put_name(to, stop->own.file);
-		fprintf(to, ":%" PRIu32 ": t", stop->own.line);
+		sink_numbered(to, ":", stop->own.line, ": t");
 	} else {
 		say_image(to, told);
 	}
@@ -183,42 +183,42 @@ say_place(FILE *to, const fault_image_t *image, const project_t *project,
 
 /* Says in that line what its beginning leaves out of the place. */
 static void
-say_place_rest(FILE *to, bool placed, const source_stop_t *stop, uint32_t offset)
+say_place_rest(sink_t to, bool placed, const source_stop_t *stop, uint32_t offset)
 {
 	if (placed && stop->at.in_library)
 		say_library(to, stop);
 	if (!placed)
-		fprintf(to, ", at code offset %" PRIu32, offset);
+		sink_numbered(to, ", at code offset ", offset, "");
 }
 
 void
-fault_say(FILE *to, const fault_image_t *image, const project_t *project,
+fault_say(sink_t to, const fault_image_t *image, const project_t *project,
     const fault_told_t *fault)
 {
 	const char *const did = what_it_did(fault->name_untrusted);
 	source_stop_t stop = { .has_own = false };
 	const bool placed = say_place(to, image, project, fault, &stop);
 
-	fputs(" stopped: ", to);
+	sink_text(to, " stopped: ");
 	if (did != NULL) {
-		fputs(did, to);
+		sink_text(to, did);
 	} else {
-		fputs("it ended by the fault ", to);
-		put_untrusted(to, untrusted_string(fault->name_untrusted));
+		sink_text(to, "it ended by the fault ");
+		sink_untrusted(to, untrusted_string(fault->name_untrusted));
 	}
 	say_place_rest(to, placed, &stop, fault->offset);
-	fputc('.', to);
+	sink_text(to, ".");
 }
 
 void
-wait_say(FILE *to, const fault_image_t *image, const fault_told_t *wait)
+wait_say(sink_t to, const fault_image_t *image, const fault_told_t *wait)
 {
 	source_stop_t stop = { .has_own = false };
 	const bool placed = say_place(to, image, NULL, wait, &stop);
 
-	fputs(" waits here", to);
+	sink_text(to, " waits here");
 	say_place_rest(to, placed, &stop, wait->offset);
-	fputs(", and nobody can send it a message any more.\n", to);
+	sink_text(to, ", and nobody can send it a message any more.\n");
 }
 
 /* ---- a size that ran out --------------------------------------------------- */
@@ -270,44 +270,46 @@ bytes_of(const smlm_class_t *c, const memory_key_t *key)
  * class's own table, or in a table that the file is to get.
  */
 static void
-say_where(FILE *to, const project_t *project, const project_class_t *class,
+say_where(sink_t to, const project_t *project, const project_class_t *class,
     uint32_t line)
 {
 	if (project == NULL) {
-		fputs(", write in the project file:\n", to);
+		sink_text(to, ", write in the project file:\n");
 		return;
 	}
 	if (line != 0)
-		fprintf(to, ", change line %" PRIu32 " of ", line);
+		sink_numbered(to, ", change line ", line, " of ");
 	else if (class->line != 0)
-		fprintf(to, ", add to the table on line %" PRIu32 " of ",
-		    class->line);
+		sink_numbered(to, ", add to the table on line ", class->line,
+		    " of ");
 	else
-		fputs(", add to ", to);
-	put_untrusted(to, untrusted_string(project->file_untrusted));
-	fputs(":\n", to);
+		sink_text(to, ", add to ");
+	sink_untrusted(to, untrusted_string(project->file_untrusted));
+	sink_text(to, ":\n");
 }
 
 /* What the process had of key, as far as the sentence of it. */
 static void
-say_had(FILE *to, const fault_image_t *image, const memory_key_t *key,
+say_had(sink_t to, const fault_image_t *image, const memory_key_t *key,
     uint32_t bytes, bool stated)
 {
 	const uint32_t sharing = image->heap.sharing;
 
 	if (key->name != NULL) {
-		fprintf(to, "Its %s is %" PRIu32 " bytes%s.", key->name, bytes,
-		    stated ? "" : ", the default");
+		sink_text(to, "Its ");
+		sink_text(to, key->name);
+		sink_numbered(to, " is ", bytes, stated ? " bytes." :
+		    " bytes, the default.");
 		return;
 	}
-	fputs("It had ", to);
+	sink_text(to, "It had ");
 	heap_say_bytes(to, bytes);
-	fputs(" for its data", to);
+	sink_text(to, " for its data");
 	if (!stated)
-		fprintf(to, ", the usual size for %s%" PRIu32 " process%s",
-		    sharing == 1 ? "" : "each of ", sharing,
-		    sharing == 1 ? "" : "es");
-	fputc('.', to);
+		sink_numbered(to, sharing == 1 ? ", the usual size for " :
+		    ", the usual size for each of ", sharing,
+		    sharing == 1 ? " process" : " processes");
+	sink_text(to, ".");
 }
 
 /* Whether a board gave less than the usual bytes; a given of 0 is no board's. */
@@ -327,57 +329,58 @@ is_short(uint32_t given_bytes, uint32_t usual_bytes)
  * process states is taken from the ones that share.
  */
 static void
-say_short(FILE *to, const fault_image_t *image, const project_t *project,
+say_short(sink_t to, const fault_image_t *image, const project_t *project,
     uint32_t given_bytes)
 {
-	fputs("It needed more than the ", to);
+	sink_text(to, "It needed more than the ");
 	heap_say_bytes(to, given_bytes);
-	fputs(" that this board could give its data. ", to);
+	sink_text(to, " that this board could give its data. ");
 	if (image->class_count == 1) {
-		fputs("Make it keep less at once, for example a shorter list.\n",
-		    to);
+		sink_text(to, "Make it keep less at once, for example a "
+		    "shorter list.\n");
 		return;
 	}
-	fputs("Make it keep less at once, or give another process less than ",
-	    to);
+	sink_text(to, "Make it keep less at once, or give another process less than ");
 	heap_say_bytes(to, given_bytes);
-	fputs(" with heap_space_bytes in ", to);
-	put_untrusted(to, untrusted_string(project == NULL ?
+	sink_text(to, " with heap_space_bytes in ");
+	sink_untrusted(to, untrusted_string(project == NULL ?
 	    "the project file" : project->file_untrusted));
-	fputs(".\n", to);
+	sink_text(to, ".\n");
 }
 
 static void
-say_size(FILE *to, const fault_image_t *image, const memory_key_t *key,
+say_size(sink_t to, const fault_image_t *image, const memory_key_t *key,
     uint32_t bytes, const project_t *project, const project_class_t *class)
 {
 	const uint32_t line = class == NULL ? 0 : class->sizes[key->key].line;
 
 	say_had(to, image, key, bytes, class == NULL || line != 0);
 	if (key->key == PROJECT_SCRATCH)
-		fputs(" That may be what ran out, or the limit that the program "
-		    "gave the region.", to);
-	fputs(key->key == PROJECT_HEAP ?
-	    " To try more, if the board has room" : " To try more", to);
+		sink_text(to, " That may be what ran out, or the limit that the "
+		    "program gave the region.");
+	sink_text(to, key->key == PROJECT_HEAP ?
+	    " To try more, if the board has room" : " To try more");
 	say_where(to, class == NULL ? NULL : project, class, line);
 	if (class == NULL || class->line == 0)
-		fputs("    [[process]]\n", to);
+		sink_text(to, "    [[process]]\n");
 	/* Sizes are whole words, and twice the largest is no size. */
-	fprintf(to, "    %s = %" PRIu32 "\n", project_size_names[key->key],
-	    bytes > UINT32_MAX / 2 ? UINT32_MAX - 3 : 2 * bytes);
+	sink_text(to, "    ");
+	sink_text(to, project_size_names[key->key]);
+	sink_numbered(to, " = ", bytes > UINT32_MAX / 2 ? UINT32_MAX - 3 :
+	    2 * bytes, "\n");
 }
 
 void
-lines_say_missing(FILE *to, const fault_image_t *image)
+lines_say_missing(sink_t to, const fault_image_t *image)
 {
 	if (image->lines.run_count == 0)
-		fputs(image->has_debug ? "The image's lines of the source are "
+		sink_text(to, image->has_debug ? "The image's lines of the source are "
 		    "damaged. Build it again.\n" : "The image was built without the "
-		    "lines of its source. smlmc build --debug keeps them.\n", to);
+		    "lines of its source. smlmc build --debug keeps them.\n");
 }
 
 void
-fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
+fault_say_more(sink_t to, const fault_image_t *image, const project_t *project,
     const fault_told_t *fault)
 {
 	const memory_key_t *const key = key_of(fault_of(fault->name_untrusted));

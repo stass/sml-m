@@ -41,6 +41,7 @@
 #include "board_ask.h"
 #include "board_lock.h"
 #include "console.h"
+#include "file_sink.h"
 #include "host_loop.h"
 #include "output.h"
 #include "watch_port.h"
@@ -395,7 +396,8 @@ fares(void *context, const board_program_t *program,
 	words_t w;
 
 	begin_words(&w, stdout);
-	board_say_faults(w.to, program, was, report);
+	board_say_faults(file_sink(w.to), &program->faults, program->project,
+	    was, report);
 	end_words(context, &w, stdout);
 }
 

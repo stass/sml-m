@@ -18,7 +18,7 @@
 #include <stdio.h>
 
 #include "fault_words.h"
-#include "project.h"
+#include "places.h"
 #include "untrusted_text.h"
 
 /*

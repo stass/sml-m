@@ -23,7 +23,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "untrusted_text.h"
+#include "file_sink.h"
 
 /* A file's bytes, read into memory the caller frees. */
 typedef struct section_file {

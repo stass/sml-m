@@ -108,12 +108,12 @@ static void
 run_places(const uint8_t *text, size_t size)
 {
 	project_t project = { .text = NULL };
-	char *const copy = malloc(size + 1);
+	/* Of the text's own size, so that a read past it is found. */
+	char *const copy = malloc(size > 0 ? size : 1);
 
 	REQUIRE(copy != NULL);
 	if (size > 0)
 		memcpy(copy, text, size);
-	copy[size] = '\0';
 	if (project_take_places(&project, copy, size)) {
 		for (size_t i = 0; i < project.need_count; i++) {
 			const project_need_t *const need = &project.needs[i];

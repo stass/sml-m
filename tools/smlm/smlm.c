@@ -504,12 +504,12 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
 	fault_image_t lines;
 
 	fault_image_read(&lines, image->file.bytes, image->file.size);
-	fault_say(stderr, &lines, NULL, &fault);
+	fault_say(file_sink(stderr), &lines, NULL, &fault);
 	if (health->state == SMLM_PROCESS_RESTARTING ||
 	    (health->state == SMLM_PROCESS_LIVE && started_again(health)))
 		fputs(" It starts again.", stderr);
 	fputc('\n', stderr);
-	fault_say_more(stderr, &lines, NULL, &fault);
+	fault_say_more(file_sink(stderr), &lines, NULL, &fault);
 }
 
 /*
@@ -536,7 +536,8 @@ say_faults(const watched_t *w)
 			said[p] = health.faults;
 			kept = health.end == SMLM_END_FAULTED;
 			if (fresh > kept)
-				fault_say_unknown(stderr, NULL, &(fault_told_t){
+				fault_say_unknown(file_sink(stderr), NULL,
+				    &(fault_told_t){
 				    .image_untrusted = w->images[i].path,
 				    .process = p,
 				    .started_again = started_again(&health) },
@@ -581,13 +582,13 @@ say_waits_of(const watched_t *w, uint32_t app, uint32_t room)
 		    (smlm_app_id_t){ .number = app + 1 }, p, &place))
 			continue;
 		if (waits++ < room)
-			wait_say(stderr, &lines, &(fault_told_t){
+			wait_say(file_sink(stderr), &lines, &(fault_told_t){
 			    .image_untrusted = image->path, .process = p,
 			    .offset = place.at, .callers = place.callers,
 			    .caller_count = place.caller_count });
 	}
 	if (waits != 0 && room != 0)
-		lines_say_missing(stderr, &lines);
+		lines_say_missing(file_sink(stderr), &lines);
 	return (waits);
 }
 
@@ -1168,19 +1169,11 @@ static bool
 read_places(project_t *project, const char *path)
 {
 	section_file_t file;
-	char *text;
 
 	if (!section_read(TOOL, untrusted_string(path), PLACES_MAX,
 	    &file))
 		return (false);
-	text = realloc(file.bytes, file.size + 1);
-	if (text == NULL) {
-		free(file.bytes);
-		say(NULL, "out of memory");
-		return (false);
-	}
-	text[file.size] = '\0';
-	if (project_take_places(project, text, file.size))
+	if (project_take_places(project, (char *)file.bytes, file.size))
 		return (true);
 	say(NULL, "smlmc is not of this smlm's release: use the two of one "
 	    "release");

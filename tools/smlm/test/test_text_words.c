@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "file_sink.h"
 #include "heap_image.h"
 #include "shown_words.h"
 #include "text_words.h"

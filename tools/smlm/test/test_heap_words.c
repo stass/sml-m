@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "file_sink.h"
 #include "heap_image.h"
 #include "heap_words.h"
 #include "unit.h"
@@ -38,7 +39,7 @@ says(const shared_heap_t *heap, const char *words)
 
 	if (f == NULL)
 		return (false);
-	heap_say_unfit(f, heap);
+	heap_say_unfit(file_sink(f), heap);
 	rewind(f);
 	text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
 	fclose(f);

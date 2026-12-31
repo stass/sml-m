@@ -16,7 +16,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
+
+#include "sink.h"
 
 /*
  * The heap that the processes of an app share: its usual and its least size in
@@ -41,12 +42,12 @@ void	shared_heap_read(shared_heap_t *out, const uint8_t *quotas,
 bool	shared_heap_can_be(const shared_heap_t *heap, uint32_t given_bytes);
 
 /* A size as a person reads it: "68 KB", rounded down, or below 1 KB "512 bytes". */
-void	heap_say_bytes(FILE *to, uint32_t bytes);
+void	heap_say_bytes(sink_t to, uint32_t bytes);
 
 /*
  * Says that the program does not fit on the board even with the least size, in one
  * sentence without its newline.  Of an image whose processes share a heap.
  */
-void	heap_say_unfit(FILE *to, const shared_heap_t *heap);
+void	heap_say_unfit(sink_t to, const shared_heap_t *heap);
 
 #endif /* !SMLM_HEAP_WORDS_H */

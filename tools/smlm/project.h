@@ -21,67 +21,10 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "places.h"
 #include "tool_run.h"
 
-#define	PROJECT_NAME_BYTES	256
 #define	PROJECT_PATH_BYTES	1024
-
-/* The memory keys of a process class. */
-typedef enum project_size_key {
-	PROJECT_STACK,
-	PROJECT_HEAP,
-	PROJECT_SCRATCH,
-	PROJECT_MAILBOX,
-	PROJECT_SIZES,
-} project_size_key_t;
-
-/*
- * What a program's image holds of the project file, with the line that states
- * it, or line 0 where the file does not: each need, by its number, with the name
- * of its kind, its field, the device it asks for and the value of each parameter
- * of the kind, stated or a default; and each process class, by its number, with its
- * memory, 0 bytes where the image has none of a key.  The values are texts
- * KEY=VALUE, each behind the zero byte of the one before it.
- */
-typedef struct project_need {
-	uint32_t	line;
-	const char	*kind_untrusted;
-	const char	*field_untrusted;
-	const char	*asked_untrusted;
-	const char	*values_untrusted;	/* the first, if any */
-	size_t		 value_count;
-} project_need_t;
-
-typedef struct project_size {
-	uint32_t	line;
-	uint32_t	bytes;
-} project_size_t;
-
-typedef struct project_class {
-	uint32_t	line;
-	uint32_t	slots;
-	const char	*name_untrusted;
-	project_size_t	sizes[PROJECT_SIZES];
-} project_class_t;
-
-/* The names of the memory keys, as a project file writes them. */
-extern const char *const	project_size_names[PROJECT_SIZES];
-
-/*
- * A project: its name, its two files, and once it is built its places.  text
- * holds the words that the places point into.  It is to begin all zero.
- */
-typedef struct project {
-	char		name_untrusted[PROJECT_NAME_BYTES];
-	char		file_untrusted[PROJECT_NAME_BYTES];
-	char		program_untrusted[PROJECT_NAME_BYTES];
-
-	char		*text;
-	project_need_t	*needs;
-	size_t		need_count;
-	project_class_t	*classes;
-	size_t		class_count;
-} project_t;
 
 /*
  * Finds the project of the current directory; false, with why on the stream
@@ -100,19 +43,9 @@ tool_end_t	project_build(const project_t *project, const char *image,
 
 /*
  * Reads the places from the length bytes at text, which the project takes as
- * its own, a zero byte after them.  False when they are not places.
+ * its own.  False when they are not places.
  */
 bool	project_take_places(project_t *project, char *text, size_t length);
-
-/*
- * The value of the need's parameter of this name; false where the need has none, or one
- * that is not a number from 0 to UINT32_MAX.
- */
-bool	project_value(const project_need_t *need, const char *key,
-	    uint32_t *value);
-
-/* The text of that value, or NULL where the need has none. */
-const char *project_text(const project_need_t *need, const char *key);
 
 /* Frees what the places hold. */
 void	project_release(project_t *project);

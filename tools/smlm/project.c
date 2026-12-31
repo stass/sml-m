@@ -27,13 +27,6 @@
 /* Longer than any build: smlmc is ended by the person, or by this at last. */
 #define	BUILD_SECONDS	3600
 
-const char *const	project_size_names[PROJECT_SIZES] = {
-	[PROJECT_STACK] = "stack_bytes",
-	[PROJECT_HEAP] = "heap_space_bytes",
-	[PROJECT_SCRATCH] = "scratch_bytes",
-	[PROJECT_MAILBOX] = "mailbox_bytes",
-};
-
 /* ---- the files ----------------------------------------------------------- */
 
 static bool
@@ -151,167 +144,18 @@ project_build(const project_t *project, const char *image, const char *places,
 
 /* ---- the places ------------------------------------------------------------ */
 
-/*
- * The next word of a line, which ends at a space or with the line, or NULL when
- * none is left.  It is cut out in place.
- */
-static const char *
-next_word(char **at)
-{
-	char *const word = *at;
-	char *space;
-
-	if (word == NULL || word[0] == '\0' || word[0] == ' ')
-		return (NULL);
-	space = strchr(word, ' ');
-	if (space != NULL)
-		*space++ = '\0';
-	*at = space;
-	return (word);
-}
-
-static bool
-read_number(const char *digits, uint32_t *out)
-{
-	uint64_t value = 0;
-
-	if (digits[0] == '\0')
-		return (false);
-	for (const char *c = digits; *c != '\0'; c++) {
-		if (*c < '0' || *c > '9')
-			return (false);
-		value = value * 10 + (uint64_t)(*c - '0');
-		if (value > UINT32_MAX)
-			return (false);
-	}
-	*out = (uint32_t)value;
-	return (true);
-}
-
-static bool
-next_number(char **at, uint32_t *out)
-{
-	const char *const word = next_word(at);
-
-	return (word != NULL && read_number(word, out));
-}
-
-/* The words KEY=VALUE to the line's end. */
-static bool
-take_values(project_need_t *need, char *at)
-{
-	need->values_untrusted = at;
-	while (at != NULL) {
-		const char *const word = next_word(&at);
-
-		if (word == NULL || word[0] == '=' || strchr(word, '=') == NULL)
-			return (false);
-		need->value_count++;
-	}
-	return (true);
-}
-
-static bool
-take_need(project_t *project, char *at)
-{
-	project_need_t *const need = &project->needs[project->need_count++];
-
-	return (next_number(&at, &need->line) &&
-	    (need->kind_untrusted = next_word(&at)) != NULL &&
-	    (need->field_untrusted = next_word(&at)) != NULL &&
-	    (need->asked_untrusted = next_word(&at)) != NULL &&
-	    take_values(need, at));
-}
-
-const char *
-project_text(const project_need_t *need, const char *key)
-{
-	const size_t length = strlen(key);
-	const char *word = need->values_untrusted;
-
-	for (size_t i = 0; i < need->value_count; i++) {
-		if (strncmp(word, key, length) == 0 && word[length] == '=')
-			return (word + length + 1);
-		word += strlen(word) + 1;
-	}
-	return (NULL);
-}
-
-bool
-project_value(const project_need_t *need, const char *key, uint32_t *value)
-{
-	const char *const text = project_text(need, key);
-
-	return (text != NULL && read_number(text, value));
-}
-
-static bool
-take_class(project_t *project, char *at)
-{
-	project_class_t *const class = &project->classes[project->class_count++];
-
-	return (next_number(&at, &class->line) &&
-	    next_number(&at, &class->slots) &&
-	    (class->name_untrusted = next_word(&at)) != NULL && at == NULL);
-}
-
-static bool
-take_size(project_t *project, char *at)
-{
-	project_size_t size;
-	const char *key;
-
-	if (project->class_count == 0 || !next_number(&at, &size.line) ||
-	    !next_number(&at, &size.bytes) || (key = next_word(&at)) == NULL ||
-	    at != NULL)
-		return (false);
-	for (size_t i = 0; i < PROJECT_SIZES; i++) {
-		if (strcmp(key, project_size_names[i]) == 0) {
-			project->classes[project->class_count - 1].sizes[i] =
-			    size;
-			return (true);
-		}
-	}
-	return (false);
-}
-
-static bool
-take_line(project_t *project, char *line)
-{
-	const char *const kind = next_word(&line);
-
-	if (kind == NULL)
-		return (false);
-	if (strcmp(kind, "need") == 0)
-		return (take_need(project, line));
-	if (strcmp(kind, "class") == 0)
-		return (take_class(project, line));
-	return (strcmp(kind, "size") == 0 && take_size(project, line));
-}
-
 bool
 project_take_places(project_t *project, char *text, size_t length)
 {
 	size_t lines = 0;
-	char *end;
 
 	project->text = text;
-	if (memchr(text, '\0', length) != NULL ||
-	    (length > 0 && text[length - 1] != '\n'))
-		return (false);
 	for (size_t i = 0; i < length; i++)
 		lines += text[i] == '\n';
 	project->needs = calloc(lines + 1, sizeof(project->needs[0]));
 	project->classes = calloc(lines + 1, sizeof(project->classes[0]));
-	if (project->needs == NULL || project->classes == NULL)
-		return (false);
-	for (char *line = text; line < text + length; line = end + 1) {
-		end = strchr(line, '\n');
-		*end = '\0';
-		if (!take_line(project, line))
-			return (false);
-	}
-	return (true);
+	return (project->needs != NULL && project->classes != NULL &&
+	    places_read(project, text, length, lines));
 }
 
 void

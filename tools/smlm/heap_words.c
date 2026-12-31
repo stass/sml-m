@@ -4,8 +4,6 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#include <inttypes.h>
-
 #include "admission.h"
 #include "heap_words.h"
 #include "smlm_image.h"
@@ -47,25 +45,23 @@ shared_heap_can_be(const shared_heap_t *heap, uint32_t given_bytes)
 }
 
 void
-heap_say_bytes(FILE *to, uint32_t bytes)
+heap_say_bytes(sink_t to, uint32_t bytes)
 {
-	if (bytes < KB)
-		fprintf(to, "%" PRIu32 " bytes", bytes);
-	else
-		fprintf(to, "%" PRIu32 " KB", bytes / KB);
+	sink_number(to, bytes < KB ? bytes : bytes / KB);
+	sink_text(to, bytes < KB ? " bytes" : " KB");
 }
 
 void
-heap_say_unfit(FILE *to, const shared_heap_t *heap)
+heap_say_unfit(sink_t to, const shared_heap_t *heap)
 {
-	fputs("This program does not fit on this board, even with only ", to);
+	sink_text(to, "This program does not fit on this board, even with only ");
 	heap_say_bytes(to, heap->least_bytes);
 	if (heap->processes == 1)
-		fputs(" for its data.", to);
+		sink_text(to, " for its data.");
 	else if (heap->sharing == heap->processes)
-		fprintf(to, " for the data of each of its processes (at most %"
-		    PRIu32 ").", heap->processes);
+		sink_numbered(to, " for the data of each of its processes (at "
+		    "most ", heap->processes, ").");
 	else
-		fputs(" for the data of each process that states no "
-		    "heap_space_bytes.", to);
+		sink_text(to, " for the data of each process that states no "
+		    "heap_space_bytes.");
 }

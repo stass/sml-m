@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "fault_words.h"
+#include "file_sink.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
 #include "unit.h"
@@ -149,9 +150,9 @@ says_of(uint32_t heap, uint32_t given, smlm_isa_fault_t kind, uint32_t offset,
 			image.heap.sharing += project->classes[i].slots;
 	for (int i = 0; i < 4; i++)
 		heap_at[i] = (uint8_t)(heap >> 8 * i);
-	fault_say(f, &image, project, &fault);
+	fault_say(file_sink(f), &image, project, &fault);
 	fputc('\n', f);
-	fault_say_more(f, &image, project, &fault);
+	fault_say_more(file_sink(f), &image, project, &fault);
 	rewind(f);
 	text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
 	fclose(f);

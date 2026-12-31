@@ -37,6 +37,7 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "file_sink.h"
 #include "rom_answer.h"
 #include "rom_command.h"
 #include "sha256.h"
@@ -330,7 +331,8 @@ fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
 	(void)context;
-	board_say_faults(rig.words, program, was, report);
+	board_say_faults(file_sink(rig.words), &program->faults,
+	    program->project, was, report);
 }
 
 /* No other command has a board here. */

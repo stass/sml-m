@@ -49,6 +49,7 @@
 
 #include "bluetooth_words.h"
 #include "fault_words.h"
+#include "program_words.h"
 #include "project.h"
 #include "serial_ports.h"
 #include "slot_report.h"
@@ -466,41 +467,25 @@ void	board_say_port(FILE *to, const board_port_t *port);
 void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
     bool failed);
 
-/*
- * The next four say what the board has of the program, in the words of its
- * project file, or without a project in the report's own numbers.
- */
-
-/* That the program runs, with its devices. */
+/* Says that the program runs, with its devices; program_words.h has its faults. */
 void	board_say_running(FILE *to, const board_program_t *program);
-
-/*
- * What fares() is told: each process that ended by a fault, but for the ends that was has
- * too.  Of a board that gave the program less than usual for its data only a process that
- * ran out of memory says so: nobody can tell of another whether it ever will.
- */
-void	board_say_faults(FILE *to, const board_program_t *program,
-    const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
 /* What says() is told, in lines that are each whole. */
 void	board_say_said(FILE *to, const board_program_t *program,
     const smlm_slot_said_t *said, text_news_t news);
 
 /*
- * Why the board refused the program; release is this smlm's own, and chip the board's,
- * NULL for one on a serial port.
+ * Says why the board refused the program; of an image that it does not run, where the
+ * board is of another release than this smlm, what board_say_releases() does.
  */
-void	board_say_refusal(FILE *to, const board_program_t *program,
+void	board_say_refused(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *report, const board_chip_t *chip,
     const char *release);
 
 /*
- * Whether a program that stopped did so otherwise than by returning, or had a fault
- * after which the engine started nothing again.
+ * Says that the board and this smlm are of two releases, and what to do; release is
+ * this smlm's own, and chip the board's, NULL for one on a serial port.
  */
-bool	board_has_fault(const smlm_slot_report_t *report);
-
-/* That the board and this smlm are of two releases, and what to do; chip as above. */
 void	board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
     const board_chip_t *chip, const char *release);
 

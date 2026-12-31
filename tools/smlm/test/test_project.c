@@ -228,7 +228,7 @@ refusal_of(const fault_image_t *faults, const char *places, const char *lines,
 		program.project = &project;
 	if (faults != NULL)
 		program.faults = *faults;
-	board_say_refusal(f, &program, &reader.report,
+	board_say_refused(f, &program, &reader.report,
 	    board_chip_of(USB_PRODUCT_LOADER), release);
 	keep(f);
 	project_release(&project);

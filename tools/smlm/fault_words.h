@@ -19,10 +19,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 
 #include "heap_words.h"
-#include "project.h"
+#include "places.h"
+#include "sink.h"
 #include "source_map.h"
 
 /*
@@ -68,7 +68,7 @@ void	fault_image_read(fault_image_t *out, const uint8_t *image, size_t size);
  * (DivideByZero)."  Of an image without lines it gives the code offset.
  * project may be NULL.
  */
-void	fault_say(FILE *to, const fault_image_t *image,
+void	fault_say(sink_t to, const fault_image_t *image,
     const project_t *project, const fault_told_t *fault);
 
 /*
@@ -76,7 +76,7 @@ void	fault_say(FILE *to, const fault_image_t *image,
  * that ran out what it is and what to write to try more, or what else to do on a
  * board that has no more to give.  None for the others.
  */
-void	fault_say_more(FILE *to, const fault_image_t *image,
+void	fault_say_more(sink_t to, const fault_image_t *image,
     const project_t *project, const fault_told_t *fault);
 
 /*
@@ -85,7 +85,7 @@ void	fault_say_more(FILE *to, const fault_image_t *image,
  * again and ended, before anyone looked.  Of fault it reads whose they are and
  * started_again.
  */
-void	fault_say_unknown(FILE *to, const project_t *project,
+void	fault_say_unknown(sink_t to, const project_t *project,
     const fault_told_t *fault, uint32_t count);
 
 /*
@@ -94,9 +94,9 @@ void	fault_say_unknown(FILE *to, const project_t *project,
  * message any more."  Of wait it reads the image, the process, the offset and the
  * callers.
  */
-void	wait_say(FILE *to, const fault_image_t *image, const fault_told_t *wait);
+void	wait_say(sink_t to, const fault_image_t *image, const fault_told_t *wait);
 
 /* Says why the image has no line of the source for a place, where it has none. */
-void	lines_say_missing(FILE *to, const fault_image_t *image);
+void	lines_say_missing(sink_t to, const fault_image_t *image);
 
 #endif /* !SMLM_FAULT_WORDS_H */

@@ -18,6 +18,7 @@
 #include "hosted/stdlib.h"
 #include "light.h"
 #include "page.h"
+#include "page_words.h"
 #include "pins.h"
 #include "schemas.h"
 #include "smlm_image.h"
@@ -140,12 +141,19 @@ clear(void)
 	board.lines_told = 0;
 }
 
-void
-smlm_page_stop(void)
+static void
+end_program(void)
 {
 	if (board.engine != NULL)
 		smlm_reset_devices(board.engine);
 	clear();
+}
+
+void
+smlm_page_stop(void)
+{
+	end_program();
+	smlm_page_words_clear();
 }
 
 uint8_t *
@@ -177,21 +185,20 @@ judged(const smlm_image_t *image, smlm_page_start_t *out)
 	return (verdict.kind == IMAGE_ADMITTED);
 }
 
-/* An engine for the one app in an arena of null bytes, or null. */
+/* An engine for the one app in an arena of null bytes, or null; *config is its own. */
 static smlm_engine_t *
-new_engine(uint32_t chance)
+new_engine(uint32_t chance, smlm_config_t *config)
 {
 	const smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL,
 	    .base = board.arena, .bytes = sizeof(board.arena) };
 	const smlm_port_t port = { .now = port_now, .alarm = port_alarm,
 	    .tick_hz = TICK_HZ, .chance = chance };
 	smlm_engine_t *engine;
-	smlm_config_t config;
 
 	__builtin_memset(board.arena, 0, sizeof(board.arena));
 	if (!smlm_ready_config(sizeof(board.arena), smlm_kinds_table,
-	    SMLM_KINDS_COUNT, &smlm_board, &config) ||
-	    smlm_init(&engine, &arena, 1, &config, &port) != SMLM_OK)
+	    SMLM_KINDS_COUNT, &smlm_board, config) ||
+	    smlm_init(&engine, &arena, 1, config, &port) != SMLM_OK)
 		return (NULL);
 	return (engine);
 }
@@ -230,6 +237,8 @@ smlm_page_start(uint32_t chance)
 	const smlm_image_t image = { .bytes = board.image,
 	    .size = board.image_bytes };
 	smlm_page_start_t answer;
+	smlm_config_t config;
+	smlm_err loaded;
 
 	if (image.size == 0)
 		return (SMLM_PAGE_START_NO_PROGRAM);
@@ -237,15 +246,16 @@ smlm_page_start(uint32_t chance)
 	if (!judged(&image, &answer))
 		return (answer);
 	begin_time();
-	board.engine = new_engine(chance);
+	board.engine = new_engine(chance, &config);
 	if (board.engine == NULL)
 		return (SMLM_PAGE_START_NOT_LOADED);
-	answer = answer_of(smlm_ready_load(board.engine, &image));
-	if (answer != SMLM_PAGE_START_STARTED)
-		smlm_page_stop();
+	loaded = smlm_ready_load(board.engine, &image);
+	smlm_page_words_begin(&config, board.engine, &image, loaded);
+	if (loaded != SMLM_OK)
+		end_program();
 	else
 		board.wake = 0;
-	return (answer);
+	return (answer_of(loaded));
 }
 
 uint32_t
@@ -329,4 +339,16 @@ bool
 smlm_page_line_cut(void)
 {
 	return (board.line_cut);
+}
+
+uint32_t
+smlm_page_words(void)
+{
+	smlm_text_item_t item;
+
+	if (board.engine != NULL &&
+	    smlm_text_next(board.engine, the_app, &item) &&
+	    item.kind != SMLM_TEXT_NOTHING)
+		return (0);
+	return (smlm_page_words_make(port_now(NULL)));
 }

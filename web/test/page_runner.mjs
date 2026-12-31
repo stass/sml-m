@@ -2,7 +2,7 @@
 //
 // What page_runner.c does and prints, of the board's WebAssembly module:
 //
-//	node page_runner.mjs MODULE IMAGE FUEL RUNS
+//	node page_runner.mjs MODULE IMAGE FUEL RUNS [PROJECT]
 
 import { readFileSync } from "node:fs";
 
@@ -16,7 +16,7 @@ let clock = 0;
 const lines = [];
 const print = (line) => lines.push(line);
 
-const [modulePath, imagePath, fuel, runs] = process.argv.slice(2);
+const [modulePath, imagePath, fuel, runs, projectPath] = process.argv.slice(2);
 const { instance } = await WebAssembly.instantiate(readFileSync(modulePath), {
   page: { clock: () => clock },
 });
@@ -51,12 +51,19 @@ function printLines() {
   }
 }
 
+function printWords() {
+  const count = board.words();
+  const words = Buffer.from(bytesAt(board.words_address(), count)).toString("utf8");
+  for (const line of words.split("\n").slice(0, -1)) print(`> ${line}`);
+}
+
 function run() {
   let wake = 0;
   for (let i = 0; i < Number(runs) && wake !== Infinity; i++) {
     board.run(Number(fuel));
     printLevels();
     printLines();
+    printWords();
     wake = board.wake_time();
     if (wake === 0) clock += A_RUN_US;
     else if (wake !== Infinity && wake > clock) clock = wake;
@@ -70,14 +77,23 @@ function run() {
   printLights();
 }
 
-const image = readFileSync(imagePath);
-const room = board.room_for(image.length);
-if (room === 0) {
+// Puts the file into the room that roomFor gives; false for none.
+function handOver(path, roomFor) {
+  const bytes = readFileSync(path);
+  const room = roomFor(bytes.length);
+  if (room !== 0) bytesAt(room, bytes.length).set(bytes);
+  return room !== 0;
+}
+
+if (!handOver(imagePath, board.room_for)) {
   print("too_large");
 } else {
-  bytesAt(room, image.length).set(image);
+  if (projectPath && !handOver(projectPath, board.project_room_for)) {
+    print("no room for the project");
+  }
   const answer = board.start(1);
   print(`start ${answer}`);
+  printWords();
   if (answer === 0) run();
 }
 process.stdout.write(lines.map((line) => `${line}\n`).join(""));

@@ -410,6 +410,8 @@ target_compile_options(smlm_banglejs2_slot PRIVATE ${SMLM_FREESTANDING})
 if(NOT CMAKE_CROSSCOMPILING)
 	add_library(smlm_section_file STATIC
 	    ${smlm_root}/tools/smlm-verify/section_file.c
+	    ${smlm_root}/tools/smlm-verify/file_sink.c
+	    ${smlm_root}/tools/smlm-verify/sink.c
 	    ${smlm_root}/tools/smlm-verify/untrusted_text.c)
 	target_include_directories(smlm_section_file PUBLIC
 	    ${smlm_root}/tools/smlm-verify)
@@ -487,7 +489,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
 	    board_console.c board_find.c board_lines.c board_lock.c board_words.c
 	    console.c fault_words.c heap_words.c new_project.c output.c own_path.c
-	    picotool.c program_words.c project.c rom_answer.c rom_board.c
+	    picotool.c places.c program_words.c project.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
 	    ${smlm_usb_devices})

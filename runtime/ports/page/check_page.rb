@@ -9,17 +9,22 @@
 # has and when, how bright its light was, and what the program said. The pins of
 # examples/blink are told line by line, and so is every image that the board refuses.
 #
+# Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
+# beside SMLMC does, and of a refusal what smlm says at the line of the project file.
+#
 # With NODE and MODULES, the directory of the board's WebAssembly modules, NODE runs
 # each image in the module too (web/test/page_runner.mjs), whose output must be the same to the
 # byte, and looks at the module itself (web/test/check_module.mjs).
 #
-# Seeded faults, which must be found: a level inverted at the port, in the native build
-# and in the module, and a run that goes past its grant.
+# Seeded faults, which must be found: a level inverted at the port and one word of smlm's
+# changed, each in the native build and in the module, and a run that goes past its grant.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
 require "fileutils"
 require "timeout"
+
+require_relative "../../../compiler/test/end_to_end/fault_lines"
 
 class PageCheck
   BLINK = File.expand_path("../../../examples/blink/blink", __dir__)
@@ -73,6 +78,16 @@ class PageCheck
     scratch_bytes = 1024
   TOML
 
+  # smlm's words for the last two, at the lines of the project files that are built here.
+  NOT_THERE = <<~WORDS
+    > elsewhere.toml:2: led = "GP23": this board has no output pin GP23. It has: #{(0..22).map { "GP#{_1}" }.join(" ")} GP26 A0 GP27 A1 GP28 A2 LED
+    > The board runs no program until this is put right.
+  WORDS
+  TOO_LARGE = <<~WORDS
+    > held.toml:8: heap_space_bytes = 200000: the program needs more memory than this board has, and this is its largest size.
+    > The board runs no program until this is put right.
+  WORDS
+
   attr_reader :failures
 
   def initialize(smlmc, runners, work, node = nil, modules = nil)
@@ -100,8 +115,27 @@ class PageCheck
     told("an image with one bit changed", file("changed", bytes), 5, REFUSED)
     told("no image", file("zeros", "\0" * ROOM), 5, REFUSED)
     told("an image that is too large", file("large", "\0" * (ROOM + 1)), 5, "too_large\n")
-    told("a contact that the board has not", built("elsewhere", File.read("#{BLINK}.sml"), pin: "GP23"), 5, NO_DEVICE)
-    told("more memory than the board has", built("held", File.read("#{BLINK}.sml"), more: HELD), 5, NO_MEMORY)
+    told("a contact that the board has not", built("elsewhere", File.read("#{BLINK}.sml"), pin: "GP23"), 5,
+         NO_DEVICE + NOT_THERE, project: "elsewhere")
+    told("more memory than the board has", built("held", File.read("#{BLINK}.sml"), more: HELD), 5,
+         NO_MEMORY + TOO_LARGE, project: "held")
+  end
+
+  # The words on each fault are those of smlm, which is beside smlmc.
+  def faults
+    FaultLines::PROGRAMS.each do |name, (text, fault)|
+      image = built(name, text, toml: "")
+      expected = said_by_smlm(image, fault)
+      seen = run("the fault #{name}", image, 1000)
+      wrong("the fault #{name}", "smlm says\n#{expected}and the board\n#{seen}") unless words(seen) == expected
+      next unless name == "division"
+
+      start = "#{name}.sml:"
+      found_out("a word changed", words(native(image, 1000, "_seed_one_word")), expected, start:)
+      next unless @node
+
+      found_out("a word changed in the module", words(in_module(image, 1000, "_seed_one_word")), expected, start:)
+    end
   end
 
   def never_waits
@@ -139,32 +173,44 @@ class PageCheck
 
   def hex(text) = text.unpack1("H*")
 
-  def told(what, image, runs, expected)
-    seen = run(what, image, runs)
+  # What smlm itself says of the program, which is to end by the fault.
+  def said_by_smlm(image, fault)
+    said, status = ran(File.join(File.dirname(@smlmc), "smlm"), image)
+    words = said.lines.first.to_s.chomp.split(" stopped: ", 2).last
+    wrong("smlm on #{image}", said) unless status.exitstatus == FaultLines::FAILED && fault === words
+    said
+  end
+
+  def words(seen) = seen.lines.filter_map { _1.delete_prefix("> ") if _1.start_with?("> ") }.join
+
+  def told(what, image, runs, expected, project: nil)
+    seen = run(what, image, runs, project)
     wrong(what, "expected\n#{expected}and got\n#{seen}") unless seen == expected
   end
 
-  def found_out(fault, seen, right)
-    wrong("#{fault}, seeded", "not found out:\n#{seen}") if seen == right || !seen.start_with?("start 0\n")
+  def found_out(fault, seen, right, start: "start 0\n")
+    wrong("#{fault}, seeded", "not found out:\n#{seen}") if seen == right || !seen.start_with?(start)
   end
 
-  # What a page sees of the image, which is the same natively and in the module.
-  def run(what, image, runs)
-    seen = native(image, runs)
+  # What a page sees of the image, which is the same natively and in the module; with
+  # the name of its project where the board is told of that.
+  def run(what, image, runs, project = nil)
+    known = project ? [File.join(@work, "#{project}.project")] : []
+    seen = native(image, runs, "", *known)
     return seen unless @node
 
-    there = in_module(image, runs)
+    there = in_module(image, runs, "", *known)
     wrong(what, "natively\n#{seen}and in the module\n#{there}") unless there == seen
     seen
   end
 
-  def native(image, runs, seed = "")
-    output(File.join(@runners, "page_runner#{seed}"), image, GRANT.to_s, runs.to_s)
+  def native(image, runs, seed = "", *project)
+    output(File.join(@runners, "page_runner#{seed}"), image, GRANT.to_s, runs.to_s, *project)
   end
 
-  def in_module(image, runs, seed = "")
+  def in_module(image, runs, seed = "", *project)
     output(@node, File.join(IN_NODE, "page_runner.mjs"), File.join(@modules, "page#{seed}.wasm"),
-           image, GRANT.to_s, runs.to_s)
+           image, GRANT.to_s, runs.to_s, *project)
   end
 
   def file(name, bytes)
@@ -173,24 +219,31 @@ class PageCheck
     path
   end
 
-  # The image of the program, whose LED is on the contact pin.
-  def built(name, program, pin: "GP15", more: "")
-    toml, sml, image = %w[toml sml img].map { File.join(@work, "#{name}.#{_1}") }
-    File.write(toml, "[devices]\nled = \"#{pin}\"\n#{more}")
+  # The image of the program, whose LED is on the contact pin unless its project file is
+  # toml, and beside it what the board can be told of that file.
+  def built(name, program, pin: "GP15", more: "", toml: "[devices]\nled = \"#{pin}\"\n#{more}")
+    file, sml, image, places, project = %w[toml sml img places project].map { File.join(@work, "#{name}.#{_1}") }
+    File.write(file, toml)
     File.write(sml, program)
-    said = output(@smlmc, "build", toml, sml, image)
+    said = output(@smlmc, "build", "--debug", "--places", places, file, sml, image)
     abort("#{name} is not built: #{said}") unless File.exist?(image)
+    File.write(project, "#{name}.toml\n#{File.read(places)}")
     image
   end
 
   # What the command writes, and how it ended where that was not well.
   def output(*command)
+    said, status = ran(*command)
+    status.success? ? said : "#{said}#{status}\n"
+  end
+
+  # What the command writes, and its status.
+  def ran(*command)
     IO.pipe do |from, to|
       pid = Process.spawn(*command, in: File::NULL, out: to, err: to)
       to.close
       said = read_within(from, pid)
-      status = Process.wait2(pid).last
-      status.success? ? said : "#{said}#{status}\n"
+      [said, Process.wait2(pid).last]
     end
   end
 
@@ -206,6 +259,7 @@ abort("usage: check_page.rb SMLMC RUNNERS WORK [NODE MODULES]") unless [3, 5].in
 check = PageCheck.new(*ARGV)
 check.blinks
 check.refuses
+check.faults
 check.never_waits
 check.speaks
 check.module_itself if ARGV.size == 5

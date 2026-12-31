@@ -24,7 +24,7 @@
 #include "snapshot.h"
 #include "snapshot_text.h"
 #include "source_map.h"
-#include "untrusted_text.h"
+#include "file_sink.h"
 
 /* A record of the snapshot: its bytes begin at at, or there is none. */
 typedef struct {
@@ -413,7 +413,7 @@ put_fault(reading_t *r, const smlm_snapshot_process_fields_t *p)
 		told.name_untrusted = number;
 	}
 	fputs("    ", r->to);
-	fault_say(r->to, in_code ? &r->image->source : &none, NULL, &told);
+	fault_say(file_sink(r->to), in_code ? &r->image->source : &none, NULL, &told);
 	fputc('\n', r->to);
 	put_callers(r, callers, count);
 	r->fault_callers = r->fault_callers || count != 0;

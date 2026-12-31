@@ -7,6 +7,7 @@
 /* What smlm tells of the watch (watch_words.h). */
 
 #include "smlm_slot.h"
+#include "file_sink.h"
 #include "watch_words.h"
 
 #ifdef __APPLE__
@@ -78,7 +79,8 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	switch (o->end) {
 	case BOARD_RUNS:
 		board_say_running(to, &o->program);
-		board_say_faults(to, &o->program, &o->was, &o->report);
+		board_say_faults(file_sink(to), &o->program.faults,
+		    o->program.project, &o->was, &o->report);
 		say_radio(to, o);
 		return (true);
 	case BOARD_LEFT:

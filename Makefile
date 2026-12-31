@@ -1053,7 +1053,8 @@ check-riscv32:
 endif
 
 # The native build of the board that a page draws, and with its seeded faults.
-PAGE_RUNNERS = page_runner page_runner_seed_inverted page_runner_seed_whole_run
+PAGE_RUNNERS = page_runner page_runner_seed_inverted page_runner_seed_whole_run \
+	page_runner_seed_one_word
 
 # The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
 # LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.
@@ -1063,7 +1064,8 @@ page-module: kinds-c
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/page/toolchain.cmake)' \
 	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
-	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted
+	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted \
+	    page_seed_one_word
 
 # The checks of the page, which make gate does not run: the compiler's module against
 # smlmc, and the board's module against the native build of the same board, under Node.

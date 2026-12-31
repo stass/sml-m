@@ -35,6 +35,67 @@ put(FILE *to, const char *text)
 #endif
 }
 
+/* ---- a program that runs --------------------------------------------------- */
+
+/*
+ * Whether the need is of the radio, which no line of the project file names a
+ * device for.
+ */
+static bool
+is_radio(const project_need_t *need)
+{
+	return (starts_with(need->kind_untrusted, "Bluetooth."));
+}
+
+void
+board_say_running(FILE *to, const board_program_t *program)
+{
+	const project_t *const project = program->project;
+	bool named = false;
+
+	fputs("Running. ", to);
+	for (size_t i = 0; project != NULL && i < project->need_count; i++) {
+		if (is_radio(&project->needs[i]))
+			continue;
+		fputs(named ? ", " : "", to);
+		put(to, project->needs[i].field_untrusted);
+		fputs(" is ", to);
+		put(to, project->needs[i].asked_untrusted);
+		named = true;
+	}
+	fputs(named ? ". " : "", to);
+	fputs(program->one_start ? "It runs until the watch restarts, which its "
+	    "button does, held for longer than the buzz.\n" :
+	    "It starts by itself whenever the board has power.\n", to);
+	if (project != NULL)
+		fputs("Ctrl-C ends this command and leaves the program "
+		    "running.\n", to);
+}
+
+/* ---- what it says ----------------------------------------------------------- */
+
+void
+board_say_said(FILE *to, const board_program_t *program,
+    const smlm_slot_said_t *said, text_news_t news)
+{
+	const smlm_slot_said_text_t *const text = &said->text;
+
+	text_say_news(to, news);
+	if (said->kind == SMLM_SLOT_LINE_KIND_TEXT)
+		text_say(to, &program->faults, program->project, said->slot,
+		    (untrusted_text_t){ (const char *)text->untrusted,
+		    text->count }, said->cut);
+}
+
+static void
+say_faults(FILE *to, const board_outcome_t *o)
+{
+	board_say_faults(file_sink(to), &o->program.faults, o->program.project,
+	    &o->was, &o->report);
+}
+
+/* ---- the outcomes ----------------------------------------------------------- */
+
 /* The file to drag, with the release it is of. */
 static void
 say_file(FILE *to, const char *release, const char *example)
@@ -300,6 +361,22 @@ board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
 	fputs(".\n", to);
 }
 
+void
+board_say_refused(FILE *to, const board_program_t *program,
+    const smlm_slot_report_t *report, const board_chip_t *chip, const char *release)
+{
+	const smlm_slot_identity_t *const identity = &report->identity;
+
+	if (board_does_not_run(program->project, report) &&
+	    strcmp(identity->version.untrusted, release) != 0) {
+		board_say_releases(to, identity, chip, release);
+		fputs(BOARD_RUNS_NOTHING, to);
+		return;
+	}
+	board_say_refusal(file_sink(to), &program->faults, program->project,
+	    report);
+}
+
 /* After a stop whose report did not come: a run's words say what to do. */
 static void
 say_may_start(FILE *to, const board_outcome_t *o)
@@ -328,7 +405,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	case BOARD_RUNS:
 		if (!o->told_running)
 			board_say_running(to, &o->program);
-		board_say_faults(to, &o->program, &o->was, &o->report);
+		say_faults(to, o);
 		return;
 	case BOARD_CLEARED:
 		fputs("Stopped. The board has no program and starts none at "
@@ -515,16 +592,16 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    to);
 		return;
 	case BOARD_REFUSED:
-		board_say_refusal(to, &o->program, &o->report,
-		    o->chip, release);
+		board_say_refused(to, &o->program, &o->report, o->chip,
+		    release);
 		return;
 	case BOARD_NOT_STARTED:
 		fputs("The board holds the program and has not said that it "
 		    "runs.\n", to);
-		board_say_faults(to, &o->program, &o->was, &o->report);
+		say_faults(to, o);
 		return;
 	case BOARD_PROGRAM_ENDED:
-		board_say_faults(to, &o->program, &o->was, &o->report);
+		say_faults(to, o);
 		fputs(board_has_fault(&o->report) ?
 		    "The program stopped. The board is ready: fix the "
 		    "program and run it again.\n" :

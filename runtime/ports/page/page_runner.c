@@ -8,8 +8,9 @@
  * Runs the program of an image on the board that a page draws, on a clock of its own,
  * and prints what a page would see:
  *
- *	page_runner IMAGE FUEL RUNS
+ *	page_runner IMAGE FUEL RUNS [PROJECT]
  *
+ * PROJECT has what the board is told of the program's project file (page.h).
  * FUEL is the grant of each run and RUNS how many there are at most.  Behind a run
  * after which nothing can run the clock moves to the time that the program waits for,
  * and behind any other by a thousandth of a second.  The lines, whose T is the clock:
@@ -20,6 +21,7 @@
  *	T light P SHARE			in thousandths, over the time since the last
  *	T said HEX [cut]		a line of the program, a hyphen for none
  *	T lost COUNT			lines that the board did not keep
+ *	> WORDS				a line of smlm's, behind a start or a run
  *	T waits | T runs | T quiet	how it stood behind the last run
  *	T stopped			behind which each pin is told of once more
  *
@@ -37,7 +39,7 @@
 #include "section_file.h"
 
 /* More pins than a drawn board has. */
-enum { PINS = 64, IMAGE_CAP = 1 << 20, FAILED = 4 };
+enum { PINS = 64, FILE_CAP = 1 << 20, FAILED = 4 };
 
 #define	A_RUN_US	1000.0
 
@@ -100,6 +102,19 @@ print_lines(void)
 	} while (true);
 }
 
+static void
+print_words(void)
+{
+	const uint32_t bytes = smlm_page_words();
+	const uint8_t *const words = smlm_page_words_address();
+
+	for (uint32_t i = 0; i < bytes; i++) {
+		if (i == 0 || words[i - 1] == '\n')
+			fputs("> ", stdout);
+		putchar(words[i]);
+	}
+}
+
 /* Runs the started program, and stops it. */
 static void
 run(uint32_t fuel, uint32_t runs)
@@ -110,6 +125,7 @@ run(uint32_t fuel, uint32_t runs)
 		(void)smlm_page_run(fuel);
 		print_levels();
 		print_lines();
+		print_words();
 		wake = smlm_page_wake_time();
 		if (wake == 0)
 			clock_us += A_RUN_US;
@@ -139,29 +155,41 @@ number_of(const char *text)
 	return ((uint32_t)number);
 }
 
+/* Puts the file into the room that room_for gives; false for none or for no file. */
+static bool
+hand_over(const char *path, uint8_t *(*room_for)(uint32_t bytes))
+{
+	section_file_t file;
+	uint8_t *room;
+
+	if (!section_read("page_runner", untrusted_string(path), FILE_CAP, &file))
+		exit(FAILED);
+	room = room_for((uint32_t)file.size);
+	if (room != NULL)
+		memcpy(room, file.bytes, file.size);
+	free(file.bytes);
+	return (room != NULL);
+}
+
 int
 main(int argc, char *argv[])
 {
-	section_file_t file;
 	smlm_page_start_t answer;
-	uint8_t *room;
 
-	if (argc != 4) {
-		fputs("usage: page_runner IMAGE FUEL RUNS\n", stderr);
+	if (argc != 4 && argc != 5) {
+		fputs("usage: page_runner IMAGE FUEL RUNS [PROJECT]\n", stderr);
 		return (FAILED);
 	}
-	if (!section_read("page_runner", untrusted_string(argv[1]), IMAGE_CAP, &file))
-		return (FAILED);
-	room = smlm_page_room_for((uint32_t)file.size);
-	if (room == NULL) {
+	if (!hand_over(argv[1], smlm_page_room_for)) {
 		puts("too_large");
 	} else {
-		memcpy(room, file.bytes, file.size);
+		if (argc == 5 && !hand_over(argv[4], smlm_page_project_room_for))
+			puts("no room for the project");
 		answer = smlm_page_start(1);
 		printf("start %" PRIu32 "\n", (uint32_t)answer);
+		print_words();
 		if (answer == SMLM_PAGE_START_STARTED)
 			run(number_of(argv[2]), number_of(argv[3]));
 	}
-	free(file.bytes);
 	return (fflush(stdout) == 0 ? 0 : FAILED);
 }

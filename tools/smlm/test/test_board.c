@@ -31,6 +31,7 @@
 
 #include "board.h"
 #include "board_lock.h"
+#include "file_sink.h"
 #include "heap_image.h"
 #include "line_checks.h"
 #include "picotool.h"
@@ -742,7 +743,8 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_faults(f, program, was, report);
+	board_say_faults(file_sink(f), &program->faults, program->project,
+	    was, report);
 	hear_words(f);
 }
 

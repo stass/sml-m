@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "checked_line.h"
+#include "file_sink.h"
 #include "serial_desk.h"
 #include "sha256.h"
 #include "slot_header.h"
@@ -876,7 +877,8 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_faults(f, program, was, report);
+	board_say_faults(file_sink(f), &program->faults, program->project,
+	    was, report);
 	words_close(f, desk.said, sizeof(desk.said));
 }
 

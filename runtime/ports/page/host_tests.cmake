@@ -15,6 +15,8 @@ foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} SMLM_PAGE_SEED_${fault})
 endforeach()
+add_library(smlm_page_seed_one_word STATIC)
+smlm_page_board(smlm_page_seed_one_word SMLM_WORDS_SEED_ONE_WORD)
 
 function(smlm_page_test name board)
 	add_executable(${name} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/test_page.c)
@@ -44,7 +46,7 @@ foreach(seed_case IN ITEMS "inverted|test_blinks|smlm_page_level.PIN. is"
 	    "FAIL ${case}: .*test_page\\.c:[0-9]+: ${check}")
 endforeach()
 
-foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run)
+foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run _seed_one_word)
 	add_executable(page_runner${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner${seed} PRIVATE smlm_page${seed}
 	    smlm_section_file)

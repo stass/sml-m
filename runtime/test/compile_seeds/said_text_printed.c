@@ -12,8 +12,8 @@
 
 #include <stdio.h>
 
+#include "file_sink.h"
 #include "slot_report.h"
-#include "untrusted_text.h"
 
 void	show(FILE *to, const smlm_slot_said_t *said);
 

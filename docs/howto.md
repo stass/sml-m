@@ -525,7 +525,7 @@ M0 in progress (repo + skeletons). Today:
   `build [--listing LISTING] [--places PLACES] [--debug] [MANIFEST] SOURCE IMAGE`
   (options anywhere, once; PLACES = `lib/driver/project_places.ml`, lines of the
   project file by need (w/ `KEY=VALUE` of every parameter, defaults too) + class,
-  read by `tools/smlm/project.c`), `asm SOURCE CODE`, `dis CODE`, stubs naming
+  read by `tools/smlm/places.c`), `asm SOURCE CODE`, `dis CODE`, stubs naming
   their plan item (exit 2); exit 0 done, 1 input refused, 2 cannot carry
   out (usage, no verdict), 3 internal error (incl. the verifier refusing
   smlmc's output); `bin/smlmc.ml` = executable edge, the only file I/O
@@ -638,7 +638,7 @@ each test's comment names its seed).
   `compiler/lib/code/debug_section.ml` over `Place.reached_by` (a place's
   call even where built in place; `Place.chain` = what a stop shows, less);
   one reader `tools/smlm/source_map.c`, words `fault_words.c` (host `smlm` +
-  `smlm run`; of heaps `heap_words.c`, w/ the range a board's figure must be in),
+  `smlm run` + the page's module; a board's faults + refusals `program_words.c`; of heaps `heap_words.c`, w/ the range a board's figure must be in),
   tests `test_source_map`, `test_heap_words`, seeds `SMLM_BOARD_SEED_*`, fuzz =
   `fuzz_board_text`'s fourth reader; lines vs the optimizer:
   `compiler/test/end_to_end/fault_lines.rb BIN WORK`. Callers of a fault:
@@ -4217,7 +4217,9 @@ each test's comment names its seed).
   `tools/smlm-verify/section_file.{h,c}` (lib `smlm_section_file`), the
   host tools' one file reader, shared w/ the differential runner (section
   files) and the bench runner (images). Paths reach stderr only via
-  `put_untrusted()` (`untrusted_text.{h,c}` beside it: the ONE funnel of the host tools; takes
+  `put_untrusted()` (`file_sink.h`) = `sink_untrusted()` (`untrusted_text.{h,c}`: the ONE
+  funnel of the host tools; words that the page says too are freestanding, write to a `sink_t`
+  (`sink.h`: `sink_text`, `sink_numbered`), `file_sink(FILE *)` = a stream as one; takes
   bytes + a count, `untrusted_string()` for a C string; shows UTF-8 as itself, escapes controls,
   overrides, invisible characters, no-UTF-8; table = Unicode's Default_Ignorable_Code_Point;
   test `test_text_words`, `said_text_*` = it can't be bypassed). Parses no image
@@ -6068,7 +6070,7 @@ Run from repo root.
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +
   `NAME.sml`, runs the `smlmc` beside smlm (`own_path.c`), else PATH's, reads its
-  `--places`), then `tools/smlm/`:
+  `--places` by `places.c`), then `tools/smlm/`:
   `board.{h,c}` = the steps over `board_host_t` (list, tool, console,
   clock), one end per outcome (`board_end_t`), `stay()` = listening to a
   project's program, sends nothing; `board_words.c` = every message but
@@ -6520,7 +6522,10 @@ Run from repo root.
   `board_pico.c` its table (contacts = `ports/rp2/pico_contacts.h`, the one list that
   `rp2/board_pico.c` is made from too), `light.c` the light's model, `hosted/` = what
   `verdict.c` takes of libc, until it takes its memory from its caller. Same C natively:
-  `test_page` (ctest, w/ 4 seeds), `page_runner IMAGE FUEL RUNS`. `make page-module` ->
+  `test_page` (ctest, w/ 4 seeds), `page_runner IMAGE FUEL RUNS [PROJECT]`. `page_words.c` =
+  `smlm`'s words (`tools/smlm/program_words.c`, `places.c`) by the firmware's report
+  (`readymade/report.c` -> `slot_report.c`); PROJECT = the toml's name in a line + what
+  `smlmc build --places` wrote. `make page-module` ->
   `$(BUILD)/runtime/page/ports/page/page.wasm`; `make check-web` = it against
   `page_runner` in Node (`check_page.rb`; natively alone in `check-end-to-end`). Needs
   `wasm-ld` (Homebrew `lld`), Node, `make fetch-web` once per BUILD. Sizes + times:

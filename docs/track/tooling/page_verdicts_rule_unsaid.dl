@@ -1,0 +1,13 @@
+item(id: :page_verdicts_rule_unsaid, title: "The board's module does not say the rule by which the verdict refused an image", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :tooling).
+  body(text: """
+    Design 51, "Failure handling": of an image that the verdict refuses the page says that the
+    compiler has a defect, with the rule. The board's module answers such a start by a number
+    alone, and smlm_page_words() has nothing of it: the words on a verdict
+    (image_verdict_put, tools/smlm-verify/verdict.c) write to a stream of the C library. To do,
+    once the judging takes its memory from its caller (plan Y1.2): image_verdict_put writes to a
+    sink (tools/smlm-verify/sink.h) as the other words do, and the page's words
+    have it. Settled by check_page.rb on an image with one bit changed: smlm's own words.
+    """).
+}

@@ -9,6 +9,7 @@
 #include <inttypes.h>
 
 #include "admission.h"
+#include "file_sink.h"
 #include "text_words.h"
 
 text_news_t

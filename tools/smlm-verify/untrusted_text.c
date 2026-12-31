@@ -8,7 +8,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 #include "untrusted_text.h"
 
@@ -77,11 +76,22 @@ read_character(const uint8_t *p, size_t count, uint32_t *out)
 untrusted_text_t
 untrusted_string(const char *text)
 {
-	return ((untrusted_text_t){ text, strlen(text) });
+	return ((untrusted_text_t){ text, text_length(text) });
+}
+
+/* Writes the byte as "\xHH". */
+static void
+escape(sink_t to, uint8_t byte)
+{
+	static const char digits[] = "0123456789abcdef";
+	const char escaped[] = { '\\', 'x', digits[byte >> 4],
+	    digits[byte & 0xf] };
+
+	to.take(to.context, escaped, sizeof(escaped));
 }
 
 void
-put_untrusted(FILE *stream, untrusted_text_t text)
+sink_untrusted(sink_t to, untrusted_text_t text)
 {
 	const uint8_t *const p = (const uint8_t *)text.bytes;
 	uint32_t character;
@@ -90,16 +100,16 @@ put_untrusted(FILE *stream, untrusted_text_t text)
 	for (size_t at = 0; at < text.count; at += bytes == 0 ? 1 : bytes) {
 		bytes = read_character(p + at, text.count - at, &character);
 		if (p[at] == '\\') {
-			fputs("\\\\", stream);
+			sink_text(to, "\\\\");
 		} else if (p[at] == '\n') {
-			fputs("\\n", stream);
+			sink_text(to, "\\n");
 		} else if (bytes == 0) {
-			fprintf(stream, "\\x%02x", p[at]);
+			escape(to, p[at]);
 		} else if (is_hidden(character)) {
 			for (size_t i = 0; i < bytes; i++)
-				fprintf(stream, "\\x%02x", p[at + i]);
+				escape(to, p[at + i]);
 		} else {
-			(void)fwrite(p + at, 1, bytes, stream);
+			to.take(to.context, text.bytes + at, bytes);
 		}
 	}
 }
