@@ -453,6 +453,9 @@ To make `bytes` of `bits`, put them in a `bits` field, as in [the table of field
 several in a row make one message. `Buffer.writer` is the type of a writer. Only a part hands you one, and it has room
 for what that part can be sent at once: 32 bytes for one on two wires, and 8 on a [T-Deck](../t-deck.md).
 
+The writer of a [serial line](every-device.md#serial-lines) has room for what is free at that moment, so there an `Err`
+can mean: send again later.
+
 The answer is `Ok ()`, or an `Err` when the bytes find no room, and then none of them is written. `Buffer.buildError` is
 the type of the two reasons, `Buffer.Full` and `Buffer.TooLarge`. With room for 32 bytes:
 

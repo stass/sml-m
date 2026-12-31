@@ -28,6 +28,7 @@
 #   an answer, as a pattern: the rows together match every answer of one type,
 #     which the test does not compare with that of the function;
 #   a line of a process in the project file that changes nothing, since it holds without it;
+#   a device, by the name that the rows behind it use, its line in the project file and its type;
 #   a line of the project file that the page printed last, tried in that file with its program,
 #     in the place of the line of the same key if there is one: it changes nothing, it means the
 #     same as a shorter one, it builds, or it is refused;
@@ -72,6 +73,7 @@ class Reference
     "You write | The program stops, since | Standard ML raises" => :stops,
     "Answer | What it says" => :answers,
     "The line that holds when you write none | What it sets" => :left_out,
+    "In the rows | Its line in the project file | Its type" => :device,
     "You wrote | The compiler says | Write" => :refuses,
     "The line of this file that holds when you write none | What it sets" => :left_out_of_file,
     "The whole line | The same, shorter | What its last key says" => :same_line,
@@ -80,13 +82,15 @@ class Reference
   }.freeze
   # What begins the head of a table that holds for several structures.
   SEVERAL = /\AWith `\w+`(?:(?:, | or )`\w+`)*(?= \|)/
-  # The words of a value.  In a pattern any other is a name, which fits whatever comes.
+  # The words of a value.  In a pattern any other is a name, which fits whatever comes, but for
+  # a case behind its structure.
   WORDS = %w[true false SOME NONE Ok Err LESS EQUAL GREATER IEEEReal].freeze
+  CASE = /\b(?:[A-Z]\w*\.)+[A-Z]\w*/
   # What begins a declaration.
   DECLARES = /\A(?:@\w+|val\*?|fun|type|datatype|abstype|exception|local|open|structure|signature|functor|
                 infixr?|nonfix)\ /x
   # How many of a row's first cells are codes.
-  CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, refuses: 3,
+  CODES = { of_a_type: 2, gives: 2, stops: 2, answers: 1, left_out: 1, device: 3, refuses: 3,
             left_out_of_file: 1, same_line: 2, takes_line: 1, refuses_line: 3 }.freeze
   # A process that uses all that a line of its project file can be about.
   ANY_PROCESS = <<~SML
@@ -113,6 +117,7 @@ class Reference
     @program = nil
     @file = ""
     @printed = ["", ""]
+    @devices = {}
     unread = page.gsub(PIECE, "")[OPENS]
     raise Wrong, "a block or a table that is not read: #{unread}" if unread
 
@@ -180,6 +185,7 @@ class Reference
 
       send(judge, *codes, *others.map { |other| codes.first.gsub(/\b#{first}\./, "#{other}.") })
     end
+    @file = ""
   end
 
   def code(cell) = cell.match(CODE)&.captures&.compact&.first&.gsub("\\|", "|")
@@ -218,7 +224,7 @@ class Reference
   # The text VALUE if the pattern fits, in which a field's kind, as :u8, is no name.  Nothing
   # else than () could come where that is the pattern.
   def told(expression, pattern, value)
-    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(/#{QUOTED}|:[iu]\d+\b/, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
+    raise Wrong, "a value with a name in it: #{value}" unless (pattern.gsub(/#{QUOTED}|:[iu]\d+\b|#{CASE}/, "").scan(/\b[A-Za-z_]\w*/) - WORDS).empty?
 
     "case #{expression} of #{pattern} => \"#{value.gsub(/["\\]/) { "\\#{_1}" }}\"#{" | _ => \"another value\"" unless pattern == "()"}"
   end
@@ -231,8 +237,20 @@ class Reference
     raise Wrong, "of #{expression} smlm says: #{out}"
   end
 
-  # What main takes: a mailbox where the expression names it, or the service that needs one.
-  def taken(expression) = expression.match?(/\b(?:self|Services)\b/) ? "((), self : int Process.mailbox)" : "()"
+  # What main takes: the devices that the expression names, which the project file then has, and a
+  # mailbox where it names that, or the service that needs one.
+  def taken(expression)
+    named = @devices.select { |name, _| expression.match?(/\b#{name}\b/) }
+    @file = named.empty? ? "" : "[devices]\n#{named.map { |_, (line, _)| "#{line}\n" }.join}"
+    fields = named.map { |name, (_, type)| "#{name} : #{type}" }.join(", ")
+    devices = named.empty? ? "()" : "{#{fields}}"
+    expression.match?(/\b(?:self|Services)\b/) ? "(#{devices}, self : int Process.mailbox)" : devices
+  end
+
+  def device(name, line, type)
+    @devices[name] = [line, type]
+    builds("fun main #{taken(name)} = ()\n")
+  end
 
   def left_out(line)
     raise Wrong, "no line of a project file: #{line}" unless line.match?(/\A\w+ = /)
@@ -304,10 +322,10 @@ class Reference
   end
 
   def as_program(written)
+    taken = taken(written)
     return "#{written}\n" if written.include?("fun main ")
     return "#{written}\nfun main () = ()\n" if written.match?(DECLARES)
 
-    taken = taken(written)
     return "fun main #{taken} = ignore (#{written})\n" if taken != "()"
 
     "fun try (a, b) = (#{written})\nfun main () = ()\n"
@@ -482,6 +500,16 @@ SEEDS = {
     "what to write for a declaration" => ["| `signature PAIR = sig type a type b = a end` |",
                                           "| `signature PAIR = sig type a type b = c end` |", "there is no type `c`"],
     "what stops a program" => ["`chr 300`", "`chr 30`", "of chr 30 smlm says"]
+  },
+  "every-device.md" => {
+    "a word of a program" => ["Analog.read knob * 100", "Analog.read knob * 50", "what comes is\n0 %\n0 %\n8 %\n"],
+    "an answer of a device" => ["| `Err Pwm.Set.Range` | `high` is below 0", "| `Ok ()` | `high` is below 0",
+                                "what comes is\nanother value\n"],
+    "a color of a table" => ["| `0x804000` |", "| `0x804001` |", "what comes is\nanother value\n"],
+    "an answer that is missing" => ["| `Err I2c.Answer.Timeout` | The part took too long. What it did, nobody knows |\n",
+                                    "", "Err Timeout"],
+    "a device of another type" => ["| `chip = \"TEMPERATURE\"` | `Temperature.sensor` |",
+                                   "| `chip = \"TEMPERATURE\"` | `Temperature.sensors` |", "has no type `sensors`"]
   }
 }.freeze
 

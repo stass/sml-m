@@ -1,0 +1,15 @@
+item(id: :send_no_room_now_or_ever, title: "Stream.send does not say whether bytes find no room now or never", severity: :low) {
+  body(text: """
+    A serial writer lends the room that is free (runtime/ports/serial/serial.c, open_send), and that
+    is the capacity of the callback's writer. So a message that is longer than what is free now gets
+    Buffer.TooLarge, as one that is longer than the whole room does, and Buffer.Full comes only
+    behind an earlier append of the same callback. The names say the opposite: a program that tries
+    again at Full alone gives up on a message that would fit a moment later. No operation tells the
+    writer's whole room, as Stream.room does for a reader. The pages bytes.md and every-device.md
+    say how it is.
+    """).
+  idea(name: :a_room_for_the_writer,
+       claim: "an operation that answers a writer's whole room lets a program tell the two apart by one comparison, with no other change of Buffer",
+       verdict: :untested, evidence: "").
+  tag(name: :design).
+}

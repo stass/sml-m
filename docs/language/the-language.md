@@ -636,4 +636,5 @@ mistake](../guide/3-a-change-and-a-mistake.md) shows how to read one.
 - Processes that send each other messages: [Waiting for messages](waiting.md), and every function for them:
   [Processes and time](processes.md).
 - Lines of text for you: [Saying a line of text](log.md).
-- Pins and parts: [Where to go next](../guide/8-where-to-go-next.md#join-another-part).
+- Pins and parts: [Where to go next](../guide/8-where-to-go-next.md#join-another-part), and every operation of each:
+  [Every device](every-device.md).

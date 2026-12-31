@@ -1,0 +1,12 @@
+item(id: :boards_of_every_device, title: "The page Every device names the boards of each device by hand", severity: :low) {
+  body(text: """
+    Each section of docs/language/every-device.md ends with the boards that have the device and
+    those that have none. They were compared once with the boards' C tables and with what each
+    firmware file links, and no test holds them, so an entry added to a table leaves the page wrong
+    unseen.
+    """).
+  idea(name: :boards_from_their_tables,
+       claim: "a test that reads the kinds of each ready-made firmware's table, as its host build has it, and compares them with the page's lines finds an entry that the page lacks, in some fifty lines",
+       verdict: :untested, evidence: "").
+  tag(name: :tooling).
+}

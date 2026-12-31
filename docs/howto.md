@@ -6098,7 +6098,7 @@ Run from repo root.
   or a changed message -> it fails until the page has it: a block that types it + a row under "You
   type". No stand-in takes `smlm install`: what it says of a board = rows of messages. `followed.rb` = what it shares w/ `guide.rb`.
 * The language reference (`docs/language/the-language.md`, `numbers.md`, `text.md`, `many-values.md`, `bytes.md`,
-  `processes.md`, `project-file.md`, `standard-ml.md`; the parts still to write = plan M10.6g, M10.6l):
+  `processes.md`, `project-file.md`, `standard-ml.md`, `every-device.md`; the part still to write = plan M10.6l):
   `compiler/test/end_to_end/reference.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/reference.rb BIN .../test/app_runner_switch docs/language WORK`, 2 min)
   builds + runs each `sml` block, which is a whole program, and holds the `text` block behind it to
@@ -6111,8 +6111,10 @@ Run from repo root.
   vector's value = `vector [...]`, an array's `Array.fromList [...]`, a step's `()`; `self` in a row = main's
   mailbox of `int`. "Answer | What it says" = patterns that together match every answer; "The line that holds
   when you write none" = a `[[process]]` line that builds the same image as none; a head w/ "in this file",
-  "of this file" or "The whole line" = lines tried in the `toml` block printed last, w/ its program. A key, a default
-  or a refusal changed in the reader of the project file -> `project-file.md`. A table with
+  "of this file" or "The whole line" = lines tried in the `toml` block printed last, w/ its program.
+  "In the rows | Its line in the project file | Its type" = the devices of the rows below; each row gets those
+  that it names. A key, a default or a refusal changed in the reader of the project file -> `project-file.md`;
+  a kind of `basis/kinds` or a board's table changed -> `every-device.md` (its **Boards** lines are not checked). A table with
   another head fails, and so does a block or a table that is indented. A new page = an entry in
   `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
   the page. Not checked: running text; try its claims by hand (bytes an element of `many-values.md` = the

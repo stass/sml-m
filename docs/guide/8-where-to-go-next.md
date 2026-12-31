@@ -88,6 +88,7 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 - [Reading a button](../language/buttons.md): a button that wakes the program, in the place of one that is
   asked again and again.
 - [Waiting for messages](../language/waiting.md): processes that send each other messages.
+- [Every device](../language/every-device.md): what a program can do with each kind of part, and every answer.
 - [What a pin does when your app ends](../language/devices.md): read this before you join a relay or a motor.
 - [Saying a line of text](../language/log.md).
 - [Numbers by chance](../language/chance.md), for a die or a game.
