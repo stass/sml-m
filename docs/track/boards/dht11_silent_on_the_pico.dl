@@ -1,0 +1,15 @@
+item(id: :dht11_silent_on_the_pico, title: "The DHT11 that is wired to the Pico WH answers no pulse", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    On 31 December 2026 climate and screen said "no DHT11 answers: look at its three wires" on the
+    Pico WH, whose DHT11 the library had read on the 28th. A program of its own heard the board's pulse
+    of 1, 18, 20 and 29 ms on GP17 and nothing behind it, and the wire is held high against the chip's
+    weak pull down (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9). The firmware and the
+    compiler of e7acbe2c1, of the 29th, hear no more of it. What fits is a sensor
+    without ground, or one that is broken; without supply only where the resistor that holds the wire high
+    goes to 3V3 by itself.
+
+    It takes a hand: look at the sensor's three wires, the ground first, unplug the board and plug it in, and run climate.
+    Where it is still silent: the same with another DHT11. Holds up the rows of climate, screen and dht (listed_and_not_tried).
+  """).
+}

@@ -11,7 +11,8 @@ item(id: :i2c_board_and_parts, title: "Which board carries the I2C bus of 0.1's 
     board and an accelerometer as one of the two parts serve both.
     The micro:bit V2 has two parts on the bus inside the board, at 0x19 and 0x1E, both in one chip,
     so the sharing case can be seen there with nothing wired (tracker microbit_i2c_first_run). A part
-    that fails beside one that works still needs two chips.
+    that fails beside one that works still needs two chips. The Pico WH has them: an MPU-6515 at 0x68 and
+    the small OLED at 0x3C are both on its GP4 and GP5, and each answered in one program
+    (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9).
     """).
-  asks(question: "The first controller is the RP2040's, and the Pico WH's kit has an MPU6050 (0x68) and a small OLED (0x3C), so the two of them on GP4 and GP5 serve the sharing case. Can both be wired to the Pico WH at once?").
 }

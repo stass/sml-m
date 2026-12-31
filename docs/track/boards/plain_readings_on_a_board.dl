@@ -1,7 +1,8 @@
-item(id: :plain_readings_on_a_board, title: "The plain readings of a sensor have run on no board", severity: :low) {
+item(id: :plain_readings_on_a_board, title: "The plain readings of a DHT11 have run on no board, and that of a motion sensor only at rest", severity: :low) {
   body(text: """
-    Dht11.celsius, fahrenheit and percent, and Mpu6050.acceleration, ran against the runners'
-    parts alone. On a Pico WH with the kit's DHT11 on GP17: a number every two seconds for some
+    Dht11.celsius, fahrenheit and percent gave readings against the runners' parts alone: on a Pico WH the
+    kit's DHT11 did not answer (dht11_silent_on_the_pico). Mpu6050.acceleration read the kit's MPU-6515 there three
+    times, at rest and not flat (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9). On a Pico WH with the kit's DHT11 on GP17: a number every two seconds for some
     minutes, held against a thermometer in degrees Fahrenheit and Celsius; how often a line says that
     an answer is not right though every wire is good, since one lost answer says a line; the
     data wire pulled, one line and no other, and a number again when it is back. With the kit's

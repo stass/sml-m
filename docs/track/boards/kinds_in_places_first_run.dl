@@ -1,8 +1,11 @@
-item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs, the temperature and Bluetooth have not run on a board since their memory is the program's", severity: :medium) {
+item(id: :kinds_in_places_first_run, title: "The board cases of pins, PWM outputs, analog inputs, the temperature and Bluetooth are owed since their memory is the program's", severity: :medium) {
   tag(name: :residual).
   body(text: """
     A host, QEMU's own start and the links show the memory, an engine given up and the next one
-    in another arena. Owed, each by its board's runner:
+    in another arena. On the Dongle examples/beacon, which reads the temperature and only advertises, and
+    examples/rgb_lamp, with its PWM outputs, a peer and one characteristic, ran by the ready-made firmware
+    (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9); what a thread leaves of its
+    stack was not looked at. Owed, each by its board's runner:
 
     - The RP2040 (rp2040_suite): the pins, the analog inputs and the PWM outputs (rp2040_pins,
       rp2040_analog, rp2040_pwm). The last has a new case, an engine given up while a slice still

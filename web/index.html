@@ -70,7 +70,7 @@
     <rect width="52" height="250"/><circle class="sun" cx="26" cy="68" r="22"/><circle class="sun" cx="26" cy="182" r="22"/><circle cx="26" cy="68" r="9"/><circle cx="26" cy="182" r="9"/>
     <rect id="thing" width="24" height="250"/><text id="distance" y="137"></text>
   </svg>
-  <div><h2>measure a distance</h2><p>An HC-SR04 calls and listens for the echo. The program says how far away the nearest thing is. The sensor was tried on a Pico W, this program not yet.</p><label>Move the thing <input id="far" type="range" min="60" max="900" value="420"></label></div>
+  <div><h2>measure a distance</h2><p>An HC-SR04 calls and listens for the echo. The program says how far away the nearest thing is. Tried on a Pico W, with a kit's sensor.</p><label>Move the thing <input id="far" type="range" min="60" max="900" value="420"></label></div>
   <pre class="code" tabindex="0" role="region" aria-label="sonar.sml">{{sonar.sml}}</pre>
 </section>
 <section class="row thing">
@@ -88,7 +88,7 @@
     <li><b>Raspberry Pi Pico, Pico W</b><span>Only on a Pico W: programs loaded by smlm run, and of a kit the small screen, a DHT11, a sensor of distance, a sensor of motion and a knob.</span></li>
     <li><b>Raspberry Pi Pico 2</b><span>The program blink loaded by smlm run, with each of the board's two files; nobody looked at the light.</span></li>
     <li><b>BBC micro:bit V2</b><span>Programs loaded by smlm run, heart among them; its motion sensor; and with the file for Bluetooth remote, and a connection from another board to thermometer.</span></li>
-    <li><b>Nordic nRF52840 Dongle</b><span>Programs loaded by smlm run: blink, rgb_lamp, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged.</span></li>
+    <li><b>Nordic nRF52840 Dongle</b><span>Programs loaded by smlm run: blink; restart and rgb_lamp, at whose lights nobody looked; a laptop heard beacon, read battery and set the color of rgb_lamp; and with an earlier firmware one that started again after the board was unplugged.</span></li>
     <li><b>Nordic nRF54L15-PDK</b><span>Programs loaded by smlm run, blink and lamp among them, of which lamp said that it advertises.</span></li>
     <li><b>LilyGO T-Deck</b><span>Only on a T-Deck Plus: smlm install, smlm run and smlm stop; its keyboard, its trackball and its screen.</span></li>
     <li><b>Adafruit KB2040</b><span>Programs loaded by smlm run that switch four pins, with a stopwatch added to the board's file.</span></li>

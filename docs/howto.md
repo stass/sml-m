@@ -6457,6 +6457,11 @@ Run from repo root.
   there. A run on a board -> record committed first, then its row (name, board, what was seen, record), then the texts that the
   check prints, word for word. Tried = a record shows it w/ every part it needs joined, and the program that ran is the one in the tree (changed since = "an earlier form", written anew = not tried: `git diff` from the record's commit); a page never says more: change the list or lower the page. A new
   firmware file -> its board's row, else `make archive` refuses it (`Findings.unlisted`).
+  With nobody at the board: what is wired = every pin read as an input w/ `pull = "down"`, then `"up"` (12 devices a
+  process at most), before any program that drives one; high or low both times = a part holds it (not on an RP2350 of revision A2, whose pull-down holds nothing low). Traps: a running
+  RP2040 of ours tells `picotool` no serial number: `--bus`/`--address`; `smlm run &` in a script ignores
+  Ctrl-C (a shell's background job), so reset INT to its default before the start; fetch the logs and compare
+  digests before the copy on the board's computer is deleted.
 * `make check-ascii` (in `make gate`; tools/check/ascii_sources.rb) fails
   on a byte above 0x7f in our sources, printing FILE:LINE:COLUMN and the
   byte. Fix: write ASCII (an escape like `\u00A7` where a character is

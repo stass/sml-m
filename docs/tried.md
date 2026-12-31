@@ -21,7 +21,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | [BBC micro:bit V2](microbit.md) | `smlmicro-0.1-dev-microbit.hex`, `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6`, `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
 | [LilyGO T-Deck](t-deck.md) | `smlmicro-0.1-dev-t-deck.bin` | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen | `records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d`, `records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | [Nordic nRF54L15-PDK](nrf54l15.md) | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
-| [Nordic nRF52840 Dongle](dongle.md) | `smlmicro-0.1-dev-nrf52840-dongle.hex` | Programs loaded by `smlm run`: `blink`, `rgb_lamp`, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged | `records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
+| [Nordic nRF52840 Dongle](dongle.md) | `smlmicro-0.1-dev-nrf52840-dongle.hex` | Programs loaded by `smlm run`: `blink`; `restart` and `rgb_lamp`, at whose lights nobody looked; a laptop heard `beacon`, read `battery` and set the color of `rgb_lamp`; and with an earlier firmware one that started again after the board was unplugged | `records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | [Adafruit KB2040](download.md) | `smlmicro-0.1-dev-kb2040.uf2` | Programs loaded by `smlm run` that switch four pins, with a stopwatch added to the board's file | `records:measurements/2026-12-24-beside-micropython.md@247dd5a` |
 | [Adafruit Feather RP2040 DVI](download.md) | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | Programs loaded by `smlm run` that drive its red LED and its color LED; no word of the light was kept | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | [Pimoroni Interstate 75 W](rp2350.md) | `smlmicro-0.1-dev-interstate75w.uf2`, `smlmicro-0.1-dev-interstate75w-riscv.uf2` | The program `flames` on a panel of 64 by 32 LEDs, with a test firmware and not with a file of the download | `records:measurements/2026-12-26-rp2350-on-two-boards.md@6b895d6` |
@@ -31,8 +31,8 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 
 | Example | Board | Seen | Record |
 |---|---|---|---|
-| `battery` | not tried | | |
-| `beacon` | not tried | | |
+| `battery` | Nordic nRF52840 Dongle | A laptop connected and read 100, and a minute later 99 | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
+| `beacon` | Nordic nRF52840 Dongle | A laptop heard 25.25 and 25.5 °C under its name | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `bends` | not tried | | |
 | `blink` | Nordic nRF52840 Dongle | It ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
 | `blink` | Nordic nRF54L15-PDK | It ran | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
@@ -40,7 +40,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `button` | not tried | | |
 | `candle` | not tried | | |
 | `catch` | not tried | | |
-| `climate` | not tried | | |
+| `climate` | not tried | On a Pico W it ran, and the DHT11 that is wired there did not answer | |
 | `clock` | not tried | | |
 | `color_lamp` | not tried | No board's firmware offers a strip beside Bluetooth yet, so it runs on none | |
 | `daylight` | not tried | | |
@@ -58,15 +58,15 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `melody` | not tried | | |
 | `rainbow` | not tried | | |
 | `remote` | BBC micro:bit V2 | It ran, and a laptop found it by its name; nothing has connected to it | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
-| `restart` | not tried | | |
-| `rgb_lamp` | Nordic nRF52840 Dongle | It ran and said that it advertises | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
+| `restart` | Nordic nRF52840 Dongle | It ran, with `LD1` for its LED: one process failed nine times and was started again each time, while the other ran on; nobody looked at its light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
+| `rgb_lamp` | Nordic nRF52840 Dongle | It ran; a laptop connected, set three colors and read each back; nobody looked at the light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `robot` | not tried | | |
 | `rocks` | not tried | | |
 | `roll` | not tried | | |
-| `screen` | not tried | | |
+| `screen` | not tried | On a Pico W it ran and waited for the DHT11 that is wired there, which did not answer | |
 | `snake` | not tried | | |
 | `snake_leds` | not tried | | |
-| `sonar` | not tried | On a Pico W and a micro:bit V2 it ran with no sensor joined, and said "nothing in range" | |
+| `sonar` | Raspberry Pi Pico W | A kit's sensor: 297 mm in 46 of 51 lines, else up to 311; nobody measured the distance | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `sparks` | not tried | On a Pico W it ran with no color LED joined | |
 | `switch` | not tried | | |
 | `thermometer` | BBC micro:bit V2 | A Dongle with a firmware of its own connected to it, 19 times | `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
@@ -87,14 +87,14 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `dht22` | not tried | | |
 | `ds3231` | not tried | | |
 | `grid` | BBC micro:bit V2 | In `heart`, which ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
-| `hcsr04` | Raspberry Pi Pico W | An earlier form: a kit's sensor followed a hand from 11 to 35 cm | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
+| `hcsr04` | Raspberry Pi Pico W | In `sonar`; and an earlier form, with which a kit's sensor followed a hand from 11 to 35 cm | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `keyboard` | LilyGO T-Deck | An earlier form: its calls `start` and `read`, and not `Keyboard.key` | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `lsm303agr` | not tried | | |
 | `motor` | not tried | | |
-| `mpu6050` | Raspberry Pi Pico W | An earlier form: a kit's sensor, sold as an MPU6050 and by its answer an MPU-6515 | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
-| `registers` | Raspberry Pi Pico W | An earlier form, under `mpu6050` | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
+| `mpu6050` | Raspberry Pi Pico W | A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
+| `registers` | Raspberry Pi Pico W | Under `mpu6050` | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `robot` | not tried | | |
-| `screen` | Raspberry Pi Pico W | An earlier form: text, a graph and `Screen.print` on a kit's SSD1306 | `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |
+| `screen` | Raspberry Pi Pico W | `Screen.print` on a kit's SSD1306, which took the picture; nobody looked. An earlier form: text and a graph too | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |
 | `screen` | LilyGO T-Deck | An earlier form: pictures, text and `Screen.frame` on its color screen, of which a person looked at one picture | `records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `servo` | not tried | | |
 | `spleen` | LilyGO T-Deck | The letters of `screen`, readable in all four sizes | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
@@ -112,6 +112,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | Random draws | Nordic nRF52840 Dongle | The same | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
 | Random draws | LilyGO T-Deck | The same | `records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176` |
 | The chip's temperature | Nordic nRF54L15-PDK | Read, with a test firmware; compared with no thermometer | `records:measurements/2026-12-25-chip-temperature-under-zephyr-on-the-nrf54l15.md@3898c9d` |
+| The chip's temperature | Nordic nRF52840 Dongle | Read by `beacon`; compared with no thermometer | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | An analog read | Nordic nRF54L15-PDK | A pad's own levels, with a test firmware | `records:measurements/2026-12-25-analog-read-under-zephyr-on-the-nrf54l15.md@4c99f9f` |
 | An LED on a pin | not tried | | |
 | An MCP3008, on SPI | not tried | | |

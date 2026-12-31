@@ -76,7 +76,7 @@ offers them and, in its last column, what was tried on a real board ([the whole 
 | BBC micro:bit V2 (nRF52833, Cortex-M4) | input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware | Programs loaded by `smlm run`, `heart` among them; its motion sensor; and with the file for Bluetooth `remote`, and a connection from another board to `thermometer` |
 | LilyGO T-Deck (ESP32-S3) | [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet | Only on a T-Deck Plus: `smlm install`, `smlm run` and `smlm stop`; its keyboard, its trackball and its screen |
 | Nordic nRF54L15-PDK (Cortex-M33) | input and output pins, its four buttons among them, two LEDs as PWM, SPI, an analog input, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`, `blink` and `lamp` among them, of which `lamp` said that it advertises |
-| Nordic nRF52840 Dongle (Cortex-M4) | input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`: `blink`, `rgb_lamp`, which said that it advertises, and with an earlier firmware one that started again after the board was unplugged |
+| Nordic nRF52840 Dongle (Cortex-M4) | input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth | Programs loaded by `smlm run`: `blink`; `restart` and `rgb_lamp`, at whose lights nobody looked; a laptop heard `beacon`, read `battery` and set the color of `rgb_lamp`; and with an earlier firmware one that started again after the board was unplugged |
 | Adafruit KB2040 (RP2040, Cortex-M0+) | what the Pico has, with a color LED in place of the Pico's LED | Programs loaded by `smlm run` that switch four pins, with a stopwatch added to the board's file |
 | Adafruit Feather RP2040 DVI (RP2040) | what the KB2040 has, with the red LED too; nothing on its DVI connector | Programs loaded by `smlm run` that drive its red LED and its color LED; no word of the light was kept |
 | Pimoroni Interstate 75 W (RP2350, Cortex-M33) | input and output pins, strips of color LEDs; drawing on a panel of 64 by 32 color LEDs, with a test firmware only | The program `flames` on a panel of 64 by 32 LEDs, with a test firmware and not with a file of the download |
@@ -291,7 +291,8 @@ handed its pin.
   operation that a busy color LED refused is worth another attempt.
 - **A mistake does not end everything.** The project file can ask for a process
   to be started again: in [examples/restart](examples/restart/restart.sml) an
-  LED keeps blinking while another process fails over and over (not tried on a board).
+  LED keeps blinking while another process fails over and over (it ran on the Dongle
+  with `led = "LD1"`, and nobody looked at the LED).
 - **Processes can be started as work comes.** In
   [examples/sparks](examples/sparks/sparks.sml) a new spark is lit on a color LED
   every half second. Each is a process of its own, four burn at most, and one

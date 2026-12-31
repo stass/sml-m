@@ -347,7 +347,7 @@ it is 68
 - A writer cannot be kept either, nor be used behind the end of the function.
 
 A part on [SPI](spi.md) works in the same way. A Bluetooth radio takes bytes made with `Bytes.buildHeap`, as in
-[`examples/beacon`](../../examples/beacon/beacon.sml), not tried on a board.
+[`examples/beacon`](../../examples/beacon/beacon.sml), which a laptop has heard from an nRF52840 Dongle.
 
 ## Every function of `Bytes`
 

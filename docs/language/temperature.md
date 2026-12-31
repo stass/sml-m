@@ -7,7 +7,7 @@ degree below zero.
 | Board | Entry | Step | Off by up to |
 |---|---|---|---|
 | nRF54L15-PDK, firmware built with Zephyr | `TEMPERATURE` | 0.25 °C | 5 °C, or 7 °C below -20 °C and above 70 °C |
-| nRF52840 Dongle | `TEMPERATURE` | 0.25 °C | not tried on the board yet |
+| nRF52840 Dongle | `TEMPERATURE` | 0.25 °C | not known: read on the board, and compared with no thermometer |
 
 It is the temperature of the chip and not of the room. The chip's own work warms it,
 so it reads warmer than the air beside it, and warmer the more it has to do. Use it to
