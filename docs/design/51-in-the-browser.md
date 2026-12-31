@@ -8,7 +8,7 @@
 - **The picture is told numbers, and tells numbers back.** The engine runs in a worker. At most once for each frame that the screen draws, it says what an eye would see of each part: how bright, which colors, which dots. The page sends what a hand does: a press, a turn, a slider's value. The kinds of part and the numbers of each stand in one specification, `spec/page`, from which the port's C and the page's TypeScript get their tables. No code crosses, and the look of the page is laid over these messages.
 - **The compiler in the page is `smlmc`'s own, and makes the same bytes.** It is the pure entry that `smlmc` is built on, as a WebAssembly module. An image that the page makes for a program is byte for byte the one that `smlmc` writes, the verifier judges it as it judges every image, and `make check-web` compares the two on every program of the tree. OCaml's `int` has 31 bits in that module and 63 in `smlmc`, so the compiler computes in 31 bits in both, and says so where a number does not fit ("The compiler's numbers").
 - **Nothing leaves the browser, and nothing comes from elsewhere.** The page is a directory of static files. It loads no byte from another site, sets no cookie and counts no visitor. A shared program is text in the part of a link that no server is sent, and it is untrusted: shown as text, never run before the visitor presses Run, and compiled, verified and loaded as any other.
-- **The page has its own build, apart from the rest.** The owner allows any standard stack for a page, TypeScript, Tailwind or another, for the page alone (30 December 2026). This design takes TypeScript, HTML and CSS ("Costs"). They live in `web/` with a pinned lock file. The core build, the host suites of `make gate`, a firmware and the download need no Node and none of the page's packages.
+- **The page has its own build, apart from the rest.** The owner allows any standard stack for a page, TypeScript, Tailwind or another, for the page alone (30 December 2026). This design takes TypeScript, HTML and CSS ("Costs"). They live in `web/`, and each package that they need is pinned by its hash. The core build, the host suites of `make gate`, a firmware and the download need no Node and none of the page's packages.
 
 ## Context and requirements
 
@@ -184,7 +184,7 @@ Below the first screen: the examples at length, and the language in a few short 
 - **The board's module**: room for an image, and for what the start is to know of its project file: the file's name and the places that `smlmc` wrote with the image; judge, load and start; one run for a grant, with the reason and the wake time; an input for a part; what the bench holds; what each part shows; the next lines said; and in `smlm`'s words what became of the program since the last call, the refusal of its load or each fault, once the lines that it said before are taken. The words are made as `smlm` makes them of a board: the port writes the report of a ready-made firmware (section 28) and reads it. More words than there is room for end in three dots. Its imports are the clock and nothing else. Every call takes and gives numbers, may come at any time but from within the clock, and answers. A light's first share, as a program's first wait, counts from the start of the program, wherever the clock is then. Asking for room ends the program that runs, since its engine reads the image where it lies; so new bytes never come under a running engine, and none are copied. A clock that goes back, or says what is no time, stands where it was.
 - **`spec/page`**: the kinds of part, which kind, address, entry or library places each, what each shows and takes, with their bounds; what the start of a program answers; and the two workers' messages. Each message carries the number of the run or the build that it is about, and the page takes none of a number that is not its last, but for the two that are about the worker itself: that a program ended its stack, and that the browser cannot run the compiler. The page then ends that worker. After a program that ended the stack it makes a new one, to which a build that has no answer yet goes, and it says nothing of the older program. It generates the C and the TypeScript tables. Neither side types a number of the other's.
 - **The link**: the form of the fragment, with its bounds, in `spec/page`.
-- **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages by the lock file's hashes. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
+- **The build**: `make web` writes the site's directory; `make check-web` runs the page's tests, of which `make check-page-compiler` is the compiler's; `make fetch-web` fetches the page's packages, each against its pinned hash. None is part of `make gate`'s host suites, which build and test the port's C natively with no Node.
 
 ## Failure handling
 
@@ -212,11 +212,11 @@ Nothing here is silent, and nothing shows a result that was not computed: a page
 
 **Text on the page.** Every text that did not come from the page's own files, a field's name, a line that a program said, a diagnostic's excerpt, a link's program, reaches the document as text and never as markup, through one function. The editor and the console show control characters, direction overrides and invisible format characters as visible marks, since a shared program is read before it is run.
 
-**The page's content policy** allows scripts, styles, workers, images and requests from the page's own origin alone, the compiling of WebAssembly, and nothing inline. It is stated in the document itself, since a static host sets no header. Whether another site may show the page in a frame is a header's matter and so the host's; the page keeps nothing that such a frame could misuse.
+**The page's content policy** allows scripts, styles, workers, images, fonts and requests from the page's own origin alone, the compiling of WebAssembly, and nothing inline. It is stated in the document itself, since a static host sets no header. A browser takes a worker's policy from the header of the worker's own file, so a worker here has none: what holds a program there is that its module has no import for a request, and that the worker's code makes none behind its own files. Whether another site may show the page in a frame is a header's matter and so the host's; the page keeps nothing that such a frame could misuse.
 
 **What the page keeps.** The visitor's last texts, in the browser's storage for this site, so that a reload loses nothing. Nothing else, and nothing is sent anywhere.
 
-**The supply of the page's packages.** They are fetched only by the explicit step, each checked against the lock file's hash, and their scripts are not run at installation. What ships to a visitor is the editor and the page's own code; the build tools ship nothing.
+**The supply of the page's packages.** They are fetched only by the explicit step, each checked against its pinned hash, as every other input of the build is, by no package manager, so no script of theirs is run. What ships to a visitor is the editor and the page's own code; the build tools ship nothing.
 
 ## Verification
 
@@ -265,14 +265,15 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 **A common path.** One Run is one build, one verdict, one load. One frame is one message. A press is one message and one store in the bench.
 
-**Upkeep.** A new kind of part is a model, a row of `spec/page` and a drawing. A new board is its list of contacts, which it has already, and a picture. The page's packages are few and pinned, and are raised by hand with the lock file. Each release builds the site from the release's own sources, so the page never runs a compiler that the download does not have.
+**Upkeep.** A new kind of part is a model, a row of `spec/page` and a drawing. A new board is its list of contacts, which it has already, and a picture. The page's packages are few and pinned, and are raised by hand with their hashes. Each release builds the site from the release's own sources, so the page never runs a compiler that the download does not have.
 
 **The page's packages**, all for `web/` alone:
 
 | Package | For | License | Ships to a visitor |
 |---|---|---|---|
-| TypeScript | Types for the page's code | Apache-2.0 | No |
-| esbuild | One file from the page's modules | MIT | No |
+| TypeScript, the last release that is itself JavaScript, so that one archive serves every host | The check of the page's types, and its JavaScript, a file for each module | Apache-2.0 | No |
+| Archivo, Big Shoulders and M PLUS 1 Code, cut to the letters of an English page | The look (`web/fonts/ORIGIN.md`) | OFL-1.1 | Yes, each with its license |
+| esbuild | One file from the editor's many modules | MIT | No |
 | CodeMirror 6 | The editor: lines marked for a diagnostic, touch, screen readers | MIT | Yes |
 | Playwright | The page in three browser engines, in a test | Apache-2.0 | No |
 | `wasm_of_ocaml`, the `js_of_ocaml` library, Binaryen | The compiler's module | GPL-2.0-or-later for the tool; LGPL-2.1-or-later with a linking exception for the library and runtime that are linked in; Apache-2.0 | The linked library and runtime |

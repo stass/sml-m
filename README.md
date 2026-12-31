@@ -66,7 +66,7 @@ What works today:
 
 | Where | What works there |
 |---|---|
-| macOS, Linux, FreeBSD | `smlm` runs programs; a pin is only simulated |
+| macOS, Linux, FreeBSD | `smlm` runs programs that use no pin |
 | QEMU `mps3-an547` | the tests; no devices |
 | Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C, SPI, serial lines, sensors of distance, temperature and humidity. No part on I2C or SPI has been tried on this board |
 | Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet. Tried on a Pico W, where a kit's screen and sensors work; not yet on a Pico |

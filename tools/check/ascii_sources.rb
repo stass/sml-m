@@ -6,7 +6,7 @@ require_relative "comment_references"
 # diff tools, breaks tools that read bytes as single-byte text, and is
 # invisible in review.  This check fails on any such byte in our sources
 # (C, assembly, OCaml, SML, Ruby, Strata, TLA+, configs, linker scripts,
-# make, CMake, dune and shell), and names the file, line, column and byte.
+# make, CMake, dune, shell, and a page's TypeScript and CSS), and names the file, line, column and byte.
 # Where a character beyond ASCII is needed, the source writes an escape
 # (\u00A7 in Ruby, \xC2\xA7 in C) so the file itself stays ASCII.
 #

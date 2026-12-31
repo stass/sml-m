@@ -6554,6 +6554,21 @@ Run from repo root.
   New kind of device in `basis/kinds` -> a `kind` row, new library w/ `type ... = Pulse.line` ->
   a `library` row (the test fails until then). A table that a
   field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
+* **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
+  Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
+  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `page.ts` (wiring),
+  `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame), `board.ts` (worker's
+  side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
+  `board_worker.ts` (the same on a real worker), `picture.ts` (light + wires), `text.ts` (the one funnel
+  for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
+  the picture (unit: 0.1 inch), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
+  `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
+  `web/test/conversation.mjs` (both sides + the real module on a clock of its own),
+  `web/test/site.mjs` (seeded faults of the build). An example's project file for the drawn Pico =
+  `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`. Traps: the policy allows no inline
+  style or script (set SVG attributes, not `style=`); a pin is driven when its process opens it, not at
+  the load, so the worker looks for lights behind the first turn; a timer of 0 ms waits ~4 ms once
+  nested, so work due at once goes through a `MessageChannel`.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make

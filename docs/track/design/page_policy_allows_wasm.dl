@@ -1,0 +1,11 @@
+item(id: :page_policy_allows_wasm, title: "The page's policy allows the compiling of WebAssembly, which only its worker does", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :simplify).
+  body(text: """
+    The policy in web/index.html has 'wasm-unsafe-eval' among what scripts may do. Only the
+    board's worker compiles a module, and a browser takes a worker's policy from the header of
+    the worker's own file, not from the page. Without the words the page ran the same in
+    Chromium. Firefox and WebKit were not tried. Plan row Y1.6f opens the page in all three: if
+    none needs the words, they go from the policy, the test's list and design 51, "Security".
+    """).
+}

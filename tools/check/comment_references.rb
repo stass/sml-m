@@ -3,7 +3,7 @@
 # item or a docs/ path goes stale when the document moves and leaves the
 # reader without the rule.  This check fails on such a pointer in a
 # comment of our sources (C, OCaml, SML, Ruby, Strata, TLA+, CMake, make,
-# dune and shell).  Imported code (a directory with ORIGIN.md) and
+# dune, shell, and a page's TypeScript and CSS).  Imported code (a directory with ORIGIN.md) and
 # Markdown are not scanned.
 #
 # Allowed: a citation of the Definition of Standard ML (a line that names
@@ -34,7 +34,7 @@ module CommentReferences
     return :hash if %w[Makefile CMakeLists.txt].include?(base)
     return :semicolon if base == "dune" || base == "dune-project"
     case File.extname(path)
-    when ".c", ".h", ".jlinkscript", ".mjs" then :c
+    when ".c", ".h", ".jlinkscript", ".mjs", ".ts", ".css" then :c
     when ".ml", ".mli", ".mll", ".mly", ".sml", ".sig", ".fun" then :ml
     when ".tla" then :tla
     when ".rb", ".sh", ".cmake", ".dl", ".mk", ".cfg" then :hash

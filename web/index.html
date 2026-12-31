@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Scripts, styles, fonts and requests from the page's own directory alone, the
+     compiling of WebAssembly, and nothing written into the page's text. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SML/M: small typed programs for microcontroller boards</title>
+<meta name="description" content="SML/M is a small typed language for microcontroller boards. Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<main>
+<section class="row top">
+  <!-- The light's pin, three times: now, before, and before that. -->
+  <div class="levels" id="levels" aria-hidden="true">
+    <svg viewBox="0 0 377 250"><use href="#mark"/></svg>
+    <svg viewBox="0 0 377 250"><use href="#mark"/></svg>
+    <svg viewBox="0 0 377 250"><use href="#mark"/></svg>
+  </div>
+  <header class="head">
+    <h1><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/><use href="#m" x="180" width="242" height="250"/><path transform="translate(442)" d="M0 0H62V196H150L130.6 250H0Z"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg><span class="line">small typed programs<br>for small boards</span></h1>
+    <p class="lead-in">Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.</p>
+  </header>
+  <div class="tools">
+    <h2 class="tab">Blink</h2>
+    <div class="sheet">
+      <pre id="program" tabindex="0" role="region" aria-label="The program, blink.sml">{{blink.sml}}</pre>
+      <div class="project"><span>blink.toml</span><pre id="project">{{blink.toml}}</pre></div>
+    </div>
+    <div class="act"><button id="go" type="button" disabled>Run</button><p>A loop is a function that calls itself. The light is on for 250 thousandths of a second, then off as long.</p></div>
+  </div>
+  <div class="stage">
+    <nav aria-label="Page"><span>Nothing is released yet</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
+    <div id="board">{{board}}</div>
+    <p id="info"></p>
+    <pre id="out" role="status"></pre>
+    <noscript><p>The board runs in a browser that has scripts on.</p></noscript>
+    <p class="honest">This is SML/M's own runtime, in your browser, with the program above. It cannot take a changed program here yet. A hidden tab pauses it.</p>
+  </div>
+</section>
+
+<section class="row thing">
+  <svg class="fig" id="tune" viewBox="0 0 377 250" aria-hidden="true">{{tune}}</svg>
+  <div><h2>play a tune</h2><p>Each note is a pitch and a length. A small piezo buzzer on one pin plays them. Not tried on a board yet.</p><button class="do" id="play" type="button">Play it</button></div>
+  <pre class="code" tabindex="0" role="region" aria-label="tune.sml">{{tune.sml}}</pre>
+</section>
+<section class="row thing">
+  <svg class="fig" id="sonar" viewBox="0 0 377 250" aria-hidden="true">
+    <path class="red" id="echo"/>
+    <rect width="52" height="250"/><circle class="sun" cx="26" cy="68" r="22"/><circle class="sun" cx="26" cy="182" r="22"/><circle cx="26" cy="68" r="9"/><circle cx="26" cy="182" r="9"/>
+    <rect id="thing" width="24" height="250"/><text id="distance" y="137"></text>
+  </svg>
+  <div><h2>measure a distance</h2><p>An HC-SR04 calls and listens for the echo. The program says how far away the nearest thing is.</p><label>Move the thing <input id="far" type="range" min="60" max="900" value="420"></label></div>
+  <pre class="code" tabindex="0" role="region" aria-label="sonar.sml">{{sonar.sml}}</pre>
+</section>
+<section class="row thing">
+  <svg class="fig" id="lamp" viewBox="0 0 377 250" aria-hidden="true">
+    <rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/><rect class="on" height="250"/>
+    <rect y="236" width="377" height="14"/>
+  </svg>
+  <div><h2>dim a lamp from your phone</h2><p>On a Nordic board, over Bluetooth. About a thousand times a second the light goes on for a moment. How long it stays on is how bright it looks.</p><label>Brightness, 0 to 255 <input id="dim" type="range" min="0" max="255" value="150"></label></div>
+  <pre class="code" tabindex="0" role="region" aria-label="lamp.sml">{{lamp.sml}}</pre>
+</section>
+
+<section class="row boards">
+  <h2 class="big">boards<br>that run<br>it today</h2>
+  <ul>
+    <li><b>Raspberry Pi Pico, Pico W</b><span>A kit's screen and sensors work, tried on a Pico W. No radio yet.</span></li>
+    <li><b>Raspberry Pi Pico 2</b><span>Both kinds of its processor, tried with a blinking program.</span></li>
+    <li><b>BBC micro:bit V2</b><span>Its 25 LEDs and motion sensor. Bluetooth, with a second firmware.</span></li>
+    <li><b>Nordic nRF52840 Dongle</b><span>Pins, sensors, and Bluetooth, tried with a laptop.</span></li>
+    <li><b>Nordic nRF54L15-PDK</b><span>Its four buttons, pins, sensors. Nobody has connected to its Bluetooth yet.</span></li>
+    <li><b>LilyGO T-Deck</b><span>An ESP32-S3 with a keyboard, a trackball and a color screen. No radio yet.</span></li>
+    <li><b>Adafruit KB2040, Feather RP2040 DVI</b><span>Pins, sensors, and strips of color LEDs.</span></li>
+  </ul>
+  <p class="more">Programs that use no pin run on macOS, Linux and FreeBSD too.</p>
+</section>
+
+<section class="begin" id="begin"><div class="row">
+  <h2 class="big">on a<br>real board</h2>
+  <ol>
+    <li><code>smlm new blink</code><span>makes a directory with a program and its project file</span></li>
+    <li><code>cd blink</code><span>goes there</span></li>
+    <li><code>smlm run</code><span>builds the program and puts it on the board over USB</span></li>
+  </ol>
+  <p>Before that, the board gets its firmware, once. There is no download yet: today you build <b>smlm</b> and the firmware from the source.</p>
+</div></section>
+</main>
+
+<footer class="row">
+  <svg class="feet" viewBox="0 196 377 54" aria-hidden="true"><use href="#mark" width="377" height="250"/></svg>
+  <div id="guide"><h2>guide</h2><ul>
+    <li><b>Blink an LED</b>, from a board in its box</li>
+    <li><b>Text and pictures on a small screen</b></li>
+    <li><b>Reading a button</b></li>
+    <li><b>Playing a tune</b></li></ul></div>
+  <div id="source"><h2>source</h2><ul>
+    <li><b>The language, the runtime and every example</b></li>
+    <li><a href="license.txt">BSD 2-Clause license</a></li>
+    <li>The letters: <a href="fonts/archivo-OFL.txt">Archivo</a>, <a href="fonts/big-shoulders-OFL.txt">Big Shoulders</a>, <a href="fonts/mplus-1-code-OFL.txt">M PLUS 1 Code</a></li></ul></div>
+</footer>
+</body>
+</html>

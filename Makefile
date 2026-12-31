@@ -72,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node page-parts web check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -158,7 +158,12 @@ help:
 	@echo 'make fetch                 download the pinned external inputs and'
 	@echo '                           check their hashes (the one step that'
 	@echo '                           uses the network)'
-	@echo 'make check-web             the board that a page draws and the compiler,'
+	@echo 'make web                   the page, with a board that runs a program in'
+	@echo '                           it, as a directory of static files in'
+	@echo '                           $$(BUILD)/page-site (needs wasm-ld, node and what'
+	@echo '                           make fetch-web fetches)'
+	@echo 'make check-web             the page and its code, and'
+	@echo '                           the board that a page draws and the compiler,'
 	@echo '                           as WebAssembly modules, against their native'
 	@echo '                           builds (needs wasm-ld, node, wasm_of_ocaml,'
 	@echo '                           Binaryen and what make fetch-web fetches; not'
@@ -1067,9 +1072,31 @@ page-module: kinds-c
 	$(CMAKE) --build '$(BUILD)/runtime/page' --target page page_seed_inverted \
 	    page_seed_one_word page_test_role page_seed_unjudged
 
-# The checks of the page, which make gate does not run: the compiler's module against
-# smlmc, and the board's module against the native build of the same board, under Node.
-check-web: page-node stage-smlmc page-module check-page-compiler
+# What the site is made of beside web/: the tables of what the page and its workers say,
+# the board's module, and the image of each example, built by smlmc.
+PAGE_PARTS = $(abspath $(BUILD))/page-parts
+PAGE_MODULE = $(abspath $(BUILD))/runtime/page/ports/page/page.wasm
+page-parts: page-node stage-smlmc page-module
+	mkdir -p '$(PAGE_PARTS)'
+	$(RUBY) tools/gen/gen.rb typescript '$(PAGE_PARTS)'
+	'$(abspath $(BUILD))/bin/smlmc' build web/examples/blink.toml examples/blink/blink.sml \
+	    '$(PAGE_PARTS)/blink.img'
+
+# The page as a directory of static files, which any host of such files can publish.
+PAGE_SITE = $(abspath $(BUILD))/page-site
+web: page-parts
+	'$(NODE)' web/build/site.ts '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULE)' '$(PAGE_PARTS)' \
+	    '$(PAGE_SITE)-work' '$(PAGE_SITE)'
+
+# The checks of the page, which make gate does not run: the page's own code, with the
+# seeded faults that the site's build must refuse; the compiler's module against smlmc;
+# and the board's module against the native build of the same board, under Node.
+check-web: web check-page-compiler
+	'$(NODE)' '$(TYPESCRIPT)/lib/tsc.js' -p web/build
+	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' WORK='$(PAGE_SITE)-check/conversation' \
+	    '$(NODE)' --test web/test/conversation.mjs
+	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULE='$(PAGE_MODULE)' \
+	    IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \
@@ -1225,8 +1252,15 @@ fetch-riscv32:
 	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/lib/builtins' \
 	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/LICENSE.TXT'
 
-# What the page's module takes from LLVM's source is of the same archive.
+# What the page's module takes from LLVM's source is of the same archive.  TypeScript
+# checks the page's code and turns it into JavaScript, and nothing of it is in the site.
+TYPESCRIPT_VERSION = 6.0.3
+TYPESCRIPT_SHA256 = 33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a
+TYPESCRIPT = $(abspath $(BUILD))/external/typescript-$(TYPESCRIPT_SHA256)
 fetch-web: fetch-riscv32
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://registry.npmjs.org/typescript/-/typescript-$(TYPESCRIPT_VERSION).tgz' \
+	    '$(TYPESCRIPT_SHA256)' '$(TYPESCRIPT)' package/lib package/LICENSE.txt package/package.json
 
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in
