@@ -1,0 +1,11 @@
+item(id: :rom_board_fuzz_unsettled, title: "The fuzz target of the ESP32-S3's loader is slow, and its coverage still differs between seeds after an hour", severity: :low) {
+  tag(name: :tooling).
+  idea(name: :installations_apart, claim: "Installations in a target of their own let the inputs of a load and a stop run at the 3 ms that one takes, so that a run of 600 s covers what ten seeds of an hour covered together; settled by the edges of both targets after 600 s", verdict: :untested, evidence: "").
+  body(text: """
+    In the first soak round (records:evidence/2026-12-31-soak-round-1.md@d7aee6e) fuzz_rom_board
+    took about 35 inputs a second, where the serial boards' target takes over 2,000. After an hour
+    ten seeds had covered from 669 to 727 edges, so none had covered all that the others reached; a
+    plain `make soak` gives it 600 s, about 20,000 inputs. No input broke a promise. A whole
+    installation in an input costs 76 ms and a load 3 ms.
+    """).
+}
