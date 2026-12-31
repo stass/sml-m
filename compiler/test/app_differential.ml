@@ -932,6 +932,34 @@ let steps_of_pictures =
     (show "~greatest - 1" "0" "picture", 58);
     ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 23) ]
 
+(* Pictures of lines, each made while the last one is kept: a road that bends to the
+   horizon, a line for each of its 32 rows at each side. *)
+let making_lines call times =
+  Printf.sprintf
+    "fun middle (bend, row) = 64 + bend * (31 - row) * (31 - row) div 80\n\
+     fun half row = 3 + 2 * row\n\
+     fun road bend =\n\
+    \  let fun edge side = List.tabulate (32, fn row => (middle (bend, row) + side * half row, row))\n\
+    \  in Screen.lines (128, 32, [edge ~1, edge 1]) end\n\
+     fun go (kept, 0) = Process.sleep (Time.fromMilliseconds (#1 (Screen.size kept)))\n\
+    \  | go (_, left) = go (%s, left - 1)\n\
+     fun main (_ : {part : I2c.device}) = go (Screen.box (0, 0, 0w0), %d)\n"
+    call times
+
+let sizes_of_lines = "heap_space_bytes = 4096\nstack_bytes = 512\n"
+
+(* The road, the ship and the rock of games, a line that is mostly outside its picture, and
+   the dearest kind: each upright line of the grid passes the level ones at every row. *)
+let steps_of_lines =
+  [ ("road 2", 15_900);
+    ("Screen.lines (9, 9, [[(4, 0), (7, 8), (4, 6), (1, 8), (4, 0)]])", 1_950);
+    ("Screen.lines (17, 17, [[(5, 0), (12, 1), (16, 6), (15, 12), (10, 16), (4, 15), (0, 10), (1, 4), (5, 0)]])", 3_900);
+    ("Screen.lines (8, 8, [[(~20000, ~20000), (20000, 20000)]])", 650) ]
+
+let steps_of_a_grid =
+  [ ("Screen.lines (128, 64, List.tabulate (8, fn i => [(0, 8 * i), (127, 8 * i)])\n\
+      @ List.tabulate (10, fn i => [(14 * i, 0), (14 * i, 63)]))", 325_000) ]
+
 (* A thousand pictures of a graph of the last readings, each made and shown, in a process
    that has room for little more than one: its sizes bound the most that is live, the
    stack and the region. *)
@@ -1374,6 +1402,8 @@ let pictures_are_cheap ~runners ~work_dir =
   steps_hold ~run:(run_on (a_color_glass ~sizes:"scratch_bytes = 128\n" ())) ~program:on_a_color_glass steps_of_colors;
   steps_hold ~run:(run ?sizes:None) ~program:(printing ~long:ten_thousand) steps_of_prints;
   steps_hold ~run:(run ?sizes:None) ~program:(printing ~long:degrees) steps_of_signs;
+  steps_hold ~run:(run ~sizes:sizes_of_lines) ~program:making_lines steps_of_lines;
+  steps_hold ~run:(run ?sizes:None) ~program:making_lines steps_of_a_grid;
   let printed = run ~sizes:sizes_of_a_print (printing "Screen.print (screen, Int.toString left)" 1000) in
   let printed_bytes = bytes_reserved printed in
   if not (List.mem "0 0 returned" (snd printed)) then
@@ -1392,10 +1422,10 @@ let pictures_are_cheap ~runners ~work_dir =
   if not (List.mem "0 0 faulted heap_limit" (snd (graphs ~kept:true))) then
     fail "a program that keeps its last three graphs is not found out";
   Printf.printf
-    "app_differential: %d shows of a picture take the steps stated, a thousand graphs %d bytes and a \
-     thousand prints %d\n"
+    "app_differential: %d shows of a picture and %d pictures of lines take the steps stated, a thousand \
+     graphs %d bytes and a thousand prints %d\n"
     (List.length steps_of_pictures + List.length steps_of_colors + List.length steps_of_prints + List.length steps_of_signs)
-    bytes printed_bytes
+    (List.length steps_of_lines + List.length steps_of_a_grid) bytes printed_bytes
 
 (* A process that ends within an instruction, here one that allocates past its heap's
    limit, hides nothing that the next one in its slot starts: of four that run after

@@ -1,0 +1,14 @@
+item(id: :lines_of_many_dots, title: "Screen.lines takes many times the steps of an array for a picture full of lines or of dots by chance", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    Design 50, "The makers". Screen.lines keeps the lit bytes in order in a list that is open at the
+    last dot, so a dot far from the last one passes every lit byte between them. Steps on the
+    runner that counts, 128 by 64 dots, by the list and by a maker with an array: 50 dots by chance
+    10,662 and 22,738; 200 dots 111,838 and 26,338; 400 dots 352,736 and 31,138; a grid of eight
+    level and ten upright lines 323,838 and 64,138; every dot white, by 64 level lines, 584,226 and
+    220,898, and there the list needs more than 16,384 bytes of heap. None of the six games draws
+    such a picture in a frame. A sky of stars, or a graph with a grid, would.
+  """).
+  idea(name: :lines_by_rows_of_eight, claim: "One list for each row of eight, each open at its own last dot, makes the grid in under 100,000 steps and the road of 32 rows in no more than 15,900; settled by both rows of steps_of_lines in compiler/test/app_differential.ml",
+    verdict: :untested, evidence: "").
+}

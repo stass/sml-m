@@ -9,9 +9,10 @@
 # its line lets it be, one of no bytes, one of one byte, and two behind one message
 # (runner_bluetooth.h). The four games, and each program that the page
 # docs/language/games.md prints, are played by hands on the runner's buttons or its
-# trackball, and the page's games are the examples to the byte. The program of docs/language/tones.md that plays a row of pitches
-# beside its loop is played so too. The lines that RUNNER prints must say what the program
-# is for, and none that a process faulted. A seeded fault is a program, a project file or a
+# trackball, and the page's games are the examples to the byte. So are the program of
+# docs/language/tones.md that plays a row of pitches beside its loop, and the clock of
+# docs/language/screens.md, by its hand. The lines that RUNNER prints must say what the
+# program is for, and none that a process faulted. A seeded fault is a program, a project file or a
 # library with one change, which must be found out by the same words. What a person sees
 # on the glass of a screen, in color too, on 25 LEDs or on a panel is held against a
 # picture that is kept (pictures.rb).
@@ -939,6 +940,27 @@ page.holds("catch", project: wired, program: beeping, **played) do |acts|
   tones = acts.calls(3, 0).map { |(period, high), _| high.zero? ? 0 : period }
   "it sounds #{tones.tally}" if tones.count(1_000_000_000 / 880) != 5 || tones.uniq.size != 2 || tones.each_cons(2).any? { |pair| pair.min.positive? } || tones.last != 0
 end
+
+# The clock that the page of screens prints: in each second of a minute the twelve hours as
+# dots, and one hand from the middle that is 26 dots long and points at the second.
+SCREENS = File.read(File.expand_path("../../../docs/language/screens.md", __dir__))
+clock = SCREENS[/^### A clock's hand\n.*?(?=^##)/m].scan(/^```(toml|sml)\n(.*?)^```$/m).to_h
+FileUtils.mkdir_p(File.join(printed, "clock"))
+clock.each { |kind, text| File.write(File.join(printed, "clock/clock.#{kind}"), text) }
+turns = lambda do |acts|
+  faces = seen(acts, 0).first(60).map do |glass|
+    lit = [*0...64].product([*0...64]).filter_map { |y, x| Complex(x - 32, 32 - y) if glass.lit?(32 + x, y) }
+    lit.partition { _1.abs < 28 }
+  end
+  wrong = faces.each_with_index.find_index do |(hand, hours), index|
+    toward = Complex.polar(1, Math::PI / 2 - index * Math::PI / 30)
+    beside = hand.map { (_1 / toward).imaginary.abs }.max
+    hours.size != 12 || !hand.include?(0) || beside > 1.2 || !(hand.map(&:abs).max - 26).between?(-1, 1) || hand.map { (_1 / toward).real }.min < -1
+  end
+  "of #{faces.size} faces that of second #{wrong} is wrong" if faces.size != 60 || wrong
+end
+page.holds("clock", lines: 60_000, &turns)
+page.caught("a hand that goes the other way", "clock", program: { "32 + Real.round" => "32 - Real.round" }, lines: 60_000, &turns)
 
 exit 1 if [desk, row_desk, games, page].sum(&:failures).positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

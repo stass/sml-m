@@ -89,6 +89,8 @@ val ship = Screen.lines (9, 9, [[(4, 0), (7, 8), (4, 6), (1, 8), (4, 0)]])
 | A point outside the picture | The line is drawn as far as the picture reaches, and nothing wraps |
 | A negative width or height | 0, as `Screen.box` has it |
 
+Of the dots beside a line, the nearest is white, and of two as near, the lower one or the one to the right. That is a rule of the place alone, so a line has the same dots from either end. A line has a dot for each place along its longer side, and only the places inside the picture are gone through, so a point far outside costs nothing.
+
 What it gives is a picture of dots, the same that `Screen.picture` gives, so every rule of section 44 holds of it with no word added: `Screen.dot` answers for it, `Screen.colors` gives it an ink and a paper, a one-color glass takes it on rows of eight, and in a frame its black is clear, so a ship lies over a rock.
 
 **The ship turns by its points**, and the program has its sixteen pictures from its start on:
@@ -129,7 +131,7 @@ Section 44 has words for a road by rows already: a row is boxes beside each othe
 
 **Why a maker and not a kind.** A picture that kept its paths and drew them while it is sent would be a seventh kind in every function that puts a picture, on both chips. Section 46 counted what a case in each of those functions cost every program with a screen, for things over one another: 1,650 to 1,710 bytes of image. A maker is reached by the program that names it and by no other (section 37, "Unused code is never emitted").
 
-**It is a function that a top-level value may call**, as `Screen.picture` is: `val ship = Screen.lines (...)` is how a person writes it. Build-time evaluation refuses an array (section 4), and the probe's maker used one, so the probe made its pictures in `main`. Either the maker makes its bytes without an array or section 4 admits an array that the call that made it drops; the builder settles that first, with the figures of both (tracker `lines_at_the_top_level`).
+**It is a function that a top-level value may call**, as `Screen.picture` is: `val ship = Screen.lines (...)` is how a person writes it. The build then makes the picture, and the image has its bytes alone, as it has those of a typed one. Build-time evaluation refuses an array (section 4), so the maker has none. It keeps the bytes that have a white dot in a list, in their order, open at the byte of the last dot. A line goes from dot to dot, so in a picture of a few outlines the next byte is a step or two from there, and nothing is sorted; the black between is copied in whole pieces at the end. For a road, which a game makes in each frame, that is less work than an array and less heap. For a ship, which is made once, it is somewhat more work, and for a picture full of lines much more ("Costs", "The makers").
 
 **Who else uses it**: a clock's hand, a gauge's needle, a graph of lines in the place of columns, an arrow.
 
@@ -198,12 +200,12 @@ A ship or a rock that leaves the glass at one edge is cut there and comes in who
 - **The screen**: section 46's. A game that calls `Screen.frame` says one line where the screen does not answer and tries again each second, and stands still meanwhile.
 - **Too much for a frame** is no failure: the game runs slower and never jumps (section 46, "Time"). *Bends* with 32 rows of road does, at 27 frames a second by the model.
 - **A list that grows without end**, of rocks or of shots, meets the process's heap limit and is that process's fault. Each game bounds its lists: a shot has a life, and a rock of the smallest size breaks into none.
-- **A width or a height of lines past what a picture may have** faults as `Screen.box` does, and a top-level picture then stops the build (section 4).
+- **A width or a height of lines past what a picture may have** is a fault, an overflow or the heap's limit, since the picture's bytes are made; a box has none and never faults for its size. A top-level picture then stops the build (section 4). So may a line between points more than 46,000 dots apart, whose sides multiplied are past an `int`, or with a point at an end of the `int`s.
 - **A pitch outside 20 to 20,000** is held to it, and 0 or less is a rest, as `Tone.set` has it.
 
 ## Security
 
-Nothing is added to the base: no kind, no instruction, no entry of a board's table and nothing in an image. The additions are a library's own code, paid from the fuel, the heap and the stack of the process that calls. A picture of lines is as large as its width and height say, so a size that comes from outside is cut before it is handed over, as section 44 asks of a text.
+Nothing is added to the base: no kind, no instruction, no entry of a board's table and nothing in an image. The additions are a library's own code, paid from the fuel, the heap and the stack of the process that calls. A picture of lines is as large as its width and height say, and a line is gone through for as many places as the picture has along it, so a size that comes from outside is cut before it is handed over, as section 44 asks of a text: it bounds the memory and the work.
 
 ## Verification
 
@@ -211,7 +213,7 @@ Each game's proof has two halves: a scripted play over the runner's stand-in chi
 
 | Test | Passes when | Seeded fault that must fail it |
 |---|---|---|
-| Lines | Every dot of `Screen.lines`, by `Screen.dot`, is that of a model that walks each line by its own rule, for paths by chance with a fixed start: points outside, paths of one point and of none, lines of each slope and direction; on the stand-in's glass too, shown and in a frame under another thing | A line without its last point; a point outside that lights the next row of eight |
+| Lines | Every dot of `Screen.lines`, by `Screen.dot`, is that of a rule for one dot that walks no line, for paths by chance with a fixed start: points outside, paths of one point and of none, lines of each slope and direction; on the stand-in's glass too, shown and in a frame under another thing | A line without its last point; a point outside that lights the next row of eight |
 | Lines at the top level | A program whose ship is a top-level value builds, and its image holds the picture's bytes and no code of lines | A maker that the build-time evaluation refuses |
 | A row of pitches | Over the runner's PWM output: the pitches of a row are set in order, one for each call, and silence follows the last; a row replaced in its midst goes on with the new one | A last pitch that is not followed by silence |
 | Images | A program of section 44's or 46's examples has the same image, byte for byte, with the additions in the library and without them. A program that names `Screen.lines` grows by no more than the figure of "Costs" | A case for lines in `put`; a font that a program of lines carries |
@@ -246,9 +248,9 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 
 **The racer on the panel**, 20 rows of road in color below a sky that stands: 8,963 steps a frame and about 1,340 dots set, counted, with an array in the panel's place. The model gives 0.53 million cycles for the computing on a Cortex-M0+. *Estimated* for the panel's Cortex-M33 at 150 MHz, by the ratios and the cost of a `ColorLed.set` of the record of the fire: 0.24 to 0.28 million cycles of computing and 0.43 to 0.56 million for the dots, 4.5 to 5.6 ms a frame, a sixth of a thirtieth of a second. Nothing of it was run on an M33.
 
-**The makers**, modeled on the Cortex-M0+: a ship of four lines in 9 by 9 dots, 1,208 steps and 0.52 ms, so sixteen headings take 8 ms at the start; a rock of eight lines in 17 by 17, 2,750 steps and 1.3 ms; a picture of 16 by 8 dots mirrored or turned dot by dot, 11,240 steps and 4.5 ms.
+**The makers.** *Counted* on the library, each the most that the counting tests allow (`app_differential.ml`): a road of 32 rows as above, with its points, 15,900 steps; a ship of four lines in 9 by 9 dots, 1,950; a rock of eight lines in 17 by 17, 3,900; a line between points 40,000 dots apart in 8 by 8, 650. A dot far from the last one passes every lit byte between them, so what is dear is a picture full of lines: a grid of eight level and ten upright lines on the whole glass is 325,000 steps, where a maker with an array takes 64,000, and 200 single dots by chance are 112,000 against 26,000 (tracker `lines_of_many_dots`). For the road a maker with an array, as the probe's, takes 18,400, for the ship 1,200 and for the rock 2,600. The road is dearer with it since it puts each of the 512 bytes in a list; a heap of 6,144 bytes does not hold what that needs, and the library's makes the road in 3,072. *Modeled* on the Cortex-M0+, for the probe's makers: a ship of four lines in 9 by 9 dots, 1,208 steps and 0.52 ms, so sixteen headings take 8 ms at the start; a rock of eight lines in 17 by 17, 2,750 steps and 1.3 ms; a picture of 16 by 8 dots mirrored or turned dot by dot, 11,240 steps and 4.5 ms.
 
-**Memory.** The ship among rocks runs in a heap of 3,072 bytes with eleven rocks. The racer runs in 8,192 and not in 6,144, since the road's 512 bytes are made through a list in each frame. In the probe a program with one picture of lines was 656 bytes of image larger than the same with a box, and one with a mirrored picture 444 larger than with a typed one; the racer's image was 14,720 bytes and the rocks' 16,596, with the stand-in `frame` in each.
+**Memory.** The ship among rocks runs in a heap of 3,072 bytes with eleven rocks. The probe's racer runs in 8,192 and not in 6,144, since its maker puts the road's 512 bytes through a list in each frame, which the library's does not. A program that makes a picture of lines when it runs is at the most 1,600 bytes of image larger than the same with a box; one whose pictures of lines are top-level values has their bytes and no more. In the probe a program was 656 bytes larger with a picture of lines and one with a mirrored picture 444 larger than with a typed one; the racer's image was 14,720 bytes and the rocks' 16,596, with the stand-in `frame` in each.
 
 **The other two** have section 46's figures: a snake of 20 takes 12% of a thirtieth on the kit's screen, and the 25 LEDs of a micro:bit take 3,322 steps.
 
@@ -268,6 +270,7 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 | Question | Decision | What lost, and why |
 |---|---|---|
 | How a line reaches the glass | A maker of a picture of dots, from paths | *A kind of picture that keeps its paths*: a case in every function that puts, for every program with a screen. *A picture from a function of the place*, which section 44 names: 88 steps a dot in the probe, so the road's 4,096 dots are over a hundred milliseconds; it is right for a picture made once and is what the probe's `mirrored` is made of. *One line a picture*: a ship of four things whose rectangles lie over one another, each drawn for itself. *A frame that draws lines itself*: drawing in `frame`, which section 46 keeps to laying pictures over one another |
+| How the maker keeps the dots | In a list of the bytes that are lit, open at the last one | *An array of the picture's bytes*: build-time evaluation refuses it, and for the road, the one picture that a game makes in each frame, it takes more steps and more heap. For the ship and the rock it takes two thirds of the steps, and for a picture full of lines a fifth ("The makers"). *A section 4 that admits an array which the call that made it drops*: a rule more in the language, for a maker that is slower where a game makes a picture in each frame. *Two makers, one for the build*: a fact in two places |
 | Who turns the ship | The program turns its points, once, with a table of sixteen sines | *A picture that is turned by any angle*: dots of a turned picture fall between dots, and a ship of lines would break up. *`Math.sin`*: it is there, at `real`; the table is one line and whole numbers |
 | How the road is drawn | Two paths, a point for each row | *Rows of boxes one dot high on the one-color glass*, which need no new word: seven frames a second in the probe, since each byte of the glass is joined from eight rows ("A picture of lines"). *A road of ready pictures, one for each bend*: some 400 bytes each, and the marks of the middle still move |
 | Where the racer is shown | On the kit's screen, and in color on the panel | *The panel alone*: fewer people have one, and the kit's screen reaches its rate. *The T-Deck*: half of its glass in each frame is a tenth of a second and more |
@@ -278,8 +281,7 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 ## Risks and open questions
 
 1. **No frame was timed on a board**, and the `frame` of the probe is a stand-in. The library's own may take more or fewer steps for a rectangle, and the racer on 32 rows is above a thirtieth already. Each game's row of the plan measures it, and *Bends* takes the rows that the board allows.
-2. **A picture of lines at the top level** needs a maker without an array, or a narrower refusal of section 4 (tracker `lines_at_the_top_level`). A maker that sorts its dots in the place of an array was not counted, and the racer's making of its road moves with it.
-3. **The panel's figure is an estimate** from another program's record on another M33. Plan row P1's panel and *Bends* on it measure.
-4. **The T-Deck's and the micro:bit's own processors are not modeled**; section 46 says the same of its figures.
-5. **Whether a name is free** was judged by what is widely known, and no register was searched. A name that turns out to be somebody's is changed, in the example's directory and its page.
-6. **A fast roll of the trackball loses steps** (section 46), which *Wall* shows more than the first game does. Plan row L4.4 counts them.
+2. **The panel's figure is an estimate** from another program's record on another M33. Plan row P1's panel and *Bends* on it measure.
+3. **The T-Deck's and the micro:bit's own processors are not modeled**; section 46 says the same of its figures.
+4. **Whether a name is free** was judged by what is widely known, and no register was searched. A name that turns out to be somebody's is changed, in the example's directory and its page.
+5. **A fast roll of the trackball loses steps** (section 46), which *Wall* shows more than the first game does. Plan row L4.4 counts them.

@@ -85,6 +85,10 @@ M0 in progress (repo + skeletons). Today:
   they stay the same, `pieceOf` = what to put for that; the chip hands its own put (`put`, `putDown`) and is handed `laid`
   beside the picture (`over`), NONE for a `show`. The rectangle lies on the glass. Every dot against `Screen.dot` of things
   by chance = `end_to_end/screens/laid_*.sml` + `laid_things.sml` + the glasses, seeds = `things_lie_over_one_another`.
+  `Screen.lines` (design 50) = `lighted` + `onward` (the lit bytes in order, in two lists that meet at the last dot; no array: a top-level
+  value calls it) + `filled` (black in pieces). Every dot against a rule for one = `device_apps/library_lines.sml`; seeds, a ship at the
+  top (`end_to_end/screens/ship.sml`), images without it = `lines_*` + `a_program_without_lines_pays_nothing` in `libraries.rb`; steps =
+  `steps_of_lines` in `app_differential.ml`; the clock that `screens.md` prints = `desk.rb`.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `createColor` (a glass =
   data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
   a plain text keeps `Cells` and its path. ST7789 = `st7789_model.{h,c}` (the chip's memory + commands); the runners' = `runner_color_screen.{h,c}` over it, an SPI part whose select is

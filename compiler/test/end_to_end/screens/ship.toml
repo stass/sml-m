@@ -1,0 +1,4 @@
+libraries = ["screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C }

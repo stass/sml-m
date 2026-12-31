@@ -24,6 +24,13 @@ structure Screen :> sig
      length: anything else is a fault. *)
   val picture : string list -> picture
 
+  (* A width, a height and paths, each a list of points: so many dots from the left and so
+     many from the top.  A straight line of white dots goes from each point of a path to the
+     next, both ends among them, on black, and is the same one in either direction.  A path of
+     one point is a dot, and one of none is nothing.  What lies outside the picture is not
+     drawn.  Points more than 46,000 dots apart, or at the ends of an int, can be a fault. *)
+  val lines : int * int * (int * int) list list -> picture
+
   (* From left to right, the tops in one line, and from the top down, the left edges in
      one line.  Where one is shorter than another it goes on in black. *)
   val beside : picture list -> picture
@@ -276,6 +283,11 @@ end = struct
   (* The codes of one cell alone. *)
   val only = Bytes.buildHeap <<0w0:u8>>
 
+  (* A picture of one cell, which has these dots. *)
+  fun dotted (width, height, dots) =
+    Cells {width = width, height = height, dots = dots, wide = width, cellBytes = width * rowsOfEight height,
+           first = 0, codes = only}
+
   fun picture rows =
     let
       val width = case rows of [] => 0 | row :: _ => String.size row
@@ -291,8 +303,7 @@ end = struct
             List.tabulate (width, fn x => U8.fromInt (byte (x, rows, 1)))
             :: eights (if List.length rows <= 8 then [] else List.drop (rows, 8))
     in
-      Cells {width = width, height = height, dots = Bytes.fromList (List.concat (eights rows)),
-             wide = width, cellBytes = width * rowsOfEight height, first = 0, codes = only}
+      dotted (width, height, Bytes.fromList (List.concat (eights rows)))
     end
 
   (* The place in dots of a column of cells in their first row of eight. *)
@@ -449,6 +460,76 @@ end = struct
       val* () = put (room, picture, left + x, y + sent div columns * 8, now)
     in
       if now = count then Ok () else putRows (room, picture, left, y, columns, sent + now, count - now)
+    end
+
+  (* The dots of lines.
+
+     Lit are bytes of a cell that have a white dot, each with its place.  Passed are those up
+     to the last one that was lit, the nearest first, and coming are those behind it, the
+     nearest first too.  A line goes from dot to dot, so the next byte is seldom far; between
+     dots that are far apart every lit byte is passed. *)
+  fun lighted (place, bit, passed, coming) =
+    case passed of
+      (lit as (spot, byte)) :: rest =>
+        if spot < place then onward (place, bit, passed, coming)
+        else if spot = place then ((spot, U8.orb (byte, bit)) :: rest, coming)
+        else lighted (place, bit, rest, lit :: coming)
+    | [] => onward (place, bit, passed, coming)
+  and onward (place, bit, passed, coming) =
+    case coming of
+      (lit as (spot, _)) :: rest =>
+        if spot > place then ((place, bit) :: passed, coming) else lighted (place, bit, lit :: passed, rest)
+    | [] => ((place, bit) :: passed, coming)
+
+  (* The bytes of a cell up to a place, with those that are lit, the last first, and black
+     between them.  Behind that place stand a run of bytes and then the parts. *)
+  fun filled (stop, lit, run, parts) =
+    let
+      fun dark (count, parts) =
+        if count <= roomBytes then Bytes.slice (blacks, 0, count) :: parts else dark (count - roomBytes, blacks :: parts)
+    in
+      case lit of
+        [] => Bytes.concatHeap (dark (stop, Bytes.fromList run :: parts))
+      | (spot, byte) :: rest =>
+          if spot = stop - 1 then filled (spot, rest, byte :: run, parts)
+          else filled (spot, rest, [byte], dark (stop - spot - 1, Bytes.fromList run :: parts))
+    end
+
+  fun lines (width, height, paths) =
+    let
+      val width = Int.max (0, width)
+      val height = Int.max (0, height)
+      fun light (x, y, (passed, coming)) =
+        if x < 0 orelse y < 0 orelse x >= width orelse y >= height then (passed, coming)
+        else lighted (y div 8 * width + x, U8.shiftLeft (0w1, U32.fromInt (y mod 8)), passed, coming)
+      (* The dots behind the first point of a line.  Along its longer side it has one at each
+         place, of which only those inside the picture are gone through, and beside that the
+         one nearest to the line, of two as near the lower one or the one to the right. *)
+      fun line ((x, y), (toX, toY), lit) =
+        let
+          fun along (isFlat, from, to, aside, rise, most) =
+            let
+              val long = Int.abs (to - from)
+              val rise = if to < from then ~rise else rise
+              fun dots (_, _, 0, lit) = lit
+                | dots (place, step, left, lit) =
+                    let val beside = aside + ((place - from) * rise + long div 2) div long
+                    in dots (place + step, step, left - 1, if isFlat then light (place, beside, lit) else light (beside, place, lit)) end
+              val first = if to < from then Int.min (from, most) - 1 else Int.max (~1, from) + 1
+              val count = if to < from then first + 1 - Int.max (0, to) else Int.min (most - 1, to) + 1 - first
+            in
+              dots (first, if to < from then ~1 else 1, Int.max (0, count), lit)
+            end
+          val right = toX - x and down = toY - y
+        in
+          if Int.abs right >= Int.abs down then along (true, x, toX, y, down, width) else along (false, y, toY, x, right, height)
+        end
+      fun path ([], lit) = lit
+        | path ((x, y) :: rest, lit) =
+            #2 (List.foldl (fn (to, (from, lit)) => (to, line (from, to, lit))) ((x, y), light (x, y, lit)) rest)
+      val (passed, coming) = List.foldl path ([], []) paths
+    in
+      dotted (width, height, filled (width * rowsOfEight height, List.revAppend (coming, passed), [], []))
     end
 
   (* Drawing for a chip that takes a dot in two bytes, down each column and then the next.

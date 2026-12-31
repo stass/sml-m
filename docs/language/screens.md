@@ -347,6 +347,62 @@ picture at the top of the program, as `heart` is, `smlm run` stops before anythi
 `fault Unreachable at screen/screen.sml` and ends with the place of your picture, such as
 `in the declaration at graph.sml:5:1`: line 5 of the file `graph.sml`.
 
+## A picture of lines
+
+`Screen.lines (width, height, paths)` makes a picture from straight lines. A path is a list of points,
+and a white line goes from each point to the next. A point is a pair: how many dots from the left, and
+how many from the top. This is a ship that points up, in a picture of nine by nine dots:
+
+```sml
+val ship = Screen.lines (9, 9, [[(4, 0), (7, 8), (4, 6), (1, 8), (4, 0)]])
+```
+
+The last point is the first one again, so the path closes. A path of one point is one dot. A line that
+goes outside the picture is cut off at its edge.
+
+The ship is nine dots high, so on this glass `show` answers `Err RowsOfEight`. With 16 as the height it
+can be shown at row 0, 8, 16 and so on. `Screen.frame` takes it as it is, at any place
+([a moving picture](games.md)).
+
+### A clock's hand
+
+This program draws a clock with twelve dots for the hours and a hand that moves on once a second:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+```sml
+(* The place so far from the middle of the clock toward a second.  The middle is 32 dots from
+   the left and from the top, and a sixtieth of a turn is 0.10472 in the measure of Math.sin. *)
+fun place (far, second) =
+  let val angle = Real.fromInt second * 0.10472
+  in (32 + Real.round (far * Math.sin angle), 32 - Real.round (far * Math.cos angle)) end
+
+val tips = Vector.tabulate (60, fn second => place (26.0, second))
+val hours = List.tabulate (12, fn hour => [place (30.0, 5 * hour)])
+
+fun face second = Screen.lines (64, 64, [(32, 32), Vector.sub (tips, second)] :: hours)
+
+fun turn (screen, second) =
+  ( Screen.frame (screen, [(32, 0, face second)])
+  ; Process.sleep (Time.fromSeconds 1)
+  ; turn (screen, (second + 1) mod 60) )
+
+fun main {oled : I2c.device} = turn (Screen.create oled, 0)
+```
+
+`place` finds the end of the hand from its angle. `tips` and `hours` are at the top of the program, so
+all 72 places are worked out when the program is built, and the board has only to look them up. `face`
+is one picture of thirteen paths: the hand, and a path of one point for each hour.
+
+The hand moves on after a sleep of one second and a little work, so it is slowly late. For the time of
+day, take the seconds from a [clock chip](clock.md). The needle of a gauge is made the same way,
+with a reading in the place of the second.
+
 ## A graph
 
 This needs a board with an analog input, such as the Pico. The micro:bit has none in SML/M yet.

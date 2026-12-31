@@ -17,5 +17,6 @@ item(id: :lines_at_the_top_level, title: "A picture of lines as a top-level valu
     Plan row L6.2 settles it first, with the steps of the road by A and by B.
   """).
   idea(name: :lines_by_sorted_dots, claim: "A maker of Screen.lines without an array, which sorts its dots, makes a road of 32 rows in fewer than 30,000 steps; settled by the counting test of plan row L6.2",
-    verdict: :untested, evidence: "").
+    verdict: :confirmed, evidence: "15,821 steps with the road's points, on the runner that counts, where a maker with an array takes 18,381; a ship of four lines 1,907 against 1,178 and a rock of eight 3,827 against 2,586; the road runs in a heap of 3,072 bytes, with the array in 8,192 and not in 6,144. No sort is needed: a line goes from dot to dot, so the lit bytes are kept in order in a list that is open at the last one. steps_of_lines in compiler/test/app_differential.ml holds the first figures. In a picture full of lines the array is ahead: see lines_of_many_dots").
+  closed(as: :done, note: "A: Screen.lines has no array, takes fewer steps and less heap than with one for the road, which a game makes in each frame, and the language stays as it is.").
 }

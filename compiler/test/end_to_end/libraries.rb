@@ -400,6 +400,72 @@ class ShippedLibraries
     end
   end
 
+  # Each fault leaves a dot that is found wrong, or bytes that no picture has.
+  def lines_are_drawn
+    source = File.join(@programs, "library_lines")
+    drawn = ->(acts) { acts.ending == ["returned"] }
+    holds("lines", acts_of(source, lines: SHOWN_LINES), &drawn)
+    { "a line without its last point" => ["Int.min (most - 1, to) + 1 - first", "Int.min (most - 1, to - 1) + 1 - first"],
+      "a line back without its last point" => ["first + 1 - Int.max (0, to)", "first - Int.max (0, to)"],
+      "a path without its first point" => ["((x, y), light (x, y, lit)) rest", "((x, y), lit) rest"],
+      "a point outside that lights the next row of eight" => ["orelse x >= width orelse y >= height then (passed", "orelse y >= height then (passed"],
+      "a point outside that lights the row of eight above" => ["if x < 0 orelse y < 0 orelse x >= width orelse y >= height then (passed", "if y < 0 orelse x >= width orelse y >= height then (passed"],
+      "a line back that leans the other way" => ["val rise = if to < from then ~rise else rise", "val rise = rise"],
+      "the dot before the line in the place of the nearest" => ["* rise + long div 2) div long", "* rise) div long"],
+      "a steep line that has gaps" => ["if Int.abs right >= Int.abs down then along", "if right <> 0 then along"],
+      "a dot that puts out those of its byte" => ["(spot, U8.orb (byte, bit)) :: rest", "(spot, bit) :: rest"],
+      "black that is a byte too long" => ["dark (stop - spot - 1, Bytes.fromList run :: parts)", "dark (stop - spot, Bytes.fromList run :: parts)"] }.each do |what, change|
+      caught("#{what}, of lines", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), acted: / faulted (unreachable|bounds)\z/, &drawn)
+    end
+    # Bytes out of their order, which the ship at the program's top has too.
+    { "a byte that is sought ahead alone" => ["else lighted (place, bit, rest, lit :: coming)", "else ((place, bit) :: passed, coming)"],
+      "a byte that is sought back alone" => ["else lighted (place, bit, lit :: passed, rest)", "else ((place, bit) :: passed, coming)"] }.each do |what, change|
+      said = said_of_a_build(source, libraries: { "screen" => [change] })
+      wrong("#{what}, of lines", said.empty? ? "it is built" : said) unless said.include?("fault Bounds at screen/screen.sml")
+    end
+  end
+
+  SHIP = "Screen.lines (9, 16, [[(4, 0), (7, 8), (4, 6), (1, 8), (4, 0)]])"
+  TYPED_SHIP = "Screen.picture [#{%w[000010000 000010000 000101000 000101000 000100100 001000100 001010100 011101110 010000010].fill("0" * 9, 9, 7).map(&:inspect).join(", ")}]"
+
+  # A ship that is a top-level value is its bytes in the image, as one that is typed is, and
+  # nothing of what makes lines.
+  def lines_are_made_by_the_build
+    source = File.join(__dir__, "screens/ship")
+    wrong("a ship at the top", "its image is not that of a typed one") if image_of(source) != image_of(source, program: [[SHIP, TYPED_SHIP]])
+    said = said_of_a_build(source, libraries: { "screen" => [["    in\n      dotted (width, height, filled (", "    in\n      ignore (Array.array (1, 0));\n      dotted (width, height, filled ("]] })
+    wrong("a maker with an array", said.empty? ? "it is built" : said) unless said.include?("creating an array")
+  end
+
+  # The most bytes that a program with a picture of lines, made when it runs, is larger than
+  # with a box.
+  BYTES_FOR_LINES = 1_600
+
+  # What makes lines is in the image of a program that asks for it alone, whatever else of the
+  # library the program names.
+  def a_program_without_lines_pays_nothing
+    text = File.read(library("screen"))
+    maker = text[/^  \(\* The dots of lines\.\n.*?(?=^  \(\* Drawing for a chip that takes a dot in two bytes)/m]
+    named = text[/^  val lines : .*\n/]
+    without = [maker, named].map { [_1, "\n" * _1.count("\n")] }
+    asked = [["picture, NONE)\n\n  (* Makes a rectangle", "if x = 4711 then lines (1, 1, []) else picture, NONE)\n\n  (* Makes a rectangle"]]
+    { "screens/ball" => __dir__, "screens/hello_color" => __dir__, "screen/screen" => @examples, "library_screens" => @programs }.each do |name, place|
+      source = File.join(place, name)
+      wrong(name, "its image has something of lines") if image_of(source, libraries: { "screen" => [] }) != image_of(source, libraries: { "screen" => without })
+    end
+    source = File.join(@programs, "library_screens")
+    wrong("a show that asks for lines", "it is not found out") if image_of(source, libraries: { "screen" => asked }) == image_of(source, libraries: { "screen" => without })
+
+    source = File.join(__dir__, "screens/ship")
+    made = ->(ship, **changes) { image_of(source, program: [["val ship = #{SHIP}", "fun ship () = #{ship}"], ["0, ship)", "0, ship ())"]], **changes).bytesize }
+    box = made.("Screen.box (9, 16, 0wxFFFFFF)")
+    size = made.(SHIP) - box
+    wrong("a picture of lines", "it takes #{size} bytes, where #{BYTES_FOR_LINES} are the most") unless size.between?(BYTES_FOR_LINES * 9 / 10, BYTES_FOR_LINES)
+    fonts = [["      dotted (width, height, filled (width * rowsOfEight height, List.revAppend (coming, passed), [], []))",
+              "      beside [dotted (width, height, filled (width * rowsOfEight height, List.revAppend (coming, passed), [], [])), text (small, \"\")]"]]
+    wrong("lines that carry a font", "it is not found out") if made.(SHIP, libraries: { "screen" => fonts }) - box <= BYTES_FOR_LINES
+  end
+
   # So many exchanges, and so many bytes behind the first of each that say what they are:
   # a window, the dots, and one question, which has none.
   PICTURES = {
@@ -1194,13 +1260,14 @@ class ShippedLibraries
     Acts.new(run(runner, image, lines), File.read(listing), fields)
   end
 
-  # The bytes of the image of that program, as a person builds it.
-  def size_of(source)
-    said = said_of_a_build(source, ways: [])
+  # The image of that program, as a person builds it, and the bytes that it has.
+  def image_of(source, **changes)
+    said = said_of_a_build(source, ways: [], **changes)
     raise "#{source}: #{said}" unless said.empty?
 
-    File.size(File.join(@work, "program.img"))
+    File.binread(File.join(@work, "program.img"))
   end
+  def size_of(source) = image_of(source).bytesize
 
   # What the build of that program says, which is nothing where it leaves an image.  The project
   # file is that of SIZES, or its own.
@@ -1251,6 +1318,9 @@ checked.a_motion_is_read_plainly
 checked.the_motion_of_a_microbit_is_read
 checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
+checked.lines_are_drawn
+checked.lines_are_made_by_the_build
+checked.a_program_without_lines_pays_nothing
 checked.a_picture_is_its_exchanges
 checked.a_screen_comes_back
 checked.colors_are_shown
