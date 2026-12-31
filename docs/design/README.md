@@ -76,7 +76,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 
 **The first demonstration.** On one M55, a sensor app, whose parser process sends each summary to its reporting process, runs next to a second app that loops, allocates and spawns processes. A third app timestamps a periodic wakeup and reports jitter. The sensor stream keeps moving while the second app exhausts fuel, collects and is eventually restarted. No message crosses from one app to another, since 0.1 binds no route (section 2, "Release scope"). The run produces a trace of dispatches, the measured worst service gap, peak memory by owner and the bytes actually copied. The demonstration follows 0.1 with the M55 board and with several apps in one firmware (section 2, "What 0.1 does not give a firmware maker"); the programs that 0.1 shows are its examples.
 
-**Status.** This document specifies an implementation that does not exist yet. Syntax, instruction encoding and budgets are design choices that the implementation plan tests in order. No firmware, hardware measurement, real-time certification or secure execution of hostile code is claimed.
+**Status.** This document states the target. What of it is built, and in which order the rest follows, is in the [implementation plan](../implementation-plan.md); what was measured is in the records that a section cites. No real-time certification and no secure execution of hostile code is claimed.
 
 **Scope of use.** 0.1 is a runtime for supervisory logic, protocol processing, configuration, application state machines and the orchestration of native data processing. High-rate data paths and tight control loops stay in native code (section 13).
 
