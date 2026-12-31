@@ -503,6 +503,30 @@ in the game above, and there are four buttons, each with its other leg on `GND`:
 To change it: a larger number for the `20` in `newShot` lets a shot fly further, and a smaller one for
 the `3` in `newRock` makes slower rocks. With a `2` for the `1` in `flyShip` a push is twice as strong.
 
+## A road that bends
+
+In [`examples/bends`](../../examples/bends/bends.sml) you drive a road that runs to the horizon. Each bend
+pushes the car to its outer side, and the two buttons steer against that. On the grass the car slows down
+until it stands. The score is the way made, and the game ends at a car ahead. It is wired as the game with
+the ball, with the buttons at `GP14` and `GP15`, and has the buzzer of the flier's game, at `GP16`.
+[Its project file](../../examples/bends/bends.toml) says the same.
+
+- **The road is one picture of lines**, made anew in each frame with
+  [`Screen.lines`](screens.md#a-picture-of-lines): two edges, and six short lines along the middle. The
+  hills are such a picture too, but they are at the top of the program. So they are made when the program is
+  built, and they are sent once for each game.
+- **What is far away is small and close together.** `rowOf` turns a distance into a row of the road, and a
+  car ahead is drawn about a sixth as wide as the road in that row. The same car moves slowly at the horizon and
+  fast near you.
+- **A bend moves the far rows most.** `middle` gives the middle of the road for each row. The number `bend`
+  is how many dots the far end of the road is to the right, or to the left when it is below 0.
+- **The place is in sixteenths of a dot**, so that a bend can push the car by less than a dot in a frame.
+- **The road is the lower 24 rows of the screen.** All of it is sent in each frame. With 32 as the number
+  `rows` it looks deeper, and by our count there are then a little fewer than thirty frames in a second.
+
+To change it: a larger `steer` moves the car faster to the side, and a smaller `fastest` is an easier
+game. A smaller `bendLength` brings the next bend sooner.
+
 ## A game in color, on the T-Deck
 
 In [`examples/wall`](../../examples/wall/wall.sml) a ball breaks a wall of forty colored bricks, and a bat

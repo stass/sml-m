@@ -125,7 +125,7 @@ fun road bend =
   in Screen.lines (128, 32, [edge ~1, edge 1]) end
 ```
 
-The road is the thing `(0, 32, road bend)`, the cars ahead and the player's car are things over it, and `Screen.frame` sends the rows that changed. The marks of the road's middle are more paths of the same picture.
+The road is the thing `(0, 32, road bend)`, the cars ahead and the player's car are things over it, and `Screen.frame` sends the rows that changed. The marks of the road's middle are more paths of the same picture. The bend is so slight from row to row that the example gives an edge points in eight rows alone, with straight lines between them: no dot is more than one place off, for 2,300 steps less a frame.
 
 Section 44 has words for a road by rows already: a row is boxes beside each other, one dot high, and the road is the rows above each other. On a color glass that is the way ("The road on a color glass"). On the one-color glass each byte is eight rows of a column, so every byte of the road is joined from eight pictures: the probe's road of such rows took 258,502 steps and 123 ms of drawing a frame, seven frames a second with its wire. The same road as lines takes 20 ms.
 
@@ -267,6 +267,8 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 | Sixth wave | 30 ms | 35 ms |
 
 A frame has 33 ms, so whoever shoots seven times a second among eleven fast rocks sees the game run a twentieth slower (tracker `rocks_past_a_thirtieth`). The game's own rules are 2,800 of the steps, and the rest is `Screen.frame`. With the list of rocks turned round at each frame the eleven of the first wave take 38,002 steps and 231 bytes: a quarter more, where the probe's took twice as much. The game runs in a heap of 3,072 bytes with twelve rocks and a press in every second frame, the fastest that it can tell apart, and its image is 22,700 bytes. No frame of it was timed on a board.
+
+***Bends***, `examples/bends` itself in its scripted play of 753 frames with 24 rows of road, two crashes and a stand on the grass among them: 30,562 steps, 373 bytes and 14.2 exchanges a frame, counted. From frame 30 to frame 488, where the car only drives, a frame is 32,306 steps, 412 bytes and 15.7 exchanges, some steps more than the probe's and fewer bytes. At the probe's milliseconds for a step that is 16.8 ms of turn and drawing, estimated, and 12.6 ms of wire and exchanges, computed: 29.4 ms, thirty frames a second with an eighth left. With 32 rows a frame from 30 to 279 is 34,047 steps, 542 bytes and 19.5 exchanges, 34.1 ms by the same reckoning, twenty-nine a second. No car ahead is drawn above the horizon, since its rectangle would join eight more rows of the glass to the road's. The game with 24 rows runs in a heap of 3,072 bytes, and its image is 22,244 bytes. No frame of it was timed on a board.
 
 ***Wall***, `examples/wall` itself in 445 frames of its scripted play, behind the first frame and before any print: 10,520 steps, 394 bytes and 7.7 exchanges a frame, counted. That is within section 46's figure for forty bricks, 16,682 steps, 719 bytes and 13.6 exchanges, where the bat moves in every frame; here it stands still in most. At that section's milliseconds for a step and an exchange it is some 6 ms on the model of the RP2040, estimated; the T-Deck's own processor is not modeled, and no frame was timed there. The wall is sent once, in the first frame of a game, which is the whole glass (section 44); a frame behind it sends what moved, and a brick where one goes.
 

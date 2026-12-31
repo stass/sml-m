@@ -1091,6 +1091,52 @@ games.holds("roll", program: cut, **tilted_hands, &rolls_to_lights)
 games.caught("a sensor that is not started again", "roll",
              program: { **cut, "find sensor, (right" => "started, (right" }, **tilted_hands, &rolls_to_lights)
 
+# Where the left side of the player's car is, if nothing lies over its lower seven rows.
+CAR = %w[01111111111111110 11111111111111111 10011111111111001 10011111111111001 11111111111111111 11110000000001111 11110000000001111].freeze
+def car_on(glass) = glass.dots(0, 56, 128, 7).then { |rows| (0..111).find { |x| rows.map { _1[x, 17] } == CAR } }
+
+# Hands that steer against each bend and past each car, until the car is steered into one from the
+# side.  The second game goes straight behind a car and into it, which its count of frames tells.  In
+# the third the car goes to the right edge of the screen and then to the left one, where it stands
+# still on the grass.  Of bends: 0 left, 1 oled, 2 right, 3 speaker.
+STEERS = { 0 => [189, 16, 5, 4, 7, 4, 12, 4, 17, 4, 236, 2, 181, 50, 9999],
+           2 => [0, 8, 34, 4, 30, 4, 26, 4, 182, 4, 6, 4, 5, 4, 1, 8, 3, 4, 3, 4, 4, 4, 4, 4, 3, 4, 4, 4, 3, 4, 3, 4, 3, 4, 4, 4, 3, 4, 4, 4, 24, 4, 31, 7, 44, 12, 86, 45, 9999] }.freeze
+CRASH = [220, 110, 55, 0].freeze
+drives = lambda do |acts|
+  said, game, behind = one_game(seen(acts, 1))
+  said_next, _, behind = one_game(behind)
+  scores = game.filter_map { score_on(_1)&.to_i }.uniq # by its first two digits
+  places = behind.filter_map { car_on(_1) }
+  pitches = acts.calls(3, 0).map { |(period, high), _| high.zero? ? 0 : 1_000_000_000 / period }
+  first, second, third = pitches.join(" ").split(CRASH.join(" ")).map { |hum| hum.split.map(&:to_i) }
+  rise = first.first(440)
+  if [said, said_next] != ["score 109", "score 13"] then "the games end with #{[said, said_next]}"
+  elsif second.size != 108 then "the car ahead is hit at frame #{second.size}"
+  elsif scores != [*0..99] then "it shows the scores #{scores}"
+  elsif places.minmax != [0, 111] then "the car goes from #{places.min} to #{places.max}"
+  elsif rise != rise.sort || [rise.first, rise.last, first.max] != [200, 420, 420] then "the hum goes from #{rise.first} to #{rise.last} and is #{first.max} at the most"
+  elsif third.last(10) != [100] * 10 then "the car on the grass ends at a hum of #{third.last(10)}"
+  else Pictures.against("bends", game.last.dots) || dear_play(acts, steps: 30_570, bytes: 373, exchanges: 14.2)
+  end
+end
+driven = { hands: STEERS, lines: 90_000, stop: 32_000 }
+games.holds("bends", **driven, &drives)
+{ "a road that does not bend" => { "val bend = bend + Int.sign (nextBend - bend)" => "val bend = 0" },
+  "a bend that does not push" => { "steered - bend * speed div 1024" => "steered" },
+  "marks that stand still" => { " - way div 64 mod 40" => "" },
+  "cars ahead that a slow car does not reach" => { "way div 128 - wayBefore div 128" => "speed div 128" },
+  "a car hit before it is there" => { "distance < 8" => "distance < 10" },
+  "a car hit too late" => { "distance < 8" => "distance < 6" },
+  "a car that drives through others" => { "if List.exists isHit cars then" => "if false then" },
+  "a car that leaves the screen" => { "Int.min (steered - bend * speed div 1024, farthestAside)" => "steered - bend * speed div 1024" },
+  "grass as fast as the road" => { "if isOnGrass then" => "if false then" },
+  "a hum that stays the same" => { "100 + speed div 2" => "200" },
+  "a list that is turned round at each frame" => { "Screen.frame (screen,\n      (0" => "Screen.frame (screen, (if way mod 2 = 0 then List.rev else fn things => things) (\n      (0", "hills)]);" => "hills)]));" } }.each do |what, change|
+  games.caught(what, "bends", program: change, **driven, &drives)
+end
+higher = games.play("bends", program: { "val rows = 24" => "val rows = 32" }, **driven, stop: 10_000)
+dear_play(higher, steps: 33_970, bytes: 548.3, exchanges: 19.7)&.then { games.wrong("bends with 32 rows of road", _1) }
+
 # The programs that the page prints, as examples of their own, and the changes that it prints for the game.
 PAGE = File.read(File.expand_path("../../../docs/language/games.md", __dir__))
 PRINTED = %w[moves follows bounces catch counts snake].freeze

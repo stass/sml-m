@@ -20,6 +20,10 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game on the kit's 
     adrift, reckoned at 23 ms in the first wave and 30 in the sixth at a shot each 9 frames, and at 26 and 35 at one
     each 4, against 33 that a frame has (rocks_past_a_thirtieth); whether the turning, the push, the
     reach of a shot and the speed of the rocks are fun, which only a hand can say.
+    Of examples/bends on the same board with two buttons and the buzzer (plan L6.9), played by hand for some
+    minutes: the time of a frame, reckoned at 29.4 ms with 24 rows of road and 34.1 with 32 (design 50, "Costs");
+    whether the hum of 100 to 420 hertz is heard; whether the bends, the cars ahead and the speed are fun, which
+    only a hand can say. The example keeps as many rows as return thirty frames a second.
     To look at there: the ball leaves no trail and nothing flickers, also over the score and at each
     edge; a wire pulled in a game says one line, and the game goes on when it is back; the supply of the screen
     alone taken away and given back.
