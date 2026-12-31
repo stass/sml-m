@@ -10,6 +10,7 @@
 #include "place.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_I2c_device.h"
+#include "smlm_kind_Pulse_line.h"
 #include "smlm_kinds.h"
 
 /* The kind's number in the engine's table. */
@@ -75,12 +76,26 @@ address_of(const smlm_device_health_t *held)
 	    held->parameters[SMLM_KINDS_PARAMETER_I2c_device_address]);
 }
 
+/*
+ * The entry of the device's contact: its own or, of a line of timed pulses, that of the
+ * contact that the project file names as the line.
+ */
+static const smlm_device_t *
+contact_of(const smlm_device_health_t *held, const smlm_board_t *board)
+{
+	if (held->entry->kind != &smlm_kinds_table[SMLM_KINDS_KIND_Pulse_line])
+		return (held->entry);
+	return (&board->devices[
+	    held->parameters[SMLM_KINDS_PARAMETER_Pulse_line_line]]);
+}
+
 void
 smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
     smlm_app_id_t app, const smlm_board_t *board, uint32_t libraries)
 {
 	uint32_t of_kind[SMLM_PAGE_KIND_COUNT + 1] = { 0 };
 	smlm_device_health_t held;
+	const smlm_device_t *contact;
 	smlm_page_held_t asked;
 	smlm_page_part_t part;
 
@@ -92,9 +107,10 @@ smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
 		asked = (smlm_page_held_t){ .kind = kind_of(&held),
 		    .address = address_of(&held), .entry = held.entry->name };
 		part = smlm_page_part_of(&asked, of_kind[asked.kind], libraries);
+		contact = contact_of(&held, board);
 		bench->devices[bench->count++] = (smlm_page_device_t){
-			.field = held.field, .contact = held.entry->name,
-			.pin = board->units[held.entry->unit].pins[0],
+			.field = held.field, .contact = contact->name,
+			.pin = board->units[contact->unit].pins[0],
 			.part = part, .address = asked.address,
 			.leds = leds_of(&held, part) };
 	}
@@ -104,6 +120,15 @@ const smlm_page_device_t *
 smlm_page_bench_device(const smlm_page_bench_t *bench, uint32_t device)
 {
 	return (device < bench->count ? &bench->devices[device] : NULL);
+}
+
+int32_t
+smlm_page_takes_at_first(smlm_page_takes_t what)
+{
+	smlm_page_takes_info_t row = { .start = 0 };
+
+	(void)smlm_page_takes_lookup((uint8_t)what, &row);
+	return (row.start);
 }
 
 bool

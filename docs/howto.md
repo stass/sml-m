@@ -165,7 +165,8 @@ M0 in progress (repo + skeletons). Today:
   (`rests_before`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
   page `docs/language/distance.md` (3.3 V wiring only, what no sheet states). `dht22` + `dht11` stand on `dht` (one decoder: windows,
   40 bits, sum, the waits): windows + lengths = `library_dht.sml`, no device; values, ranges, errors = `library_dht22.sml`, `library_dht11.sml`
-  over `runner_pulse.c`'s `dht22_answers`, `dht11_answers` (pulse >= 1 ms, >= 18 ms; append, `one_wire.sml` counts the first seven);
+  over `runner_pulse.c`'s `dht22_answers`, `dht11_answers` (readings for the model `ports/page/dht.c`, + what it has not: a late,
+  cut or damaged answer; append, `one_wire.sml` counts the first seven);
   seeds = `an_answer_on_one_wire_is_read` in `libraries.rb`; the plain readings (design 45: `Dht11.celsius`, `fahrenheit`, `percent` over `Dht.wait`;
   `Mpu6050.acceleration`) = `library_*_plain.sml`, their lines + pauses `a_climate_is_read_plainly`, `a_motion_is_read_plainly`; rounding =
   `test_libraries.ml`; `examples/climate`; page `docs/language/climate.md` (nRF54L15-PDK = 1.8 V as
@@ -6611,10 +6612,13 @@ Run from repo root.
   address (an exchange takes no time), `ssd1306.c` = a screen's chip, `hand.c` = button + potentiometer + the port's side of `input.h` /
   `analog.h`, `strip.c` = color LEDs from the bytes on their line, `led_line.c` = that line: the
   generator that the rows of `rp2/board.h` name, whose frame ends at the first run behind its
-  time (`smlm_page_led_line_serve`). New part: model in its own file + entry in `board_pico.c` + driver in
+  time (`smlm_page_led_line_serve`), `dht.c` = a DHT11's + DHT22's answer (pure; the runners'
+  `runner_pulse.c` has it too), `pulses.c` = the recorder that the rows of `rp2/recorder.h` name + the
+  sensors on its lines: a turn ends on the page's clock (`smlm_page_pulses_due`), reported by the
+  first run behind it (`smlm_page_pulses_serve`). New part: model in its own file + entry in `board_pico.c` + driver in
   `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
   `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
-  `test_page` (board w/ programs), `test_parts` (models + rule), `page_runner IMAGE FUEL RUNS
+  `test_page` (board w/ programs), `test_parts` (models + rule), `test_page_pulses` (the line), `page_runner IMAGE FUEL RUNS
   [PROJECT [LIBRARIES [T:DEVICE:WHAT:VALUE]...]]` (PROJECT = the toml's name in a line + what
   `smlmc build --places` wrote, `-` for none; LIBRARIES = bits `1 << code` of `library`, a hand
   sets WHAT = code of `takes`). `page_words.c` = `smlm`'s words (`tools/smlm/program_words.c`,

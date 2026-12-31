@@ -12,6 +12,7 @@
  */
 
 #include "analog.h"
+#include "bench.h"
 #include "chip.h"
 #include "hand.h"
 #include "input.h"
@@ -46,16 +47,6 @@ smlm_page_turned_count(uint32_t turn)
 	turn /= 2;
 #endif
 	return (turn / ((UINT16_MAX + 1) / (GREATEST + 1)));
-}
-
-/* What a part has before a hand moves it. */
-static uint32_t
-value_at_first(smlm_page_takes_t what)
-{
-	smlm_page_takes_info_t row = { .start = 0 };
-
-	(void)smlm_page_takes_lookup((uint8_t)what, &row);
-	return ((uint32_t)row.start);
 }
 
 static bool
@@ -103,7 +94,8 @@ smlm_page_hand_sets(uint32_t pin, uint32_t value)
 void
 smlm_input_claim(uint32_t pin, uint32_t pull)
 {
-	contacts[pin].value = value_at_first(SMLM_PAGE_TAKES_PRESSED);
+	contacts[pin].value =
+	    (uint32_t)smlm_page_takes_at_first(SMLM_PAGE_TAKES_PRESSED);
 	contacts[pin].rests_high = rests_high(pull);
 	contacts[pin].asked = SMLM_PAGE_LEVEL_RELEASED;
 }
@@ -133,7 +125,7 @@ void
 smlm_analog_claim(uint32_t input)
 {
 	contacts[SMLM_CHIP_FIRST_ANALOG + input].value =
-	    value_at_first(SMLM_PAGE_TAKES_TURN);
+	    (uint32_t)smlm_page_takes_at_first(SMLM_PAGE_TAKES_TURN);
 	contacts[SMLM_CHIP_FIRST_ANALOG + input].asked = SMLM_PAGE_LEVEL_RELEASED;
 }
 

@@ -10,7 +10,8 @@
  * Seeded faults: SMLM_PAGE_SEED_INVERTED drives a pin to the other level;
  * SMLM_PAGE_SEED_UNJUDGED loads without the verdict; SMLM_PAGE_SEED_ANY_SIZE gives
  * room for an image of any size; SMLM_PAGE_SEED_WHOLE_RUN runs past the caller's grant
- * by nine more; and SMLM_PAGE_SEED_CLOCK_BACK lets the clock decrease.
+ * by nine more; SMLM_PAGE_SEED_CLOCK_BACK lets the clock decrease; and
+ * SMLM_PAGE_SEED_TURN_LEFT leaves a turn of the recorder under way behind a program.
  */
 
 #include <stddef.h>
@@ -26,6 +27,7 @@
 #include "page_time.h"
 #include "page_words.h"
 #include "pins.h"
+#include "pulses.h"
 #include "pwm.h"
 #include "pwm_wave.h"
 #include "start.h"
@@ -177,6 +179,9 @@ end_program(void)
 	if (board.engine != NULL)
 		smlm_reset_devices(board.engine);
 	smlm_page_led_line_end();
+#ifndef SMLM_PAGE_SEED_TURN_LEFT
+	smlm_page_pulses_end();
+#endif
 	clear();
 }
 
@@ -248,6 +253,28 @@ begin_time(void)
 		board.lights[pin] = smlm_page_light_from(now);
 }
 
+static bool
+is_thermometer(const smlm_page_device_t *device)
+{
+	return (device->part == SMLM_PAGE_PART_DHT11 ||
+	    device->part == SMLM_PAGE_PART_DHT22);
+}
+
+/* Puts the thermometers of the bench on their lines. */
+static void
+wire_thermometers(void)
+{
+	const smlm_page_device_t *device;
+
+	for (uint32_t i = 0; i < board.bench.count; i++) {
+		device = smlm_page_bench_device(&board.bench, i);
+		if (is_thermometer(device))
+			smlm_page_pulses_put(device->pin,
+			    device->part == SMLM_PAGE_PART_DHT11 ? SMLM_DHT11 :
+			    SMLM_DHT22);
+	}
+}
+
 static smlm_page_start_t
 answer_of(smlm_err loaded)
 {
@@ -289,26 +316,34 @@ smlm_page_start(uint32_t chance, uint32_t libraries)
 	}
 	smlm_page_bench_lay(&board.bench, board.engine, the_app, &smlm_board,
 	    libraries);
+	wire_thermometers();
 	board.wake = 0;
 	return (SMLM_PAGE_START_STARTED);
+}
+
+static uint64_t
+earlier(uint64_t one, uint64_t other)
+{
+	return (one < other ? one : other);
 }
 
 uint32_t
 smlm_page_run(uint32_t fuel)
 {
 	smlm_result_t result;
-	uint64_t frame_end;
+	uint64_t due;
 
 	if (board.engine == NULL)
 		return (0);
 	smlm_page_led_line_serve(smlm_page_now());
+	smlm_page_pulses_serve(smlm_page_now());
 	result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #ifdef SMLM_PAGE_SEED_WHOLE_RUN
 	for (uint32_t more = 0; result.reason == SMLM_RUN_GRANT && more < 9; more++)
 		result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #endif
-	frame_end = smlm_page_led_line_due();
-	board.wake = result.wake < frame_end ? result.wake : frame_end;
+	due = earlier(smlm_page_led_line_due(), smlm_page_pulses_due());
+	board.wake = earlier(result.wake, due);
 	return (result.reason);
 }
 
@@ -418,7 +453,9 @@ smlm_page_set(uint32_t device, uint32_t what, int32_t value)
 
 	if (!smlm_page_device_takes(at, what, value))
 		return (false);
-	if (smlm_page_hand_sets(at->pin, (uint32_t)value))
+	if (is_thermometer(at))
+		smlm_page_pulses_set(at->pin, what, value);
+	else if (smlm_page_hand_sets(at->pin, (uint32_t)value))
 		board.wake = 0;
 	return (true);
 }

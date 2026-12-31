@@ -22,8 +22,8 @@
 #
 # Seeded faults, which must be found: a level inverted at the port and one word of smlm's
 # changed, each in the native build and in the module, a run that goes past its grant, a
-# button that gives the level of its pull while it is down, a strip without its last LED,
-# and a module that loads without judging.
+# button that gives the level of its pull while it is down, a strip without its last LED, a
+# humidity with two bits in each other's place, and a module that loads without judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -55,9 +55,15 @@ class PageCheck
   REFUSED = "start 2\n"
   NO_DEVICE = "start 4\n"
   NO_MEMORY = "start 5\n"
-  # What a hand sets, and the library that tells a buzzer, by its bit (spec/page).
+  # What a hand sets, and the libraries that tell a part, each by its bit (spec/page).
   PRESSED = 1
   TURN = 2
+  DHT11_TEMPERATURE = 3
+  DHT11_HUMIDITY = 4
+  DHT22_TEMPERATURE = 5
+  DHT22_HUMIDITY = 6
+  DHT11 = 1 << 1
+  DHT22 = 1 << 2
   TONE = 1 << 4
 
   BLINKS = <<~LINES
@@ -105,14 +111,39 @@ class PageCheck
     button = { at = "GP14", pull = "up" }
     lamp = "GP15"
   TOML
-  # The drawn board has no line of timed pulses, so a room of one temperature and one
-  # humidity takes the place of the sensor of examples/screen, in its two files.
-  A_ROOM = "structure Dht11 = struct fun fahrenheit () = 70 fun percent () = 45 end\n"
-  WITHOUT_SENSOR = { "climate : Dht11.sensor, " => "", "run (climate, Screen" => "run ((), Screen" }.freeze
-  NO_SENSOR = { "\"dht11\", " => "", "climate = { at = \"PULSES\", line = \"GP17\" }\n" => "" }.freeze
+  # What examples/screen shows of the sensor that no hand has moved.
   IN_THE_ROOM = ["70 \u00B0F", "45 %", "", ""].freeze
+  IN_THE_COLD = ["~4 \u00B0F", "100 %", "", ""].freeze
   # What the library screen says where nothing answers at its address.
   UNANSWERED = "no screen answers: look at its four wires, then at its address"
+  # Both numbers of a DHT22, in tenths, every two seconds.
+  BOTH_NUMBERS = <<~SML
+    fun tenths number = Int.toString (Int.quot (number, 100))
+    fun run climate =
+      ( Process.sleep (Time.fromSeconds 2)
+      ; case Dht22.read climate of
+          Ok {temperature, humidity} => Log.line (tenths temperature ^ " " ^ tenths humidity)
+        | Err error => Log.line (Dht22.explain error)
+      ; run climate )
+    fun main {climate : Dht22.sensor} = run climate
+  SML
+  # A program that the end of a turn alone wakes: how many times the wire had.
+  WAITS_FOR_PULSES = <<~SML
+    datatype message = Answered
+    fun times (reply : local bytes, count) =
+      case reply of <<_:u16le, rest:bytes>> => times (rest, count + 1) | _ => count
+    fun told (climate, inbox) =
+      case Process.receive inbox of Answered =>
+        case Pulse.answer (climate, fn reply => times (reply, 0)) of
+          Ok count => Log.line (Int.toString count)
+        | Err Pulse.Answer.Empty => told (climate, inbox)
+        | Err Pulse.Answer.Lost => Log.line "lost"
+    fun main ({climate : Pulse.line}, inbox) =
+      ( Process.watch (climate, inbox, Answered)
+      ; ignore (Pulse.exchange (climate, 2000, 84))
+      ; told (climate, inbox) )
+  SML
+  CLIMATE = "[devices]\nclimate = { at = \"PULSES\", line = \"GP17\" }\n"
   HELD = <<~TOML
     [[process]]
     name = "main"
@@ -272,23 +303,55 @@ class PageCheck
     found_out("a strip without its last LED", native(image, 60, "_seed_one_short"), seen)
   end
 
-  # The two numbers of the room on the screen, once its glass was dark; and with the
-  # screen's address changed to one at which the board has nothing, the library's words.
+  # The sensor's two numbers on the screen, as they are at first and as a hand sets them
+  # then; and with the screen's address changed to one at which the board has nothing, the
+  # library's words.
   def prints
     project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, "screen/screen.#{_1}")) }
-    program = A_ROOM + changed("screen", program, WITHOUT_SENSOR)
-    project = changed("screen", project, NO_SENSOR)
-    seen = run("examples/screen", built("screen", program, toml: project), 200)
-    wrong("examples/screen", "its bench is\n#{seen}") unless seen.include?("\ndevice 0 6 4 I2C #{hex("oled")}\n")
-    lines = seen.scan(/^\d+ screen 0 (\h+)$/).map { |(told)| ToldGlass.new(told).lines }
-    wrong("examples/screen", "at the end it shows #{lines.last}") unless lines.last == IN_THE_ROOM
+    set = [*hands(DHT11_TEMPERATURE, 5_000_000 => -200), *hands(DHT11_HUMIDITY, 5_000_000 => 1000)]
+    seen = run("examples/screen", built("screen", program, toml: project), 400, libraries: DHT11, hands: set)
+    bench = "\ndevice 0 7 17 GP17 #{hex("climate")}\ndevice 1 6 4 I2C #{hex("oled")}\n"
+    wrong("examples/screen", "its bench is\n#{seen}") unless seen.include?(bench)
+    lines = seen.scan(/^(\d+) screen 1 (\h+)$/).map { |time, told| [Integer(time), ToldGlass.new(told).lines] }
+    at_first = lines.select { |time, _| time < 5_000_000 }.last&.last
+    wrong("examples/screen", "at first it shows #{at_first}") unless at_first == IN_THE_ROOM
+    wrong("examples/screen", "at the end it shows #{lines.last}") unless lines.last&.last == IN_THE_COLD
 
     elsewhere = built("nowhere", program, toml: changed("screen", project, "0x3C" => "0x3E"))
-    seen = run("a screen at another address", elsewhere, 200)
-    said = seen.scan(/^\d+ said (\h+)$/).flatten.uniq
-    wrong("a screen at another address", "it says #{said}:\n#{seen}") unless said == [hex(UNANSWERED)]
-    wrong("a screen at another address", "it has a part:\n#{seen}") unless seen.include?("\ndevice 0 0 4 I2C ")
+    seen = run("a screen at another address", elsewhere, 200, libraries: DHT11)
+    said = lines_said(seen).uniq
+    wrong("a screen at another address", "it says #{said}:\n#{seen}") unless said == [UNANSWERED]
+    wrong("a screen at another address", "it has a part:\n#{seen}") unless seen.include?("\ndevice 1 0 4 I2C ")
     wrong("a screen at another address", "it is drawn:\n#{seen}") if seen.match?(/^\d+ screen /)
+  end
+
+  # Degrees Fahrenheit of the slider's degrees Celsius, one of them below zero.
+  def tells_the_climate
+    image = example("climate", {})
+    seen = run("examples/climate", image, 120, libraries: DHT11, hands: hands(DHT11_TEMPERATURE, 3_000_000 => -200))
+    said = lines_said(seen)
+    wrong("examples/climate", "it says #{said}:\n#{seen}") unless said.first(2) == ["70 F", "~4 F"]
+    wrong("examples/climate", "its contact:\n#{seen}") unless seen.include?("device 0 7 17 GP17 ")
+  end
+
+  def reads_both_numbers
+    image = built("both", BOTH_NUMBERS, toml: "libraries = [\"dht22\"]\n#{CLIMATE}")
+    set = [*hands(DHT22_TEMPERATURE, 3_000_000 => -123), *hands(DHT22_HUMIDITY, 3_000_000 => 657)]
+    seen = run("a DHT22", image, 120, libraries: DHT22, hands: set)
+    said = lines_said(seen)
+    wrong("a DHT22", "it says #{said}:\n#{seen}") unless said.first(2) == ["210 450", "~123 657"]
+    found_out("a bit of the humidity exchanged", native(image, 120, "_seed_bit_exchanged", libraries: DHT22, hands: set), seen)
+  end
+
+  # The program is told at the end of the turn: of a sensor's answer once that is whole, and
+  # of a wire that nothing is on once the kind's turn is over.
+  def hears_the_end_of_a_turn
+    image = built("pulses", WAITS_FOR_PULSES, toml: CLIMATE)
+    { DHT22 => ["84", 2000 + 3000...2000 + 5000], 0 => ["1", 65_535...65_600] }.each do |libraries, (count, span)|
+      seen = run("a program that waits for pulses", image, 20, libraries:)
+      time = seen[/^(\d+) said #{hex(count)}$/, 1]
+      wrong("a program that waits for pulses", "not #{count} within #{span}:\n#{seen}") unless span.cover?(time.to_i)
+    end
   end
 
   # A program that waits for no time has something to do at a press, and no sooner.
@@ -335,6 +398,8 @@ class PageCheck
   end
 
   def hex(text) = text.unpack1("H*")
+
+  def lines_said(seen) = seen.scan(/^\d+ said (\h+)$/).map { |(line)| [line].pack("H*") }
 
   # What smlm itself says of the program, which is to end by the fault.
   def said_by_smlm(image, fault)
@@ -471,6 +536,9 @@ check.plays
 check.lights_a_color
 check.runs_a_rainbow
 check.prints
+check.tells_the_climate
+check.reads_both_numbers
+check.hears_the_end_of_a_turn
 check.wakes
 if ARGV.size == 5
   check.module_itself

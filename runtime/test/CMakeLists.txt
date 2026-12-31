@@ -1500,6 +1500,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/st7789_model.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_devices.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_pulse.c
+    ${PROJECT_SOURCE_DIR}/ports/page/dht.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_screen.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_air.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c

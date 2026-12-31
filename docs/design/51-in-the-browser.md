@@ -107,6 +107,8 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 
 The runner's button and its knob are no models. They are scripts, which count the reads of a program and answer the next value whatever the contact's pull is, so that a program's acts do not depend on time. The page's button and potentiometer are what a hand sets at a moment, below the driver of the pin. There is nothing of one in the other to share.
 
+**The line of timed pulses** has the kind's own driver (section 43), and in the place of the chip's recorder stands the page's. It works out the reply when the turn begins, from the pulse and the slider's values of that moment: a sensor hears a pulse on its own wire alone, and a wire that nothing answers on stays high behind it. The turn then lasts on the page's clock as long as it would on a board, and until its end the driver answers that it is busy. The program is told of the end at the first run behind it, and a program that is stopped in a turn leaves none to the next. The pulse shows at no contact of the picture.
+
 **Serial pins** carry bytes to nobody in the first version: a writer accepts and the bytes are shown in the console as bytes from that pin; a reader has no input. A part that talks over them is later work.
 
 ### Time
@@ -130,7 +132,7 @@ The page prints this table beside the board, in these words or shorter ones.
 | The language, its results, floating point bit for bit, and its faults | Speed: the page is as fast as the visitor's computer, far faster than a board, and no figure of it says anything of a board |
 | The project file, the names of the contacts, and every refusal of a load | Timing: a wait ends up to a few milliseconds late, and a hidden tab pauses everything |
 | The fault when the memory runs out, and the memory a program can count on; a board may have a little more | Electricity: a contact is high or low, never in between; nothing is damaged by a wrong wire; a part needs no supply |
-| The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself, and what goes over a bus is there at once; a buzzer shows its pitch and makes no sound |
+| The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself, a thermometer answers however soon it is asked again, and what goes over a bus is there at once; a buzzer shows its pitch and makes no sound |
 | Processes, messages, restarts, what a program says | What the drawn board lacks: radio, USB keyboard, recorded sound, values kept without power |
 
 ### One build, one run
@@ -241,7 +243,7 @@ Each check is paired with a seeded fault that it must catch.
 
 | Check | Passes when | Seeded fault that it catches |
 |---|---|---|
-| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's; a strip shows what its bytes mean once its line has rested | A column drawn one to the right; a bit of the humidity exchanged; a screen that answers at every address; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply; an LED's bytes taken in another order; a frame that follows before the line has rested |
+| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's; a strip shows what its bytes mean once its line has rested | A column drawn one to the right; a bit of the humidity exchanged; a temperature below zero without its sign; a screen that answers at every address; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply; an LED's bytes taken in another order; a frame that follows before the line has rested |
 | The rule that places the parts, on every program of the cases of `spec/page` (`make gate`) | Each device has the part that the specification derives | A rule with no look at the libraries |
 | The examples on the drawn board, natively, by the port's own runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
 | The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and later for generated programs under a fixed seed (plan Y1.8); the same diagnostic for every refused program | One mended place put back: no image, and the words for a number too wide. The same with one operator let through: other bytes. A literal too wide for the module: no module |
@@ -266,7 +268,7 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 | What | Figure |
 |---|---|
-| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs, analog inputs, color LEDs and the I2C bus, the parts on those, the Pico's contacts | 243 KB; 102 KB by gzip, 86 KB by Brotli |
+| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs, analog inputs, color LEDs, timed pulses and the I2C bus, the parts on those, the Pico's contacts | 244 KB; 103 KB by gzip, 86 KB by Brotli |
 | Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict, for the words, for the bench, for a strip's colors, and for two screens with the dots of one | 704 KiB |
 | Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.9 ms, then 3.4 ms |
 | `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |

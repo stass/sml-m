@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # The board that a page draws, built for this machine: test_parts looks at the parts
-# apart from any program, test_page drives the board on programs written by hand, and
-# page_runner on a program's image, for the comparison with the
-# WebAssembly module (check_page.rb).  Each seed is the port with one fault, which one
-# named case of the two tests finds, or the comparison.
+# apart from any program, test_page_pulses at the line of timed pulses, test_page drives
+# the board on programs written by hand, and page_runner on a program's image, for the
+# comparison with the WebAssembly module (check_page.rb).  Each seed is the port with one
+# fault, which one named case of test_page or test_parts finds, or the comparison.
 
 include(${CMAKE_CURRENT_LIST_DIR}/page.cmake)
 
@@ -13,7 +13,7 @@ add_library(smlm_page STATIC)
 smlm_page_board(smlm_page)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
     whole_period pulled half_turn no_library red_first no_latch one_short
-    column_right any_address)
+    column_right any_address bit_exchanged no_sign turn_left)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} SMLM_PAGE_SEED_${fault})
@@ -55,6 +55,9 @@ function(smlm_page_test name test board)
 endfunction()
 smlm_page_test(test_page test_page smlm_page)
 smlm_page_test(test_parts test_parts smlm_page)
+smlm_page_test(test_page_pulses test_pulses smlm_page)
+target_include_directories(test_page_pulses PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../bus ${CMAKE_CURRENT_LIST_DIR}/../pins)
 
 foreach(seed_case IN ITEMS
     "inverted|test_page|test_blinks|smlm_page_level.PIN. is"
@@ -68,7 +71,10 @@ foreach(seed_case IN ITEMS
     "red_first|test_parts|test_order_of_colors|smlm_page_strip_colors.&strip, LATER..0. is 9, expected 5"
     "no_latch|test_page|test_strip|strip_shows.0, 9."
     "column_right|test_parts|test_screen|smlm_ssd1306_glass.&chip, 2, 5. is 159, expected 1"
-    "any_address|test_parts|test_addresses|exchange_at.0x3e, opens, sizeof.opens., 1. is 67, expected 258")
+    "any_address|test_parts|test_addresses|exchange_at.0x3e, opens, sizeof.opens., 1. is 67, expected 258"
+    "bit_exchanged|test_parts|test_dht_reading|dht22_says.210, humidity."
+    "turn_left|test_page|test_stop_in_a_turn|smlm_page_pulses_due.. == SMLM_NEVER"
+    "no_sign|test_parts|test_dht_reading|dht22_says.temperature, 450.")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 test)
@@ -81,7 +87,7 @@ foreach(seed_case IN ITEMS
 endforeach()
 
 foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run _seed_one_word
-    _seed_pulled _seed_one_short)
+    _seed_pulled _seed_one_short _seed_bit_exchanged)
 	add_executable(page_runner${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner${seed} PRIVATE smlm_page${seed}
 	    smlm_section_file)

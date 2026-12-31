@@ -9,17 +9,17 @@
 #include <inttypes.h>
 #include <stdio.h>
 
+#include "dht.h"
 #include "pulse.h"
 #include "runner_pulse.h"
 #include "runner_streams.h"
 #include "smlm_kind_Pulse_line.h"
 
 /*
- * The least pulse, in microseconds, that a part on a trigger answers, a DHT22 and a
- * DHT11, and the attempts that a turn lasts.
+ * The least pulse, in microseconds, that a part on a trigger answers, and the attempts
+ * that a turn lasts.
  */
-enum { LEAST_PULSE = 10, LEAST_OF_DHT22 = 1000, LEAST_OF_DHT11 = 18000,
-	TURN_ATTEMPTS = 3 };
+enum { LEAST_PULSE = 10, TURN_ATTEMPTS = 3 };
 
 enum { TIME_BYTES = 2, PART_TIMES = 2 };
 
@@ -52,19 +52,24 @@ static const outcome_t outcomes[] = {
 };
 
 /*
- * What the part on the line's own wire does behind the pulse: how many of its times end
- * within the turn, how long it waits before the first of them ends, and its 40 bits, the
- * first in front.
+ * What the part on the line's own wire does behind the pulse: the answer of a sensor with
+ * a reading (dht.h), as far as so many of its times end within the turn, and what the
+ * model of a sensor has not: another wait before the first of them ends, a number that is
+ * added to each of the bytes that say the reading, and a wire that fails.
  */
-enum { WHOLE = 83, READING_BYTES = 5 };	/* the times of a whole answer */
-
 typedef struct {
-	bool		held;		/* low for good, the pulse too */
-	bool		lost;
-	uint32_t	waits;
-	uint32_t	count;
-	uint8_t		bits[READING_BYTES];
+	bool			held;		/* low for good, the pulse too */
+	bool			lost;
+	uint32_t		waits;		/* or 0: as the sensor does */
+	uint32_t		count;
+	smlm_dht_reading_t	reading;
+	uint8_t			added[SMLM_DHT_BYTES];
 } answer_t;
+
+/* A whole answer, of tenths of a degree and tenths of a percent. */
+#define	ANSWERS(of, degrees, percents)					\
+	.count = SMLM_DHT_TIMES, .reading = { .sensor = (of),		\
+	    .temperature = (degrees), .humidity = (percents) }
 
 /*
  * A DHT22's.  Behind the first seven, which show what a wire can do: the examples of its
@@ -72,22 +77,22 @@ typedef struct {
  * step beyond each; and a DHT11's reading.
  */
 static const answer_t dht22_answers[] = {
-	{ .waits = 30, .count = WHOLE, .bits = { 0x02, 0x8c, 0x01, 0x5f, 0xee } },
+	{ ANSWERS(SMLM_DHT22, 351, 652) },
 	{ .count = 0 },
 	{ .waits = 63260, .count = 5 },
 	{ .waits = 30, .count = 1 },
 	{ .held = true },
-	{ .waits = 40, .count = WHOLE, .bits = { 0x02, 0x8c, 0x01, 0x5f, 0xee } },
+	{ ANSWERS(SMLM_DHT22, 351, 652), .waits = 40 },
 	{ .lost = true },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x02, 0x92, 0x01, 0x0d, 0xa2 } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x02, 0x92, 0x01, 0x0d, 0xb2 } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x02, 0x8c, 0x80, 0x65, 0x73 } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x03, 0xe8, 0x03, 0x20, 0x0e } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x03, 0xe9, 0x03, 0x20, 0x0f } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x03, 0xe8, 0x03, 0x21, 0x0f } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x00, 0x00, 0x81, 0x90, 0x11 } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x00, 0x00, 0x81, 0x91, 0x12 } },
-	{ .waits = 30, .count = WHOLE, .bits = { 0x21, 0x00, 0x1a, 0x00, 0x3b } },
+	{ ANSWERS(SMLM_DHT22, 269, 658) },
+	{ ANSWERS(SMLM_DHT22, 269, 658), .added = { [4] = 0x10 } },
+	{ ANSWERS(SMLM_DHT22, -101, 652) },
+	{ ANSWERS(SMLM_DHT22, 800, 1000) },
+	{ ANSWERS(SMLM_DHT22, 800, 1001) },
+	{ ANSWERS(SMLM_DHT22, 801, 1000) },
+	{ ANSWERS(SMLM_DHT22, -400, 0) },
+	{ ANSWERS(SMLM_DHT22, -401, 0) },
+	{ ANSWERS(SMLM_DHT11, 260, 330), .waits = 30 },
 };
 
 /*
@@ -97,20 +102,20 @@ static const answer_t dht22_answers[] = {
  * reading.
  */
 static const answer_t dht11_answers[] = {
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x00, 0x1a, 0x00, 0x3b } },
+	{ ANSWERS(SMLM_DHT11, 260, 330) },
 	{ .count = 0 },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x00, 0x1a, 0x00, 0x3a } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x00, 0x1a, 0x09, 0x44 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x00, 0x1a, 0x0a, 0x45 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x00, 0x0a, 0x81, 0xac } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x05, 0x00, 0x14, 0x80, 0x99 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x05, 0x00, 0x14, 0x81, 0x9a } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x04, 0x00, 0x14, 0x00, 0x18 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x64, 0x00, 0x3c, 0x00, 0xa0 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x64, 0x00, 0x3c, 0x01, 0xa1 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x65, 0x00, 0x3c, 0x00, 0xa1 } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x21, 0x01, 0x1a, 0x00, 0x3c } },
-	{ .waits = 13, .count = WHOLE, .bits = { 0x02, 0x8c, 0x01, 0x5f, 0xee } },
+	{ ANSWERS(SMLM_DHT11, 260, 330), .added = { [4] = 0xff } },
+	{ ANSWERS(SMLM_DHT11, 269, 330) },
+	{ ANSWERS(SMLM_DHT11, 269, 330), .added = { [3] = 1, [4] = 1 } },
+	{ ANSWERS(SMLM_DHT11, -101, 330) },
+	{ ANSWERS(SMLM_DHT11, -200, 50) },
+	{ ANSWERS(SMLM_DHT11, -201, 50) },
+	{ ANSWERS(SMLM_DHT11, 200, 40) },
+	{ ANSWERS(SMLM_DHT11, 600, 1000) },
+	{ ANSWERS(SMLM_DHT11, 601, 1000) },
+	{ ANSWERS(SMLM_DHT11, 600, 1010) },
+	{ ANSWERS(SMLM_DHT11, 260, 330), .added = { [1] = 1, [4] = 1 } },
+	{ ANSWERS(SMLM_DHT22, 351, 652), .waits = 13 },
 };
 
 typedef struct {
@@ -176,17 +181,18 @@ play_on_trigger(pulse_line_t *l, uint32_t pulse, uint32_t count)
 		keep(l, count, outcome->times[i]);
 }
 
-/* The time of a whole answer in this place: two that begin it, the bits and a low one. */
-static uint32_t
-time_of_answer(const answer_t *answer, uint32_t at)
+/* The times that the sensor of the answer plays, behind the pulse. */
+static void
+play_sensor(pulse_line_t *l, const answer_t *answer, uint32_t count)
 {
-	const uint32_t bit = (at - 3) / 2;
+	const smlm_dht_t sensor = answer->reading.sensor;
+	smlm_dht_bits_t bits = smlm_dht_bits(&answer->reading);
 
-	if (at < 3)
-		return (80);
-	if (at % 2 != 0)
-		return (50);
-	return ((answer->bits[bit / 8] << bit % 8 & 0x80) != 0 ? 70 : 27);
+	for (uint32_t i = 0; i < SMLM_DHT_BYTES; i++)
+		bits.bytes[i] += answer->added[i];
+	for (uint32_t i = 0; i < answer->count; i++)
+		keep(l, count, i == 0 && answer->waits != 0 ? answer->waits :
+		    smlm_dht_time(sensor, &bits, i));
 }
 
 static void
@@ -194,18 +200,17 @@ play_on_line(pulse_line_t *l, uint32_t pulse, uint32_t count)
 {
 	const answer_t *answer = &(const answer_t){ .count = 0 };
 
-	if (pulse >= LEAST_OF_DHT11)
+	if (smlm_dht_answers(SMLM_DHT11, pulse))
 		answer = &dht11_answers[l->device.serial++ %
 		    (sizeof(dht11_answers) / sizeof(*dht11_answers))];
-	else if (pulse >= LEAST_OF_DHT22)
+	else if (smlm_dht_answers(SMLM_DHT22, pulse))
 		answer = &dht22_answers[l->device.serial++ %
 		    (sizeof(dht22_answers) / sizeof(*dht22_answers))];
 	l->lost = answer->lost;
 	if (l->lost || answer->held)
 		return;
 	keep(l, count, pulse);
-	for (uint32_t i = 0; i < answer->count; i++)
-		keep(l, count, i == 0 ? answer->waits : time_of_answer(answer, i));
+	play_sensor(l, answer, count);
 }
 
 static void

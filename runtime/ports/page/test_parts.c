@@ -8,7 +8,8 @@
  * The parts that a page draws, each apart from any program: how bright a light is and
  * how high a buzzer sounds by the wave on its pin, the level of a button, what a
  * converter counts of a potentiometer, what a strip shows of the bytes on its line, the
- * dots of a screen by the bytes that it is sent, which part of an I2C bus answers; and the
+ * dots of a screen by the bytes that it is sent, which part of an I2C bus answers, the
+ * reading in a thermometer's pulses; and the
  * rule that places the parts, on the programs of spec/page (smlm_page_vectors.h).
  */
 
@@ -16,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "dht.h"
 #include "hand.h"
 #include "i2c_pair.h"
 #include "light.h"
@@ -347,6 +349,107 @@ test_addresses(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, exchange_at(0x3c, opens, sizeof(opens), 1), STATUS_DARK);
 }
 
+/*
+ * The bits in the sensor's times behind a pulse, by the windows of the sheets: false
+ * where a time is in none, or the last byte is not the sum of the others.
+ */
+static bool
+read_bits(smlm_dht_t sensor, const smlm_dht_bits_t *sent, uint8_t out[SMLM_DHT_BYTES])
+{
+	const uint32_t wait = smlm_dht_time(sensor, sent, 0);
+	const uint32_t low = smlm_dht_time(sensor, sent, 1);
+	const uint32_t high = smlm_dht_time(sensor, sent, 2);
+
+	if (wait < 10 || wait > 200 || low < 75 || low > 88 || high < 75 || high > 92)
+		return (false);
+	for (uint32_t bit = 0; bit < 40; bit++) {
+		const uint32_t before = smlm_dht_time(sensor, sent, 3 + 2 * bit);
+		const uint32_t time = smlm_dht_time(sensor, sent, 4 + 2 * bit);
+		const bool is_one = time >= 68 && time <= 75;
+
+		if (before < 48 || before > 58 ||
+		    (!is_one && (time < 22 || time > 30)))
+			return (false);
+		out[bit / 8] = (uint8_t)(out[bit / 8] << 1 | (is_one ? 1 : 0));
+	}
+	return ((uint8_t)(out[0] + out[1] + out[2] + out[3]) == out[4]);
+}
+
+/* Whether the pulses of a DHT22 with the reading are read as that. */
+static bool
+dht22_says(int32_t temperature, uint32_t humidity)
+{
+	const smlm_dht_bits_t sent = smlm_dht_bits(&(const smlm_dht_reading_t){
+	    .sensor = SMLM_DHT22, .temperature = temperature,
+	    .humidity = humidity });
+	uint8_t b[SMLM_DHT_BYTES];
+	int32_t size;
+
+	if (!read_bits(SMLM_DHT22, &sent, b))
+		return (false);
+	size = (b[2] & 0x7f) * 256 + b[3];
+	return (b[0] * 256u + b[1] == humidity &&
+	    ((b[2] & 0x80) != 0 ? -size : size) == temperature);
+}
+
+/* The same of a DHT11, whose humidity is in whole percents. */
+static bool
+dht11_says(int32_t temperature, uint32_t humidity)
+{
+	const smlm_dht_bits_t sent = smlm_dht_bits(&(const smlm_dht_reading_t){
+	    .sensor = SMLM_DHT11, .temperature = temperature,
+	    .humidity = humidity });
+	uint8_t b[SMLM_DHT_BYTES];
+	int32_t size;
+
+	if (!read_bits(SMLM_DHT11, &sent, b))
+		return (false);
+	size = b[2] * 10 + (b[3] & 0x7f);
+	return (b[0] * 10u == humidity && b[1] == 0 && (b[3] & 0x7f) < 10 &&
+	    ((b[3] & 0x80) != 0 ? -size : size) == temperature);
+}
+
+/* An example of each maker's sheet, as the sheet has its bytes. */
+static void
+test_dht_sheets(smlm_unit_t *unit)
+{
+	static const smlm_dht_reading_t dht22 = { .sensor = SMLM_DHT22,
+	    .temperature = -101, .humidity = 652 };
+	static const smlm_dht_reading_t dht11 = { .sensor = SMLM_DHT11,
+	    .temperature = 260, .humidity = 330 };
+	const smlm_dht_bits_t of_dht22 = smlm_dht_bits(&dht22);
+	const smlm_dht_bits_t of_dht11 = smlm_dht_bits(&dht11);
+
+	SMLM_CHECK(unit, memcmp(of_dht22.bytes, "\x02\x8c\x80\x65\x73",
+	    SMLM_DHT_BYTES) == 0);
+	SMLM_CHECK(unit, memcmp(of_dht11.bytes, "\x21\x00\x1a\x00\x3b",
+	    SMLM_DHT_BYTES) == 0);
+}
+
+/* Each value of a slider beside one of the other. */
+static void
+test_dht_reading(smlm_unit_t *unit)
+{
+	for (uint32_t humidity = 0; humidity <= 1000; humidity++)
+		SMLM_CHECK(unit, dht22_says(210, humidity));
+	for (int32_t temperature = -400; temperature <= 800; temperature++)
+		SMLM_CHECK(unit, dht22_says(temperature, 450));
+	for (uint32_t humidity = 50; humidity <= 1000; humidity += 10)
+		SMLM_CHECK(unit, dht11_says(210, humidity));
+	for (int32_t temperature = -200; temperature <= 600; temperature++)
+		SMLM_CHECK(unit, dht11_says(temperature, 450));
+}
+
+/* The least pulse of each. */
+static void
+test_dht_answers(smlm_unit_t *unit)
+{
+	SMLM_CHECK(unit, !smlm_dht_answers(SMLM_DHT22, 999));
+	SMLM_CHECK(unit, smlm_dht_answers(SMLM_DHT22, 1000));
+	SMLM_CHECK(unit, !smlm_dht_answers(SMLM_DHT11, 17999));
+	SMLM_CHECK(unit, smlm_dht_answers(SMLM_DHT11, 18000));
+}
+
 static void
 test_placing(smlm_unit_t *unit)
 {
@@ -376,6 +479,9 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_longest_strip),
 		SMLM_UNIT_CASE(test_screen),
 		SMLM_UNIT_CASE(test_addresses),
+		SMLM_UNIT_CASE(test_dht_answers),
+		SMLM_UNIT_CASE(test_dht_sheets),
+		SMLM_UNIT_CASE(test_dht_reading),
 		SMLM_UNIT_CASE(test_placing),
 	};
 

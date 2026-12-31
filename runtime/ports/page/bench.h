@@ -47,6 +47,9 @@ void	smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
 const smlm_page_device_t	*smlm_page_bench_device(
 				    const smlm_page_bench_t *bench, uint32_t device);
 
+/* What a part has of what, a member of smlm_page_takes_t, before a hand moves it. */
+int32_t	smlm_page_takes_at_first(smlm_page_takes_t what);
+
 /*
  * Whether the part of the device takes value for what, a member of
  * smlm_page_takes_t: in its range and on one of its steps.

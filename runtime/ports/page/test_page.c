@@ -20,12 +20,14 @@
 #include "container_samples.h"
 #include "forbidden_samples.h"
 #include "page.h"
+#include "pulses.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
 #include "smlm_kind_Analog_input.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_Pin_input.h"
 #include "smlm_kind_Pin_output.h"
+#include "smlm_kind_Pulse_line.h"
 #include "smlm_kind_Pwm_output.h"
 #include "smlm_kinds.h"
 #include "smlm_slot.h"
@@ -300,6 +302,46 @@ flash(smlm_unit_t *unit, uint32_t end, image_t *out)
 	smlm_op_div(&p, LEVEL, LEVEL);
 	smlm_op_jmp(&p, again);
 	image_of_strip(unit, &p, end, out);
+}
+
+/* A line of timed pulses at the contact, of four letters, and with no trigger. */
+static smlm_sample_need_t
+line_at(const char *field, const char *contact)
+{
+	static const int64_t names[SMLM_KINDS_PARAMETERS_Pulse_line] = {
+		[SMLM_KINDS_PARAMETER_Pulse_line_line] = SMLM_SAMPLE_STRING(4),
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = SMLM_SAMPLE_STRING(0),
+	};
+	smlm_sample_need_t need = need_of(SMLM_KINDS_KIND_Pulse_line, field, "PULSES",
+	    SMLM_KINDS_END_Pulse_line_finish);
+
+	need.values = names;
+	need.value_count = SMLM_KINDS_PARAMETERS_Pulse_line;
+	need.strings = (const uint8_t *)contact;
+	need.strings_bytes = 4;
+	return (need);
+}
+
+/* Starts a turn on each of two lines, of which one waits for the other, and waits. */
+static void
+two_turns(smlm_unit_t *unit, image_t *out)
+{
+	const smlm_sample_need_t needs[] = { line_at("one", "GP17"),
+	    line_at("other", "GP16") };
+	smlm_asm_t p = { .size = 0 };
+	smlm_label_t again;
+
+	/* The words of the devices are the first slots, so the others lie above. */
+	for (uint32_t line = 0; line < 2; line++) {
+		smlm_op_li(&p, TEXT, 2000);
+		smlm_op_li(&p, TEXT + 1, 84);
+		smlm_op_device(&p, TEXT, line, line,
+		    SMLM_KINDS_OPERATION_Pulse_line_exchange);
+	}
+	again = smlm_asm_here(&p);
+	wait_after(&p);
+	smlm_op_jmp(&p, again);
+	image_with(unit, &p, needs, 2, 512, out);
 }
 
 /*
@@ -879,6 +921,36 @@ test_strip_after_its_program(smlm_unit_t *unit)
 	SMLM_CHECK(unit, isinf(smlm_page_wake_time()));
 }
 
+/*
+ * A program that is stopped in a turn leaves none to the next, whose own turns end as if
+ * it were the first.  The clock stands still, so that no run ends the turn that was left.
+ */
+static void
+test_stop_in_a_turn(smlm_unit_t *unit)
+{
+	uint64_t second;
+	image_t image;
+
+	two_turns(unit, &image);
+	for (uint32_t starts = 0; starts < 2; starts++) {
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+		SMLM_CHECK(unit, smlm_page_pulses_due() == 65535);
+		smlm_page_stop();
+		SMLM_CHECK(unit, smlm_page_pulses_due() == SMLM_NEVER);
+	}
+	SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+	SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+	now = 65535;
+	SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+	second = smlm_page_pulses_due();
+	SMLM_CHECK(unit, second == 2 * 65535);
+	now = (double)second;
+	SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+	SMLM_CHECK(unit, smlm_page_pulses_due() == SMLM_NEVER);
+	smlm_page_stop();
+}
+
 /* A part takes what is its own, in its range, and nothing else. */
 static void
 test_takes(smlm_unit_t *unit)
@@ -947,6 +1019,8 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_later_start),
 		SMLM_UNIT_CASE(test_fault_words),
 		SMLM_UNIT_CASE(test_refusal_words),
+		/* The last: its seeded fault leaves what the next program would meet. */
+		SMLM_UNIT_CASE(test_stop_in_a_turn),
 	};
 
 	return (smlm_unit_main(cases, sizeof(cases) / sizeof(cases[0]), argc,
