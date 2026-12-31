@@ -13,6 +13,7 @@ import { madePicture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
 import { madePrograms } from "./programs.ts";
 import { madeSharing } from "./sharing.ts";
+import { madeTeller } from "./teller.ts";
 import { isTurn, named, show, unseenIn } from "./text.ts";
 import type { Texts } from "./texts.ts";
 import { canStand, type Placeable } from "./wiring.ts";
@@ -29,9 +30,26 @@ const board = byId("board");
 const go = byId("go") as HTMLButtonElement;
 const over = { button: byId("key"), potentiometer: byId("grip") };
 const out = byId("out");
-const console = madeConsole(out);
+// The time for which the page has been seen.  The board's stands still with it.
+let seenFor = 0;
+let seenSince = document.hidden ? undefined : performance.now();
+const seen = (): number => seenFor + (seenSince === undefined ? 0 : performance.now() - seenSince);
+function hide(hidden: boolean): void {
+  seenFor = seen();
+  seenSince = hidden ? undefined : performance.now();
+  player.hide(hidden);
+}
+const teller = madeTeller({ now: seen, speak, list: (text) => show(byId("shows"), text) });
+const console = madeConsole(out, teller);
 const picture = madePicture(board, over);
 const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
+
+// A screen reader says each element that is put here, the same words again too.
+function speak(text: string): void {
+  const line = document.createElement("p");
+  show(line, text);
+  byId("voice").replaceChildren(line);
+}
 
 const said = (text: string): Said => ({ text, isOfBoard: false });
 const linesIn = (text: string): string[] => text.split("\n").filter((line) => line !== "");
@@ -48,6 +66,7 @@ function become(next: typeof state): void {
   go.textContent = isAtWork() ? "Stop" : "Run";
   go.classList.toggle("on", isAtWork());
   picture.darken();
+  teller.place([]);
 }
 
 // The program is not running, and why.
@@ -64,14 +83,15 @@ function lay(placed: readonly Placed[]): void {
   hands.place(bench, stands);
 }
 
+const nameOf = ({ part, contacts }: Placed): string => `${called(part)} on ${contacts.join(", ")}`;
+
 // "a, b and c"
 const listed = (names: readonly string[]): string =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 // Which parts the board has for the program, and which devices have none here.
 function benchSaid(leftOut: number): Said[] {
-  const parts = bench.filter((_, device) => stands[device])
-    .map(({ part, contacts }) => `${called(part)} on ${contacts.join(", ")}`);
+  const parts = bench.filter((_, device) => stands[device]).map(nameOf);
   const without = bench.filter((_, device) => !stands[device])
     .map(({ field, contacts }) => said(`${field}, on ${contacts.join(", ")}, has no part here.`));
   return [
@@ -116,6 +136,7 @@ const player = madePlayer({
   atFrame: (work) => void requestAnimationFrame(work),
   started(message) {
     lay(message.bench);
+    teller.place(bench.map((placed, device) => ({ part: stands[device] ? placed.part : "none", name: nameOf(placed) })));
     console.printAfresh([...ofBuild, ...benchSaid(message.leftOut)]);
     builder.load();
   },
@@ -126,7 +147,10 @@ const player = madePlayer({
     builder.load();
   },
   shown(message) {
-    for (const { device, reading } of message.changes) picture.show(device, reading);
+    for (const { device, reading } of message.changes) {
+      picture.show(device, reading);
+      teller.show(device, reading);
+    }
     console.print(saidIn(message));
     const faults = message.lines.flatMap(({ marks }) => marks);
     if (faults.length > 0) desk.mark(faults.slice(-1));
@@ -155,7 +179,11 @@ const dial = (of: Dial["of"]): Dial =>
   ({ of, slider: byId(of) as HTMLInputElement, label: byId(`${of}-dial`), told: byId(`${of}-told`) });
 const hands = madeHands({
   key: over.button, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
-  dials: [dial("temperature"), dial("humidity")], picture, does: player.set,
+  dials: [dial("temperature"), dial("humidity")], picture,
+  does(...what) {
+    teller.hand();
+    player.set(...what);
+  },
 });
 
 function ownStorage(): Storage | undefined {
@@ -359,23 +387,43 @@ board.addEventListener("pointerover", ({ target }) => {
   pointAt(picture.deviceAt(under), under.closest<SVGElement>("[data-says]")?.dataset["says"]);
 });
 const tools = byId("tools");
-tools.addEventListener("pointermove", ({ target, clientY }) => {
-  const key = (target as Element).closest(".project") === null ? undefined : desk.keyAt(clientY);
+function pointAtKey(key: string | undefined): void {
   const device = bench.findIndex(({ field }) => field === key);
   pointAt(device < 0 ? undefined : device);
+}
+tools.addEventListener("pointermove", ({ target, clientY }) =>
+  pointAtKey((target as Element).closest(".project") === null ? desk.keyAtCaret() : desk.keyAt(clientY)));
+for (const place of [board, tools]) {
+  // A finger that is lifted leaves too, and what it asked for stays.
+  place.addEventListener("pointerleave", ({ pointerType }) => {
+    if (pointerType !== "touch") pointAtKey(desk.keyAtCaret());
+  });
+}
+// In the project file the caret points as well, wherever a key or a finger has put it,
+// until the focus goes elsewhere.  A press on the board has already pointed there.
+for (const moved of ["keyup", "click"]) {
+  tools.addEventListener(moved, ({ target }) => {
+    if ((target as Element).closest(".project") !== null) pointAtKey(desk.keyAtCaret());
+  });
+}
+tools.addEventListener("focusout", ({ relatedTarget: next }) => {
+  if (next !== null && !board.contains(next as Node)) pointAt(undefined);
 });
-for (const place of [board, tools]) place.addEventListener("pointerleave", () => pointAt(undefined));
 
-player.hide(document.hidden);
-document.addEventListener("visibilitychange", () => player.hide(document.hidden));
+hide(document.hidden);
+document.addEventListener("visibilitychange", () => hide(document.hidden));
 setInterval(() => {
   player.second();
+  if (!document.hidden) teller.second();
   builder.second();
 }, 1000);
 madeFigures(byId);
 go.addEventListener("click", () => {
-  if (isAtWork()) stop();
-  else if (state === "stopped") start();
+  if (isAtWork()) return stop();
+  if (state !== "stopped") return;
+  start();
+  // Where the button stays in sight it is pressed far below the board too.
+  if (getComputedStyle(go).position === "sticky") board.scrollIntoView({ block: "nearest" });
 });
 for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset["example"]!));
 addEventListener("hashchange", followed);

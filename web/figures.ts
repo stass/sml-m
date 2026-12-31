@@ -20,6 +20,7 @@ function madeSonar(byId: (id: string) => HTMLElement): void {
     distance.setAttribute("x", String(before ? x - 10 : x + 44));
     distance.setAttribute("text-anchor", before ? "end" : "start");
     distance.textContent = `${far.value} mm`;
+    far.setAttribute("aria-valuetext", distance.textContent);
   }
   far.addEventListener("input", draw);
   draw();

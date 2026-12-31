@@ -20,6 +20,8 @@ export type Editor = {
   light(isLit: (line: string) => boolean): void;
   // The line at this height of the window.
   lineAt(y: number): string | undefined;
+  // The line that the caret is in, when what is typed goes here.
+  lineOfCaret(): string | undefined;
 };
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -50,7 +52,8 @@ export function cut(pieces: readonly Piece[], places: readonly number[]): Piece[
 }
 
 // An editor in the place, whose one child is the text drawn.  Changed is told of each
-// change that the visitor makes, and run when a key asks for Run.
+// change that the visitor makes, and run when a key asks for Run.  Every other key is the
+// browser's, Tab among them, which leaves the field.
 export function madeEditor(place: HTMLElement, name: string, paint: (text: string) => Painted, changed: () => void, run: () => void): Editor {
   const ink = place.firstElementChild as HTMLElement;
   const field = document.createElement("textarea");
@@ -80,7 +83,7 @@ export function madeEditor(place: HTMLElement, name: string, paint: (text: strin
   field.value = ink.textContent!.replace(/\n$/, "");
   field.spellcheck = false;
   field.wrap = "off";
-  for (const [key, value] of [["aria-label", name], ["autocapitalize", "off"], ["autocomplete", "off"], ["autocorrect", "off"]]) {
+  for (const [key, value] of [["aria-label", name], ["aria-describedby", "keys"], ["autocapitalize", "off"], ["autocomplete", "off"], ["autocorrect", "off"]]) {
     field.setAttribute(key!, value!);
   }
   ink.setAttribute("aria-hidden", "true");
@@ -133,5 +136,7 @@ export function madeEditor(place: HTMLElement, name: string, paint: (text: strin
       });
       return lines[at];
     },
+    lineOfCaret: () =>
+      (document.activeElement === field ? lines[field.value.slice(0, field.selectionStart).split("\n").length - 1] : undefined),
   };
 }

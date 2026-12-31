@@ -70,6 +70,7 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
     share = next;
     picture.turn(share);
     slider.valueAsNumber = share * Number(slider.max);
+    slider.setAttribute("aria-valuetext", `${Math.round(100 * share)} %`);
     if (potentiometer !== undefined) does(potentiometer, "turn", valueAt("turn", share));
   }
 
@@ -166,6 +167,13 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
   });
   slider.addEventListener("input", () => turnTo(slider.valueAsNumber / Number(slider.max)));
 
+  // The slider's own number is in tenths, which nobody reads.
+  function sayValue({ slider, told }: Dial, what: Takes): void {
+    const value = valueSaid(what, slider.valueAsNumber);
+    show(told, value);
+    slider.setAttribute("aria-valuetext", value);
+  }
+
   // What each dial sets now, and at which device.
   type Set = { readonly device: number; readonly what: Takes };
   const sets = new Map<Dial, Set>();
@@ -173,7 +181,7 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
     dial.slider.addEventListener("input", () => {
       const set = sets.get(dial);
       if (set === undefined) return;
-      show(dial.told, valueSaid(set.what, dial.slider.valueAsNumber));
+      sayValue(dial, set.what);
       does(set.device, set.what, dial.slider.valueAsNumber);
     });
   }
@@ -193,7 +201,7 @@ export function madeHands({ key, knob, slider, label, dials, picture, does }: Ar
     dial.slider.max = String(high);
     dial.slider.step = String(step);
     dial.slider.valueAsNumber = start;
-    show(dial.told, valueSaid(found.what, start));
+    sayValue(dial, found.what);
   }
 
   return {

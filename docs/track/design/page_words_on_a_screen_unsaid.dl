@@ -1,0 +1,10 @@
+item(id: :page_words_on_a_screen_unsaid, title: "The page does not say what is written on the drawn screen", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    A screen reader is told that a screen shows a picture, or how often the picture changes,
+    and not the words on it: the page has the dots of the glass and no letters. In the example
+    Room those words are the whole result. The sliders say the two numbers that the program is
+    given, not those that it writes.
+    """).
+  idea(name: :letters_from_the_dots, claim: "The rows of the library's own font, looked up in the glass at its own places, give back the words of the example Room", verdict: :untested, evidence: "").
+}

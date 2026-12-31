@@ -1,6 +1,7 @@
 // console: what the program, the board and the page say, the last lines of it.
 
 import type { ShownMessage } from "./page_tables.ts";
+import type { Teller } from "./teller.ts";
 import { show } from "./text.ts";
 
 const LINES_KEPT = 3;
@@ -37,7 +38,9 @@ const bounded = (lines: readonly Said[]): Said[] =>
   lines.length <= LINES_AT_ONCE ? [...lines]
     : [...lines.slice(0, LINES_AT_ONCE), { text: `(${lines.length - LINES_AT_ONCE} more lines)`, isOfBoard: false }];
 
-export function madeConsole(element: Element): Console {
+// What is printed is told to the teller too.
+export function madeConsole(element: Element, teller: Pick<Teller, "say" | "wrote">): Console {
+  const texts = (lines: readonly Said[]): string[] => lines.map(({ text }) => text);
   let kept: Said[] = [];
   function draw(lines: Said[]): void {
     kept = lines;
@@ -50,12 +53,16 @@ export function madeConsole(element: Element): Console {
   }
   return {
     print(lines) {
-      if (lines.length > 0) draw([...kept, ...lines].slice(-LINES_KEPT));
+      if (lines.length === 0) return;
+      draw([...kept, ...lines].slice(-LINES_KEPT));
+      teller.wrote(texts(lines));
     },
-    // The same again is not said again by a screen reader.
+    // The same again is not said again.
     printAfresh(lines) {
       const next = bounded(lines);
-      if (JSON.stringify(next) !== JSON.stringify(kept)) draw(next);
+      if (JSON.stringify(next) === JSON.stringify(kept)) return;
+      draw(next);
+      teller.say(texts(next));
     },
   };
 }

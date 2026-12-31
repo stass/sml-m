@@ -17,6 +17,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { madeCompiler } from "./compiler.mjs";
 import { elementOf, Stand } from "./elements.mjs";
+import { seeded } from "./seeded.mjs";
 
 const { SITE, SMLMC, RUNNER, WORK } = process.env;
 const FRAME_US = 16_667;
@@ -79,19 +80,6 @@ function natively(name, { image, places, libraries }, ms, hands) {
   };
 }
 
-// The site's file with some places of it changed, each a pair of what stands there and
-// what comes instead: a fault that a test must see.
-async function seeded(file, name, ...changes) {
-  let code = readFileSync(join(SITE, file), "utf8");
-  for (const [right, wrong] of typeof changes[0] === "string" ? [changes] : changes) {
-    assert.ok(code.includes(right), `the seed ${name} has no place for ${wrong}`);
-    code = code.replace(right, wrong);
-  }
-  const imports = code.replaceAll('from "./', `from "${pathToFileURL(SITE)}/`);
-  const path = join(WORK, `${name}.mjs`);
-  writeFileSync(path, imports);
-  return import(pathToFileURL(path));
-}
 const seededBoard = async (...seed) => (await seeded("board.js", ...seed)).madeBoard;
 
 // A page and its board's worker, whose messages take no time, and everything that they

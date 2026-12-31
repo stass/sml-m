@@ -54,6 +54,8 @@ export type Desk = {
   light(key: string | undefined): void;
   // What the line at this height of the window gives a value to.
   keyAt(y: number): string | undefined;
+  // What the line that the caret is in gives a value to.
+  keyAtCaret(): string | undefined;
   readOnly(): void;
 };
 
@@ -149,10 +151,8 @@ export function madeDesk(names: readonly string[], shared: string, page: Page): 
     },
     mark,
     light: (key) => shown.project.light((line) => key !== undefined && keyOf(line) === key),
-    keyAt(y) {
-      const line = shown.project.lineAt(y);
-      return line === undefined ? undefined : keyOf(line);
-    },
+    keyAt: (y) => keyOf(shown.project.lineAt(y) ?? ""),
+    keyAtCaret: () => keyOf(shown.project.lineOfCaret() ?? ""),
     readOnly() {
       for (const { program, project } of [...examples, ofLink]) for (const editor of [program, project]) editor.readOnly();
     },

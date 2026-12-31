@@ -1,0 +1,10 @@
+item(id: :page_pins_by_key, title: "What a pin of the drawn board is called is told to a pointer alone", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    A pointer or a finger on a pin shows its name and number, as "GP2, pin 4". By the keyboard
+    this comes for the pins that the project file names, with the caret in their line, and for
+    no other; and a screen reader is not told that the line above the console changed. The
+    names stand at the pins in the drawing. A list of the board's contacts beside the project
+    file would serve a visitor with a mouse too.
+    """).
+}

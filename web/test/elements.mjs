@@ -11,6 +11,9 @@ export class Stand extends EventTarget {
   valueAsNumber = 0;
   textContent = "";
   style = {};
+  attributes = new Map();
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
+  setAttribute(name, value) { this.attributes.set(name, value); }
   setPointerCapture() {}
   focus() {}
   getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; }

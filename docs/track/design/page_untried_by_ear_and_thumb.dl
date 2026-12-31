@@ -1,0 +1,10 @@
+item(id: :page_untried_by_ear_and_thumb, title: "Nobody has used the page with a screen reader or on a real phone", severity: :medium) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    What is said aloud was read out of the document in Chromium and Firefox, and the phone was a
+    window of 390 points in Chromium. To try before the page is public: VoiceOver with Safari
+    and NVDA with Firefox, for whether each saying is heard once and in its order; and an
+    iPhone and an Android phone, for whether Run stays in sight while the phone's keyboard
+    is open, which moves the visible part of the page by rules of its own.
+    """).
+}

@@ -6,4 +6,5 @@ item(id: :page_run_is_far_on_a_phone, title: "On a phone Run stands above the bo
     sight, which is why the order is so. To try with row Y1.6e: Run once more under the texts while
     one of them has the focus, or the texts between the board and Run.
     """).
+  closed(as: :done, note: "The order is as it was. Run is as wide as the page there and stays at the top of the screen as far as the texts go, and a press on it brings the board into view.").
 }

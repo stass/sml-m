@@ -6693,6 +6693,7 @@ Run from repo root.
   `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
   `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press by pointer or key, turn, sliders),
   `programs.ts` (the last example asked for comes, each fetched once),
+  `teller.ts` (for a screen reader: `#shows` = each part now, `#voice` = what is new, paced; `console.ts` tells it all that it prints),
   `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
   the picture, `examples.ts` the list of examples (tab, sentences), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
   `origins.ts` refuses a file that names another site (an `https:` link too). Tests in `make check-web`:
@@ -6701,7 +6702,7 @@ Run from repo root.
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
   `web/test/compiler.mjs`; needs `BUILD/page-site` alone),
   `web/test/link.mjs` (a fragment for each case of `spec/page/cases/links.dl`; fuzz `web/test/fuzz_link.mjs`, longer in `make soak`
-  where Node is; needs `BUILD/page-site` alone). The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
+  where Node is; needs `BUILD/page-site` alone), `web/test/keys_and_voice.mjs` (the editor's keys, what is said and how often; the same need); `web/test/seeded.mjs` = a site's module w/ a fault. The site's build runs the page's compiler over every example: another image than `smlmc`'s -> "stale".
   A place of a diagnostic = numbers beside the text, never read out of it: `Cli.outcome.places` (`Toml_table.refused` for a project file), `sink_about` in
   `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
@@ -6714,7 +6715,7 @@ Run from repo root.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
   letters (75 in a program of more than 12 lines) or the page scrolls them sideways. New part in the
   picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing.ts`, a word in
-  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `picture.ts` (tested on
+  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `picture.ts` + in words in `WORDS` (`teller.ts`) (tested on
   `web/test/elements.mjs`, stand-ins for a browser's elements). Traps: the policy allows no inline
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once

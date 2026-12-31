@@ -1,0 +1,9 @@
+item(id: :page_same_failure_is_silent, title: "A second Run that fails in the same words says nothing", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    Where an example's files do not come, the page says so, and after another Run that fails
+    the same way it says and changes nothing, since the console leaves out words that stand
+    there already (printAfresh in web/console.ts). A line while the files are asked for, as a
+    build has one, would make each answer new.
+    """).
+}
