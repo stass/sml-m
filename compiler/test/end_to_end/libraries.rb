@@ -754,7 +754,7 @@ class ShippedLibraries
         "a dark color taken for a bright one" => ["color = black orelse isLit color", "true"],
         "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
         "a dot behind the greatest int" => ["if y >= heightOf picture - i then black else", ""],
-        "a first frame of its things alone behind a start" => ["layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)", "update (screen, [], things)"],
+        "a first frame of its things alone behind a start" => ["layEach (screen, rowsAtATime screen, stripsOf screen, things)", "update (screen, [], things)"],
         "the second row of eight begun where the first ended" => ["(x mod width, y + x div width * 8)", "(x mod width, y)"],
       },
       "color" => {
@@ -787,7 +787,9 @@ class ShippedLibraries
         "a screen that lost its power not started" => ["until (true, isSaid)", "until (false, isSaid)"],
         "a start that leaves the glass known" => ["    ( mark := Lit\n    ; case begin", "    ( (case !mark of Unknown => mark := Lit | _ => ())\n    ; case begin"],
       },
-      "color" => {},
+      "color" => {
+        "a narrower strip at the right that is left out" => ["(width + stripWidth - 1) div stripWidth", "width div stripWidth"],
+      },
     }
     of_frames = {
       "a thing behind one that went taken for the same" => ["changed (olds, things, one :: found)", "changed (olds, things, found)"],
@@ -807,9 +809,10 @@ class ShippedLibraries
       "letters that are not compared" => ["andalso Bytes.equal (codes, #codes b) andalso", "andalso"],
     }
     of_mixed = {
+      "a first frame of one strip again and again" => ["val left = i * stripWidth", "val left = 0"],
       "a show that failed and leaves the glass known" => ["| Err _ => mark := Unknown", "| Err _ => ()"],
       "a show that leaves the glass known" => ["(case known of Unknown => () | _ => mark := Lit)", "()"],
-      "a first frame of its things alone" => ["layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)", "update (screen, [], things)"],
+      "a first frame of its things alone" => ["layEach (screen, rowsAtATime screen, stripsOf screen, things)", "update (screen, [], things)"],
     }
     of_chips.each do |chip, sizes|
       acts = ->(name, **changes) { acts_of(File.join(__dir__, "screens/#{name}"), sizes: File.join(__dir__, "screens/#{sizes}"), program: [glass_of(chip)], lines: SHOWN_LINES, **changes) }
@@ -849,8 +852,8 @@ class ShippedLibraries
     acts = acts_of(File.join(__dir__, "screens/ball"), lines: 40_000)
     windows = acts.sent(1).grep(/\A00200021/).map { |sent| sent.scan(/\A00200021(..)(..)22(..)(..)\z/).first.map(&:hex) }
     starts = windows.select { |_, _, top, _| top.zero? }.map(&:first).uniq
-    small = windows.drop(2).map { |left, right, top, bottom| (right - left + 1) * (bottom - top + 1) }
-    wrong("the ball and its bat", "#{acts.ending}, #{windows.size} windows, #{starts.size} places, #{small.max} bytes") unless acts.ending.empty? && acts.said.empty? && windows.first(2) == [[0, 127, 0, 7]] * 2 && windows.size > 300 && starts.size > 3 && small.max < 100
+    small = windows.drop(5).map { |left, right, top, bottom| (right - left + 1) * (bottom - top + 1) }
+    wrong("the ball and its bat", "#{acts.ending}, #{windows.size} windows, #{starts.size} places, #{small.max} bytes") unless acts.ending.empty? && acts.said.empty? && windows.first(5) == [[0, 127, 0, 7], *[0, 32, 64, 96].map { [_1, _1 + 31, 0, 7] }] && windows.size > 300 && starts.size > 3 && small.max < 100
   end
 
   # The first game on a panel of color LEDs, which differs in its sizes, in a color and in the

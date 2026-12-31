@@ -29,8 +29,11 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game on the kit's 
     alone taken away and given back.
     T-Deck (plan L4.4): the times are taken (records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630): a frame of the
     bricks in color 5 to 6 ms, of two colored things over one another 15.7. By eye, colors at the edges of things over one another; a print between two frames.
+    Owed: the first frame of the 40 bricks, the ball and the bat, computed as 0.26 s, by the leg "a frame behind a show,
+    the whole glass" of programs/texts.sml beside that record, run as it stands with game.toml there; by eye, whether the
+    picture that comes from the left in that time is felt as a wait.
     Of examples/wall there (plan L6.6), played by hand for some minutes: that a frame takes the measured
-    5 to 6 ms in play too, and the first one of a game 1.16 s (tracker first_frame_of_many_things); how many
+    5 to 6 ms in play too, and that the wall is there without a wait at each new game; how many
     steps of the ball a fast roll loses at one look a frame, by the steps felt and the way of the bat;
     whether 12 dots a step, the ball's speed and the aim of the bat are fun, which only a hand can say.
   """).

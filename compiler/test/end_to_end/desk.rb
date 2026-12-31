@@ -663,7 +663,7 @@ catches = lambda do |acts|
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
   elsif (falls = game.last(2).map { _1.dots(0, 63, 128, 1).first.count("1") }) != [2, 0] then "at the end the lowest row has #{falls} dots of the ball"
   elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
-  else pictured("catch", game, 500) || dear_play(acts, steps: 4_292, bytes: 54.9, exchanges: 5)
+  else pictured("catch", game, 500) || dear_play(acts, steps: 4_174, bytes: 54.9, exchanges: 5)
   end
 end
 played = { hands: CATCHES, lines: 60_000, stop: 26_500 }
@@ -711,7 +711,7 @@ bites = lambda do |acts|
   elsif maps.last.map { _1.tr("o", ".") } != BITTEN then "at the end it is #{maps.last}"
   elsif across.size < 4 then "the next snake turns at its step #{across.size}"
   elsif down.zero? || rows.last.max != 4 then "the next snake goes down #{down} times and then lies in the rows #{rows.last}"
-  else pictured("snake", game, 12) || dear_play(acts, steps: 4_399, bytes: 36, exchanges: 6)
+  else pictured("snake", game, 12) || dear_play(acts, steps: 4_342, bytes: 36, exchanges: 6)
   end
 end
 played_too = { hands: TURNS, lines: 40_000, stop: 9_000 }
@@ -800,7 +800,7 @@ end
 crawl_cost = lambda do |program|
   early, late = [500, 3_300].map { |stop| games.play("snake_leds", program:, **played_on_leds, stop:) }
   frames, steps = [late, early].map { |acts| [acts.calls(0, 0).size, acts.steps] }.reduce { |one, other| one.zip(other).map { _1 - _2 } }
-  "#{frames} frames take #{steps} steps" if steps.zero? || steps > 2_551 * frames
+  "#{frames} frames take #{steps} steps" if steps.zero? || steps > 2_544 * frames
 end
 crawl_cost.call(nil)&.then { games.wrong("snake_leds", _1) }
 reversed = { "else snake\n  in" => "else snake\n    val things = if frames mod 2 = 0 then List.rev things else things\n  in" }
@@ -869,7 +869,7 @@ flies = lambda do |acts|
   elsif tops.last(20) != [0] * 20 then "at the top the flier is at #{tops.last(20)}"
   elsif falls.last != 55 || fallen.last.dots(24, 60, 9, 4) != FLIER.first(4) then "the flier falls to #{falls.last} and then not to 60"
   elsif sounds.first(expected.size) != expected then "it sounds #{sounds}"
-  else pictured("gaps", game, 180) || dear_play(acts, steps: 9_710, bytes: 169, exchanges: 13.3)
+  else pictured("gaps", game, 180) || dear_play(acts, steps: 9_340, bytes: 169.3, exchanges: 13.4)
   end
 end
 flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
@@ -914,7 +914,7 @@ drifts = lambda do |acts|
          above.uniq.size != 1 then "the next ship has #{headings.uniq.size} headings, and at the end there is #{above.last}"
   elsif heard != HEARD then "it sounds #{heard}"
   elsif game.last.dots(107, 56, 2, 2) != %w[11 11] then "the last shot is not in front of the ship, which moves"
-  else pictured("rocks", game, 325) || dear_play(acts, steps: 13_600, bytes: 120, exchanges: 10.8)
+  else pictured("rocks", game, 325) || dear_play(acts, steps: 13_190, bytes: 120, exchanges: 10.8)
   end
 end
 sailed = { hands: VOYAGE, lines: 40_000, stop: 19_300 }
@@ -955,7 +955,7 @@ crowd = lambda do |change|
     [acts.calls(0, 0).size, *taken(acts, 1)]
   end
   frames, *behind = late.zip(early).map { _1 - _2 }
-  dear(frames, behind, steps: 30_370, bytes: 187, exchanges: 22)
+  dear(frames, behind, steps: 29_380, bytes: 187, exchanges: 22)
 end
 crowd.call({})&.then { games.wrong("rocks, eleven adrift", _1) }
 games.wrong("rocks, eleven adrift in a list that is turned round", "not found out") unless crowd.call({ "@ wholeRocks" => "@ List.rev wholeRocks" })
@@ -1008,7 +1008,7 @@ end
 cost = lambda do |program|
   early, late = [1_000, 17_000].map { |stop| games.play("wall", program:, **rolled, stop:) }
   frames = [late, early].map { _1.color_glasses(bus: 0, line: 1).size }.reduce(:-)
-  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_530, bytes: 395, exchanges: 7.7)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_030, bytes: 395, exchanges: 7.7)
 end
 cost.call(nil)&.then { games.wrong("wall", _1) }
 turned = { "bat :: ball :: wall)" => "bat :: ball :: (if y mod 8 = 0 then List.rev wall else wall))" }
@@ -1084,7 +1084,7 @@ end
 roll_cost = lambda do |program|
   early, late = [500, 4_000].map { |stop| games.play("roll", program:, **tilted_hands, stop:) }
   frames = [late, early].map { _1.sent(0).size }.reduce(:-)
-  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 2_320, bytes: 1, exchanges: 1)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 2_300, bytes: 1, exchanges: 1)
 end
 roll_cost.call(nil)&.then { games.wrong("roll", _1) }
 turned_lights = { "(x, y, dot) :: lights" => "if waited mod 2 = 0 then List.rev ((x, y, dot) :: lights) else (x, y, dot) :: lights" }
@@ -1124,7 +1124,7 @@ drives = lambda do |acts|
   elsif places.minmax != [0, 111] then "the car goes from #{places.min} to #{places.max}"
   elsif rise != rise.sort || [rise.first, rise.last, first.max] != [200, 420, 420] then "the hum goes from #{rise.first} to #{rise.last} and is #{first.max} at the most"
   elsif third.last(10) != [100] * 10 then "the car on the grass ends at a hum of #{third.last(10)}"
-  else pictured("bends", game, 450) || dear_play(acts, steps: 30_570, bytes: 373, exchanges: 14.2)
+  else pictured("bends", game, 450) || dear_play(acts, steps: 29_200, bytes: 373.1, exchanges: 14.3)
   end
 end
 driven = { hands: STEERS, lines: 90_000, stop: 32_000 }
@@ -1143,7 +1143,7 @@ games.holds("bends", **driven, &drives)
   games.caught(what, "bends", program: change, **driven, &drives)
 end
 higher = games.play("bends", program: { "val rows = 24" => "val rows = 32" }, **driven, stop: 10_000)
-dear_play(higher, steps: 33_970, bytes: 548.3, exchanges: 19.7)&.then { games.wrong("bends with 32 rows of road", _1) }
+dear_play(higher, steps: 32_080, bytes: 548.4, exchanges: 19.8)&.then { games.wrong("bends with 32 rows of road", _1) }
 
 # The programs that the page prints, as examples of their own, and the changes that it prints for the game.
 PAGE = File.read(File.expand_path("../../../docs/language/games.md", __dir__))

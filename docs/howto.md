@@ -76,10 +76,10 @@ M0 in progress (repo + skeletons). Today:
   `library_color_screen_mark.sml` (seen by a show beside the glass) and `end_to_end/screens/known_screen.sml`, which needs one
   more function of the library: `libraries.rb` builds it with a changed copy (`ASKED`). What a screen takes of the heap =
   `screens_keep_two_words` in `app_differential.ml`.
-  `Screen.frame` (design 46) = `persist` (print's tries) over `lay` of the whole glass, or `Shows follow` -> `update`: `changed` (the
+  `Screen.frame` (design 46) = `persist` (print's tries) over `layEach` of `stripsOf` the glass (a run asks every thing of its area, so areas stay narrow), or `Shows follow` -> `update`: `changed` (the
   two lists' walk), `areaOf` + `including` (rectangles, joined), `layEach`. Every dot on both glasses = `end_to_end/screens/frames.sml`,
   `mixed_frames.sml` (evaluator too: `device_apps/library_frames.sml`) over `small_glass.sml`/`color_glass.sml` (the line GLASS), returns = `frame_times.sml`, design 46's game = `ball.sml`,
-  the image of programs with no frame = `FRAMELESS` in `libraries.rb`; steps, bytes, exchanges + heaps of games = `costs_of_frames` in
+  the image of programs with no frame = `FRAMELESS` in `libraries.rb`; steps, bytes, exchanges + heaps of games = `costs_of_frames` + `costs_of_first_frames` in
   `app_differential.ml`. Bytes of a frameless program: the inliner copies `show` + `start` to each call, so put work in the chip's `draw`.
   Things over one another = `lay` (either chip): `covering` = which things lie at a place of a run and how far
   they stay the same, `pieceOf` = what to put for that; the chip hands its own put (`put`, `putDown`) and is handed `laid`

@@ -265,7 +265,8 @@ costs time:
 So keep what moves small, and as many small things as you like may stand still. A background that slides
 along is the whole screen in each frame, and is too slow. The first frame, and one behind a
 `Screen.print`, a `Screen.show` or a `Screen.clear`, sends the whole screen as well. That happens once,
-and nobody notices.
+and nobody notices. On a T-Deck, whose screen is far larger, it takes about a quarter of a second for a
+wall of bricks, by our reckoning.
 
 Two more things that make it dear:
 

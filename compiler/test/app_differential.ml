@@ -1235,8 +1235,9 @@ let that_runs =
     "(46, 0), 60, 0" )
 
 (* A wall of four rows, of so many bricks each, of such a size and so far apart; the ball, the
-   bat and how high the glass is. *)
-let with_a_wall ~bricks:(columns, wide, high, gap, color) ~ball:(ball, size) ~bat ~glass:(across, down) start =
+   bat and how high the glass is.  Before each frame can stand a call, and other
+   things under all of these and over them. *)
+let a_wall ~bricks:(columns, wide, high, gap, color) ~ball:(ball, size) ~bat ~glass:(across, down) start ~before ~under ~over =
   ( Printf.sprintf
       "val round = Screen.picture [%s]\n\
        val flat = Screen.box (%s, white)\n\
@@ -1252,18 +1253,19 @@ let with_a_wall ~bricks:(columns, wide, high, gap, color) ~ball:(ball, size) ~ba
       \        val dx = if x <= 0 then 2 else if x >= %d then ~2 else dx\n\
       \        val dy = if y <= 0 orelse struck then 1 else if y >= %d then ~1 else dy\n\
       \      in\n\
-      \        Screen.frame (screen, wall @ [(place, %d, flat), ball]);\n\
+      \        %sScreen.frame (screen, %swall @ [(place, %d, flat), ball%s]);\n\
       \        play (screen, wall, place, (x + dx, y + dy), (dx, dy), left - 1)\n\
       \      end\n"
-      ball bat columns wide (high + gap) wide gap high color (across - size) (down - (2 * size)) (down - 4 - (if across > 128 then 6 else 0)),
+      ball bat columns wide (high + gap) wide gap high color (across - size) (down - (2 * size)) before under
+      (down - 4 - (if across > 128 then 6 else 0)) over,
     start )
 
 let small_wall =
-  with_a_wall ~bricks:(8, 16, 4, 1, "white") ~ball:("\"0110\", \"1111\", \"1111\", \"0110\"", 4) ~bat:"24, 3"
+  a_wall ~bricks:(8, 16, 4, 1, "white") ~ball:("\"0110\", \"1111\", \"1111\", \"0110\"", 4) ~bat:"24, 3"
     ~glass:(128, 64) "bricks, 60, (60, 40), (2, ~1)"
 
 let color_wall =
-  with_a_wall ~bricks:(10, 32, 8, 2, "red")
+  a_wall ~bricks:(10, 32, 8, 2, "red")
     ~ball:
       ( "\"00111100\", \"01111110\", \"11111111\", \"11111111\", \"11111111\", \"11111111\", \"01111110\", \
          \"00111100\"",
@@ -1279,11 +1281,12 @@ let with_colors_over_one_another =
     \      ; play (screen, if x > 200 then 0 else x + 1, left - 1) )\n",
     "10" )
 
-(* A frame behind a show, which sends the whole glass, with that small show. *)
+(* A frame behind a show, which draws the whole glass, with that small show. *)
+let a_small_show = "ignore (Screen.show (screen, 0, 0, Screen.box (8, 8, white)))"
 let behind_a_show =
   ( "fun play (_, 0) = ()\n\
     \  | play (screen, left) =\n\
-    \      ( ignore (Screen.show (screen, 0, 0, Screen.box (8, 8, white)))\n\
+    \      ( " ^ a_small_show ^ "\n\
     \      ; Screen.frame (screen, [(0, 0, Screen.box (8, 8, white)), (9, 60, Screen.box (24, 3, white)), \
      (50, 30, Screen.box (4, 4, white))])\n\
     \      ; play (screen, left - 1) )\n",
@@ -1315,13 +1318,13 @@ let with_a_ball_on_a_panel =
          (left mod 52, 30, Screen.box (12, 2, red))])",
     "" )
 
-(* What one frame takes, as the mean of a hundred behind the first ten: the steps with those of
+(* What one frame takes, as the mean of so many behind the first of them: the steps with those of
    the program's own turn, the bytes that are sent and the exchanges, both for ten frames.  Of
    LEDs the bytes are the dots that a panel is given, and the exchanges the pictures that are
    handed over. *)
 type frame_cost = { steps : int; bytes_of_ten : int; exchanges_of_ten : int }
 
-let cost_of_frames ~run ~part devices game =
+let cost_of_frames ~behind ~count ~run ~part devices game =
   let of_run frames =
     let lines = snd (run (a_game devices game frames)) in
     let sent =
@@ -1339,25 +1342,44 @@ let cost_of_frames ~run ~part devices game =
     let sum of_one = List.fold_left (fun sum one -> sum + of_one one) 0 sent in
     (steps_in lines, sum fst, sum snd)
   in
-  let few_steps, few_bytes, few = of_run 10 and steps, bytes, all = of_run 110 in
-  { steps = (steps - few_steps) / 100; bytes_of_ten = (bytes - few_bytes) / 10; exchanges_of_ten = (all - few) / 10 }
+  let few_steps, few_bytes, few = of_run behind and steps, bytes, all = of_run (behind + count) in
+  { steps = (steps - few_steps) / count; bytes_of_ten = (bytes - few_bytes) * 10 / count; exchanges_of_ten = (all - few) * 10 / count }
 
 (* Each game with its frame's cost, of the steps the most, and the heap that it runs in. *)
 let costs_of_frames =
   [ ("three things that stand still", on_the_small_screen, that_stands, 2_048, { steps = 214; bytes_of_ten = 0; exchanges_of_ten = 0 });
-    ("a ball, a bat and a score", on_the_small_screen, with_a_ball, 2_048, { steps = 4_292; bytes_of_ten = 549; exchanges_of_ten = 50 });
-    ("a snake of 20", on_the_small_screen, with_a_snake, 2_048, { steps = 4_399; bytes_of_ten = 360; exchanges_of_ten = 60 });
-    ("a runner", on_the_small_screen, that_runs, 2_048, { steps = 4_955; bytes_of_ten = 598; exchanges_of_ten = 73 });
-    ("a wall of 32 bricks", on_the_small_screen, small_wall, 3_072, { steps = 8_904; bytes_of_ten = 599; exchanges_of_ten = 52 });
-    ("the whole glass", on_the_small_screen, behind_a_show, 2_048, { steps = 13_327; bytes_of_ten = 10_870; exchanges_of_ten = 390 });
-    ("a wall in color", on_the_t_deck, color_wall, 4_096, { steps = 16_808; bytes_of_ten = 7_186; exchanges_of_ten = 136 });
-    ("two colors over one another", on_the_t_deck, with_colors_over_one_another, 4_096, { steps = 59_105; bytes_of_ten = 5_550; exchanges_of_ten = 80 });
+    ("a ball, a bat and a score", on_the_small_screen, with_a_ball, 2_048, { steps = 4_174; bytes_of_ten = 549; exchanges_of_ten = 50 });
+    ("a snake of 20", on_the_small_screen, with_a_snake, 2_048, { steps = 4_342; bytes_of_ten = 360; exchanges_of_ten = 60 });
+    ("a runner", on_the_small_screen, that_runs, 2_048, { steps = 4_840; bytes_of_ten = 598; exchanges_of_ten = 73 });
+    ("a wall of 32 bricks", on_the_small_screen, small_wall ~before:"" ~under:"" ~over:"", 3_072, { steps = 8_746; bytes_of_ten = 599; exchanges_of_ten = 52 });
+    ("the whole glass", on_the_small_screen, behind_a_show, 2_048, { steps = 12_290; bytes_of_ten = 11_190; exchanges_of_ten = 470 });
+    ("a wall in color", on_the_t_deck, color_wall ~before:"" ~under:"" ~over:"", 4_096, { steps = 15_880; bytes_of_ten = 7_186; exchanges_of_ten = 136 });
+    ("two colors over one another", on_the_t_deck, with_colors_over_one_another, 4_096, { steps = 58_045; bytes_of_ten = 5_550; exchanges_of_ten = 80 });
     ("25 LEDs that stand still", on_25_leds, that_stands_on_25, 512, { steps = 234; bytes_of_ten = 0; exchanges_of_ten = 10 });
-    ("a ball and a bat on 25 LEDs", on_25_leds, with_a_ball_on_25, 768, { steps = 3_873; bytes_of_ten = 0; exchanges_of_ten = 10 });
-    ("the whole of 25 LEDs", on_25_leds, behind_a_show_on_25, 512, { steps = 2_912; bytes_of_ten = 0; exchanges_of_ten = 20 });
+    ("a ball and a bat on 25 LEDs", on_25_leds, with_a_ball_on_25, 768, { steps = 3_688; bytes_of_ten = 0; exchanges_of_ten = 10 });
+    ("the whole of 25 LEDs", on_25_leds, behind_a_show_on_25, 512, { steps = 2_402; bytes_of_ten = 0; exchanges_of_ten = 20 });
     ("a panel that stands still", on_a_panel, that_stands, 512, { steps = 216; bytes_of_ten = 0; exchanges_of_ten = 0 });
-    ("a ball, a bat and a score on a panel", on_a_panel, with_a_ball_on_a_panel, 1_024, { steps = 5_518; bytes_of_ten = 530; exchanges_of_ten = 10 });
-    ("the whole panel", on_a_panel, behind_a_show, 512, { steps = 46_220; bytes_of_ten = 21_120; exchanges_of_ten = 20 }) ]
+    ("a ball, a bat and a score on a panel", on_a_panel, with_a_ball_on_a_panel, 1_024, { steps = 5_171; bytes_of_ten = 530; exchanges_of_ten = 10 });
+    ("the whole panel", on_a_panel, behind_a_show, 512, { steps = 43_091; bytes_of_ten = 21_120; exchanges_of_ten = 20 }) ]
+
+(* Frames of the whole glass with many things, each behind a show, and what one takes, as the
+   mean of two.  A run of dots asks the things of its strip alone, whether what is as wide as the
+   glass lies under the others or over them. *)
+let costs_of_first_frames =
+  let before = a_small_show ^ ";\n        " in
+  let border = ", (0, 0, Screen.box (320, 3, white)), (0, 0, Screen.box (3, 240, white)), (317, 0, Screen.box (3, 240, white))"
+  and ground = "(0, 0, Screen.box (320, 240, Color.rgb (0, 0, 60))) :: "
+  and line = "Screen.text (Screen.medium, \"0123456789012345678901234567890123456789\")" in
+  let words = ", (0, 0, Screen.above (List.tabulate (15, fn _ => " ^ line ^ ")))"
+  and lines = "Screen.frame (screen, List.tabulate (15, fn i => (0, 16 * i, " ^ line ^ ")))" in
+  let of_color what ~under ~over stated = (what, on_the_t_deck, color_wall ~before ~under ~over, 4_096, stated) in
+  [ ("the whole glass with a wall of 32 bricks", on_the_small_screen, small_wall ~before ~under:"" ~over:"", 3_072, { steps = 76_319; bytes_of_ten = 11_190; exchanges_of_ten = 470 });
+    of_color "the whole glass with a wall in color" ~under:"" ~over:"" { steps = 705_826; bytes_of_ten = 1_538_490; exchanges_of_ten = 6_560 };
+    of_color "such a wall within a border" ~under:"" ~over:border { steps = 862_512; bytes_of_ten = 1_538_490; exchanges_of_ten = 6_560 };
+    of_color "such a wall on a ground" ~under:ground ~over:"" { steps = 992_854; bytes_of_ten = 1_538_490; exchanges_of_ten = 6_560 };
+    of_color "such a wall under a page of words" ~under:"" ~over:words { steps = 4_292_184; bytes_of_ten = 1_538_490; exchanges_of_ten = 6_560 };
+    ("the whole glass with 15 lines of words, a thing each", on_the_t_deck, (a_loop_of (before ^ lines), ""), 4_096,
+      { steps = 2_716_009; bytes_of_ten = 1_538_490; exchanges_of_ten = 6_560 }) ]
 
 let a_screen_with ~heap_space devices =
   (if devices == on_the_small_screen then
@@ -1413,20 +1435,22 @@ let frames_are_cheap ~runners ~work_dir =
     if not (List.mem "0 0 returned" lines) then
       fail "%s: it does not end in its process: %s" what (String.concat "; " (List.filter (contains ~part:"faulted") lines))
   in
-  let held (what, devices, game, heap_space, stated) =
+  let held ~behind ~count ~frames (what, devices, game, heap_space, stated) =
     (* The number of the device that takes the dots, by the order of the names. *)
     let part = if devices == on_the_small_screen then "0" else "1" in
-    let found = cost_of_frames ~run:(run_on devices ~heap_space:65_536) ~part devices game in
+    let found = cost_of_frames ~behind ~count ~run:(run_on devices ~heap_space:65_536) ~part devices game in
     if found.steps > stated.steps || found.steps < stated.steps * 9 / 10
        || { found with steps = stated.steps } <> stated
     then
       fail "a frame of %s takes %d steps, and ten send %d bytes in %d exchanges, where %d, %d and %d are stated" what
         found.steps found.bytes_of_ten found.exchanges_of_ten stated.steps stated.bytes_of_ten stated.exchanges_of_ten;
-    (* Three hundred times a whole panel is more than a runner does, and as many pictures of 25
-       LEDs more than the mailbox holds. *)
-    ends what (snd (run_on devices ~heap_space (a_game devices game (if devices == on_a_panel || devices == on_25_leds then 100 else 300))))
+    ends what (snd (run_on devices ~heap_space (a_game devices game (frames devices))))
   in
-  List.iter held costs_of_frames;
+  (* Three hundred times a whole panel is more than a runner does, as many pictures of 25 LEDs
+     more than the mailbox holds, and a hundred times the T-Deck's glass more than it writes. *)
+  List.iter (held ~behind:10 ~count:100 ~frames:(fun devices -> if devices == on_a_panel || devices == on_25_leds then 100 else 300))
+    costs_of_frames;
+  List.iter (held ~behind:1 ~count:2 ~frames:(fun _ -> 5)) costs_of_first_frames;
   let on_small ~heap_space game times = snd (run_on on_the_small_screen ~heap_space (a_game on_the_small_screen game times)) in
   let outgrows what lines =
     if not (List.mem "0 0 faulted heap_limit" lines) then fail "%s is not found out" what
@@ -1436,7 +1460,7 @@ let frames_are_cheap ~runners ~work_dir =
   List.iter (fun call -> ends ("a frame behind " ^ call) (on_small ~heap_space:5_120 (a_text_behind call) 30)) calls_that_free;
   outgrows "a list that a frame keeps" (on_small ~heap_space:5_120 (a_text_behind "()") 30);
   Printf.printf "app_differential: the frames of %d games take the steps, bytes and exchanges stated, and keep one list\n"
-    (List.length costs_of_frames)
+    (List.length costs_of_frames + List.length costs_of_first_frames)
 
 let pictures_are_cheap ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;

@@ -683,9 +683,9 @@ end = struct
   (* Things over one another, for either chip.
 
      A dot is that of the last thing whose own dot there is not black.  Of a layer, which is a
-     thing to draw, is known whether its picture is black and white alone, and whether each
-     color in it is black or lit. *)
-  type layer = {left : int, top : int, picture : picture, plain : bool, bright : bool}
+     thing to draw, is known how wide and high its picture is, which each run asks, whether it is
+     black and white alone, and whether each color in it is black or lit. *)
+  type layer = {left : int, top : int, width : int, height : int, picture : picture, plain : bool, bright : bool}
 
   fun isMadeOf (isTaken : u32 -> bool, picture) =
     case picture of
@@ -697,7 +697,7 @@ end = struct
     | Part {whole, ...} => isMadeOf (isTaken, whole)
 
   fun layer ((left, top, picture) : thing) : layer =
-    { left = left, top = top, picture = picture
+    { left = left, top = top, width = widthOf picture, height = heightOf picture, picture = picture
     , plain = isMadeOf (fn color => color = black orelse color = white, picture)
     , bright = isMadeOf (fn color => color = black orelse isLit color, picture) }
 
@@ -710,10 +710,8 @@ end = struct
      many places they stay the same ones.  Below a box that is not black nothing is seen, and
      a black one is not seen itself. *)
   fun covering (layers, isDown, x, y, count) =
-    List.foldl (fn ({left, top, picture, plain, bright} : layer, (found, count)) =>
+    List.foldl (fn ({left, top, width, height, picture, plain, bright} : layer, (found, count)) =>
         let
-          val width = widthOf picture
-          val height = heightOf picture
           val (first, length, place) = if isDown then (top, height, y) else (left, width, x)
           val isAside =
             if isDown then left > x orelse left <= x - width else top >= y + 8 orelse top <= y - height
@@ -865,7 +863,8 @@ end = struct
   fun lay (screen as Screen {draw, way, ...}, rows, left, top, width, height, things) =
     let
       val ground = box (width, height, black)
-      val layers = List.map layer (List.filter (fn thing => overlap (thing, (left, top, ground))) things)
+      val layers =
+        List.mapPartial (fn thing => if overlap (thing, (left, top, ground)) then SOME (layer thing) else NONE) things
       val isDown = rows = 1
       (* What to put from a place in the rectangle on, for so many places at most. *)
       fun piece (x, y, most) =
@@ -885,7 +884,7 @@ end = struct
     in
       case way of
         Whole {light, ...} => Ok (light ({left = left, top = top, across = width, down = height}, piece))
-      | _ => draw (screen, left, top, ground, SOME laid)
+      | _ => draw (screen, left, top, ground, case layers of [] => NONE | _ => SOME laid)
     end
 
   fun clear (screen as Screen {width, height, ...}) = show (screen, 0, 0, box (width, height, black))
@@ -1423,6 +1422,15 @@ end = struct
         let val* () = lay (screen, rows, left, top, right - left, bottom - top, things)
         in layEach (screen, rows, areas, things) end
 
+  (* The whole glass, in strips from the left.  A run of dots asks each thing that lies in its
+     area whether it is there, so in one area a glass full of things would ask all of them for
+     each run. *)
+  val stripWidth = 32
+  fun stripsOf (Screen {width, height, ...}) =
+    List.tabulate ((width + stripWidth - 1) div stripWidth, fn i =>
+      let val left = i * stripWidth
+      in {left = left, top = 0, right = Int.min (width, left + stripWidth), bottom = height} : area end)
+
   fun update (screen, kept, things) =
     let
       val rows = rowsAtATime screen
@@ -1441,12 +1449,12 @@ end = struct
     else (Process.sleep (Time.fromMilliseconds milliseconds); waitUntil (due, milliseconds))
 
   (* The next frame is due a thirtieth of a second after the return of this one. *)
-  fun frame (screen as Screen {width, height, mark, ...}, things) =
+  fun frame (screen as Screen {mark, ...}, things) =
     let
       fun attempt screen =
         case !mark of
           Shows follow => follow things
-        | _ => layEach (screen, rowsAtATime screen, [{left = 0, top = 0, right = width, bottom = height}], things)
+        | _ => layEach (screen, rowsAtATime screen, stripsOf screen, things)
       val () = persist (screen, attempt, case !mark of Unknown => true | _ => false)
       val due = Time.deadline (Time.fromMicroseconds 33334)
       fun follow next =

@@ -3,7 +3,7 @@ item(id: :colors_over_one_another_dear, title: "Colored things over one another 
   body(text: """
     On a color screen a thing over another is looked at dot by dot where the two are not black and white
     alone. Sixteen dots by sixteen of letters in one color over a box in another, both moved by a
-    dot, are 59,105 steps a frame and 28.8 ms on the model of a Pico, where a ball over black is
+    dot, are 58,045 steps a frame and 28.8 ms on the model of a Pico, where a ball over black is
     some hundreds of steps. Counted by costs_of_frames in compiler/test/app_differential.ml.
     A sprite of several colors over a colored ground is what a person on the T-Deck tries.
   """).

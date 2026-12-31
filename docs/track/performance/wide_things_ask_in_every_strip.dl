@@ -1,0 +1,13 @@
+item(id: :wide_things_ask_in_every_strip, title: "A first frame of many things as wide as the glass is slow on the T-Deck", severity: :low) {
+  tag(name: :hypothesis).
+  serves(criterion: "0.1: games and Screen.frame").
+  body(text: """
+    A frame with nothing kept lays the glass in strips of 32 dots, as high as the glass, and each run of dots asks
+    every thing that reaches into its strip. A row as wide as the glass reaches into all of them. Counted on the
+    runners' T-Deck screen: 15 lines of 40 letters, a thing each, 2,716,009 steps, computed as 0.73 s
+    (costs_of_first_frames in compiler/test/app_differential.ml); 40 boxes of 320 by 2 dots, 26.8 million, 6.3 s.
+    A menu or a page of scores is written so. As one picture by Screen.above it is cheap.
+  """).
+  idea(name: :areas_cut_in_height, claim: "Areas of 32 by 64 dots halve the lines' steps (1.49 million counted in a probe) and cost the wall of 40 bricks under 20 ms, by the counting test with the exchanges in it", verdict: :untested, evidence: "").
+  idea(name: :layers_made_once, claim: "Layers made once before the strips take a tenth off a picture of many parts (1.77 to 1.54 million steps for 1,200 tiles, in a probe), for a heap of the wall that grows from 1,408 to under 2,000 bytes", verdict: :inconclusive, evidence: "The probe's heap was 2,944 bytes").
+}
