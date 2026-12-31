@@ -1191,20 +1191,27 @@ forbid end_action_differs if
 # the walk below derives the words of its objects with every count zero
 # (words), its objects, its wire bytes with every count zero (bytes), the
 # packed objects whose last word may be part filled (round), and one
-# counted part the rest of the bytes or words may go to: its words per
-# byte (dense_words / dense_bytes) and its bytes per word (long_bytes /
-# long_words). Every counted part of a choice is tried in turn, so the
-# largest over the tries is the one with the most words per byte or bytes
-# per word. Then
+# counted entry the rest of the bytes or words may go to (grown): every
+# counted entry of a choice is tried in turn.
 #
-#   w of a choice   = words + round + floor(max(L - bytes, 0) * dense_words / dense_bytes)
-#   e of a choice   = bytes + floor(max(table_slots - words, 0) * long_bytes / long_words)
+# A counted entry grows by an element, `words` words for `least` to `most`
+# bytes: a byte string or a packed vector by a word for each four bytes; a
+# vector of slot elements by an element's slots for each element, at least
+# the element's smallest encoding on the wire, so 64 `u8 option` elements, a
+# byte each, are 128 words. An entry of a word for each four bytes grows
+# evenly and is counted at that rate. Every other one grows unevenly, and is
+# counted at the greatest rate of the table's uneven entries, words per byte
+# for w and bytes per word for e, whichever of them it is. Then
+#
+#   w of a choice   = words + round + floor(max(L - bytes, 0) * words per byte)
+#   e of a choice   = bytes + floor(max(table_slots - words, 0) * bytes per word)
 #
 # and w, e, the objects and the smallest encoding are the largest or
-# smallest over the choices. A byte string or a packed vector takes a word
-# for each four bytes; a vector of slot elements takes an element's slots
-# for each element, at least the element's smallest encoding on the wire,
-# so 64 `u8 option` elements, a byte each, are 128 words.
+# smallest over the choices. One rate for all uneven entries lets admission
+# find the figures in two passes over a table, one for each kind of entry,
+# however many elements it has; a pass for each element's rate would let an
+# image choose how long its load takes. A table of one uneven element has
+# the figures its own rate gives.
 
 relation figures(descriptor: descriptor, objects: integer, words: integer,
   smallest: integer, largest: integer) lone per descriptor.
@@ -1230,84 +1237,93 @@ tree_run(run: r) if depth(run: r), n = count { depth(run: r) }, n = 1.
 # codec's stack that grows with the image.
 forbid table_too_deep if tree_run(run: r), depth(run: r, n: k), bound(id: :table_levels, n: b), k >= b.
 
-# The figures of a choice for a run's first n entries.
-relation choice(run: symbol, n: integer, words: integer, objects: integer, bytes: integer, round: integer,
-  dense_words: integer, dense_bytes: integer, long_bytes: integer, long_words: integer).
+# The figures of a choice for a run's first n entries; grown is one of its
+# counted entries, or :none.
+relation choice(run: symbol, n: integer, words: integer, objects: integer, bytes: integer, round: integer, grown: symbol).
 
-choice(run: r, n: 0, words: 0, objects: 0, bytes: 0, round: 0, dense_words: 0, dense_bytes: 1,
-  long_bytes: 0, long_words: 1) if tree_run(run: r).
-choice(run: r, n: i + 1, words: o + p, objects: k + q, bytes: f + g, round: u + v,
-  dense_words: a, dense_bytes: b, long_bytes: c, long_words: d) if
-  choice(run: r, n: i, words: o, objects: k, bytes: f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d),
-  entry(id: e, run: r, ord: i),
+choice(run: r, n: 0, words: 0, objects: 0, bytes: 0, round: 0, grown: :none) if tree_run(run: r).
+choice(run: r, n: i + 1, words: o + p, objects: k + q, bytes: f + g, round: u + v, grown: c) if
+  choice(run: r, n: i, words: o, objects: k, bytes: f, round: u, grown: c), entry(id: e, run: r, ord: i),
   entry_part(entry: e, words: p, objects: q, bytes: g, round: v).
-choice(run: r, n: i + 1, words: o + p, objects: k + q, bytes: f + g, round: u + v,
-  dense_words: a, dense_bytes: b, long_bytes: c, long_words: d) if
-  choice(run: r, n: i, words: o, objects: k, bytes: f, round: u),
-  entry(id: e, run: r, ord: i),
-  entry_part(entry: e, words: p, objects: q, bytes: g, round: v, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d).
+choice(run: r, n: i + 1, words: o + p, objects: k + q, bytes: f + g, round: u + v, grown: c) if
+  choice(run: r, n: i, words: o, objects: k, bytes: f, round: u), entry(id: e, run: r, ord: i),
+  entry_part(entry: e, words: p, objects: q, bytes: g, round: v, grown: c).
 
 # The choices of a whole run.
-relation run_choice(run: symbol, words: integer, objects: integer, bytes: integer, round: integer,
-  dense_words: integer, dense_bytes: integer, long_bytes: integer, long_words: integer).
+relation run_choice(run: symbol, words: integer, objects: integer, bytes: integer, round: integer, grown: symbol).
 
-run_choice(run: r, words: o, objects: k, bytes: f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d) if
-  run_length(run: r, n: n),
-  choice(run: r, n: n, words: o, objects: k, bytes: f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d).
+run_choice(run: r, words: o, objects: k, bytes: f, round: u, grown: c) if
+  run_length(run: r, n: n), choice(run: r, n: n, words: o, objects: k, bytes: f, round: u, grown: c).
 
 # The figures of one entry under one choice.
-relation entry_part(entry: entry, words: integer, objects: integer, bytes: integer, round: integer,
-  dense_words: integer, dense_bytes: integer, long_bytes: integer, long_words: integer).
+relation entry_part(entry: entry, words: integer, objects: integer, bytes: integer, round: integer, grown: symbol).
 
 # A leaf without a count: its wire bytes.
-entry_part(entry: e, words: 0, objects: 0, bytes: g, round: 0, dense_words: 0, dense_bytes: 1, long_bytes: 0, long_words: 1) if
+entry_part(entry: e, words: 0, objects: 0, bytes: g, round: 0, grown: :none) if
   entry(id: e, run: r, type: t), tree_run(run: r), leaf(id: t, bytes: g), not counted(id: t).
-# A byte string: its header and count word, its count's bytes, a word for
-# each four bytes.
-entry_part(entry: e, words: h + c, objects: 1, bytes: g, round: 1, dense_words: 1, dense_bytes: 4, long_bytes: 4, long_words: 1) if
-  entry(id: e, run: r, type: t), byte_string(id: t), tree_run(run: r), leaf(id: t, bytes: g),
+# A byte string or a packed vector: its header and count word, its count's
+# bytes.
+entry_part(entry: e, words: h + c, objects: 1, bytes: g, round: 1, grown: e) if
+  words_of_bytes(entry: e), entry(id: e, run: r, type: t), tree_run(run: r), leaf(id: t, bytes: g),
   bound(id: :object_header_words, n: h), bound(id: :count_words, n: c).
-# A packed vector: as a byte string.
-entry_part(entry: e, words: h + c, objects: 1, bytes: g, round: 1, dense_words: 1, dense_bytes: 4, long_bytes: 4, long_words: 1) if
-  entry(id: e, run: r, type: :vector), tree_run(run: r), packed(entry: e), leaf(id: :vector, bytes: g),
-  bound(id: :object_header_words, n: h), bound(id: :count_words, n: c).
-# A vector of slot elements: its header, an element's slots per element,
-# under each choice of the element.
-entry_part(entry: e, words: h, objects: 1, bytes: g, round: 0, dense_words: s, dense_bytes: f, long_bytes: f, long_words: s) if
+# A vector of slot elements: its header.
+entry_part(entry: e, words: h, objects: 1, bytes: g, round: 0, grown: e) if
   entry(id: e, run: r, type: :vector), tree_run(run: r), not packed(entry: e), leaf(id: :vector, bytes: g),
-  element_run(entry: e, run: x), run_slots(run: x, slots: z), s = length(z),
-  run_choice(run: x, bytes: f), f > 0, bound(id: :object_header_words, n: h).
+  bound(id: :object_header_words, n: h).
 # A datatype: its tag, then a nullary constructor's nothing, a run in
 # place, or an object of the run's payload words and header.
-entry_part(entry: e, words: 0, objects: 0, bytes: t, round: 0, dense_words: 0, dense_bytes: 1, long_bytes: 0, long_words: 1) if
+entry_part(entry: e, words: 0, objects: 0, bytes: t, round: 0, grown: :none) if
   entry(id: e, run: r), tree_run(run: r), nullary(entry: e), entry_tag(entry: e, bytes: t).
-entry_part(entry: e, words: o, objects: k, bytes: t + f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d) if
+entry_part(entry: e, words: o, objects: k, bytes: t + f, round: u, grown: c) if
   entry(id: e, run: r), tree_run(run: r), run_of(entry: e, ctor: j, run: x), not opens(entry: e, ctor: j),
-  entry_tag(entry: e, bytes: t),
-  run_choice(run: x, words: o, objects: k, bytes: f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d).
-entry_part(entry: e, words: o + h + length(z), objects: k + 1, bytes: t + f, round: u,
-  dense_words: a, dense_bytes: b, long_bytes: c, long_words: d) if
+  entry_tag(entry: e, bytes: t), run_choice(run: x, words: o, objects: k, bytes: f, round: u, grown: c).
+entry_part(entry: e, words: o + h + length(z), objects: k + 1, bytes: t + f, round: u, grown: c) if
   entry(id: e, run: r), tree_run(run: r), opens(entry: e, ctor: j), run_of(entry: e, ctor: j, run: x),
   entry_tag(entry: e, bytes: t), run_slots(run: x, slots: z), bound(id: :object_header_words, n: h),
-  run_choice(run: x, words: o, objects: k, bytes: f, round: u, dense_words: a, dense_bytes: b, long_bytes: c, long_words: d).
+  run_choice(run: x, words: o, objects: k, bytes: f, round: u, grown: c).
+
+# The counted entries of a word for each four bytes, whatever they hold.
+relation words_of_bytes(entry: entry).
+
+words_of_bytes(entry: e) if entry(id: e, type: t), byte_string(id: t).
+words_of_bytes(entry: e) if packed(entry: e).
+
+# What an element adds to a counted entry.
+relation growth(entry: entry, words: integer, least: integer, most: integer) lone per entry.
+
+growth(entry: e, words: 1, least: n, most: n) if words_of_bytes(entry: e), bound(id: :slot_bytes, n: n).
+growth(entry: e, words: length(z), least: f, most: g) if
+  element_run(entry: e, run: x), not packed(entry: e), run_slots(run: x, slots: z), run_choice(run: x),
+  f = min(b) { run_choice(run: x, bytes: b) }, g = max(b) { run_choice(run: x, bytes: b) }, f > 0.
+
+relation even(entry: entry).
+
+even(entry: e) if growth(entry: e, words: w, least: f, most: f), bound(id: :slot_bytes, n: n), f = n * w.
+
+# The growths a counted entry is counted at: its own if even, else each
+# uneven one of its descriptor, of which the largest figure takes the
+# greatest rate.
+relation counted_at(entry: entry, words: integer, least: integer, most: integer).
+
+counted_at(entry: e, words: w, least: f, most: g) if even(entry: e), growth(entry: e, words: w, least: f, most: g).
+counted_at(entry: e, words: w, least: f, most: g) if
+  growth(entry: e), not even(entry: e), entry(id: e, run: r), run(id: r, descriptor: d),
+  run(id: q, descriptor: d), entry(id: u, run: q), not even(entry: u), growth(entry: u, words: w, least: f, most: g).
 
 # The figures of a descriptor's choices, and the descriptor's.
 relation choice_words(descriptor: descriptor, words: integer).
 
+choice_words(descriptor: d, words: o + u) if descriptor(id: d, root: r), run_choice(run: r, words: o, round: u).
 choice_words(descriptor: d, words: o + u + y * a / b) if
   descriptor(id: d, app: p, root: r), app(id: p, limit: l),
-  run_choice(run: r, words: o, bytes: f, round: u, dense_words: a, dense_bytes: b), y = l - f, y >= 0.
-choice_words(descriptor: d, words: o + u) if
-  descriptor(id: d, app: p, root: r), app(id: p, limit: l),
-  run_choice(run: r, words: o, bytes: f, round: u), l < f.
+  run_choice(run: r, words: o, bytes: f, round: u, grown: c), y = l - f, y >= 0, counted_at(entry: c, words: a, least: b).
 
 relation choice_bytes(descriptor: descriptor, bytes: integer).
 
-choice_bytes(descriptor: d, bytes: f + y * c / k) if
+choice_bytes(descriptor: d, bytes: f) if descriptor(id: d, root: r), run_choice(run: r, bytes: f).
+choice_bytes(descriptor: d, bytes: f + y * g / a) if
   descriptor(id: d, root: r), bound(id: :table_slots, n: m),
-  run_choice(run: r, words: o, bytes: f, long_bytes: c, long_words: k), y = m - o, y >= 0.
-choice_bytes(descriptor: d, bytes: f) if
-  descriptor(id: d, root: r), bound(id: :table_slots, n: m), run_choice(run: r, words: o, bytes: f), o > m.
+  run_choice(run: r, words: o, bytes: f, grown: c), y = m - o, y >= 0, counted_at(entry: c, words: a, most: g).
 
 relation derived_figures(descriptor: descriptor, objects: integer, words: integer, smallest: integer, largest: integer)
   lone per descriptor.

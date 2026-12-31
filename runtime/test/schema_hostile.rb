@@ -72,6 +72,17 @@ class SchemaAdmission
       Datatype[:flat, "s#{widest}", alternatives]
     end
 
+    # A boxed datatype whose payloads are vectors, most of them of slots.
+    def of_vectors
+      loop do
+        payloads = Array.new(@random.rand(2..4)) { Array.new(@random.rand(1..3)) { chance(4) ? pick(LEAVES) : vector(2) } }
+        run = [Datatype[:boxed, nil, payloads.each_with_index.map do |payload, tag|
+          Run[SchemaTables.constructor(tag, SchemaTables.letters(payload)), payload, 0]
+        end]]
+        return run if choices(run) <= MOST_CHOICES
+      end
+    end
+
     def nullable(depth)
       payload = chance(2) ? vector(depth) : boxed(depth, null: false)
       Datatype[:nullable, nil, [:null, Run[nil, [payload], 0]].shuffle(random: @random)]
@@ -187,6 +198,7 @@ class SchemaAdmission
       cases
       forbidden
       hostile(count, seed)
+      own_rates(count, seed)
       puts "schema_admission: #{@failures} verdicts differ" if @failures.positive?
       @failures.zero?
     end
@@ -282,6 +294,31 @@ class SchemaAdmission
            tally.sort_by { |name, n| [-n, name] }.map { |name, n| "#{name} #{n}" }.join(", ")
       quiet = RULES.map(&:to_s) - tally.keys
       puts "schema_admission: refused by none of them: #{quiet.join(", ")}" if quiet.any?
+    end
+
+    # The findings that leave a table with the figures of a message.
+    BOUNDS = %i[too_many_words too_many_objects no_value_within_limit].freeze
+
+    def own_rates(count, seed)
+      make = Hostile.new(seed)
+      runs = Array.new(count) { make.of_vectors }
+      judged = right(runs.map { sample(_1, limit: make.pick([16, 24, 32, 64])) })
+      verdicts(judged.map(&:last)).zip(judged) { |verdict, (what, made)| compare(verdict.split.first, what, made, true) }
+      whole = runs.zip(judged).select { |_, (what, _)| what && (what.findings - BOUNDS).empty? }
+      above = whole.count { |run, (what, made)| rates_apart(run, what, made) }
+      puts "schema_admission: #{whole.length} tables of vectors, #{above} with a figure above that of own rates"
+      fail("no table of vectors tells the rates apart", nil) if above.zero?
+    end
+
+    # Whether a figure of the table is above the one of each vector's own rate;
+    # none may be below it, and none above where one uneven growth is all.
+    def rates_apart(run, what, sample)
+      figures = what.figures.values_at(2, 4)
+      own = OwnRates.figures(run, sample.limit)
+      apart = figures != own
+      fail("figures #{figures} below those of own rates, #{own}", sample) if figures.zip(own).any? { |f, o| f < o }
+      fail("figures #{figures} of one uneven growth, not #{own}", sample) if apart && OwnRates.uneven(run).length < 2
+      apart
     end
 
     def compare(verdict, what, sample, exact)

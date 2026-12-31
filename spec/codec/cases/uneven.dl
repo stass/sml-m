@@ -1,0 +1,58 @@
+# A message of two vectors that grow unevenly, each at a rate of its own.
+#
+#   datatype uneven = Halves of u8 * u8 * u8 * u8 * u16 option vector
+#                   | Flags of bool vector
+#                                                    boxed, no null
+#
+# An option takes two words for one to three bytes, a bool one word for one
+# byte. Both vectors are counted at the greatest rates of the table: two
+# words a byte and three bytes for two words, the option's.
+#
+# Under the limit of 24 bytes Halves has 7 words in 9 bytes and 15 bytes for
+# 30 more: 37. Flags has 3 in 5, and counts 38 more for its 19 bytes: 41,
+# where its bools would take 19. In the 128 words Halves encodes to
+# 9 + 181 bytes, and Flags counts 5 + 187, where its bools would take 125.
+
+app(id: :uneven_app, limit: 24).
+
+descriptor(id: :uneven, app: :uneven_app, root: :uneven_root, slots: 1).
+figures(descriptor: :uneven, objects: 2, words: 41, smallest: 5, largest: 192).
+entry(id: :either, run: :uneven_root, ord: 0, type: :datatype).
+datatype_entry(entry: :either, repr: :boxed, ctors: 2, layout: "r").
+
+alternative(entry: :either, ctor: 0, unused: 0).
+run_of(entry: :either, ctor: 0, run: :halves).
+end_mark(run: :halves, leaves: :object).
+box(entry: :either, ctor: 0, shape: :halves_shape).
+shape(id: :halves_shape, kind: :constructor, tag: 0, payload: "ssssr").
+entry(id: :halves_a, run: :halves, ord: 0, type: :u8).
+entry(id: :halves_b, run: :halves, ord: 1, type: :u8).
+entry(id: :halves_c, run: :halves, ord: 2, type: :u8).
+entry(id: :halves_d, run: :halves, ord: 3, type: :u8).
+entry(id: :halves_vector, run: :halves, ord: 4, type: :vector).
+vector_shape(entry: :halves_vector, shape: :halves_elements).
+array_shape(id: :halves_elements, kind: :vector, width: 0, kinds: "ss").
+element_run(entry: :halves_vector, run: :halves_element).
+end_mark(run: :halves_element, leaves: :element).
+entry(id: :halves_option, run: :halves_element, ord: 0, type: :datatype).
+datatype_entry(entry: :halves_option, repr: :flat, ctors: 2, layout: "ss").
+alternative(entry: :halves_option, ctor: 0, unused: 1).
+alternative(entry: :halves_option, ctor: 1, unused: 0).
+run_of(entry: :halves_option, ctor: 1, run: :halves_some).
+end_mark(run: :halves_some, leaves: :inline).
+entry(id: :halves_u16, run: :halves_some, ord: 0, type: :u16).
+
+alternative(entry: :either, ctor: 1, unused: 0).
+run_of(entry: :either, ctor: 1, run: :flags).
+end_mark(run: :flags, leaves: :object).
+box(entry: :either, ctor: 1, shape: :flags_shape).
+shape(id: :flags_shape, kind: :constructor, tag: 1, payload: "r").
+entry(id: :flags_vector, run: :flags, ord: 0, type: :vector).
+vector_shape(entry: :flags_vector, shape: :flags_elements).
+array_shape(id: :flags_elements, kind: :vector, width: 0, kinds: "s").
+element_run(entry: :flags_vector, run: :flags_element).
+end_mark(run: :flags_element, leaves: :element).
+entry(id: :flags_bool, run: :flags_element, ord: 0, type: :datatype).
+datatype_entry(entry: :flags_bool, repr: :flat, ctors: 2, layout: "s").
+alternative(entry: :flags_bool, ctor: 0, unused: 0).
+alternative(entry: :flags_bool, ctor: 1, unused: 0).

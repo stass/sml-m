@@ -15,6 +15,12 @@ val objects : Codec_table.t -> reached
     within [limit] bytes decodes to. *)
 val words : Codec_table.t -> limit:int -> reached
 
+(** The same with each vector counted at the rate of its own elements, where
+    [words] counts all whose elements are no word for each four bytes at the
+    greatest rate among them: at most [words], and never below what a message
+    takes.  For a diagnostic; admission takes [words]. *)
+val words_at_own_rates : Codec_table.t -> limit:int -> reached
+
 (** The fewest bytes a value encodes to. *)
 val smallest : Codec_table.t -> int
 

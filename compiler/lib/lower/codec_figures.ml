@@ -11,6 +11,16 @@ type reached = { amount : int; by : string list }
    encoding takes [least] to [most] bytes. *)
 type growth = { words : int; least : int; most : int }
 
+(* A word for each [Codec.slot_bytes] bytes, as the elements of a byte string
+   and of a packed vector take. *)
+let by_the_word =
+  { words = 1; least = Codec.slot_bytes; most = Codec.slot_bytes }
+
+let evenly growth =
+  growth.least = growth.most && growth.most = Codec.slot_bytes * growth.words
+
+let unevenly growth = not (evenly growth)
+
 (* What a value takes with every count zero. *)
 type amounts = {
   words : int;
@@ -25,7 +35,7 @@ let none = { words = 0; objects = 0; bytes = 0; part_filled = 0 }
    constructors that hold one, outermost first. *)
 type choice = { weight : int; holds : bool; by : string list }
 
-(* The heaviest choice, and the heaviest of those that hold an object of the
+(* The heaviest choice, and the heaviest of those that hold an object of a
    growth asked for, if one does. *)
 type heaviest = { any : choice; growing : choice option }
 
@@ -75,11 +85,12 @@ let packed_object count =
       bytes = bytes count;
       part_filled = 1;
     },
-    { words = 1; least = Codec.slot_bytes; most = Codec.slot_bytes } )
+    by_the_word )
 
 (* The heaviest choices of [run], [weigh] giving the weight of a choice's
-   amounts.  [weigh] is linear, so the heaviest choice of a run is the
-   heaviest of each entry, and no walk visits the choices one by one. *)
+   amounts and [grown] the growths asked for.  [weigh] is linear, so the
+   heaviest choice of a run is the heaviest of each entry, and no walk visits
+   the choices one by one. *)
 let rec heaviest weigh ~grown run =
   List.fold_left
     (fun before entry -> beside before (heaviest_entry weigh ~grown entry))
@@ -99,8 +110,7 @@ and heaviest_entry weigh ~grown (entry : Codec_table.entry) =
 (* One object with every count zero, and what its elements add. *)
 and counted weigh ~grown (amounts, growth) =
   let one = { weight = weigh amounts; holds = true; by = [] } in
-  let grows = grown = Some growth in
-  { any = one; growing = (if grows then Some one else None) }
+  { any = one; growing = (if grown growth then Some one else None) }
 
 and vector_object { elements = _; description; element_run } =
   match description with
@@ -142,7 +152,7 @@ and heaviest_of weigh ~grown ~tag_bytes { constructor; action } =
   let inner = heaviest weigh ~grown run in
   { any = built inner.any; growing = Option.map built inner.growing }
 
-and most weigh run = (heaviest weigh ~grown:None run).any
+and most weigh run = (heaviest weigh ~grown:(fun _ -> false) run).any
 and smallest run = -(most (fun amounts -> -amounts.bytes) run).weight
 and largest_fixed run = (most (fun amounts -> amounts.bytes) run).weight
 
@@ -166,47 +176,66 @@ let growths run =
   in
   List.rev (List.fold_left collect [] run)
 
+(* The rates that counted objects are weighed at, each with the growths it is
+   for: [gain] units of a figure for each [cost] units of the room.  An object
+   that grows evenly has the rate of its growth, and every other one the
+   greatest rate among the uneven growths of [run], so that admission finds
+   the figures in two passes over any table. *)
+let shared_rates ~gain ~cost run =
+  let faster a b = if gain b * cost a > gain a * cost b then b else a in
+  let uneven =
+    match List.filter unevenly (growths run) with
+    | [] -> []
+    | first :: rest -> [ (unevenly, List.fold_left faster first rest) ]
+  in
+  (evenly, by_the_word) :: uneven
+
+(* Each growth at its own rate. *)
+let own_rates ~gain:_ ~cost:_ run =
+  List.map (fun growth -> (( = ) growth, growth)) (growths run)
+
 (* The most, over the choices, of [fixed] and what the rest of [room] adds:
 
      fixed + floor ((room - spent) * gain / cost)
 
-   for the choice's growth of the best rate, [gain] units of the figure for
-   each [cost] units of the room; or [fixed] alone, for a choice that does
-   not grow or has spent the room.  For one growth the sum times [cost] is
-   linear in the amounts, so one walk finds its heaviest choice.  A choice
-   past the room weighs less there than its [fixed], and so does the
-   quotient, however a negative one is rounded; the first walk, which weighs
-   [fixed] alone, has it already. *)
-let filled run ~room ~fixed ~spent ~gain ~cost =
-  List.fold_left
-    (fun found growth ->
-      let gain = gain growth and cost = cost growth in
-      let weigh amounts = (fixed amounts * cost) - (spent amounts * gain) in
-      match (heaviest weigh ~grown:(Some growth) run).growing with
-      | None -> found
-      | Some choice ->
-          let weight = (choice.weight + (room * gain)) / cost in
-          heavier found { choice with weight })
-    (most fixed run) (growths run)
+   for one of [rates] at which an object of the choice is weighed; or [fixed]
+   alone, for a choice that does not grow or has spent the room.  For one rate
+   the sum times [cost] is linear in the amounts, so one walk finds its
+   heaviest choice.  A choice past the room weighs less there than its
+   [fixed], and so does the quotient, however a negative one is rounded; the
+   first walk, which weighs [fixed] alone, has it already. *)
+let filled rates run ~room ~fixed ~spent ~gain ~cost =
+  let raised found (grown, rate) =
+    let gain = gain rate and cost = cost rate in
+    let weigh amounts = (fixed amounts * cost) - (spent amounts * gain) in
+    match (heaviest weigh ~grown run).growing with
+    | None -> found
+    | Some choice ->
+        let weight = (choice.weight + (room * gain)) / cost in
+        heavier found { choice with weight }
+  in
+  List.fold_left raised (most fixed run) (rates ~gain ~cost run)
 
 let reached { weight; holds = _; by } = { amount = weight; by }
 let objects run = reached (most (fun amounts -> amounts.objects) run)
 
 (* The room is the message limit, and an object grows by words for bytes. *)
-let words run ~limit =
-  reached
-    (filled run ~room:limit
-       ~fixed:(fun amounts -> amounts.words + amounts.part_filled)
-       ~spent:(fun amounts -> amounts.bytes)
-       ~gain:(fun growth -> growth.words)
-       ~cost:(fun growth -> growth.least))
+let words_at rates run ~limit =
+  filled rates run ~room:limit
+    ~fixed:(fun amounts -> amounts.words + amounts.part_filled)
+    ~spent:(fun amounts -> amounts.bytes)
+    ~gain:(fun (growth : growth) -> growth.words)
+    ~cost:(fun (growth : growth) -> growth.least)
+
+let words run ~limit = reached (words_at shared_rates run ~limit)
+let words_at_own_rates run ~limit = reached (words_at own_rates run ~limit)
 
 (* The room is the bound on words, and an encoding grows by bytes for
    words. *)
 let largest run =
-  (filled run ~room:Codec.table_slots
+  (filled shared_rates run ~room:Codec.table_slots
      ~fixed:(fun amounts -> amounts.bytes)
      ~spent:(fun amounts -> amounts.words)
-     ~gain:(fun growth -> growth.most)
-     ~cost:(fun growth -> growth.words))
+     ~gain:(fun (growth : growth) -> growth.most)
+     ~cost:(fun (growth : growth) -> growth.words))
     .weight

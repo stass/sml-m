@@ -63,6 +63,12 @@ let mutual =
 let boxed = "datatype wide = Wide of u32 * u32 * u32 * u32"
 let empty_element = "datatype mark = Mark"
 
+(* Flags alone takes 66 words within 68 bytes, a bool a word and a byte, and
+   Halves 125.  Flags is counted at the option's two words for a byte. *)
+let two_elements =
+  "datatype packet = Halves of u8 * u8 * u8 * u8 * u16 option vector\n\
+  \ | Flags of bool vector"
+
 let parts =
   [
     holds "a function" "int -> int" Function [];
@@ -230,14 +236,38 @@ let bounds =
       (Holds { part = Too_wide_element 129; place = [ Element ] });
     accepted "127 words" ~limit:67 "u8 option vector" [ 1; 1; 127; 4; 131 ];
     refused "129 words" ~limit:68 "u8 option vector"
-      (Too_many_words { words = 129; limit = 68; by = [] });
+      (Too_many_words { words = 129; limit = 68; by = []; at_own_rates = { amount = 129; by = [] } });
     refused "the constructor that takes the words" ~limit:68
       ~declarations:"datatype packet = Small of u8 | Large of u8 option vector"
       "packet"
-      (Too_many_words { words = 129; limit = 68; by = [ "Large" ] });
+      (Too_many_words
+         { words = 129; limit = 68; by = [ "Large" ];
+           at_own_rates = { amount = 129; by = [ "Large" ] } });
     refused "only the constructors that hold an object" ~limit:71
       "bool * (u8 option * u8 option vector option)"
-      (Too_many_words { words = 129; limit = 71; by = [ "SOME" ] });
+      (Too_many_words
+         { words = 129; limit = 71; by = [ "SOME" ];
+           at_own_rates = { amount = 129; by = [ "SOME" ] } });
+    accepted "two elements of different sizes" ~limit:67
+      ~declarations:two_elements "packet" [ 1; 2; 127; 5; 192 ];
+    refused "two elements of different sizes, past the bound" ~limit:68
+      ~declarations:two_elements "packet"
+      (Too_many_words
+         { words = 129; limit = 68; by = [ "Flags" ];
+           at_own_rates = { amount = 125; by = [ "Halves" ] } });
+    refused "two such elements, one of them past the bound by itself"
+      ~limit:69
+      ~declarations:
+        "datatype packet = Options of u8 option vector | Flags of bool vector"
+      "packet"
+      (Too_many_words
+         { words = 129; limit = 69; by = [ "Options" ];
+           at_own_rates = { amount = 129; by = [ "Options" ] } });
+    accepted "one of them alone" ~limit:68
+      ~declarations:
+        "datatype packet = Halves of u8 * u8 * u8 * u8 * u16 option vector\n\
+        \ | Flags of u8 vector"
+      "packet" [ 1; 2; 125; 5; 501 ];
     refused "no value within the limit" ~limit:7 "u64 * u8 option"
       (Beyond_limit { smallest = 9; limit = 7 });
   ]
@@ -295,6 +325,36 @@ let diagnostics =
       "a value of type bytes vector cannot be a message: it holds a vector \
        whose element is an object, so its objects grow in number with its \
        length and a message has at most 8, at the element";
+    diagnostic "vectors of different elements name how they are counted"
+      ~limit:68 ~declarations:two_elements "packet"
+      "a value of type packet cannot be a message: within the message limit of \
+       68 bytes it counts as 129 words of objects and a message has at most \
+       128, as a value built with Flags does; its vectors have elements of \
+       different sizes, and each such vector is counted as if it held those \
+       that take the most memory for a byte sent: a lower message limit, or \
+       elements of one type in all of them, may make it fit";
+    diagnostic "a vector past the bound by itself is not said to fit" ~limit:69
+      ~declarations:
+        "datatype packet = Options of u8 option vector | Flags of bool vector"
+      "packet"
+      "a value of type packet cannot be a message: within the message limit of \
+       69 bytes it can decode to 129 words of objects and a message to at most \
+       128, as a value built with Options does";
+    diagnostic "it names the constructor that passes the bound" ~limit:69
+      ~declarations:
+        "datatype packet = Flags of bool vector | Options of u8 option vector"
+      "packet"
+      "a value of type packet cannot be a message: within the message limit of \
+       69 bytes it can decode to 129 words of objects and a message to at most \
+       128, as a value built with Options does";
+    diagnostic "and the words of that constructor" ~limit:75
+      ~declarations:
+        "datatype packet = Options of u8 option vector * u32 | Flags of bool \
+         vector"
+      "packet"
+      "a value of type packet cannot be a message: within the message limit of \
+       75 bytes it can decode to 133 words of objects and a message to at most \
+       128, as a value built with Options does";
     diagnostic "a bits value names what to send instead" "u8 * bits"
       "a value of type u8 * bits cannot be a message: it holds a bits value, \
        at component 2; send its bits as a bytes value, padded to whole bytes, \

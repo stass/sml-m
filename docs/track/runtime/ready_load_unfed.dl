@@ -2,36 +2,19 @@ item(id: :ready_load_unfed, title: "How long a hostile image of the slot's size 
   serves(criterion: "0.1: a full slot loads within the Pico's watchdog").
   tag(name: :hypothesis).
   idea(name: :hostile_load_within_a_period, claim: "The load of any image of 256 KiB takes less than the watchdog's 8.4 s on the RP2040; a load of the slowest image that the verifier's fuzz corpus and a search give, timed on a KB2040, settles it",
-       verdict: :refuted, evidence: "records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8: on a Pico WH an image of 262,004 bytes takes 152.71 s to load, three times of three, and one of 27,096 bytes 15.70 s. Without such tables of messages the dearest full slot found takes 1.65 s, with 0.36 s before it for the digest.").
-  asks(question: "May a rare message type be refused, or ask for more memory, so that the check of any program ends within the watchdog's time? Admission would use a safe upper bound of a message's size, found in two passes, in place of the closer bound that takes a pass for each growth. Only types with two or more vectors of differently built elements (packed ones and those of one word for each four bytes not counted) can be refused anew; no image of the repository has such a type. Recommended: yes. Without it a 27 KB image made for it sends a Pico to its loader with no report.").
+       verdict: :refuted, evidence: "records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8: on a Pico WH an image of 262,004 bytes takes 152.71 s to load, three times of three, and one of 27,096 bytes 15.70 s, with a pass over a table of messages for each growth it has.").
+  idea(name: :load_in_two_passes, claim: "With two passes over any table of messages the load of the slowest image of 256 KiB that a search finds takes less than 8.4 s on the RP2040, timed three times on a Pico",
+       verdict: :implemented, evidence: "records:measurements/2026-12-31-longest-load-in-two-passes.md@784bf2d: 2.97 s, three times of three, on a Pico WH.").
   body(text: """
     The ready-made firmware feeds the watchdog before and after smlm_load and not within it. An
-    image that takes the verifier longer than a period ends in the chip's loader instead of in a
-    report that says refused: the board stays reachable, and smlm names SML/M as the cause.
-    The digest of a full slot and the refusal at its container pass within the period (a case of
-    make board).
+    image that takes the verifier longer than a period ended in the chip's loader instead of in a
+    report that says refused. The time went into the tables of messages (schema_growth_passes).
 
-    The time goes into the tables of messages (schema_growth_passes). Seen on the Pico with
-    the firmware as it ships: no report, the board in its loader, "SML/M itself failed" from
-    smlm run, three times of three, one of them the image of 27 KB, and the next program loads and runs. So the board is not lost, but
-    row 7 of the first release asks for a report after each load.
-    A full slot of tables of 4,096 nodes loads in 1.38 s at 4 growths a table, 2.53 at 8, 4.93 at
-    16, 7.37 at 24 and 9.53 at 32. That is one way to fill a slot and not the slowest: a denser
-    table with 15 growths takes 1,641 million instructions in QEMU, where the one of 16 takes 310,
-    so some 25 s by reckoning, not timed on a board. The ways out:
-      1. the bound in two passes: one weighs the objects of one word for each four bytes, the other
-         the rest at the greatest rate among them. On 200,000 random types it was never below the
-         figures of today, and equal where at most one growth is of the second kind. Of 7,975 random
-         types with more, 392 were refused anew. The dense slot takes 204 million instructions,
-         some 3.5 s by reckoning.
-      2. a limit on growths: about three at the cost of a pass today, for 16 is too many.
-      3. the watchdog fed under the load: the report comes after minutes, longer than smlm
-         waits, and a load that hangs is found later.
-      4. an exact method in one pass: its tables need up to 16 KB beside the app's memory.
-      5. nothing: a published limitation, and row 7 changed.
-    Two reviews stand behind this (records:reviews/2026-12-31-growths-of-a-message-table.md@0eeffa2).
-    The case of make board (the slowest image, three loads) and its seed (a firmware whose period is
-    below that time) land with the answer; the record has the writer of the image and the
-    timed firmware.
+    The owner's answer of 31 December 2026: a rare message type may be refused so that the check of
+    any program ends within the watchdog's period (design 20). Admission, spec/codec and the
+    compiler count the vectors whose elements are no word for each four bytes at the greatest rate
+    among them (design 12, "Alternatives considered"; two reviews in
+    records:reviews/2026-12-31-growths-of-a-message-table.md@0eeffa2).
     """).
+  closed(as: :done, note: "Two passes over any table: the slowest image found loads in 2.97 s of the 8.4 s on a Pico WH; make board-rp2040-load holds it, with a firmware of a shorter period as its seed (design 28, Costs).").
 }

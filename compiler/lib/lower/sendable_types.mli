@@ -45,7 +45,13 @@ type refusal =
   | Too_many_slots of int  (** more than [Codec.sendable_slots] *)
   | Too_many_objects of { objects : int; by : string list }
       (** more than [Codec.decoded_objects] *)
-  | Too_many_words of { words : int; limit : int; by : string list }
+  | Too_many_words of {
+      words : int;
+      limit : int;
+      by : string list;
+      at_own_rates : Codec_figures.reached;
+          (** {!Codec_figures.words_at_own_rates} *)
+    }
       (** more than [Codec.table_slots], within the message limit [limit] *)
   | Beyond_limit of { smallest : int; limit : int }
       (** no value encodes within the message limit [limit] *)

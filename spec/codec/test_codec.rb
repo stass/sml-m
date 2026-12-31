@@ -977,6 +977,20 @@ class TestCodec < Minitest::Test
                     derived("mixed", ["limit: 24", "limit: 7"], ["objects: 3, words: 39,", "objects: 3, words: 9,"])
   end
 
+  # Two vectors that grow unevenly are both counted at the greatest rates of
+  # the table, and the figures that each vector's own rate gives are refused.
+  # A second vector that grows evenly keeps its own rate beside the first.
+  def test_uneven
+    assert_findings [], database("uneven")
+    assert_findings [%i[figure_differs uneven]],
+                    derived("uneven", ["words: 41, smallest: 5, largest: 192", "words: 37, smallest: 5, largest: 190"])
+    assert_findings [], derived("uneven", ["run: :flags_element, ord: 0, type: :datatype", "run: :flags_element, ord: 0, type: :u32"],
+                                ['datatype_entry(entry: :flags_bool, repr: :flat, ctors: 2, layout: "s").', ""],
+                                ["alternative(entry: :flags_bool, ctor: 0, unused: 0).", ""],
+                                ["alternative(entry: :flags_bool, ctor: 1, unused: 0).", ""],
+                                ["words: 41, smallest: 5, largest: 192", "words: 37, smallest: 5, largest: 505"])
+  end
+
   # A wrapped u8 keeps its slot in a vector: the shape says so, and packing
   # it by its run would describe another object.
   def test_wraps

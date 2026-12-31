@@ -239,7 +239,15 @@ let within_bounds slots table ~limit : figures =
     Codec_figures.words table ~limit
   in
   if words > Codec.table_slots then
-    raise (Refused (Too_many_words { words; limit; by }));
+    raise
+      (Refused
+         (Too_many_words
+            {
+              words;
+              limit;
+              by;
+              at_own_rates = Codec_figures.words_at_own_rates table ~limit;
+            }));
   let smallest = Codec_figures.smallest table in
   if smallest > limit then raise (Refused (Beyond_limit { smallest; limit }));
   { slots; objects; words; smallest; largest = Codec_figures.largest table }
@@ -344,11 +352,20 @@ let reason_text : refusal -> string = function
   | Too_many_objects { objects; by } ->
       Printf.sprintf "it can hold %d objects and a message at most %d%s"
         objects Codec.decoded_objects (by_text by)
-  | Too_many_words { words; limit; by } ->
+  | Too_many_words { words; limit; by; at_own_rates }
+    when at_own_rates.amount <= Codec.table_slots ->
+      Printf.sprintf
+        "within the message limit of %d bytes it counts as %d words of \
+         objects and a message has at most %d%s; its vectors have elements of \
+         different sizes, and each such vector is counted as if it held those \
+         that take the most memory for a byte sent: a lower message limit, or \
+         elements of one type in all of them, may make it fit"
+        limit words Codec.table_slots (by_text by)
+  | Too_many_words { words = _; limit; by = _; at_own_rates } ->
       Printf.sprintf
         "within the message limit of %d bytes it can decode to %d words of \
          objects and a message to at most %d%s"
-        limit words Codec.table_slots (by_text by)
+        limit at_own_rates.amount Codec.table_slots (by_text at_own_rates.by)
   | Beyond_limit { smallest; limit } ->
       Printf.sprintf
         "its smallest value takes %d bytes, more than the message limit of %d"

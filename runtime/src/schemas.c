@@ -22,12 +22,17 @@
  * alternatives.
  *
  * The bytes a message has left under the limit go to one counted object,
- * whose elements add words at some rate: its growth.  For one growth, what a
+ * whose elements add words at some rate: its growth.  For one rate, what a
  * choice comes to is again a sum over its entries, once it is multiplied by
- * the growth's bytes, so one pass finds the most of the choices that hold an
- * object of that growth.  The same holds for the words left and the bytes of
- * the largest encoding.  A table is therefore passed over once, and once more
- * for each growth it has, in the order of the growths, so none is listed.
+ * the rate's bytes, so one pass finds the most of the choices that hold an
+ * object counted at that rate.  The same holds for the words left and the
+ * bytes of the largest encoding.
+ *
+ * Two rates serve a table, whatever it holds, so an image cannot choose how
+ * often it is passed over.  An object that grows evenly, by a word for each
+ * four bytes, is counted at that rate, by the first pass.  That pass also
+ * finds the greatest rate among the objects that grow otherwise, at which the
+ * second counts them all: never below what an object's own rate gives.
  */
 
 #include "schemas.h"
@@ -52,17 +57,26 @@ enum {
 #define	NONE	INT32_MIN
 
 /*
- * Weights fit in 32 bits.  The first pass multiplies by no growth and adds at
- * most the objects of SMLM_CODEC_TABLE_NODES entries.  The later ones follow
- * only a table whose choices all keep within the bounds on objects and words, so a
- * choice fills at most the words and slots below, each from at most eight
- * bytes (a tag and a count or a wide tag), and an element from four a slot.
+ * Weights fit in 32 bits.  The first pass, over a table of any choices, adds
+ * for each of its nodes at most a box of the widest payload or a leaf's or a
+ * tag's bytes, fewer than the box's words, and multiplies by a word's bytes.
+ * The second follows only a table whose choices all keep within the bounds on
+ * objects and words, so a choice fills at most the words and slots below,
+ * each from at most eight bytes (a tag and a count or a wide tag).  It
+ * multiplies by an element's words or bytes.  An element has at most four bytes
+ * a slot, and its shape gives it far fewer slots than a table has.  reached()
+ * multiplies the same by its room, a table's words or the message limit, and
+ * both are below eight bytes for each slot of a choice.
  */
 enum {
+	BOX_WORDS = SMLM_CODEC_OBJECT_HEADER_WORDS + SMLM_CODEC_TABLE_SLOTS,
 	CHOICE_SLOTS = SMLM_CODEC_TABLE_SLOTS + SMLM_CODEC_SENDABLE_SLOTS,
 	ELEMENT_BYTES = SMLM_CODEC_SLOT_BYTES * SMLM_CODEC_TABLE_SLOTS,
 };
-static_assert((int64_t)8 * CHOICE_SLOTS * ELEMENT_BYTES < INT32_MAX / 4,
+static_assert((int64_t)SMLM_CODEC_TABLE_NODES * BOX_WORDS *
+    SMLM_CODEC_SLOT_BYTES < INT32_MAX / 4 &&
+    SMLM_IMAGE_ELEMENT_WORDS <= SMLM_CODEC_TABLE_SLOTS &&
+    (int64_t)8 * CHOICE_SLOTS * ELEMENT_BYTES < INT32_MAX / 4,
     "a weight fits in 32 bits");
 
 /*
@@ -77,6 +91,17 @@ struct growth {
 	uint32_t	most;
 };
 
+/*
+ * The rates that a pass counts objects at: the growth of the most words for
+ * its least bytes and that of the most bytes for its words.
+ */
+typedef struct rates rates_t;
+
+struct rates {
+	growth_t	dense;
+	growth_t	bulky;
+};
+
 /* What an entry takes itself, with every count zero. */
 typedef struct amounts amounts_t;
 
@@ -88,8 +113,8 @@ struct amounts {
 };
 
 /*
- * The most any choice weighs, and the most of those that hold an object of the
- * growth the pass is for, or NONE.
+ * The most any choice weighs, and the most of those that hold an object that
+ * the pass counts, or NONE.
  */
 typedef struct heaviest heaviest_t;
 
@@ -106,8 +131,8 @@ struct extremes {
 	uint32_t	words;		/* with the part-filled ones */
 	uint32_t	least;		/* bytes */
 	uint32_t	most;
-	heaviest_t	grown_words;	/* times the growth's least bytes */
-	heaviest_t	grown_bytes;	/* times the growth's words */
+	heaviest_t	grown_words;	/* times the dense rate's bytes */
+	heaviest_t	grown_bytes;	/* times the bulky rate's words */
 };
 
 /* Where the slots of a run land. */
@@ -164,8 +189,9 @@ struct pass {
 	uint32_t		 at;		/* the next word */
 	uint32_t		 nodes;
 	uint32_t		 depth;		/* of the innermost level */
-	growth_t		 growth;	/* the pass is for */
-	growth_t		 next;		/* the least one above it */
+	bool			 even;		/* the objects the pass counts */
+	rates_t			 rates;		/* that it counts them at */
+	rates_t			 uneven;	/* the greatest of the others, or 0 */
 	level_t			 levels[LEVELS + 1];
 };
 
@@ -184,36 +210,49 @@ static const extremes_t no_choice = { .least = UINT32_MAX,
 static bool	close_entry(pass_t *p, const extremes_t *entry);
 static bool	next_run(pass_t *p);
 
-/* The order of the growths, none first. */
+/* A word for each four bytes. */
+static const growth_t by_the_word = { .words = 1,
+    .least = SMLM_CODEC_SLOT_BYTES, .most = SMLM_CODEC_SLOT_BYTES };
+
 static bool
-before(growth_t a, growth_t b)
+grows_evenly(growth_t g)
 {
-	if (a.words != b.words)
-		return (a.words < b.words);
-	return (a.least != b.least ? a.least < b.least : a.most < b.most);
+	return (g.least == g.most && g.most == g.words * SMLM_CODEC_SLOT_BYTES);
+}
+
+/*
+ * Raises the rates to those of g; at first they are zero, below any.  A product
+ * is of the words and the bytes of an element, and fits as a weight does.
+ */
+static void
+raise_rates(rates_t *rates, growth_t g)
+{
+	if (g.words * rates->dense.least >= rates->dense.words * g.least)
+		rates->dense = g;
+	if (g.most * rates->bulky.words >= rates->bulky.most * g.words)
+		rates->bulky = g;
 }
 
 /* An entry that takes own and grows as growth. */
 static extremes_t
 weighed(pass_t *p, amounts_t own, growth_t growth)
 {
-	const growth_t g = p->growth;
+	const growth_t *dense = &p->rates.dense, *bulky = &p->rates.bulky;
 	const uint32_t words = own.words + own.part_filled;
 	extremes_t e = { .objects = own.objects, .words = words,
 	    .least = own.bytes, .most = own.bytes,
-	    .grown_words = { .any = (int32_t)(words * g.least) -
-	    (int32_t)(own.bytes * g.words), .growing = NONE },
-	    .grown_bytes = { .any = (int32_t)(own.bytes * g.words) -
-	    (int32_t)(own.words * g.most), .growing = NONE } };
+	    .grown_words = { .any = (int32_t)(words * dense->least) -
+	    (int32_t)(own.bytes * dense->words), .growing = NONE },
+	    .grown_bytes = { .any = (int32_t)(own.bytes * bulky->words) -
+	    (int32_t)(own.words * bulky->most), .growing = NONE } };
 
 	if (growth.words == 0)
 		return (e);
-	if (before(g, growth)) {
-		if (p->next.words == 0 || before(growth, p->next))
-			p->next = growth;
-	} else if (!before(growth, g)) {
+	if (grows_evenly(growth) == p->even) {
 		e.grown_words.growing = e.grown_words.any;
 		e.grown_bytes.growing = e.grown_bytes.any;
+	} else if (p->even) {
+		raise_rates(&p->uneven, growth);
 	}
 	return (e);
 }
@@ -226,9 +265,7 @@ static extremes_t
 packed_object(pass_t *p, uint32_t bytes)
 {
 	return (weighed(p, (amounts_t){ .words = COUNTED_WORDS,
-	    .part_filled = 1, .objects = 1, .bytes = bytes },
-	    (growth_t){ .words = 1, .least = SMLM_CODEC_SLOT_BYTES,
-	    .most = SMLM_CODEC_SLOT_BYTES }));
+	    .part_filled = 1, .objects = 1, .bytes = bytes }, by_the_word));
 }
 
 static int32_t
@@ -839,17 +876,26 @@ end_run(pass_t *p, uint32_t word, uint32_t value)
 	return (next_run(p));
 }
 
-/* One pass over the table, for the growth growth. */
+/*
+ * One pass over the table, which counts the objects that grow evenly, or the
+ * others at the rates that such a pass has found.
+ */
 static bool
-table(pass_t *p, growth_t growth)
+table(pass_t *p, bool even)
 {
 	uint32_t at, names, word;
 	bool passes = true;
 
 	p->at = p->start;
 	p->nodes = 0;
-	p->growth = growth;
-	p->next = (growth_t){ .words = 0 };
+	p->even = even;
+	if (even) {
+		p->rates.dense = by_the_word;
+		p->rates.bulky = by_the_word;
+		p->uneven = (rates_t){ .dense = { .words = 0 } };
+	} else {
+		p->rates = p->uneven;
+	}
 	p->depth = 0;
 	p->levels[0] = (level_t){ .place = IN_MESSAGE,
 	    .slots = SMLM_CODEC_SENDABLE_SLOTS, .run = no_entry };
@@ -889,10 +935,10 @@ refused_whole(const pass_t *p, smlm_image_schema_rule_t rule)
 }
 
 /*
- * What the choices that hold an object of the growth reach: the units that
- * the heaviest takes itself and those that the room it leaves adds, at gain
- * units for each cost of the room.  A choice past the room comes to less than
- * its own units, which the pass for no growth has counted.
+ * What the choices that hold a counted object reach: the units that the
+ * heaviest takes itself and those that the room it leaves adds, at gain units
+ * for each cost of the room.  A choice past the room comes to less than its
+ * own units, which the first pass has among the fixed ones.
  */
 static uint32_t
 reached(int32_t growing, uint32_t room, uint32_t gain, uint32_t cost)
@@ -901,6 +947,20 @@ reached(int32_t growing, uint32_t room, uint32_t gain, uint32_t cost)
 	    growing + (int32_t)(room * gain);
 
 	return (all < 0 ? 0 : (uint32_t)all / cost);
+}
+
+/* Raises the figures to what the choices that hold an object counted reach. */
+static void
+raise_figures(const pass_t *p, uint32_t message_limit, uint32_t *words,
+    uint32_t *largest)
+{
+	const extremes_t *root = &p->levels[0].run;
+	const growth_t *dense = &p->rates.dense, *bulky = &p->rates.bulky;
+
+	*words = larger(*words, reached(root->grown_words.growing,
+	    message_limit, dense->words, dense->least));
+	*largest = larger(*largest, reached(root->grown_bytes.growing,
+	    SMLM_CODEC_TABLE_SLOTS, bulky->most, bulky->words));
 }
 
 /* The table and the figures of the descriptor whose record is at record. */
@@ -914,25 +974,21 @@ descriptor_admitted(pass_t *p, const uint8_t *record, uint32_t message_limit)
 	smlm_load_le(record + SMLM_IMAGE_MESSAGE_DESCRIPTOR_##name##_OFFSET, \
 	    SMLM_IMAGE_MESSAGE_DESCRIPTOR_##name##_SIZE)
 
-	if (!table(p, (growth_t){ .words = 0 }))
+	if (!table(p, true))
 		return (false);
 	objects = root->objects;
 	words = root->words;
 	least = root->least;
 	largest = root->most;
-	/* The later passes rest on these two bounds (CHOICE_SLOTS). */
 	if (objects > SMLM_CODEC_DECODED_OBJECTS)
 		return (refused_whole(p,
 		    SMLM_IMAGE_SCHEMA_RULE_TOO_MANY_OBJECTS));
-	while (words <= SMLM_CODEC_TABLE_SLOTS && p->next.words > 0) {
-		const growth_t g = p->next;
-
-		if (!table(p, g))
+	raise_figures(p, message_limit, &words, &largest);
+	/* In the second pass a weight fits by the bounds on objects and words. */
+	if (words <= SMLM_CODEC_TABLE_SLOTS && p->uneven.dense.words > 0) {
+		if (!table(p, false))
 			return (false);
-		words = larger(words, reached(root->grown_words.growing,
-		    message_limit, g.words, g.least));
-		largest = larger(largest, reached(root->grown_bytes.growing,
-		    SMLM_CODEC_TABLE_SLOTS, g.most, g.words));
+		raise_figures(p, message_limit, &words, &largest);
 	}
 	if (words > SMLM_CODEC_TABLE_SLOTS)
 		return (refused_whole(p, SMLM_IMAGE_SCHEMA_RULE_TOO_MANY_WORDS));

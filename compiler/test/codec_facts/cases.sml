@@ -42,6 +42,11 @@ datatype mixed_message =
   | Fixed of u8 * u8 * u8 * u8 * u8 * u8 * u8
 fun mixed (_ : mixed_message) = ()
 
+datatype uneven_message =
+    Halves of u8 * u8 * u8 * u8 * u16 option vector
+  | Flags of bool vector
+fun uneven (_ : uneven_message) = ()
+
 datatype w = W of u8
 fun wraps (_ : w vector) = ()
 
@@ -72,6 +77,7 @@ fun main () =
     val third = (twice, node, note, label)
     val fourth = (temp_f32, temp_u32, wide_real, wide_u64)
     val fifth = (reply_a, reply_b, reply_bytes, numbered_a, numbered_b)
+    val sixth = uneven
   in
     ()
   end

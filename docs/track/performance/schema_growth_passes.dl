@@ -10,7 +10,7 @@ item(id: :schema_growth_passes, title: "Admission passes over a codec table once
     On a Pico WH (RP2040, 125 MHz) a table of 4,096 nodes and 554 growths takes 15.7 s, and a slot of
     256 KiB full of such tables 152.7 s, past the watchdog's 8.4 s
     (records:measurements/2026-12-31-longest-load-and-steps-on-a-pico.md@7e309b8).
-    What to do about it is asked in ready_load_unfed.
     """).
-  idea(name: :several_growths_a_pass, claim: "A pass that weighs four growths at once cuts the hostile table's time by more than half on a device; the settling test is the cycles of that table's admission on the nRF54L15 with one and with four.", verdict: :untested, evidence: "").
+  idea(name: :several_growths_a_pass, claim: "A pass that weighs four growths at once cuts the hostile table's time by more than half on a device; the settling test is the cycles of that table's admission on the nRF54L15 with one and with four.", verdict: :inconclusive, evidence: "Not run: two passes serve every table, so no growths are left to weigh together.").
+  closed(as: :done, note: "A table is passed over twice at most: its uneven growths are counted at the greatest rate among them (design 12, Alternatives considered). On the Pico WH the slowest slot takes 2.97 s, not 152.7 (ready_load_unfed); test_schemas counts the passes.").
 }

@@ -5,15 +5,18 @@
 #   ruby -I tools/strata/lib schema_admission.rb VERDICTS [COUNT [SEED]]
 #   ruby -I tools/strata/lib schema_admission.rb --seeds DIR
 #
-# VERDICTS is the program schema_verdicts. Three sets of sections go through
+# VERDICTS is the program schema_verdicts. Four sets of sections go through
 # it: the tables of spec/codec's cases, each admitted; a forbidden sample of
-# each of spec/image's schema rules, refused by that rule; and COUNT tables made
-# at random, most of them then broken in a place or two. For each of the last
+# each of spec/image's schema rules, refused by that rule; COUNT tables made
+# at random, most of them then broken in a place or two; and COUNT tables of
+# vectors. For each of the last two
 # the verdict is that of the specification: spec/bytes/schema_decoder.rb reads
 # the section as facts of spec/codec, and the section is admitted exactly when
 # the decoder reads it and the specification finds nothing. A refusal by a
 # rule of spec/codec must name one of its findings, and one by a rule of the
-# layout alone must be of a section that the decoder refuses.
+# layout alone must be of a section that the decoder refuses. The figures of
+# the tables of vectors are never below those that each vector's own rate gives
+# (schema_own_rates.rb).
 #
 # --seeds writes the first two sets into DIR as frames of fuzz_tables.h.
 
@@ -134,6 +137,7 @@ class SchemaAdmission
   end
 end
 
+require_relative "schema_own_rates"
 require_relative "schema_samples"
 return unless $PROGRAM_NAME == __FILE__
 

@@ -9,9 +9,10 @@ set(SMLM_CHIP_MAP ${CMAKE_CURRENT_LIST_DIR}/rp2040.ld)
 set(SMLM_CHIP_PADS 30)
 
 # The seeds of the start: phase 1 hanging after arming, before the crystal's start;
-# the guard set up with the MPU left disabled; and, refused by the link check, phase
-# 1 calling code that is not in SRAM yet and reset linked into SRAM.
-set(SMLM_CHIP_START_SEEDS early_hang guard_off boot_call reset_in_sram)
+# the guard set up with the MPU left disabled; a watchdog whose period is shorter than
+# the slowest load; and, refused by the link check, phase 1 calling code that is not in
+# SRAM yet and reset linked into SRAM.
+set(SMLM_CHIP_START_SEEDS early_hang guard_off short_period boot_call reset_in_sram)
 # What the engine takes beside the pins, the board's table that most test firmwares
 # have, and the seeds of the engine and the drivers.
 set(SMLM_CHIP_DRIVERS pwm.c analog.c color_led.c board_kb2040.c)

@@ -28,7 +28,8 @@ module Rp2040Ready
   # name; firmware: the one to load first, or nil for the one that is there; slot:
   # the slot's new bytes as [address, bytes] pairs, or nil to keep it; seconds: how
   # long the board runs after its report; mute: the console stays open and unread for
-  # those seconds before the report that counts; alone: it comes back unasked;
+  # those seconds before the report that counts; alone: it comes back unasked, within
+  # so many seconds if a number;
   # file: the file that a person drags, to load in firmware's place;
   # smlm: arguments of an smlm command to run first, what it says and whether it succeeds; expect: a check
   # of the report's lines after the identity line and of the witness.
@@ -128,9 +129,9 @@ module Rp2040Ready
 
   # The report must be exactly these lines after the identity line and before the
   # closing one; a pattern stands for a line with a figure that the board settles.
-  def says(*want)
+  def says(*want, identity: IDENTITY)
     lambda do |lines, _|
-      return "no whole report: #{lines.inspect}" unless lines && lines.last == "end" && lines.first.match?(IDENTITY)
+      return "no whole report: #{lines.inspect}" unless lines && lines.last == "end" && lines.first.match?(identity)
 
       match?(want, lines[1...-1]) ? nil : "it says #{lines[1...-1].inspect}"
     end
@@ -233,13 +234,14 @@ module Rp2040Ready
     ]
   end
 
-  # In the name of the KB2040 and in that of its chip, by which smlm knows it in its loader.
-  # Other boards may be attached.
+  # In the KB2040's name and in the chip's, by which smlm knows any board of the chip that is
+  # in its loader. Boards of other chips may be attached.
   BOARD = "2040"
 
-  def run_smlm(program, kase)
+  # place: the board's, where another of its chip may be attached.
+  def run_smlm(program, kase, place = nil)
     arguments, text, succeeds = kase.smlm
-    said = ToolRun.run([program, *arguments, "--board", BOARD], 120)
+    said = ToolRun.run([program, *arguments, "--board", place || BOARD], 120)
     puts "smlm #{arguments.map { File.basename(_1) }.join(' ')}:", TargetText.new(said.output).to_s
     return "smlm did not end in time" if said.timed_out
     return "smlm said otherwise" unless said.output.match?(text)
@@ -265,13 +267,17 @@ module Rp2040Ready
     abort "rp2040_ready_suite.rb: --files holds #{file ? 'several files' : 'no file'} of the KB2040" if file.nil? || others.any?
 
     config = Rp2040.config(BoardRun.config_text(options[:config]))
-    abort "rp2040_ready_suite.rb: the configuration names a place, which the cases' smlm is not told" if config.location
-    all = cases(AppSlot.new(File.read(options[:slot])), options[:images], file)
+    run_all(cases(AppSlot.new(File.read(options[:slot])), options[:images], file), config, options)
+  end
+
+  # The cases in order, each with the firmware rp2040_NAME.elf of --firmware that it
+  # or one before it names, as an exit status.
+  def run_all(all, config, options)
     firmware = nil
     done = all.map do |kase|
       firmware = kase.file ? "ready" : kase.firmware || firmware
       run = Run.new(kase:, config:, elf: File.join(options[:firmware], "rp2040_#{firmware}.elf"), logs: options[:logs])
-      wrong = run_smlm(options[:smlm], kase) if kase.smlm
+      wrong = run_smlm(options[:smlm], kase, config.location && Rp2040Host.place(config.location)) if kase.smlm
       report = run.call
       wrong = [wrong, judge(kase, run, report)].compact.join("; ")
       puts format("== %s: %s%s", kase.name, wrong.empty? ? "as expected" : "WRONG: #{wrong}", run.answered && !kase.alone ? format(" (in its loader %.1f s after the request)", run.answered) : "")

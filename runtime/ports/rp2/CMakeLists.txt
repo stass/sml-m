@@ -897,6 +897,16 @@ smlm_rp2_ready(ready_watched board_kb2040.c "KB2040"
 set_target_properties(rp2040_ready_watched PROPERTIES SMLM_ARENA_BYTES 166400)
 smlm_rp2_ready(ready_seed_fault board_kb2040.c "KB2040"
     SMLM_READY_SEED_FAULT)
+# One whose watchdog ends the slowest load of a full slot, on each board that the
+# suite of that load runs on.
+add_library(smlm_rp2_short_period_engine INTERFACE)
+target_link_libraries(smlm_rp2_short_period_engine INTERFACE
+    smlm_rp2_short_period smlm_rp2_engine)
+set(SMLM_READY_ENGINE short_period_engine)
+smlm_rp2_ready(ready_seed_short_period board_kb2040.c "KB2040")
+smlm_rp2_ready(ready_pico_seed_short_period "board_pico.c;which_pico.c"
+    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS)
+unset(SMLM_READY_ENGINE)
 foreach(seed_finding IN ITEMS "reads|console_input: the firmware links"
     "waits|console_waits: the firmware links smlm_rp2_console_write"
     "identity|identity_place: no identity line"

@@ -74,7 +74,7 @@ comma = ,
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
-	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
+	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
 
@@ -216,6 +216,8 @@ help:
 	@echo 'make board                 the board cases on the boards configured'
 	@echo '                           (NRF54L15_CONFIG=, ALIF_HP_CONFIG=,'
 	@echo '                           RP2040_CONFIG= their files; ARM_TOOLCHAIN= as check-nrf54l15)'
+	@echo 'make board-rp2040-load     the slowest load of a full slot on a board'
+	@echo '                           (RP2040_BOARD=kb2040 or pico, RP2040_CONFIG=)'
 	@echo 'Build output: $(BUILD) (set BUILD= to move it)'
 
 check:
@@ -294,6 +296,7 @@ check-runner:
 	$(RUBY) tools/board/test_rp2040.rb
 	$(RUBY) tools/board/test_rp2040_suite.rb
 	$(RUBY) tools/board/test_rp2040_ready_suite.rb
+	$(RUBY) tools/board/test_rp2040_load_suite.rb
 	$(RUBY) tools/board/test_firmware_file.rb
 	$(RUBY) tools/board/test_firmware_flash.rb
 	$(RUBY) tools/board/test_rp2350_rom_search.rb
@@ -2353,6 +2356,27 @@ board-rp2040: check-rp2040 firmware board-host-smlm
 	    --images '$(dir $(APP_IMAGES))' \
 	    --files '$(BUILD)/firmware' \
 	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h'
+	$(call rp2040_load,kb2040)
+
+# The slowest load of a full app slot under the watchdog of a board's ready-made
+# firmware, three times, and under one of a shorter period, which must not live
+# through it: last among the KB2040's cases, and by itself on the board
+# RP2040_BOARD, kb2040 or pico, whose configuration may name a place.  The image is
+# the program spin with the tables of messages that admission takes the longest for.
+RP2040_BOARD ?= kb2040
+LONGEST_LOAD = $(BUILD)/longest-load.img
+rp2040_load = \
+	$(RUBY) -I tools/strata/lib runtime/test/longest_load.rb '$(dir $(APP_IMAGES))spin.img' \
+	    '$(LONGEST_LOAD)' '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h' && \
+	'$(abspath $(BUILD))/bin/smlm-verify' app '$(LONGEST_LOAD)' && \
+	$(RUBY) tools/board/rp2040_load_suite.rb --config '$(RP2040_CONFIG)' \
+	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2' --board $(1) \
+	    --logs '$(BOARD_LOGS)' --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' \
+	    --image '$(LONGEST_LOAD)' --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h'
+
+board-rp2040-load: build-rp2040 board-host-smlm
+	mkdir -p '$(BOARD_LOGS)'
+	$(call rp2040_load,$(RP2040_BOARD))
 
 # Cycles of compiled benchmark programs on a board, under each dispatch
 # strategy: ROUNDS runs of each strategy's firmware, the strategies

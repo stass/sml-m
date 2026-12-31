@@ -8,28 +8,16 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "rp2040_ready_suite"
+require_relative "rp2040_slot_header"
 
 class TestRp2040ReadySuite < Minitest::Test
   R = Rp2040Ready
   IDENTITY = "smlmicro 00000002 0.1-dev KB2040"
-  HEADER = <<~TEXT
-    #define	SMLM_SLOT_ERASED_BYTE			0xFF
-    #define	SMLM_SLOT_FORMAT			0x02
-    #define	SMLM_SLOT_MAGIC				0x744C6D73
-    #define	SMLM_SLOT_RP2040_CAPACITY		0x40000
-    #define	SMLM_SLOT_RP2040_ERASE_BYTES		0x1000
-    #define	SMLM_SLOT_RP2040_HEADER_ADDRESS		0x10100000
-    #define	SMLM_SLOT_RP2040_IMAGE_ADDRESS		0x10101000
-    #define	SMLM_SLOT_HEADER_MAGIC_OFFSET	0
-    #define	SMLM_SLOT_HEADER_FORMAT_OFFSET	4
-    #define	SMLM_SLOT_HEADER_LENGTH_OFFSET	8
-    #define	SMLM_SLOT_HEADER_DIGEST_OFFSET	12
-  TEXT
 
   def cases
     @cases ||= Dir.mktmpdir do |dir|
       %w[lamp spin fault crowd blink_D77_none_main numbers words event].each { File.binwrite(File.join(dir, "#{_1}.img"), "the image #{_1}") }
-      R.cases(AppSlot.new(HEADER), dir, "the file")
+      R.cases(AppSlot.new(SLOT_HEADER), dir, "the file")
     end
   end
 
@@ -44,7 +32,7 @@ class TestRp2040ReadySuite < Minitest::Test
   def digest(name) = "present #{Digest::SHA256.hexdigest("the image #{name}")}"
 
   def test_the_header_that_a_writer_puts_there
-    (at, image), (header_at, header) = AppSlot.new(HEADER).holding("abc")
+    (at, image), (header_at, header) = AppSlot.new(SLOT_HEADER).holding("abc")
     assert_equal [0x10101000, "abc", 0x10100000, 4096], [at, image, header_at, header.bytesize]
     assert_equal ["smLt", 2, 3, Digest::SHA256.digest("abc")], header.unpack("a4VVa32")
     assert_equal "\xff".b * (4096 - 44), header[44..]

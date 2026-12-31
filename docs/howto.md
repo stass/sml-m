@@ -478,14 +478,17 @@ M0 in progress (repo + skeletons). Today:
   an operation takes a message; listing part `Message_listing`; read back by
   `tools/smlm-inspect` (`schema_text.h`, fuzz target `fuzz_schemas.c`; needs + settings
   `needs_text.h`, `fuzz_needs.c`; `--snapshot`: Snapshot, below);
-  admitted by `runtime/src/schemas.c` (one forward pass per growth of a
-  counted object; its pass record = `SMLM_SCHEMAS_SCRATCH_BYTES` of the
+  admitted by `runtime/src/schemas.c` (two forward passes at most: one counts the
+  objects of a word for each four bytes, one every other at the table's greatest
+  rate; same bound in spec/codec `counted_at` + `Codec_figures`; its pass record = `SMLM_SCHEMAS_SCRATCH_BYTES` of the
   working memory of a load whose image has the section); rules =
   spec/image `schema_rule`; held to spec/codec by
   `runtime/test/schema_admission.rb VERDICTS [COUNT [SEED]]` (VERDICTS =
   built `schema_verdicts`): cases, a forbidden sample per rule
   (`schema_samples.rb`: new rule -> sample there), random tables
-  (`schema_hostile.rb`; 100 tables = 3 s of Strata), writer
+  (`schema_hostile.rb`; 100 tables = 3 s of Strata), tables of vectors whose
+  figures must not be below those of each vector's own rate
+  (`schema_own_rates.rb`, by listing every choice), writer
   `schema_tables.rb`; fuzz target `fuzz_tables.c`, seeds `--seeds DIR`);
   walked by `runtime/src/codec.c` (`smlm_message_pack_first/next`: a step
   of the walk that checks + encodes into 256 bytes of the caller, at most
@@ -1673,8 +1676,9 @@ each test's comment names its seed).
   a box / singleton is of `Constructor (Boxed's datatype, its number)`, a
   vector of `Object (Vector elements)`; `text` = identity. `Codec_figures` =
   the figures from the table: heaviest choice of constructors under a
-  linear weight, one walk per distinct `growth` (words per element bytes),
-  never by listing choices (spec/codec lists them). `Descriptors` = an
+  linear weight, one walk at the rate of a word for each four bytes and one at the
+  greatest rate of the other elements (`words_at_own_rates` = a walk per `growth`, for
+  the diagnostic alone), never by listing choices (spec/codec lists them). `Descriptors` = an
   app's descriptors numbered by content: `number messages`, `descriptors`,
   `number_of`; every message of one program under one limit. Bounded by
   `Codec.form_nodes` / `form_levels` and, an element, `table_slots`.
@@ -5696,8 +5700,10 @@ Run from repo root.
   With goto and images in the slot: `records:measurements/2026-12-31-longest-load-and-steps-on-a-pico/scripts@7e309b8`,
   whose `steps_ready.c` steps any image in the app slot (`images.rb`). Trap: such a call gets the reader
   `smlm_unstopped`, else the interpreter takes its next turn from the engine, which traps.
-* The slowest image to load (tables of messages w/ many sizes of a vector's elements): `best.rb` there
-  writes it, `timed-firmware.patch` = the ready-made firmware that leaves its load's time in the witness.
+* The slowest image to load (tables of messages, each constructor a box of the widest flat datatype):
+  `runtime/test/longest_load.rb` writes it; `make board-rp2040-load RP2040_BOARD=pico RP2040_CONFIG=FILE`
+  = three loads + the seed of a short watchdog period (`tools/board/rp2040_load_suite.rb`; also last in
+  `make board-rp2040`). Its time: `timed-firmware.patch` there = the ready-made firmware that leaves it in the witness.
 * Compiled programs on a board, cycles per step under each strategy:
   `make fetch` once, then `make measure-alif-hp ALIF_HP_CONFIG=FILE` or
   `make measure-nrf54l15 NRF54L15_CONFIG=FILE` or
@@ -5952,7 +5958,7 @@ Run from repo root.
   Exactly one device w/ USB vendor 0x2e8a may be attached (a Pico debug
   probe counts too), unless FILE has a line `place 0-1.1.2` (USB place as `smlm` prints it):
   then the board = what hangs there, `picotool` gets `--bus`/`--address`, others may be attached
-  and are left alone (not in `rp2040_ready_suite.rb`, whose `smlm` is not told); runs hold `BoardLocks`' `board-PLACE`, `smlm`'s lock too, and are for that place alone from then on. Back = BOOTSEL under another `sessionID` of `ioreg`: a
+  and are left alone (the suites' `smlm` gets it as `--board`); runs hold `BoardLocks`' `board-PLACE`, `smlm`'s lock too, and are for that place alone from then on. Back = BOOTSEL under another `sessionID` of `ioreg`: a
   fault returns before the host drops the device. Readers of
   `ioreg`/`picotool`/witness: `rp2040_host.rb`; fuzz target
   `fuzz_rp2040.rb`; host tests `test_rp2040.rb` (one stand-in for USB list +

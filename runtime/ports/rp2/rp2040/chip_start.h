@@ -41,8 +41,15 @@
 #define ROM_TABLE_LOOKUP	((const uint16_t *)0x18)
 #define ROM_RESET_USB_BOOT	((uint32_t)'U' | (uint32_t)'B' << 8)
 
-/* The watchdog's limit, about 8.4 s: here the counter's whole width. */
+/*
+ * The watchdog's limit, about 8.4 s: here the counter's whole width.  The seed's
+ * is a quarter of it, which the slowest load of a full slot takes longer than.
+ */
+#ifdef SMLM_RP2_SEED_SHORT_PERIOD
+#define SMLM_CHIP_WATCHDOG_LIMIT	(WATCHDOG_LOAD_BITS / 4)
+#else
 #define SMLM_CHIP_WATCHDOG_LIMIT	WATCHDOG_LOAD_BITS
+#endif
 
 /*
  * The tick divides clk_ref by this count: 1 us from the 12 MHz crystal.
