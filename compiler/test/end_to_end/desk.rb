@@ -432,11 +432,7 @@ MARBLE = [[2, 2], [3, 2], [2, 2], [2, 3], [3, 4], [4, 4], [3, 4], [4, 4]].map do
   Array.new(SIDE) { |row| Array.new(SIDE) { |column| [column, row] == [x, y] ? "1" : "0" }.join }
 end
 rolls = lambda do |acts|
-  rows = rows_lit.call(acts)
-  next rows if rows.is_a?(String)
-
-  rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }.map { |round| round.map(&:first) }
-  shown = rounds.chunk_while { |one, next_one| one == next_one }.map(&:first).drop(1).first(MARBLE.size)
+  shown = acts.led_pictures(**LEDS).map(&:first).drop(1).first(MARBLE.size)
   "it rolls over #{shown}" unless shown == MARBLE
 end
 tilted = { pace: 1, lines: 40_000 }
