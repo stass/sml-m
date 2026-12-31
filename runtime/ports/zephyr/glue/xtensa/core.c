@@ -74,14 +74,20 @@ smlm_zephyr_fault_read(smlm_zephyr_fault_t *fault, const struct arch_esf *esf)
 	smlm_zephyr_fault_word(fault, "fault ps", saved->ps);
 }
 
-/* The kernel filled the stack before the thread started. */
+/* The kernel filled the stack with this before the thread started. */
+#define	SMLM_ZEPHYR_STACK_UNWRITTEN	0xaaaaaaaau
+
+BUILD_ASSERT(IS_ENABLED(CONFIG_INIT_STACKS) &&
+    !IS_ENABLED(CONFIG_STACK_SENTINEL),
+    "the lowest bytes of a stack are filled, and are nothing else's");
+
 void
 smlm_zephyr_stack_check(void)
 {
 	extern const k_tid_t smlmicro;
-	size_t unused;
+	const uint32_t *const lowest = (const uint32_t *)smlmicro->stack_info.start;
 
-	if (k_thread_stack_space_get(smlmicro, &unused) != 0 ||
-	    unused < SMLM_ZEPHYR_STACK_HEADROOM)
-		k_panic();
+	for (size_t i = 0; i < SMLM_ZEPHYR_STACK_HEADROOM / sizeof(*lowest); i++)
+		if (lowest[i] != SMLM_ZEPHYR_STACK_UNWRITTEN)
+			k_panic();
 }

@@ -516,12 +516,12 @@ smlm_zephyr_pin_claim(uint32_t pad, bool up, bool down)
 void
 gpio_ll_set_level(gpio_dev_t *gpio, uint32_t pad, uint32_t level)
 {
-	const bool rises = level != 0 && pads[pad].driven && !pads[pad].high;
+	const bool moves = pads[pad].driven && pads[pad].high != (level != 0);
 
 	(void)gpio;
 	pads[pad].high = level != 0;
-	if (rises && is_clock(&pads[pad]))
-		i2c_model_clocked(bus_of(&pads[pad]));
+	if (moves && is_clock(&pads[pad]))
+		i2c_model_clock_moved(bus_of(&pads[pad]), level != 0);
 }
 
 int

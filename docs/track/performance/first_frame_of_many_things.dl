@@ -1,0 +1,28 @@
+item(id: :first_frame_of_many_things, title: "A frame that sends the whole glass takes over a second on the T-Deck with forty things in it", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  body(text: """
+    Measured on a T-Deck Plus (records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630, the
+    last row of its second table): the frame behind a show of 8 by 8 dots, with 40 bricks, a ball
+    and a bat, takes 1.16 s, where one box over the glass takes 0.10 to 0.16 s and the next frame 5
+    ms. It is every first frame of a game, and every one behind a print, a show or a start: a
+    player waits a second at each new game.
+
+    The library lays the glass from the left, and for each run of dots of a column asks each thing
+    whether it lies there (covering in libraries/screen/screen.sml): the wall has some ten runs in
+    each of 320 columns, and 42 things. Not counted: the steps of that question alone.
+
+    Options:
+    (a) The first frame clears the glass, and then draws what an update from no things would: each
+        rectangle with a thing in it, with the things that lie there. One mechanism less, since
+        the whole glass is then no case of its own. The glass is black for a moment, and a thing
+        that fills the glass is sent behind the clearing, 0.1 s more on the T-Deck and 32 ms on the kit's screen.
+    (b) The things are sifted once for each room or each column, and a run asks those alone.
+        Nothing is seen on the glass; the sifting itself asks each thing 600 times.
+    (c) Nothing: a game draws fewer things at its first frame, as a row of bricks in one picture.
+
+    Recommended: (a) where a count of its steps holds, else (b). It is a change of design 46 and of
+    the library, not of the interpreter.
+  """).
+  idea(name: :clear_and_then_update, claim: "The first frame as a clear and an update from no things takes under 0.25 s for 40 bricks, a ball and a bat on the T-Deck, and no more than 40 ms over today's on the kit's screen for the games of costs_of_frames; the counting test of frames and texts.sml of the record settle it", verdict: :untested, evidence: "").
+  idea(name: :things_sifted_for_a_room, claim: "Things sifted once for each room take the same frame under 0.5 s; the steps by the counting test, then texts.sml of the record, settle it", verdict: :untested, evidence: "").
+}

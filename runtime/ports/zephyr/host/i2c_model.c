@@ -22,13 +22,14 @@ static struct k_timer *timers[FAKE_BUSES];
 
 /*
  * The time, and the last of which the kernel has told its timers.  A passed time is
- * the tick behind the latter, and the next interrupt is no nearer than some ticks.
+ * the tick behind the latter, and the next interrupt is no nearer than this.
  */
-enum { LEAST_TICKS_TO_AN_INTERRUPT = 3 };
+enum { LEAST_TO_AN_INTERRUPT = I2C_MODEL_TICKS(90) };
 static uint64_t now, announced, interrupt_from;
+static uint64_t leapt;		/* the end of the last leap */
 static bool announcing;
 
-const uint32_t smlm_zephyr_tick_hz = 32768;
+const uint32_t smlm_zephyr_tick_hz = I2C_MODEL_TICK_HZ;
 
 void
 i2c_model_expect(bool condition, const char *what)
@@ -92,7 +93,7 @@ announce(void)
 	announced = now;
 	announcing = false;
 	handling = false;
-	interrupt_from = now + LEAST_TICKS_TO_AN_INTERRUPT;
+	interrupt_from = now + LEAST_TO_AN_INTERRUPT;
 	i2c_model_serve();
 }
 
@@ -105,7 +106,7 @@ i2c_model_reset(void)
 	for (uint32_t i = 0; i < FAKE_BUSES; i++)
 		if (timers[i] != NULL)
 			timers[i]->running = false;
-	now = announced = interrupt_from = 0;
+	now = announced = interrupt_from = leapt = 0;
 	i2c_controllers_reset();
 }
 
@@ -122,8 +123,14 @@ i2c_model_is_due_in(uint32_t bus, uint64_t ticks)
 }
 
 void
-i2c_model_clocked(uint32_t bus)
+i2c_model_clock_moved(uint32_t bus, bool rises)
 {
+	i2c_model_expect(wires[bus].moved_at <= leapt ||
+	    now - wires[bus].moved_at >= I2C_MODEL_TICKS(5),
+	    "half a clock that frees the data line is shorter than a part follows");
+	wires[bus].moved_at = now;
+	if (!rises)
+		return;
 	wires[bus].clocks++;
 	if (wires[bus].data_held > 0)
 		wires[bus].data_held--;
@@ -142,7 +149,7 @@ i2c_model_pass(uint64_t until)
 void
 i2c_model_leap(uint64_t until)
 {
-	now = until;
+	now = leapt = until;
 	announce();
 }
 

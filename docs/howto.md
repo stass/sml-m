@@ -5335,7 +5335,10 @@ Run from repo root.
   (Xtensa code by GNU objdump, one run for each place that its listing lost step at; ROM routines from the emulator's
   image, `--rom`), targets of the chip's drivers in `zephyr/stack_targets_esp32s3.txt`. No limit in hardware: the
   lowest `SMLM_ZEPHYR_STACK_HEADROOM` bytes stay free of the bound, `smlm_zephyr_stack_check` (glue/xtensa) looks
-  at them before each feed of the watchdog; cases `headroom`, `seed_headroom`.
+  at them before each feed of the watchdog; cases `headroom`, `seed_headroom`. Instruction cache (32 KB) + kernel clock
+  (1 MHz) = defaults in `zephyr/Kconfig`, asserted in `glue/boards/esp32s3_ready.c`. Slow on this chip but fast in the
+  emulator -> suspect code read from flash (no cache in the emulator): legs on the board as `legs256.sml` + `run.rb` of
+  records `measurements/2026-12-31-drawing-on-a-t-deck/programs`.
   Ready-made firmware (one mode, the ROM is the loader): `make zephyr-esp32s3-ready_rom BUILD=DIR` ->
   `zephyr-esp32s3/ready_rom/zephyr/zephyr.bin` = flash from 0; `zephyr-esp32s3-ready` = it, the firmwares that
   answer in the chip's place or have a fault (`ESP32S3_READY`, sources `firmware/ready/xtensa/seed_*.c` by

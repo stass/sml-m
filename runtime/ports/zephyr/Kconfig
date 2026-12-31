@@ -13,6 +13,20 @@ config SMLMICRO
 
 if SMLMICRO
 
+# Of the ESP32-S3, for a whole application, which may set its own values.
+#
+# The firmware's code outside the loop in RAM is read through this cache, and a
+# missed line costs some two microseconds of flash.  With the vendor's 16 KB the
+# code of an exchange on the SPI bus drives itself out, at every exchange.
+choice ESP32S3_INSTRUCTION_CACHE_SIZE
+	default ESP32S3_INSTRUCTION_CACHE_32KB if SOC_ESP32S3
+endchoice
+
+# A sleep of no length is two waits for a later tick, and two of the kernel's own
+# 10,000 a second for this chip last longer than an exchange of the SPI bus.
+config SYS_CLOCK_TICKS_PER_SEC
+	default 1000000 if SOC_ESP32S3
+
 config SMLMICRO_STACK_BYTES
 	int "Bytes of the engine thread's stack"
 	default 4096

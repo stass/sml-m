@@ -7,10 +7,9 @@ item(id: :esp32_s3_no_stack_barrier, title: "Zephyr gives the ESP32-S3 neither a
 
     Design 33 states it as a residual and puts nothing in the limit's place. The stack's bound
     is computed whole, with the routines reached in the chip's ROM counted, and a call that
-    cannot be counted fails the build. Below the bound lies stated headroom, and Zephyr's own
-    check of a thread's unused stack (kernel/thread.c:1266-1308 of v4.5.1) is asked of the
-    engine thread at each decision of the watchdog: a stack that reached the headroom is the
-    firmware's failure. That is a report after the fact. A store that passes the headroom by
+    cannot be counted fails the build. Below the bound lies stated headroom, and each
+    decision of the watchdog looks at it for a byte that was written: a stack that reached the
+    headroom is the firmware's failure. That is a report after the fact. A store that passes the headroom by
     is not seen, a stray store into the loop in RAM faults nowhere, and a thread of Zephyr's
     own has what Zephyr gives it.
 

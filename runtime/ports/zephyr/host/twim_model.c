@@ -332,8 +332,10 @@ nrf_twim_rxd_amount_get(const NRF_TWIM_Type *t)
 static void
 clock_moves(uint32_t pad, bool was_low)
 {
-	if (pads[pad].clock && was_low && (!pads[pad].driven || pads[pad].high))
-		i2c_model_clocked(pads[pad].bus);
+	const bool is_low = pads[pad].driven && !pads[pad].high;
+
+	if (pads[pad].clock && was_low != is_low)
+		i2c_model_clock_moved(pads[pad].bus, was_low);
 }
 
 void

@@ -8,6 +8,6 @@ item(id: :esp32_s3_stack_check_in_the_loop, title: "The look at the ESP32-S3's u
 
     The check sees bytes that were written: a frame that skips the lowest 512 unwritten passes.
     """).
-  idea(name: :look_at_the_headroom_alone, claim: "Zephyr's k_thread_stack_space_get counts every unused byte from the lowest on, 5,000 or more here, at each pass of the loop, where only the lowest 512 matter; its k_thread_runtime_stack_safety_threshold_check stops at a threshold. The cycles of a feed with each, on a board, settle whether it is worth the option", verdict: :untested, evidence: "").
+  idea(name: :look_at_the_headroom_alone, claim: "Zephyr's k_thread_stack_space_get counts every unused byte from the lowest on, 5,000 or more here, at each pass of the loop, where only the lowest 512 matter; its k_thread_runtime_stack_safety_threshold_check stops at a threshold. The cycles of a feed with each, on a board, settle whether it is worth the option", verdict: :implemented, evidence: "records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630: the look reads the lowest 512 bytes by words, with no option of the kernel's. A sleep of no length, two passes and more, took 0.29 ms in place of 0.55 or more, and a whole screen in one color 844 ms in place of 913. The cycles of one feed were not measured alone.").
   closed(as: :done, note: "The seed is part of make esp32s3-rom-ready. The bound of the ready-made firmware's stack is 2256 bytes of 7680").
 }

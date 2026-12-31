@@ -25,7 +25,7 @@ The owner, on 30 December 2026, of the first public release: "I would add games 
 | A Pico with the kit's screen | 128 by 64 dots of one color, an SSD1306 on I2C at 400 kHz | Two to four buttons, wired | A buzzer on a PWM pin, by `Tone` | 22.5 microseconds for each byte on the wire and 0.21 ms for each exchange (section 44, "Costs"). The whole glass is 1,024 bytes in 36 exchanges, 32 to 41 ms: thirty-one frames a second at the best, with nothing left |
 | An Interstate 75 W with a panel | 64 by 32 color LEDs | The board's buttons `A` and `B` (section 35) | None on the board | The picture lies in memory and each dot is one `ColorLed.set` (section 34) |
 | A micro:bit V2 | 5 by 5 LEDs | `A` and `B`; a motion sensor | A speaker, which no program reaches (tracker `microbit_waves_and_analog`) | 25 dots, handed whole to the process that scans (section 46) |
-| A T-Deck | 320 by 240 dots of color, an ST7789 on SPI | A trackball; a keyboard that tells a key typed and none held (section 46) | A speaker on I2S, which is section 49's | A whole glass is 0.2 to 0.6 s, so only small parts move (section 44) |
+| A T-Deck | 320 by 240 dots of color, an ST7789 on SPI | A trackball; a keyboard that tells a key typed and none held (section 46) | A speaker on I2S, which is section 49's | A whole glass is 0.1 s and more, so only small parts move (section 46, "Costs") |
 
 **What a game must give**, in the owner's words and the first release's: fun within a minute; few keys; a program short enough to read; its rate on the part it is shown on; and no need of the library that a second kind of program would not call.
 

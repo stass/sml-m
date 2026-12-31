@@ -27,9 +27,10 @@
 
 enum {
 	/* In ticks: 50 ms and 1 ms rounded up, and one for the tick that has begun. */
-	TURN = 1640,
-	STOP = 34,
-	RECOVERY = 100,
+	TURN = I2C_MODEL_TICKS(50000) + 1,
+	STOP = I2C_MODEL_TICKS(1000) + 1,
+	RECOVERY = I2C_MODEL_TICKS(3100),
+	A_REST = I2C_MODEL_TICKS(91000),
 	EXCHANGE = SMLM_KINDS_OPERATION_I2c_device_exchange,
 	ANSWER = SMLM_KINDS_OPERATION_I2c_device_answer,
 	BUSY = SMLM_KINDS_ERROR_I2c_device_exchange_Busy,
@@ -376,15 +377,15 @@ static void
 test_data_held_after_a_rest(smlm_unit_t *unit)
 {
 	renew();
-	i2c_model_pass(3000);
+	i2c_model_pass(A_REST);
 	wires[0].data_held = 9;
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
 	SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
-	i2c_model_pass(3000 + 60);
+	i2c_model_pass(A_REST + I2C_MODEL_TICKS(1500));
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
-	i2c_model_pass(3000 + 140);
+	i2c_model_pass(A_REST + I2C_MODEL_TICKS(4200));
 	SMLM_CHECK_EQ(unit, wires[0].begins, 1);
-	i2c_model_pass(3000 + TURN - 1);
+	i2c_model_pass(A_REST + TURN - 1);
 	SMLM_CHECK(unit, running(0));
 	for (uint32_t part = 0; part < I2C_PARTS; part++) {
 		SMLM_CHECK_EQ(unit, answer(0, part, 1), EMPTY);

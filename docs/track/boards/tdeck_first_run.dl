@@ -105,7 +105,8 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     fast typing with a poll every 20 ms;
     bus: that the controller ends an exchange as its manual says: a refused address answers
     NoAnswer, which needs a keyboard that is still starting; and a keyboard that holds the clock
-    for more than 1.6 ms is waited for;
+    for more than 1.6 ms is waited for; and a keyboard cut off in a byte of zeros, as by a reset of
+    the chip in an exchange, whose data line nine clocks of 0.2 ms free: only a host's model has shown it;
     trackball: ten steps by the feel of the ball and the lines that come, slowly and in a fast
     roll; ten presses, some held; the same with pull = "none" at the four sensors, which shows
     whether they drive both levels;
@@ -113,7 +114,7 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs
     and with a cable;
     backlight: that the screen stays dark with pad 42 held low, and what the board draws from
     the USB port with the light on;
-    screen: a failed exchange, a second part on the bus, and how long a show takes
+    screen: a failed exchange and a second part on the bus
     (esp32_s3_spi_owed_on_a_board, plan L2.5b); and the same picture on a plain T-Deck;
     current: the parts' current with the supply on.
 

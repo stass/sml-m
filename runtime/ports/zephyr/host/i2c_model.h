@@ -18,11 +18,18 @@
 #include "fake_i2c.h"
 #include "i2c_cases.h"
 
+/* The kernel's clock: the rate of Nordic's nRF52, where a test's build states no other. */
+#ifndef I2C_MODEL_TICK_HZ
+#define	I2C_MODEL_TICK_HZ	32768
+#endif
+#define	I2C_MODEL_TICKS(us)	(((us) * (uint64_t)I2C_MODEL_TICK_HZ + 999999) / 1000000)
+
 /* A part that holds a line of a bus, the data line for so many clocks. */
 typedef struct wires {
 	bool		clock_held;
 	uint32_t	data_held;
 	uint32_t	clocks;		/* that the driver gave */
+	uint64_t	moved_at;	/* when the clock line last did */
 	uint32_t	begins;		/* of transfers */
 } wires_t;
 
@@ -34,8 +41,10 @@ uint64_t	i2c_model_now(void);
 
 /*
  * The clock goes on to a time, its interrupt as soon as the kernel can have it, or in
- * one leap, at whose end the interrupt comes late.  The time that a handler of an alarm
- * reads is the kernel's: that of the alarm, which can be long past.
+ * one leap, at whose end the interrupt comes late, and the halves of clocks that were
+ * due meanwhile come at once: no other half may be shorter than a slow part follows.
+ * The time that a handler of an alarm reads is the kernel's: that of the alarm, which
+ * can be long past.
  */
 void		i2c_model_pass(uint64_t until);
 void		i2c_model_leap(uint64_t until);
@@ -90,8 +99,8 @@ extern fake_line_t	fake_lines[FAKE_LINES];
 
 void		i2c_model_serve(void);
 void		i2c_model_expect(bool condition, const char *what);
-/* A clock line rises, which is a clock to a part that holds the data line. */
-void		i2c_model_clocked(uint32_t bus);
+/* A clock line moves: its rise is a clock to a part that holds the data line. */
+void		i2c_model_clock_moved(uint32_t bus, bool rises);
 
 void		i2c_controllers_reset(void);
 bool		i2c_controllers_ask(uint32_t line);

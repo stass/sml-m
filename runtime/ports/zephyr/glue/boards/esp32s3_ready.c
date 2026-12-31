@@ -28,6 +28,15 @@
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_ready.h"
 
+/*
+ * Defaults of the port's Kconfig.  Kconfig takes the first that it reads, so one of
+ * the kernel's or the board's could win.
+ */
+BUILD_ASSERT(CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE == 0x8000,
+    "the code of an exchange stays in the cache of flash");
+BUILD_ASSERT(CONFIG_SYS_CLOCK_TICKS_PER_SEC == 1000000,
+    "a sleep of no length is shorter than an exchange");
+
 /* ---- the chip's words ---------------------------------------------------- */
 
 uint32_t

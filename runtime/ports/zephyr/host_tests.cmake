@@ -490,7 +490,7 @@ endfunction()
 smlm_zephyr_i2c_tests(zephyr_i2c_buses SMLM_ZEPHYR_SEED_STALE_AMOUNT
     twim nrf_twim microbit)
 smlm_zephyr_i2c_tests(zephyr_esp32s3_i2c SMLM_ESP32S3_SEED_OWN_BOUND
-    esp32s3_i2c esp32s3_i2c host/two_buses)
+    esp32s3_i2c esp32s3_i2c host/two_buses I2C_MODEL_TICK_HZ=1000000)
 
 # The micro:bit's own test of its sensors' bus, over the same model with a sensor on it: one
 # that is stopped in the middle of a read, and one that no stop reaches, which holds the data

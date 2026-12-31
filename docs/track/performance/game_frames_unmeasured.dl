@@ -1,4 +1,4 @@
-item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on a board", severity: :low) {
+item(id: :game_frames_unmeasured, title: "No frame of a small game on the kit's screen was timed on a board", severity: :low) {
   serves(criterion: "0.1: games and Screen.frame").
   tag(name: :hypothesis).
   body(text: """
@@ -19,12 +19,10 @@ item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on 
     To look at there: the ball leaves no trail and nothing flickers, also over the score and at each
     edge; a wire pulled in a game says one line, and the game goes on when it is back; the supply of the screen
     alone taken away and given back.
-    T-Deck (plan L4.4): the time of a frame of the bricks in color, and of two colored
-    things over one another (tracker colors_over_one_another_dear), whose processor is not modeled;
-    colors at the edges of things over one another; a print between two frames.
-    Of examples/wall there (plan L6.6), played by hand for some minutes: the time of a frame, some 6 ms by
-    the model of another board's processor, and of the first one of a game, which is the whole glass (76,800 dots; counted in the scripted play, a usual frame
-    sends 120 dots in 6 exchanges, one where the bat moves too 480 in 14, and the largest 1,034 in 24); how many
+    T-Deck (plan L4.4): the times are taken (records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630): a frame of the
+    bricks in color 5 to 6 ms, of two colored things over one another 15.7. By eye, colors at the edges of things over one another; a print between two frames.
+    Of examples/wall there (plan L6.6), played by hand for some minutes: that a frame takes the measured
+    5 to 6 ms in play too, and the first one of a game 1.16 s (tracker first_frame_of_many_things); how many
     steps of the ball a fast roll loses at one look a frame, by the steps felt and the way of the bat;
     whether 12 dots a step, the ball's speed and the aim of the bat are fun, which only a hand can say.
   """).

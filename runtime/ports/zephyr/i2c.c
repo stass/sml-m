@@ -34,11 +34,11 @@ enum { TURN_US = 50000, STOP_US = 1000 };
 enum { FREEING_CLOCKS = 2 * 9 };
 
 /*
- * A half in ticks, longer than the kernel's timer is late by itself, so that each half
- * lasts on the wire.  Where a handler is later still, some are too short for the part,
+ * A half in microseconds, longer than the kernel's timer is late by itself, so that each
+ * half lasts on the wire.  Where a handler is later still, some are too short for the part,
  * and an exchange that finds the line still low fails; the next one clocks it again.
  */
-enum { HALF_CLOCK = 4 };
+enum { HALF_CLOCK_US = 100 };
 
 smlm_ready_t smlm_zephyr_i2c_ready[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 
@@ -146,7 +146,7 @@ i2c_start(smlm_bus_t *bus, const smlm_bus_client_t *client)
 	if (smlm_zephyr_i2c_clock_high(number) && !smlm_zephyr_i2c_data_high(number)) {
 		work->phase = FREEING;
 		work->freeing = FREEING_CLOCKS;
-		work->step_at = smlm_zephyr_now() + HALF_CLOCK;
+		work->step_at = smlm_zephyr_now() + ticks_of(HALF_CLOCK_US);
 		return;
 	}
 	work->phase = READY;
@@ -252,7 +252,7 @@ step(work_t *work, uint64_t now)
 		if (work->freeing % 2 == 0 && smlm_zephyr_i2c_data_high(bus))
 			work->freeing = 0;
 #endif
-		work->step_at = now + HALF_CLOCK;
+		work->step_at = now + ticks_of(HALF_CLOCK_US);
 		return;
 	}
 	if (work->phase == FREEING) {
