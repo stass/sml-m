@@ -10,7 +10,7 @@ The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/
 
 | Relation | Content | Design 51 |
 |---|---|---|
-| `constant` | The most devices of the bench, LEDs of a strip, lines of a frame, bytes of a line, of the words of `smlm` and of each text; and, derived, `link_chars`, the longest fragment | "Invariants", "A shared program" |
+| `constant` | The most devices of the bench, LEDs of a strip, the size of a screen's glass, the most lines of a frame, bytes of a line, of the words of `smlm` and of each text; and, derived, `link_chars`, the longest fragment | "Invariants", "A shared program" |
 | `start`, `level` | The numbers that the board's module answers | "Interfaces" |
 | `part`, `kind` | Each part, and the part that a device gets by its kind alone; every kind of `basis/kinds` has a row, and `none` is a contact with nothing on it | "Parts" |
 | `at_address`, `at_entry`, `library` | What more tells the part: the address of an I2C device, the board's entry of a strip, the library of a pulse line or of a PWM output | "Parts" |
@@ -59,7 +59,7 @@ The rule of the taking is also checked on every conversation of up to six messag
 - **A button with no pull.** The design had its level from the pull that the project file states, which may be `none`. Taken: the resistor is the button's own, to ground, so it is low until it is pressed.
 - **A white LED.** A strip of LEDs with a white part gets colors of four bytes. The picture is told three, in each of which the model has the white.
 - **How long a strip may be.** The board bounds it, in `runtime/ports/rp2/board.h`. `strip_leds` states the same number, as the most that a reading of a strip holds. The table of the drawn board is made of that header's rows, and the page's port does not compile where the two numbers differ.
-- **More devices than the bench has room for** are counted in `left_out` and have no part.
+- **More devices than the bench has room for** are counted in `left_out` and have no part. The drawn Pico has none: a GPIO is one device's, and its one I2C bus, on two of them, has four at the most, which its table says and its port checks against `bench_devices`.
 - **Where a diagnostic is.** The design has the page mark the line and the columns by numbers. The compiler's module gives text alone, so the compiler's worker has to get the numbers out of it, or the module has to give them. The messages have a place for them, `marks`, which may be empty.
 - **Two facts that are about a worker.** The design has every answer of an older number dropped. That a program ended the compiler's stack, or that the browser cannot run the compiler, has to be heard even so, or the page waits for a worker that is of no use. The design says so now.
 - **What a run ended for** (`SMLM_RUN_`) is not among the numbers here: the wake time alone tells the worker's loop what to do next, and gives the `activity` that the page shows.

@@ -12,6 +12,8 @@ relation constant(name: symbol, value: integer) lone per name.
 
 constant(name: :bench_devices, value: 64).       # the most devices that the bench tells of
 constant(name: :strip_leds, value: 512).         # the most of a strip: the board's own bound, which its port checks
+constant(name: :screen_columns, value: 128).     # of the dots of an SSD1306's glass
+constant(name: :screen_rows, value: 64).
 constant(name: :frame_lines, value: 64).         # the most lines in one answer to a frame
 constant(name: :line_bytes, value: n) if text_figure(name: :shown_bytes, value: n).   # of a line that the program says
 constant(name: :words_bytes, value: 4096).       # of a line in the words of smlm
@@ -144,7 +146,8 @@ relation shows(part: part, name: symbol, unit: unit, width: 1..65535, height: 1.
 shows(part: :light, name: :brightness, unit: :share, width: 1, height: 1).
 shows(part: :strip, name: :colors, unit: :color, width: n, height: 1) if constant(name: :strip_leds, value: n).
 shows(part: :panel, name: :colors, unit: :color, width: 64, height: 32).
-shows(part: :screen, name: :dots, unit: :dot, width: 128, height: 64).
+shows(part: :screen, name: :dots, unit: :dot, width: w, height: h) if
+  constant(name: :screen_columns, value: w), constant(name: :screen_rows, value: h).
 shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
 shows(part: :buzzer, name: :pitch, unit: :hertz, width: 1, height: 1).    # as it is now; 0 for silence
 

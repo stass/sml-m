@@ -122,7 +122,8 @@ struct smlm_bus {
 
 /*
  * The driver's and the port's side.  None of these calls a function of the
- * bus, and none but lock waits.  The first three are called under the lock.
+ * bus, but for the unlock of a driver without interrupts, which may make the
+ * transfer that was started and report it; and none but lock waits.  The first three are called under the lock.
  *
  * start begins the client's operation: count of its bytes go to its part, and
  * then wanted bytes come back into the same place.  The driver reports its

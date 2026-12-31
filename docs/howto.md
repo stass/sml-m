@@ -45,7 +45,7 @@ M0 in progress (repo + skeletons). Today:
   MPU6050 by its maker's map; the fates of the next exchanges = a write from register 0xF0 on), whose programs check
   themselves + fault (`library_registers.sml`, `library_mpu6050.sml`; seeds in `libraries.rb`, the example's in `desk.rb`);
   the wait for an exchange + the loop of a plain reading = `Registers.exchange`, `Registers.wait` (`screen` has its own wait);
-  the same part at 0x3C and at 0x3D = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
+  the same part at 0x3C and at 0x3D = a screen's chip by its sheet (model `runtime/ports/page/ssd1306.{h,c}`, one w/ the page's; `runner_screen.{h,c}` adds the test's bytes: what a person sees = 0xF1 + page + column, a power
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
   command comes with one that fits), for `screen` (below);
   `ds3231` = the plain registers at 0x68, told the bytes of a time (`library_ds3231.sml`);
@@ -6590,7 +6590,8 @@ Run from repo root.
   `board_pico.c` its table (contacts = `ports/rp2/pico_contacts.h`, the one list that
   `rp2/board_pico.c` is made from too, rows of `rp2/board.h`). Parts: `place.c` = the one rule (pure; tests = `spec/page/cases/parts.dl` via `tools/gen/page_vectors.rb`),
   `bench.c` = devices of the program from `smlm_health_device`, `light.c` = light + buzzer
-  from the pin's wave, `hand.c` = button + potentiometer + the port's side of `input.h` /
+  from the pin's wave, `i2c_pair.c` = the port's side of `bus/i2c.h` + which part is at an
+  address (an exchange takes no time), `ssd1306.c` = a screen's chip, `hand.c` = button + potentiometer + the port's side of `input.h` /
   `analog.h`, `strip.c` = color LEDs from the bytes on their line, `led_line.c` = that line: the
   generator that the rows of `rp2/board.h` name, whose frame ends at the first run behind its
   time (`smlm_page_led_line_serve`). New part: model in its own file + entry in `board_pico.c` + driver in

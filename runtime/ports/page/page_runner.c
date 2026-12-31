@@ -27,6 +27,8 @@
  *	T light P SHARE			in thousandths, over the time since the last
  *	T pitch P HERTZ			of a buzzer, rounded down
  *	T strip D COLORS		of a strip, where they changed: each LED's in hex
+ *	T screen D DOTS			of a screen, where they changed: eight of a row in
+ *					two digits of hex, the left one highest
  *	T said HEX [cut]		a line of the program, a hyphen for none
  *	T lost COUNT			lines that the board did not keep
  *	> WORDS				a line of smlm's, behind a start or a run
@@ -144,6 +146,31 @@ print_strips(void)
 }
 
 static void
+print_screens(void)
+{
+	enum { BYTES = SMLM_PAGE_SCREEN_ROWS * SMLM_PAGE_SCREEN_COLUMNS / 8 };
+	static uint8_t last[SMLM_PAGE_BENCH_DEVICES][BYTES];
+	uint8_t seen[BYTES];
+
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		const uint8_t *const dots = smlm_page_device_dots(i);
+
+		if (dots == NULL)
+			continue;
+		memset(seen, 0, sizeof(seen));
+		for (uint32_t dot = 0; dot < 8 * BYTES; dot++)
+			seen[dot / 8] |= (uint8_t)(dots[dot] << (7 - dot % 8));
+		if (memcmp(seen, last[i], sizeof(seen)) == 0)
+			continue;
+		printf("%.0f screen %" PRIu32 " ", clock_us, i);
+		for (uint32_t b = 0; b < BYTES; b++)
+			printf("%02x", seen[b]);
+		putchar('\n');
+		memcpy(last[i], seen, sizeof(seen));
+	}
+}
+
+static void
 print_bench(void)
 {
 	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
@@ -217,6 +244,7 @@ run(uint32_t fuel, uint32_t runs, script_t *script)
 		print_levels();
 		print_pitches();
 		print_strips();
+		print_screens();
 		print_lines();
 		print_words();
 		wake = smlm_page_wake_time();

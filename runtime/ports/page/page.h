@@ -144,6 +144,15 @@ SMLM_PAGE_EXPORT(device_colors) const uint8_t	*smlm_page_device_colors(
     uint32_t device);
 
 /*
+ * What a person sees now on the glass of a screen, a byte for each dot, 1 for a lit one
+ * and 0 for a dark one: SMLM_PAGE_SCREEN_ROWS rows from the top, each of
+ * SMLM_PAGE_SCREEN_COLUMNS dots from the left.  They are there until the next call of any
+ * function.  Null for another device.
+ */
+SMLM_PAGE_EXPORT(device_dots) const uint8_t	*smlm_page_device_dots(
+    uint32_t device);
+
+/*
  * A hand sets the part of the device: what, a member of smlm_page_takes_t, to value.
  * False, with nothing changed, where the part does not take that.  A program that
  * waits to be told of it has something to do at once.

@@ -9,6 +9,7 @@
 #include "bench.h"
 #include "place.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_I2c_device.h"
 #include "smlm_kinds.h"
 
 /* The kind's number in the engine's table. */
@@ -66,6 +67,14 @@ leds_of(const smlm_device_health_t *held, smlm_page_part_t part)
 	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] : 0);
 }
 
+/* The address that the project file states, or 0 for a kind that has none. */
+static uint8_t
+address_of(const smlm_device_health_t *held)
+{
+	return (kind_of(held) != SMLM_PAGE_KIND_I2C_DEVICE ? 0 : (uint8_t)
+	    held->parameters[SMLM_KINDS_PARAMETER_I2c_device_address]);
+}
+
 void
 smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
     smlm_app_id_t app, const smlm_board_t *board, uint32_t libraries)
@@ -81,12 +90,13 @@ smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
 	for (uint32_t i = 0; i < SMLM_PAGE_BENCH_DEVICES &&
 	    smlm_health_device(engine, app, i, &held); i++) {
 		asked = (smlm_page_held_t){ .kind = kind_of(&held),
-		    .entry = held.entry->name };
+		    .address = address_of(&held), .entry = held.entry->name };
 		part = smlm_page_part_of(&asked, of_kind[asked.kind], libraries);
 		bench->devices[bench->count++] = (smlm_page_device_t){
 			.field = held.field, .contact = held.entry->name,
 			.pin = board->units[held.entry->unit].pins[0],
-			.part = part, .leds = leds_of(&held, part) };
+			.part = part, .address = asked.address,
+			.leds = leds_of(&held, part) };
 	}
 }
 

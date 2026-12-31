@@ -66,6 +66,21 @@ function printStrips() {
   }
 }
 
+// The glass of each screen as it was told last, dark at first.
+const screens = new Map();
+function printScreens() {
+  for (let device = 0; device < board.devices(); device++) {
+    const address = board.device_dots(device);
+    if (address === 0) continue;
+    const dots = bytesAt(address, 128 * 64);
+    const seen = Buffer.alloc(dots.length / 8);
+    dots.forEach((dot, i) => { seen[i >> 3] |= dot << (7 - i % 8); });
+    if (!seen.equals(screens.get(device) ?? Buffer.alloc(seen.length)))
+      print(`${clock} screen ${device} ${seen.toString("hex")}`);
+    screens.set(device, seen);
+  }
+}
+
 function printBench() {
   for (let device = 0; device < board.devices(); device++) {
     const contact = Buffer.from(board.memory.buffer, board.device_contact(device));
@@ -111,6 +126,7 @@ function run() {
     printLevels();
     printPitches();
     printStrips();
+    printScreens();
     printLines();
     printWords();
     wake = board.wake_time();

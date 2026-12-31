@@ -12,7 +12,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/page.cmake)
 add_library(smlm_page STATIC)
 smlm_page_board(smlm_page)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
-    whole_period pulled half_turn no_library red_first no_latch one_short)
+    whole_period pulled half_turn no_library red_first no_latch one_short
+    column_right any_address)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} SMLM_PAGE_SEED_${fault})
@@ -42,7 +43,7 @@ function(smlm_page_test name test board)
 	add_executable(${name} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${test}.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/test
 	    ${smlm_root}/tools/smlm-verify
-	    ${PROJECT_SOURCE_DIR}/src)
+	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_link_libraries(${name} PRIVATE ${board} smlm_forbidden_samples
 	    smlm_container_samples smlm_page_vectors
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
@@ -65,7 +66,9 @@ foreach(seed_case IN ITEMS
     "half_turn|test_parts|test_turn|smlm_page_turned_count.32768. is 1024"
     "no_library|test_parts|test_placing|part is 1, expected 0"
     "red_first|test_parts|test_order_of_colors|smlm_page_strip_colors.&strip, LATER..0. is 9, expected 5"
-    "no_latch|test_page|test_strip|strip_shows.0, 9.")
+    "no_latch|test_page|test_strip|strip_shows.0, 9."
+    "column_right|test_parts|test_screen|smlm_ssd1306_glass.&chip, 2, 5. is 159, expected 1"
+    "any_address|test_parts|test_addresses|exchange_at.0x3e, opens, sizeof.opens., 1. is 67, expected 258")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 test)

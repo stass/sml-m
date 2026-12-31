@@ -6,10 +6,11 @@
 #
 # Programs on the board that a page draws. SMLMC builds each, and page_runner, which is in
 # the directory RUNNERS, says what a page would see of it: which level a pin has and when,
-# how bright its light was, how high its buzzer sounds, the colors of its strip, and what
-# the program said. The pins of examples/blink are told line by line, and so is every
-# image that the board refuses. The other examples run under presses and turns at stated
-# times, with their own project files, whose contacts are named as the Pico prints them.
+# how bright its light was, how high its buzzer sounds, the colors of its strip, what is on
+# its screen, and what the program said. The pins of examples/blink are told line by line,
+# and so is every image that the board refuses. The other examples run under presses and
+# turns at stated times, with their own project files, whose contacts are named as the Pico
+# prints them.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -29,7 +30,18 @@
 require "fileutils"
 require "timeout"
 
+require_relative "../../../compiler/test/end_to_end/acts"
 require_relative "../../../compiler/test/end_to_end/fault_lines"
+
+# The glass of a screen by the dots that page_runner tells: eight in two digits of hex.
+class ToldGlass < Glass
+  def initialize(told)
+    super()
+    @rows = told.scan(/\h{32}/).map { _1.to_i(16).to_s(2).rjust(128, "0") }
+  end
+
+  def lit?(x, y) = @rows.fetch(y)[x] == "1"
+end
 
 class PageCheck
   EXAMPLES = File.expand_path("../../../examples", __dir__)
@@ -93,6 +105,14 @@ class PageCheck
     button = { at = "GP14", pull = "up" }
     lamp = "GP15"
   TOML
+  # The drawn board has no line of timed pulses, so a room of one temperature and one
+  # humidity takes the place of the sensor of examples/screen, in its two files.
+  A_ROOM = "structure Dht11 = struct fun fahrenheit () = 70 fun percent () = 45 end\n"
+  WITHOUT_SENSOR = { "climate : Dht11.sensor, " => "", "run (climate, Screen" => "run ((), Screen" }.freeze
+  NO_SENSOR = { "\"dht11\", " => "", "climate = { at = \"PULSES\", line = \"GP17\" }\n" => "" }.freeze
+  IN_THE_ROOM = ["70 \u00B0F", "45 %", "", ""].freeze
+  # What the library screen says where nothing answers at its address.
+  UNANSWERED = "no screen answers: look at its four wires, then at its address"
   HELD = <<~TOML
     [[process]]
     name = "main"
@@ -252,6 +272,25 @@ class PageCheck
     found_out("a strip without its last LED", native(image, 60, "_seed_one_short"), seen)
   end
 
+  # The two numbers of the room on the screen, once its glass was dark; and with the
+  # screen's address changed to one at which the board has nothing, the library's words.
+  def prints
+    project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, "screen/screen.#{_1}")) }
+    program = A_ROOM + changed("screen", program, WITHOUT_SENSOR)
+    project = changed("screen", project, NO_SENSOR)
+    seen = run("examples/screen", built("screen", program, toml: project), 200)
+    wrong("examples/screen", "its bench is\n#{seen}") unless seen.include?("\ndevice 0 6 4 I2C #{hex("oled")}\n")
+    lines = seen.scan(/^\d+ screen 0 (\h+)$/).map { |(told)| ToldGlass.new(told).lines }
+    wrong("examples/screen", "at the end it shows #{lines.last}") unless lines.last == IN_THE_ROOM
+
+    elsewhere = built("nowhere", program, toml: changed("screen", project, "0x3C" => "0x3E"))
+    seen = run("a screen at another address", elsewhere, 200)
+    said = seen.scan(/^\d+ said (\h+)$/).flatten.uniq
+    wrong("a screen at another address", "it says #{said}:\n#{seen}") unless said == [hex(UNANSWERED)]
+    wrong("a screen at another address", "it has a part:\n#{seen}") unless seen.include?("\ndevice 0 0 4 I2C ")
+    wrong("a screen at another address", "it is drawn:\n#{seen}") if seen.match?(/^\d+ screen /)
+  end
+
   # A program that waits for no time has something to do at a press, and no sooner.
   def wakes
     image = built("wakes", WAITS_FOR_A_PRESS, toml: BUTTON_AND_LAMP)
@@ -374,8 +413,12 @@ class PageCheck
   # The image of the example, whose project file has each contact under its name here.
   def example(name, contacts)
     project, program = %w[toml sml].map { File.read(File.join(EXAMPLES, name, "#{name}.#{_1}")) }
-    contacts.each { |from, to| project.sub!("\"#{from}\"", "\"#{to}\"") || abort("#{name} has no #{from}") }
-    built(name, program, toml: project)
+    built(name, program, toml: changed(name, project, contacts.to_h { |*names| names.map { "\"#{_1}\"" } }))
+  end
+
+  # The text of the example's file with each of the changes, all of which it has a place for.
+  def changed(name, text, changes)
+    changes.reduce(text) { |old, (from, to)| old.include?(from) ? old.sub(from) { to } : abort("#{name} has no #{from}") }
   end
 
   # The image of the program, whose LED is on the contact pin unless its project file is
@@ -427,6 +470,7 @@ check.follows_the_knob
 check.plays
 check.lights_a_color
 check.runs_a_rainbow
+check.prints
 check.wakes
 if ARGV.size == 5
   check.module_itself

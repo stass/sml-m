@@ -17,6 +17,8 @@
 
 #include "bench.h"
 #include "hand.h"
+#include "i2c_pads.h"
+#include "i2c_pair.h"
 #include "judge.h"
 #include "led_line.h"
 #include "light.h"
@@ -44,8 +46,11 @@ enum {
 
 static_assert(SMLM_PAGE_ARENA_BYTES % SMLM_ARENA_ALIGN == 0);
 
-/* Each device of the board has a GPIO to itself, so the bench has room for all. */
-static_assert(SMLM_PINS <= SMLM_PAGE_BENCH_DEVICES);
+/*
+ * Each device of the board has a GPIO to itself, but for the parts on its one I2C bus,
+ * which share two: so the bench has room for all.
+ */
+static_assert(SMLM_PINS + SMLM_RP2_I2C_PARTS <= SMLM_PAGE_BENCH_DEVICES);
 
 /* The one app of the engine. */
 static const smlm_app_id_t the_app = { .number = 1 };
@@ -160,6 +165,7 @@ clear(void)
 	__builtin_memset(board.levels, 0, sizeof(board.levels));
 	__builtin_memset(board.lights, 0, sizeof(board.lights));
 	__builtin_memset(&board.bench, 0, sizeof(board.bench));
+	smlm_page_i2c_clear();
 	board.line_cut = false;
 	board.lines_lost = 0;
 	board.lines_told = 0;
@@ -394,6 +400,15 @@ smlm_page_device_field_bytes(uint32_t device)
 	const uint32_t bytes = device_at(device)->field.bytes;
 
 	return (bytes < SMLM_NAME_BYTES_MAX ? bytes : SMLM_NAME_BYTES_MAX);
+}
+
+const uint8_t *
+smlm_page_device_dots(uint32_t device)
+{
+	const smlm_page_device_t *at = device_at(device);
+
+	return (at->part == SMLM_PAGE_PART_SCREEN ?
+	    smlm_page_i2c_dots(at->address) : NULL);
 }
 
 bool

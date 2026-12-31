@@ -7,9 +7,9 @@
 /*
  * The parts that a page draws, each apart from any program: how bright a light is and
  * how high a buzzer sounds by the wave on its pin, the level of a button, what a
- * converter counts of a potentiometer, what a strip shows of the bytes on its line;
- * and the rule that places the parts, on the programs of spec/page
- * (smlm_page_vectors.h).
+ * converter counts of a potentiometer, what a strip shows of the bytes on its line, the
+ * dots of a screen by the bytes that it is sent, which part of an I2C bus answers; and the
+ * rule that places the parts, on the programs of spec/page (smlm_page_vectors.h).
  */
 
 #include <math.h>
@@ -17,10 +17,14 @@
 #include <string.h>
 
 #include "hand.h"
+#include "i2c_pair.h"
 #include "light.h"
 #include "page.h"
+#include "pins.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_I2c_device.h"
 #include "smlm_page_vectors.h"
+#include "ssd1306.h"
 #include "strip.h"
 #include "unit.h"
 
@@ -225,6 +229,124 @@ test_longest_strip(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, shown[3 * i], i % 251);
 }
 
+/* The status of a screen: lit, and dark. */
+enum { STATUS_LIT = 0x03, STATUS_DARK = 0x43 };
+
+/*
+ * The chip's voltage on, bytes to the right and then down, column 0 at the left and row 0
+ * at the top, and lit; and a window of the columns 5 and 6 in the pages 2 and 3, whose
+ * bytes are the third.
+ */
+static const uint8_t lights_up[] = { 0x00, 0x8d, 0x14, 0x20, 0x00, 0xa1, 0xc8, 0xaf };
+static const uint8_t opens[] = { 0x00, 0x21, 5, 6, 0x22, 2, 3 };
+static const uint8_t fills[] = { 0x40, 0x01, 0x80, 0xff, 0x00 };
+
+static void
+test_screen(smlm_unit_t *unit)
+{
+	smlm_ssd1306_t chip;
+	uint8_t status;
+
+	smlm_ssd1306_power_on(&chip);
+	smlm_ssd1306_exchange(&chip, opens, sizeof(opens), &status, 1);
+	SMLM_CHECK_EQ(unit, status, STATUS_DARK);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 2, 5), 0);
+	smlm_ssd1306_exchange(&chip, lights_up, sizeof(lights_up), &status, 1);
+	SMLM_CHECK_EQ(unit, status, STATUS_LIT);
+	smlm_ssd1306_exchange(&chip, opens, sizeof(opens), NULL, 0);
+	smlm_ssd1306_exchange(&chip, fills, sizeof(fills), NULL, 0);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 2, 5), 0x01);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 2, 6), 0x80);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 3, 5), 0xff);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 3, 6), 0x00);
+	/* The word for the dark, and then a byte that is no first one. */
+	smlm_ssd1306_exchange(&chip, (const uint8_t[]){ 0x00, 0xae }, 2, NULL, 0);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 3, 5), 0);
+	smlm_ssd1306_exchange(&chip, lights_up, sizeof(lights_up), NULL, 0);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 3, 5), 0xff);
+	smlm_ssd1306_exchange(&chip, (const uint8_t[]){ 0x01 }, 1, NULL, 0);
+	SMLM_CHECK_EQ(unit, smlm_ssd1306_glass(&chip, 3, 5), 0);
+}
+
+/* The board's entry of the bus, or null. */
+static const smlm_device_t *
+bus_entry(void)
+{
+	for (uint32_t i = 0; i < smlm_board.device_count; i++)
+		if (strcmp(smlm_board.devices[i].name, "I2C") == 0)
+			return (&smlm_board.devices[i]);
+	return (NULL);
+}
+
+/*
+ * Sends the bytes to the address, by the driver as the engine calls it, for a reply of
+ * wanted bytes: the first of them; or NOTHING for none; or the case of the answer's error
+ * above ERROR; or BROKEN, where the driver takes no exchange or lends another count.
+ */
+enum { ERROR = 0x100, NOTHING = 0x200, BROKEN = 0x300 };
+
+static uint32_t
+exchange_at(uint32_t address, const uint8_t *sent, uint32_t count, uint32_t wanted)
+{
+	static alignas(SMLM_ARENA_ALIGN) uint8_t place[256];
+	const smlm_device_t *const entry = bus_entry();
+	const smlm_scope_t *const exchange =
+	    &entry->scopes[SMLM_KINDS_OPERATION_I2c_device_exchange];
+	const smlm_scope_t *const outcome =
+	    &entry->scopes[SMLM_KINDS_OPERATION_I2c_device_answer];
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_I2c_device] = {
+		[SMLM_KINDS_PARAMETER_I2c_device_address] = address,
+		[SMLM_KINDS_PARAMETER_I2c_device_speed] = 400000 };
+	smlm_lent_t lent;
+	uint32_t answer;
+
+	if (entry->storage.fixed > sizeof(place))
+		return (BROKEN);
+	memset(place, 0, sizeof(place));
+	entry->configure(entry->state, entry->ready, place, parameters, NULL, 0);
+	if (exchange->open(place, wanted, 0, 0, &lent) != 0 || lent.length < count)
+		return (BROKEN);
+	memcpy(lent.room, sent, count);
+	exchange->close(place, count);
+	/* No time passes before the outcome is there. */
+	answer = (uint32_t)outcome->open(place, 0, 0, 0, &lent);
+	if (answer != 0)
+		return (ERROR | answer);
+	answer = lent.length != wanted ? BROKEN : wanted == 0 ? NOTHING : lent.bytes[0];
+	outcome->close(place, lent.length);
+	return (answer);
+}
+
+/* Two screens, each at its address and with a glass of its own, and nobody at others. */
+static void
+test_addresses(smlm_unit_t *unit)
+{
+	enum { NOBODY = ERROR | SMLM_KINDS_ERROR_I2c_device_answer_NoAnswer };
+
+	smlm_page_i2c_clear();
+	SMLM_CHECK_EQ(unit, exchange_at(0x3e, opens, sizeof(opens), 1), NOBODY);
+	SMLM_CHECK_EQ(unit, exchange_at(0x3c, lights_up, sizeof(lights_up), 1),
+	    STATUS_LIT);
+	SMLM_CHECK_EQ(unit, exchange_at(0x3d, opens, sizeof(opens), 1), STATUS_DARK);
+	SMLM_CHECK_EQ(unit, exchange_at(0x68, opens, 0, 1), NOBODY);
+	/* As the board's controller has it, an address alone is no question. */
+	SMLM_CHECK_EQ(unit, exchange_at(0x68, opens, 0, 0), NOTHING);
+	(void)exchange_at(0x3c, opens, sizeof(opens), 1);
+	(void)exchange_at(0x3c, fills, sizeof(fills), 1);
+	/* The first byte of the picture is the column 5 from the row 16 down. */
+	for (uint32_t row = 16; row < 24; row++)
+		SMLM_CHECK_EQ(unit, smlm_page_i2c_dots(0x3c)[
+		    row * SMLM_PAGE_SCREEN_COLUMNS + 5], row == 16);
+	SMLM_CHECK_EQ(unit, smlm_page_i2c_dots(0x3c)[23 * SMLM_PAGE_SCREEN_COLUMNS + 6],
+	    1);
+	SMLM_CHECK_EQ(unit, smlm_page_i2c_dots(0x3d)[23 * SMLM_PAGE_SCREEN_COLUMNS + 6],
+	    0);
+	SMLM_CHECK(unit, smlm_page_i2c_dots(0x3e) == NULL);
+	/* The next program finds each of them as it is with its first power. */
+	smlm_page_i2c_clear();
+	SMLM_CHECK_EQ(unit, exchange_at(0x3c, opens, sizeof(opens), 1), STATUS_DARK);
+}
+
 static void
 test_placing(smlm_unit_t *unit)
 {
@@ -252,6 +374,8 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_order_of_colors),
 		SMLM_UNIT_CASE(test_frames_of_a_strip),
 		SMLM_UNIT_CASE(test_longest_strip),
+		SMLM_UNIT_CASE(test_screen),
+		SMLM_UNIT_CASE(test_addresses),
 		SMLM_UNIT_CASE(test_placing),
 	};
 

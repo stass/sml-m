@@ -14,6 +14,8 @@ function(smlm_page_board name)
 	target_sources(${name} PRIVATE ${page}/page.c ${page}/light.c
 	    ${page}/bench.c ${page}/hand.c ${page}/place.c
 	    ${page}/strip.c ${page}/led_line.c
+	    ${page}/i2c_pair.c ${page}/ssd1306.c
+	    ${page}/../bus/bus.c ${page}/../bus/i2c_driver.c
 	    ${page}/board_pico.c ${page}/../pins/analog_driver.c
 	    ${page}/../pins/color_led.c ${page}/../pins/input_driver.c
 	    ${page}/../pins/pin_driver.c

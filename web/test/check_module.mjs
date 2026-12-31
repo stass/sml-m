@@ -9,8 +9,8 @@
 import { readFileSync } from "node:fs";
 
 const OFFERS = [
-  "brightness", "device_colors", "device_contact", "device_field", "device_field_bytes", "device_leds",
-  "device_part", "device_pin",
+  "brightness", "device_colors", "device_contact", "device_dots", "device_field", "device_field_bytes",
+  "device_leds", "device_part", "device_pin",
   "devices", "level", "line_address", "line_cut", "lines_lost", "memory", "next_line", "pitch",
   "project_room_for", "room_for", "run", "set", "start", "stop", "wake_time", "words", "words_address",
 ];

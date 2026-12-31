@@ -101,6 +101,8 @@ The second drawn board is the Interstate 75 W (section 35), whose socket takes t
 
 **A model is a pure function** of what the program drove and what the visitor set, with the state that the part itself would keep (a screen's dots, its address pointer). It is C with no clock, no page and no state of its own that lies anywhere but with its caller, so a host test runs it with no browser.
 
+**An exchange on a bus takes no time.** Its outcome is there when the program first looks. On a board it comes later by the time of the wires, less than a thousandth of a second for 32 bytes at 400 kHz, and the program waits for it. Here each such wait would be a turn of the worker, whose timer counts whole milliseconds at the least, and a full glass goes out in more than thirty exchanges: with the wires' time a game would be slower in the page than on the board. The cost is that a program which its bus alone holds back runs faster in the page. One that goes by the clock, as a game with its frames does, keeps its pace.
+
 **A chip has one model, for the page and for the gate's runner.** The runner of the gate (`runtime/test/app_runner.c`) has parts of its own on a program's devices. Two models of one screen could differ, and then a game would be right in the gate and wrong on the page. So what a chip does with the bytes or the pulses of its data sheet is one source, a pure function as every model here, and both are built with it: the SSD1306 with its memory and its settings, and the answer of a DHT11 and of a DHT22 to a start, from a temperature and a humidity. What the runner adds stays the runner's and lies outside the model: a part that is unplugged or loses its power at a stated exchange, an answer that is cut short or damaged, a look at the glass by a byte that no chip has. A real part's ideal model has none of these, and the page none of the runner's.
 
 The runner's button and its knob are no models. They are scripts, which count the reads of a program and answer the next value whatever the contact's pull is, so that a program's acts do not depend on time. The page's button and potentiometer are what a hand sets at a moment, below the driver of the pin. There is nothing of one in the other to share.
@@ -128,7 +130,7 @@ The page prints this table beside the board, in these words or shorter ones.
 | The language, its results, floating point bit for bit, and its faults | Speed: the page is as fast as the visitor's computer, far faster than a board, and no figure of it says anything of a board |
 | The project file, the names of the contacts, and every refusal of a load | Timing: a wait ends up to a few milliseconds late, and a hidden tab pauses everything |
 | The fault when the memory runs out, and the memory a program can count on; a board may have a little more | Electricity: a contact is high or low, never in between; nothing is damaged by a wrong wire; a part needs no supply |
-| The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself; a buzzer shows its pitch and makes no sound |
+| The drivers above the pin, the libraries, and the bytes and pulses that a part is sent | Parts: only those of the table above, each an ideal one that never fails by itself, and what goes over a bus is there at once; a buzzer shows its pitch and makes no sound |
 | Processes, messages, restarts, what a program says | What the drawn board lacks: radio, USB keyboard, recorded sound, values kept without power |
 
 ### One build, one run
@@ -236,7 +238,7 @@ Each check is paired with a seeded fault that it must catch.
 
 | Check | Passes when | Seeded fault that it catches |
 |---|---|---|
-| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's; a strip shows what its bytes mean once its line has rested | A column drawn one to the right; a bit of the humidity exchanged; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply; an LED's bytes taken in another order; a frame that follows before the line has rested |
+| The parts' models, on a host with no browser (`make gate`) | A screen's model shows the dots that the library's bytes mean; a thermometer's pulses read back as the slider's values; a light's share is the pin's; a strip shows what its bytes mean once its line has rested | A column drawn one to the right; a bit of the humidity exchanged; a screen that answers at every address; a share that counts changes instead of time; a wave whose period is taken for its high time; a knob that reaches half the supply; an LED's bytes taken in another order; a frame that follows before the line has rested |
 | The rule that places the parts, on every program of the cases of `spec/page` (`make gate`) | Each device has the part that the specification derives | A rule with no look at the libraries |
 | The examples on the drawn board, natively, by the port's own runner (`make gate`) | Each example's acts at its devices are as its test states, under scripted presses and turns | A button that answers the pull's level when down; a strip one LED short |
 | The compiler's module against `smlmc` (`make check-web`) | The same image bytes for every program of `examples/`, `bench/` and the compiler's end-to-end corpus, and later for generated programs under a fixed seed (plan Y1.8); the same diagnostic for every refused program | One mended place put back: no image, and the words for a number too wide. The same with one operator let through: other bytes. A literal too wide for the module: no module |
@@ -261,8 +263,8 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 | What | Figure |
 |---|---|
-| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs, analog inputs and color LEDs, the parts on those, the Pico's contacts | 237 KB; 99 KB by gzip, 83 KB by Brotli |
-| Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict, for the words, for the bench and for a strip's colors | 704 KiB |
+| The board's module: the runtime, the verdict, `smlm`'s words, the drivers of pins, PWM outputs, analog inputs, color LEDs and the I2C bus, the parts on those, the Pico's contacts | 243 KB; 102 KB by gzip, 86 KB by Brotli |
+| Its memory, all of it there from the start: a stack, the constants, the arena, room for an image, for its verdict, for the words, for the bench, for a strip's colors, and for two screens with the dots of one | 704 KiB |
 | Making the module, then judging, loading and starting `blink`, the median of 21 processes on a busy machine | 1.9 ms, then 3.4 ms |
 | `richards`, 200 rounds: the module under Node against `smlm` | 2.16 s against 1.81 s, 1.20 times |
 | `fannkuch`, 1,000 rounds | 3.89 s against 2.42 s, 1.61 times |

@@ -25,6 +25,7 @@ typedef struct smlm_page_device {
 	const char		*contact;	/* as the board prints it */
 	uint32_t		 pin;		/* the first of its contacts, a GPIO */
 	smlm_page_part_t	 part;
+	uint8_t			 address;	/* on its bus, or 0 */
 	uint32_t		 leds;		/* of a strip, by the project file */
 } smlm_page_device_t;
 
