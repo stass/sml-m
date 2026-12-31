@@ -58,18 +58,20 @@ The first seven need nothing that sections 44 and 46 do not have. The racer and 
 
 ## The six
 
-| Game | Part and keys | How it plays | What it needs beyond sections 44 and 46 |
-|---|---|---|---|
-| *Gaps* | The kit's screen, one button, the buzzer | The flier falls, and a press lifts it. Walls come from the right, each with a gap, and the score is the walls passed. | Nothing |
-| *Snake* | The micro:bit, `A` and `B` | The snake goes on by itself. `A` turns it left and `B` right, a bite makes it longer, and it ends at its own tail. The apple blinks, since an LED has one color. | `Screen.grid` (plan row L4.5) |
-| *Wall* | The T-Deck, the trackball | The ball brings down a wall of forty colored bricks. The bat follows the ball of the board, and where a ball strikes it says which way that ball goes on. A ball that passes the bat is lost, and a game has three. | Nothing: the first game of section 46 with a wall |
-| *Rocks* | The kit's screen, four buttons, the buzzer | The ship turns left and right, pushes, drifts on, and shoots. A rock that is hit breaks into two smaller ones, and a wave ends when none is left. The next one is faster. | `Screen.lines`; `Tone.next` |
-| *Bends* | The kit's screen, two buttons, the buzzer; in color on the panel with the board's `A` and `B` | The road runs to the horizon and bends. The car drifts to the outside of a bend, the two buttons steer against it, and the score is the way made before a car ahead is hit. | `Screen.lines` on the kit's screen; nothing on the panel |
-| *Roll* | The micro:bit, tilted | One LED is the marble, and it rolls to the edge that is lowest. Another LED waits, and each time the marble reaches it the next one must be reached sooner. | The motion sensor as a library, `lsm303agr` (section 37) |
+This section is the list of the games: each program that moves things on a screen is named here, and each that is named here is in `examples/` and on the guide's page, by the same name and with a picture ("Verification", "The list").
+
+| Game | Its example | Part and keys | How it plays | What it needs beyond sections 44 and 46 |
+|---|---|---|---|---|
+| *Gaps* | `examples/gaps` | The kit's screen, one button, the buzzer | The flier falls, and a press lifts it. Walls come from the right, each with a gap, and the score is the walls passed. | Nothing |
+| *Snake* | `examples/snake_leds`; `examples/snake` on the kit's screen with two buttons | The micro:bit, `A` and `B` | The snake goes on by itself. `A` turns it left and `B` right, a bite makes it longer, and it ends at its own tail. The apple blinks, since an LED has one color. | `Screen.grid` (plan row L4.5) |
+| *Wall* | `examples/wall` | The T-Deck, the trackball | The ball brings down a wall of forty colored bricks. The bat follows the ball of the board, and where a ball strikes it says which way that ball goes on. A ball that passes the bat is lost, and a game has three. | Nothing: the first game of section 46 with a wall |
+| *Rocks* | `examples/rocks` | The kit's screen, four buttons, the buzzer | The ship turns left and right, pushes, drifts on, and shoots. A rock that is hit breaks into two smaller ones, and a wave ends when none is left. The next one is faster. | `Screen.lines`; `Tone.next` |
+| *Bends* | `examples/bends`, on the kit's screen | The kit's screen, two buttons, the buzzer; in color on the panel with the board's `A` and `B` | The road runs to the horizon and bends. The car drifts to the outside of a bend, the two buttons steer against it, and the score is the way made before a car ahead is hit. | `Screen.lines` on the kit's screen; nothing on the panel |
+| *Roll* | `examples/roll` | The micro:bit, tilted | One LED is the marble, and it rolls to the edge that is lowest. Another LED waits, and each time the marble reaches it the next one must be reached sooner. | The motion sensor as a library, `lsm303agr` (section 37) |
 
 *Quick* is the one to take in *Roll*'s place if the sensor's library is not wanted for the release: it needs the LEDs and the two buttons alone. *Hop* and *Rally* need nothing either, and are the next two.
 
-The first game of section 46, a ball that a bat keeps in the air, stays the guide's first: it is what the page builds up to, and it is no part of this list.
+The first game of section 46, a ball that a bat keeps in the air, stays the guide's first: `examples/catch` is what the page builds up to. It is on the page's list and is none of the six.
 
 ## The additions
 
@@ -218,6 +220,7 @@ Each game's proof has two halves: a scripted play over the runner's stand-in chi
 | A row of pitches | Over the runner's PWM output: the pitches of a row are set in order, one for each call, and silence follows the last; a row replaced in its midst goes on with the new one | A last pitch that is not followed by silence |
 | Images | A program of section 44's or 46's examples has the same image, byte for byte, with the additions in the library and without them. A program that names `Screen.lines` grows by no more than the figure of "Costs" | A case for lines in `put`; a font that a program of lines carries |
 | Each of the six, scripted | The example is built and run on the desk with its presses. After stated frames the glass, or the 25 LEDs, or the panel's colors, is a committed picture; the score that the play must reach is on it; the pitches that the play must sound were set | One change of the program that a player would notice, a different one for each game: a gap that does not move, a snake that does not grow, a ball that passes through a brick, a rock that does not break, a road that does not bend, a marble that rolls uphill |
+| The list | Each example named in "The six" is in `examples/`; each example that calls `Screen.frame` is named there; the guide's page lists the same ones by the same names, each with the committed picture of its scripted play, drawn as the build draws it | An example that the list lacks; a name in the list that has no example; a dot of a picture that the game does not draw |
 | Each of the six, counted | The steps, bytes and exchanges of a frame of the scripted play stay under the game's figure of "Costs" | The list of things turned round at each frame |
 | Each of the six, by hand | A person plays for a minute on the real part and says that it answers the keys; the time of a frame is taken on the board and goes to the records repository and to "Costs" | None: a person plays |
 

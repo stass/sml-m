@@ -435,7 +435,8 @@ stage-smlmc: kinds-c
 # their tables (compiler/test/end_to_end/reference.rb).
 # Then the Bluetooth programs of examples/, its games and the programs that
 # docs/language/games.md prints, built and run on a desk
-# (compiler/test/end_to_end/desk.rb), each program that the pages about parts print
+# (compiler/test/end_to_end/desk.rb), the games held to one list and to their pictures
+# (compiler/test/end_to_end/games.rb), each program that the pages about parts print
 # (compiler/test/end_to_end/parts.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
 # Then every cell of the fonts against its file, and the images of programs that
@@ -493,6 +494,8 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/desk.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' examples \
 	    docs/design/31-bluetooth.md '$(abspath $(BUILD))/desk'
+	$(RUBY) compiler/test/end_to_end/games.rb examples docs/design/50-first-games.md \
+	    docs/language/games.md '$(abspath $(BUILD))/games'
 	$(RUBY) compiler/test/end_to_end/parts.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' docs/language examples \
 	    '$(abspath $(BUILD))/parts'

@@ -622,6 +622,10 @@ def one_game(glasses, words = "Game over")
   [glasses[over].line(1), glasses.first(over), glasses.drop(over + 1)]
 end
 
+# What is wrong with the picture of this game that is kept, which is its glass at this frame, and which
+# the page of the games shows (games.rb).
+def pictured(name, game, frame) = Pictures.against(name, game[frame]&.dots || [])
+
 # What a run took: the steps, and the bytes and the exchanges of the screen.
 def taken(acts, screen)
   sent = acts.sent(screen)
@@ -657,8 +661,9 @@ catches = lambda do |acts|
   if said != "score 5" then "the game ends with #{said.inspect}"
   elsif scores != SCORES then "it shows the scores #{scores}"
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 23, 104, 127] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
+  elsif (falls = game.last(2).map { _1.dots(0, 63, 128, 1).first.count("1") }) != [2, 0] then "at the end the lowest row has #{falls} dots of the ball"
   elsif behind.empty? || score_on(behind.first) != "0" then "no game follows"
-  else Pictures.against("catch", game.last.dots) || dear_play(acts, steps: 4_292, bytes: 54.9, exchanges: 5)
+  else pictured("catch", game, 500) || dear_play(acts, steps: 4_292, bytes: 54.9, exchanges: 5)
   end
 end
 played = { hands: CATCHES, lines: 60_000, stop: 26_500 }
@@ -666,6 +671,7 @@ games.holds("catch", **played, &catches)
 { "a ball that touches the bat on its way up hit again" => { "dy > 0 andalso " => "" },
   "a bat that leaves the screen" => { "Int.max (batX - 3, 0)" => "batX - 3" },
   "a ball that flies through the bat" => { "else if isHit then ~1 else dy" => "else dy" },
+  "a ball that is lost before it is gone" => { "if y < 64" => "if y < 62" },
   "a score that is not shown" => { "Int.toString score)), bat" => "\"0\")), bat" },
   "a list that is turned round at each frame" => { "(screen, [(0" => "(screen, (if y mod 2 = 0 then List.rev else fn things => things) [(0" } }.each do |what, change|
   games.caught(what, "catch", program: change, **played, &catches)
@@ -705,7 +711,7 @@ bites = lambda do |acts|
   elsif maps.last.map { _1.tr("o", ".") } != BITTEN then "at the end it is #{maps.last}"
   elsif across.size < 4 then "the next snake turns at its step #{across.size}"
   elsif down.zero? || rows.last.max != 4 then "the next snake goes down #{down} times and then lies in the rows #{rows.last}"
-  else dear_play(acts, steps: 4_399, bytes: 36, exchanges: 6)
+  else pictured("snake", game, 12) || dear_play(acts, steps: 4_399, bytes: 36, exchanges: 6)
   end
 end
 played_too = { hands: TURNS, lines: 40_000, stop: 9_000 }
@@ -770,6 +776,7 @@ crawls = lambda do |acts|
   elsif !times.sum.between?(420, 450) || times[1..3].any? { !_1.between?(90, 135) } then "between two steps the pictures stay for #{times}"
   elsif (still = game.last.last) < 900 then "the snake stands still for #{still} at the end"
   elsif next_crawled != CRAWLED_NEXT then "the next snake goes\n#{next_crawled.join("\n")}"
+  else Pictures.against("snake_leds", game[43].first)
   end
 end
 played_on_leds = { hands: TURNS_ON_LEDS, lines: 60_000 }
@@ -862,7 +869,7 @@ flies = lambda do |acts|
   elsif tops.last(20) != [0] * 20 then "at the top the flier is at #{tops.last(20)}"
   elsif falls.last != 55 || fallen.last.dots(24, 60, 9, 4) != FLIER.first(4) then "the flier falls to #{falls.last} and then not to 60"
   elsif sounds.first(expected.size) != expected then "it sounds #{sounds}"
-  else dear_play(acts, steps: 9_710, bytes: 169, exchanges: 13.3)
+  else pictured("gaps", game, 180) || dear_play(acts, steps: 9_710, bytes: 169, exchanges: 13.3)
   end
 end
 flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
@@ -906,7 +913,8 @@ drifts = lambda do |acts|
   elsif headings.uniq.size != 20 || # sixteen, and four with the shot over the ship
          above.uniq.size != 1 then "the next ship has #{headings.uniq.size} headings, and at the end there is #{above.last}"
   elsif heard != HEARD then "it sounds #{heard}"
-  else Pictures.against("rocks", game.last.dots) || dear_play(acts, steps: 13_600, bytes: 120, exchanges: 10.8)
+  elsif game.last.dots(107, 56, 2, 2) != %w[11 11] then "the last shot is not in front of the ship, which moves"
+  else pictured("rocks", game, 325) || dear_play(acts, steps: 13_600, bytes: 120, exchanges: 10.8)
   end
 end
 sailed = { hands: VOYAGE, lines: 40_000, stop: 19_300 }
@@ -1116,7 +1124,7 @@ drives = lambda do |acts|
   elsif places.minmax != [0, 111] then "the car goes from #{places.min} to #{places.max}"
   elsif rise != rise.sort || [rise.first, rise.last, first.max] != [200, 420, 420] then "the hum goes from #{rise.first} to #{rise.last} and is #{first.max} at the most"
   elsif third.last(10) != [100] * 10 then "the car on the grass ends at a hum of #{third.last(10)}"
-  else Pictures.against("bends", game.last.dots) || dear_play(acts, steps: 30_570, bytes: 373, exchanges: 14.2)
+  else pictured("bends", game, 450) || dear_play(acts, steps: 30_570, bytes: 373, exchanges: 14.2)
   end
 end
 driven = { hands: STEERS, lines: 90_000, stop: 32_000 }

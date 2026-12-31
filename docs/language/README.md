@@ -27,7 +27,7 @@ have every function, for looking things up. Whoever knows Standard ML can begin 
 | Play a tune | [Playing a tune](tones.md) |
 | Turn a servo, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
 | Show text and pictures | [Text and pictures on a small screen](screens.md) |
-| Make a game | [A small game on a small screen](games.md) |
+| Choose a game, or make one | [A small game on a small screen](games.md) |
 
 ## Know what goes on around the board
 

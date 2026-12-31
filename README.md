@@ -328,6 +328,7 @@ handed its pin.
   is the snake on a micro:bit's own LEDs and buttons, and in
   [examples/roll](examples/roll/roll.sml) you tilt that board to roll a marble to a light.
   [examples/bends](examples/bends/bends.sml) is a racer whose road runs to the horizon.
+  [A list](docs/language/games.md#choose-a-game) shows a picture of each and the parts it needs.
   Nobody has played them on a board yet.
 - **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
   [a sensor of distance](docs/language/distance.md) and

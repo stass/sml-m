@@ -2,8 +2,41 @@
 
 A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
 step is a whole program that shows something. Behind them come a snake, which a micro:bit plays too, with
-nothing wired; a game with one button; a ship among rocks; a game in color on the T-Deck; one that is
-played by tilting a micro:bit; and what to know of a moving picture.
+nothing wired; a game with one button; a ship among rocks; a road that bends; a game in color on the
+T-Deck; one that is played by tilting a micro:bit; and what to know of a moving picture.
+
+## Choose a game
+
+Each game is one of the examples, a program that you can read to its end and change. Look first at what
+you have: a board, and the parts beside it.
+
+| | Game | Board and parts | Your hands | Sound |
+|---|---|---|---|---|
+| ![A ball above a bat](pictures/catch.svg) | [**Catch**](#1-a-ball-that-moves): keep a ball in the air with a bat. [`examples/catch`](../../examples/catch/catch.sml) | Raspberry Pi Pico, the small screen, two buttons | Two buttons: left and right | None, until you [add a buzzer](#change-it-for-fun) |
+| ![A snake of five squares and an apple](pictures/snake.svg) | [**Snake**](#a-snake): eat apples and grow, and do not bite yourself. [`examples/snake`](../../examples/snake/snake.sml) | Raspberry Pi Pico, the small screen, two buttons | Two buttons: turn left and turn right | None |
+| ![A snake of six LEDs and an apple](pictures/snake_leds.svg) | [**Snake**](#the-snake-on-a-microbit) on 25 LEDs. [`examples/snake_leds`](../../examples/snake_leds/snake_leds.sml) | BBC micro:bit V2, nothing else | Its buttons `A` and `B`: turn left and turn right | None |
+| ![A flier between two walls](pictures/gaps.svg) | [**Gaps**](#a-game-with-one-button-and-a-buzzer): fly through the gaps in the walls. [`examples/gaps`](../../examples/gaps/gaps.sml) | Raspberry Pi Pico, the small screen, one button, a buzzer | One button: up | A beep for each wall, and a fall of notes at the end |
+| ![A ship and four rocks](pictures/rocks.svg) | [**Rocks**](#a-ship-among-rocks): shoot the rocks before one hits your ship. [`examples/rocks`](../../examples/rocks/rocks.sml) | Raspberry Pi Pico, the small screen, four buttons, a buzzer | Four buttons: turn left, turn right, push, shoot | A sound for each shot and for each hit |
+| ![A car on a road, and another one ahead](pictures/bends.svg) | [**Bends**](#a-road-that-bends): stay on the road, and pass the cars ahead. [`examples/bends`](../../examples/bends/bends.sml) | Raspberry Pi Pico, the small screen, two buttons, a buzzer | Two buttons: left and right | A hum that rises with the speed, and three falling notes at the end |
+| ![A wall of colored bricks, a ball and a bat](pictures/wall.svg) | [**Wall**](#a-game-in-color-on-the-t-deck): break a wall of colored bricks. [`examples/wall`](../../examples/wall/wall.sml) | LilyGO T-Deck, nothing else | Its trackball: roll left and right | None |
+| ![Two lit LEDs, the marble and the light](pictures/roll.svg) | [**Roll**](#a-game-that-you-tilt-on-the-microbit): roll a marble to the light before its time is over. [`examples/roll`](../../examples/roll/roll.sml) | BBC micro:bit V2, nothing else | Tilt the board; no button | None |
+
+The small screen is one of 128 by 64 dots with the chip SSD1306 ([which screen](screens.md)).
+
+**Nobody has played these games on a board yet.** They are played on a computer that stands in for the
+screen, the buttons and the sensor, each time that SML/M is tested. Each picture is what a game showed
+there, dot by dot. The pictures are files in the directory `pictures` beside this page, and a browser
+opens them.
+
+**What each part lacks for sound:**
+
+- **The small screen** has no speaker, and neither has the Pico. A passive piezo buzzer costs one more pin,
+  and it plays one note at a time ([what to wire](tones.md#what-to-wire)).
+- **The micro:bit V2** has a speaker, but programs cannot use it yet, nor play notes on a buzzer
+  there. So Snake and Roll are silent.
+- **The T-Deck** has a speaker too, and programs cannot use that one yet either. So Wall is silent.
+
+## What you need for the first game
 
 You have made [an LED blink](../guide/1-first-blink.md), and you have
 
@@ -12,9 +45,6 @@ You have made [an LED blink](../guide/1-first-blink.md), and you have
 - a small screen of 128 by 64 dots with the chip SSD1306, as many kits have it
   ([which screen](screens.md)),
 - two push buttons.
-
-Nobody has played these games on a board yet. They are played on a computer that stands in for the
-screen and the buttons, each time that SML/M is tested.
 
 ## The wiring
 
@@ -240,7 +270,9 @@ and nobody notices.
 Two more things that make it dear:
 
 - **A list that changes its order.** Things are compared one after the other, so hand them over in the
-  same order each time. A new thing goes to the front or to the end.
+  same order each time. A new thing goes to the front or to the end. `List.map`, `List.filter` and
+  `List.partition` keep the order. `List.foldl` with `::` gives a list back turned round. When the next frame
+  starts from that list, the order changes in every frame, and things that did not move are sent again.
 - **A slow bus.** Without `speed = 400000` in the project file, sending takes four times as long.
 
 When a frame takes too long, the game runs slower. Nothing jumps and nothing is left out.
