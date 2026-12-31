@@ -868,8 +868,8 @@ end
 flown = { hands: LIFTS, lines: 40_000, stop: 21_000 }
 games.holds("gaps", **flown, &flies)
 { "gaps that are all in one place" => { "4 + Random.below 31" => "19" },
-  "a flier that goes through walls" => { " orelse List.exists (fn box => Screen.overlap (flier, box)) wallBoxes" => "" },
-  "a flier that falls through the ground" => { "height div 4 > 58 orelse " => "" },
+  "a flier that goes through walls" => { "\n      orelse List.exists (fn box => Screen.overlap (flier, box)) wallBoxes" => "" },
+  "a flier that falls through the ground" => { "height div 4 > 58\n      orelse " => "" },
   "a flier that leaves the screen at the top" => { "Int.max (height + speed, 0)" => "height + speed" },
   "a press that lifts at each frame" => { "isDown andalso not wasDown" => "isDown" },
   "a press of the last game that lifts the next flier" => { "walls, 0, true)" => "walls, 0, false)" },

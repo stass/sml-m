@@ -6,7 +6,7 @@ import { madeBuilder, type Page as BuildersPage } from "./builder.ts";
 import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
 import { madeDesk } from "./desk.ts";
 import { madeFigures } from "./figures.ts";
-import { madeHands } from "./hands.ts";
+import { madeHands, type Dial } from "./hands.ts";
 import { constants, library, type Library, type Mark, type Part, type Placed } from "./page_tables.ts";
 import { madePicture } from "./picture.ts";
 import { madePlayer, type Program } from "./player.ts";
@@ -16,7 +16,8 @@ import { canStand, type Placeable } from "./wiring.ts";
 
 const HINT = "Point at a pin, a part or a line of the project file.";
 const WORDS: Readonly<Record<Placeable, string>> = {
-  light: "a light", button: "a button", potentiometer: "a knob", buzzer: "a buzzer",
+  light: "a light", button: "a button", potentiometer: "a knob", buzzer: "a buzzer", strip: "a strip of color LEDs",
+  screen: "a screen", dht11: "a thermometer", dht22: "a thermometer",
 };
 const called = (part: Part): string => (canStand(part) ? WORDS[part] : "nothing that this page draws");
 
@@ -122,10 +123,7 @@ const player = madePlayer({
     builder.load();
   },
   shown(message) {
-    for (const { device, reading } of message.changes) {
-      if (typeof reading !== "number") continue;
-      picture.show(device, reading);
-    }
+    for (const { device, reading } of message.changes) picture.show(device, reading);
     console.print(saidIn(message));
     const faults = message.lines.flatMap(({ marks }) => marks);
     if (faults.length > 0) desk.mark(faults.slice(-1));
@@ -150,9 +148,11 @@ function boardFell(): void {
   renewBoard("The board failed at this program, which is a defect of this page, and was reset.");
 }
 
+const dial = (of: Dial["of"]): Dial =>
+  ({ of, slider: byId(of) as HTMLInputElement, label: byId(`${of}-dial`), told: byId(`${of}-told`) });
 const hands = madeHands({
   key: over.button, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
-  picture, does: player.set,
+  dials: [dial("temperature"), dial("humidity")], picture, does: player.set,
 });
 
 function ownStorage(): Storage | undefined {

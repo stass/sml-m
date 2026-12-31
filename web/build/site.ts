@@ -43,20 +43,21 @@ const programFile = (name: string): string => join("examples", name, `${name}.sm
 const projectFile = (name: string): string => join(WEB, "examples", `${name}.toml`);
 const program = (name: string): string => read(programFile(name));
 
-// The contacts of the board's table and of its LED, each with the number of its GPIO.
-function boardsContacts(): Map<string, number> {
+// The names of these lists of the board's table, each with the number of its first GPIO.
+function boardsContacts(...lists: string[]): Map<string, number> {
   const header = read(CONTACTS);
   const list = (name: string): string =>
     new RegExp(`#define\\s+${name}\\(ROW\\)((?:.*\\\\\\n)*.*)`).exec(header)?.[1] ?? refuse(`${CONTACTS} has no ${name}`);
-  const rows = [...(list("SMLM_PICO_CONTACTS") + list("SMLM_PICO_LED")).matchAll(/ROW\(\w+, "([^"]+)", (\d+)\)/g)];
+  const rows = [...lists.map(list).join("").matchAll(/ROW\(\w+, "([^"]+)", (\d+)\)/g)];
   return new Map(rows.map(([, name, pin]) => [name!, Number(pin)]));
 }
 
-// The name in the picture of each contact of the board, which prints some under two.
-// Each that the picture has is one of the board's, and each GPIO that the board takes to
-// a contact is in the picture once.
-function picturesContacts(picture: string): Record<string, string> {
-  const board = boardsContacts();
+// The names in the picture of each contact of the board, which prints some under two: one
+// of a pin, and two of a pair for the I2C bus, its data and its clock.  Each pin that the
+// picture has is one of the board's, and each GPIO that the board takes to a contact is
+// in the picture once.
+function picturesContacts(picture: string): Record<string, readonly string[]> {
+  const board = boardsContacts("SMLM_PICO_CONTACTS", "SMLM_PICO_LED");
   const named = pictured(picture);
   const strange = named.filter((name) => !board.has(name));
   if (strange.length > 0) refuse(`the picture names contacts that the board has not: ${strange.join(", ")}`);
@@ -64,11 +65,15 @@ function picturesContacts(picture: string): Record<string, string> {
   const missing = [...board].filter(([, pin]) => !pins.includes(pin)).map(([name]) => name);
   if (missing.length > 0) refuse(`the picture lacks contacts of the board: ${missing.join(", ")}`);
   if (new Set(pins).size < pins.length) refuse("the picture has a contact twice");
-  return Object.fromEntries([...board].map(([name, pin]) => [name, named[pins.indexOf(pin)]!]));
+  const pinned = (pin: number): string => named[pins.indexOf(pin)] ?? refuse(`the picture has no GPIO ${pin}, which a pair has`);
+  return Object.fromEntries([
+    ...[...board].map(([name, pin]) => [name, [pinned(pin)]]),
+    ...[...boardsContacts("SMLM_PICO_I2C")].map(([name, data]) => [name, [pinned(data), pinned(data + 1)]]),
+  ]);
 }
 
 // The page's own code, checked and turned into JavaScript.
-function compiled(contacts: Record<string, string>, into: string): void {
+function compiled(contacts: Record<string, readonly string[]>, into: string): void {
   const code = join(work, "code");
   mkdirSync(code);
   for (const path of globSync(join(WEB, "*.ts"))) {
@@ -79,8 +84,8 @@ function compiled(contacts: Record<string, string>, into: string): void {
   copyFileSync(join(WEB, "tsconfig.json"), join(code, "tsconfig.json"));
   copyFileSync(join(tables, "page_tables.ts"), join(code, "page_tables.ts"));
   writeFileSync(join(code, "contacts.ts"),
-    `// The board's contacts, each with its name in the picture.\n` +
-    `export const contacts: Readonly<Record<string, string | undefined>> = ${JSON.stringify(contacts, null, 2)};\n`);
+    `// The board's contacts, each with the names of its pins in the picture.\n` +
+    `export const contacts: Readonly<Record<string, readonly string[] | undefined>> = ${JSON.stringify(contacts, null, 2)};\n`);
   const checker = join(typescript, "lib/tsc.js");
   if (!existsSync(checker)) refuse("TypeScript is not here: make fetch-web fetches it");
   const command = [checker, "-p", code, "--outDir", into];
@@ -157,14 +162,14 @@ function shipped(answers: ReadonlyMap<string, Answer>, into: string): void {
 }
 
 // An example's project file: its text, the libraries that it names and the contacts of
-// its devices.
+// its devices; for the recorder of timed pulses, the contact of its line.
 type Project = { readonly text: string; readonly libraries: readonly string[]; readonly contacts: readonly string[] };
 
 function projectOf({ name }: Example, { libraries }: Answer): Project {
   const text = read(projectFile(name));
   const [, devices] = /^\[devices\]\n((?:.+\n)*)/m.exec(text) ?? refuse(`${name}.toml has no devices`);
   const contacts = devices!.trimEnd().split("\n").map((line) =>
-    /^\w+ = (?:\{ at = )?"([^"]+)"/.exec(line)?.[1] ?? refuse(`${name}.toml has a device with no contact: ${line}`));
+    /^\w+ = (?:\{ at = (?:"PULSES", line = )?)?"([^"]+)"/.exec(line)?.[1] ?? refuse(`${name}.toml has a device with no contact: ${line}`));
   return { text, libraries, contacts };
 }
 

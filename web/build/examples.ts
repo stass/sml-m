@@ -27,6 +27,18 @@ export const examples: readonly Example[] = [
     says: "Two processes. One plays a tune, and this page shows each pitch and makes no sound. The other waits for the button.",
   },
   {
+    name: "rainbow", tab: "Rainbow",
+    says: "A function gives each LED its color, 50 times a second. In the project file, change pixels to 90 and press Run.",
+  },
+  {
+    name: "screen", tab: "Room",
+    says: "A sensor's two numbers on a small screen, drawn larger than it is. Move the sliders. It takes four seconds until both are read.",
+  },
+  {
+    name: "gaps", tab: "Game",
+    says: "Fly through the gaps. Press the button on the board, and from then on the space bar presses it too.",
+  },
+  {
     name: "restart", tab: "Mistake",
     says: "Two processes. One divides by zero every four seconds and is started again. The light never misses a beat.",
   },

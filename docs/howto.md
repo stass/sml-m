@@ -6679,7 +6679,7 @@ Run from repo root.
   `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
   `board_worker.ts` (the same on a real worker), `picture.ts` (the parts on the bench + their wires),
-  `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press, turn, slider),
+  `wiring.ts` (where all lies, unit 0.1 inch; a wire's way; shared w/ the build), `hands.ts` (press by pointer or key, turn, sliders),
   `programs.ts` (the last example asked for comes, each fetched once),
   `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing.ts`
   the picture, `examples.ts` the list of examples (tab, sentences), contacts compared w/ `pico_contacts.h`, TypeScript -> JavaScript,
@@ -6692,8 +6692,10 @@ Run from repo root.
   `smlm`'s words -> `words_about` of the module. An example's project file for the drawn Pico =
   `web/examples/NAME.toml`, its program = `examples/NAME/NAME.sml`; `make page-parts` builds each such file.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
-  letters or the page breaks them. New part in the picture -> a place in `wiring.ts`, a drawing in
-  `drawing.ts`, a word in `WORDS` (`page.ts`), its reading in `reads` (`board.ts`). Traps: the policy allows no inline
+  letters (75 in a program of more than 12 lines) or the page scrolls them sideways. New part in the
+  picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing.ts`, a word in
+  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `picture.ts` (tested on
+  `web/test/elements.mjs`, stand-ins for a browser's elements). Traps: the policy allows no inline
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once
   nested, so work due at once goes through a `MessageChannel`.

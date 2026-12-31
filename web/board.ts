@@ -28,6 +28,9 @@ type Module = {
   device_contact(device: number): number;
   device_field(device: number): number;
   device_field_bytes(device: number): number;
+  device_leds(device: number): number;
+  device_colors(device: number): number;
+  device_dots(device: number): number;
   // Not 0 where the part took the value.
   set(device: number, what: number, value: number): number;
   next_line(): number;
@@ -57,8 +60,13 @@ const GRANT = 500_000;
 // The longest that a browser's timer waits.  A longer wait goes on behind it.
 const LONGEST_WAIT_MS = 2 ** 31 - 1;
 
-// What a part of the bench shows, with the reading that the page was told last.
-type Reading = { readonly device: number; readonly now: () => number; last: number };
+// What a part of the bench shows, with the reading that the page was told last.  Bytes of
+// the module are there until its next call.
+type Reading = { readonly device: number; readonly now: () => Change["reading"]; last: Change["reading"] };
+
+const isSame = (one: Change["reading"], other: Change["reading"]): boolean =>
+  typeof one === "number" || typeof other === "number" ? one === other
+    : one.length === other.length && one.every((byte, i) => byte === other[i]);
 
 const NEWLINE = 0x0a;
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -174,15 +182,29 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const code = module.device_part(device);
     const shows = showingByCode[code];
     const { width, height } = shows === undefined ? { width: 0, height: 0 } : showing[shows];
+    const part = partByCode[code] ?? "none";
     return {
       field: utf8.decode(bytesAt(module.device_field(device), module.device_field_bytes(device))),
-      part: partByCode[code] ?? "none", contacts: [contactOf(device)], width, height,
+      part, contacts: [contactOf(device)], width: part === "strip" ? module.device_leds(device) : width, height,
     };
   }
 
-  const reads: Readonly<Partial<Record<Part, (pin: number) => number>>> = {
-    light: module.brightness,
-    buzzer: module.pitch,
+  // What a part shows, and what it shows before a program acts.
+  type Read = { readonly now: (device: number) => Change["reading"]; readonly first: (placed: Placed) => Change["reading"] };
+  const reads: Readonly<Partial<Record<Part, Read>>> = {
+    light: { now: (device) => module.brightness(module.device_pin(device)), first: () => 0 },
+    buzzer: { now: (device) => module.pitch(module.device_pin(device)), first: () => 0 },
+    strip: {
+      now(device) {
+        const count = 3 * module.device_leds(device);
+        return bytesAt(module.device_colors(device), count);
+      },
+      first: ({ width }) => new Uint8Array(3 * width),
+    },
+    screen: {
+      now: (device) => bytesAt(module.device_dots(device), showing.screen.width * showing.screen.height),
+      first: ({ width, height }) => new Uint8Array(width * height),
+    },
   };
 
   function run(message: RunMessage): FromBoard {
@@ -193,10 +215,9 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
       return { message: "refused", run: message.run, why, words: text, marks };
     }
     const bench = Array.from({ length: module.devices() }, (_, device) => placed(device));
-    readings = bench.flatMap(({ part }, device) => {
-      const read = reads[part];
-      const pin = module.device_pin(device);
-      return read === undefined ? [] : [{ device, now: () => read(pin), last: 0 }];
+    readings = bench.flatMap((placed, device) => {
+      const read = reads[placed.part];
+      return read === undefined ? [] : [{ device, now: () => read.now(device), last: read.first(placed) }];
     });
     takeTurn();
     // The module's bench has a place for each device that the board can give.
@@ -214,8 +235,9 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const changed: Change[] = [];
     for (const reading of readings) {
       const now = reading.now();
-      if (now !== reading.last) changed.push({ device: reading.device, reading: now, lost: 0 });
-      reading.last = now;
+      if (isSame(now, reading.last)) continue;
+      reading.last = typeof now === "number" ? now : now.slice();
+      changed.push({ device: reading.device, reading: reading.last, lost: 0 });
     }
     return changed;
   }

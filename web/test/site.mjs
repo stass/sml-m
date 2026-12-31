@@ -18,7 +18,7 @@ import { drawing, pictured } from "../build/drawing.ts";
 import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
-import { places, wayTo } from "../wiring.ts";
+import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
 
 const { TABLES, TYPESCRIPT, MODULE, COMPILER, IMAGES, SITE, WORK } = process.env;
 
@@ -66,6 +66,7 @@ test("a picture with other contacts than the board's is refused", () => {
   assert.match(saidOf("strange", "web/wiring.ts", "GP12 GP13", "GP12 GP23"), /has not: GP23/);
   assert.match(saidOf("lacking", "web/wiring.ts", "GP12 GP13", "GP12 GND"), /lacks contacts of the board: GP13/);
   assert.match(saidOf("twice", "web/wiring.ts", "GP12 GP13 GND", "GP12 GP13 GP13"), /has a contact twice/);
+  assert.match(saidOf("line", "web/examples/screen.toml", "GP17", "GP23"), /screen\.toml names GP23, which the board has not/);
   assert.match(saidOf("project", "web/examples/switch.toml", "GP14", "GP23"), /switch\.toml names GP23, which the board has not/);
 });
 
@@ -146,12 +147,26 @@ test("the text of a program is painted and never markup, and stays as it was", (
 
 test("a wire leads from every pin to every part, along the lines of the breadboard", () => {
   const pins = pictured(drawing("GP15")).filter((name) => name !== "LED");
-  for (const [part, { joins }] of Object.entries(places)) {
-    for (const pin of pins) {
-      const way = wayTo(part, pin);
-      assert.deepEqual(way.at(-1), joins);
-      way.slice(1).forEach(([u, v], i) => assert.ok((u === way[i][0]) !== (v === way[i][1]), `${part} on ${pin}: ${JSON.stringify(way)}`));
-    }
-    assert.equal(new Set(pins.map((pin) => String(wayTo(part, pin)[0]))).size, pins.length);
+  for (const [part, { wires }] of Object.entries(places)) {
+    wires.forEach(({ joins }, wire) => {
+      const wayOf = (pin) => waysTo(part, wires.map(() => pin))[wire];
+      for (const pin of pins) {
+        const way = wayOf(pin);
+        assert.deepEqual(way.at(-1), joins);
+        way.slice(1).forEach(([u, v], i) => assert.ok((u === way[i][0]) !== (v === way[i][1]), `${part} on ${pin}: ${JSON.stringify(way)}`));
+      }
+      assert.equal(new Set(pins.map((pin) => String(wayOf(pin)[0]))).size, pins.length);
+    });
   }
+});
+
+test("each LED of the longest strip has a place of its own, inside the picture", () => {
+  const [top, height] = heightWith(false, 512);
+  const all = Array.from({ length: 512 }, (_, i) => ledAt(i));
+  assert.equal(new Set(all.map(String)).size, 512);
+  all.forEach(([left, above], i) => {
+    assert.ok(left >= 0 && left + 10 <= 336 && above >= 208 && above + 10 <= top + height, `LED ${i} is at ${left} ${above}`);
+    const [before, over] = all[i - 1] ?? [left + 10, above];
+    assert.equal(Math.abs(left - before) + Math.abs(above - over), 10, `LED ${i} is not beside the one before it`);
+  });
 });

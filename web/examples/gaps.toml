@@ -1,0 +1,6 @@
+libraries = ["button", "screen", "tone"]
+
+[devices]
+button = { at = "GP14", pull = "up" }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+speaker = { at = "GP16", end = "low" }

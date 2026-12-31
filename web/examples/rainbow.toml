@@ -1,0 +1,4 @@
+libraries = ["strip"]
+
+[devices]
+strip = { at = "GP15", pixels = 30 }

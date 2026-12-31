@@ -4,10 +4,10 @@
 //
 // Each contact that has a name of a GPIO, and the Pico's own LED, is marked with
 // data-contact, and each part with data-part.  The page shows the parts that are on its
-// bench, and leads the wire with the class signal from each to its contact.
+// bench, and leads the wires with the class signal from each to its contacts.
 
 import {
-  at, BUTTON, canStand, FAR, HALF_TURN, HEIGHT, KNOB, line, NEAR, places, SCALE, tips, wayTo, WIDTH,
+  at, BUTTON, canStand, FAR, GLASS, HALF_TURN, HEIGHT, KNOB, LED_PITCH, line, NEAR, places, SCALE, tips, waysTo, WIDTH,
   x, y,
   type Placeable, type Point,
 } from "../wiring.ts";
@@ -130,11 +130,13 @@ function button(): string {
 
 // The way to ground on the far side of the Pico, from its pin 33.
 const farGround = wire([[8, 3], [8, 1]]);
+// The supply, from its pin 36 to the red rail.
+const supply = wire([[5, 3], [5, 0]], " hot");
 
 // The knob between ground and the supply, which is red.  It points up in the middle of
 // its turn, and the page turns it.
 function potentiometer(): string {
-  return farGround + wire([[27, 3], [27, 1]]) + wire([[5, 3], [5, 0]], " hot") + wire([[23, 3], [23, 0]], " hot") +
+  return farGround + supply + wire([[27, 3], [27, 1]]) + wire([[23, 3], [23, 0]], " hot") +
     [23, 25, 27].map((u) => lead([u, 3], [u, 4])).join("") + box("body", [22.5, 3.55], [27.5, 5.7]) +
     around(KNOB, 11, -HALF_TURN, HALF_TURN / 5, `<path class="tick" d="M0 -26.5V-30"/>`) + dot("cap", KNOB, 2.35) +
     `<g transform="translate(${at(KNOB)})"><path class="hand" d="M0 -5V-19"/></g>`;
@@ -152,12 +154,47 @@ function buzzer(): string {
     words("pitch", [BUZZER[0], BUZZER[1] + 0.25], "", 17) + words("hertz", [BUZZER[0], BUZZER[1] - 1.1], "", 6);
 }
 
-const drawn: Readonly<Record<Placeable, () => string>> = { light, button, potentiometer, buzzer };
+// A thermometer with four legs, one of which is on nothing.
+const thermometer = (name: string) => (): string => {
+  const slots = times(4, (row) => times(3, (column): string => {
+    const [u, v] = [26.65 - column * 1.35, 7.35 - row * 0.62];
+    return box("slot", [u, v], [u - 0.95, v - 0.32]);
+  }).join(""));
+  return farGround + supply + wire([[26, 3], [26, 0]], " hot") + wire([[23, 3], [23, 1]]) +
+    [23, 24, 25, 26].map((u) => lead([u, 3], [u, 4])).join("") + box("body", [22.3, 3.6], [27, 7.75]) +
+    slots.join("") + words("silk", [24.65, 4.35], name, 9);
+};
 
-// A part with the wire to its contact, or put away.
+// The screen, larger than it is beside the breadboard, so that its dots can be told.  It
+// has its supply around the end of the breadboard, from the red rail there.
+function screen(): string {
+  const { left, top, dot: size } = GLASS;
+  const rect = (name: string, x0: number, y0: number, width: number, height: number): string =>
+    `<rect class="${name}" x="${x0}" y="${y0}" width="${width}" height="${height}"/>`;
+  const pins: readonly (readonly [string, number])[] = [["VCC", 27], ["GND", 25], ["SCL", 23], ["SDA", 21]];
+  return supply + wire([[29, 0], [31.4, 0], [31.4, 17], [29, 17]], " hot") + wire([[27, 17], [27, 20.2]], " hot") +
+    wire([[25, 16], [25, 20.2]]) + rect("plate", 26, -176, 284, 168) + rect("glass", left - 7, top - 7, 128 * size + 14, 64 * size + 14) +
+    pins.map(([name, u]) => dot("pad", [u, 20.2], 0.42) + `<text x="${x(u)}" y="-19" font-size="7">${name}</text>`).join("") +
+    `<path class="dots" transform="translate(${left} ${top}) scale(${size})"/>`;
+}
+
+// The strip with its first LED, by which the page lays the others.
+function strip(): string {
+  const pads: readonly (readonly [string, number])[] = [["+5V", 1], ["GND", 3], ["DIN", 5]];
+  return wire([[1, 3], [1, -2.9]], " hot") + wire([[3, 3], [3, -2.9]]) + '<rect class="tape"/>' +
+    pads.map(([, u]) => dot("pad", [u, -2.9], 0.42)).join("") +
+    `<g class="leds"><g class="led"><rect x="1" y="1" width="${LED_PITCH - 2}" height="${LED_PITCH - 2}"/><circle cx="${LED_PITCH / 2}" cy="${LED_PITCH / 2}" r="3.2" fill="#000"/></g></g>`;
+}
+
+const drawn: Readonly<Record<Placeable, () => string>> = {
+  light, button, potentiometer, buzzer, screen, strip, dht11: thermometer("DHT11"), dht22: thermometer("DHT22"),
+};
+
+// A part with the wires to its contacts, or put away.
 function part(name: Placeable, contact: string | undefined): string {
-  const signal = contact === undefined ? '<path class="wire signal"/><path class="tip signal"/>' : wire(wayTo(name, contact), " signal");
-  return `<g data-part="${name}"${contact === undefined ? ' class="away"' : ""}>${signal}${drawn[name]()}</g>`;
+  const signal = contact === undefined ? places[name].wires.map(() => '<path class="wire signal"/><path class="tip signal"/>')
+    : waysTo(name, [contact]).map((way) => wire(way, " signal"));
+  return `<g data-part="${name}"${contact === undefined ? ' class="away"' : ""}>${signal.join("")}${drawn[name]()}</g>`;
 }
 
 // The whole picture, with a light on the contact, and the other parts put away.

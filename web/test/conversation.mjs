@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { madeCompiler } from "./compiler.mjs";
+import { elementOf, Stand } from "./elements.mjs";
 
 const { SITE, SMLMC, RUNNER, WORK } = process.env;
 const FRAME_US = 16_667;
@@ -31,7 +32,8 @@ const { constants, library, takes } = await import(pathToFileURL(join(SITE, "pag
 const { saidIn } = await import(pathToFileURL(join(SITE, "console.js")));
 const { madeHands, turned, valueAt } = await import(pathToFileURL(join(SITE, "hands.js")));
 const { madePrograms } = await import(pathToFileURL(join(SITE, "programs.js")));
-const { standing } = await import(pathToFileURL(join(SITE, "picture.js")));
+const pictures = await import(pathToFileURL(join(SITE, "picture.js")));
+const { colorOf, outlined, standing } = pictures;
 const { show } = await import(pathToFileURL(join(SITE, "text.js")));
 const { madeBoard, ofBoard } = await import(pathToFileURL(join(SITE, "board.js")));
 const module = readFileSync(join(SITE, "page.wasm"));
@@ -70,14 +72,17 @@ function natively(name, { image, places, libraries }, ms, hands) {
     levels: acts(/^(\d+) pin 15 (low|high)$/gm).map(({ ms, value }) => ({ ms, value: value === "high" ? 1 : 0 })),
     shares: acts(/^(\d+) light 15 (\d+)$/gm).map(({ ms, value }) => ({ ms, value: Number(value) / 1000 })),
     pitches: acts(/^(\d+) pitch 16 (\d+)$/gm).map(({ ms, value }) => ({ ms, value: Number(value) })),
+    // The colors of the strip's LEDs, and the dots of the screen, eight in two digits.
+    strips: acts(/^(\d+) strip \d+ (\w+)$/gm),
+    glasses: acts(/^(\d+) screen \d+ (\w+)$/gm),
     words: [...seen.matchAll(/^> (.*)$/gm)].map(([, words]) => words),
   };
 }
 
-// The site's board.js with some places of it changed, each a pair of what stands there and
+// The site's file with some places of it changed, each a pair of what stands there and
 // what comes instead: a fault that a test must see.
-async function seededBoard(name, ...changes) {
-  let code = readFileSync(join(SITE, "board.js"), "utf8");
+async function seeded(file, name, ...changes) {
+  let code = readFileSync(join(SITE, file), "utf8");
   for (const [right, wrong] of typeof changes[0] === "string" ? [changes] : changes) {
     assert.ok(code.includes(right), `the seed ${name} has no place for ${wrong}`);
     code = code.replace(right, wrong);
@@ -85,8 +90,9 @@ async function seededBoard(name, ...changes) {
   const imports = code.replaceAll('from "./', `from "${pathToFileURL(SITE)}/`);
   const path = join(WORK, `${name}.mjs`);
   writeFileSync(path, imports);
-  return (await import(pathToFileURL(path))).madeBoard;
+  return import(pathToFileURL(path));
 }
+const seededBoard = async (...seed) => (await seeded("board.js", ...seed)).madeBoard;
 
 // A page and its board's worker, whose messages take no time, and everything that they
 // say to one another with its time.
@@ -118,7 +124,9 @@ async function meeting(made = madeBoard) {
     },
     answer: (message) => {
       said.push({ time: now - began, from: "board", ...message });
-      at(now, () => player.take(message));
+      // As a worker's message comes: what it holds is the page's own.
+      const own = structuredClone(message);
+      at(now, () => player.take(own));
     },
   });
   const player = madePlayer({
@@ -326,8 +334,13 @@ const HANDS = {
   dimmer: [[300, 0, "turn", 0], [600, 0, "turn", 65535], [900, 0, "turn", 16384]],
   melody: [[500, 0, "pressed", 1], [600, 0, "pressed", 0]],
   restart: [],
+  rainbow: [],
+  // The sensor is read each two seconds, first the temperature and then the humidity.
+  screen: [[1000, 0, "dht11_temperature", 260], [5000, 0, "dht11_humidity", 620]],
+  // In the middle between two frames, so that both boards hear it before the same one.
+  gaps: [[120, 0, "pressed", 1], [225, 0, "pressed", 0]],
 };
-const MS = { blink: 1100, switch: 1200, dimmer: 1200, melody: 4500, restart: 4500 };
+const MS = { blink: 1100, switch: 1200, dimmer: 1200, melody: 4500, restart: 4500, rainbow: 600, screen: 9000, gaps: 2500 };
 
 // The example with those hands: everything that was said and seen of it.
 async function shownOf(name, made) {
@@ -371,12 +384,38 @@ function assertSameShares(seen, native) {
   }
 }
 
+// Of what changes with nearly each frame, the page sees some pictures and no others, in
+// their order, each a frame or two after the native board has it, and later still by the
+// turns, of which each picture of a strip costs some.
+function assertSamePictures(seen, native, least) {
+  let from = 0;
+  for (const { ms, value } of seen) {
+    const found = native.findIndex((act, i) => i >= from && act.value === value);
+    assert.ok(found >= 0, `at ${ms} ms the page shows what the board has not behind picture ${from}`);
+    assert.ok(Math.abs(ms - native[found].ms) < 50 + 0.3 * ms, `picture ${found}, of ${native[found].ms} ms, is seen at ${ms} ms`);
+    from = found + 1;
+  }
+  assert.ok(seen.length >= least * native.length && native.length > 0, `${seen.length} pictures of ${native.length}`);
+}
+
+const hexOf = (bytes) => Buffer.from(bytes).toString("hex");
+// The dots as the native board's runner tells them.
+const packed = (dots) => hexOf(Uint8Array.from({ length: dots.length / 8 }, (_, i) =>
+  dots.subarray(8 * i, 8 * i + 8).reduce((byte, dot) => 2 * byte + dot, 0)));
+
 function assertAsNative(name, it) {
   const native = natively(name, example(name), MS[name], HANDS[name]);
   const of = (part) => it.readings.filter((each) => each.part === part).map(({ ms, reading }) => ({ ms, value: reading }));
   assertOrderly(it.said);
   if (name === "dimmer") assertSameShares(of("light"), native.shares);
   else assertSameActs([{ ms: 0, value: 0 }, ...of("light")], [{ ms: 0, value: 0 }, ...native.levels], MS[name], 0);
+  if (name === "rainbow") {
+    assert.equal(it.bench()[0].width, 30);
+    assertSamePictures(of("strip").map(({ ms, value }) => ({ ms, value: hexOf(value) })), native.strips, 0.7);
+  }
+  if (name === "screen" || name === "gaps") {
+    assertSamePictures(of("screen").map(({ ms, value }) => ({ ms, value: packed(value) })), native.glasses, 0.7);
+  }
   if (name === "melody") assertSameActs(of("buzzer"), native.pitches, MS[name], 1);
   const words = it.lines.filter(({ by }) => by === "board").map(({ text }) => Buffer.from(text).toString());
   // The page asks once for a frame, and by then the process may have started again.
@@ -403,8 +442,15 @@ test("a seeded worker shows the page something else", async () => {
     ["switch", "a hand that is not heard", "return set(message);", "return;"],
     ["switch", "a hand at the next part", "module.set(device,", "module.set(device + 1,"],
     ["melody", "no libraries", "module.start(chance, bits)", "module.start(chance, 0)"],
-    ["melody", "a buzzer read as a light", "buzzer: module.pitch", "buzzer: module.brightness"],
-    ["dimmer", "no share", "light: module.brightness", "light: () => 1"],
+    ["melody", "a buzzer read as a light", "module.pitch(", "module.brightness("],
+    ["dimmer", "no share", "now: (device) => module.brightness(module.device_pin(device))", "now: () => 1"],
+    ["rainbow", "a strip without its last LED", "3 * module.device_leds(device)", "3 * module.device_leds(device) - 3"],
+    ["rainbow", "a strip told once", "reading.last = typeof now === \"number\" ? now : now.slice()", "reading.last = now"],
+    ["screen", "a glass that begins one dot late", "bytesAt(module.device_dots(device),", "bytesAt(module.device_dots(device) + 1,"],
+    ["screen", "a temperature that is not heard", "return set(message);", 'return message.what === "dht11_temperature" ? undefined : set(message);'],
+    // The codes of the two are 3 and 4.
+    ["screen", "a temperature for a humidity", "takes[what].code", "(7 - takes[what].code)"],
+    ["gaps", "a game that no hand plays", "return set(message);", "return;"],
     ["restart", "no words", "unsaid = [{ ...first, lost }, ...more];", "unsaid = [];"],
     ["restart", "a mark at another line", "Math.abs(about)", "Math.abs(about) + 1"],
     ["restart", "no places", "module.project_room_for(places.length)", "0"],
@@ -509,26 +555,169 @@ test("the program that was asked for last comes, and is fetched once", async () 
   assert.deepEqual(seen, ["B", "A", "A", "no c"]);
 });
 
-// What stands for an element of the page, 100 wide and high.
-class Stand extends EventTarget {
-  hidden = false;
-  max = "255";
-  valueAsNumber = 0;
-  setPointerCapture() {}
-  getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; }
-  tell(type, pointerId, clientX = 0, clientY = 0) {
-    this.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, button: 0 }));
-  }
-}
-
 function handsOn(...parts) {
   const [key, knob, slider, label] = [new Stand(), new Stand(), new Stand(), new Stand()];
   const done = [];
   const picture = { press() {}, turn() {} };
-  const hands = madeHands({ key, knob, slider, label, picture, does: (...what) => done.push(what) });
+  const dials = ["temperature", "humidity"].map((of) => ({ of, slider: new Stand(), label: new Stand(), told: new Stand() }));
+  const hands = madeHands({ key, knob, slider, label, dials, picture, does: (...what) => done.push(what) });
   hands.place(parts.map((part) => ({ part })), parts.map(() => true));
-  return { key, knob, slider, label, done };
+  return { key, knob, slider, label, dials, done, again: () => hands.place(parts.map((part) => ({ part })), parts.map(() => true)) };
 }
+
+test("a key holds the button as a pointer does, and neither lets go of the other's", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { key, done, again } = handsOn("button");
+  const type = (kind, name, more = {}) => {
+    const event = Object.assign(new Event(kind, { cancelable: true }), { key: name, ...more });
+    key.dispatchEvent(event);
+    t.mock.timers.tick(100);
+    return event.defaultPrevented;
+  };
+  assert.equal(type("keydown", " "), true);
+  // Held for long, a key comes again and again.
+  assert.equal(type("keydown", " ", { repeat: true }), true);
+  key.tell("pointerdown", 1);
+  key.tell("lostpointercapture", 1);
+  t.mock.timers.tick(100);
+  assert.deepEqual(done, [[0, "pressed", 1]]);
+  type("keyup", " ");
+  type("keydown", "Enter");
+  // One key goes up while another is down.
+  type("keydown", " ");
+  type("keyup", " ");
+  // The page is left while the key is down.
+  type("blur");
+  assert.equal(type("keydown", "Tab"), false);
+  assert.equal(type("keydown", "Enter", { metaKey: true }), false);
+  assert.deepEqual(done.map(([, , value]) => value), [1, 0, 1, 0]);
+  // A screen reader presses it by a click that has no pointer.
+  key.dispatchEvent(Object.assign(new Event("click"), { detail: 0 }));
+  t.mock.timers.tick(100);
+  key.dispatchEvent(Object.assign(new Event("click"), { detail: 1 }));
+  assert.deepEqual(done.splice(4).map(([, , value]) => value), [1, 0]);
+  // Another program starts while a key is down, and the button takes the next one.
+  type("keydown", " ");
+  again();
+  type("keydown", " ");
+  assert.deepEqual(done.map(([, , value]) => value), [1, 0, 1, 0, 1, 1]);
+});
+
+test("a thermometer has a slider for each number, over what its part takes", () => {
+  const { dials: [temperature, humidity], label, done } = handsOn("screen", "dht11");
+  assert.deepEqual([temperature.label.hidden, humidity.label.hidden, label.hidden], [false, false, true]);
+  assert.deepEqual([temperature, humidity].map(({ told }) => told.textContent), ["21.0 \u00b0C", "45 %"]);
+  assert.deepEqual([humidity.slider.min, humidity.slider.max, humidity.slider.step], ["50", "1000", "10"]);
+  temperature.slider.valueAsNumber = -35;
+  temperature.slider.tell("input", 0);
+  humidity.slider.valueAsNumber = 900;
+  humidity.slider.tell("input", 0);
+  assert.deepEqual(done, [[1, "dht11_temperature", -35], [1, "dht11_humidity", 900]]);
+  assert.deepEqual([temperature, humidity].map(({ told }) => told.textContent), ["-3.5 \u00b0C", "90 %"]);
+  const other = handsOn("dht22");
+  other.dials[1].slider.valueAsNumber = 505;
+  other.dials[1].slider.tell("input", 0);
+  assert.deepEqual([other.done, other.dials[1].told.textContent], [[[0, "dht22_humidity", 505]], "50.5 %"]);
+  assert.ok(handsOn("button").dials.every((dial) => dial.label.hidden));
+});
+
+// The dots that the outline of a glass covers.
+function covered(outline) {
+  const dots = new Uint8Array(128 * 64);
+  for (const [, left, top, width, back] of outline.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
+    assert.ok(width === back && Number(left) + Number(width) <= 128);
+    dots.fill(1, 128 * Number(top) + Number(left), 128 * Number(top) + Number(left) + Number(width));
+  }
+  return dots;
+}
+
+test("the outline of a glass covers its lit dots and no others", async () => {
+  const it = await shownOf("screen");
+  const glass = it.readings.findLast(({ part }) => part === "screen").reading;
+  // The corners, two rows of which the one goes on in the next, and dots by themselves.
+  const corners = Uint8Array.from({ length: 128 * 64 }, (_, i) => Number([0, 127, 128, 129, 131, 8064, 8191].includes(i) || (i > 1100 && i < 1200)));
+  const all = new Uint8Array(128 * 64).fill(1);
+  const isRight = (draw) => [glass, corners, all].forEach((dots) => assert.deepEqual(covered(draw(dots)), dots));
+  assert.ok(glass.includes(1));
+  isRight(outlined);
+  assert.equal(outlined(new Uint8Array(128 * 64)), "");
+  const wrong = await seeded("picture.js", "a_column_to_the_right", "`M${from % width}", "`M${from % width + 1}");
+  assert.throws(() => isRight(wrong.outlined));
+});
+
+// The page's picture, on the drawing that the site has.
+function pictureOf({ madePicture } = pictures) {
+  const [svg] = /<svg viewBox="0 0 336 208"[^]*?<\/svg>/.exec(page);
+  const root = elementOf(`<div>${svg}</div>`);
+  const over = { button: new Stand(), potentiometer: new Stand() };
+  const picture = madePicture(root, over);
+  const lay = (...devices) => picture.place(devices.map(([part, contact, width = 1]) => ({ field: part, part, contacts: [contact], width, height: 1 })));
+  const part = (name) => root.querySelector(`svg [data-part="${name}"]`);
+  return { root, over, picture, lay, part };
+}
+const seen = ({ root }) => [...root.querySelectorAll(".leds circle")].map((lens) => lens.getAttribute("fill"));
+
+function assertStripShows(made) {
+  const it = pictureOf(made);
+  const [red, green, blue] = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+  assert.deepEqual(it.lay(["strip", "GP15", 33]), [true]);
+  assert.deepEqual(seen(it), Array(33).fill("#000"));
+  it.picture.show(0, Uint8Array.from([red, green, blue, ...Array(29).fill(red), blue].flat()));
+  assert.deepEqual([...seen(it).slice(0, 3), seen(it)[32]], [red, green, blue, blue].map((color) => `rgb(${color.join(" ")})`));
+  // The first at the right, and the last at the left of a second row.
+  const [first, second, last] = [0, 1, 32].map((i) => it.root.querySelectorAll(".led")[i].getAttribute("transform"));
+  assert.deepEqual([first, second, last], ["translate(318 227)", "translate(308 227)", "translate(8 237)"]);
+  it.picture.darken();
+  assert.deepEqual(seen(it), Array(33).fill("#000"));
+  it.lay(["strip", "GP15", 2]);
+  assert.equal(seen(it).length, 2);
+}
+
+function assertScreenShows(made) {
+  const { root, over, picture, lay, part } = pictureOf(made);
+  const outline = () => root.querySelector(".dots").getAttribute("d");
+  const bench = [["button", "GP14"], ["screen", "I2C"], ["buzzer", "GP16"]];
+  assert.deepEqual(lay(...bench), [true, true, true]);
+  assert.deepEqual([over.button.hidden, over.potentiometer.hidden], [false, true]);
+  assert.deepEqual(["button", "screen", "buzzer", "light", "strip"].map((name) => part(name).classList.contains("away")), [false, false, false, true, true]);
+  // The two wires begin at GP4 and at GP5, and the picture is higher by the screen.
+  assert.deepEqual([...part("screen").querySelectorAll(".wire.signal")].map((wire) => wire.getAttribute("d").split("L")[0]), ["M260 54", "M250 54"]);
+  assert.equal(root.querySelector("svg").getAttribute("viewBox"), "0 -178 336 386");
+  const { top: low } = over.button.style;
+  picture.show(1, Uint8Array.from({ length: 128 * 64 }, (_, i) => Number(i === 130)));
+  assert.equal(outline(), "M2 1h1v1h-1z");
+  picture.show(2, 440);
+  assert.equal(outline(), "M2 1h1v1h-1z");
+  picture.darken();
+  assert.equal(outline(), "");
+  lay(["button", "GP14"]);
+  assert.equal(root.querySelector("svg").getAttribute("viewBox"), "0 0 336 208");
+  assert.ok(parseFloat(low) > parseFloat(over.button.style.top), "the button's place does not follow the picture");
+}
+
+test("the picture has the parts of the bench, and each shows what it is told", async () => {
+  assertStripShows();
+  assertScreenShows();
+  const seeds = [
+    [assertStripShows, "red for green", "colors[3 * i], colors[3 * i + 1]", "colors[3 * i + 1], colors[3 * i]"],
+    [assertStripShows, "a strip laid one LED short", "layStrip(count);", "layStrip(count - 1);"],
+    [assertScreenShows, "a glass that stays", 'dots.setAttribute("d", "")', "undefined"],
+    [assertScreenShows, "a button out of reach", 'over.button.hidden = !has("button")', "over.button.hidden = true"],
+    [assertScreenShows, "one wire of two", "ways.forEach(", "ways.slice(1).forEach("],
+  ];
+  for (const [check, what, right, wrong] of seeds) {
+    const made = await seeded("picture.js", what.replaceAll(" ", "_"), right, wrong);
+    assert.throws(() => check(made), what);
+  }
+});
+
+test("an LED has the hue that was sent, and a brightness that shows", () => {
+  assert.equal(colorOf([0, 0, 0]), "#000");
+  assert.equal(colorOf([255, 255, 255]), "rgb(255 255 255)");
+  assert.equal(colorOf([255, 0, 0]), "rgb(255 0 0)");
+  const [red, green, blue] = colorOf([40, 20, 0]).match(/\d+/g).map(Number);
+  assert.ok(red > 160 && red < 255 && green > red / 2 && green < red && blue === 0);
+});
 
 test("a button is down while its pointer is, and for a tap long enough to be seen", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -568,6 +757,8 @@ test("the picture has one part for each of its places, and each contact of the b
   assert.deepEqual(stand(["light", "LED"], ["light", "GP15"], ["light", "GP16"], ["button", "GP14"]), ["LED", "light", undefined, "button"]);
   assert.deepEqual(stand(["potentiometer", "A0"], ["buzzer", "GP16"], ["none", "GP18"]), ["potentiometer", undefined, undefined]);
   assert.deepEqual(stand(["button", "LED"], ["light", "GP23"]), [undefined, undefined]);
+  assert.deepEqual(stand(["screen", "I2C"], ["screen", "GP6/GP7"], ["strip", "GP2"], ["dht22", "GP17"], ["potentiometer", "A0"]),
+    ["screen", undefined, "strip", "dht22", undefined]);
 });
 
 test("a value that the part does not take, or that 32 bits do not hold, changes nothing", async () => {
