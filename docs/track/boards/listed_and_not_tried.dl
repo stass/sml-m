@@ -14,12 +14,12 @@ item(id: :listed_and_not_tried, title: "Most examples and half of the libraries 
     - The Pico WH with
       buttons and a buzzer, which the kit does not have, an LED and the knob: catch, snake, gaps, bends, rocks,
       switch, tune, melody, dimmer and fan, and with them button and tone; with the kit's ring
-      of LEDs and its servo: tilt and knob, and with them servo; with its motion detector and relay: visitor.
+      of LEDs: tilt; with its motion detector and relay: visitor.
       The page relay-and-detectors.md states from sheets and shops what this run has to show: the voltage at
       the detector's OUT; at the relay's IN with its jumper at H and at L; whether 3.3 V makes it click;
       whether the rain plate's AO falls when wet, and its dry and wet numbers.
     - The micro:bit V2 with an LED on P0, in a hand: remote. By itself, in a hand: which way marble rolls, snake_leds, roll, and what heart shows.
-    - The T-Deck in a hand: wall, and keyboard as it is now.
+    - The T-Deck in a hand: keyboard as it is now.
     - Parts to buy: a BME280 (weather), a DS3231 (clock), a VEML7700 (daylight), a GPS module (gps), an
       MCP3008 (dial), a DHT22, a DRV8833 with two motors (robot).
     - color_lamp waits for a firmware: it names a strip and Bluetooth, and no board's offers both.

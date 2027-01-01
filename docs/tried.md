@@ -16,10 +16,10 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 
 | Board | Its files | Tried on a board | Record |
 |---|---|---|---|
-| [Raspberry Pi Pico](guide/README.md) or Pico W | `smlmicro-0.1-dev-pico.uf2` | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob and ring of color LEDs work with it. A plain Pico was not tried | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@ec42011` |
+| [Raspberry Pi Pico](guide/README.md) or Pico W | `smlmicro-0.1-dev-pico.uf2` | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, servo and ring of color LEDs work with it. A plain Pico was not tried | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@ec42011`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@5093a9b` |
 | [Raspberry Pi Pico 2](rp2350.md) | `smlmicro-0.1-dev-pico2.uf2`, `smlmicro-0.1-dev-pico2-riscv.uf2` | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet | `records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe`, `records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031`, `records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4`, `records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e` |
 | [BBC micro:bit V2](microbit.md) | `smlmicro-0.1-dev-microbit.hex`, `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6`, `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
-| [LilyGO T-Deck](t-deck.md) | `smlmicro-0.1-dev-t-deck.bin` | `smlm install` works on a T-Deck Plus, and its keyboard, trackball and screen work too | `records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d`, `records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
+| [LilyGO T-Deck](t-deck.md) | `smlmicro-0.1-dev-t-deck.bin` | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it | `records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d`, `records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@5093a9b` |
 | [Nordic nRF54L15-PDK](nrf54l15.md) | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | Programs run. `lamp` says that it sends over Bluetooth, but no other device has received it yet | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | [Nordic nRF52840 Dongle](dongle.md) | `smlmicro-0.1-dev-nrf52840-dongle.hex` | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet | `records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | [Adafruit KB2040](download.md) | `smlmicro-0.1-dev-kb2040.uf2` | Programs that switch four of its pins run, with a firmware made for measuring | `records:measurements/2026-12-24-beside-micropython.md@247dd5a` |
@@ -55,7 +55,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `heart` | BBC micro:bit V2 | It ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
 | `joystick` | not tried | | |
 | `keyboard` | not tried | An earlier form said a line that was typed on a T-Deck Plus; this one waits by `Keyboard.key`, which has run on no board | |
-| `knob` | not tried | | |
+| `knob` | Raspberry Pi Pico W | A kit's small servo follows a knob, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@5093a9b` |
 | `lamp` | Nordic nRF54L15-PDK | It ran and said that it advertises; nothing has connected to it | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | `lcd` | not tried | | |
 | `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
@@ -79,7 +79,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `trackball` | LilyGO T-Deck | Each way of the ball and its press, by hand | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `tune` | not tried | | |
 | `visitor` | not tried | | |
-| `wall` | not tried | | |
+| `wall` | LilyGO T-Deck | Played by a person | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@5093a9b` |
 | `weather` | not tried | | |
 
 ## Libraries
@@ -104,7 +104,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `robot` | not tried | | |
 | `screen` | Raspberry Pi Pico W | `Screen.print` on a kit's SSD1306, by eye. An earlier form: text and a graph too | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@ec42011`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |
 | `screen` | LilyGO T-Deck | An earlier form: pictures, text and `Screen.frame` on its color screen, of which a person looked at one picture | `records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
-| `servo` | not tried | | |
+| `servo` | Raspberry Pi Pico W | `knob`, with a kit's small servo, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@5093a9b` |
 | `spleen` | LilyGO T-Deck | The letters of `screen`, readable in all four sizes | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `strip` | Adafruit Feather RP2040 DVI | `rainbow` on the board's own LED, one pixel, by eye. | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `strip` | Raspberry Pi Pico W | `rainbow` on a kit's ring of 16 color LEDs, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@ec42011` |

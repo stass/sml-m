@@ -4,7 +4,7 @@ This page puts SML/M on a T-Deck and takes it off again. After the installation 
 loads a program over the board's own USB socket, `smlm stop` removes it, and the program
 starts whenever the board gets power.
 
-**Tried on the LilyGO T-Deck:** `smlm install` works on a T-Deck Plus, and its keyboard, trackball and screen work too.
+**Tried on the LilyGO T-Deck:** `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it.
 
 More of it, [with the records](tried.md): on one T-Deck Plus, from a Mac, this firmware was installed
 by `smlm` and by `esptool`, and `smlm install`, `smlm run` and `smlm stop` worked without a hand

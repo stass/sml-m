@@ -27,7 +27,7 @@ program that runs on it.
 
 | Board | File in `firmware/` | Go on at | Tried on a board |
 |---|---|---|---|
-| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob and ring of color LEDs work with it. A plain Pico was not tried |
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, servo and ring of color LEDs work with it. A plain Pico was not tried |
 | Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) | Programs that switch four of its pins run, with a firmware made for measuring |
 | Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Its color LED burns as a candle, shows colored sparks and goes through the rainbow, by eye. A program for its red LED runs; what that LED showed was not written down |
 | BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
@@ -36,7 +36,7 @@ program that runs on it.
 | Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) | Programs run. `lamp` says that it sends over Bluetooth, but no other device has received it yet |
 | Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
 | Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) | `flames` burns on a panel of 64 by 32 LEDs, so far with a test firmware and not with a file of the download |
-| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | `smlm install` works on a T-Deck Plus, and its keyboard, trackball and screen work too |
+| LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it |
 
 **What the last column leaves out is not tried.** [The whole list](tried.md) has every example, library and
 part too. The Pico 2 and the Interstate 75 W have a second file each, `smlmicro-0.1-dev-pico2-riscv.uf2` and
