@@ -1,4 +1,4 @@
-item(id: :pico2_waves_analog_strips, title: "The Pico 2's waves and strips are shown on no board, and its analog inputs are", severity: :medium) {
+item(id: :pico2_waves_analog_strips, title: "No board has shown the strips that the Pico 2 lists", severity: :medium) {
   serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
   tag(name: :portability).
   tag(name: :hypothesis).
@@ -23,8 +23,12 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2's waves and strips are s
     pays nothing for the table's 65 new entries, since no table of the engine is sized by a
     board's (runtime/test/test_requests.c, test_tables_of_any_board).
 
-    Two things are recorded on the board with nothing resting on them: what a stopped slice
-    does with a written level, since the load writes it with the counter at the wrap, and
+    The waves are shown on a Pico 2 under both kinds of cores, with the ends, the cycles of a
+    set and the time of a load (records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031).
+    A stopped slice takes a written level when it wraps and not before, which the driver does
+    not need: the load writes it with the counter at the wrap.
+
+    One thing more is recorded on the board with nothing resting on it:
     what a pad does through a hang's reset, since the firmware gives every pad its rest state
     before each reset of its own making (P1.24), the one into the loader behind a hang among
     them, and what a hang does until then is a limit that the page states.
@@ -39,7 +43,7 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2's waves and strips are s
     """).
   idea(name: :stopped_slice_takes_wrap_at_once,
        claim: "A stopped slice of the RP2350 goes by a new wrap at once, as the RP2040's does and pico-sdk says of both, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "Over 300 changes of the period in each mode the pad is low for no longer than a load may take. From the 180 waves whose period is longer than a load, that is up to 113 cycles on the M33 and 129 on Hazard3, beside the new wave's first count: records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031").
   idea(name: :pico_power_save_off,
        claim: "With GPIO 23 of a plain Pico or a Pico 2 high the regulator switches all the time and no read of a driven rail lies 40 counts low; settled by the analog case's 1,000 reads on such a board with that pad driven high. On a Pico W the wireless chip has that line",
        verdict: :inconclusive, evidence: "On a Pico 2 no read of a driven rail is low with the pad left alone either, so the 1,000 reads say nothing. Under a pad's pull-up the ripple shows: it spans 58 counts with GPIO 23 left alone or low, and 20 with it high, on both kinds of cores. A plain Pico was not measured: records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4").

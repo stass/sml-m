@@ -8,7 +8,9 @@
  * The PWM outputs on the board, with nothing wired to it: a state machine of the
  * programmable I/O block reads the pad's input and hands over the length of
  * each high and each low time, one after the other, and a DMA channel stores
- * them.  So every pulse of a wave is seen, while the driver works.
+ * them.  So every pulse of a wave is seen, while the driver works.  The test turns
+ * a pad's input on where it reads the pad, since a pad at rest has it off on the
+ * RP2350.  What an end leaves on a pad, the converter reads, which needs no input.
  */
 
 #include <stddef.h>
@@ -17,16 +19,19 @@
 
 #include "hardware/regs/dreq.h"
 #include "hardware/regs/intctrl.h"
+#include "hardware/structs/adc.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
+#include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
 #include "hardware/structs/pwm.h"
 #include "hardware/structs/resets.h"
-#include "hardware/structs/systick.h"
 
+#include "analog.h"
 #include "board.h"
 #include "chip_registers.h"
 #include "core.h"
+#include "cycle_count.h"
 #include "pin_level.h"
 #include "port_test.h"
 #include "pwm_wave.h"
@@ -65,12 +70,15 @@ enum { SAMPLE_CYCLES = 3 };
 enum { CHANNEL = 11, TIMES = 512 };
 static uint32_t times[TIMES];
 
-/* The most cycles that a load takes from the wrap to the new wave's first pulse. */
-enum { LOAD_CYCLES = 600 };
+/* The most cycles that a load takes, from the wrap to the new wave's first count. */
+enum { LOAD_CYCLES = 200 };
 
-/* The pad that most cases use, D5, and its entry. */
+/* The pad that most cases use, and its entry. */
 enum { PAD = 5 };
 static uint32_t entry;
+
+/* A pad that is an input of the converter too, and nobody's on the boards. */
+enum { ANALOG_INPUT = 1, ANALOG_PAD = SMLM_CHIP_FIRST_ANALOG + ANALOG_INPUT };
 
 static bool
 fail(const char *what, uint32_t value)
@@ -84,6 +92,19 @@ seen(void)
 	return (TIMES - dma_hw->ch[CHANNEL].transfer_count);
 }
 
+/* The pad's input on, until the pad is released. */
+static void
+listen(uint32_t pad)
+{
+	hw_set_bits(&pads_bank0_hw->io[pad], PADS_BANK0_GPIO0_IE_BITS);
+}
+
+static bool
+pad_is_high(uint32_t pad)
+{
+	return ((sio_hw->gpio_in >> pad & 1u) != 0);
+}
+
 /* How many times were seen; an abort leaves the channel's count at 0. */
 static uint32_t
 sampler_stop(void)
@@ -92,6 +113,8 @@ sampler_stop(void)
 
 	pio0_hw->ctrl = 0;
 	count = seen();
+	/* An abort may start a channel of the RP2350 again that is still on. */
+	hw_clear_bits(&dma_hw->ch[CHANNEL].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
 	dma_hw->abort = 1u << CHANNEL;
 	while (dma_hw->ch[CHANNEL].al1_ctrl & DMA_CH0_CTRL_TRIG_BUSY_BITS)
 		continue;
@@ -106,6 +129,7 @@ sampler_start(uint32_t pad)
 	const uint32_t blocks = RESETS_RESET_PIO0_BITS | RESETS_RESET_DMA_BITS;
 	pio_sm_hw_t *const machine = &pio0_hw->sm[0];
 
+	listen(pad);
 	hw_clear_bits(&resets_hw->reset, blocks);
 	while ((resets_hw->reset_done & blocks) != blocks)
 		continue;
@@ -173,21 +197,36 @@ ns_in(uint32_t cycles)
 	return (cycles * SMLM_RP2_WAVE_SPAN_NS / SMLM_RP2_WAVE_SPAN_CYCLES);
 }
 
+/* The cycles of a count of the wave of period_ns. */
+static uint32_t
+count_cycles(uint32_t period_ns)
+{
+	const uint32_t longest = SMLM_RP2_WAVE_SPAN_NS * SMLM_RP2_WAVE_COUNTS;
+
+	return ((period_ns * SMLM_RP2_WAVE_SPAN_CYCLES + longest - 1) / longest);
+}
+
+/* The cycles of the period that the slice makes of period_ns: whole counts. */
+static uint32_t
+period_cycles(uint32_t period_ns)
+{
+	const uint32_t count = count_cycles(period_ns);
+
+	return ((cycles_in(period_ns) + count / 2) / count * count);
+}
+
 /* Whether so many cycles are ns rounded to a count of the wave of period_ns. */
 static bool
 close_to(uint32_t cycles, uint32_t ns, uint32_t period_ns)
 {
-	const uint32_t longest = SMLM_RP2_WAVE_SPAN_NS * SMLM_RP2_WAVE_COUNTS;
-	const uint32_t divider = (period_ns * SMLM_RP2_WAVE_SPAN_CYCLES +
-	    longest - 1) / longest;
 	const uint32_t want = cycles_in(ns);
-	const uint32_t slack = divider / 2 + SAMPLE_CYCLES;
+	const uint32_t slack = count_cycles(period_ns) / 2 + SAMPLE_CYCLES;
 
 	return (cycles + slack >= want && cycles <= want + slack);
 }
 
 /* What each entry of the board's table keeps while it is an output. */
-enum { ENTRIES = 128 };
+enum { ENTRIES = 256 };
 static smlm_rp2_output_t places[ENTRIES];
 
 /* Out of line, so that one function makes the call through the table. */
@@ -236,10 +275,14 @@ driven(uint32_t pad)
 static bool
 steady(uint32_t pad, bool high, uint32_t us)
 {
-	const uint64_t until = smlm_rp2_now_us() + us;
+	uint64_t until;
 
+	listen(pad);
+	/* The input's first look at the pad is some cycles old. */
+	(void)smlm_rp2_pin_levels();
+	until = smlm_rp2_now_us() + us;
 	while (smlm_rp2_now_us() < until)
-		if ((sio_hw->gpio_in >> pad & 1u) != (high ? 1u : 0u))
+		if (pad_is_high(pad) != high)
 			return (false);
 	return (driven(pad));
 }
@@ -254,14 +297,13 @@ settle(uint32_t us)
 		smlm_port_test_pass();
 }
 
-/* The wave on the pad is this one, three pulses in a row. */
+/* The next three pulses that the sampler sees are this wave's. */
 static bool
-makes(uint32_t pad, uint32_t period, uint32_t high)
+next_pulses(uint32_t period, uint32_t high)
 {
 	uint32_t count;
 	bool ok;
 
-	sampler_start(pad);
 	ok = see(6, period / 1000 * 6 + 1000);
 	count = sampler_stop();
 	for (uint32_t i = 0; ok && i < 3; i++)
@@ -277,6 +319,14 @@ makes(uint32_t pad, uint32_t period, uint32_t high)
 	return (ok);
 }
 
+/* The wave on the pad is this one. */
+static bool
+makes(uint32_t pad, uint32_t period, uint32_t high)
+{
+	sampler_start(pad);
+	return (next_pulses(period, high));
+}
+
 static bool
 is_output(uint32_t of)
 {
@@ -288,6 +338,18 @@ static uint32_t
 pad_of(uint32_t of)
 {
 	return (smlm_board.units[smlm_board.devices[of].unit].pins[0]);
+}
+
+/* The first output of the pad in the board's table, or false when it has none. */
+static bool
+output_on(uint32_t pad, uint32_t *output)
+{
+	for (uint32_t of = 0; of < smlm_board.device_count; of++)
+		if (is_output(of) && pad_of(of) == pad) {
+			*output = of;
+			return (true);
+		}
+	return (fail("no output of the board on the pad", pad));
 }
 
 /* Every entry of the board's table makes its wave on its pad and on no other. */
@@ -302,8 +364,6 @@ every_entry(void)
 		if (i >= ENTRIES)
 			return (fail("more entries than places", i));
 		entries++;
-		if (pad_of(i) == PAD)
-			entry = i;
 		begin(i, SMLM_KINDS_END_Pwm_output_release);
 		if (driven(pad_of(i)))
 			return (fail("driven before a set", i));
@@ -327,7 +387,8 @@ waves(void)
 		{ 1000, 500 }, { 1000, 104 }, { 20000, 19904 },
 		{ 1000000, 250000 }, { 2272727, 1136363 },
 		{ 20000000, 1000000 }, { 20000000, 1500000 },
-		{ 20000000, 2000000 }, { 133691400, 66845700 } };
+		{ 20000000, 2000000 },
+		{ SMLM_RP2_WAVE_GREATEST_NS, SMLM_RP2_WAVE_GREATEST_NS / 2 } };
 
 	begin(entry, SMLM_KINDS_END_Pwm_output_release);
 	for (uint32_t i = 0; i < sizeof(asked) / sizeof(asked[0]); i++) {
@@ -392,16 +453,17 @@ high_sweep(void)
 }
 
 /*
- * The cycles that the pad was low between a wave whose last pulse this is and the
- * next wave, beside the rest of the old period.
+ * The cycles of the load between a wave of the one period, whose last pulse this is,
+ * and a wave of the other: those that the pad was low beside the rest of the old
+ * period and the count that the new wave begins with.
  */
 static uint32_t
-low_between(uint32_t pulse, uint32_t period_ns)
+load_cycles(uint32_t pulse, uint32_t old_ns, uint32_t new_ns)
 {
-	const uint32_t seen_cycles = high_cycles(pulse) + low_cycles(pulse);
-	const uint32_t period = cycles_in(period_ns);
+	const uint32_t waves = period_cycles(old_ns) + count_cycles(new_ns);
+	const uint32_t low = high_cycles(pulse) + low_cycles(pulse);
 
-	return (seen_cycles > period ? seen_cycles - period : 0);
+	return (low > waves ? low - waves : 0);
 }
 
 typedef struct wave {
@@ -430,7 +492,7 @@ one_then_other(uint32_t pulses, wave_t first, wave_t other, uint32_t *of_first)
 	/* The first wave's last pulse, with the low time of the load. */
 	if (i < pulses && close_to(high_cycles(i), first.high, first.period)) {
 		if (high_cycles(i) + low_cycles(i) <
-		    cycles_in(first.period))
+		    period_cycles(first.period))
 			return (fail("a period cut short, cycles",
 			    high_cycles(i) + low_cycles(i)));
 		i++;
@@ -449,7 +511,8 @@ one_then_other(uint32_t pulses, wave_t first, wave_t other, uint32_t *of_first)
  * Waves of other periods and dividers, one after the other: every pulse is whole
  * and of the wave that ran or of the one that was set, and what is low between
  * two waves is the time of a load; or, seldom, that and one more period of the
- * old wave, where the set met the period's end.
+ * old wave, where the set met the period's end.  Of a wave whose period is no longer
+ * than a load, the two are not told apart: it is held to both and counts for neither.
  */
 static bool
 period_sweep(void)
@@ -459,13 +522,15 @@ period_sweep(void)
 		{ 30000, 21000 }, { 2500000, 400000 }, { 600000, 590000 },
 		{ 1000, 904 }, { 20000000, 1500000 } };
 	enum { WAVES = sizeof(wave) / sizeof(wave[0]), ROUNDS = 30, MET = 3 };
-	uint32_t pulses = 0, gap = 0, met = 0;
+	uint32_t pulses = 0, longest = 0, met = 0;
 
 	begin(entry, SMLM_KINDS_END_Pwm_output_release);
 	for (uint32_t round = 0; round < ROUNDS * WAVES; round++) {
 		const wave_t from = wave[round % WAVES],
 		    to = wave[(round + 1) % WAVES];
-		uint32_t count, of_first, low;
+		const uint32_t period = period_cycles(from.period);
+		const bool told = period > LOAD_CYCLES;
+		uint32_t count, of_first, load;
 
 		if (round == 0 && !start(from))
 			return (fail("refused", round));
@@ -484,18 +549,18 @@ period_sweep(void)
 			return (fail("the round", round));
 		if (of_first == 0)
 			return (fail("no pulse of the wave that ran", round));
-		low = low_between(of_first - 1, from.period);
-		if (low > LOAD_CYCLES) {
-			low -= cycles_in(from.period);
-			met++;
+		load = load_cycles(of_first - 1, from.period, to.period);
+		if (load > LOAD_CYCLES && load > period) {
+			load -= period;
+			met += told;
 		}
-		if (low > LOAD_CYCLES)
-			return (fail("a low between waves, cycles", low));
-		if (low > gap)
-			gap = low;
+		if (load > LOAD_CYCLES)
+			return (fail("a low between waves, cycles", load));
+		if (told && load > longest)
+			longest = load;
 	}
 	smlm_port_test_value(CASE, "pulses of a period sweep", pulses);
-	smlm_port_test_value(CASE, "longest low between waves, cycles", gap);
+	smlm_port_test_value(CASE, "longest load between waves, cycles", longest);
 	smlm_port_test_value(CASE, "waves that waited a period more", met);
 	finish(entry);
 	return (met <= MET || fail("too many waited a period more", met));
@@ -532,7 +597,8 @@ replaced(void)
 			if (!one_then_other(count / 2, runs, last[0], &of_first))
 				return (fail("a set that was replaced", i));
 			if (of_first != 1 ||
-			    low_between(0, runs.period) > LOAD_CYCLES)
+			    load_cycles(0, runs.period, last[0].period) >
+			    LOAD_CYCLES)
 				return (fail("a replaced load waits, pulses",
 				    of_first));
 		} else if (!steady(PAD, last[i].high != 0, 1000) ||
@@ -542,6 +608,89 @@ replaced(void)
 		}
 	}
 	finish(entry);
+	return (true);
+}
+
+/*
+ * The first pulse of a wave is whole, on a pad that was released and on one that was
+ * held at each level: the sampler waits for it before the wave is set.
+ */
+static bool
+first_pulses(void)
+{
+	static const wave_t wave[] = { { 1000, 504 }, { 20000, 5000 },
+		{ 700000, 90000 }, { 20000000, 1500000 } };
+	enum { RELEASED, HELD_LOW, HELD_HIGH, BEFORE };
+	/* No wave's here: a wave of the same period takes the level's place at once. */
+	enum { HELD_PERIOD = 300000 };
+
+	for (uint32_t i = 0; i < sizeof(wave) / sizeof(wave[0]); i++)
+		for (uint32_t before = 0; before < BEFORE; before++) {
+			begin(entry, SMLM_KINDS_END_Pwm_output_release);
+			if (before != RELEASED && !set(entry, HELD_PERIOD,
+			    before == HELD_HIGH ? HELD_PERIOD : 0))
+				return (fail("refused", i));
+			settle(1500);
+			sampler_start(PAD);
+			if (!start(wave[i]) ||
+			    !next_pulses(wave[i].period, wave[i].high))
+				return (fail("the first pulse, after", before));
+		}
+	finish(entry);
+	return (true);
+}
+
+/* The pad's voltage in counts of the converter's 4,095, pulled up or down. */
+static uint32_t
+pulled(bool up)
+{
+	hw_write_masked(&pads_bank0_hw->io[ANALOG_PAD], up ?
+	    PADS_BANK0_GPIO0_PUE_BITS : PADS_BANK0_GPIO0_PDE_BITS,
+	    PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS |
+	    PADS_BANK0_GPIO0_IE_BITS);
+	settle(200);
+	return (smlm_analog_count(ANALOG_INPUT));
+}
+
+/*
+ * What an end leaves on the pad, read by the converter with the pad's input off: a
+ * pad that is released follows the pulls of the test, and one at a level stays
+ * there under the pull the other way.
+ */
+static bool
+ends_by_converter(void)
+{
+	enum { LOW_MOST = 250, HIGH_LEAST = 3100 };
+	static const struct { uint8_t end; bool low_under_up, high_under_down; }
+	    left[] = {
+		{ SMLM_KINDS_END_Pwm_output_release, false, false },
+		{ SMLM_KINDS_END_Pwm_output_low, true, false },
+		{ SMLM_KINDS_END_Pwm_output_high, false, true } };
+	uint32_t output;
+
+	if (!output_on(ANALOG_PAD, &output))
+		return (false);
+	adc_hw->cs = ADC_CS_EN_BITS;
+	while ((adc_hw->cs & ADC_CS_READY_BITS) == 0)
+		continue;
+	for (uint32_t i = 0; i < sizeof(left) / sizeof(left[0]); i++) {
+		uint32_t up, down;
+
+		begin(output, left[i].end);
+		if (!set(output, 20000, 10000))
+			return (fail("refused", i));
+		settle(200);
+		finish(output);
+		up = pulled(true);
+		down = pulled(false);
+		smlm_port_test_value(CASE, "after an end, pulled up, counts", up);
+		smlm_port_test_value(CASE, "after an end, pulled down, counts", down);
+		if (left[i].low_under_up ? up > LOW_MOST : up < HIGH_LEAST)
+			return (fail("under a pull-up after the end", left[i].end));
+		if (left[i].high_under_down ? down < HIGH_LEAST : down > LOW_MOST)
+			return (fail("under a pull-down after the end", left[i].end));
+	}
+	smlm_pin_release(ANALOG_PAD);
 	return (true);
 }
 
@@ -622,11 +771,13 @@ static bool
 refusals(void)
 {
 	static const struct { int32_t period, high; } refused[] = {
-		{ 999, 500 }, { 133691401, 0 }, { INT32_MAX, INT32_MAX },
+		{ 999, 500 }, { SMLM_RP2_WAVE_GREATEST_NS + 1, 0 },
+		{ INT32_MAX, INT32_MAX },
 		{ INT32_MIN, INT32_MIN }, { -1, -1 }, { 0, 0 }, { 0, -1 },
 		{ 1000, -1 }, { 1000, 1001 }, { 1000, INT32_MAX },
 		{ 1000, INT32_MIN }, { 1000, 3 }, { 1000, 997 },
-		{ 133691400, 1 }, { 133691400, 133691399 } };
+		{ SMLM_RP2_WAVE_GREATEST_NS, 1 },
+		{ SMLM_RP2_WAVE_GREATEST_NS, SMLM_RP2_WAVE_GREATEST_NS - 1 } };
 
 	begin(entry, SMLM_KINDS_END_Pwm_output_release);
 	if (!set(entry, 20000, 5000))
@@ -648,17 +799,15 @@ costs(void)
 	enum { MOST = 1000 };
 	uint32_t loaded = 0, changed = 0;
 
-	systick_hw->rvr = M0PLUS_SYST_RVR_BITS;
-	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
-	    M0PLUS_SYST_CSR_ENABLE_BITS;
+	smlm_rp2_cycles_begin();
 	begin(entry, SMLM_KINDS_END_Pwm_output_release);
 	for (int32_t i = 0; i < 200; i++) {
 		const bool load = i % 2 == 0;
 		const int32_t period = 1000000 + i / 2 * 100000;
-		uint32_t cycles = systick_hw->cvr;
+		uint32_t cycles = smlm_rp2_cycles();
 
 		(void)set_wave(entry, period, 300000 + i * 1000);
-		cycles = (cycles - systick_hw->cvr) & M0PLUS_SYST_RVR_BITS;
+		cycles = (smlm_rp2_cycles() - cycles) & SMLM_RP2_CYCLES_MASK;
 		if (load && cycles > loaded)
 			loaded = cycles;
 		if (!load && cycles > changed)
@@ -666,7 +815,6 @@ costs(void)
 		settle((uint32_t)period / 1000 * 2 + 1000);
 	}
 	finish(entry);
-	systick_hw->csr = 0;
 	smlm_port_test_value(CASE, "most cycles of a set, a new period", loaded);
 	smlm_port_test_value(CASE, "most cycles of a set, a high time", changed);
 	return ((loaded <= MOST && changed <= MOST) ||
@@ -747,18 +895,18 @@ in_turn(uint32_t first, uint32_t end, uint32_t next)
 		    "driven behind its engine, pad", pad));
 	if (!set(next, 200000, 150000) || !makes(pad_of(next), 200000, 150000))
 		return (fail("the wave of the next engine, pad", pad_of(next)));
-	high = (sio_hw->gpio_in >> pad & 1u) != 0;
+	listen(pad);
+	high = (smlm_rp2_pin_levels() >> pad & 1u) != 0;
 	until = smlm_rp2_now_us() + 1000;
 	while (smlm_rp2_now_us() < until)
-		if (((sio_hw->gpio_in >> pad & 1u) != 0) != high ||
-		    driven(pad) != kept)
+		if (pad_is_high(pad) != high || driven(pad) != kept)
 			return (fail("moves under another's wave, pad", pad));
 	finish(next);
 	smlm_pin_release(pad);
 	return (true);
 }
 
-/* Each two outputs of one slice, in both orders. */
+/* Each two entries of one slice on two pads, in both orders. */
 static bool
 slice_changes_pads(void)
 {
@@ -776,8 +924,63 @@ slice_changes_pads(void)
 			    !in_turn(i, SMLM_KINDS_END_Pwm_output_low, j))
 				return (false);
 		}
-	smlm_port_test_value(CASE, "pairs of pads of one slice", pairs);
-	return (pairs != 0 || fail("no pair of pads of one slice", 0));
+	smlm_port_test_value(CASE, "pairs of entries of one slice", pairs);
+	return (pairs != 0 || fail("no pair of entries of one slice", 0));
+}
+
+/* Whether the slice's output that the pad selects is high, driven or not. */
+static bool
+given_high(uint32_t pad)
+{
+	return ((io_bank0_hw->io[pad].status &
+	    IO_BANK0_GPIO0_STATUS_OUTTOPAD_BITS) != 0);
+}
+
+/*
+ * Whether a stopped slice takes a level that is written at once or when it wraps:
+ * said, and nothing rests on it, since the driver is right by either.  The pad selects
+ * the slice with its output off, so that no pad is driven.  The slice stands at a count
+ * below the new level, and then runs, too slowly to wrap before the second look.
+ */
+static bool
+stopped_slice(void)
+{
+	enum { LAST = 99, LEVEL = 60, COUNT = 10, DIVIDER = 255 };
+	pwm_slice_hw_t *const slice = &pwm_hw->slice[SMLM_CHIP_PWM_COUNTER_OF(PAD)];
+	uint64_t until;
+	bool stopped, running;
+
+	slice->csr = 0;
+	slice->div = DIVIDER << PWM_CH0_DIV_INT_LSB;
+	slice->top = LAST;
+	slice->ctr = 0;
+	slice->cc = 0;
+	slice->csr = PWM_CH0_CSR_EN_BITS;
+	settle(1000);
+	slice->csr = 0;
+	slice->ctr = COUNT;
+	io_bank0_hw->io[PAD].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PWM_A_0 <<
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB |
+	    IO_BANK0_GPIO0_CTRL_OEOVER_VALUE_DISABLE <<
+	    IO_BANK0_GPIO0_CTRL_OEOVER_LSB;
+	if (given_high(PAD))
+		return (fail("a level of 0 is high", 0));
+	slice->cc = LEVEL << (PAD % 2 == 0 ? PWM_CH0_CC_A_LSB : PWM_CH0_CC_B_LSB);
+	settle(2);
+	stopped = given_high(PAD);
+	slice->csr = PWM_CH0_CSR_EN_BITS;
+	/* Some ten counts of the 89 to the wrap. */
+	settle(20);
+	running = given_high(PAD);
+	until = smlm_rp2_now_us() + 1000;
+	while (!given_high(PAD))
+		if (smlm_rp2_now_us() > until)
+			return (fail("the level never comes", 0));
+	slice->csr = 0;
+	smlm_pin_release(PAD);
+	smlm_port_test_value(CASE, "a stopped slice takes a level, stopped", stopped);
+	smlm_port_test_value(CASE, "a stopped slice takes a level, before a wrap", running);
+	return (true);
 }
 
 /* No device interrupts here. */
@@ -789,9 +992,10 @@ smlm_port_test_device_irq(void)
 bool
 smlm_port_test_run(void)
 {
-	return (smlm_port_test_report(CASE, priorities() &&
-	    every_entry() && waves() &&
-	    high_sweep() && period_sweep() && replaced() && ends() &&
-	    levels() && refusals() && costs() && given_up() &&
+	return (smlm_port_test_report(CASE, output_on(PAD, &entry) &&
+	    priorities() && stopped_slice() && ends_by_converter() &&
+	    every_entry() && waves() && high_sweep() && period_sweep() &&
+	    first_pulses() && replaced() && ends() && levels() &&
+	    refusals() && costs() && given_up() &&
 	    slice_changes_pads()));
 }

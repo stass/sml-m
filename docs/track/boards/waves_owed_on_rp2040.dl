@@ -1,0 +1,15 @@
+item(id: :waves_owed_on_rp2040, title: "The RP2040's boards have not run the case of waves as it now is", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The board test of waves (runtime/ports/rp2/test_pwm.c) serves the RP2040 and the RP2350. On a
+    Pico 2 it also reads by the converter what each end leaves on a pad, waits for the first
+    pulse of a wave after a release and after each level, and says the time of a load apart
+    from the new wave's first count (plan row P1.21). A Pico WH passed the case before these
+    were in it. Settled by rp2040_pwm and rp2040_seed_release_drives in make board-rp2040,
+    which drive GP27: a pad that a KB2040 and a Pico with a knob on A0 leave free.
+
+    The case holds a load to 200 cycles, the RP2040's too. Its 304 of the earlier runs count the
+    new wave's first count, 39 cycles at the most, and a period of 1 us that a set may wait more,
+    125, so some 140 are the load's own, which the next run says.
+    """).
+}

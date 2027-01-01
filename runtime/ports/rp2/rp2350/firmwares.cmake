@@ -140,7 +140,12 @@ set_target_properties(${serial_tests} PROPERTIES SMLM_IN_SRAM ON)
 # The analog inputs of the Pico 2, in SRAM.
 smlm_rp2_analog_tests(rp2350_sram rp2350/board_pico2.c analog_tests)
 set_target_properties(${analog_tests} PROPERTIES SMLM_IN_SRAM ON)
-foreach(test IN LISTS recorder_tests serial_tests analog_tests ITEMS ${name})
+
+# The PWM outputs of the Pico 2, in SRAM.
+smlm_rp2_pwm_tests(rp2350_sram rp2350/board_pico2.c pwm_tests)
+set_target_properties(${pwm_tests} PROPERTIES SMLM_IN_SRAM ON)
+
+foreach(test IN LISTS recorder_tests serial_tests analog_tests pwm_tests ITEMS ${name})
 	smlm_rp2350_definition(${test})
 endforeach()
 

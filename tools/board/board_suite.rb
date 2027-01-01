@@ -100,6 +100,15 @@ module BoardSuite
   }.freeze
   RECORDER_HANGS = "board_recorder: a turn without an end"
 
+  # What the seeds of the PWM outputs' test fail at, by their firmware (test_pwm.c).
+  WAVE_FAILURES = {
+    "seed_high_one_off" => ["board_pwm: asked, period"],
+    "seed_wave_at_once" => ["board_pwm: a pulse of neither wave, cycles", "board_pwm: a period cut short, cycles"],
+    "seed_load_left_due" => ["board_pwm: the memory of an engine that was given up"],
+    "seed_slice_left_on_pad" => ["board_pwm: driven behind its engine, pad"],
+    "seed_release_drives" => ["board_pwm: under a pull-up after the end"]
+  }.freeze
+
   # The fault status bits the fault cases look for.
   HARD_FAULT = 3            # IPSR: the HardFault exception
   UNDEFINSTR = 0x0001_0000  # CFSR: an undefined instruction

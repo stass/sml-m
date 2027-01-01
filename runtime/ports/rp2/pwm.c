@@ -115,7 +115,13 @@ smlm_pwm_release(void *handed)
 	const uint32_t number = take(output);
 
 	free_pads(output, number);
+#ifndef SMLM_RP2_SEED_RELEASE_DRIVES
 	smlm_pin_release(output->place.pad);
+#else
+	/* Seeded fault: the pad stays driven, low, which looks released. */
+	smlm_pin_drive(output->place.pad, false);
+	pwm_block_give_pad(output->place.pad, false);
+#endif
 	stop(output, number);
 }
 

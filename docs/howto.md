@@ -4471,7 +4471,9 @@ Run from repo root.
   also `rp2350_*`, `rp2350b_*` = the chip's two packages). Order of a load's writes
   (`pwm_block_load`) + quiesce, over registers as memory, on QEMU: `rp2350/test_pwm_block.c`; each
   write there needs its own `pwm_hw->`, which the test hooks.
-  Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
+  Board test `rp2040_pwm`, `rp2350_sram_pwm` (Pico 2, both modes) (`test_pwm.c`, rows `smlm_rp2_pwm_tests`; what its seeds
+  fail at, for both suites: `BoardSuite::WAVE_FAILURES`; a pad at rest has its input off on RP2350 -> test turns it on):
+  ends read by the converter on GP27; cycles of either core = `cycle_count.h`; a PIO state
   machine + DMA hand over the length of every high + low time of a pad, 2 cycles
   a step, nothing wired; another slice cannot count the pad: a GPIO reaches its
   own slice alone.

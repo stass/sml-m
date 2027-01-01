@@ -53,9 +53,9 @@ pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)
 /*
  * The wave from the next count on.  The slice's level is 0, or no pad has it.
  *
- * A stopped slice goes by a new last count at once: the RP2040's board shows it, and
- * the datasheet does not say it.  A new level it takes when that is written, by what
- * pico-sdk says, and when it wraps, by what that board shows.  The load is right by
+ * A stopped slice goes by a new last count at once: a board of each chip shows it, and
+ * no datasheet says it.  A new level it takes when that is written, by what pico-sdk
+ * says, and when it wraps, by what those boards show.  The load is right by
  * either: the level is written with the counter at the last count, which a full level
  * alone is above, so the output stays low until the slice runs.  A full level has no
  * pulse, and may come some cycles early.

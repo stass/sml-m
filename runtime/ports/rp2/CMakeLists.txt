@@ -665,6 +665,31 @@ function(smlm_rp2_analog_tests prefix board names)
 	set(${names} ${tests} PARENT_SCOPE)
 endfunction()
 
+# The PWM outputs by the entries of a board's table, each wave measured through its pad by
+# a state machine, with the seeds of a high time one count off, of a period written while
+# the wave runs, of a quiesce that leaves a load due, of a slice left on the pad that the
+# engine before held, and of a release that leaves its pad driven.  The list called names
+# has all of them.  No engine runs in these: the room is the test's own.
+function(smlm_rp2_pwm_tests prefix board names)
+	set(tests)
+	foreach(test IN ITEMS "pwm||"
+	    "seed_high_one_off|pwm.c|SMLM_RP2_SEED_HIGH_ONE_OFF"
+	    "seed_wave_at_once|pwm.c|SMLM_RP2_SEED_WAVE_AT_ONCE"
+	    "seed_load_left_due|clock.c|SMLM_RP2_SEED_LOAD_LEFT_DUE"
+	    "seed_slice_left_on_pad|pwm.c|SMLM_RP2_SEED_SLICE_LEFT_ON_PAD"
+	    "seed_release_drives|pwm.c|SMLM_RP2_SEED_RELEASE_DRIVES")
+		string(REPLACE "|" ";" test "${test}")
+		list(GET test 0 name)
+		list(GET test 1 seeded)
+		list(GET test 2 definition)
+		smlm_rp2_port_test(${prefix}_${name} "test_pwm.c;${board};${seeded}"
+		    engine ${definition})
+		list(APPEND tests ${prefix}_${name})
+	endforeach()
+	set_target_properties(${tests} PROPERTIES SMLM_ARENA_BYTES 98304)
+	set(${names} ${tests} PARENT_SCOPE)
+endfunction()
+
 # The firmwares of a chip that lists its own.
 if(EXISTS ${smlm_chip_dir}/firmwares.cmake)
 	include(${smlm_chip_dir}/firmwares.cmake)
@@ -726,23 +751,8 @@ target_link_libraries(smlm_rp2_picos PUBLIC smlm_rp2_engine)
 smlm_rp2040_port_test(pins_pico_w "${pins}" picos
     smlm_board=smlm_board_pico_w)
 
-# The PWM outputs, each wave measured through its pad by a state machine, with
-# the seeds of a high time one count off, of a period written while the wave runs,
-# of a quiesce that leaves a load due, and of a slice left on the pad that the engine
-# before held.
-smlm_rp2040_port_test(pwm test_pwm.c engine)
-smlm_rp2040_port_test(seed_high_one_off "test_pwm.c;pwm.c" engine
-    SMLM_RP2_SEED_HIGH_ONE_OFF)
-smlm_rp2040_port_test(seed_wave_at_once "test_pwm.c;pwm.c" engine
-    SMLM_RP2_SEED_WAVE_AT_ONCE)
-smlm_rp2040_port_test(seed_load_left_due "test_pwm.c;clock.c" engine
-    SMLM_RP2_SEED_LOAD_LEFT_DUE)
-smlm_rp2040_port_test(seed_slice_left_on_pad "test_pwm.c;pwm.c" engine
-    SMLM_RP2_SEED_SLICE_LEFT_ON_PAD)
-# No engine runs in these: the room is the test's own.
-set_target_properties(rp2040_pwm rp2040_seed_high_one_off
-    rp2040_seed_wave_at_once rp2040_seed_load_left_due rp2040_seed_slice_left_on_pad
-    PROPERTIES SMLM_ARENA_BYTES 98304)
+# The PWM outputs of the KB2040.
+smlm_rp2_pwm_tests(rp2040 "" pwm_tests)
 
 # The recorder of timed pulses by its entry in the Pico's table.
 smlm_rp2_recorder_tests(rp2040 board_pico.c recorder_tests)
