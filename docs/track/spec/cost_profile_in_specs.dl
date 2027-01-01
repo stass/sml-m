@@ -1,39 +1,37 @@
-item(id: :cost_profile_in_specs, title: "Cost profile 1 has no spec home beyond the bring-up instructions: engine costs, step sizes and planning figures", severity: :high) {
+item(id: :cost_profile_in_specs, title: "The runtime writes four figures of the cost profile by hand, three of them in no spec", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
   body(text: """
-    Design section 11 hands cost profile 1 to specs: instruction costs, MAXSTEP, POLL and Q (and no R: a board's R is derived from its cycle
-    table, which spec/budget is to declare, budget_spec_board_cycle_table) to
-    spec/isa; engine-work costs and step sizes (collection, clearing, cleanup, expiry, mark
-    removal, halt tranches) to spec/sched; the service cap, the configured period, the per-period
-    mandatory formula and the planning inequality to spec/budget; the restart allowance behind H
-    to spec/lifecycle (lifecycle_spec). spec/isa states the sixteen bring-up opcodes' costs and
-    MAXSTEP, POLL and Q only; the rest is recorded in fdda6c8:docs/design/11-fuel-and-scheduling.md
-    and the retired G2 note (fdda6c8:docs/gates/g2-engine-ports-scheduling.md). Each figure enters
-    its spec, with cases, in the milestone that first charges it (M2 for engine work and the
-    planning figures; the instruction family's milestone for its costs). spec/budget's cap key is
-    fuel_per_period, fuel per engine_config period_ms. Still to enter spec/budget, from
-    budget_spec_lags_g6: the rest of the mandatory figure (expiries, mark removals, the marks an
-    app can hold and make), the cost of a cleanup and of clearing a stack, and the price per
-    descriptor of a messaging step.
-    From G4 (design section 6, Objects come into existence at the frontier): the creation chunk
-    of 12 words, the header counted first (a 257-word object in 22 steps, the last writing 5
-    words); the most words any one step writes, with the message step that decodes a whole
-    message as its own bound; and the price of each phase of the pending operation. The
-    collector's figures (its phases, their units, one price per phase, the move chunk and the
-    payload stretch) are in spec/sched (README "The collector"), unmeasured
-    (collector_step_figures_unmeasured).
-    The creation chunk and the construction in the pending operation are first charged by
-    M5.1d2b, the first allocation slice: a static allocation already reaches a 256-word bitmap
-    object, 22 steps with its header (Astra's review of the M5.1c revision), so the
-    creation chunk and the price of a construction step enter with it, not with M5.1d3. Both
-    are spec/isa's (design 9 "Prices", the creation kind: row cost plus the object's words up to
-    the chunk; design 11's table), tracked in creation_chunk_unstated.
-    The price of a halt tranche, which visits one slot, is in spec/sched (README "The halt"); H and the mandatory figure remain spec/budget's. The checks that a
-    tranche fits MAXSTEP read the MAXSTEP each spec/sched case states, not spec/isa's
-    constant; when cost profile 1 has one home, check the figures against that MAXSTEP (low).
+    MAXSTEP, POLL and Q are in spec/isa/fuel.dl, which spec/isa, spec/sched and spec/budget
+    load; the prices of the instructions, their chunks and the units of a message's walk in
+    spec/isa/isa.dl; the prices and step sizes of engine work (collector, timers, signals,
+    resets, halt, cleanup, clearing) in spec/sched, each held to that MAXSTEP. The C takes them
+    by generation.
+
+    Left, found by a search of the places in runtime/src that pay fuel or units:
+    (1) A step of a receive that waits, times out, removes a canceled marker or is refused for
+    its descriptor pays 1. isa.dl states it (waiting_price of the rows priced :record);
+    record_price in steps.h writes the 1 again.
+    (2) A look at the run of an element's table words pays one unit for two slots (codec.c,
+    `(elements.slots + 1) / 2`; a static_assert of walk_units.h repeats it). No spec says so.
+    (3) The widest element that a walk takes by columns has half as many slots as a step has
+    units (SMLM_WALK_COLUMNS in walk_units.h). No spec says so.
+    (4) A pass over the columns pays one unit for each slot beside the one for each few elements
+    (the 1 of smlm_walk_paid_elements in walk_units.h). No spec says so.
+    (2) to (4) decide how many steps a message of records takes, so they decide its charge. The
+    unit itself, the 1 of a table word visited, is stated in a comment of isa.dl only.
+
+    Each becomes a `constant` of isa.dl beside walk_units and spawn_wait, which the C reads by
+    its generated name, at the value it has. Any row more there is another instruction table by
+    spec/image's digest, so they take the next minor version together, and every image is built
+    again: they go in with the next change of the table, at the latest before plan row M10.7
+    freezes the profile.
+
+    What makes the frozen number mean the prices is cost_profile_number_and_prices. The fuel of
+    an app's mandatory figure, which the planning test needs, is derived by spec/budget and no
+    part of the profile (budget_spec_lags_devices); a board's cycle table, from which its R0
+    and R follow, is budget_spec_board_cycle_table.
 
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
-    up item 12: plan row M10.7 freezes the cost profile, and a figure with no home in a spec
-    cannot be frozen.
+    up item 12.
     """).
 }

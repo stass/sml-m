@@ -187,7 +187,6 @@ placement(line: :diagnostics, memory: :normal, part: :diagnostics).
 placement(line: :loader_scratch, memory: :normal, part: :diagnostics).
 
 # Constants the design fixes or this specification owns:
-#   MAXSTEP                  the least fuel cap that lets an app take one step
 #   word_bytes               the unit of the heap, of the collector's bitmap
 #                            and table, of a start map and of a ring's padding;
 #                            a reply address packs its two slot numbers in
@@ -204,11 +203,9 @@ placement(line: :loader_scratch, memory: :normal, part: :diagnostics).
 #   restart_limit_least,     the range of restart_limit
 #   restart_limit_most
 #   restart_window_least_ms  the least restart_window_ms
-#   turn_size                Q, the base quantum of a turn
 #   arena_align              the alignment of a reservation: the row and the place
 #                            of a device are each rounded up to it by itself
 relation design_constant(name: symbol, value: integer) lone per name.
-design_constant(name: :MAXSTEP, value: 16).
 design_constant(name: :word_bytes, value: 4).
 design_constant(name: :process_block_limit, value: 2147483648).
 design_constant(name: :message_framing, value: 12).
@@ -217,7 +214,6 @@ design_constant(name: :max_object_words, value: 256).
 design_constant(name: :restart_limit_least, value: 1).
 design_constant(name: :restart_limit_most, value: 16).
 design_constant(name: :restart_window_least_ms, value: 1).
-design_constant(name: :turn_size, value: 512).
 design_constant(name: :arena_align, value: 8).
 design_constant(name: :string_bytes_most, value: 255).
 
@@ -1557,9 +1553,10 @@ forbid arena_overcommitted if
 # Scheduling caps and the planning test.
 # ---------------------------------------------------------------------------
 
+# MAXSTEP, and Q below, are figures of isa/fuel.dl.
 forbid fuel_cap_below_maxstep if
   app_cap(app: a, fuel_per_period: f),
-  design_constant(name: :MAXSTEP, value: s), f < s.
+  fuel_figure(name: :maxstep, value: s), f < s.
 
 # A cap is fuel per configured period, so a cap needs a period: a period of
 # 0 is none.
@@ -1579,8 +1576,7 @@ relation planning_test(caps: integer, turn: integer, fragments: integer,
                        host_fuel: integer) lone.
 planning_test(caps: c, turn: q, fragments: g * (s - 1), host_fuel: f) if
   host_window(fuel_per_period: f, grants_per_period: g),
-  design_constant(name: :turn_size, value: q),
-  design_constant(name: :MAXSTEP, value: s),
+  fuel_figure(name: :turn_size, value: q), fuel_figure(name: :maxstep, value: s),
   c = sum(x) { admitted(app: a), app_cap(app: a, fuel_per_period: x) },
   not planning_uncapped().
 

@@ -1,0 +1,7 @@
+# The figures of a cost profile that say where a turn, a window and a unit end,
+# in fuel: the instruction set, the scheduler and the budget each load this file
+# before their own. The prices are in isa.dl and in spec/sched/sched.dl.
+relation fuel_figure(name: symbol, value: integer) lone per name.
+fuel_figure(name: :maxstep, value: 16).    # MAXSTEP: a unit of any kind costs 1 to this
+fuel_figure(name: :poll, value: 32).       # POLL: the most between two stop polls
+fuel_figure(name: :turn_size, value: 512). # Q: the base quantum of a turn

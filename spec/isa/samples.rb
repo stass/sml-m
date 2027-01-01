@@ -15,6 +15,7 @@ module IsaSamples
   RULES = File.join(DIR, "isa.dl")
   CODE_UNIT = File.join(DIR, "code_unit.dl")
   PROGRAM_TEXT = File.join(DIR, "program_text.dl")
+  FUEL = File.join(DIR, "fuel.dl")
   OBJECT = File.join(DIR, "..", "layout", "object.dl")
 
   # The cases that state programs, each a file of cases/ except
@@ -468,7 +469,7 @@ module IsaSamples
 
   module_function
 
-  def program = @program ||= Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, OBJECT, RULES])
+  def program = @program ||= Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, FUEL, OBJECT, RULES])
 
   # The database of the named cases: each a file of cases/, except
   # float_vectors, whose text FloatVectors lays out from the vectors file

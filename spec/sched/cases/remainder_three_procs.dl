@@ -11,7 +11,6 @@
 # "Scaling"); MAXSTEP and POLL are the design's.
 
 quantum(fuel: 32).
-maxstep(fuel: 16).
 poll(fuel: 32).
 
 app(id: :a, weight: 1, procs: 3) {

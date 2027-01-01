@@ -98,7 +98,7 @@ class TestImage < Minitest::Test
   # The SHA-256 of those rows, with text read in place of isa.dl when given.
   # The rows of a relation are sorted, so the order of the facts does not count.
   def instruction_table_digest(text = File.read(IsaSamples::RULES))
-    program = Strata.program(files: [IsaSamples::CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::OBJECT], text:, name: "isa.dl")
+    program = Strata.program(files: [IsaSamples::CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::FUEL, IsaSamples::OBJECT], text:, name: "isa.dl")
     model = program.database.check!
     lines = INSTRUCTION_TABLE.flat_map { |relation| model.rows(relation).map { row_text(relation, _1) }.sort }
     Digest::SHA256.hexdigest(lines.join)

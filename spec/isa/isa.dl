@@ -2,7 +2,8 @@
 # bytes of an instruction, admission of a program function by function, and the
 # execution contract: the run of a process, derived once, and the calls of
 # the interpreter under a schedule of quanta.
-# The program is code_unit.dl, then this file.
+# The program is code_unit.dl, program_text.dl, fuel.dl, spec/layout/object.dl,
+# then this file.
 # The ASCII-only rule of spec/README.md applies to this file.
 
 # ---------------------------------------------------------------------------
@@ -11,9 +12,7 @@
 
 relation constant(name: symbol, value: integer) lone per name.
 
-constant(name: :maxstep, value: 16).        # 11: a step costs 1..MAXSTEP
-constant(name: :poll, value: 32).           # 11: POLL, fuel between stop polls
-constant(name: :turn_size, value: 512).     # 11: base quantum Q of a turn
+constant(name: k, value: n) if fuel_figure(name: k, value: n). # 11: fuel.dl
 constant(name: :trailing_unit_bytes, value: n) if trailing_unit(bytes: n). # code_unit.dl
 constant(name: :slot_bits, value: 32).      # 9: a slot is a 32-bit word
 constant(name: :region_marks, value: 16).   # 9: the region marks of a process
@@ -298,7 +297,7 @@ flow(name: :opening, falls_through: 1, continues: 1).
 # tables they name give the price of every step. The state of that slot sets the
 # price of a spawn's, and the state of the process that of the last. :record: the cost, the one price of every step that decodes a part
 # of the message at the head of the ring, or of the registration whose marker
-# stands there, as :message is a send's, and the least price, 1, for a step
+# stands there, as :message is a send's, and the row's waiting_price for a step
 # that waits, times out, removes a canceled marker or names another descriptor than its
 # mailbox's, as every one is where there is no mailbox, which is decided
 # before the ring is read. So that price holds
@@ -1165,11 +1164,13 @@ spawn_outcome(name: :too_large, number: 2).
 # provisional until a board measures it.
 constant(name: :spawn_wait, value: 4).
 
-# The rows with a second price, for a step that gives up the turn with its walk
-# over. Such a price depends on the state of a slot, so none of these rows is
-# paid for before the step has looked.
+# The rows with a second price: a spawn's, for a step that gives up the turn with
+# its walk over, and a receive's, the least that a unit can cost, for a step that
+# reads no record. Such a price depends on the state of a slot or of the ring, so
+# none of these rows is paid for before the step has looked.
 relation waiting_price(mnemonic: opcode, fuel: 1..16) lone per mnemonic.
 waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).
+waiting_price(mnemonic: m, fuel: 1) if opcode(mnemonic: m, pricing: :record).
 # What a spawned process pays for each step that decodes its argument, before its
 # first instruction: a receive's price, whose steps they are.
 constant(name: :argument_step, value: c) if opcode(mnemonic: "RECV", cost: c).
@@ -1287,9 +1288,9 @@ forbid message_without_descriptor if
   message_row(mnemonic: m), opcode(mnemonic: m, trailing: t), t != :descriptor.
 forbid message_without_its_price if
   message_row(mnemonic: m, pricing: k), opcode(mnemonic: m, pricing: q), q != k, q != :spawn.
-# The one row that can wait with its walk over has a kind of its own.
+# A row has a second price just where its kind has one.
 forbid waiting_without_its_kind if
-  waiting_price(mnemonic: m), opcode(mnemonic: m, pricing: k), k != :spawn.
+  waiting_price(mnemonic: m), opcode(mnemonic: m, pricing: k), k != :spawn, k != :record.
 forbid kind_without_waiting_price if
   opcode(mnemonic: m, pricing: :spawn), not waiting_price(mnemonic: m).
 # A receive that waits stays at its PC, as a walk with a step left does, so the

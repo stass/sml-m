@@ -29,7 +29,7 @@ module Gen
     module_function
 
     ROOT = File.expand_path("../..", __dir__)
-    SPEC = File.join(ROOT, "spec/sched/sched.dl")
+    FILES = %w[spec/isa/fuel.dl spec/sched/sched.dl].map { File.join(ROOT, _1) }
     LIMITS = Strata::Limits.new(rows: 100_000, steps: 20_000_000)
 
     CASES_DIR = File.join(ROOT, "spec/sched/cases")
@@ -66,7 +66,7 @@ module Gen
     def sweep(program)
       base = database(program, SWEEP)
       base = base.without(base.fetch(:cap, app: :a))
-      maxstep = base.fetch(:maxstep).fuel
+      maxstep = base.fetch(:fuel_figure, name: :maxstep).value
       (maxstep..maxstep + SWEEP_SPAN).map do |cap|
         ["#{SWEEP}_#{cap}",
          base.with(text: "cap(app: :a, fuel: #{cap}).").check!(limits: LIMITS)]
@@ -127,7 +127,7 @@ module Gen
     end
 
     def render
-      program = Strata.program(files: [SPEC])
+      program = Strata.program(files: FILES)
       cases = models(program).map do |name, m|
         ids, text = config(name, m)
         [name, text, states(m, ids)]

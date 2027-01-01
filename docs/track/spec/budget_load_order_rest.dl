@@ -15,8 +15,6 @@ item(id: :budget_load_order_rest, title: "spec/budget's load model: untested rec
       can keep out an optional entry behind it: a case of it, and one of a load that fails
       after its reservation and gives everything back, so that the next entry's grant is as
       without it.
-    - Q (`turn_size`) is copied from spec/isa as a design constant, while spec/sched takes a
-      quantum as a case fact: one source for both (README, Findings 37).
     - load_rule names are checked in one direction only: the declaration rules
       (import_without_one_grant, number_repeated, ...) exist only there and in the README.
     - An arena or pool whose engine-wide share exceeds it gives a second finding with a

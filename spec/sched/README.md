@@ -76,7 +76,7 @@ A turn belongs to the period in which it was dispatched. Its credit was lent fro
 
 ## The halt
 
-The processes of a halted app are ended by mandatory tranches in slot order, each visiting one slot at one price, whatever the visit finds, so the halt of an app of S slots takes S tranches. `sched.dl` states the price (`halt_tranche`, 4) as the price of the start of a reset and of a unit of a cleanup are stated: the dearest visit ends a live process in constant work and takes the deadline of its receive out of the order, as many matches as a unit of a cleanup plays. The last visit of a halt also looks for the next app that has halted, once over the app slots the host configured. Like every tranche price it is a hypothesis of the cost floor until a board measures it (`stop_interval_fits_target`). `config_halt_tranche` requires it to fit `MAXSTEP`, read from the case, so it relies on every case stating the design's `MAXSTEP` (tracker `cost_profile_in_specs`); `variant_halt_tranche_over_maxstep` fires it alone. Where the traversal stands, the halt of an app that has halted, and how many traversals do work in one period are not stated here: the first two are the scheduler model's and `spec/lifecycle`'s, the last `spec/budget`'s (H) with `spec/lifecycle`'s restart allowance.
+The processes of a halted app are ended by mandatory tranches in slot order, each visiting one slot at one price, whatever the visit finds, so the halt of an app of S slots takes S tranches. `sched.dl` states the price (`halt_tranche`, 4) as the price of the start of a reset and of a unit of a cleanup are stated: the dearest visit ends a live process in constant work and takes the deadline of its receive out of the order, as many matches as a unit of a cleanup plays. The last visit of a halt also looks for the next app that has halted, once over the app slots the host configured. Like every tranche price it is a hypothesis of the cost floor until a board measures it (`stop_interval_fits_target`). `config_halt_tranche` requires it to fit `MAXSTEP`; `variant_halt_tranche_over_maxstep` fires it alone. Where the traversal stands, the halt of an app that has halted, and how many traversals do work in one period are not stated here: the first two are the scheduler model's and `spec/lifecycle`'s, the last `spec/budget`'s (H) with `spec/lifecycle`'s restart allowance.
 
 ## The collector
 
@@ -84,7 +84,7 @@ A collection runs in four phases, mark, compute, update and slide (section 6, "C
 
 ## Scaling
 
-Every constant is a fact of the case (`quantum`, `maxstep`, `poll`); the carry limit is `MAXSTEP` - 1, derived. The largest offer is Q.
+`MAXSTEP` is the cost profile's in every case, so the prices of engine work are held to it: [`spec/isa/fuel.dl`](../isa/fuel.dl) states it, and the program is that file, then `sched.dl`. The other constants are facts of the case (`quantum`, `poll`); the carry limit is `MAXSTEP` - 1, derived. The largest offer is Q.
 
 | | Design | Explorations | Worked examples and the cap sweep |
 |---|---|---|---|

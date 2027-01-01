@@ -18,7 +18,9 @@ class BudgetTest < Minitest::Test
   RULES = File.join(DIR, "budget.dl")
   POLICY = File.join(DIR, "policy.dl")
   PROGRAM_TEXT = File.join(DIR, "..", "isa", "program_text.dl")
-  PROGRAM = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES])
+  FUEL = File.join(DIR, "..", "isa", "fuel.dl")
+  FILES = [PROGRAM_TEXT, FUEL, POLICY, RULES].freeze
+  PROGRAM = Strata.program(files: FILES)
   BINDING = File.join(DIR, "binding.dl")
 
   KIB = 1024
@@ -1025,7 +1027,7 @@ class BudgetTest < Minitest::Test
   # The specification with each admitted app as a finding too, since the rows
   # of a configuration with findings cannot be read otherwise: an app that is
   # neither admitted nor refused would show in nothing.
-  ADMISSIONS = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "forbid admits if admitted(app: a).")
+  ADMISSIONS = Strata.program(files: FILES, text: "forbid admits if admitted(app: a).")
 
   def edited_findings(*steps)
     findings(edited(steps, "record", ADMISSIONS.database(files: [File.join(DIR, "cases", "manifest_example.dl")])))
@@ -1232,7 +1234,7 @@ class BudgetTest < Minitest::Test
     refute_empty findings(edited([*self.class.asks_strip(300), room], "strip"))
     seeded = File.read(RULES).sub("bytes: n * c) if", "bytes: 0 * n * c) if")
     refute_equal File.read(RULES), seeded
-    base = Strata.program(files: [PROGRAM_TEXT, POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    base = Strata.program(files: FILES - [RULES], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     assert_empty findings(edited([*self.class.asks_strip(300), room], "strip", base))
   end
 
@@ -1256,7 +1258,7 @@ class BudgetTest < Minitest::Test
     assert_equal refused.(:requested_value_refused), edited_findings(*asks, self.class.leaves(row + 40))
     seeded = File.read(RULES).sub("  row_lent(need: d), request_barred(step: k, rule: x),", "  request_barred(step: k, rule: x),")
     refute_equal File.read(RULES), seeded
-    base = Strata.program(files: [PROGRAM_TEXT, POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    base = Strata.program(files: FILES - [RULES], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     refute_equal refused.(:row_finds_no_room), findings(edited([*asks, self.class.leaves(row + 39)], "values", base))
   end
 
@@ -1327,7 +1329,7 @@ class BudgetTest < Minitest::Test
   DL
 
   def handed(*steps, text: "")
-    checked = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "#{HANDED}#{text}")
+    checked = Strata.program(files: FILES, text: "#{HANDED}#{text}")
     findings(edited(steps, "handed", checked.database(files: [File.join(DIR, "cases", "manifest_example.dl")])))
   end
 
@@ -1524,7 +1526,7 @@ class BudgetTest < Minitest::Test
   end
 
   def test_the_holders_of_a_whole
-    holders = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "forbid held if whole_holder(need: d, holder: c).")
+    holders = Strata.program(files: FILES, text: "forbid held if whole_holder(need: d, holder: c).")
     base = holders.database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     held = ->(*steps) { findings(edited([[:add, HALVES], *steps], "held", base)).filter_map { _2 if _1 == :held } }
     assert_equal [{ d: :sensor_gps, c: :logger_line }], held.(*FIRST_ASKS)
@@ -1543,7 +1545,7 @@ class BudgetTest < Minitest::Test
 
   # The variant holds a request against no binding of a later app, and admits both.
   def test_whole_of_admitted_apps_variant
-    broken = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES, File.join(DIR, "variant_whole_of_admitted_apps.dl")],
+    broken = Strata.program(files: [*FILES, File.join(DIR, "variant_whole_of_admitted_apps.dl")],
                             text: "forbid admits if admitted(app: a).")
     base = broken.database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     under = ->(*steps) { findings(edited([[:add, HALVES], *steps], "whole", base)) }
@@ -1568,7 +1570,7 @@ class BudgetTest < Minitest::Test
 
   # A program with binding.dl, and a variant's file if one is named.
   BINDING_PROGRAMS = Hash.new do |programs, variant|
-    files = [PROGRAM_TEXT, POLICY, RULES, BINDING, *(File.join(DIR, "variant_#{variant}.dl") unless variant == :design)]
+    files = [*FILES, BINDING, *(File.join(DIR, "variant_#{variant}.dl") unless variant == :design)]
     programs[variant] = Strata.program(files: files)
   end
 

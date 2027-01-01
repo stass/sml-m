@@ -54,7 +54,7 @@ class TestIsa < Minitest::Test
 
       t.sub(old) { new }
     end
-    Strata.program(files: [CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::OBJECT], text: text, name: "isa.dl (patched)")
+    Strata.program(files: [CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::FUEL, IsaSamples::OBJECT], text: text, name: "isa.dl (patched)")
   end
 
   # isa.dl without the one rule whose text begins with start (which holds
@@ -412,8 +412,9 @@ class TestIsa < Minitest::Test
   end
 
   def test_poll_and_turn_constants
-    rules = patched("constant(name: :poll, value: 32)" => "constant(name: :poll, value: 15)",
-                    "constant(name: :turn_size, value: 512)" => "constant(name: :turn_size, value: 8)")
+    fuel = File.read(IsaSamples::FUEL).sub("name: :poll, value: 32", "name: :poll, value: 15")
+                                      .sub("name: :turn_size, value: 512", "name: :turn_size, value: 8")
+    rules = Strata.program(files: [CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::OBJECT, RULES], text: fuel, name: "fuel.dl (patched)")
     assert_equal [[:violation, :poll_below_maxstep, { p: 15, m: 16 }],
                   [:violation, :turn_below_maxstep, { t: 8, m: 16 }]],
                  findings(db(rules: rules))
@@ -1498,8 +1499,8 @@ class TestIsa < Minitest::Test
   end
 
   # A spawn writes its outcome and an address over its class's number; its span of
-  # an argument is a send's of a message. Its row alone has a second price, which
-  # stands at a kind of its own.
+  # an argument is a send's of a message. Its row has a second price, as a
+  # receive's has, and no row of another kind has one.
   def test_spawns
     m = model("spawns")
     assert_equal [], refusals(m, :spawns)
@@ -1510,7 +1511,7 @@ class TestIsa < Minitest::Test
       spawn_address_past_frame: [0, 0, :slot_out_of_frame], spawn_argument_past_frame: [0, 0, :slot_out_of_frame],
       spawn_no_slot_names_one: [1, 7, :unused_field_nonzero], spawn_descriptor_unknown: [0, 0, :descriptor_out_of_range]
     }.each { |name, (fn, pc, rule)| assert_refused(sample(name), :spawns, [[fn, 1, pc, rule]], [fn, pc, rule]) }
-    assert_equal({ "SPAWN" => 4 }, m.rows(:waiting_price).to_h { [_1.mnemonic, _1.fuel] })
+    assert_equal({ "RECV" => 1, "RECVBY" => 1, "RECVR" => 1, "SPAWN" => 4 }, m.rows(:waiting_price).to_h { [_1.mnemonic, _1.fuel] })
     assert_equal %w[SPAWN], m.rows(:opcode, pricing: :spawn).map(&:mnemonic)
     assert_violates(:waiting_above_its_step, "constant(name: :spawn_wait, value: 4)" => "constant(name: :spawn_wait, value: 13)")
     assert_violates(:waiting_without_its_kind, "cost: 12, pricing: :spawn" => "cost: 12, pricing: :message")

@@ -11,6 +11,7 @@ require "strata"
 
 class TestSched < Minitest::Test
   DIR = __dir__
+  FUEL = File.join(DIR, "..", "isa", "fuel.dl")
   SPEC = File.join(DIR, "sched.dl")
   LIMITS = Strata::Limits.new(rows: 100_000, steps: 20_000_000)
   SINGLE = "stepping(mode: :single)."
@@ -54,7 +55,7 @@ class TestSched < Minitest::Test
     attr_reader :programs, :models
   end
 
-  def program = self.class.programs[:spec] ||= Strata.program(files: [SPEC])
+  def program = self.class.programs[:spec] ||= Strata.program(files: [FUEL, SPEC])
 
   # A broken variant: sched.dl with the section the variant names cut out and
   # the variant's rules in its place.
@@ -65,7 +66,7 @@ class TestSched < Minitest::Test
       section = rules[/^# @replaces (\w+)$/, 1] or flunk("#{name}.dl names no section")
       cut = spec.sub(/^# @section #{section}\n.*?^# @end #{section}\n/m, "")
       refute_equal spec, cut, "sched.dl has no section #{section}"
-      Strata.program(text: [cut, rules])
+      Strata.program(files: [FUEL], text: [cut, rules])
     end
   end
 
@@ -348,7 +349,7 @@ class TestSched < Minitest::Test
       base = database(rules, "cap_sweep")
       base.without(base.fetch(:cap, app: :a))
     end
-    maxstep = db.fetch(:maxstep).fuel
+    maxstep = db.fetch(:fuel_figure, name: :maxstep).value
     states = 0
     (maxstep..maxstep + 16).each do |cap|
       fact = "cap(app: :a, fuel: #{cap})."
@@ -571,7 +572,7 @@ class TestSched < Minitest::Test
     findings = db.with(text: "allow(event: :cutof).").check(limits: LIMITS).findings
     assert_equal [[Strata::Dangling, %i[event], :event]], findings.map { [_1.class, _1.columns, _1.target] }
     typo = "forbid sleeper if verdict(app: a, st: :sleep)."
-    error = assert_raises(Strata::ProgramError) { Strata.program(text: [File.read(SPEC), typo]) }
+    error = assert_raises(Strata::ProgramError) { Strata.program(files: [FUEL], text: [File.read(SPEC), typo]) }
     assert_match(/:sleep.*standing/, error.message)
   end
 end

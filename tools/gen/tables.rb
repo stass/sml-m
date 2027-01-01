@@ -178,6 +178,7 @@ module Gen
 
   CODE_UNIT = "spec/isa/code_unit.dl"
   PROGRAM_TEXT = "spec/isa/program_text.dl"
+  FUEL = "spec/isa/fuel.dl"
   OBJECT = "spec/layout/object.dl"
   ENTRY = "spec/image/entry.dl"
   POLICY = "spec/budget/policy.dl"
@@ -281,7 +282,7 @@ module Gen
 
   SOURCES = [
     Source.new(
-      spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT],
+      spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, PROGRAM_TEXT, FUEL, OBJECT],
       constants: :constant,
       enums: [EnumSource.new(relation: :operand_field, name: :name),
               EnumSource.new(relation: :window_field, name: :name),

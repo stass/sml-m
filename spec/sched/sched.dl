@@ -45,16 +45,19 @@ relation mode(id: symbol).
 mode(id: :ordinary). mode(id: :single).
 
 # ---------------------------------------------------------------------------
-# Configuration. Every constant and every bound is a fact of a case file.
+# Configuration. But for MAXSTEP, every constant and every bound is a fact of a
+# case file.
 # ---------------------------------------------------------------------------
 
 # Rule 1: the base quantum Q, a figure of the case (the shipped one is
 # spec/isa's turn_size). It is also the largest offer: the offer is the
 # smallest of Q, the deficit and the allowance.
 relation quantum(fuel: integer) one.
-# A unit costs 1 to MAXSTEP (16).
+# A unit costs 1 to MAXSTEP, the cost profile's in every case (spec/isa/fuel.dl,
+# which is read before this file).
 relation maxstep(fuel: integer) one.
-# A window is at most POLL (32).
+maxstep(fuel: m) if fuel_figure(name: :maxstep, value: m).
+# A window is at most POLL, a figure of the case.
 relation poll(fuel: integer) one.
 # An app carries less than MAXSTEP unspent out of a round.
 relation carry_max(fuel: integer).
