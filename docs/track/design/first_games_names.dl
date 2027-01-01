@@ -3,8 +3,9 @@ item(id: :first_games_names, title: "The names of the first games wait for the o
   tag(name: :design).
   body(text: """
     Design 50, "Decisions every reader needs" and "The candidates", which has a name for each of
-    the sixteen. The rule: no program, page or document of the project carries the name, a
-    character, a level or a graphic of a game that exists; a game is described by its kind.
+    the sixteen. The rule: no program, page or document of the project carries a character, a
+    level, a graphic or a sound of a game that exists. A page may name an old game where that
+    helps to find ours (the owner, 1 January 2027); an example keeps a name of our own.
 
     Gaps    a flier that must pass through gaps in walls
     Snake   a snake that grows as it eats (the kind's common word, and plan row L4.2's example)
