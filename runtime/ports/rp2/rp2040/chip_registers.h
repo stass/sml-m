@@ -36,7 +36,8 @@
 
 static_assert(SMLM_CHIP_PADS == NUM_BANK0_GPIOS &&
     SMLM_CHIP_FIRST_ANALOG == ADC_BASE_PIN &&
-    SMLM_CHIP_PWM_COUNTERS == NUM_PWM_SLICES, "the chip's numbers");
+    SMLM_CHIP_PWM_COUNTERS == NUM_PWM_SLICES &&
+    SMLM_CHIP_CLOCK_HZ == SYS_CLK_HZ, "the chip's numbers");
 
 /*
  * A pad at rest, as its reset leaves it: 4 mA, slow edges and a pull-down, which

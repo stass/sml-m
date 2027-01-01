@@ -20,6 +20,11 @@ enum {
 	 * the others elsewhere.  No entry of the board's table reads one.
 	 */
 	SMLM_CHIP_FIRST_ANALOG = 2,
+	/*
+	 * The clock of the waves that the page's port makes, the RP2040's.  No entry of
+	 * the board's table makes one.
+	 */
+	SMLM_CHIP_CLOCK_HZ = 125000000,
 };
 
 /* A figure of the app slot of the chip, by its name in the slot's header. */

@@ -21,7 +21,7 @@
 void		pwm_block_give_pad(uint32_t pad, bool to_slice);
 void		pwm_block_level(uint32_t number, uint32_t pad, uint32_t level);
 void		pwm_block_load(uint32_t number, uint32_t pad,
-		    const smlm_rp2040_wave_t *wave);
+		    const smlm_rp2_wave_t *wave);
 uint32_t	pwm_block_come(void);
 void		pwm_block_forget_wrap(uint32_t number);
 bool		pwm_block_asked(uint32_t number);

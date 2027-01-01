@@ -1620,7 +1620,9 @@ endforeach()
 smlm_app_runner(app_runner_collects smlmicro_collects
     SMLM_DISPATCH_IS_SWITCH)
 # One for each port that makes waves, whose arithmetic answers for the outputs of
-# waves here: its runner_waves.h, which a port with a driver of them must have.
+# waves here: its runner_waves.h, which a port with a driver of them must have.  A port
+# of several chips has the chip whose clock that asks, by the chip's directory.
+set(smlm_runner_chip_of_rp2 rp2040)
 file(GLOB smlm_port_waves CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/ports/*/pwm.c)
 add_custom_target(app_runners_of_waves)
 foreach(driver IN LISTS smlm_port_waves)
@@ -1629,6 +1631,8 @@ foreach(driver IN LISTS smlm_port_waves)
 	smlm_app_runner(app_runner_waves_${port} smlmicro_bench_switch
 	    SMLM_DISPATCH_IS_SWITCH
 	    "SMLM_RUNNER_WAVES=\"${directory}/runner_waves.h\"")
+	target_include_directories(app_runner_waves_${port} PRIVATE
+	    ${directory}/${smlm_runner_chip_of_${port}})
 	add_dependencies(app_runners_of_waves app_runner_waves_${port})
 endforeach()
 # One that also counts the instructions that the processes start.

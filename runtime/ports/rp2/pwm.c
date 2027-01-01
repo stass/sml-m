@@ -5,8 +5,8 @@
  */
 
 /*
- * The RP2040's PWM outputs (pwm.h): a pad's counter is its slice, whose other
- * pad no output has meanwhile.
+ * The chip's PWM outputs (pwm.h): a pad's counter is its slice, of which no other
+ * output of an engine is meanwhile.
  *
  * The datasheet gives the slice (4.5.2).  It takes the level and the last count
  * of a period from their registers at the instant it wraps, and its divider when
@@ -37,7 +37,7 @@ static volatile uint8_t room[256];
 #endif
 
 /* A period of one count makes no wrap: the board's, no word of the datasheet. */
-static const smlm_rp2040_wave_t idle = { .counts = 2, .divider = 1 };
+static const smlm_rp2_wave_t idle = { .counts = 2, .divider = 1 };
 
 /* The wrap of each slice that has a load due. */
 void
@@ -79,7 +79,7 @@ static void
 stop(smlm_rp2_output_t *output, uint32_t number)
 {
 	pwm_block_load(number, output->place.pad, &idle);
-	output->wave = (smlm_rp2040_wave_t){ 0 };
+	output->wave = (smlm_rp2_wave_t){ 0 };
 	output->due = false;
 #ifdef SMLM_RP2_SEED_STATIC_ROOM
 	room[number] = 1;
@@ -115,10 +115,10 @@ smlm_pwm_wave(void *handed, uint32_t period, uint32_t high)
 	smlm_rp2_output_t *const output = handed;
 	const uint32_t pad = output->place.pad;
 	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad);
-	smlm_rp2040_wave_t *const wave = &output->wave;
-	smlm_rp2040_wave_t next;
+	smlm_rp2_wave_t *const wave = &output->wave;
+	smlm_rp2_wave_t next;
 
-	if (!smlm_rp2040_wave_of(period, high, &next))
+	if (!smlm_rp2_wave_of(period, high, &next))
 		return (false);
 	/* A pad held at a level has no period: the running one goes on. */
 	if (wave->counts != 0 && (high == 0 || high == period)) {

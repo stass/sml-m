@@ -35,7 +35,7 @@ check(bool condition, const char *text, int line)
 typedef enum { NOBODY, PROCESSOR, SLICE } user_t;
 static user_t users[SMLM_CHIP_PADS];
 static struct {
-	smlm_rp2040_wave_t	wave;	/* its level as it was written last */
+	smlm_rp2_wave_t	wave;	/* its level as it was written last */
 	bool			asked;
 	bool			wrapped;
 } slices[SMLM_CHIP_PWM_COUNTERS];
@@ -62,7 +62,7 @@ pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)
 }
 
 void
-pwm_block_load(uint32_t number, uint32_t pad, const smlm_rp2040_wave_t *wave)
+pwm_block_load(uint32_t number, uint32_t pad, const smlm_rp2_wave_t *wave)
 {
 	CHECK(SMLM_CHIP_PWM_COUNTER_OF(pad) == number);
 	slices[number].wave = *wave;
@@ -210,9 +210,9 @@ static bool
 makes(uint32_t pad, uint32_t period, uint32_t high)
 {
 	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad);
-	smlm_rp2040_wave_t wave;
+	smlm_rp2_wave_t wave;
 
-	CHECK(smlm_rp2040_wave_of(period, high, &wave));
+	CHECK(smlm_rp2_wave_of(period, high, &wave));
 	return (*user_of(pad) == SLICE &&
 	    slices[number].wave.counts == wave.counts &&
 	    slices[number].wave.divider == wave.divider &&

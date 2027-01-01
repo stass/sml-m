@@ -2,11 +2,11 @@
 #
 # The rp2 port's host tests, built for the machine the build runs on: the
 # bound on the USB host's control requests (control.h), whose seeds drop a
-# bound; the counts of a PWM wave (pwm_wave.h), whose seed makes a high time one
-# count longer; what a start copies of the drivers' row (copy_row.c); which Pico the
-# firmware runs on (which_pico.c); the start of chance (chance.c); the refusal of a
-# board's file that names another chip than the build's; what a PWM output keeps
-# (pwm.c); the input pins' interrupts (input.c); and the I2C bus (i2c.c).
+# bound; the counts of a PWM wave (pwm_wave.h); what a start copies of the drivers'
+# row (copy_row.c); which Pico the firmware runs on (which_pico.c); the start of chance
+# (chance.c); the refusal of a board's file that names another chip than the build's;
+# what a PWM output keeps (pwm.c); the input pins' interrupts (input.c); and the I2C bus
+# (i2c.c).
 # Each seed's test must fail.
 
 foreach(variant IN ITEMS plain SEED_DIRECTION_IGNORED SEED_ENDPOINT_IGNORED)
@@ -20,14 +20,24 @@ foreach(variant IN ITEMS plain SEED_DIRECTION_IGNORED SEED_ENDPOINT_IGNORED)
 	endif()
 endforeach()
 
-foreach(variant IN ITEMS plain SEED_HIGH_ONE_OFF)
-	set(name rp2040_pwm_wave_${variant})
+# The counts of a wave under each chip's clock (pwm_wave.h).  Its seeds make a high
+# time one count longer, and, on the chip whose cycle is no whole number of
+# nanoseconds, round the cycle to one.
+foreach(test IN ITEMS "rp2040|plain" "rp2040|SEED_HIGH_ONE_OFF" "rp2350|plain"
+    "rp2350|SEED_HIGH_ONE_OFF" "rp2350|SEED_CYCLE_ROUNDED")
+	string(REPLACE "|" ";" test "${test}")
+	list(POP_FRONT test chip variant)
+	set(name ${chip}_pwm_wave_${variant})
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_pwm_wave.c)
-	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/${chip})
+	string(TOUPPER SMLM_TEST_${chip} under_test)
+	target_compile_definitions(${name} PRIVATE ${under_test})
 	add_test(NAME ${name} COMMAND ${name})
 	if(NOT variant STREQUAL plain)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
-		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "another wave: 1500000 high of 20000000")
 	endif()
 endforeach()
 

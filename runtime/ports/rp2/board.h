@@ -63,7 +63,7 @@ enum {
 typedef struct smlm_rp2_output {
 	smlm_pwm_place_t	place;
 	bool			due;
-	smlm_rp2040_wave_t	wave;
+	smlm_rp2_wave_t	wave;
 } smlm_rp2_output_t;
 static_assert(offsetof(smlm_rp2_output_t, place) == 0, "what begins a place");
 

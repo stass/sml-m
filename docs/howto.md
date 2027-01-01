@@ -4462,7 +4462,8 @@ Run from repo root.
   first, then its counter; RP2040's pin numbers past the GPIOs (slices, generators) =
   `rp2/board.h`. RP2040: `rp2/pwm.c` (a new period is loaded by the wrap's
   handler while the slice's level is 0), registers in `pwm_block.h`, counts in
-  `pwm_wave.h` (pure, host test `rp2040_pwm_wave_*`); an output's state = its place
+  `pwm_wave.h` by the chip's clock (`SMLM_CHIP_CLOCK_HZ`, `chip.h`; pure, host tests
+  `rp2040_pwm_wave_*`, `rp2350_pwm_wave_*`); an output's state = its place
   (`smlm_rp2_output_t`, `rp2/board.h`), host test `rp2040_pwm_places_*`
   (`test_pwm_places.c` over `pwm_model.h`: guards, an engine given up w/ loads due).
   Board test `rp2040_pwm` (`test_pwm.c`): a PIO state

@@ -160,13 +160,27 @@ low_cycles(uint32_t pulse)
 	return (2 * times[2 * pulse + 1] + LOW_CYCLES);
 }
 
+/* A time in whole cycles, and cycles in whole nanoseconds. */
+static uint32_t
+cycles_in(uint32_t ns)
+{
+	return (ns * SMLM_RP2_WAVE_SPAN_CYCLES / SMLM_RP2_WAVE_SPAN_NS);
+}
+
+static uint32_t
+ns_in(uint32_t cycles)
+{
+	return (cycles * SMLM_RP2_WAVE_SPAN_NS / SMLM_RP2_WAVE_SPAN_CYCLES);
+}
+
 /* Whether so many cycles are ns rounded to a count of the wave of period_ns. */
 static bool
 close_to(uint32_t cycles, uint32_t ns, uint32_t period_ns)
 {
-	const uint32_t longest = SMLM_RP2040_CYCLE_NS * SMLM_RP2040_WAVE_COUNTS;
-	const uint32_t divider = (period_ns + longest - 1) / longest;
-	const uint32_t want = ns / SMLM_RP2040_CYCLE_NS;
+	const uint32_t longest = SMLM_RP2_WAVE_SPAN_NS * SMLM_RP2_WAVE_COUNTS;
+	const uint32_t divider = (period_ns * SMLM_RP2_WAVE_SPAN_CYCLES +
+	    longest - 1) / longest;
+	const uint32_t want = cycles_in(ns);
 	const uint32_t slack = divider / 2 + SAMPLE_CYCLES;
 
 	return (cycles + slack >= want && cycles <= want + slack);
@@ -326,11 +340,11 @@ waves(void)
 		smlm_port_test_value(CASE, "asked, period ns",
 		    (uint32_t)asked[i].period);
 		smlm_port_test_value(CASE, "found, period ns",
-		    (high_cycles(1) + low_cycles(1)) * SMLM_RP2040_CYCLE_NS);
+		    ns_in(high_cycles(1) + low_cycles(1)));
 		smlm_port_test_value(CASE, "asked, high ns",
 		    (uint32_t)asked[i].high);
 		smlm_port_test_value(CASE, "found, high ns",
-		    high_cycles(1) * SMLM_RP2040_CYCLE_NS);
+		    ns_in(high_cycles(1)));
 	}
 	finish(entry);
 	return (true);
@@ -385,7 +399,7 @@ static uint32_t
 low_between(uint32_t pulse, uint32_t period_ns)
 {
 	const uint32_t seen_cycles = high_cycles(pulse) + low_cycles(pulse);
-	const uint32_t period = period_ns / SMLM_RP2040_CYCLE_NS;
+	const uint32_t period = cycles_in(period_ns);
 
 	return (seen_cycles > period ? seen_cycles - period : 0);
 }
@@ -416,7 +430,7 @@ one_then_other(uint32_t pulses, wave_t first, wave_t other, uint32_t *of_first)
 	/* The first wave's last pulse, with the low time of the load. */
 	if (i < pulses && close_to(high_cycles(i), first.high, first.period)) {
 		if (high_cycles(i) + low_cycles(i) <
-		    first.period / SMLM_RP2040_CYCLE_NS)
+		    cycles_in(first.period))
 			return (fail("a period cut short, cycles",
 			    high_cycles(i) + low_cycles(i)));
 		i++;
@@ -472,7 +486,7 @@ period_sweep(void)
 			return (fail("no pulse of the wave that ran", round));
 		low = low_between(of_first - 1, from.period);
 		if (low > LOAD_CYCLES) {
-			low -= from.period / SMLM_RP2040_CYCLE_NS;
+			low -= cycles_in(from.period);
 			met++;
 		}
 		if (low > LOAD_CYCLES)

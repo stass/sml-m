@@ -27,6 +27,8 @@ enum {
 	SMLM_CHIP_UARTS = 2,
 	/* The PWM counters, each of which serves some pairs of pads. */
 	SMLM_CHIP_PWM_COUNTERS = 8,
+	/* The system clock, which the PWM counters count too. */
+	SMLM_CHIP_CLOCK_HZ = 125000000,
 };
 
 /* The PWM counter of a pad. */

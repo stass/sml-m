@@ -16,16 +16,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "hardware/platform_defs.h"
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pwm.h"
 
 #include "chip_registers.h"
 #include "core.h"
 #include "pwm_wave.h"
-
-static_assert(SYS_CLK_HZ == 1000000000u / SMLM_RP2040_CYCLE_NS,
-    "a cycle of the processor");
 
 /* Gives the pad to its slice, or to the processor. */
 static inline void
@@ -51,7 +47,7 @@ pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)
  * from the next wrap on: the board shows both, and the datasheet says neither.
  */
 static inline void
-pwm_block_load(uint32_t number, uint32_t pad, const smlm_rp2040_wave_t *wave)
+pwm_block_load(uint32_t number, uint32_t pad, const smlm_rp2_wave_t *wave)
 {
 	pwm_slice_hw_t *const slice = &pwm_hw->slice[number];
 

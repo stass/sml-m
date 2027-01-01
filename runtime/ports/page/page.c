@@ -155,9 +155,9 @@ smlm_pwm_level(void *output, bool high)
 bool
 smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
 {
-	smlm_rp2040_wave_t made;
+	smlm_rp2_wave_t made;
 
-	if (!smlm_rp2040_wave_of(period, high, &made))
+	if (!smlm_rp2_wave_of(period, high, &made))
 		return (false);
 	board.levels[pad_of(output)] = high == 0 ? SMLM_PAGE_LEVEL_LOW :
 	    high == period ? SMLM_PAGE_LEVEL_HIGH : SMLM_PAGE_LEVEL_WAVE;

@@ -5,8 +5,7 @@ item(id: :rp2350_port_interfaces, title: "What the RP2350 still asks of the port
     lines and the build's directories have their answers since P1.3; these are open.
 
     For the row that builds each driver for the chip. (1) measure_port.h fixes 125 cycles a
-    microsecond; pwm_wave.h counts in a cycle of 8 ns, where 150 MHz has none of whole
-    nanoseconds; color_led.c divides for 125 MHz (the last two refuse another clock when they are
+    microsecond; color_led.c divides for 125 MHz (it refuses another clock when it is
     compiled); analog.c includes which_pico.h; test_analog.c, test_pwm.c and test_seeds.c use the
     Cortex-M0+'s names of the SysTick's fields. (2) The Makefile's build_programs names its
     directories by the port, so a second chip needs its own. (3) A released pad has its input off
@@ -15,8 +14,8 @@ item(id: :rp2350_port_interfaces, title: "What the RP2350 still asks of the port
     SMLM_RP2350B; the port's libraries are built for the smaller one alone, and a board of the
     larger needs a second set.
 
-    The port's names that the RP2040's build alone compiles keep that chip in them: the PWM
-    wave (pwm_wave.h), the analog pads' calls, the look for a Pico W (which_pico.h) and their
+    The port's names that the RP2040's build alone compiles keep that chip in them: the
+    analog pads' calls, the look for a Pico W (which_pico.h) and their
     macros. The row that builds such a driver for the RP2350 gives its names the port's prefix,
     smlm_rp2_.
     """).
