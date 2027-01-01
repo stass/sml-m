@@ -40,7 +40,11 @@ smlm_analog_claim(uint32_t input)
 {
 	const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + input;
 
+#ifndef SMLM_RP2_SEED_ANALOG_INPUT_ON
 	pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS;
+#else
+	pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS | PADS_BANK0_GPIO0_IE_BITS;
+#endif
 	io_bank0_hw->io[pad].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_NULL <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 	adc_hw->cs = ADC_CS_EN_BITS;

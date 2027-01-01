@@ -10,7 +10,8 @@ item(id: :pico_reads_its_own_rail_low, title: "On a Pico WH two reads in a hundr
     (records:measurements/2026-12-31-a-waves-load-with-the-counter-first.md@673fac1).
     Its case over the Pico's table also needs GPIO 26 free, where that board has a knob.
 
-    The Pico 2's case (plan row P1.22) has the same margin, and may meet the same.
+    The Pico 2's case (plan row P1.22) has no such read: no driven rail of that board reads low
+    (records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4).
 
     To do: a margin for each board from its own figures, as design 35 has it for the Pico 2, and a
     page that says what a reader may expect of one read; then the case over the Pico's table in the suite.

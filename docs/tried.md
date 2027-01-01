@@ -117,6 +117,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | The chip's temperature | Nordic nRF52840 Dongle | Read by `beacon`; compared with no thermometer | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | An analog read | Nordic nRF54L15-PDK | A pad's own levels, with a test firmware | `records:measurements/2026-12-25-analog-read-under-zephyr-on-the-nrf54l15.md@4c99f9f` |
 | An analog read | Raspberry Pi Pico W | A pad's own levels, and a knob that nobody turned, with a test firmware | `records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412` |
+| An analog read | Raspberry Pi Pico 2 | A pad's own levels, under each of its two kinds of cores, with a test firmware; no knob was wired | `records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4` |
 | An LED on a pin | not tried | | |
 | An MCP3008, on SPI | not tried | | |
 | A GPS module, on a serial line | not tried | | |

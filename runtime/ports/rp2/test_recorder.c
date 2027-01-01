@@ -36,13 +36,10 @@
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
-#ifndef __riscv
-#include "hardware/structs/systick.h"
-#include "pico/platform/cpu_regs.h"
-#endif
 
 #include "board.h"
 #include "core.h"
+#include "cycle_count.h"
 #include "dma_channels.h"
 #include "generator.h"
 #include "port_test.h"
@@ -230,37 +227,6 @@ cycles_of_ns(uint32_t ns)
 {
 	return (ns * WHOLE_CYCLES / WHOLE_NS);
 }
-
-/* The core's count of cycles, which goes up and has so many bits. */
-#ifndef __riscv
-#define	COUNTED		ARM_CPU_PREFIXED(SYST_CVR_BITS)
-static void
-count_begin(void)
-{
-	systick_hw->rvr = ARM_CPU_PREFIXED(SYST_RVR_BITS);
-	systick_hw->csr = ARM_CPU_PREFIXED(SYST_CSR_CLKSOURCE_BITS) |
-	    ARM_CPU_PREFIXED(SYST_CSR_ENABLE_BITS);
-}
-
-static uint32_t
-counted(void)
-{
-	return (COUNTED - systick_hw->cvr);
-}
-#else
-#define	COUNTED		UINT32_MAX
-/* The port's start lets it count. */
-static void
-count_begin(void)
-{
-}
-
-static uint32_t
-counted(void)
-{
-	return (smlm_hazard3_read(RVCSR_MCYCLE_OFFSET));
-}
-#endif
 
 /* ------------------------------------------------- the first block's two machines */
 
@@ -490,17 +456,17 @@ panel_settle(void)
 {
 	enum { SETTLED_US = 100000 };	/* longer than the few refreshes that it takes */
 	const uint64_t until = smlm_rp2_now_us() + SETTLED_US;
-	uint32_t stood = 0, before = counted();
+	uint32_t stood = 0, before = smlm_rp2_cycles();
 
 	while (!draw(0, 0)) {
-		const uint32_t now = counted();
+		const uint32_t now = smlm_rp2_cycles();
 
-		most(&stood, (now - before) & COUNTED);
+		most(&stood, (now - before) & SMLM_RP2_CYCLES_MASK);
 		before = now;
 		if (smlm_rp2_now_us() > until)
 			return (fail("a picture that is never proven", 0));
 	}
-	most(&stood, (counted() - before) & COUNTED);
+	most(&stood, (smlm_rp2_cycles() - before) & SMLM_RP2_CYCLES_MASK);
 	smlm_port_test_value("board_recorder", "cycles that a picture's copy takes", stood);
 	return (stood <= COPY_US * CLOCK_MHZ || fail("a copy too long", stood));
 }
@@ -979,7 +945,7 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 static uint64_t
 await_report(const pads_t *pads, uint64_t began)
 {
-	uint32_t before = counted();
+	uint32_t before = smlm_rp2_cycles();
 	bool told = false;
 
 	for (uint32_t pass = 1; !reported(); pass++) {
@@ -990,9 +956,9 @@ await_report(const pads_t *pads, uint64_t began)
 		watch_drive(pads);
 		if (!told && smlm_rp2_now_us() > began + NEVER_US)
 			told = !fail("a turn without an end", 0);
-		now = counted();
+		now = smlm_rp2_cycles();
 		if (!load.on && !told)
-			most(&seen.cycles, (now - before) & COUNTED);
+			most(&seen.cycles, (now - before) & SMLM_RP2_CYCLES_MASK);
 		before = now;
 	}
 	return (smlm_rp2_now_us());
@@ -1407,7 +1373,7 @@ smlm_port_test_run(void)
 	bool good;
 
 	unreset_block_wait(RESETS_RESET_PIO0_BITS | RESETS_RESET_DMA_BITS);
-	count_begin();
+	smlm_rp2_cycles_begin();
 	good = panel_begin();
 	good = every("", ALONE, 0, 1) && good;
 	if (board_has_wire)

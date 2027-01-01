@@ -19,11 +19,11 @@
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/sio.h"
-#include "hardware/structs/systick.h"
 #include "pico/platform.h"
 
 #include "analog.h"
 #include "board.h"
+#include "cycle_count.h"
 #include "port_test.h"
 #include "rp2.h"
 
@@ -33,7 +33,8 @@
  * The first input with nothing wired, and how far below the upper rail one reading may
  * lie of a pad that drives itself there.  A Pico's supply ripples at a small load, on a
  * Pico W to 74 of 4,095 counts below its mean, so one reading there has 80; and its first
- * input is left to a knob.
+ * input is left to a knob.  Any other board has 40, a Pico 2 too: no reading of a driven
+ * pad was low there, and under a pull-up its supply ripples to 22 below the mean.
  */
 #ifdef SMLM_RP2_ANALOG_ON_A_PICO
 enum { FIRST = 1, BELOW = 1280, BELOW_MICROVOLTS = 66000 };
@@ -41,17 +42,22 @@ enum { FIRST = 1, BELOW = 1280, BELOW_MICROVOLTS = 66000 };
 enum { FIRST = 0, BELOW = 640, BELOW_MICROVOLTS = 33000 };
 #endif
 
-/* How far above the lower rail it may lie on either board: 40 counts, 1% of the scale. */
+/* How far above the lower rail it may lie on every board: 40 counts, 1% of the scale. */
 enum { ABOVE = 640, ABOVE_MICROVOLTS = 33000 };
+
+/* The supply, which every board's table states as its inputs' full scale. */
+enum { SUPPLY = 3300000 };
 
 /* What a pull of some 60 kilohms leaves of a rail, against the pad's leakage. */
 enum { PULLED_LOW_MOST = 200000, PULLED_HIGH_LEAST = 2500000 };
 
 /*
- * The most cycles of a call, the conversion's 271 among them; and of one at a slow
- * converter, whose registers take longer to reach.
+ * The most cycles of a call, the conversion's among them, 271 at 125 MHz and 325 at 150;
+ * and of one at a slow converter, whose registers take longer to reach and whose
+ * conversion takes 24 us, 3,000 cycles and more.
  */
-enum { CALL_CYCLES = 700, SLOW_CALL_CYCLES = 1200 };
+enum { CALL_CYCLES = 700, SLOW_CALL_CYCLES = 1500 };
+enum { SLOW_CONVERSION = SMLM_CHIP_CLOCK_HZ / 1000000 * 24 };
 
 static bool
 fail(const char *what, uint32_t value)
@@ -127,7 +133,7 @@ near_rail(uint32_t input, bool high)
 	if (high ? part < UINT16_MAX - BELOW || part > UINT16_MAX :
 	    part > ABOVE)
 		return (fail("a rail read as", part));
-	if (high ? volts < 3300000 - BELOW_MICROVOLTS || volts > 3300000 :
+	if (high ? volts < SUPPLY - BELOW_MICROVOLTS || volts > SUPPLY :
 	    volts > ABOVE_MICROVOLTS)
 		return (fail("a rail in microvolts", volts));
 	return (true);
@@ -155,64 +161,77 @@ rails(uint32_t inputs)
 	return (true);
 }
 
-/* A claim takes the pad from what drove it; its pulls move it, weakly. */
+/* The input under one pull of its pad, all else of which stays as the claim left it. */
+static uint32_t
+pulled(uint32_t input, uint32_t pull)
+{
+	hw_write_masked(&pads_bank0_hw->io[SMLM_CHIP_FIRST_ANALOG + input], pull,
+	    PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
+	settle();
+	return (microvolts(input));
+}
+
+/*
+ * A claim takes the pad from what drove it; its pulls move it, weakly, up and then down.
+ * A pad that the claim left otherwise is refused behind its readings, since an input that
+ * is left on shows in them where the chip's pad leaks then: it does not come down.
+ */
 static bool
 pulls(uint32_t inputs)
 {
 	for (uint32_t i = FIRST; i < inputs; i++) {
 		const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + i;
-		uint32_t up, down;
+		uint32_t claimed, up, down;
 
 		smlm_analog_configure(SMLM_NUMBER_STATE(i), NULL, NULL, NULL,
 		    NULL, SMLM_KINDS_END_Analog_input_release);
 		if ((io_bank0_hw->io[pad].status &
-		    IO_BANK0_GPIO0_STATUS_OETOPAD_BITS) != 0 ||
-		    pads_bank0_hw->io[pad] != PADS_BANK0_GPIO0_OD_BITS)
-			return (fail("a claimed pad is driven or pulled", i));
-		pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS |
-		    PADS_BANK0_GPIO0_PUE_BITS;
-		settle();
-		up = microvolts(i);
-		pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS |
-		    PADS_BANK0_GPIO0_PDE_BITS;
-		settle();
-		down = microvolts(i);
-		pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS;
+		    IO_BANK0_GPIO0_STATUS_OETOPAD_BITS) != 0)
+			return (fail("a claimed pad is driven", i));
+		claimed = pads_bank0_hw->io[pad];
+		up = pulled(i, PADS_BANK0_GPIO0_PUE_BITS);
+		down = pulled(i, PADS_BANK0_GPIO0_PDE_BITS);
+		pads_bank0_hw->io[pad] = claimed;
 		smlm_port_test_value(CASE, "pulled up, microvolts", up);
 		smlm_port_test_value(CASE, "pulled down, microvolts", down);
 		if (down > PULLED_LOW_MOST || up < PULLED_HIGH_LEAST)
 			return (fail("the pulls of the input", i));
+		if (claimed != PADS_BANK0_GPIO0_OD_BITS)
+			return (fail("a claimed pad is pulled, or its input on", i));
 	}
 	return (true);
 }
 
 /*
- * A voltage between the rails, to be judged by a reader: the sensor gives 0.706 V
- * at 27 degrees and 1.721 mV less for each more (the datasheet, 4.9.5).
+ * A voltage between the rails, and no more is asked of it: the sensor gives 0.706 V
+ * at 27 degrees and 1.721 mV less for each more (the datasheet, the RP2040's 4.9.5 and
+ * the RP2350's 12.4.6).
  */
-static void
+static bool
 temperature(void)
 {
 	uint32_t volts;
 
 	hw_set_bits(&adc_hw->cs, ADC_CS_TS_EN_BITS);
 	settle();
-	adc_hw->cs = 4u << ADC_CS_AINSEL_LSB | ADC_CS_TS_EN_BITS |
-	    ADC_CS_START_ONCE_BITS | ADC_CS_EN_BITS;
+	adc_hw->cs = (uint32_t)SMLM_CHIP_SENSOR_INPUT << ADC_CS_AINSEL_LSB |
+	    ADC_CS_TS_EN_BITS | ADC_CS_START_ONCE_BITS | ADC_CS_EN_BITS;
 	settle();
 	volts = smlm_analog_scaled(adc_hw->result & ADC_RESULT_BITS,
 	    smlm_analog_greatest, smlm_analog_full_scale);
 	adc_hw->cs = ADC_CS_EN_BITS;
 	smlm_port_test_value(CASE, "temperature sensor, microvolts", volts);
+	return ((volts > ABOVE_MICROVOLTS && volts < SUPPLY - BELOW_MICROVOLTS) ||
+	    fail("the sensor at a rail", volts));
 }
 
 static uint32_t
 cycles_of(uint32_t input, uint32_t *answer)
 {
-	const uint32_t from = systick_hw->cvr;
+	const uint32_t from = smlm_rp2_cycles();
 
 	*answer = read(input);
-	return ((from - systick_hw->cvr) & M0PLUS_SYST_RVR_BITS);
+	return ((smlm_rp2_cycles() - from) & SMLM_RP2_CYCLES_MASK);
 }
 
 /*
@@ -241,9 +260,7 @@ times(void)
 {
 	uint32_t least = UINT32_MAX, most = 0, answer, cycles;
 
-	systick_hw->rvr = M0PLUS_SYST_RVR_BITS;
-	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
-	    M0PLUS_SYST_CSR_ENABLE_BITS;
+	smlm_rp2_cycles_begin();
 	drive(FIRST, true);
 	settle();
 	for (uint32_t i = 0; i < 1000; i++) {
@@ -282,7 +299,7 @@ times(void)
 		settle();
 		(void)read(FIRST);
 		/* The low input's calls fall anywhere in the conversion. */
-		busy_wait_at_least_cycles(i * 10);
+		busy_wait_at_least_cycles(i * SLOW_CONVERSION / 100);
 		for (uint32_t j = 0; j < 4; j++) {
 			answer = read(FIRST + 1);
 			if (answer > ABOVE)
@@ -296,7 +313,6 @@ times(void)
 	adc_hw->cs = 0;
 	settle();
 	cycles = cycles_of(FIRST, &answer);
-	systick_hw->csr = 0;
 	smlm_port_test_value(CASE, "switched off, cycles", cycles);
 	return ((cycles <= CALL_CYCLES && answer == 0) ||
 	    fail("switched off, answer", answer));
@@ -320,7 +336,6 @@ smlm_port_test_run(void)
 	}
 	smlm_port_test_value(CASE, "inputs", inputs);
 	settle();
-	temperature();
 	return (smlm_port_test_report(CASE, inputs > FIRST + 1 && rails(inputs) &&
-	    pulls(inputs) && times()));
+	    pulls(inputs) && temperature() && times()));
 }

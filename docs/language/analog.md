@@ -8,7 +8,7 @@ more than the board's supply on such a pin.
 |---|---|---|---|
 | KB2040 | `A0` to `A3` | 3.3 V | 3.3 V |
 | Raspberry Pi Pico and Pico W | `A0` to `A2` | 3.3 V | 3.3 V |
-| Raspberry Pi Pico 2, not tried yet | `A0` to `A2` | 3.3 V | 3.3 V |
+| Raspberry Pi Pico 2, not tried with a knob yet | `A0` to `A2` | 3.3 V | 3.3 V |
 | Feather RP2040 DVI | `A0` to `A3` | 3.3 V | 3.3 V |
 | nRF54L15-PDK, firmware built with Zephyr | `P1.12` | 1.8 V as delivered | 1.8 V |
 
@@ -40,8 +40,9 @@ A knob that nobody turns does not give the same number each time. On a Pico W
 single readings lay up to about 1,100 below the mean, out of 65,535: almost two
 hundredths of the whole turn. The board's supply goes up and down a little while
 the board has little to do. The knob follows it at once, and the voltage that the
-converter compares with follows slowly. A Pico and a Pico 2 have a supply of the
-same kind; nobody has measured theirs.
+converter compares with follows slowly. A Pico 2 has a supply of the same kind, and on
+the one that was measured single readings lay up to about 600 from the mean, one
+hundredth. Nobody has measured a plain Pico.
 
 Often that does not matter: a light that is a hundredth too dark looks the same.
 Where it does, take the mean of a few readings with a pause between them. A second
@@ -61,7 +62,8 @@ fun steady knob =
 ```
 
 On the same Pico W the mean of 16 such readings stayed within about 300 of 65,535, half a
-hundredth. It was measured with a test firmware, not with this program.
+hundredth, and on the Pico 2 within about 250. It was measured with a test firmware, not
+with this program.
 
 A program that switches something at a level, such as a fan at half a turn, switches
 back and forth while the knob stands there. Give it the mean too, and let it switch on

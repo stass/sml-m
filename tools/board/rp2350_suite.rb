@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The RP2350's cases of its start, of its recorder of timed pulses and of its serial line on
-# a board: each one run of the runner (rp2040.rb) with the report that the case expects, in
-# order.
+# The RP2350's cases of its start, of its recorder of timed pulses, of its serial line
+# and of its analog inputs on a board: each one run of the runner (rp2040.rb) with the
+# report that the case expects, in order.
 #
 #   ruby tools/board/rp2350_suite.rb --config FILE --firmware DIR --logs DIR
 #                                    --image sram|interstate75w [--only NAME]
@@ -13,8 +13,9 @@
 # RISC-V cores, and its files say which: the cases are those of these cores, and
 # a file for the others is refused. --image names the files: rp2350_sram_NAME.elf,
 # which lie in SRAM alone and write no flash, with the seeds, for any board but for the
-# recorder's and the serial line's, which drive pads of a Pico 2 with nothing wired; or
-# rp2350_interstate75w_NAME.elf, which are written into the board's flash.
+# recorder's, the serial line's and the analog inputs', which drive pads of a Pico 2 with
+# nothing wired; or rp2350_interstate75w_NAME.elf, which are written into the board's
+# flash.
 # FILE is the runner's configuration, with a line "place" where several boards are
 # attached and a line "flash write" for a board whose flash may be written.
 #
@@ -196,7 +197,20 @@ module Rp2350Suite
     asked_case("seed_quiet_unrung", failed_at("board_serial_line: no doorbell for the quiet"), run: SERIAL)
   ].freeze
 
-  # Of any image, and then the seeds and the serial line, whose files lie in SRAM alone.
+  # The analog inputs at their pads' own rails and pulls, and the seeds, the last by the leak
+  # of revision A2, which holds a pad whose input is on above what its pull-down gives; on a
+  # later one it fails by the pad's register.
+  ANALOG = [
+    asked_case("analog", outcome(:passed)),
+    asked_case("seed_analog_count", failed_at("board_analog: a rail read as")),
+    asked_case("seed_analog_reference", failed_at("board_analog: a rail in microvolts")),
+    asked_case("seed_analog_unbounded", failed_at("board_analog: an overdue read takes, cycles")),
+    asked_case("seed_analog_overdue", failed_at("board_analog: another input's answer")),
+    asked_case("seed_analog_input_on", failed_at("board_analog: the pulls of the input", "board_analog: a claimed pad is pulled, or its input on"))
+  ].freeze
+
+  # Of any image, and then the seeds, the serial line and the analog inputs, whose files lie in
+  # SRAM alone.
   CASES = {
     Rp2Chips::RP2350_ARM => [
       [asked_case("facts", facts_held(ARM_FACTS)),
@@ -207,7 +221,7 @@ module Rp2350Suite
        hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang"), RECORDER],
       [asked_case("seed_no_stack_limit", method(:overwritten)),
        asked_case("seed_guard_off", facts_wrong(ARM_FACTS, "stack limit")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG]
     ],
     Rp2Chips::RP2350_RISCV => [
       [asked_case("facts", facts_held(RISCV_FACTS)),
@@ -222,7 +236,7 @@ module Rp2350Suite
        asked_case("seed_guard_off", facts_wrong(RISCV_FACTS, "closed region", "closed how")),
        asked_case("seed_guard_elsewhere", facts_wrong(RISCV_FACTS, "closed region")),
        asked_case("seed_guard_half", facts_wrong(RISCV_FACTS, "closed region")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG]
     ]
   }.freeze
 

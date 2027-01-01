@@ -21,7 +21,11 @@
 
 SMLM_RP2_BOARD_ON(RP2350);
 
+#ifdef SMLM_ANALOG_SEED_REFERENCE
+const uint32_t smlm_analog_full_scale = 3000000;
+#else
 const uint32_t smlm_analog_full_scale = SMLM_PICO_SUPPLY_MICROVOLTS;
+#endif
 
 /* The contacts that send for a serial line, and those that receive. */
 #define	SERIAL_WRITERS(ROW)	\
