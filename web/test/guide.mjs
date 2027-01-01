@@ -81,7 +81,7 @@ const TEXTS = {
 const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}\n{{text}}";
 const LANDING = '<a href="docs/README.md">';
 
-function built({ list = LIST, texts = {}, landing = LANDING } = {}) {
+function built({ list = LIST, texts = {}, landing = LANDING, drawn } = {}) {
   const here = process.cwd();
   rmSync(WORK, { recursive: true, force: true });
   for (const [name, text] of Object.entries({ ...TEXTS, ...texts })) {
@@ -90,7 +90,7 @@ function built({ list = LIST, texts = {}, landing = LANDING } = {}) {
   }
   process.chdir(WORK);
   try {
-    return guideOf(list, TEMPLATE, landing, releaseOf("0.1"));
+    return guideOf(list, TEMPLATE, landing, releaseOf("0.1"), drawn);
   } finally {
     process.chdir(here);
   }
@@ -106,6 +106,13 @@ test("a link to a file becomes the address of its page, or of the file at the re
   assert.match(texts.get("tutorials/two/index.html"), /<a href="#a-part">above<\/a>, <a href="https:\/\/other\.example\/a\?b&amp;c">/);
   assert.equal(texts.get("index.html"), '<a href="learn/">');
   assert.deepEqual([...pictures], [["pictures/dot.svg", "docs/language/dot.svg"]]);
+});
+
+test("a picture that is a paragraph alone gives way to what the site has for it", () => {
+  const drawn = new Map([["docs/language/dot.svg", "<svg>$&</svg>"]]);
+  const alone = built({ drawn, texts: { "docs/language/one.md": "# One\n\n![a dot](dot.svg)\n\n[two](../guide/two.md) ![a dot](dot.svg)" } });
+  assert.match(alone.texts.get("language/index.html"), /<\/h1>\n<svg>\$&<\/svg>\n<p><a href="[^"]*">two<\/a> <img src="[^"]*dot\.svg" alt="a dot"><\/p>/);
+  assert.throws(() => built({ drawn }), /no page shows docs\/language\/dot\.svg, which the site has in its place/);
 });
 
 test("what would be wrong in the guide is refused", () => {

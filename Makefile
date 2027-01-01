@@ -73,7 +73,7 @@ comma = ,
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-writers zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler board-entries check-pins check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-writers zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load cut-pico board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -462,8 +462,8 @@ stage-smlmc: kinds-c
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), the games held to one list and to their pictures
 # (compiler/test/end_to_end/games.rb), each program that the pages about parts print
-# (compiler/test/end_to_end/parts.rb), what the pages offer to a Pico 2 over that board's
-# table (compiler/test/end_to_end/pico2_pages.rb), and the programs of the libraries that set
+# (compiler/test/end_to_end/parts.rb), what the pages offer to a Pico and to a Pico 2 over that
+# board's table (compiler/test/end_to_end/board_pages.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
 # Then every cell of the fonts against its file, and the images of programs that
 # use one (compiler/test/end_to_end/fonts.rb).
@@ -476,7 +476,7 @@ check-end-to-end: stage-smlmc
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
 	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch \
-	    board_takes_pico2 $(PAGE_RUNNERS)
+	    board_takes_pico board_takes_pico2 $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -526,7 +526,10 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/parts.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' docs/language examples \
 	    '$(abspath $(BUILD))/parts'
-	$(RUBY) compiler/test/end_to_end/pico2_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/board_takes_pico' examples '$(abspath $(BUILD))/pico-pages' \
+	    docs/pico.md
+	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_pico2' examples '$(abspath $(BUILD))/pico2-pages' \
 	    docs/rp2350.md docs/language/every-device.md docs/language/temperature.md
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
@@ -1220,18 +1223,36 @@ page-notices: page-parts page-compiler
 	$(RUBY) tools/archive/site_notices.rb $(SITE_LINKED) > '$(PAGE_PARTS)/notices.new'
 	mv '$(PAGE_PARTS)/notices.new' '$(PAGE_PARTS)/notices.txt'
 
+# The tables of the boards whose pins a page of the guide shows, as text.
+BOARD_ENTRIES = $(abspath $(BUILD))/board-entries
+ENTRIES_OF = pico pico_w
+board-entries: stage-smlmc
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(ENTRIES_OF:%=board_entries_%)
+	mkdir -p '$(BOARD_ENTRIES)'
+	$(foreach board,$(ENTRIES_OF),'$(BUILD)/runtime/plain/test/board_entries_$(board)' \
+	    > '$(BOARD_ENTRIES)/$(board).txt' &&) :
+
+# The pins on a board's page and in its pictures against the board's table in C, and each
+# line that the page has for a pin over that table.  Where a table in C changed, it says
+# in which files what the page has to be is.
+check-pins: page-node board-entries
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target board_takes_pico
+	ENTRIES='$(BOARD_ENTRIES)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
+	    TAKES='$(BUILD)/runtime/plain/test' WORK='$(BUILD)/pins' '$(NODE)' --test web/test/pins.mjs
+
 # The page as a directory of static files, which any host of such files can publish.
 # What it says of the release follows from the runtime's version.
 PAGE_SITE = $(abspath $(BUILD))/page-site
 PAGE_VERSION = $(shell sed -n 's/^set(SMLM_RELEASE \(.*\))$$/\1/p' runtime/CMakeLists.txt)
-web: page-notices
+web: page-notices board-entries
 	'$(NODE)' web/build/site.ts '$(PAGE_VERSION)' '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULES)' \
-	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(PAGE_SITE)-work' '$(PAGE_SITE)'
+	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(BOARD_ENTRIES)' \
+	    '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
 # The checks of the page, which make gate does not run: the page's own code, with the
 # seeded faults that the site's build must refuse; the compiler's module against smlmc;
 # and the board's module against the native build of the same board, under Node.
-check-web: web check-page-compiler
+check-web: web check-page-compiler check-pins
 	$(RUBY) tools/archive/test_site_notices.rb $(SITE_LINKED)
 	'$(NODE)' '$(TYPESCRIPT)/lib/tsc.js' -p web/build
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS) page_forbidden
@@ -1243,7 +1264,8 @@ check-web: web check-page-compiler
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULES='$(PAGE_MODULES)' \
-	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
+	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' \
+	    ENTRIES='$(BOARD_ENTRIES)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	SITE='$(PAGE_SITE)' PLAYWRIGHT='$(PLAYWRIGHT)' '$(NODE)' --test --test-force-exit web/test/browsers.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \

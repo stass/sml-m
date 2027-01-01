@@ -2370,10 +2370,31 @@ foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
 	smlm_pico_program(${name} ${table} pico_programs.c)
 	target_compile_options(${name} PRIVATE --embed-dir=${images})
 endforeach()
-# What the pages print for a Pico 2 is loaded over its table by this, for
-# compiler/test/end_to_end/pico2_pages.rb.
+# What the pages print for a Pico and for a Pico 2 is loaded over the board's table by
+# these, for compiler/test/end_to_end/board_pages.rb and web/test/pins.mjs.
+smlm_pico_program(board_takes_pico rp2/board_pico board_takes.c)
+target_link_libraries(board_takes_pico PRIVATE smlm_section_file)
 smlm_pico_program(board_takes_pico2 rp2/rp2350/board_pico2 board_takes.c)
 target_link_libraries(board_takes_pico2 PRIVATE smlm_section_file)
+
+# The table of a board as text, from which web/build/pinout.ts makes the board's page.
+function(smlm_board_entries name table board)
+	add_executable(${name} EXCLUDE_FROM_ALL board_entries.c unused_pads.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
+	    ${PROJECT_SOURCE_DIR}/ports/${table}.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
+	target_compile_definitions(${name} PRIVATE BOARD=${board})
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds)
+	smlm_rp2_on_host(${name} ${table})
+endfunction()
+smlm_board_entries(board_entries_pico rp2/board_pico smlm_board)
+smlm_board_entries(board_entries_pico_w rp2/board_pico smlm_board_pico_w)
 
 target_link_libraries(test_load PRIVATE smlm_container_samples)
 target_link_libraries(test_run PRIVATE smlm_container_samples)

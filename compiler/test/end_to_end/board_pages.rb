@@ -2,18 +2,18 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# pico2_pages.rb SMLMC TAKES EXAMPLES WORK PAGE...
+# board_pages.rb SMLMC TAKES EXAMPLES WORK PAGE...
 #
-# Builds each program that a page offers to a Pico 2, with the project file that the page
-# prints for it, and loads it over that board's table (TAKES, runtime/test/board_takes.c),
-# and with them an output on each GP0, GP1 and so on, and on each LED, that its text names in
-# a code span, a table or a block.  So none of these is a contact that the board has not:
-# smlmc alone takes any pin.
+# Builds each program that a page offers to a Pico or to a Pico 2, with the project file that
+# the page prints for it, and loads it over that board's table (TAKES,
+# runtime/test/board_takes.c), and with them an output on each GP0, GP1 and so on, and on each
+# LED, that its text names in a code span, a table or a block.  So none of these is a contact
+# that the board has not: smlmc alone takes any pin.
 #
 # A page offers a program that it prints whole (page_programs.rb), and an example of EXAMPLES
 # that it has the reader copy, with the project file printed behind that or else the example's
 # own.  Left out are a part of a page for another board, whose heading names that, and what
-# needs a radio, which the Pico 2 has not.
+# needs a radio, which SML/M has on neither.
 #
 # A seeded fault is a program with one contact changed, and it must be refused for that.
 #
@@ -22,14 +22,15 @@
 require "open3"
 require_relative "page_programs"
 
-abort "usage: pico2_pages.rb SMLMC TAKES EXAMPLES WORK PAGE..." unless ARGV.size >= 5
+abort "usage: board_pages.rb SMLMC TAKES EXAMPLES WORK PAGE..." unless ARGV.size >= 5
 SMLMC, TAKES, EXAMPLES, WORK, *PAGES = ARGV
+BOARD = File.basename(TAKES).delete_prefix("board_takes_")
 
 OTHER_BOARD = /^## .*Interstate/
 RADIO = /^\[bluetooth/
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
-# A contact of a project file, and one that the Pico 2 has not.
+# A contact of a project file, and one that neither board has.
 CONTACT = /"(?:GP\d+|A\d|LED|TEMPERATURE|PULSES|I2C|SPI)"/
 NO_CONTACT = '"GP99"'
 REFUSED = /: no such entry$/
@@ -77,7 +78,7 @@ end
 
 def against_program(page, name, project, text)
   wrong = against(name, project, text)
-  return "#{page}, #{name}: a Pico 2 does not take it: #{wrong}#{project}" if wrong
+  return "#{page}, #{name}: #{BOARD} does not take it: #{wrong}#{project}" if wrong
 
   seeded = project.sub(CONTACT, NO_CONTACT)
   seen = seeded == project ? "no contact to change" : against("#{name}_seed", seeded, text)
@@ -95,5 +96,5 @@ failures = PAGES.flat_map do |page|
 end
 
 failures.each { |failure| puts failure }
-puts "pico2_pages: a Pico 2 takes every program of #{PAGES.size} pages, and has each contact they name" if failures.empty?
+puts "board_pages: #{BOARD} takes every program of #{PAGES.size} pages, and has each contact they name" if failures.empty?
 exit(failures.empty? ? 0 : 1)

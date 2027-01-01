@@ -10,8 +10,13 @@ import { refuse } from "./refusal.ts";
 export type Heading = { readonly level: number; readonly anchor: string; readonly html: string };
 export type Read = { readonly html: string; readonly headings: readonly Heading[] };
 
-// What the page is read for: the address of what a link names and that of a picture.
-export type Around = { readonly linked: (to: string) => string; readonly pictured: (from: string) => string };
+// What the page is read for: the address of what a link names and that of a picture; and
+// what stands in the place of a picture that is a paragraph alone, where the site has more.
+export type Around = {
+  readonly linked: (to: string) => string;
+  readonly pictured: (from: string) => string;
+  readonly drawn?: (from: string) => string | undefined;
+};
 
 type Line = { readonly text: string; readonly number: number };
 
@@ -58,7 +63,7 @@ const cellsOf = (row: string): string[] =>
 const anchorOf = (html: string): string =>
   html.replace(/<[^>]*>|&\w+;/g, "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replaceAll(" ", "-");
 
-export function readMarkdown(file: string, markdown: string, { linked, pictured }: Around): Read {
+export function readMarkdown(file: string, markdown: string, { linked, pictured, drawn }: Around): Read {
   const headings: Heading[] = [];
   const sources = markdown.trimEnd().split("\n");
   const wrong = (why: string, { number }: Line): never => refuse(`${file}:${number}: ${why}`);
@@ -187,8 +192,10 @@ export function readMarkdown(file: string, markdown: string, { linked, pictured 
         const paragraph = taken(upTo(rest, endsParagraph));
         const broken = paragraph.find(({ number }) => sources[number - 1]!.endsWith("  "));
         if (broken !== undefined) wrong("a line that ends by two spaces", broken);
-        const words = inline(paragraph.map(({ text }) => text.trim()).join("\n"), line);
-        html.push(isEntry && html.length === 0 ? words : `<p>${words}</p>`);
+        const text = paragraph.map(({ text }) => text.trim()).join("\n");
+        const figure = drawn?.(/^!\[[^\]]*\]\(([^()\s]+)\)$/.exec(text)?.[1] ?? "");
+        const words = figure ?? inline(text, line);
+        html.push(figure !== undefined || (isEntry && html.length === 0) ? words : `<p>${words}</p>`);
       }
     }
     return html.join("\n");

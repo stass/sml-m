@@ -77,7 +77,8 @@ Then make this chain:
 | the LED's short leg | `GND`, pin 18: left side, third from the bottom |
 
 "Top" is the end with the USB socket, and "left" is as you see it from above with that end up. Count the pins:
-their names are printed on the back of the Pico, which you do not see now.
+their names are printed on the back of the Pico, which you do not see now. [The picture of all 40](../pico.md)
+shows them from above.
 
 - Give each place where two parts meet a row of its own, and join the pins to these rows with the wires.
 - Never leave the resistor out. It protects the LED and the Pico.

@@ -392,6 +392,7 @@ With `libraries = ["servo"]` there, `Servo.set (servo, 90)` turns a servo to 90 
   which board, and what to do when the way there was cut.
 - [docs/tried.md](docs/tried.md): what was tried on a real board, and what was not.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
+- [docs/pico.md](docs/pico.md): which pin is which on the Raspberry Pi Pico and Pico W, and what each can do.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.

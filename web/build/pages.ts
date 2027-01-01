@@ -76,8 +76,10 @@ const mapOf = (addresses: readonly string[]): string =>
   `${addresses.map((at) => `<url><loc>${escaped(ADDRESS + at)}</loc></url>`).join("\n")}\n</urlset>\n`;
 
 // The guide from this list of pages, in this template, and with it the landing page, whose
-// links to files of docs/ are turned into addresses too.
-export function guideOf(pages: readonly Page[], template: string, landing: string, { source, placeOf }: Release): Guide {
+// links to files of docs/ are turned into addresses too.  Where a page shows a picture that
+// is in drawn, by its file, the site has that in its place.
+export function guideOf(pages: readonly Page[], template: string, landing: string, { source, placeOf }: Release,
+  drawn: ReadonlyMap<string, string> = new Map()): Guide {
   const byFile = byTheirFiles(pages);
   const pictures = new Map<string, string>();
   // The links to a page of the guide: from where, to which, and to which of its headings.
@@ -109,6 +111,7 @@ export function guideOf(pages: readonly Page[], template: string, landing: strin
     [file, readMarkdown(file, readFileSync(file, "utf8"), {
       linked: (link) => addressOf(file, at, link),
       pictured: (link) => pictureOf(file, at, link),
+      drawn: (link) => drawn.get(posix.join(posix.dirname(file), link)),
     })]));
 
   const texts = new Map(pages.map(({ file, at, title, description }) => {
@@ -131,6 +134,8 @@ export function guideOf(pages: readonly Page[], template: string, landing: strin
     const isThere = anchor === "" || read.get(to)!.headings.some((heading) => heading.anchor === anchor);
     if (!isThere) refuse(`${from} leads to a heading that ${to} has not: ${anchor}`);
   }
+  const unused = [...drawn.keys()].find((picture) => !pages.some(({ file }) => read.get(file)!.html.includes(drawn.get(picture)!)));
+  if (unused !== undefined) refuse(`no page shows ${unused}, which the site has in its place`);
   const alone = pages.find(({ file }) => !followed.some(({ from, to }) => to === file && from !== file));
   if (alone !== undefined) refuse(`no page leads to ${alone.file}`);
   return { texts, pictures };

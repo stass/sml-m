@@ -6289,10 +6289,18 @@ Run from repo root.
   a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
   (tracker `passages_of_part_pages`). A detector of motion on the desk (`examples/visitor`) = `COMES` in `desk.rb`, hands of `app_runner`
   whose first count is 0, so that the pin is low at the first look.
-* What a page offers to a Pico 2 (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/pico2_pages.rb SMLMC
-  .../test/board_takes_pico2 examples WORK PAGE...`, 2 s): each program that `docs/rp2350.md`, `every-device.md` +
-  `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
-  it), is loaded over that board's table on the host by `board_takes_pico2 IMAGE...` (`runtime/test/board_takes.c`), since
+* The pins on a board's page (`docs/pico.md`; `make check-pins`, part of `check-web`, 30 s; needs Node): its two tables +
+  `docs/pictures/pico_pins*.svg` are made from the board's table in C: `board_entries_BOARD` (`runtime/test/board_entries.c`)
+  prints it -> `web/build/pins.ts` derives each pin's facts -> `web/build/pinout.ts` writes tables, pictures + the site's
+  cards. Table in C or a drawing changed -> the check names the wanted files in `$BUILD/pins/wanted`: copy them in. Trap: not in
+  `make gate`, so after a change of the Pico's table run it by hand. Places, supplies,
+  drawing = `web/build/pins_pico.ts`. Another board: such a file, a row in `edges` (`pinout.ts`), a `smlm_board_entries` in
+  `runtime/test/CMakeLists.txt`, its name in `ENTRIES_OF` (Makefile), the maker's pinout + sentences in `web/test/pins.mjs`; `ways` (`pinout.ts`)
+  has the Pico's 3.3 V + `GP17` as SPI's select.
+* What a page offers to a Pico or a Pico 2 (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/board_pages.rb SMLMC
+  .../test/board_takes_BOARD examples WORK PAGE...`, 2 s): each program that `docs/pico.md`, and for the Pico 2
+  `docs/rp2350.md`, `every-device.md` + `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
+  it), is loaded over that board's table on the host by `board_takes_BOARD IMAGE...` (`runtime/test/board_takes.c`), since
   `smlmc` takes any pin; so is an output on each `GPn` + `LED` that their text names. Its seed = `"GP99"` for the first
   contact of each. Left out: a `##` part whose heading names the Interstate, programs w/ `[bluetooth]`. `rule N` =
   `SMLM_RULE_*` of `smlmicro.h`. Another board: one

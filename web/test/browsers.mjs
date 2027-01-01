@@ -492,6 +492,24 @@ async function everyGuidePage(visitor, internet) {
   }
 }
 
+// Which contacts' cards are in sight, and whether the whole head of each is in the window.
+const CARDS = () => [...document.querySelectorAll(".card section")].filter((card) => card.getClientRects().length > 0)
+  .map((card) => [card.id, card.getBoundingClientRect().top >= 0 && card.querySelector("h3").getBoundingClientRect().bottom <= innerHeight]);
+
+// A pin that is pressed on a board's page shows its own card, with no script.
+async function pinsPressed(visitor) {
+  await visitor.open(`${PAGE}boards/pico/`);
+  assert.deepEqual(await visitor.ask(CARDS), []);
+  for (const pin of ["gp5", "3v3-en", "gp26"]) {
+    await visitor.click(`a[href="#${pin}"]`, 0.3);
+    await visitor.until(`the card of ${pin}`, (wanted) => location.hash === `#${wanted}`, pin);
+    assert.deepEqual(await visitor.ask(CARDS), [[pin, true]], "the card that is shown");
+  }
+  await visitor.open("about:blank");
+  await visitor.open(`${PAGE}boards/pico/#gp16`);
+  assert.deepEqual(await visitor.ask(CARDS), [["gp16", true]], "the card that the address names");
+}
+
 // One drive by a new visitor, which has to leave nothing that went wrong in the page and
 // nothing asked for that is no file of the site.
 async function visit(engine, viewport, drive, faults) {
@@ -526,6 +544,7 @@ const DRIVES = {
   "another page holds the player with a program of its own": anotherPage,
   "the keys alone do all of it": keysAlone,
   "every page of the guide is read": everyGuidePage,
+  "a pin that is pressed shows its card": pinsPressed,
 };
 
 // A text of the site with a fault in it.
@@ -589,6 +608,9 @@ const SEEDS = {
   },
   "a table of the guide with no box of its own": {
     viewport: NARROW, drive: everyGuidePage, faults: { "guide.css": changed(".table { overflow: auto; }", "") }, said: /is wider than the window/,
+  },
+  "cards that are all shown": {
+    drive: pinsPressed, faults: { "guide.css": changed(".card { display: none; }", "") }, said: /deep-equal|deeply equal/,
   },
   "a board that comes before Run": {
     drive: linkMadeAndOpened, faults: { "player.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); seat.worker();") }, said: /board_worker\.js/,

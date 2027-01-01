@@ -1,16 +1,17 @@
 // site: writes the page as one directory of static files, which any host that serves a
 // directory unchanged can publish.  Run where the repository begins:
 //
-//   node web/build/site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE
+//   node web/build/site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES ENTRIES WORK SITE
 //
 // VERSION is the runtime's, from which follows what the page says of the release.  TABLES is
 // the directory of page_tables.ts and of notices.txt, the notices of what the
 // site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULES that of each
 // board's module, page_BOARD.wasm, COMPILER the script of the compiler's, with its wasm in
 // the directory of the same name beside it, and IMAGES the directory with what smlmc made
-// of each example: NAME.img and its places, NAME.places.  WORK is this command's own, and SITE is written
-// new.  It uses no network.  What it refuses it says in one line, and then there is no
-// SITE.
+// of each example: NAME.img and its places, NAME.places.  ENTRIES is the directory of the
+// tables of the boards whose pins a page shows, BOARD.txt.  WORK is this command's own, and
+// SITE is written new.  It uses no network.  What it refuses it says in one line, and then
+// there is no SITE.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -23,6 +24,7 @@ import { letters, wordmark } from "./letters.ts";
 import { foreignIn, tagsOf } from "./origins.ts";
 import { barFor, filled, guideOf, type Guide } from "./pages.ts";
 import { escaped, painted } from "./paint.ts";
+import { figuresOf } from "./pinout.ts";
 import { playerOf, sheetForLink } from "./player.ts";
 import { Refusal, refuse } from "./refusal.ts";
 import { ADDRESS, releaseOf, withoutGuideLinks, withoutLinks } from "./release.ts";
@@ -39,8 +41,8 @@ const NOT_READ = [".img", ".places", ".txt", ".wasm", ".woff2", ".xml"];
 const MARKUP = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTML\w*|srcdoc|DOMParser|createContextualFragment|document\.write\w*)\b/;
 
 const places = process.argv.slice(2);
-if (places.length !== 8) throw new Error("usage: site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE");
-const [version, tables, typescript, modules, compiler, images, work, site] = places as [string, string, string, string, string, string, string, string];
+if (places.length !== 9) throw new Error("usage: site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES ENTRIES WORK SITE");
+const [version, tables, typescript, modules, compiler, images, entries, work, site] = places as [string, string, string, string, string, string, string, string, string];
 
 const read = (path: string): string => readFileSync(path, "utf8");
 const programFile = (name: string): string => join("examples", name, `${name}.sml`);
@@ -237,7 +239,7 @@ function written(): void {
   const template = read(join(WEB, "guide.html"));
   const foreign = foreignIn(template);
   if (foreign.length > 0) refuse(`guide.html names another site: ${foreign.join(", ")}`);
-  placed(guideOf(pages, template, landing, release), next);
+  placed(guideOf(pages, template, landing, release, figuresOf(entries)), next);
   refuseForeign(next);
   renameSync(next, site);
 }

@@ -53,6 +53,11 @@ const boards: readonly Page[] = [
     description: "Raspberry Pi Pico and Pico 2, BBC micro:bit V2, LilyGO T-Deck, and Nordic's nRF52840 Dongle and nRF54L15-PDK: what each has, and how to put a program on it.",
   },
   {
+    file: "docs/pico.md", at: "boards/pico/",
+    title: "Raspberry Pi Pico and Pico W pinout: each pin, and what it can do",
+    description: "Which pin is GP16? The 40 pins of the Raspberry Pi Pico and Pico W from above and from below: PWM, analog, I2C, SPI and serial, and which pins never to join.",
+  },
+  {
     file: "docs/rp2350.md", at: "boards/pico-2/",
     title: "Raspberry Pi Pico 2 and Interstate 75 W: your own programs",
     description: "Put SML/M on a Raspberry Pi Pico 2 or a Pimoroni Interstate 75 W by dragging one file, and load your first program over the USB cable.",

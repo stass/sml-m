@@ -13,7 +13,7 @@ what is different here, and what that is good for. You need no board to read it.
 
 | Board | Begin at |
 |---|---|
-| Raspberry Pi Pico, Pico W | [The first blink](guide/1-first-blink.md) |
+| Raspberry Pi Pico, Pico W | [The first blink](guide/1-first-blink.md), and [its pins](pico.md) |
 | Raspberry Pi Pico 2 | [The Pico 2](rp2350.md) |
 | BBC micro:bit V2 | [The micro:bit](microbit.md) |
 | LilyGO T-Deck | [The T-Deck](t-deck.md) |

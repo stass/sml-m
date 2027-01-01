@@ -6,7 +6,7 @@
 //	node --test site.mjs
 //
 // Run where the repository begins.  In the environment are TABLES, TYPESCRIPT, MODULES,
-// COMPILER and IMAGES, as web/build/site.ts has them, SITE, which it wrote, and WORK, a
+// COMPILER, IMAGES and ENTRIES, as web/build/site.ts has them, SITE, which it wrote, and WORK, a
 // directory of this test's own.
 
 import assert from "node:assert/strict";
@@ -25,7 +25,7 @@ import { playerOf } from "../build/player.ts";
 import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
 import { overBudget } from "./budget.mjs";
 
-const { TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, SITE, WORK } = process.env;
+const { TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, ENTRIES, SITE, WORK } = process.env;
 
 // Two versions, whatever that of these sources is.
 const BEFORE = "0.1-dev";
@@ -46,7 +46,7 @@ function saidOf(name, file, right, wrong, images = IMAGES) {
   cpSync("web", join(place, "web"), { recursive: true });
   for (const name of ["page_tables.ts", "notices.txt"]) cpSync(join(TABLES, name), join(place, name));
   changed(join(place, file), right, wrong);
-  const words = [join(place, "web/build/site.ts"), BEFORE, place, TYPESCRIPT, MODULES, COMPILER, images, join(place, "work"), join(place, "site")];
+  const words = [join(place, "web/build/site.ts"), BEFORE, place, TYPESCRIPT, MODULES, COMPILER, images, ENTRIES, join(place, "work"), join(place, "site")];
   const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
   assert.equal(status, 1, stderr);
   assert.ok(!existsSync(join(place, "site")), "a site is written all the same");
@@ -104,7 +104,7 @@ test("code that writes markup into the page is refused", () => {
 test("a site over the page's own source is refused", () => {
   const place = join(WORK, "over");
   cpSync("web", join(place, "web"), { recursive: true });
-  const words = [join(place, "web/build/site.ts"), BEFORE, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, join(place, "work"), join(place, "web")];
+  const words = [join(place, "web/build/site.ts"), BEFORE, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, ENTRIES, join(place, "work"), join(place, "web")];
   assert.notEqual(spawnSync(process.execPath, words).status, 0);
   assert.ok(existsSync(join(place, "web/index.html")));
 });
@@ -122,7 +122,7 @@ test("a link to a page of docs/ that is not there is refused", () => {
 test("the version alone makes the page a release's", () => {
   const [first, second] = [BEFORE, RELEASED].map((version) => {
     const site = join(WORK, version);
-    const words = ["web/build/site.ts", version, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, `${site}-work`, site];
+    const words = ["web/build/site.ts", version, TABLES, TYPESCRIPT, MODULES, COMPILER, IMAGES, ENTRIES, `${site}-work`, site];
     const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8" });
     assert.equal(status, 0, stderr);
     return site;

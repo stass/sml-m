@@ -79,3 +79,45 @@ article img { display: block; width: 176px; height: auto; }
   article img { width: 104px; }
   article pre { font-size: 13px; padding: 10px 12px 12px; }
 }
+
+/* The pins of a board: its picture, and beside it the card of the pin that was pressed.  A
+   press is a link to the card, so it needs no script, and the address keeps the pin. */
+
+.pins { --wide: 400px; position: relative; display: grid; grid-template-columns: var(--wide) minmax(0, 1fr); gap: 0 28px; align-items: start; max-width: 860px; }
+.pins .edge, .marks { display: block; width: 100%; max-width: var(--wide); height: auto; }
+.edge.alone { width: 100%; max-width: 340px; }
+.edge a:hover rect:first-child { fill: var(--ink); fill-opacity: .14; }
+.edge a:focus-visible { outline: 0; }
+.edge a:focus-visible rect:first-child { stroke: var(--ink); stroke-width: 2.5; }
+.marks { position: absolute; top: 0; left: 0; fill: none; pointer-events: none; }
+.marks .this { stroke: var(--red); stroke-width: 3.5; }
+.marks .shares { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
+
+.cards { border-top: 4px solid var(--ink); padding-top: 10px; }
+.card { display: none; }
+.card:has(:target) { display: block; }
+.cards:has(:target) .ask { display: none; }
+.card section { scroll-margin-top: 24px; }
+.card h3 { font: 900 44px/1 Shoulders, Impact, sans-serif; margin: 0; }
+.card .place { font-weight: 700; margin-top: 4px; }
+.card dl { margin: 0; }
+.card dt { font-size: 15px; border-top: 1px solid var(--ink); margin-top: 8px; padding-top: 6px; }
+.card dd { margin: 3px 0 0; }
+.card dd code { display: block; width: fit-content; max-width: 100%; font-size: 13px; }
+.card dd > span { display: block; font-size: 14px; line-height: 1.4; margin-top: 3px; color: var(--note); }
+.close, #closed { display: none; }
+
+/* On a narrow page the card lies over the foot of the window, and the picture stays where
+   it is. */
+@media (max-width: 760px) {
+  .pins { display: flex; flex-direction: column; gap: 14px; }
+  .cards { order: -1; width: 100%; padding-top: 8px; }
+  /* It keeps its room, so that the picture below it does not move. */
+  .cards:has(:target) .ask { display: block; visibility: hidden; }
+  .marks { top: auto; bottom: 0; }
+  .card section { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; background: var(--sun); border-top: 4px solid var(--ink); padding: 10px 16px 18px; }
+  /* What the browser brings into sight, as by the Tab key, comes to lie above the card. */
+  :root:has(.card :target) { scroll-padding-bottom: 42vh; }
+  #closed { display: block; position: fixed; top: 0; }
+  .close { display: block; position: absolute; top: 4px; right: 8px; padding: 12px 8px; }
+}
