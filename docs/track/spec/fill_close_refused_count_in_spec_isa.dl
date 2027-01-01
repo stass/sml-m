@@ -1,0 +1,11 @@
+item(id: :fill_close_refused_count_in_spec_isa, title: "spec/isa lacks the fault of a fill's close whose driver refuses the count", severity: :medium) {
+  tag(name: :spec).
+  body(text: """
+    Design 13, "Scoped resources": a fill's driver answers whether its kind takes the
+    writer's count, and a count that it refuses faults the close with Bounds, having changed
+    nothing. spec/isa states the faults of CLOSE and has this one neither in its text nor in
+    a case: for a fill it says that the driver is told the count and no more. The spec is
+    aligned, with a case of a refused count and a broken sample, before the table's driver
+    closes a fill (plan row Q1.11b).
+  """).
+}

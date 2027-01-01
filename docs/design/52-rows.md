@@ -61,7 +61,7 @@ fun main ({climate : Dht11.sensor, readings : Rows.table}, inbox) =
 
 A table is a device (section 13) of the kind `Rows.table`, at the board's entry `ROWS`, which occupies no pad. Its line lists its columns, in the order of a row's numbers. A program has one table.
 
-`Rows.add (table, row)` takes an `int list` and answers at once. It is a function of the Basis over the kind's one operation, a fill (section 13): the program's own code walks the list, under fuel, into room for one row that the table keeps apart from its pages, so no fill holds a page or is declined for want of one. At the fill's close the driver takes the row, gives it that time, and judges its count, whoever wrote the image: another count than the columns' ends the process, with a fault that names both. A fill left open adds nothing.
+`Rows.add (table, row)` takes an `int list` and answers at once. It is a function of the Basis over the kind's one operation, a fill (section 13): the program's own code walks the list, under fuel, into room for one row that the table keeps apart from its pages, so no fill holds a page or is declined for want of one. At the fill's close the driver takes the row, gives it that time, and judges its count, whoever wrote the image: another count than the columns' is one that the driver does not take, and ends the process with the fault `Bounds` at the program's line of the `Rows.add` (section 13, "Scoped resources"). A fill left open adds nothing.
 
 A DHT11 answers what it measured before the call (section 37), so a row's numbers are a minute or more older than its time; numbers in another order than the columns are not caught.
 

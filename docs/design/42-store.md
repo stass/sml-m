@@ -154,7 +154,7 @@ The count is evidence and no proof.
 
 ### When a save begins
 
-A save is **owed** when a value has changed or has become kept since the last one. It begins once the values have rested for a quarter of a second, and at the latest five seconds after the first change that is not saved, if the allowance holds a write. It writes the values as they then stand; a change meanwhile owes the next.
+A save is **owed** when a value has changed or has become kept since the last one. It begins once the values have rested for a quarter of a second, and at the latest five seconds after the first change that is not saved, if the allowance holds a write. It writes the values as they then stand; a change meanwhile owes the next. A save that is due begins behind the operation under way, which may be one of the rows' where the program has a table (section 52, "When a page is written"), and the loop wakes for a save's time as for a timer's, also while the program sleeps.
 
 - **Rest** makes one save of a color dragged on a phone. **The latest time** is for a value that never rests, such as a noisy reading kept in every pass.
 - **The allowance** is a count of writes. A start has sixteen, as many as the unit that its first save erases; powered time earns one for each **pace**, up to sixteen; each write spends one before it begins.
@@ -181,7 +181,7 @@ No operation keeps the watchdog unfed past its deadline: the operation's longest
 
 | Who acts | What it does to the range |
 |---|---|
-| `smlm run`, `smlm stop`, the chip's loader | Nothing |
+| `smlm run`, `smlm stop`, `smlm fetch`, `smlm forget --rows`, the chip's loader | Nothing |
 | `smlm forget --all` | Erases it all, for every program, while no engine exists (section 28). Cut short, it leaves old values, older ones or none, and a save made then may not last; it is run again |
 | An installation of the firmware | Nothing, where the installer writes only what its file names; all is gone where it erases the whole flash, as the micro:bit's drive does |
 | A firmware with another layout of the store, or another system | Its bytes are judged like any. Values can be gone, and can return with the former firmware; 0.1 promises nothing of values across releases |
@@ -192,7 +192,7 @@ A file system confines a cut to no slot, so a host keeps the same snapshot in on
 
 ### What 0.1 leaves out
 
-A log of measurements (section 52), files, values of other types (`store_values_of_any_type`), kept values of two apps in one firmware (`store_for_several_apps`), a way for a program to learn that a save has ended, a list of what a board keeps, and a command that clears one program's values. Text is kept as bytes.
+Files, values of other types (`store_values_of_any_type`), kept values of two apps in one firmware (`store_for_several_apps`), a way for a program to learn that a save has ended, a list of what a board keeps, and a command that clears one program's values. Text is kept as bytes.
 
 ## Invariants
 
@@ -233,7 +233,7 @@ An operation has succeeded when the port answers so, and a write only when its s
 |---|---|
 | `smlmc build` | A line that is not its kind's form; a number outside `int`; a length of nothing or past the bound; values that do not fit one snapshot; a field without its line, or a line without its field. |
 | The load | A kept value where there is no `STORE`; whatever the unit's check finds; a unit that its chip does not bind beside a kept value |
-| `smlm forget` without `--all` | The command: it says what `--all` clears |
+| `smlm forget` without an option | The command: it says what each option clears (section 28) |
 
 ## Security
 

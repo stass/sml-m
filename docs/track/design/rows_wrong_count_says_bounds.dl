@@ -1,0 +1,15 @@
+item(id: :rows_wrong_count_says_bounds, title: "A row of a wrong count ends its process with Bounds, and nothing says the two counts", severity: :low) {
+  tag(name: :design).
+  idea(name: :the_build_counts_a_written_row, claim: "Where the argument of Rows.add is a list written out in the program, smlmc build compares its length with the columns of the table's line and refuses another count with both, so the common mistake is met at the desk; a test program with three numbers for two columns, refused with both counts, settles it",
+       verdict: :untested, evidence: "").
+  idea(name: :the_rows_line_states_the_refused_count, claim: "The driver notes the count of numbers of a row that it refused, the rows' line of the report states it, and smlm run says both counts beside the fault's line; one word of the table's place and one field of the line in spec/slot, which a design of the line in section 28 settles",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "What a program writes", and design 13, "Scoped resources": the table's driver
+    refuses the count of a row that has not the numbers of its columns, and the close of the
+    fill faults with Bounds. The record of a fault holds the fault and places alone (design
+    17), so smlm run shows the line of the Rows.add and neither count. A person who writes
+    three numbers for two columns reads "Bounds" at that line and has to find the reason.
+    Tracker rows_as_records removes the mistake at the build for a row that is a record.
+  """).
+}
