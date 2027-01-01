@@ -436,6 +436,34 @@ Loader                Loader_broken_starts_at_begin.cfg    LIVENESS:EveryCommand
 Loader                Loader_broken_report_behind_prints.cfg LIVENESS:EveryCommandEnds                  plain    always
 Loader                Loader_broken_result_unheard.cfg     LIVENESS:EveryCommandEnds                  plain    always
 Loader                Loader_broken_deadline_renewed.cfg   LIVENESS:LoadModeEnds                      plain    always
+Store                 Store.cfg                            PASS                                       plain    always
+Store                 Store_one_slot.cfg                   PASS                                       plain    always
+Store                 Store_three.cfg                      PASS                                       plain    always
+Store                 Store_round.cfg                      PASS                                       plain    always
+Store                 Store_deep.cfg                       PASS                                       plain    deep
+Store                 Store_broken_first_found.cfg         VIOLATION:OldOrNew                         plain    always
+Store                 Store_broken_place_ignored.cfg       VIOLATION:OneAnswer                        plain    always
+Store                 Store_broken_place_before_turn.cfg   VIOLATION:OneAnswer                        plain    always
+Store                 Store_broken_unread_is_empty.cfg     VIOLATION:HeadStays                        plain    always
+Store                 Store_broken_key_unread.cfg          VIOLATION:NoForeign                        plain    always
+Store                 Store_broken_length_exact.cfg        VIOLATION:KeptIsHanded                     plain    always
+Store                 Store_broken_last_of_key.cfg         VIOLATION:KeptIsHanded                     plain    always
+Store                 Store_broken_unread_handed.cfg       VIOLATION:UnreadIsFirst                    plain    always
+Store                 Store_broken_turn_reused.cfg         VIOLATION:OldOrNew                         plain    always
+Store                 Store_broken_turn_wraps.cfg          VIOLATION:NeverWraps                       plain    always
+Store                 Store_broken_found_slot_written.cfg  VIOLATION:WrittenOnce                      plain    always
+Store                 Store_broken_erase_by_reading.cfg    VIOLATION:WrittenOnce                      plain    always
+Store                 Store_broken_head_erased.cfg         VIOLATION:HeadStays                        plain    always
+Store                 Store_broken_switch_again.cfg        VIOLATION:EraseEarned                      plain    always
+Store                 Store_broken_own_entries_alone.cfg   VIOLATION:OthersStay                       plain    always
+Store                 Store_broken_key_claimed.cfg         VIOLATION:OthersStay                       plain    always
+Store                 Store_broken_dropped_returns.cfg     VIOLATION:StartChangesNothing              plain    always
+Store                 Store_broken_gap_filled.cfg          VIOLATION:OthersStay                       plain    always
+Store                 Store_broken_start_saves.cfg         VIOLATION:OnlySetsWrite                    plain    always
+Store                 Store_broken_memory_spreads.cfg      VIOLATION:OldOrNew                         plain    always
+Store                 Store_broken_memory_unsettled.cfg    VIOLATION:OldOrNew                         plain    always
+Store                 Store_broken_memory_unsettled_seen.cfg VIOLATION:LaterSaveStands                  plain    always
+Store                 Store_broken_memory_forges.cfg       VIOLATION:OldOrNew                         plain    always
 EOF
 )
 

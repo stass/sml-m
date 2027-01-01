@@ -9,7 +9,8 @@ exported traces. `Device.tla` is the ownership model of devices and `Watch.tla`
 its companion for signals; `Spawn.tla` has the spawns of one app in turns; `DeviceRuns.tla` and `WatchRuns.tla` hold their
 executions and `Execution.tla` the vocabulary they share (see "The device
 model"). `Loader.tla` is the model of the firmware that is loaded over its serial port
-(see "The loader model"). The ring model will be added here.
+(see "The loader model"), and `Store.tla` of the values that a board keeps without power
+(see "The store model"). The ring model will be added here.
 
 ## Running
 
@@ -782,3 +783,91 @@ Each was answered in design 28 first.
   number ends the command whatever the computer waits for.
 - **The deadline is compared before each line is read**: beside a peer that never
   stops, a deadline looked at only when nothing arrives never comes.
+
+## The store model
+
+`Store.tla` checks what design section 42 promises of values kept without power:
+the order of the store's operations on its range, under cuts, and what a save
+keeps of other programs' values.
+
+**Shape.** A cell is one slot: the set of what a read of it may give, one thing as a
+rule, either of two behind an erase that did not complete. A snapshot is a turn and
+a sequence of entries; an entry is a key, a form (its kind with its length) and a
+value. The turn is bounded, so the runs need no bound of their own on saves, starts,
+cuts or failures: the store ends saving at the greatest turn.
+
+| Actions | Who |
+|---|---|
+| `Start`, `StartUnread` | A start of any program, which reads the whole range; one whose read of the range was refused |
+| `Set` | The program sets a value, while an operation is out too |
+| `BeginErase`, `BeginWrite`, `EraseEnds`, `WriteEnds` | The store: an operation begins, and completes |
+| `Fails`, `PowerLost` | An operation that is refused or does not read back; a loss of power at any step, inside an operation too |
+| `Clear`, `ClearCut` | `smlm forget --all`, and one that was cut in any unit with any others erased |
+
+| Property | Says | Broken by |
+|---|---|---|
+| `OldOrNew` | A start reads the save that ended last, or one that was cut or failed behind it | `first_found`: the first whole snapshot taken; `turn_reused`: one turn for a whole start; `memory_spreads`, `memory_unsettled`, `memory_forges`: a rule of the memory each |
+| `LaterSaveStands` | No start goes back behind what an earlier start has read, or a save that ended | `memory_unsettled_seen`: a cut save is read at one start and not at the next |
+| `OneAnswer` | Of any bytes one whole snapshot is the newest | `place_ignored`: two of one turn; `place_before_turn`: of three, each older than another |
+| `OthersStay` | A save holds the program's kept values, then the others in their order up to the first without room | `own_entries_alone`; `key_claimed`: an entry goes because a line states its key, though nothing was set; `gap_filled`: a shorter entry stays behind one without room |
+| `StartChangesNothing` | The board goes on from what a start would read, so a start between two saves makes no difference | `dropped_returns`: what had no room comes back with a later save |
+| `KeptIsHanded` | A program that has set nothing since has what was kept under its keys, where its lines admit it | `length_exact`: an entry shorter than its line's greatest length is refused; `last_of_key`: of two entries of one key the last is taken |
+| `NoForeign` | No value is handed an entry of another key or form | `key_unread` |
+| `UnreadIsFirst` | A start that could not read the range hands out first values and writes nothing | `unread_handed`: it hands out what it did read |
+| `OnlySetsWrite` | No operation begins unless a value was set since the last save began | `start_saves` |
+| `WrittenOnce` | A write goes to a slot behind a completed erase, as its first | `found_slot_written`: a slot that a start found and that reads as nothing; `erase_by_reading`: a refused erase taken for done |
+| `HeadStays` | No erase falls on the newest snapshot's unit | `head_erased`; `unread_is_empty`: a unit that could not be read taken for empty |
+| `EraseEarned` | After a start's first erase each follows a unit's worth of writes | `switch_again`: a refused erase tried again |
+| `NeverWraps` | No save has a turn below one in the range | `turn_wraps` |
+
+The last four are rules of the writer.
+`WrittenOnce` is what the rules of the memory presuppose: the model does not show
+what follows where it fails. It admits a slot that an earlier start erased and never
+wrote, which the design's writer does not use, since it cannot know it.
+A broken configuration lists the properties that its fault leaves standing and the
+one that it must fail; each that it leaves out fails as well.
+
+**What the promise does not cover.** After a clearing that was cut a save may not
+last, so `OldOrNew`, `LaterSaveStands`, `HeadStays` and `NeverWraps` claim nothing
+until a clearing completes. The same holds of a range in which another system's erase
+was cut; the model's foreign bytes read the same at every start.
+
+**What it leaves out.** When a save begins: one may begin at any step at which a value
+was set, so rest, the allowance and the pace are tests in logical time; `EraseEarned`
+is what the pace rests on. That a save does begin is not claimed, nor that a program
+goes on from RAM after a failure. The bytes of a snapshot and its check: a slot is
+whole or not, and that a check passes what nothing wrote is the rule "not forged".
+Sixteen units and sixteen slots: two and three stand for them. The host's file. A
+reset of the chip inside an operation is a cut; a memory that is still at work when
+the next start reads it is the port's to wait for.
+
+| Configuration | Distinct states | Time |
+|---|---|---|
+| `Store_one_slot` (two units of one slot; any bytes, clearings) | 32,682 | 3 s |
+| `Store` (two units of two slots, two projects of one name; any bytes, clearings) | 594,225 | 15 s |
+| `Store_round` (two units of two slots, the lamp and its edit, two values, up to ten saves in one start) | 301,653 | 8 s |
+| `Store_three` (three units of two slots, three programs) | 3,963,133 | 33 s |
+| `Store_deep` (three units of two slots, two programs, clearings) | 10,820,683 | 97 s |
+
+The times are of a Threadripper PRO 5995WX under FreeBSD, 64 of its processors for the
+run, several checks at a time. `Store_deep` is a deep row because of its time.
+
+### Findings of the store model
+
+No trace was found against the order of operations. What the text left open was
+settled in design 42.
+
+- **A turn is a unit's, not a start's** (`turn_reused`). Read as one turn for all
+  saves of a start, a start that makes more saves than the range has slots leaves
+  older snapshots of that turn later in the range, and the next start reads one.
+- **An operation that is refused is held to the memory's rules as a cut one is.**
+  Broken by refused operations alone, each of the three rules still loses a save
+  that ended.
+- **What another system left must be settled too.** Where its erase was cut, its
+  snapshot can read broken at the first start and whole once a save has ended, and
+  win over it.
+- **Of two entries of one key**, which only foreign bytes have, the first counts.
+- **On a memory that is not settled one write that did not succeed loses no save that
+  ended.** A second failure or loss of power must come after the next save's erase has
+  begun and before that save has ended. But one is enough for a start to show a value
+  and the next start the one before it (`memory_unsettled_seen`).

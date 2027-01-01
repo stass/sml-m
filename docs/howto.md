@@ -4111,6 +4111,8 @@ each test's comment names its seed).
   resets, engine given up) + `Watch.tla` signals; `DeviceRuns.tla`,
   `WatchRuns.tla` scripted executions over `Execution.tla` (README "The
   device model"; new execution = script + `.cfg` + `run.sh` row);
+  `Loader.tla` load over a serial port; `Store.tla` values kept without
+  power: range, cuts, whose entries stay (README "The store model");
   `export_trace.rb` writes exported traces (build outputs,
   `$(BUILD)/tla-traces/<config>.trace`, format in README "Exported traces";
   the engine's tests read them).

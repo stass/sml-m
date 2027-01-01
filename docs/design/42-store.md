@@ -103,7 +103,7 @@ A kept value is a device (section 13) of one of two kinds. Its state is its valu
 
 ### Whose values
 
-What a board keeps is **entries**: a key, a kind and the bytes of a value. The build makes the **key** from the project's name (section 28, "The commands") and the value's name, by a digest that `spec/store` states, and writes it into the request. A start hands a value the entry of its key if the kind is the value's and the length is one that the line admits. Otherwise the value is its first value, and the entry stays where it is until the program sets the value.
+What a board keeps is **entries**: a key, a kind and the bytes of a value. The build makes the **key** from the project's name (section 28, "The commands") and the value's name, by a digest that `spec/store` states, and writes it into the request. A start hands a value the entry of its key if the kind is the value's and the length is one that the line admits. Otherwise the value is its first value, and the entry stays where it is until the program sets the value. Of two entries of one key, which only foreign bytes have, the first counts.
 
 | Event | Kept values |
 |---|---|
@@ -128,23 +128,23 @@ The store's **range** is sixteen erase **units** of the board's flash, on every 
 
 **The reader** takes the newest whole snapshot: the one of the greatest turn, and of equal turns the one that lies last in the range. That is one order for any bytes. A range with no whole snapshot keeps nothing.
 
-**The writer** erases a unit before the first save of a start: the one behind the newest snapshot's unit, going round, or the first unit where there is no snapshot. It writes the snapshot into that unit's first slot with the next turn, and each later save of the start into the next slot with the same turn. When the unit is full the next save erases the unit behind it. So every write goes to a slot that this start erased, and no erase falls on the newest snapshot's unit.
+**The writer** erases a unit before the first save of a start: the one behind the newest snapshot's unit, going round, or the first unit where there is no snapshot. It writes the snapshot into that unit's first slot with the next turn, and each later save of the start into the next slot with the same turn. When the unit is full the next save erases the unit behind it and starts there as the first did, with the next turn again. So each unit that is erased has a turn of its own, also within one start. Every write goes to a slot that this start erased, and no erase falls on the newest snapshot's unit.
 
 ### The memory that the promise needs
 
-Behind an erase that completed, each slot takes one write: every sheet states that. Of operations that a cut ended the writer needs three rules, and the promise holds on a memory that keeps them.
+Behind an erase that completed, each slot takes one write: every sheet states that. Of operations that did not succeed, because a cut ended them, the chip refused them or a write did not read back, the writer needs three rules, and the promise holds on a memory that keeps them. The table says cut for all of these.
 
 | Rule | Without it |
 |---|---|
 | **Confined.** A cut changes nothing outside the slot being written or the unit being erased | A cut can take the newest snapshot |
-| **Settled.** A slot reads the same at every start until the next operation on its unit, also after a write that was cut | A cut write reads whole at one start; on the strength of that the unit with the last ended save is erased; then the cut one reads broken |
+| **Settled.** A slot reads the same at every start until the next operation on its unit, also after a write that was cut | A cut write reads whole at one start; on the strength of that the unit with the last ended save is erased; a second cut comes before the new save has ended, and the first cut one then reads broken |
 | **Not forged.** A cut leaves no whole snapshot but the one that stood in the slot or the one being written | A program is handed a value that nothing set. The check makes that unlikely of chance remains and states no odds |
 
-A unit whose erase a cut ended need not be settled: the writer erases no unit that holds the newest snapshot, and writes into none before an erase of it has completed.
+A unit whose erase did not complete need not be settled: the writer erases no unit that holds the newest snapshot, and writes into none before an erase of it has completed. What another system left is the exception: where a cut ended its erase, a slot may read otherwise from start to start, and the first saves may not last, as behind a `forget` that was cut.
 
 ### Why a cut leaves the old or the new
 
-A cut in an erase, or between the erase and the write, leaves the newest snapshot as it was. A cut in a write leaves one slot that is whole and the newest, or is not and stays so; no other slot has changed. Any number of cuts in a row repeat these cases, since each start that saves begins with its own erase.
+A cut in an erase, or between the erase and the write, leaves the newest snapshot as it was. A cut in a write leaves one slot that is whole and the newest, or is not and stays so; no other slot has changed. Any number of cuts in a row repeat these cases, since each start that saves begins with its own erase. Nor does a start that goes round the range leave anything newer than its last save: each unit's turn is greater than every earlier one, where one turn for a whole start would leave older snapshots of that turn later in the range.
 
 **What decides for a board.** Its row cuts its power some thousands of times in the middle of saves and holds what the range then reads against the rules. A breach ends the board's offer of kept values. Without one its page says, beside the board, the fitted part, the firmware and the count of cuts:
 
@@ -198,11 +198,11 @@ A log of measurements (section 52), files, values of other types (`store_values_
 
 | Invariant | Why it holds | What breaks it | Checked by |
 |---|---|---|---|
-| On a memory that keeps the rules, a start reads the save that ended last, or one that was cut or failed behind it | One order names the newest; the erase falls on the unit behind it; a range that was not read whole is never written | The first whole slot taken; a failed read taken for an empty range | `OldOrNew`, `LaterSaveStands`, `OneAnswer` |
-| A save keeps every other entry that fits, and what it drops does not return | One function makes the sequence, and there is no other record | Entries kept beside the sequence | `OthersStay`, `StartChangesNothing` |
+| On a memory that keeps the rules, a start reads the save that ended last, or one that was cut or failed behind it, and what a start has read stands until a later save | One order names the newest; the erase falls on the unit behind it; a range that was not read whole is never written | The first whole slot taken; a failed read taken for an empty range | `OldOrNew`, `LaterSaveStands`, `OneAnswer`, `UnreadIsFirst` |
+| A save keeps the other entries in their order, up to the first that has no room, and what it drops does not return | One function makes the sequence, and there is no other record | Entries kept beside the sequence | `OthersStay`, `StartChangesNothing` |
 | Each write goes once to a slot that this start erased, and the newest's unit is never erased | The first save of a start erases, and saving goes on only behind operations that succeeded | A save into a unit that the start found; an erase taken as done because it reads erased | `WrittenOnce`, `HeadStays` |
-| No program is handed an entry of another key or kind, or longer than its line | The entry states all three, and they are compared whole | A kind or length taken on trust | `NoForeign`, the fuzz target |
-| Powered time and starts bound the erases | Every write is charged before it begins, and a unit is left only when full | A second try behind a failure; a pace written by hand | `EraseEarned`, the counts in logical time |
+| A program is handed what is kept under its keys, and no entry of another key or kind, or longer than its line | The entry states all three, and they are compared whole | A kind or length taken on trust | `KeptIsHanded`, `NoForeign`, the fuzz target |
+| Powered time and starts that save bound the erases | Only a value that was set owes a save, every write is charged before it begins, and a unit is left only when full | A start that saves what it read; a second try behind a failure; a pace written by hand | `OnlySetsWrite`, `EraseEarned`, the counts in logical time |
 | The store changes no byte outside its range | Operations name a unit and a slot, no address | A range that shares a unit with the slot | `spec/slot`'s broken sample; the build check that admits flash routines in the store's port file alone |
 | Any bytes in the range are read within bounds, and a turn never wraps | One function reads a slot, with checked arithmetic | A length used before it is bounded | The fuzz target, `NeverWraps` |
 
