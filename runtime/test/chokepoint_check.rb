@@ -67,6 +67,11 @@
 # to an engine lie in flash.  The test firmware's radio is named, which has Zephyr
 # load its settings and reads where they are kept.
 #
+# rp2_flash, over the RP2040's port alone: only the operations on the range that keeps
+# values (runtime/ports/rp2/flash.c) include the way to the boot ROM's flash routines, and
+# only it, the start and the probe of the flash name the ROM's table or the flash's
+# interface, so no other source erases or writes flash.
+#
 # window: only the window's module (runtime/src/fuel_window.h) names the members
 # of the window and of the reserve behind it: fuel leaves a call only
 # through the module's one operation that pays, and the window is filled
@@ -254,6 +259,13 @@ module ChokepointCheck
       verb: "names",
       guards: "name the stop flag",
       times: 3
+    ),
+    "rp2_flash" => Rule.new(
+      files: "**/*.{c,h,inc,def}",
+      pattern: /(?<name>(?<=include[ ]")flash_block\.h|\(const[ ]uint16_t[ ]\*\)0x1[48]\b|
+                \bssi_hw\b|\bXIP_SSI_BASE\b|\brom_(?:func|data)_lookup\w*)/x,
+      verb: "names",
+      guards: "reach the flash's commands"
     ),
     "image_storage" => Rule.new(
       files: "**/*.{c,h,inc,def}",

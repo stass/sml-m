@@ -8,7 +8,14 @@
 #   pico-sdk's or the boot ROM's flash code (a name holding "flash_") and
 #   none of pico-sdk's generic boot ROM lookups, through which one could be
 #   fetched.  The stage 2's setup stays the only flash command, so a loaded
-#   image's bytes never change while the firmware runs.
+#   image's bytes never change while the firmware runs.  One that its build names
+#   as writing flash (--writes-flash) links the port's own operations (flash.h), whose
+#   places all lie in the range that keeps values, and still no other.
+#
+# flash_span  In such a firmware the function that runs while the flash answers no
+#   read lies in SRAM, with every function that it calls by name, theirs too, and no
+#   word of data among their code is an address in flash.  What it calls through a
+#   register, the boot ROM's routines, and an address made by instructions are not seen.
 #
 # boot_calls  Phases 1 and 2 of startup run from flash before the copy to
 #   SRAM, so the reset and HardFault vectors name code in .boot, and code
@@ -56,7 +63,7 @@
 # console_input, console_waits  The firmware links no function that reads what
 #   the console received, and not the writer that waits for a reader.
 #
-#   ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT]
+#   ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT] [--writes-flash]
 #
 # OBJDUMP and NM are llvm-objdump and llvm-nm, MAP the linker's map of the
 # firmware and LIBRARY the qualified run-time library as the link named it.
@@ -66,6 +73,10 @@ module FirmwareCheck
   # The linker's range-extension thunk names its target.
   THUNK = /\A__Thumbv[67]\w*?LongThunk_(.+)\z/i
   FLASH_ROUTINE = /(\A|_)flash_|\Arom_(func|funcs|data|table)_lookup\z/
+  FLASH_OPERATION = /\Asmlm_rp2_flash_(read|write|erase)\z/
+  FLASH_SPAN = "flash_span"
+  WRITES_FLASH = "--writes-flash"
+  RUNNING_CODE = ".text"
   HELPER = /\A(__wrap_)?__aeabi_/
   MEMORY = /\A(__aeabi_)?mem/
   START_DECISION = /\Asmlm_(ready_start|slot_read_header)\z/
@@ -78,9 +89,9 @@ module FirmwareCheck
   FORCED_RESET = "smlm_rp2_force_reset"
   FAULT_RECORD = "smlm_hard_fault"
 
-  # A function of the disassembly: the functions it calls by name, and the
-  # section that holds it.
-  Function = Struct.new(:name, :callees, :section)
+  # A function of the disassembly: the functions it calls by name, the section that
+  # holds it, and the words of data among its code.
+  Function = Struct.new(:name, :callees, :section, :words)
 
   def self.symbols(nm, elf)
     out = run(nm, "--defined-only", elf)
@@ -104,9 +115,11 @@ module FirmwareCheck
       if (m = line.match(/\ADisassembly of section (\S+):/))
         section = m[1]
       elsif (m = line.match(/\A\h+ <(.+)>:\s*\z/))
-        current = functions[m[1]] = Function.new(m[1], [], section)
+        current = functions[m[1]] = Function.new(m[1], [], section, [])
       elsif current && (m = line.match(/\A\s*\h+:\s+(?:bl|b|b\.w|jal|j|jalr|jr|beqz|bnez)\s.*<([^>+]+)>/))
         current.callees << m[1] unless m[1] == current.name
+      elsif current && (m = line.match(/\A\s*\h+:.*\s\.word\s+0x(\h+)/))
+        current.words << m[1].hex
       end
     end
     functions
@@ -122,6 +135,30 @@ module FirmwareCheck
 
         "boot_calls: #{function.name} calls #{target}, which is not in #{BOOT.first}"
       end
+    end
+  end
+
+  # The flash routines that the firmware links and may not.
+  def self.flash_routines(names, writes)
+    names = names.grep(FLASH_ROUTINE).uniq
+    names = names.grep_v(FLASH_OPERATION) - [FLASH_SPAN] if writes
+    names.map { "no_flash_routine: the firmware links #{_1}" }
+  end
+
+  # What the span of an operation on the flash would read there.
+  def self.flash_span(functions)
+    return ["flash_span: the firmware has no #{FLASH_SPAN}"] unless functions.key?(FLASH_SPAN)
+
+    reached = [FLASH_SPAN]
+    reached.each do |name|
+      callees = functions.fetch(name).callees.map { |callee| callee[THUNK, 1] || callee }
+      reached.concat(callees.select { functions.key?(_1) } - reached)
+    end
+    reached.map { functions.fetch(_1) }.flat_map do |function|
+      found = []
+      found << "flash_span: #{function.name} lies in #{function.section}" unless function.section == RUNNING_CODE
+      found + function.words.select { FLASH.cover?(_1) }
+                      .map { format("flash_span: %s holds the address 0x%08x", function.name, _1) }
     end
   end
 
@@ -256,11 +293,10 @@ module FirmwareCheck
     names.grep(START_DECISION).map { "app_slot: the firmware links #{_1}" }
   end
 
-  def self.check(objdump, nm, elf, map, library, chip, slot = nil)
-    findings = all_names(nm, elf).grep(FLASH_ROUTINE).uniq.map do |name|
-      "no_flash_routine: the firmware links #{name}"
-    end
+  def self.check(objdump, nm, elf, map, library, chip, slot = nil, writes: false)
     functions = functions(objdump, elf)
+    findings = flash_routines(all_names(nm, elf), writes)
+    findings += flash_span(functions) if writes
     by_address = symbols(nm, elf).select { |name, _, type| type.match?(/[TtWw]/) && functions.key?(name) }
                                  .to_h { |name, address, _| [address, name] }
     findings + boot_calls(functions) + boot_vectors(functions, entries(objdump, elf, by_address), slot) +
@@ -277,8 +313,9 @@ module FirmwareCheck
   def self.main(argv)
     # The build passes an empty word for a firmware without a slot.
     argv = argv.reject(&:empty?)
-    abort "usage: ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT]" unless [6, 7].include?(argv.size)
-    findings = check(*argv)
+    writes = !argv.delete(WRITES_FLASH).nil?
+    abort "usage: ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT] [#{WRITES_FLASH}]" unless [6, 7].include?(argv.size)
+    findings = check(*argv, writes: writes)
     findings.each { |finding| warn "#{argv[2]}: #{finding}" }
     exit(findings.empty? ? 0 : 1)
   end

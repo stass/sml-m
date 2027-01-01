@@ -100,6 +100,52 @@ foreach(seed_case IN ITEMS "" "SEED_CHANCE_UNBOUNDED|a wait past the limit"
 	endif()
 endforeach()
 
+# The operations on the range of the flash that keeps values (flash.c) over a flash that
+# is memory.  Its seeds leave the interrupts on, let one unit more through, feed no
+# watchdog, keep what the cache held, go on without the way back to reading in place, and
+# compare nothing behind a write.
+foreach(seed_case IN ITEMS "" "SEED_FLASH_UNMASKED|an interrupt is on in the span"
+    "SEED_FLASH_UNIT_BEYOND|a place outside the range"
+    "SEED_FLASH_UNFED|the watchdog ends an operation"
+    "SEED_FLASH_CACHE_KEPT|the cache holds what the flash held"
+    "SEED_FLASH_NO_RETURN|interrupts are on before the flash is read in place"
+    "SEED_FLASH_NOT_COMPARED|a write that the flash did not take passes for done")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name rp2_flash_range)
+	if(seed)
+		string(TOLOWER "rp2_flash_range_${seed}" name)
+	endif()
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_flash_range.c
+	    ${CMAKE_CURRENT_LIST_DIR}/flash.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/flash_model.h)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host
+	    ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/rp2040)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2_${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "${seed_case}")
+	endif()
+endforeach()
+
+# One source of the port sends flash commands at run time, the operations': no other file
+# includes their way to the boot ROM's routines, makes one of its own or names the flash's
+# interface, but for the start, whose way is to the loader, and the probe of the flash.
+# The seeds are sources that do.
+set(smlm_rp2_flash_sources
+    flash.c,test_flash_range.c,rp2040/flash_block.h,rp2040/chip_start.h,test_seeds.c)
+add_test(NAME rp2_flash_chokepoint COMMAND ${SMLM_RUBY}
+    ${PROJECT_SOURCE_DIR}/test/chokepoint_check.rb rp2_flash
+    ${CMAKE_CURRENT_LIST_DIR} ${smlm_rp2_flash_sources})
+add_test(NAME rp2_flash_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
+    ${PROJECT_SOURCE_DIR}/test/chokepoint_check.rb rp2_flash
+    ${PROJECT_SOURCE_DIR}/test/chokepoint_seeds/rp2_flash flash.c)
+set_tests_properties(rp2_flash_chokepoint_seed_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION "interface[.]c: .*routines[.]c: .*table[.]c: ")
+
 # The driver of the PWM outputs over a model of the slices, for the RP2040 and for each
 # package of the RP2350: the place of an output, an engine that is given up with loads
 # due, and two engines in turn on the pads of one slice.  Its seeds follow the word of

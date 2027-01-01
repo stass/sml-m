@@ -40,6 +40,12 @@ enum {
 #define SMLM_CHIP_HAS_UART(pad)	((pad) % 4 < 2)
 #define SMLM_CHIP_UART_FUNCTION(pad)	2u
 
+/*
+ * The longest from one feed to the next before the chip is reset, which chip_start.h holds
+ * to the counter's width.
+ */
+#define SMLM_CHIP_FEED_PERIOD_US	8388607u
+
 /* A figure of the app slot of the chip, by its name in the slot's header. */
 #define SMLM_CHIP_SLOT(figure)	SMLM_SLOT_RP2040_##figure
 

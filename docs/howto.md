@@ -5936,6 +5936,12 @@ Run from repo root.
   board. Armv6-M in the bound: 36-byte exception frame, `add pc, rN` = a
   switch, `bl` into its own function = a long jump, thunks followed by the
   address they pop.
+* Erase + write of the RP2040's range for kept values: `runtime/ports/rp2/flash.{h,c}` over the chip's
+  `rp2040/flash_block.h` (ROM routines, stage 2 from a copy); host tests `rp2_flash_range*`
+  (`test_flash_range.c` over `flash_model.h`, flash = memory); board firmware `rp2040_flash`
+  (`test_flash.c`). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
+  (`smlm_rp2040_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
+  span + all it calls in SRAM. Range = `store_range` in `spec/slot`.
 * RP2040 engine (`runtime/ports/rp2/`): `clock.c` (raw 64-bit timer; the
   engine's alarm; `init`/`init_scripted`/`quiesce`/`quiet`/`post`),
   `idle.c` (doorbell, idle; feeds the watchdog, sleeps <= 1 s), `timer.h`

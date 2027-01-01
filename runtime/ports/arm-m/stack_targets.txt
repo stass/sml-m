@@ -134,6 +134,16 @@ usbd_control_xfer_cb: class_request cdcd_control_xfer_cb tud_vendor_control_xfer
 # empty stack; it never returns, and its code is not the image's.
 enter_bootsel: boot_rom
 
+# The boot ROM's lookup of a routine and its routines on the flash, called by the
+# operations on the range that keeps values.  They return, and no bound counts their
+# frames, which are not the image's.
+flash_span: boot_rom
+flash_block_routine: boot_rom
+flash_block_fetch: boot_rom
+carry_out: boot_rom
+smlm_rp2_flash_write: boot_rom
+smlm_rp2_flash_erase: boot_rom
+
 # The seed of a step that a declared pointer calls too.
 seed_place: step_declared
 

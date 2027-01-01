@@ -256,7 +256,8 @@ endforeach()
 # every link.  With its SMLM_IN_SRAM property set the whole image lies in SRAM,
 # on a chip that has a map for it.  Its link
 # check runs as a test, but for one that smlm_rp2_link_unchecked makes; its stack bound is
-# smlm_rp2_bound's.
+# smlm_rp2_bound's.  The check lets a firmware link the operations on flash (flash.h) only
+# with its SMLM_WRITES_FLASH property set.
 set(smlm_rp2_once ${CMAKE_CURRENT_BINARY_DIR}/once)
 set(smlm_rp2_once_none ${CMAKE_CURRENT_BINARY_DIR}/once_none)
 foreach(part IN ITEMS once_code once_constants driver_code driver_kinds)
@@ -297,7 +298,8 @@ function(smlm_rp2_link name source port deadline_us)
 	    ${SMLM_LLVM_OBJDUMP} ${SMLM_LLVM_NM} $<TARGET_FILE:${name}>
 	    $<TARGET_FILE:${name}>.map
 	    ${smlm_rp2_helpers} ${SMLM_CHIP}
-	    $<$<BOOL:$<TARGET_PROPERTY:${name},SMLM_READY_MADE>>:${smlm_tables_dir}/smlm_slot.h>)
+	    $<$<BOOL:$<TARGET_PROPERTY:${name},SMLM_READY_MADE>>:${smlm_tables_dir}/smlm_slot.h>
+	    $<$<BOOL:$<TARGET_PROPERTY:${name},SMLM_WRITES_FLASH>>:--writes-flash>)
 endfunction()
 
 # The stack bound of a firmware (arm-m/stack_bound.rb), a build step.  With
@@ -751,6 +753,16 @@ smlm_rp2_link(rp2040_console test_console.c console 30000000)
 smlm_rp2_bound(rp2040_console)
 smlm_rp2_looks_figures(rp2040_looks engine)
 
+# The firmwares that write flash, each named so, for its link check: the operations on
+# the range that keeps values, on the board.
+function(smlm_rp2040_writes_flash name)
+	target_sources(${name} PRIVATE flash.c)
+	set_target_properties(${name} PROPERTIES SMLM_WRITES_FLASH ON)
+endfunction()
+smlm_rp2_link(rp2040_flash test_flash.c console 30000000)
+smlm_rp2040_writes_flash(rp2040_flash)
+smlm_rp2_bound(rp2040_flash)
+
 function(smlm_rp2040_port_test name test port)
 	smlm_rp2_port_test(rp2040_${name} "${test}" ${port} ${ARGN})
 endfunction()
@@ -1111,6 +1123,23 @@ smlm_rp2040_firmware(rp2040_seed_flash_routine healthy plain)
 target_sources(rp2040_seed_flash_routine PRIVATE seed_flash_routine.c)
 smlm_rp2040_refused(rp2040_seed_flash_routine
     "no_flash_routine: the firmware links flash_range_erase")
+# The port's own operations in a firmware that is not named as writing flash; and in one
+# that is, with the span that no read of flash may fall into left in flash, and with one
+# that reads a word there.
+smlm_rp2_link(rp2040_seed_flash_unnamed test_flash.c console 30000000)
+target_sources(rp2040_seed_flash_unnamed PRIVATE flash.c)
+smlm_rp2040_refused(rp2040_seed_flash_unnamed
+    "no_flash_routine: the firmware links smlm_rp2_flash_erase")
+smlm_rp2_link(rp2040_seed_flash_span test_flash.c console 30000000
+    SMLM_RP2_SEED_FLASH_SPAN_IN_FLASH)
+smlm_rp2040_writes_flash(rp2040_seed_flash_span)
+smlm_rp2040_refused(rp2040_seed_flash_span
+    "flash_span: flash_span lies in .boot")
+smlm_rp2_link(rp2040_seed_flash_word test_flash.c console 30000000
+    SMLM_RP2_SEED_FLASH_WORD)
+smlm_rp2040_writes_flash(rp2040_seed_flash_word)
+smlm_rp2040_refused(rp2040_seed_flash_word
+    "flash_span: flash_span holds the address 0x10100234")
 # One more definition of a qualified helper, which the link takes before the
 # library's.
 smlm_rp2040_port_test(seed_float_helper "${smlm_float_step_sources}" engine)

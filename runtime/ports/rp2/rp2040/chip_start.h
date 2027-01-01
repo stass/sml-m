@@ -51,6 +51,9 @@
 #define SMLM_CHIP_WATCHDOG_LIMIT	WATCHDOG_LOAD_BITS
 #endif
 
+/* Its counter goes down by two in a microsecond. */
+static_assert(SMLM_CHIP_FEED_PERIOD_US == WATCHDOG_LOAD_BITS / 2);
+
 /*
  * The tick divides clk_ref by this count: 1 us from the 12 MHz crystal.
  * Until phase 3 moves clk_ref to the crystal it divides the ring
