@@ -110,6 +110,7 @@ function run([width, height, port, script]) {
     press: (name) => key([KEY_DOWN, KEY_UP], name),
     hold: (name) => key([KEY_DOWN], name),
     release: (name) => key([KEY_UP], name),
+    resize: (width, height) => window.setContentSize($.NSMakeSize(width, height)),
     down: (x, y) => pointer(LEFT_DOWN, x, y),
     up: (x, y) => pointer(LEFT_UP, x, y),
   };

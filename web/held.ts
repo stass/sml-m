@@ -17,7 +17,10 @@ function holdPress(event: MouseEvent): void {
 // A script that did not come, or one that failed: both after the page's text is there.
 function sayNotCome({ target }: Event): void {
   if (target !== window && !(target instanceof HTMLScriptElement)) return;
-  document.getElementById("out")!.textContent = DOES_NOT_RUN;
+  // A page that shows its console only with its code has a place of its own for this.
+  const absent = document.getElementById("absent");
+  if (absent !== null) absent.hidden = false;
+  (absent ?? document.getElementById("out")!).textContent = DOES_NOT_RUN;
 }
 document.addEventListener("click", holdPress, true);
 addEventListener("error", sayNotCome, true);

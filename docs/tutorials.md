@@ -16,6 +16,13 @@ before it built:
 7. [A screen](guide/7-a-screen.md): the Pico shows it by itself.
 8. [Where to go next](guide/8-where-to-go-next.md).
 
+## With a board in the page
+
+On the website these run where you read them: a drawn board, its program beside the text, and you change it and press
+Run. You need no board to begin.
+
+- [A button and a light](tutorials/a-button-and-a-light.md) on a Raspberry Pi Pico, in three steps.
+
 ## Games
 
 [A small game on a small screen](language/games.md) builds a game with a ball and a bat in four steps, and then shows

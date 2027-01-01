@@ -1,5 +1,5 @@
 // player: the player as a page's text has it, where its code (web/player.ts) looks for each
-// of these by its name or its class.  A page puts the four parts where it wants them, with
+// of these by its name or its class.  A page puts the five parts where it wants them, with
 // one element around the sheets, Run and the way back, called tools, and with two scripts at
 // its head: held.js before the first control, and the page's own, which makes the player.
 // Until that calls makeHeldPresses, every button but Run is held and does nothing.
@@ -49,8 +49,9 @@ const stageOf = (boards: string): string => `<!-- What a hand takes hold of lies
     <p class="honest" id="honest">This is SML/M's own compiler and runtime, in your browser. Change the program and press Run.</p>`;
 
 // The player of a page with these programs, of which the first is shown, on these boards,
-// of which each program's is one.
-export function playerOf(programs: readonly Choice[], boards: readonly Drawn[]): Readonly<Record<"sheets" | "run" | "back" | "stage", string>> {
+// of which each program's is one.  The way back from the visitor's text calls a program by
+// this word.
+export function playerOf(programs: readonly Choice[], boards: readonly Drawn[], word = "example"): Readonly<Record<"sheets" | "run" | "back" | "keys" | "stage", string>> {
   for (const { name, board } of programs) {
     if (!NAME.test(name) || name === SHARED) throw new Error(`no program of a page can be called ${name}`);
     if (!boards.some((drawn) => drawn.board === board)) throw new Error(`${name} is for ${board}, which its page does not draw`);
@@ -59,7 +60,8 @@ export function playerOf(programs: readonly Choice[], boards: readonly Drawn[]):
   return {
     sheets: programs.map((program) => sheetOf(program, program === shown)).join("\n    "),
     run: `<button id="go" type="button" aria-disabled="true">Run</button>`,
-    back: `<button id="back" type="button" hidden>Put the example back</button>`,
+    back: `<button id="back" type="button" hidden>Put the ${word} back</button>`,
+    keys: `<p class="keys" id="keys">In the text, Ctrl+Enter runs the program, and Tab leaves the text.</p>`,
     stage: stageOf(boards.map(({ board, picture }) =>
       `<div class="drawn" data-board="${board}"${hiddenBut(board === shown.board)}>${picture}</div>`).join("")),
   };

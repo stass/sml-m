@@ -1198,17 +1198,20 @@ page-module: kinds-c
 	    page_pico_seed_unjudged
 
 # What the site is made of beside web/: the tables of what the page and its workers say,
-# each board's module, and the image of each example with its places, built by smlmc as
-# smlm run has it build, so that a fault says its line.
+# each board's module, and the image of each example and of each step of a tutorial with its
+# places, built by smlmc as smlm run has it build, so that a fault says its line.
 PAGE_EXAMPLES = $(basename $(notdir $(wildcard web/examples/*.toml)))
 PAGE_PARTS = $(abspath $(BUILD))/page-parts
+# The images have directories, which the generator of the tables refuses beside its own.
+PAGE_IMAGES = $(abspath $(BUILD))/page-images
 PAGE_MODULES = $(abspath $(BUILD))/runtime/page/ports/page
 page-parts: page-node stage-smlmc page-module
-	mkdir -p '$(PAGE_PARTS)'
+	mkdir -p '$(PAGE_PARTS)' '$(PAGE_IMAGES)'
 	$(RUBY) tools/gen/gen.rb typescript '$(PAGE_PARTS)'
 	$(foreach name,$(PAGE_EXAMPLES),'$(abspath $(BUILD))/bin/smlmc' build --debug \
-	    --places '$(PAGE_PARTS)/$(name).places' web/examples/$(name).toml \
-	    examples/$(name)/$(name).sml '$(PAGE_PARTS)/$(name).img' &&) :
+	    --places '$(PAGE_IMAGES)/$(name).places' web/examples/$(name).toml \
+	    examples/$(name)/$(name).sml '$(PAGE_IMAGES)/$(name).img' &&) :
+	'$(NODE)' web/build/step_images.ts '$(abspath $(BUILD))/bin/smlmc' '$(PAGE_IMAGES)'
 
 # The notices of what the site holds of others, by what its modules are linked from
 # (tools/archive/site_notices.rb); a part without a notice ends the build of the site.
@@ -1246,7 +1249,7 @@ PAGE_SITE = $(abspath $(BUILD))/page-site
 PAGE_VERSION = $(shell sed -n 's/^set(SMLM_RELEASE \(.*\))$$/\1/p' runtime/CMakeLists.txt)
 web: page-notices board-entries
 	'$(NODE)' web/build/site.ts '$(PAGE_VERSION)' '$(PAGE_PARTS)' '$(TYPESCRIPT)' '$(PAGE_MODULES)' \
-	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_PARTS)' '$(BOARD_ENTRIES)' \
+	    '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_IMAGES)' '$(BOARD_ENTRIES)' \
 	    '$(PAGE_SITE)-work' '$(PAGE_SITE)'
 
 # The checks of the page, which make gate does not run: the page's own code, with the
@@ -1264,7 +1267,7 @@ check-web: web check-page-compiler check-pins
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULES='$(PAGE_MODULES)' \
-	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_PARTS)' \
+	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_IMAGES)' \
 	    ENTRIES='$(BOARD_ENTRIES)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs
 	SITE='$(PAGE_SITE)' PLAYWRIGHT='$(PLAYWRIGHT)' '$(NODE)' --test --test-force-exit web/test/browsers.mjs
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \

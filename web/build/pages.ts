@@ -8,11 +8,16 @@ import { entrance, sections, type Page } from "./guide.ts";
 import { letters, wordmark } from "./letters.ts";
 import { readMarkdown, type Heading, type Read } from "./markdown.ts";
 import { escaped } from "./paint.ts";
+import type { playerOf } from "./player.ts";
 import { refuse } from "./refusal.ts";
 import { ADDRESS, type Release } from "./release.ts";
+import type { Step } from "./steps.ts";
 
 // What the site gets, by its path there: texts, and the files of pictures.
 export type Guide = { readonly texts: ReadonlyMap<string, string>; readonly pictures: ReadonlyMap<string, string> };
+
+// The steps of a page that has a board, and the player with their programs.
+export type Tutorial = { readonly steps: readonly Step[]; readonly player: ReturnType<typeof playerOf> };
 
 // A text with each {{NAME}} in it replaced by the part of that name; each part has a place.
 export function filled(file: string, text: string, parts: Readonly<Record<string, string>>): string {
@@ -46,7 +51,7 @@ export function barFor(at: string): string {
 }
 
 // The pages by their files, when the list is sound: each has what is its own alone, and no
-// page of the two directories that hold nothing else is forgotten.
+// page of the directories that hold nothing else is forgotten.
 function byTheirFiles(pages: readonly Page[]): ReadonlyMap<string, Page> {
   for (const key of ["file", "at", "title", "description"] as const) {
     const twice = pages.find((page, i) => pages.findIndex((other) => other[key] === page[key]) < i);
@@ -58,7 +63,7 @@ function byTheirFiles(pages: readonly Page[]): ReadonlyMap<string, Page> {
     if (at !== entrance.at && !sections.some((section) => at.startsWith(section.at))) refuse(`${file} is in no section: ${at}`);
   }
   const byFile = new Map(pages.map((page) => [page.file, page]));
-  const forgotten = globSync("docs/{guide,language}/*.md").filter((file: string) => !byFile.has(file));
+  const forgotten = globSync("docs/{guide,language,tutorials}/*.md").filter((file: string) => !byFile.has(file));
   if (forgotten.length > 0) refuse(`the guide's list lacks ${forgotten.join(", ")}`);
   return byFile;
 }
@@ -67,19 +72,61 @@ function byTheirFiles(pages: readonly Page[]): ReadonlyMap<string, Page> {
 function contentsOf(headings: readonly Heading[]): string {
   const places = headings.filter(({ level }) => level === 2);
   if (places.length < 3) return "";
-  const list = places.map(({ anchor, html }) => `<li><a href="#${escaped(anchor)}">${html.replace(/<\/?a\b[^>]*>/g, "")}</a></li>`);
+  const list = places.map(({ anchor, html }) => `<li><a href="#${escaped(anchor)}">${withoutLinks(html)}</a></li>`);
   return `<div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul>${list.join("\n")}</ul></details></div>`;
 }
+
+const withoutLinks = (html: string): string => html.replace(/<\/?a\b[^>]*>/g, "");
+
+// A step's program in the text, with what chooses it.  That is shown by the page's script
+// alone, since without one it does nothing.
+const stepIn = ({ name }: Step, program: string): string =>
+  `<div class="try" data-step="${name}">${program}\n` +
+  `<p class="ways" hidden><button type="button" class="do">Try this step</button><button type="button" class="carry" hidden>Use my program here</button></p></div>`;
+
+// What a page with a board has beside its text: the player, and above it which step it has.
+const asideOf = ({ steps, player: { sheets, run, back, keys, stage } }: Tutorial): string => `
+  <aside id="player" tabindex="-1" aria-label="The board and the program" hidden>
+    ${steps.map(({ name, heading }) => `<p class="which" data-of="${name}" hidden>On the board: <a href="#${escaped(heading.anchor)}">${withoutLinks(heading.html)}</a></p>`).join("\n    ")}
+    <div class="stage">${stage}</div>
+    <div class="tools" id="tools">
+    <div class="act">${run}<div class="ways">${back}</div></div>
+    ${sheets}
+    ${keys}
+    </div>
+  </aside>
+  <a class="to-board" id="to-board" href="#player" hidden>To the board</a>`;
+
+// What the page says above its text where no board comes: without scripts, and by held.js where
+// its own script is not there.
+const ABSENT = `<noscript><p class="absent">The programs of this page run in a browser that has scripts on.</p></noscript>\n<p class="absent" id="absent" hidden></p>\n`;
+
+// The player's code finds its elements by their names, and would find a heading first.
+function refuseNamesOf(player: string, file: string, headings: readonly Heading[]): void {
+  const names = [...player.matchAll(/ id="([^"]*)"/g)].map(([, name]) => name);
+  const taken = headings.find(({ anchor }) => names.includes(anchor));
+  if (taken !== undefined) refuse(`${file} has a heading whose anchor is the name of a part of the player: ${taken.anchor}`);
+}
+
+// What is allowed to a page with a board beyond what any page is.
+const ALLOWED = "script-src 'self'; connect-src 'self'; worker-src 'self'; ";
+const scriptsFor = (top: string): string =>
+  `<script src="${top}held.js"></script>\n<script type="module" src="${top}tutorial.js"></script>\n<link rel="modulepreload" href="${top}player.js">\n`;
 
 const mapOf = (addresses: readonly string[]): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   `${addresses.map((at) => `<url><loc>${escaped(ADDRESS + at)}</loc></url>`).join("\n")}\n</urlset>\n`;
 
-// The guide from this list of pages, in this template, and with it the landing page, whose
-// links to files of docs/ are turned into addresses too.  Where a page shows a picture that
-// is in drawn, by its file, the site has that in its place.
-export function guideOf(pages: readonly Page[], template: string, landing: string, { source, placeOf }: Release,
-  drawn: ReadonlyMap<string, string> = new Map()): Guide {
+// What the site puts into pages of the guide: the tutorials by their files, and by the file
+// of a picture what stands in its place.
+export type Parts = { readonly tutorials?: ReadonlyMap<string, Tutorial>; readonly drawn?: ReadonlyMap<string, string> };
+
+// The guide from this list of pages, in this template, with these parts, and with it the
+// landing page, whose links to files of docs/ are turned into addresses too.
+export function guideOf(
+  pages: readonly Page[], template: string, landing: string, { source, placeOf }: Release,
+  { tutorials = new Map(), drawn = new Map() }: Parts = {},
+): Guide {
   const byFile = byTheirFiles(pages);
   const pictures = new Map<string, string>();
   // The links to a page of the guide: from where, to which, and to which of its headings.
@@ -112,15 +159,26 @@ export function guideOf(pages: readonly Page[], template: string, landing: strin
       linked: (link) => addressOf(file, at, link),
       pictured: (link) => pictureOf(file, at, link),
       drawn: (link) => drawn.get(posix.join(posix.dirname(file), link)),
+      written(block, markup) {
+        const step = tutorials.get(file)?.steps.find(({ line }) => line === block.line);
+        return step === undefined ? markup : stepIn(step, markup);
+      },
     })]));
 
   const texts = new Map(pages.map(({ file, at, title, description }) => {
     const { html, headings } = read.get(file)!;
+    const tutorial = tutorials.get(file);
+    const top = way(at, "");
+    const player = tutorial === undefined ? "" : asideOf(tutorial);
+    if (tutorial !== undefined) refuseNamesOf(ABSENT + player, file, headings);
     return [`${at}index.html`, filled("guide.html", template, {
-      title: escaped(title), description: escaped(description), address: ADDRESS + at, top: way(at, ""),
-      letters, wordmark, sections: barFor(at), contents: contentsOf(headings), text: html,
+      title: escaped(title), description: escaped(description), address: ADDRESS + at, top,
+      letters, wordmark, sections: barFor(at), contents: contentsOf(headings), player,
+      text: tutorial === undefined ? html : ABSENT + html,
       beginning: escaped(headings[0]!.anchor),
       learn: way(at, entrance.at), source,
+      ...(tutorial === undefined ? { allowed: "", scripts: "", kind: "" }
+        : { allowed: ALLOWED, scripts: scriptsFor(top), kind: " tutorial" }),
     })];
   }));
   texts.set("sitemap.xml", mapOf(["", ...pages.map(({ at }) => at)]));

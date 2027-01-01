@@ -222,7 +222,8 @@ test("what ends the compiler's worker is heard whatever build it names, and once
   assert.deepEqual(passed(), ["build 5 c", "renew", "load 6", "build 7 c"]);
   builder.take({ message: "unable", build: 1 });
   builder.build({ name: "d" });
-  assert.deepEqual(passed(), ["unable", "unable"]);
+  builder.load();
+  assert.deepEqual(passed(), ["unable", "unable", "unable"]);
 });
 
 test("a board that does not answer is given up, and one that never did is waited for", () => {

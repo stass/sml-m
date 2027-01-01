@@ -10,12 +10,18 @@ import { refuse } from "./refusal.ts";
 export type Heading = { readonly level: number; readonly anchor: string; readonly html: string };
 export type Read = { readonly html: string; readonly headings: readonly Heading[] };
 
-// What the page is read for: the address of what a link names and that of a picture; and
-// what stands in the place of a picture that is a paragraph alone, where the site has more.
+// A block with the whole of a file, whose name stands behind the block's language.  section is
+// the last heading before it of the first two ranks, and line where the block begins.
+export type Written = { readonly name: string; readonly text: string; readonly section: Heading | undefined; readonly line: number };
+
+// What the page is read for: the address of what a link names and that of a picture; what
+// stands in the place of a picture that is a paragraph alone, where the site has more; and
+// what becomes of a block with the whole of a file, whose markup is given.
 export type Around = {
   readonly linked: (to: string) => string;
   readonly pictured: (from: string) => string;
   readonly drawn?: (from: string) => string | undefined;
+  readonly written?: (file: Written, markup: string) => string;
 };
 
 type Line = { readonly text: string; readonly number: number };
@@ -41,6 +47,8 @@ const UNKNOWN = /<[a-z/!?]|&#?\w+;|`|\*(?!\s)|~~|(?<![\p{L}\p{N}])_(?!\s)|(?<!\s
 const COLORED: Readonly<Record<string, (text: string) => string>> = { sml: coloredProgram, toml: coloredProject };
 
 const FENCE = /^```(.*)$/;
+// The word behind a block's language that is the name of a file.
+const FILE = /^\S+\.\w+$/;
 const HEADING = /^(#{1,3}) (.+)$/;
 const ITEM = /^([-*]|\d+\.) +(?=\S)/;
 const ROW = /^\|.*\|$/;
@@ -63,7 +71,7 @@ const cellsOf = (row: string): string[] =>
 const anchorOf = (html: string): string =>
   html.replace(/<[^>]*>|&\w+;/g, "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replaceAll(" ", "-");
 
-export function readMarkdown(file: string, markdown: string, { linked, pictured, drawn }: Around): Read {
+export function readMarkdown(file: string, markdown: string, { linked, pictured, drawn, written = (_, markup) => markup }: Around): Read {
   const headings: Heading[] = [];
   const sources = markdown.trimEnd().split("\n");
   const wrong = (why: string, { number }: Line): never => refuse(`${file}:${number}: ${why}`);
@@ -139,9 +147,12 @@ export function readMarkdown(file: string, markdown: string, { linked, pictured,
   }
 
   function code(lines: readonly Line[]): string {
-    const [language] = FENCE.exec(lines[0]!.text)![1]!.split(" ");
+    const [language, name, ...more] = FENCE.exec(lines[0]!.text)![1]!.split(" ");
     const text = lines.slice(1, -1).map((line) => line.text).join("\n");
-    return `<pre>${(COLORED[language!] ?? escaped)(text)}</pre>`;
+    const markup = `<pre>${(COLORED[language!] ?? escaped)(text)}</pre>`;
+    if (name === undefined || more.length > 0 || !FILE.test(name)) return markup;
+    const section = headings.findLast(({ level }) => level <= 2);
+    return written({ name, text: `${text}\n`, section, line: lines[0]!.number }, markup);
   }
 
   // How many lines from the first on are one block: up to its end, or to the first line

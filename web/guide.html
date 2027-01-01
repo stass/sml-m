@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- A page to read: it has no script, and its styles, fonts and pictures are the site's own. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; {{allowed}}style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}} | SML/M</title>
 <meta name="description" content="{{description}}">
@@ -12,8 +12,8 @@
 <link rel="icon" type="image/svg+xml" href="{{top}}mark.svg">
 <link rel="stylesheet" href="{{top}}page.css">
 <link rel="stylesheet" href="{{top}}guide.css">
-</head>
-<body class="guide">
+{{scripts}}</head>
+<body class="guide{{kind}}">
 <a class="skip" href="#{{beginning}}">To the text</a>
 <svg class="shapes" aria-hidden="true">
   {{letters}}
@@ -26,7 +26,7 @@
   {{contents}}
   <article>
 {{text}}
-  </article>
+  </article>{{player}}
 </main>
 <footer class="row">
   <p><a href="{{top}}">Run a program in the page</a></p>

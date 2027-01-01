@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { examples } from "../build/examples.ts";
 import { pages, sections } from "../build/guide.ts";
-import { secondPage } from "./second_page.mjs";
+import { stepsOf } from "../build/steps.ts";
 import { BOARDS, filesOfBoard, firstScreen } from "./budget.mjs";
 import { madeInternet, PAGE } from "./internet.mjs";
 import { ENGINES, engineOf } from "./visitor.mjs";
@@ -384,33 +384,145 @@ async function linkOfAnotherBoard(visitor, internet, another) {
   assert.ok(!internet.files.includes("pico.wasm"), "the first board is asked for too");
 }
 
-// A page at another depth of the site, with a program of its own and the Pico alone.
-async function anotherPage(visitor, internet) {
-  const { address, program } = await secondPage(SITE, internet);
-  await visitor.open(new URL(address, PAGE).href);
-  await runs(visitor, "a light on GP16.");
+// A tutorial, whose steps are each a program of the page's one player.
+const TUTORIAL = pages.find(({ at }) => at === "tutorials/a-button-and-a-light/");
+const [HELD, SWITCHED, MEANWHILE] = stepsOf(TUTORIAL);
+const inStep = ({ name }, chosen) => `[data-step="${name}"] ${chosen}`;
+const textOf = (visitor) => visitor.ask((field) => document.querySelector(field).value, FIELD);
+
+// Whether the whole of the board is in the window, when the reader has gone to this place, or
+// where the page is.
+const isBoardInSight = (visitor, selector) => visitor.ask((selector) => {
+  if (selector !== undefined) document.querySelector(selector).scrollIntoView({ block: "start", behavior: "instant" });
+  const { top, bottom } = document.getElementById("board").getBoundingClientRect();
+  return top >= 0 && bottom <= innerHeight;
+}, ...(selector === undefined ? [] : [selector]));
+// On a phone the player stands in the step that was chosen.
+const isPlayerIn = (visitor, step) => visitor.ask((place) => document.querySelector(place) !== null, inStep(step, "#player"));
+
+const isOnPhone = (visitor) => visitor.ask(() => innerWidth < 900);
+
+// On a phone the board is asked for when the reader comes to it, and elsewhere at once.
+async function beginsInSight(visitor, internet) {
+  const isNarrow = await isOnPhone(visitor);
+  if (isNarrow) {
+    await sleep(500);
+    assert.deepEqual(internet.files.filter((name) => name.endsWith(".wasm")), [], "the board is asked for before it is in sight");
+    await visitor.click("#to-board");
+  }
+  await runs(visitor, "a button");
+  // The board stays where the texts are read, and beside each step where there is room.
+  assert.ok(await isBoardInSight(visitor, "#player .sheet:not([hidden])"), "the board is out of sight of its texts");
+  if (!isNarrow) assert.ok(await isBoardInSight(visitor, inStep(MEANWHILE, "pre")), "the board is out of sight of a step");
+}
+
+async function stepsInTurn(visitor, internet) {
+  const address = PAGE + TUTORIAL.at;
+  await visitor.open(address);
+  await beginsInSight(visitor, internet);
+  await visitor.down("#key");
   await lightComes(visitor, 1, 1);
-  await sleep(500);
+  await visitor.up();
+  await lightComes(visitor, 0, 0);
+
+  await visitor.click(inStep(SWITCHED, ".do"));
+  await runs(visitor, "a button");
+  assert.equal(await textOf(visitor), SWITCHED.program.trimEnd());
+  assert.ok(await isBoardInSight(visitor), "the board is not where its step is");
+  assert.equal(await isPlayerIn(visitor, SWITCHED), await isOnPhone(visitor), "the player is not where its step is");
+  await visitor.click("#key");
+  await lightComes(visitor, 1, 1);
   assert.deepEqual(internet.files.filter((name) => /compile/.test(name) || /\.(?:img|wasm)$/.test(name)).sort(),
-    ["pico.wasm", `${program}.img`].sort(), "asked for before a change");
-  await visitor.click(FIELD);
-  await goToEnd(visitor);
-  await visitor.type(MISTAKE);
+    [`${TUTORIAL.board}.wasm`, `${HELD.name}.img`, `${SWITCHED.name}.img`].sort(), "asked for before a change");
+  assert.ok(!await visitor.ask((carry) => document.querySelector(carry).checkVisibility(), inStep(MEANWHILE, ".carry")), "nothing is there to carry on");
+
+  // The light is on at the start, and the reader goes on with that program.
+  await change(visitor, FIELD, "false)", "true)");
   await isAsked(internet, /^compiler_worker\.js$/);
   assert.match(await visitor.text("out"), /^Changed\. Press Run\./);
-  await visitor.click("#go");
-  await says(visitor, "steady.sml:");
-  assert.match(await visitor.text("out"), /(?:^|[^/\w])steady\.sml:\d+[:.]/);
-  await visitor.click("#back");
-  await runs(visitor, "a light on GP16.");
-  await visitor.click("#back");
+  const own = await textOf(visitor);
+  await visitor.click(inStep(MEANWHILE, ".carry"));
   await says(visitor, "This is your own text. Press Run.");
-  // The two pages keep their texts in one place of the browser, and neither takes the other's.
+  assert.equal(await textOf(visitor), own, "another text than the reader's goes along");
+  await visitor.click("#go");
+  await isSteady(visitor);
+  // A mistake is said of the file by the name that it has in the text.
+  await change(visitor, FIELD, "true)", "1)");
+  await visitor.click("#go");
+  await says(visitor, "light.sml:");
+  assert.match(await visitor.text("out"), /(?:^|[^/\w])light\.sml:\d+[:.]/);
+  await visitor.click("#back");
+  await runs(visitor, "a light on LED");
+  assert.equal(await textOf(visitor), MEANWHILE.program.trimEnd());
+
+  // Each step has kept its own, also when the page is opened again, and apart from other pages.
+  await visitor.click(inStep(HELD, ".do"));
+  await runs(visitor, "a button");
   await visitor.open(PAGE);
   await blinks(visitor);
   assert.ok(await visitor.ask(() => document.querySelector('[data-example="shared"]').hidden), "a text of another page is taken for a link's");
-  await visitor.open(new URL(address, PAGE).href);
+  await visitor.open(address);
+  if (await isOnPhone(visitor)) await visitor.click("#to-board");
   await says(visitor, "This is your own text. Press Run.");
+  assert.equal(await textOf(visitor), own);
+}
+
+// A tablet is turned while the reader types, and the player finds its other place.
+async function turnedWhileTyping(visitor, internet) {
+  await visitor.open(PAGE + TUTORIAL.at);
+  await beginsInSight(visitor, internet);
+  await change(visitor, FIELD, "10)", "2");
+  for (const [width, height, isBeside] of [[1180, 820, true], [1180, 500, false], [1180, 820, true], [820, 1180, false]]) {
+    await visitor.resize(width, height);
+    await visitor.until(`the player at its place in ${width} by ${height}`, (player, isBeside) =>
+      (document.querySelector(player) === null) === isBeside, inStep(HELD, "#player"), isBeside);
+    assert.equal(await visitor.ask(FOCUS), "program", "the reader's text has lost the focus");
+  }
+  await visitor.type("0)");
+  assert.ok((await textOf(visitor)).includes("Time.fromMilliseconds 20)"));
+}
+
+// A browser that cannot run the compiler is found out at the first change, which is then said
+// to be built nowhere here; and the step's own program runs all the same.
+async function changeWithoutCompiler(visitor, internet) {
+  internet.change("compiler_worker.js", () => 'onmessage = () => postMessage({ message: "unable", build: 1 });');
+  await visitor.open(PAGE + TUTORIAL.at);
+  await beginsInSight(visitor, internet);
+  await change(visitor, FIELD, "10)", "20)");
+  await says(visitor, "This browser cannot run the compiler");
+  assert.ok(await visitor.ask((field) => document.querySelector(field).readOnly, FIELD));
+  // The reader's own text, come back to, waits for no Run either, and is carried nowhere.
+  await visitor.click(inStep(SWITCHED, ".do"));
+  await runs(visitor, "a button");
+  await visitor.click(inStep(HELD, ".do"));
+  await says(visitor, "This browser cannot run the compiler");
+  assert.ok(!await visitor.ask((carry) => document.querySelector(carry).checkVisibility(), inStep(MEANWHILE, ".carry")));
+  await visitor.click("#back");
+  await runs(visitor, "a button");
+}
+
+// Code of a tutorial that does not come is said above its text.
+async function tutorialsCodeNeverComes(visitor, internet) {
+  internet.change("player.js", changed("./teller.js", "./gone.js"));
+  await visitor.open(PAGE + TUTORIAL.at);
+  await visitor.until("words above the text", () => document.getElementById("absent").checkVisibility() && document.getElementById("absent").textContent.startsWith("The board does not run here."));
+  assert.deepEqual(internet.strange.splice(0), ["GET /sml-m/gone.js"]);
+  await visitor.ask(() => { wrongs.length = 0; });
+}
+
+// Until its script is there, or where none runs, the page is its text with every program, and
+// has nothing to press.
+async function textAlone(visitor, internet) {
+  const comes = internet.holdBack("tutorial.js");
+  await visitor.begin(PAGE + TUTORIAL.at);
+  await visitor.until("the foot of the page", () => document.querySelector("footer") !== null);
+  const { controls, text } = await visitor.ask(() => ({
+    controls: [...document.querySelectorAll("button, input, textarea, #player, .to-board")].filter((element) => element.checkVisibility()).map(({ outerHTML }) => outerHTML.slice(0, 80)),
+    text: document.querySelector("article").innerText,
+  }));
+  assert.deepEqual(controls, []);
+  for (const { program } of [HELD, SWITCHED, MEANWHILE]) assert.ok(text.includes(program.trimEnd()), "a program is not in the text");
+  comes();
 }
 
 // Once round the page is fewer stops than these.
@@ -469,10 +581,9 @@ async function keysAlone(visitor) {
 
 // What of the page reaches past the window, but for what lies in a box that goes sideways.
 const WIDER = () => {
-  const isInBox = (element) => {
-    const box = element.parentElement.closest("pre, .table, svg");
-    return box !== null && getComputedStyle(box).overflowX !== "visible";
-  };
+  // The cable of the board goes out at the window's edge, which makes the page no wider.
+  const isInBox = ({ parentElement: box }) =>
+    box !== document.body && (box.id === "board" || getComputedStyle(box).overflowX !== "visible" || isInBox(box));
   return [...document.querySelectorAll("body > :not(.shapes), body > :not(.shapes) *")]
     .filter((element) => element.getBoundingClientRect().right > innerWidth + 1 && !isInBox(element))
     .map((element) => element.outerHTML.slice(0, 80));
@@ -541,7 +652,11 @@ const DRIVES = {
   "the three things to try do what the page says": threeToTry,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
   "a link for another board runs on that one": linkOfAnotherBoard,
-  "another page holds the player with a program of its own": anotherPage,
+  "the steps of a tutorial run beside its text, and each keeps the reader's": stepsInTurn,
+  "a tutorial's player changes its place under who types in it": turnedWhileTyping,
+  "a tutorial in a browser without the compiler says so at the first change": changeWithoutCompiler,
+  "a tutorial without its script is its text": textAlone,
+  "code of a tutorial that never comes is said": tutorialsCodeNeverComes,
   "the keys alone do all of it": keysAlone,
   "every page of the guide is read": everyGuidePage,
   "a pin that is pressed shows its card": pinsPressed,
@@ -604,7 +719,28 @@ const SEEDS = {
     drive: everyExample, faults: { "page.js": (text) => `${text}\nfetch("interstate75w.wasm");` }, said: /asked for with no program for its board/,
   },
   "a compiler that comes before a change": {
-    drive: anotherPage, faults: { "player.js": changed("when === page.compiler", "true") }, said: /asked for before a change/,
+    drive: stepsInTurn, faults: { "player.js": changed("when === page.compiler", "true") }, said: /asked for before a change/,
+  },
+  "a tutorial's board that comes before it is in sight": {
+    viewport: NARROW, drive: stepsInTurn, faults: { "tutorial.js": changed("!isSeen || isBegun", "isBegun") }, said: /before it is in sight/,
+  },
+  "a player that stays where it was when a step is chosen": {
+    viewport: NARROW, drive: stepsInTurn, faults: { "tutorial.js": changed("isShown && aside.parentElement !== place", "isShown && aside.parentElement === beside") }, said: /is not where its step is/,
+  },
+  "a player that loses the focus with its place": {
+    drive: turnedWhileTyping, faults: { "tutorial.js": changed("if (isInside)", "if (false)") }, said: /lost the focus/,
+  },
+  "a player that goes away with the text": {
+    drive: stepsInTurn, faults: { "guide.css": changed("align-self: start; position: sticky; top: 0; height: 100vh", "align-self: start; height: 100vh") }, said: /the board is out of sight/,
+  },
+  "a change that waits for a compiler which never comes": {
+    drive: changeWithoutCompiler, faults: { "player.js": changed(' || (state === "stopped" && !desk.isShipped())', "") }, said: /never comes: This browser cannot run/,
+  },
+  "a step that takes nothing of the reader's along": {
+    drive: stepsInTurn, faults: { "tutorial.js": changed("player.carry(name)?.();", "") }, said: /never comes: This is your own text/,
+  },
+  "a control of a tutorial that is there without its script": {
+    drive: textAlone, faults: { [`${TUTORIAL.at}index.html`]: changed('<p class="ways" hidden>', '<p class="ways">') }, said: /Try this step/,
   },
   "a table of the guide with no box of its own": {
     viewport: NARROW, drive: everyGuidePage, faults: { "guide.css": changed(".table { overflow: auto; }", "") }, said: /is wider than the window/,

@@ -16,6 +16,7 @@ import { pages, sections } from "../build/guide.ts";
 import { readMarkdown } from "../build/markdown.ts";
 import { guideOf } from "../build/pages.ts";
 import { ADDRESS, releaseOf } from "../build/release.ts";
+import { stepsOf } from "../build/steps.ts";
 
 const { SITE, WORK } = process.env;
 
@@ -78,10 +79,10 @@ const TEXTS = {
   "docs/guide/two.md": "# Two\n\n## A part\n\n[above](#a-part), [elsewhere](https://other.example/a?b&c)",
   "examples/a/a.sml": "",
 };
-const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}\n{{text}}";
+const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}{{allowed}}{{scripts}}{{kind}}{{player}}\n{{text}}";
 const LANDING = '<a href="docs/README.md">';
 
-function built({ list = LIST, texts = {}, landing = LANDING, drawn } = {}) {
+function built({ list = LIST, texts = {}, landing = LANDING, parts } = {}) {
   const here = process.cwd();
   rmSync(WORK, { recursive: true, force: true });
   for (const [name, text] of Object.entries({ ...TEXTS, ...texts })) {
@@ -90,7 +91,7 @@ function built({ list = LIST, texts = {}, landing = LANDING, drawn } = {}) {
   }
   process.chdir(WORK);
   try {
-    return guideOf(list, TEMPLATE, landing, releaseOf("0.1"), drawn);
+    return guideOf(list, TEMPLATE, landing, releaseOf("0.1"), parts);
   } finally {
     process.chdir(here);
   }
@@ -110,9 +111,9 @@ test("a link to a file becomes the address of its page, or of the file at the re
 
 test("a picture that is a paragraph alone gives way to what the site has for it", () => {
   const drawn = new Map([["docs/language/dot.svg", "<svg>$&</svg>"]]);
-  const alone = built({ drawn, texts: { "docs/language/one.md": "# One\n\n![a dot](dot.svg)\n\n[two](../guide/two.md) ![a dot](dot.svg)" } });
+  const alone = built({ parts: { drawn }, texts: { "docs/language/one.md": "# One\n\n![a dot](dot.svg)\n\n[two](../guide/two.md) ![a dot](dot.svg)" } });
   assert.match(alone.texts.get("language/index.html"), /<\/h1>\n<svg>\$&<\/svg>\n<p><a href="[^"]*">two<\/a> <img src="[^"]*dot\.svg" alt="a dot"><\/p>/);
-  assert.throws(() => built({ drawn }), /no page shows docs\/language\/dot\.svg, which the site has in its place/);
+  assert.throws(() => built({ parts: { drawn } }), /no page shows docs\/language\/dot\.svg, which the site has in its place/);
 });
 
 test("what would be wrong in the guide is refused", () => {
@@ -141,20 +142,69 @@ test("what would be wrong in the guide is refused", () => {
   assert.match(texts.get("language/index.html"), /^&lt;\/title&gt;&lt;script src=&quot;a&quot;&gt;\|&quot;&gt;&lt;script&gt;\|/);
 });
 
+// A page with two steps, each a program, and the second with the wires of the first.
+const STEPS = "# A\n\n## One\n\n```toml a.toml\n[devices]\n```\n\n```sml a.sml\nfun main () = ()\n```\n\n## Two\n\n```sml\nmain\n```\n\n```sml a.sml\nval b = 1\n```\n";
+function stepsIn(text) {
+  const file = join(WORK, "steps.md");
+  mkdirSync(WORK, { recursive: true });
+  writeFileSync(file, text);
+  return stepsOf({ file, at: "tutorials/a/", board: "pico" });
+}
+
+test("a step is a section with a whole program, and has the last project file before it", () => {
+  assert.deepEqual(stepsIn(STEPS).map(({ name, heading, program, project, line }) => [name, heading.anchor, program, project, line]), [
+    ["tutorials/a/1/a", "one", "fun main () = ()\n", "[devices]\n", 9],
+    ["tutorials/a/2/a", "two", "val b = 1\n", "[devices]\n", 19],
+  ]);
+  assert.deepEqual(stepsOf({ file: "gone.md", at: "tutorials/a/" }), []);
+  const faults = [
+    [STEPS.replace("## One\n", ""), /steps\.md:8: a step's program stands below a heading/],
+    [STEPS.replace("## Two\n", ""), /steps\.md:18: a step has one program/],
+    [STEPS.replace("toml a.toml", "toml"), /steps\.md:9: no a\.toml stands before/],
+    [STEPS.replace("toml a.toml", "toml b.toml"), /steps\.md:9: no a\.toml stands before/],
+    [STEPS.replace("sml a.sml", "sml a.b.sml"), /steps\.md:9: a step's program has a name of .* not a\.b\.sml/],
+    ["# A\n\n```sml\nmain\n```\n", /has a board and no step/],
+  ];
+  for (const [text, said] of faults) assert.throws(() => stepsIn(text), said);
+});
+
+test("a heading of a tutorial that is called as a part of its player is refused", () => {
+  const player = { sheets: "", run: '<button id="go">', back: "", keys: "", stage: "" };
+  const tutorials = new Map([["docs/guide/two.md", { steps: [], player }]]);
+  const withHeading = (heading) => () => built({ parts: { tutorials }, texts: { "docs/guide/two.md": `# Two\n\n## A part\n\n## ${heading}\n` } });
+  assert.match(withHeading("Gone")().texts.get("tutorials/two/index.html"), /id="gone"/);
+  for (const name of ["Go", "Player", "Absent"]) assert.throws(withHeading(name), new RegExp(`two\\.md has a heading .*: ${name.toLowerCase()}$`), name);
+});
+
 const pageAt = (at) => readFileSync(join(SITE, at, "index.html"), "utf8");
 
-test("each page of the site has its own title and address, the bar, and no script", () => {
-  for (const { at, title } of pages) {
+const SCRIPTS = /<script(?: type="module")? src="(?:\.\.\/)+(?:held|tutorial)\.js"><\/script>/g;
+
+test("each page of the site has its own title and address, the bar, and no script but a tutorial's two", () => {
+  for (const { at, title, board } of pages) {
     const page = pageAt(at);
     assert.ok(page.includes(`<title>${title} | SML/M</title>`), at);
     assert.ok(page.includes(`<link rel="canonical" href="${ADDRESS}${at}">`), at);
     assert.equal(page.match(/<h1 /g).length, 1, at);
     const [, beginning] = /<a class="skip" href="#([^"]*)">/.exec(page);
     assert.ok(page.includes(`<h1 id="${beginning}">`), at);
-    assert.doesNotMatch(page, /<script| style=| on\w+=|<style|\{\{/, at);
-    assert.match(page, /content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; /, at);
+    assert.equal(page.match(SCRIPTS)?.length ?? 0, board === undefined ? 0 : 2, at);
+    assert.doesNotMatch(page.replace(SCRIPTS, ""), /<script| style=| on\w+=|<style|\{\{/, at);
+    const allowed = board === undefined ? "" : "script-src 'self'; connect-src 'self'; worker-src 'self'; ";
+    assert.ok(page.includes(`content="default-src 'none'; ${allowed}style-src 'self'; font-src 'self'; img-src 'self'; `), at);
     for (const { name } of sections) assert.ok(page.includes(`>${name}</a>`), at);
     assert.equal(page.match(/ aria-current="(?:page|true)"/g)?.length ?? 0, at === "learn/" ? 0 : 1, at);
+  }
+});
+
+test("a tutorial says what is missing where scripts are off, and what its script alone shows is hidden", () => {
+  for (const page of pages.filter(({ board }) => board !== undefined)) {
+    const html = pageAt(page.at);
+    assert.match(html, /<noscript><p class="absent">[^<]*scripts on\.<\/p><\/noscript>/);
+    assert.match(html, /<aside id="player"[^>]* hidden>/);
+    const text = html.slice(html.indexOf("<article>"), html.indexOf("</article>"));
+    assert.equal(text.match(/<button/g).length, 2 * text.match(/<p class="ways" hidden>/g).length);
+    assert.equal(text.match(/<div class="try"/g).length, stepsOf(page).length);
   }
 });
 

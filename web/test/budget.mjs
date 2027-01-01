@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { boards } from "../build/boards.ts";
 import { examples } from "../build/examples.ts";
+import { pages } from "../build/guide.ts";
 
 const FIRST_SCREEN_BYTES = 300_000;
 const FIRST_BOARD_BYTES = 1_000_000;
@@ -19,8 +20,9 @@ const COMPILER = /^(?:compil|page_compiler)/;
 const isAsked = (name) => /\.(?:img|places)$/.test(name) ? name.startsWith(`${first.name}.`) : !/\.txt$/.test(name);
 
 const allOf = (site) => globSync("**", { cwd: site }).filter((name) => statSync(join(site, name)).isFile()).sort();
-// A page of the guide is a visit of its own, and the landing page asks for nothing of it.
-const isGuides = (name) => /\/index\.html$|^(?:guide\.css|pictures\/.*|sitemap\.xml|CNAME)$/.test(name);
+// A page of the guide is a visit of its own, and the landing page asks for nothing of it, nor
+// of the steps of a tutorial.
+const isGuides = (name) => /\/index\.html$|\/\d+\/[\w-]+\.(?:img|places)$|^(?:guide\.css|tutorial\.js|pictures\/.*|sitemap\.xml|CNAME)$/.test(name);
 const filesOf = (site) => allOf(site).filter((name) => !isGuides(name));
 
 // What a page of the guide asks for: itself, its styles with their letters, its pictures.
@@ -36,6 +38,15 @@ export function filesOfBoard(site, board) {
   const names = [board, ...examples.filter((example) => example.board === board).map(({ name }) => name)];
   return filesOf(site).filter((file) => names.some((name) => [`${name}.wasm`, `${name}.img`, `${name}.places`].includes(file)));
 }
+// What a tutorial asks for beside what every page does, until a text is changed: its board
+// with the player, and its first step.  The code counts whole, though a little of it is the
+// landing page's.
+function filesOfFirstStep(site, page, { board }) {
+  const code = filesOf(site).filter((name) => name.endsWith(".js") && !COMPILER.test(name));
+  return [...code, "tutorial.js", `${board}.wasm`, ...allOf(site).filter((name) => name.startsWith(page.replace("index.html", "1/")))];
+}
+const tutorialAt = (page) => pages.find(({ at, board }) => board !== undefined && page === `${at}index.html`);
+
 const OTHERS = BOARDS.filter((name) => name !== first.board);
 
 function firstBoards(site) {
@@ -53,7 +64,11 @@ export function weighed(site, faults = {}) {
     ["the first screen", firstScreen(site), FIRST_SCREEN_BYTES],
     ["all for the first board", firstBoards(site), FIRST_BOARD_BYTES],
     ...OTHERS.map((name) => [`what ${name} adds`, filesOfBoard(site, name), OTHER_BOARD_BYTES]),
-    ...allOf(site).filter((name) => name.endsWith("/index.html")).map((name) => [name, filesOfPage(site, name), GUIDE_PAGE_BYTES]),
+    ...allOf(site).filter((name) => name.endsWith("/index.html")).flatMap((name) => {
+      const tutorial = tutorialAt(name);
+      const read = [name, filesOfPage(site, name), GUIDE_PAGE_BYTES];
+      return tutorial === undefined ? [read] : [read, [`${name} with its board`, [...filesOfPage(site, name), ...filesOfFirstStep(site, name, tutorial)], FIRST_SCREEN_BYTES]];
+    }),
   ].map(([what, names, most]) => ({ what, bytes: compressed(names), most }));
 }
 

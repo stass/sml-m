@@ -15,7 +15,7 @@ export type Page = {
   failed(message: FailedMessage): void;
   // There is no image of the texts, and why.
   gaveUp(why: "deep" | "long" | "defect" | "lost"): void;
-  // This browser cannot run the compiler.
+  // This browser cannot run the compiler; said again each time that it is wanted.
   unable(): void;
 };
 
@@ -46,6 +46,7 @@ export function madeBuilder(page: Page): Builder {
   let seconds = 0;
 
   function load(): void {
+    if (worker === "unable") return page.unable();
     if (worker !== "none") return;
     worker = "loading";
     isAway = false;

@@ -33,8 +33,39 @@ const WATCH = `(${() => {
   };
 }})();`;
 
-// A Mac at whose screen nobody is logged in has no display that asks for frames.
-const FRAMES = "globalThis.requestAnimationFrame = (work) => setTimeout(() => work(performance.now()), 16);";
+// A Mac at whose screen nobody is logged in has no display that asks for frames, and with no
+// frame nobody is told of what comes into sight or of a window of another size, and no page
+// goes smoothly to another place.
+const FRAMES = `(${() => {
+  const MS = 16;
+  document.documentElement.style.scrollBehavior = "auto";
+  globalThis.requestAnimationFrame = (work) => setTimeout(() => work(performance.now()), MS);
+  const asked = globalThis.matchMedia.bind(globalThis);
+  globalThis.matchMedia = (query) => {
+    const list = asked(query);
+    // The list itself is looked at anew only with a frame.
+    Object.defineProperty(list, "matches", { get: () => asked(query).matches });
+    let did = list.matches;
+    setInterval(() => {
+      if (list.matches === did) return;
+      did = list.matches;
+      list.dispatchEvent(new Event("change"));
+    }, MS);
+    return list;
+  };
+  globalThis.IntersectionObserver = class {
+    constructor(tell) { this.tell = tell; }
+    observe(element) {
+      let wasSeen;
+      setInterval(() => {
+        const { top, bottom } = element.getBoundingClientRect();
+        const isSeen = element.checkVisibility() && bottom > 0 && top < innerHeight;
+        if (isSeen !== wasSeen) this.tell([{ isIntersecting: isSeen }]);
+        wasSeen = isSeen;
+      }, MS);
+    }
+  };
+}})();`;
 
 async function madeView({ width, height }, { port }) {
   const words = ["-l", "JavaScript", join(import.meta.dirname, "webkit_view.js"), width, height, port, WATCH + FRAMES];
@@ -51,7 +82,7 @@ async function madeView({ width, height }, { port }) {
     if (said !== "ok") throw new Error(answer);
     return answer;
   };
-  const names = ["version", "begin", "open", "ask", "press", "hold", "release", "down", "up"];
+  const names = ["version", "begin", "open", "ask", "press", "hold", "release", "down", "up", "resize"];
   return {
     ...Object.fromEntries(names.map((name) => [name, command(name)])),
     async close() {
@@ -78,6 +109,7 @@ async function madePage(browser, viewport, { port }) {
       await mouse.down();
     },
     up: () => mouse.up(),
+    resize: (width, height) => page.setViewportSize({ width, height }),
     close: () => context.close(),
   };
 }
@@ -134,7 +166,7 @@ function visitorOf(hands) {
       }
     },
     text: (id) => ask((id) => document.getElementById(id).textContent, id),
-    press: hands.press, hold: hands.hold, release: hands.release,
+    press: hands.press, hold: hands.hold, release: hands.release, resize: hands.resize,
     async type(text) {
       for (const sign of text) await hands.press({ "\n": "Enter", " ": "Space" }[sign] ?? sign);
     },

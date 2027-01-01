@@ -160,7 +160,7 @@ test("the site is within its budget of bytes, and a module without its optimizat
   // What the module that clang makes at -O0 takes by gzip, about, in bytes that stay so.
   const large = randomBytes(3_500_000);
   const over = (name) => overBudget(SITE, { [name]: large }).map((said) => said.replace(/ takes .*/, ""));
-  assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board"]);
+  assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board", "tutorials/a-button-and-a-light/index.html with its board"]);
   assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
   assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds"]);
   assert.deepEqual(over("microbit.wasm"), ["what microbit adds"]);

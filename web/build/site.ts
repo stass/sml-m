@@ -8,26 +8,28 @@
 // site has of others, TYPESCRIPT that of the compiler of TypeScript, MODULES that of each
 // board's module, page_BOARD.wasm, COMPILER the script of the compiler's, with its wasm in
 // the directory of the same name beside it, and IMAGES the directory with what smlmc made
-// of each example: NAME.img and its places, NAME.places.  ENTRIES is the directory of the
-// tables of the boards whose pins a page shows, BOARD.txt.  WORK is this command's own, and
-// SITE is written new.  It uses no network.  What it refuses it says in one line, and then
-// there is no SITE.
+// of each example and of each step of a tutorial: NAME.img and its places, NAME.places.
+// ENTRIES is the directory of the tables of the boards whose pins a page shows, BOARD.txt.
+// WORK is this command's own, and SITE is written new.  It uses no network.  What it refuses
+// it says in one line, and then there is no SITE.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
+import { fileOf } from "../texts.ts";
 import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
 import { pages } from "./guide.ts";
 import { letters, wordmark } from "./letters.ts";
 import { foreignIn, tagsOf } from "./origins.ts";
-import { barFor, filled, guideOf, type Guide } from "./pages.ts";
+import { barFor, filled, guideOf, type Guide, type Tutorial } from "./pages.ts";
 import { escaped, painted } from "./paint.ts";
 import { figuresOf } from "./pinout.ts";
-import { playerOf, sheetForLink } from "./player.ts";
+import { playerOf, sheetForLink, type Choice, type Drawn } from "./player.ts";
 import { Refusal, refuse } from "./refusal.ts";
 import { ADDRESS, releaseOf, withoutGuideLinks, withoutLinks } from "./release.ts";
+import { filesOf, stepsOf } from "./steps.ts";
 import { tuneFigure } from "./tune.ts";
 
 const WEB = join(import.meta.dirname, "..");
@@ -48,6 +50,10 @@ const read = (path: string): string => readFileSync(path, "utf8");
 const programFile = (name: string): string => join("examples", name, `${name}.sml`);
 const projectFile = (name: string): string => join(WEB, "examples", `${name}.toml`);
 const program = (name: string): string => read(programFile(name));
+
+// A program that runs in a page of the site, by its name there, with its two files.  said is
+// what an author knows its project file by.
+type Source = { readonly name: string; readonly said: string; readonly board: DrawnBoard["name"]; readonly files: { readonly program: string; readonly project: string } };
 
 // The names of these lists of the header, each with the number of its first GPIO.
 function boardsContacts(file: string, lists: readonly string[]): Map<string, number> {
@@ -145,48 +151,61 @@ function copied(into: string): void {
   writeFileSync(join(into, "notices.txt"), notices);
 }
 
-// What the page's compiler makes of each example, by its name.
-function builtInPage(): ReadonlyMap<string, Answer> {
+// What the page's compiler makes of each program.
+function builtInPage(sources: readonly Source[]): ReadonlyMap<Source, Answer> {
   const answers = join(work, "answers");
   const list = join(work, "commands");
-  mkdirSync(answers);
-  writeFileSync(list, examples.map(({ name }) => [name, ...wordsFor(projectFile(name), programFile(name))].join("\t")).join("\n"));
+  for (const { name } of sources) mkdirSync(dirname(join(answers, name)), { recursive: true });
+  writeFileSync(list, sources.map(({ name, files }) => [name, ...wordsFor(files.project, files.program)].join("\t")).join("\n"));
   // The last word is the stack of the compiler's worker, in megabytes.
   const command = [join(WEB, "compile_programs.ts"), compiler, list, answers, "1"];
   const { status, stderr } = spawnSync(process.execPath, command, { encoding: "utf8" });
   if (status !== 0) refuse(`the page's compiler does not run:\n${stderr}`);
-  return new Map(examples.map(({ name }) => {
+  return new Map(sources.map((source) => {
+    const { name } = source;
     const answer = JSON.parse(read(join(answers, `${name}.json`)));
     if (answer.status !== 0) refuse(`the page's compiler does not build ${name}: ${answer.thrown ?? answer.stderr}`);
     const files = answer.files.map((file: { contents: string }) => ({ ...file, contents: Buffer.from(file.contents, "base64") }));
-    return [name, { ...answer, files }];
+    return [source, { ...answer, files }];
   }));
 }
 
-// The image of each example with its places, as the release's compiler made them.  A
+// A file's place in a directory, which gets the directories that the name has.
+function placeFor(name: string, directory: string): string {
+  const path = join(directory, name);
+  mkdirSync(dirname(path), { recursive: true });
+  return path;
+}
+
+// The image of each program with its places, as the release's compiler made them.  A
 // visitor's Run of the same texts has to make the same.
-function shipped(answers: ReadonlyMap<string, Answer>, into: string): void {
-  for (const [name, answer] of answers) {
+function shipped(answers: ReadonlyMap<Source, Answer>, into: string): void {
+  for (const [{ name }, answer] of answers) {
+    const project = `${fileOf(name)}.toml`;
     const image = readFileSync(join(images, `${name}.img`));
-    const places = Buffer.from(`${name}.toml\n${read(join(images, `${name}.places`))}`);
-    if (!image.equals(imageIn(answer)) || !places.equals(placesIn(answer, `${name}.toml`))) {
-      refuse(`${name}.img is stale: the page's compiler makes another image of the example's texts`);
+    const places = Buffer.from(`${project}\n${read(join(images, `${name}.places`))}`);
+    if (!image.equals(imageIn(answer)) || !places.equals(placesIn(answer, project))) {
+      refuse(`${name}.img is stale: the page's compiler makes another image of the program's texts`);
     }
-    writeFileSync(join(into, `${name}.img`), image);
-    writeFileSync(join(into, `${name}.places`), places);
+    writeFileSync(placeFor(`${name}.img`, into), image);
+    writeFileSync(placeFor(`${name}.places`, into), places);
   }
 }
 
-// An example's project file: its text, the libraries that it names and the contacts of
-// its devices; for the recorder of timed pulses, the contact of its line.
-type Project = { readonly text: string; readonly libraries: readonly string[]; readonly contacts: readonly string[] };
+// The contacts of a project file's devices; for the recorder of timed pulses, the contact of
+// its line.
+function contactsIn({ said, files }: Source): readonly string[] {
+  const [, devices] = /^\[devices\]\n((?:.+\n)*)/m.exec(read(files.project)) ?? refuse(`${said} has no devices`);
+  return devices!.trimEnd().split("\n").map((line) =>
+    /^\w+ = (?:\{ at = (?:"PULSES", line = )?)?"([^"]+)"/.exec(line)?.[1] ?? refuse(`${said} has a device with no contact: ${line}`));
+}
 
-function projectOf({ name }: Example, { libraries }: Answer): Project {
-  const text = read(projectFile(name));
-  const [, devices] = /^\[devices\]\n((?:.+\n)*)/m.exec(text) ?? refuse(`${name}.toml has no devices`);
-  const contacts = devices!.trimEnd().split("\n").map((line) =>
-    /^\w+ = (?:\{ at = (?:"PULSES", line = )?)?"([^"]+)"/.exec(line)?.[1] ?? refuse(`${name}.toml has a device with no contact: ${line}`));
-  return { text, libraries, contacts };
+// The program as its page has it, when the board has every contact that it names.
+function choiceOf(source: Source, { libraries }: Answer, contacts: Contacts): Choice {
+  const { name, said, board, files } = source;
+  const strange = contactsIn(source).filter((contact) => !Object.hasOwn(contacts, contact));
+  if (strange.length > 0) refuse(`${said} names ${strange.join(", ")}, which the board has not`);
+  return { name, board, libraries, program: read(files.program), project: read(files.project) };
 }
 
 // The examples to choose among: a tab for each and its sentences, the first shown.
@@ -196,27 +215,27 @@ const chosenAmong = (examples: readonly Example[]): Record<"tabs" | "says", stri
 });
 
 function placed({ texts, pictures }: Guide, into: string): void {
-  const place = (name: string): string => {
-    const path = join(into, name);
-    mkdirSync(dirname(path), { recursive: true });
-    return path;
-  };
-  for (const [name, text] of texts) writeFileSync(place(name), text);
-  for (const [name, file] of pictures) copyFileSync(file, place(name));
+  for (const [name, text] of texts) writeFileSync(placeFor(name, into), text);
+  for (const [name, file] of pictures) copyFileSync(file, placeFor(name, into));
 }
 
 function written(): void {
-  const answers = builtInPage();
-  const projects = new Map(examples.map((example) => [example, projectOf(example, answers.get(example.name)!)]));
+  const ofExamples: readonly Source[] = examples.map(({ name, board }) => ({ name, said: `${name}.toml`, board, files: { program: programFile(name), project: projectFile(name) } }));
+  const steps = new Map(pages.map((page) => [page.file, stepsOf(page)] as const).filter(([, steps]) => steps.length > 0));
+  const ofSteps: readonly Source[] = [...steps.values()].flat().map((step) => ({
+    name: step.name, said: `the project file of the step at ${step.file}:${step.line}`, board: step.board, files: filesOf(step, join(work, "steps")),
+  }));
+  const answers = builtInPage([...ofExamples, ...ofSteps]);
   const pictures = new Map(boards.map((board) => {
-    const own = examples.find((example) => example.board === board.name) ?? refuse(`${board.name} has no example`);
-    return [board, board.picture(projects.get(own)!.contacts, sharingOn(board))];
+    const own = ofExamples.find((example) => example.board === board.name) ?? refuse(`${board.name} has no example`);
+    return [board, board.picture(contactsIn(own), sharingOn(board))];
   }));
   const contacts = Object.fromEntries([...pictures].map(([board, picture]) => [board.name, picturesContacts(board, picture)]));
-  for (const [{ name, board }, project] of projects) {
-    const strange = project.contacts.filter((contact) => !Object.hasOwn(contacts[board]!, contact));
-    if (strange.length > 0) refuse(`${name}.toml names ${strange.join(", ")}, which the board has not`);
-  }
+  const choices = new Map([...answers].map(([source, answer]) => [source.name, choiceOf(source, answer, contacts[source.board]!)]));
+  const chosen = (programs: readonly { readonly name: string }[]): readonly Choice[] => programs.map(({ name }) => choices.get(name)!);
+  const drawn: readonly Drawn[] = [...pictures].map(([{ name }, picture]) => ({ board: name, picture }));
+  const tutorials = new Map([...steps].map(([file, steps]): [string, Tutorial] =>
+    [file, { steps, player: playerOf(chosen(steps), drawn.filter(({ board }) => board === steps[0]!.board), "step's program") }]));
   const release = releaseOf(version) ?? refuse(`${version} is no version`);
   const next = join(work, "site");
   copied(next);
@@ -226,10 +245,7 @@ function written(): void {
   const landing = filled("index.html", read(join(WEB, "index.html")), {
     headline, download, source, address: ADDRESS, letters, wordmark, sections: barFor(""),
     ...chosenAmong(examples),
-    ...playerOf(
-      [...projects].map(([{ name, board }, { text, libraries }]) => ({ name, board, libraries, program: program(name), project: text })),
-      [...pictures].map(([{ name }, picture]) => ({ board: name, picture })),
-    ),
+    ...playerOf(chosen(examples), drawn),
     sheet_for_link: sheetForLink,
     "tune.sml": painted(program("tune")),
     "sonar.sml": painted(program("sonar")),
@@ -239,7 +255,7 @@ function written(): void {
   const template = read(join(WEB, "guide.html"));
   const foreign = foreignIn(template);
   if (foreign.length > 0) refuse(`guide.html names another site: ${foreign.join(", ")}`);
-  placed(guideOf(pages, template, landing, release, figuresOf(entries)), next);
+  placed(guideOf(pages, template, landing, release, { tutorials, drawn: figuresOf(entries) }), next);
   refuseForeign(next);
   renameSync(next, site);
 }

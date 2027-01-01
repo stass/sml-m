@@ -28,7 +28,8 @@ export type Page = {
   // When the compiler comes, which is most of what a visitor can load: once the board has
   // answered to the first program, or once a text is not the one that ships.
   compiler: "behind_first_program" | "at_first_change";
-  // Other texts are shown than before: those of another program, or changed ones.
+  // Other texts are shown than before, those of another program or changed ones, or none can
+  // be changed any more.
   changed(): void;
 };
 
@@ -39,6 +40,9 @@ export type Player = {
   // Shows the program.  One that ships runs at once.  A text of the visitor's own, and one
   // that came in a link, waits for Run.
   choose(name: string): void;
+  // What puts the visitor's text of the program shown in the place of this one's too, to be
+  // chosen then; nothing where there is none, or where this one has a text of the visitor's.
+  carry(name: string): (() => void) | undefined;
   // The texts shown, with their board, or why they are more than this page takes.
   texts(): Linked | string;
   // Puts a link's program in the place that the page has for one, which is called SHARED,
@@ -53,7 +57,7 @@ export type Player = {
 };
 
 // The versions are the first that wasm_of_ocaml's manual names for its modules.
-const WITHOUT_COMPILER = "This browser cannot run the compiler, so here the examples run as they are. A changed program needs Chrome 119, Firefox 122 or Safari 18.2, on an iPhone iOS 18.2, or a later one; or smlmc on a computer.";
+const WITHOUT_COMPILER = "This browser cannot run the compiler, so here the programs run as they are. A changed program needs Chrome 119, Firefox 122 or Safari 18.2, on an iPhone iOS 18.2, or a later one; or smlmc on a computer.";
 const GAVE_UP: Readonly<Record<Parameters<BuildersPage["gaveUp"]>[0], string>> = {
   deep: "The program is nested too deep for this page, or is too long a chain. smlmc on a computer goes further.",
   long: "The program takes too long to build in this page. smlmc on a computer takes the time that it needs.",
@@ -294,8 +298,10 @@ export function madePlayer(page: Page): Player {
     gaveUp: (why) => rests(said(GAVE_UP[why])),
     unable() {
       desk.readOnly();
+      page.changed();
       show(byId("honest"), WITHOUT_COMPILER);
-      if (state === "builds") rests(said(WITHOUT_COMPILER));
+      // A text that was changed already would wait for a Run that builds nothing.
+      if (state === "builds" || (state === "stopped" && !desk.isShipped())) rests(said(WITHOUT_COMPILER));
     },
   });
   function loadCompiler(when: Page["compiler"]): void {
@@ -410,6 +416,7 @@ export function madePlayer(page: Page): Player {
   return {
     name: desk.name,
     choose,
+    carry: desk.carry,
     texts() {
       const texts = wholeTexts();
       return typeof texts === "string" ? texts : { board: seat.board(), ...desk.texts() };

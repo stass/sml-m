@@ -275,7 +275,7 @@ test("a shared link holds the texts as they are, and goes when they change", asy
 // The desk of the site over this storage, with two examples or the programs of another page,
 // and stand-ins for its page.
 function madePage({ madeDesk }, storage, names = ["blink", "switch", "shared"]) {
-  const back = new Plain();
+  const back = new Plain("Put the example back");
   const sheets = new Map();
   for (const name of names) {
     const pair = () => {
@@ -365,6 +365,52 @@ test("a link's program takes the place of no text of the visitor's, and does not
   for (const [name, right, wrong] of seeds) {
     const code = await seeded(name, "desk.js", right, wrong, ...files);
     assert.throws(() => assertKept(code), assert.AssertionError, name);
+  }
+});
+
+// A tutorial's reader takes a text on to the next step, and never over another of theirs.
+function assertCarried(code) {
+  const storage = madeStorage();
+  const steps = ["a/1/light", "a/2/light", "a/3/light"];
+  const { desk, type, press } = madePage(code, storage, steps);
+  assert.equal(desk.carry("a/2/light"), undefined);
+  type("mine");
+  desk.carry("a/2/light")();
+  assert.deepEqual([desk.name(), desk.carry("a/1/light")], ["a/1/light", undefined]);
+  desk.choose("a/2/light");
+  assert.deepEqual([desk.texts().program, desk.isShipped()], ["mine", false]);
+  // The step's own again, with the reader's text at hand: that is a text of theirs too.
+  press();
+  assert.equal(desk.texts().program, "a/2/light");
+  desk.choose("a/1/light");
+  assert.equal(desk.carry("a/2/light"), undefined, "a text that was put aside would be lost");
+  desk.carry("a/3/light")();
+  const again = madePage(code, storage, steps);
+  assert.deepEqual([again.desk.name(), again.desk.texts().program], ["a/3/light", "mine"]);
+  // Two tabs: what one of them changes is known in the other.
+  const tabs = madeStorage();
+  const [one, other] = [1, 2].map(() => madePage(code, tabs, steps));
+  other.desk.choose("a/2/light");
+  other.type("another tab's");
+  one.type("mine");
+  assert.equal(one.desk.carry("a/2/light"), undefined, "a text of another tab would be lost");
+  assert.ok(one.desk.carry("a/3/light") !== undefined);
+  one.desk.readOnly();
+  assert.equal(one.desk.carry("a/3/light"), undefined, "a text goes along that nothing builds");
+  assert.equal(again.desk.carry("a/1/light"), undefined, "the reader's text of a step would be lost");
+}
+
+test("a step's text is carried on to another step, and over no text of the reader's", async () => {
+  assertCarried(await of(SITE, "desk.js"));
+  const files = ["editor.js", "link.js", "page_tables.js", "paint.js", "text.js", "texts.js"];
+  const seeds = [
+    ["over_own", "|| kept.of(to.key) !== undefined", ""],
+    ["over_tab", "kept.of(to.key) !== undefined", "!same(textsOf(to), to.first) || to.aside !== undefined"],
+    ["unkept", "kept.keep(to.key, { ...texts, isAside: false });", ""],
+  ];
+  for (const [name, right, wrong] of seeds) {
+    const code = await seeded(name, "desk.js", right, wrong, ...files);
+    assert.throws(() => assertCarried(code), assert.AssertionError, name);
   }
 });
 

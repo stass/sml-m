@@ -2,11 +2,15 @@
 // below the site's own, its title, as a browser's tab and a search engine show it, and the
 // sentence that a search engine shows with it.  An address that is published stays.
 
+import type { DrawnBoard } from "./boards.ts";
+
 export type Page = {
   readonly file: string;
   readonly at: string;
   readonly title: string;
   readonly description: string;
+  // For a tutorial whose steps run in the page: the board that is drawn beside them.
+  readonly board?: DrawnBoard["name"];
 };
 
 // The sections in the bar of every page, each with the address of its opening page.
@@ -149,6 +153,11 @@ const tutorials: readonly Page[] = [
     file: "docs/guide/when-it-does-not-work.md", at: "tutorials/first-steps/when-it-does-not-work/",
     title: "When a program or a wire does not work",
     description: "What to look at when the board is not found, the light stays dark, or a sensor or a screen does not answer.",
+  },
+  {
+    file: "docs/tutorials/a-button-and-a-light.md", at: "tutorials/a-button-and-a-light/", board: "pico",
+    title: "A button and a light on a Raspberry Pi Pico, in your browser",
+    description: "Three short programs for a push button and an LED on a Raspberry Pi Pico, each of which you run and change in the page: no board needed to begin.",
   },
   {
     file: "docs/language/games.md", at: "tutorials/small-games/",
