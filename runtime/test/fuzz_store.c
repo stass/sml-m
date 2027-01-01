@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "smlmicro.h"
 #include "store_bytes.h"
 #include "store_range.h"
 
@@ -148,7 +149,10 @@ carry_out(smlm_store_t *store, smlm_store_slot_t *range)
 	smlm_range_op_t op;
 	smlm_store_slot_t *cell;
 
-	while ((op = smlm_store_next(store)).work != SMLM_RANGE_NOTHING) {
+	while (smlm_store_wake(store) != SMLM_NEVER) {
+		op = smlm_store_next(store, smlm_store_wake(store));
+		if (op.work == SMLM_RANGE_NOTHING)
+			continue;
 		require(op.unit < SMLM_STORE_UNITS && op.slot < SMLM_STORE_SLOTS);
 		cell = &range[op.unit * SMLM_STORE_SLOTS + op.slot];
 		if (op.work == SMLM_RANGE_READ)
@@ -177,11 +181,11 @@ check_range(smlm_store_slot_t *range)
 	smlm_store_t *store = allocate(sizeof(*store));
 	uint32_t turn;
 
-	smlm_store_begin(store, &value, 1);
+	smlm_store_begin(store, &value, 1, 1000, 1000);
 	carry_out(store, range);
 	require(store->state == SMLM_STORE_SAVING);
 	turn = store->sequence.turn;
-	if (smlm_store_change(store, 0, number, sizeof(number)) ==
+	if (smlm_store_change(store, 0, number, sizeof(number), 0) ==
 	    SMLM_STORE_SET_CHANGED)
 		carry_out(store, range);
 	if (turn == SMLM_STORE_GREATEST_TURN) {
@@ -189,7 +193,7 @@ check_range(smlm_store_slot_t *range)
 		return;
 	}
 	value.kept = false;
-	smlm_store_begin(store, &value, 1);
+	smlm_store_begin(store, &value, 1, 1000, 1000);
 	carry_out(store, range);
 	require(value.kept && memcmp(bytes, number, sizeof(number)) == 0);
 	free(store);

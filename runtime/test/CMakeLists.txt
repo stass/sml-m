@@ -2765,7 +2765,8 @@ foreach(seed_case IN ITEMS
 endforeach()
 
 # The values kept without power (src/store.h, src/store_range.h): the vectors that the
-# specification judged (smlm_store_vectors.h), test_store, the fuzz target of what the
+# specification judged (smlm_store_vectors.h), test_store, test_store_times over the same
+# board in logical time (store_board.h), the fuzz target of what the
 # store reads (fuzz_store.h), whose committed findings test_store reads, and
 # fuzz_store_seeds, which writes its seed corpus.
 set(smlm_store_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/store)
@@ -2782,10 +2783,12 @@ add_library(smlm_store_vectors INTERFACE
     ${smlm_store_vectors_dir}/smlm_store_vectors.h)
 target_include_directories(smlm_store_vectors INTERFACE
     ${smlm_store_vectors_dir})
-add_library(smlm_fuzz_store STATIC fuzz_store.c store_bytes.c store_memory.c)
+add_library(smlm_fuzz_store STATIC fuzz_store.c store_board.c store_bytes.c
+    store_memory.c)
 target_include_directories(smlm_fuzz_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_store PUBLIC smlm_store)
 target_link_libraries(test_store PRIVATE smlm_fuzz_store smlm_store_vectors)
+target_link_libraries(test_store_times PRIVATE smlm_fuzz_store)
 target_compile_definitions(test_store PRIVATE
     "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
 add_executable(fuzz_store_seeds fuzz_store_seeds.c)
@@ -2796,7 +2799,8 @@ target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
 function(smlm_add_store_cut name units)
 	add_executable(${name} test_store_cut.c store_bytes.c store_memory.c
 	    ${SMLM_STORE_SOURCES})
-	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
 	    smlm_tables)
 	target_compile_definitions(${name} PRIVATE
@@ -2863,36 +2867,54 @@ endforeach()
 
 # The seeded faults that test_store finds: a number of another length than its own handed
 # out, a program that keeps nothing and has the range read, and, where the sanitizer
-# reports it, a length used before it is bounded.
+# reports it, a length used before it is bounded.  And those that test_store_times finds: a
+# save without a rest before it, a start that saves what it read, a write that is not
+# charged, and saving that goes on behind a refused write, a refused erase and a refused
+# read.
 foreach(seed_case IN ITEMS
-    "number_of_any_length|test_number_of_three_bytes|FAIL"
-    "read_without_values|test_counts_without_values|FAIL"
-    "length_unbounded|test_slots_judged|AddressSanitizer: heap-buffer-overflow")
+    "number_of_any_length|test_store|test_number_of_three_bytes|FAIL"
+    "read_without_values|test_store|test_counts_without_values|FAIL"
+    "length_unbounded|test_store|test_slots_judged|AddressSanitizer: heap-buffer-overflow"
+    "no_rest|test_store_times|test_fifty_changes|FAIL"
+    "start_saves|test_store_times|test_start_alone|FAIL"
+    "not_charged|test_store_times|test_allowance|FAIL"
+    "not_charged|test_store_times|test_year|FAIL"
+    "saving_goes_on|test_store_times|test_refused|FAIL"
+    "switch_again|test_store_times|test_refused|FAIL"
+    "unread_is_empty|test_store_times|test_refused|FAIL")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
-	list(GET seed_case 1 case)
-	list(GET seed_case 2 failure)
+	list(GET seed_case 1 test)
+	list(GET seed_case 2 case)
+	list(GET seed_case 3 failure)
 	if(failure MATCHES "AddressSanitizer" AND NOT SMLM_SANITIZE)
 		continue()
 	endif()
 	if(failure STREQUAL "FAIL")
-		set(failure "FAIL ${case}: .*test_store\\.c:[0-9]+")
+		set(failure "FAIL ${case}: .*${test}\\.c:[0-9]+")
 	endif()
 	string(TOUPPER "${seed}" seed_macro)
-	set(name test_store_seed_${seed})
-	add_executable(${name} test_store.c fuzz_store.c store_bytes.c
-	    store_memory.c ${SMLM_STORE_SOURCES})
-	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
-	    smlm_store_vectors smlm_tables)
-	target_compile_definitions(${name} PRIVATE
-	    SMLM_STORE_SEED_${seed_macro}
-	    "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
-	add_test(NAME ${name} COMMAND ${name} ${case})
-	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	set(name ${test}_seed_${seed})
+	if(NOT TARGET ${name})
+		add_executable(${name} ${test}.c fuzz_store.c store_board.c
+		    store_bytes.c store_memory.c ${SMLM_STORE_SOURCES})
+		target_include_directories(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
+		target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+		    smlm_store_vectors smlm_tables)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_STORE_SEED_${seed_macro}
+		    "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
+		if(SMLM_SANITIZE)
+			target_compile_definitions(${name} PRIVATE
+			    SMLM_SANITIZED)
+		endif()
+	endif()
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "${failure}")
 	if(SMLM_SANITIZE)
-		set_tests_properties(${name} PROPERTIES
+		set_tests_properties(${name}_${case} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 endforeach()

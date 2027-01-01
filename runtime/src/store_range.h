@@ -15,6 +15,8 @@
  * the next slot, and a full unit is left as the newest's was.  So every write goes to a
  * slot that this start erased, and no erase falls on the newest snapshot.
  *
+ * Each save waits for its time (store_times.h), and so does the erase before its write.
+ *
  * An operation that does not succeed ends saving until the next start, and so does a turn
  * with none behind it.  A start that could not read a slot hands out nothing and writes
  * nothing.  The program sets its values as before.
@@ -31,6 +33,7 @@
 
 #include "range_op.h"
 #include "store.h"
+#include "store_times.h"
 
 /* A test that runs every order of events takes a range of few units and slots. */
 enum {
@@ -69,29 +72,36 @@ typedef struct smlm_store {
 	uint32_t		 looked;	/* the slots of the range that are read */
 	smlm_store_state_t	 state;
 	smlm_range_work_t	 out;		/* the operation that has not ended */
-	bool			 owed;		/* a value was set since the last save began */
+	smlm_store_times_t	 times;
 } smlm_store_t;
 
 /*
  * A start with the program's count values, which the store uses until the next one.  No
  * two have one key, and all fit one snapshot at their greatest lengths.  The program runs,
  * and sets values, once state is no more SMLM_STORE_READING.  Without a value there is
- * nothing to read.
+ * nothing to read.  The engine's clock has hz ticks a second, and powered time earns a
+ * write for each pace_ms milliseconds.
  */
 void	smlm_store_begin(smlm_store_t *store, smlm_store_value_t *values,
-	    uint32_t count);
+	    uint32_t count, uint32_t hz, uint32_t pace_ms);
 
 /*
  * The next operation, which is then out; SMLM_RANGE_NOTHING while one is, or when nothing
- * is to be done.
+ * is to be done yet.
  */
-smlm_range_op_t	smlm_store_next(smlm_store_t *store);
+smlm_range_op_t	smlm_store_next(smlm_store_t *store, uint64_t now);
+
+/*
+ * The instant for which smlm_store_next waits, if nothing changes until then, which may
+ * be past: 0 for a start's read, SMLM_NEVER while an operation is out or nothing is owed.
+ */
+uint64_t	smlm_store_wake(const smlm_store_t *store);
 
 /* The operation that is out has ended. */
 void	smlm_store_ended(smlm_store_t *store, bool succeeded);
 
 /* Sets value i, below the count of values, also while an operation is out. */
 smlm_store_set_t	smlm_store_change(smlm_store_t *store, uint32_t i,
-			    const uint8_t *bytes, uint32_t length);
+			    const uint8_t *bytes, uint32_t length, uint64_t now);
 
 #endif /* !SMLM_STORE_RANGE_H */

@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "smlmicro.h"
 #include "store_bytes.h"
 #include "store_memory.h"
 #include "unit.h"
@@ -47,6 +48,7 @@ enum {
 #else
 	CUT_STARTS = 3, STEPS = 4,
 #endif
+	HZ = 1000, PACE_MS = SMLM_STORE_RP2040_PACE_MS,
 	NONE = UINT32_MAX,
 };
 
@@ -117,6 +119,7 @@ typedef struct world {
 	smlm_store_value_t	 values[LINES];
 	uint8_t			 bytes[LINES][LONG];
 	smlm_range_op_t		 op;
+	uint64_t		 now;		/* goes on to what the store waits for */
 	/* The history. */
 	entries_t		 ended, seen;
 	saves_t			 unended, doubt;
@@ -297,9 +300,9 @@ start_store(smlm_store_t *store, const program_t *program,
 			.kind = program->line[i].kind,
 			.most = (uint8_t)program->line[i].lengths[0],
 		};
-	smlm_store_begin(store, values, program->lines);
+	smlm_store_begin(store, values, program->lines, HZ, PACE_MS);
 	while (store->state == SMLM_STORE_READING) {
-		op = smlm_store_next(store);
+		op = smlm_store_next(store, 0);
 		if (op.work != SMLM_RANGE_READ) {
 			holds("a start reads", false);
 			return;
@@ -435,9 +438,13 @@ save_is(saves_t *saves, const entries_t *entries)
 static void
 begins(void)
 {
-	if (world.op.work != SMLM_RANGE_NOTHING)
+	const uint64_t wake = smlm_store_wake(&world.store);
+
+	if (wake == SMLM_NEVER)
 		return;
-	world.op = smlm_store_next(&world.store);
+	if (wake > world.now)
+		world.now = wake;
+	world.op = smlm_store_next(&world.store, world.now);
 	if (world.op.work == SMLM_RANGE_NOTHING)
 		return;
 
@@ -492,6 +499,7 @@ starts(const program_t *program,
 	world.left.starts--;
 	world.sets_left = world.left.sets;
 	world.run = program;
+	world.now = 0;
 	world.op = (smlm_range_op_t){ .work = SMLM_RANGE_NOTHING };
 	world.paid = SMLM_STORE_SLOTS;
 	world.changed = false;
@@ -568,7 +576,7 @@ set(uint32_t n)
 	world.set++;
 	memset(bytes, (int)world.set, sizeof(bytes));
 	holds("a value is set", smlm_store_change(&world.store, line, bytes,
-	    length) == SMLM_STORE_SET_CHANGED);
+	    length, world.now) == SMLM_STORE_SET_CHANGED);
 	world.changed = true;
 	begins();
 	return (true);

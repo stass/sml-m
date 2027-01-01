@@ -17,8 +17,8 @@
 
 #include "fuzz_store.h"
 #include "smlm_store_vectors.h"
+#include "store_board.h"
 #include "store_bytes.h"
-#include "store_memory.h"
 #include "unit.h"
 
 enum {
@@ -210,93 +210,31 @@ test_set(smlm_unit_t *unit)
 
 /* ---- what each event costs ---- */
 
-/* The operations that were carried out, by their work. */
-typedef struct counts {
-	uint32_t	reads, erases, writes;
-} counts_t;
-
-/* A board of one number, with the last thing that its memory refuses to do. */
-typedef struct board {
-	store_memory_t		memory;
-	smlm_store_t		store;
-	smlm_store_value_t	value;
-	uint8_t			bytes[NUMBER];
-	counts_t		counts;
-	smlm_range_work_t	refuses;
-} board_t;
-
-/* Carries out what the store names until it names nothing. */
-static counts_t
-carry_out(board_t *board)
-{
-	const smlm_store_slot_t *cells[STORE_CELLS];
-	smlm_range_op_t op;
-	bool succeeds;
-
-	board->counts = (counts_t){ 0 };
-	store_memory_reading(&board->memory, 0, cells);
-	while ((op = smlm_store_next(&board->store)).work != SMLM_RANGE_NOTHING) {
-		succeeds = op.work != board->refuses;
-		if (op.work == SMLM_RANGE_READ) {
-			board->counts.reads++;
-			memcpy(op.to, cells[store_cell_of(&op)],
-			    sizeof(smlm_store_slot_t));
-		} else {
-			board->counts.erases += op.work == SMLM_RANGE_ERASE;
-			board->counts.writes += op.work == SMLM_RANGE_WRITE;
-			if (succeeds)
-				store_memory_completes(&board->memory, &op, 0);
-			else
-				store_memory_breaks_off(&board->memory, &op, 0);
-		}
-		smlm_store_ended(&board->store, succeeds);
-	}
-	return (board->counts);
-}
-
-static counts_t
-start(board_t *board, uint32_t values)
-{
-	board->value = (smlm_store_value_t){ .key = 1, .bytes = board->bytes,
-	    .kind = SMLM_STORE_VALUE_KIND_NUMBER, .most = NUMBER };
-	smlm_store_begin(&board->store, &board->value, values);
-	return (carry_out(board));
-}
-
-static counts_t
-save(board_t *board, uint32_t number)
-{
-	uint8_t bytes[NUMBER] = { (uint8_t)number, (uint8_t)(number >> 8) };
-
-	smlm_store_change(&board->store, 0, bytes, sizeof(bytes));
-	return (carry_out(board));
-}
-
-static uint32_t
-number_of(const board_t *board)
-{
-	return (board->bytes[0] | (uint32_t)board->bytes[1] << 8);
-}
-
-static board_t *
-new_board(void)
-{
-	board_t *board = smlm_unit_alloc(sizeof(*board));
-
-	if (board == NULL)
-		abort();
-	board->refuses = SMLM_RANGE_NOTHING;
-	store_memory_erase(&board->memory);
-	return (board);
-}
-
 #define	CHECK_COUNTS(unit, got, want_reads, want_erases, want_writes) do {	\
-	const counts_t counted = (got);					\
+	const store_counts_t counted = (got);				\
 									\
 	SMLM_CHECK_EQ((unit), counted.reads, (want_reads));		\
 	SMLM_CHECK_EQ((unit), counted.erases, (want_erases));		\
 	SMLM_CHECK_EQ((unit), counted.writes, (want_writes));		\
 } while (0)
+
+static store_counts_t
+start(store_board_t *board, uint32_t values)
+{
+	board->counts = (store_counts_t){ 0 };
+	store_board_start(board, values);
+	store_board_settle(board);
+	return (board->counts);
+}
+
+static store_counts_t
+save(store_board_t *board, uint32_t number)
+{
+	board->counts = (store_counts_t){ 0 };
+	store_board_set(board, number);
+	store_board_settle(board);
+	return (board->counts);
+}
 
 /*
  * A start reads each slot once.  Its first save is an erase and a write, and so is each
@@ -306,12 +244,12 @@ new_board(void)
 static void
 test_counts(smlm_unit_t *unit)
 {
-	board_t *board = new_board();
+	store_board_t *board = store_board_new();
 	uint32_t number = 0;
 
 	for (uint32_t round = 0; round < 2 * SMLM_STORE_UNITS; round++) {
 		CHECK_COUNTS(unit, start(board, 1), STORE_CELLS, 0, 0);
-		SMLM_CHECK_EQ(unit, number_of(board), number);
+		SMLM_CHECK_EQ(unit, store_board_number(board), number);
 		CHECK_COUNTS(unit, save(board, ++number), 0, 1, 1);
 		CHECK_COUNTS(unit, save(board, number), 0, 0, 0);
 		for (uint32_t i = 1; i < SMLM_STORE_SLOTS; i++)
@@ -324,7 +262,7 @@ test_counts(smlm_unit_t *unit)
 static void
 test_counts_without_values(smlm_unit_t *unit)
 {
-	board_t *board = new_board();
+	store_board_t *board = store_board_new();
 
 	CHECK_COUNTS(unit, start(board, 0), 0, 0, 0);
 	SMLM_CHECK_EQ(unit, board->store.state, SMLM_STORE_SAVING);
@@ -335,7 +273,7 @@ test_counts_without_values(smlm_unit_t *unit)
 static void
 test_counts_refused(smlm_unit_t *unit)
 {
-	board_t *board = new_board();
+	store_board_t *board = store_board_new();
 
 	start(board, 1);
 	save(board, 1);
@@ -345,25 +283,24 @@ test_counts_refused(smlm_unit_t *unit)
 	CHECK_COUNTS(unit, save(board, 2), 0, 1, 0);
 	SMLM_CHECK_EQ(unit, board->store.state, SMLM_STORE_ENDED);
 	CHECK_COUNTS(unit, save(board, 3), 0, 0, 0);
-	SMLM_CHECK_EQ(unit, number_of(board), 3);
+	SMLM_CHECK_EQ(unit, store_board_number(board), 3);
 
-	board->refuses = SMLM_RANGE_WRITE;
 	start(board, 1);
-	SMLM_CHECK_EQ(unit, number_of(board), 1);
+	SMLM_CHECK_EQ(unit, store_board_number(board), 1);
+	board->refuses = SMLM_RANGE_WRITE;
 	CHECK_COUNTS(unit, save(board, 2), 0, 1, 1);
 	SMLM_CHECK_EQ(unit, board->store.state, SMLM_STORE_ENDED);
 	CHECK_COUNTS(unit, save(board, 3), 0, 0, 0);
 
 	board->refuses = SMLM_RANGE_READ;
-	memset(board->bytes, 0, sizeof(board->bytes));
 	CHECK_COUNTS(unit, start(board, 1), 1, 0, 0);
 	SMLM_CHECK_EQ(unit, board->store.state, SMLM_STORE_UNREAD);
-	SMLM_CHECK_EQ(unit, number_of(board), 0);
+	SMLM_CHECK_EQ(unit, store_board_number(board), 0);
 	CHECK_COUNTS(unit, save(board, 3), 0, 0, 0);
 
 	board->refuses = SMLM_RANGE_NOTHING;
 	start(board, 1);
-	SMLM_CHECK_EQ(unit, number_of(board), 1);
+	SMLM_CHECK_EQ(unit, store_board_number(board), 1);
 	CHECK_COUNTS(unit, save(board, 2), 0, 1, 1);
 	free(board);
 }
@@ -373,7 +310,7 @@ static void
 test_ram(smlm_unit_t *unit)
 {
 	SMLM_CHECK(unit, sizeof(smlm_store_t) <=
-	    2 * sizeof(smlm_store_slot_t) + 120);
+	    2 * sizeof(smlm_store_slot_t) + 176);
 }
 
 /* ---- the fuzz target ---- */

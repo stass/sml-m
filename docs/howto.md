@@ -6145,9 +6145,12 @@ Run from repo root.
   (`smlm_store_read` judges, `smlm_store_hand` = a value's entry, `smlm_store_set`,
   `smlm_store_make` = a save's sequence; the host's file uses these alone);
   `runtime/src/store_range.c` = a board's range (`smlm_store_begin`, then loop: `smlm_store_next`
-  names an operation, `range_op.h`, the port does it, `smlm_store_ended` tells how). A port answers
+  names an operation, `range_op.h`, the port does it, `smlm_store_ended` tells how; the loop sleeps
+  until `smlm_store_wake`); `runtime/src/store_times.c` = when a save begins (rest, latest,
+  allowance; pace 0 = writes not counted, for the host's file). A port answers
   a write as succeeded only once it has read back as written. Tests: `test_store` (bytes, slots of
   `cases/slots.dl` by `tools/gen/store_vectors.rb`, counts over a range of a board's size),
+  `test_store_times` (logical time, over `test/store_board.c`),
   `test_store_cut` (every order of events of `Store.tla` over `Memory.tla`'s memory,
   `test/store_memory.c`, a range of 2 or 3 units of 2 slots by `SMLM_STORE_TEST_UNITS`; a failure prints the
   property's name in the model + the events), seeds `SMLM_STORE_SEED_*` = the model's faults; fuzz `fuzz_store`.
