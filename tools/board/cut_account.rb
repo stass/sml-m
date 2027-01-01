@@ -11,9 +11,11 @@ require "zlib"
 #
 #   confined   nothing has changed but what the operation was on;
 #   settled    a page reads the same at every look, until the next operation on its unit;
-#   forged     no page reads whole but as the one that stood there or the one being written.
+#   forged     no page reads whole but as the one that stood there or the one being written;
+#   revived    what a cut write was to leave on a page that then read otherwise, no erase
+#              that was cut makes whole. A later write into the unit may.
 #
-# A unit whose erase was cut is held to the last alone, and to the first outside it. Beside
+# A unit whose erase was cut is held to the last two alone, and to the first outside it. Beside
 # them stands "failed": an operation that ended, on pages that no cut had touched since
 # their erase, and did not do what it said, by its own comparison or by the next reading.
 module CutAccount
@@ -78,14 +80,27 @@ module CutAccount
   #   intended what that operation was to leave;
   #   fresh  nothing has read the page since the operation that ended on it;
   #   stirred  what a page whose write was cut read as until another operation on its unit;
-  #   older  what a cut write was to leave on a loose page, in front of the erase.
-  Page = Data.define(:kind, :crc, :before, :intended, :fresh, :stirred, :older) do
-    def initialize(crc: nil, before: nil, intended: nil, fresh: false, stirred: nil, older: nil, **rest) = super
+  #   lost   what a cut write was to leave on a loose page that read otherwise in front of
+  #          the erase.
+  Page = Data.define(:kind, :crc, :before, :intended, :fresh, :stirred, :lost) do
+    def initialize(crc: nil, before: nil, intended: nil, fresh: false, stirred: nil, lost: nil, **rest) = super
     def self.holds(crc) = new(kind: :holds, crc:, fresh: true)
     def self.cut(before, intended) = new(kind: :cut, before:, intended:)
-    def self.loose(before, older = nil) = new(kind: :loose, before:, intended: Pages::BLANK_CRC, older:)
-    def admitted = [before, intended, older, Pages::BLANK_CRC].compact
+    def self.loose(before, lost: nil) = new(kind: :loose, before:, intended: Pages::BLANK_CRC, lost:)
+    def admitted = [before, intended, Pages::BLANK_CRC].compact
     def writable? = kind == :holds && crc == Pages::BLANK_CRC
+
+    # Whether the erase of a loose page met a part of a write, and not a page that the cut
+    # of its write had left erased.
+    def torn_before? = !lost.nil? && before != Pages::BLANK_CRC
+
+    # The page behind a cut erase of its unit. Where nothing has read it since a write that
+    # was cut, or since the next operation on the unit, what the erase met is not known.
+    def erase_cut
+      return self if kind == :loose
+
+      Page.loose(crc, lost: (intended if kind == :cut && crc && crc != intended))
+    end
   end
 
   class Account
@@ -118,11 +133,10 @@ module CutAccount
       stood = operation.places.to_h { |place| [place, @pages[place]] }
       disturb(operation)
       stood.each do |place, page|
-        before = page.crc || page.before
         @pages[place] = if operation.kind == :erase
-                          Page.loose(before, page.intended)
+                          page.erase_cut
                         else
-                          Page.cut(before, Zlib.crc32(operation.intended(place)))
+                          Page.cut(page.crc || page.before, Zlib.crc32(operation.intended(place)))
                         end
       end
       nil
@@ -164,7 +178,7 @@ module CutAccount
 
     def judge_page(place, read, bytes)
       page = @pages[place]
-      findings = forged(place, page, bytes)
+      findings = made_whole(place, page, read, bytes)
       return findings if page.kind == :loose
 
       wanted = page.crc || read.first
@@ -177,11 +191,12 @@ module CutAccount
       other ? findings + [Finding.new(rule:, place:, wanted:, got: other)] : findings
     end
 
-    def forged(place, page, bytes)
-      return [] if page.before.nil? || bytes.nil? || !Pages.whole?(bytes)
-
-      crc = Zlib.crc32(bytes)
-      return [] if crc == page.crc || page.admitted.include?(crc)
+    # A page of a loose unit may read anew at every look: the bytes that were asked for need
+    # not be those of a reading.
+    def made_whole(place, page, read, bytes)
+      crc = Zlib.crc32(bytes) if bytes && Pages.whole?(bytes)
+      return [Finding.new(rule: :revived, place:, wanted: page.before, got: page.lost)] if page.lost && [*read, crc].include?(page.lost)
+      return [] if crc.nil? || page.before.nil? || crc == page.crc || page.admitted.include?(crc)
 
       [Finding.new(rule: :forged, place:, wanted: page.intended, got: crc)]
     end

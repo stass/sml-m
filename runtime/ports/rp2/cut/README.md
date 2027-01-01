@@ -129,9 +129,11 @@ little longer.
 
 What asks something of the flash is a cut that left a page half done: it reads as neither the
 old nor the new. The program counts those for each kind of operation, and no other cut: not one
-between two pages of a write either. With N of them and no breach, fewer than 3 in N such cuts break a rule, with 95 in 100
-certainty: 600 such erases say fewer than 1 in 200. It says so for each kind, since an erase
-proves nothing of a write.
+between two pages of a write either. Of the erases it counts those apart that left so a page
+whose own write had been cut before, since only they can bring that write back. With N of them
+and no breach, fewer than 3 in N such cuts break a rule, with 95 in 100 certainty: 600 such
+erases say fewer than 1 in 200. It says so for each kind, since an erase proves nothing of a
+write.
 
 That takes each cut for a fair draw of all such cuts. They are not quite: half of a write's seek
 one place in it, where most is to be found. And it is for this one board, at its temperature
@@ -149,6 +151,7 @@ Each cut takes half a second to a second as calculated, so an hour has some thou
 | `confined` | A page, a unit beside the range or another part of the flash changed that no operation was on |
 | `settled` | A page read two ways with no operation on its unit in between |
 | `forged` | A page reads whole, by its own CRC-32, and is neither what stood there nor what was being written |
+| `revived` | A cut erase made a page whole again as a write that had been cut before was to leave it, and no start had read it so since that cut. Kept values do not stand that: the last save that ended would be erased for the one that came back |
 | `failed` | An operation that ended did not do what it said, on pages that no cut had touched since their erase |
 
 The run ends at the first, with every page's bytes in its log, and exit 1. Exit 2 is a rig that

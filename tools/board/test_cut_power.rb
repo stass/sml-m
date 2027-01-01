@@ -24,6 +24,7 @@ class CutPowerTest < Minitest::Test
       @random = Random.new(seed)
       @flash = Array.new(A::UNITS * A::PAGES) { @random.bytes(A::PAGE_BYTES) }
       @loose = {}
+      @half = {} # what each page whose write was cut was to hold
       @untouched = [] # pages since an erase that ended
       @in = +"".b
       @out = +"".b
@@ -97,7 +98,7 @@ class CutPowerTest < Minitest::Test
 
     # A page of a unit whose erase was cut reads anew at every look.
     def look(place)
-      return @flash[place] unless @loose[place / 16]
+      return @flash[place] if !@loose[place / 16] || @flash[place] == @revived
 
       @flash[place].dup.tap { |page| page.setbyte(@random.rand(256), @random.rand(256)) }
     end
@@ -175,6 +176,14 @@ class CutPowerTest < Minitest::Test
         place = unit * 16 + page
         @flash[place] = done == 1 ? A::Pages::BLANK : @flash[place].bytes.map { _1 | @random.rand(256) }.pack("C*")
       end
+      revive(unit) if @fault == :revives && done < 1
+      (0...16).each { @half.delete(unit * 16 + _1) }
+    end
+
+    # A page of the unit that a cut write left torn holds all of that write.
+    def revive(unit)
+      place = (unit * 16...unit * 16 + 16).find { @half[_1] } or return
+      @flash[place] = @revived = @half[place]
     end
 
     def program(place, done)
@@ -185,6 +194,8 @@ class CutPowerTest < Minitest::Test
       wanted.each_slice(256).with_index do |page, i|
         old = @flash[place + i].bytes
         @flash[place + i] = old.each_index.map { |b| i * 256 + b < bytes ? old[b] & page[b] : old[b] }.pack("C*")
+        whole = page.pack("C*")
+        @half[place + i] = whole if i * 256 < bytes && @flash[place + i] != whole
       end
     end
   end
@@ -235,6 +246,7 @@ class CutPowerTest < Minitest::Test
     findings, _, run = run_on(boards, 60)
     assert_empty findings
     assert_includes run.unproved, "write of 1"
+    assert_includes run.unproved, CutPower::OVER_TORN
     _, err = capture_io { assert_equal 2, CutPower.no_breach(run) }
     assert_match(/nothing proved/, err)
   end
@@ -273,6 +285,10 @@ class CutPowerTest < Minitest::Test
 
   def test_a_whole_page_that_nothing_wrote
     assert_includes with_fault(:forges).first.map(&:rule), :forged
+  end
+
+  def test_a_cut_erase_that_makes_a_torn_write_whole
+    assert_equal [:revived], with_fault(:revives).first.map(&:rule)
   end
 
   def test_an_operation_that_ends_and_did_nothing
@@ -353,11 +369,63 @@ class CutPowerTest < Minitest::Test
     assert_empty account.judge([blank, blank.dup.tap { _1[50] = Zlib.crc32(older) }], { 50 => older })
   end
 
-  # An erase that is cut may bring out what a cut write was to leave there before it.
-  def test_a_cut_erase_over_a_cut_write
+  # An account of a unit whose erase was cut, with a page in it whose write was cut before
+  # and read as 0x77.
+  def erase_over_a_torn_write
     account = erased
     account.cut(A::Operation.write(0, 1, 1, 5))
     assert_empty account.judge([blank.dup.tap { _1[1] = 0x77 }], { 1 => "\0".b * 256 })
+    account.cut(A::Operation.erase(0))
+    account
+  end
+
+  def test_no_cut_erase_makes_a_torn_write_whole
+    whole = blank.dup.tap { _1[1] = crc(5, 1) }
+    torn = blank.dup.tap { _1[1] = 0x78 }
+    zeros = "\0".b * 256
+    # Seen in one reading of three, or only as the bytes were asked for.
+    [[[torn, whole, torn], zeros], [[torn], A::Pages.page(5, 1)]].each do |readings, bytes|
+      findings = erase_over_a_torn_write.judge(readings, { 1 => bytes })
+      assert_equal [[:revived, 1, 0x77, crc(5, 1)]], findings.map(&:deconstruct)
+    end
+    account = erase_over_a_torn_write
+    assert_empty account.judge([torn, blank], { 1 => zeros })
+    account.cut(A::Operation.erase(0))
+    assert_equal [:revived], account.judge([whole], { 1 => A::Pages.page(5, 1) }).map(&:rule)
+  end
+
+  # A page that the cut write never reached is no torn one: its erase proves nothing of them.
+  def test_only_a_page_with_a_part_of_a_write_is_torn
+    assert_predicate erase_over_a_torn_write.pages[1], :torn_before?
+    account = erased
+    account.cut(A::Operation.write(0, 1, 1, 5))
+    account.judge([blank])
+    account.cut(A::Operation.erase(0))
+    refute_predicate account.pages[1], :torn_before?
+    assert_equal [:revived], account.judge([blank.dup.tap { _1[1] = crc(5, 1) }]).map(&:rule)
+  end
+
+  # The write may have been whole when the erase began.
+  def test_a_cut_erase_may_leave_what_a_cut_write_left_whole
+    account = erased
+    whole = blank.dup.tap { _1[1] = crc(5, 1) }
+    account.cut(A::Operation.write(0, 1, 1, 5))
+    assert_empty account.judge([whole])
+    account.cut(A::Operation.erase(0))
+    assert_empty account.judge([whole, blank])
+    unread = erased
+    unread.cut(A::Operation.write(0, 1, 1, 5))
+    unread.cut(A::Operation.erase(0))
+    assert_empty unread.judge([whole], { 1 => A::Pages.page(5, 1) })
+  end
+
+  # A page with a torn write that no start read behind a later write into its unit may
+  # have been made whole by that one.
+  def test_a_later_write_may_have_made_a_torn_one_whole
+    account = erased
+    account.cut(A::Operation.write(0, 1, 1, 5))
+    account.judge([blank.dup.tap { _1[1] = 0x77 }], { 1 => "\0".b * 256 })
+    account.ended(A::Operation.write(0, 2, 1, 6))
     account.cut(A::Operation.erase(0))
     assert_empty account.judge([blank.dup.tap { _1[1] = crc(5, 1) }], { 1 => A::Pages.page(5, 1) })
   end

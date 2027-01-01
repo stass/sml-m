@@ -2,7 +2,7 @@ item(id: :cut_account_admits_a_revived_save, title: "The account of the cut test
   serves(criterion: "0.1: values kept without power").
   tag(name: :hypothesis).
   idea(name: :drop_the_older_write, claim: "Behind a cut erase the account admits what stood in the slot, as the last start read it, and erased bytes, and not what an earlier cut write was to leave there; a played flash that brings such a save back is then a breach of the rule not forged, and every other case of tools/board/test_cut_power.rb stays as it is",
-       verdict: :untested, evidence: "").
+       verdict: :implemented, evidence: "tools/board/test_cut_power.rb: a played flash that makes a torn write whole at a cut erase passed, and ends the run at its first such erase with BREACH revived; runs of 60 to 3000 cuts on a played flash that keeps the rules find nothing").
   body(text: """
     tools/board/cut_account.rb: a page whose write was cut and which a start has read as torn goes
     into Page.loose(before, page.intended) at the next cut erase, and admitted then holds that
@@ -13,4 +13,5 @@ item(id: :cut_account_admits_a_revived_save, title: "The account of the cut test
     the newest, so the unit of the last save that ended is erased; a third cut, and a start reads
     neither. An erase is not known to do this; the board's cuts are what is to show it.
   """).
+  closed(as: :done, note: "The account has the rule revived, which a planted case breaks, and a run with fewer than ten cut erases over torn writes says that it proved nothing. Whether a flash does this is for the run on the Pico.").
 }

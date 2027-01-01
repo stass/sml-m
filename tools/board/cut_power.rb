@@ -20,8 +20,9 @@
 # was under way: one line of JSON before each cut and one behind it.
 #
 # The run ends at its first breach, with every page's bytes in the log: exit 1. Exit 0 is
-# no breach in all the cuts, of which enough left an operation of each kind half done. Exit 2
-# is a rig that does not work, or too few such cuts to say anything.
+# no breach in all the cuts, of which enough left an operation of each kind half done, and
+# enough an erase over a torn write. Exit 2 is a rig that does not work, or too few such
+# cuts to say anything.
 
 require "json"
 require "optparse"
@@ -38,6 +39,9 @@ module CutPower
   WHOLE_EVERY = 250
   # Of each kind of operation, the cuts that have to leave a page half done.
   EVIDENCE = 10
+  # The cut erases that alone can show a torn write made whole: of a page that held a part
+  # of one, which they left neither as it was nor erased.
+  OVER_TORN = "erase over a torn write"
 
   # The rig did not do what was asked: nothing is said of the flash.
   class Trouble < StandardError; end
@@ -244,6 +248,7 @@ module CutPower
       @plan = CutPlan::Plan.new(@account, seed)
       @falls = []
       @left = [:erase, *CutPlan::TURNS.grep(Integer)].uniq.to_h { [kind_name(_1), Hash.new(0)] }
+      @over_torn = 0
       @lengths = Hash.new { |lengths, kind| lengths[kind] = [] }
       @cuts = 0
       @under_way = nil
@@ -271,6 +276,7 @@ module CutPower
       end
       longest = @lengths.map { |kind, all| "#{kind} #{all.max} us" }
       "#{@cuts} cuts; #{kinds.join('; ')}; " \
+        "#{@over_torn} erases over a torn write left its page half done; " \
         "#{@account.moved} pages with a cut write changed behind a later operation on their unit; " \
         "from the order to 2.0 V #{fall.first} us and to 1.0 V #{fall.last} us; " \
         "longest: #{longest.empty? ? 'none ended' : longest.join(', ')}"
@@ -278,14 +284,17 @@ module CutPower
 
     # The kinds of operation of which too few cuts left a page half done: without them a run
     # with no breach says nothing.
-    def unproved = @left.select { |_, left| left[:part] < EVIDENCE }.keys
+    def unproved = half_done.select { |_, cuts| cuts < EVIDENCE }.keys
 
     # What a run without a breach says of each kind, with 95 in 100 certainty.
     def says
-      @left.map { |kind, left| "#{kind}: #{left[:part]} cuts left a page half done, so fewer than 3 in #{left[:part]} such cuts break a rule" }
+      half_done.map { |kind, cuts| "#{kind}: #{cuts} cuts left a page half done, so fewer than 3 in #{cuts} such cuts break a rule" }
     end
 
     private
+
+    # The cuts of each kind that left a page half done.
+    def half_done = @left.transform_values { _1[:part] }.merge(OVER_TORN => @over_torn)
 
     # Power on, and the judgment of what the flash holds.
     def start(whole:)
@@ -336,6 +345,7 @@ module CutPower
              else :part
              end
       @left[kind_of(operation)][left] += 1
+      @over_torn += 1 if pages.any? { |crc, page| page.torn_before? && ![page.before, page.intended].include?(crc) }
       @plan.times(operation).heard(left)
       @log.call(left:)
     end
