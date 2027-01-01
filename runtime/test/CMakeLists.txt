@@ -1757,7 +1757,8 @@ target_compile_options(smlm_rp2_i2c_on_host PRIVATE
 target_include_directories(smlm_rp2_i2c_on_host PRIVATE
     ${PROJECT_SOURCE_DIR}/ports/rp2/host)
 target_include_directories(smlm_rp2_i2c_on_host PUBLIC
-    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040)
+    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040
+    ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_rp2_i2c_on_host PUBLIC smlm_bus smlm_kinds
     smlm_run_lines)
 # And one with a serial line the driver of that, over its model.
