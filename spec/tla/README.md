@@ -792,10 +792,13 @@ the order of the store's operations on its range, under cuts, and what a save
 keeps of other programs' values.
 
 **Shape.** A cell is one slot: the set of what a read of it may give, one thing as a
-rule, either of two behind an erase that did not complete. A snapshot is a turn and
+rule, either of two behind an erase that did not complete. Beside it stands what a write
+that did not complete was to leave there: until the unit is erased, each later operation
+on it, a cut one too, has the slot read anew, whole or not. A snapshot is a turn and
 a sequence of entries; an entry is a key, a form (its kind with its length) and a
-value. The memory is `Memory.tla`, whose three rules are constants there. The turn is bounded, so the runs need no bound of their own on saves, starts,
-cuts or failures: the store ends saving at the greatest turn.
+value. The memory is `Memory.tla`, whose rules are constants there. Each save has the
+turn after the last one's. The turn is bounded, and with it the saves; starts, cuts and
+failures need no bound: the store ends saving at the greatest turn.
 
 | Actions | Who |
 |---|---|
@@ -807,8 +810,8 @@ cuts or failures: the store ends saving at the greatest turn.
 
 | Property | Says | Broken by |
 |---|---|---|
-| `OldOrNew` | A start reads the save that ended last, or one that was cut or failed behind it | `first_found`: the first whole snapshot taken; `turn_reused`: one turn for a whole start; `memory_spreads`, `memory_unsettled`, `memory_forges`: a rule of the memory each |
-| `LaterSaveStands` | No start goes back behind what an earlier start has read, or a save that ended | `memory_unsettled_seen`: a cut save is read at one start and not at the next |
+| `OldOrNew` | A start reads the save that ended last, or one that was cut or failed behind it | `first_found`: the first whole snapshot taken; `turn_reused`: one turn for a whole start; `memory_spreads`, `memory_unsettled`, `memory_forges`: a rule of the memory each; `memory_revives`: a cut erase leaves whole what a cut write had left torn |
+| `LaterSaveStands` | No start goes back behind what an earlier start has read, or a save that ended | `memory_unsettled_seen`: a cut save is read at one start and not at the next; `found_slot_lost`: a write behind a cut one takes it along |
 | `OneAnswer` | Of any bytes one whole snapshot is the newest | `place_ignored`: two of one turn; `place_before_turn`: of three, each older than another |
 | `OthersStay` | A save holds the program's kept values, then the others in their order up to the first without room | `own_entries_alone`; `key_claimed`: an entry goes because a line states its key, though nothing was set; `gap_filled`: a shorter entry stays behind one without room |
 | `StartChangesNothing` | The board goes on from what a start would read, so a start between two saves makes no difference | `dropped_returns`: what had no room comes back with a later save |
@@ -819,17 +822,17 @@ cuts or failures: the store ends saving at the greatest turn.
 | `WrittenOnce` | A write goes to a slot behind a completed erase, as its first | `found_slot_written`: a slot that a start found and that reads as nothing; `erase_by_reading`: a refused erase taken for done |
 | `HeadStays` | No erase falls on the newest snapshot's unit | `head_erased`; `unread_is_empty`: a unit that could not be read taken for empty |
 | `EraseEarned` | After a start's first erase each follows a unit's worth of writes | `switch_again`: a refused erase tried again |
-| `NeverWraps` | No save has a turn below one in the range | `turn_wraps` |
+| `TurnsRise` | Each save has a turn of its own, above every one in the range | `turn_wraps` |
 
 The last four are rules of the writer.
-`WrittenOnce` is what the rules of the memory presuppose: the model does not show
-what follows where it fails. It admits a slot that an earlier start erased and never
+`WrittenOnce` is what the rules of the memory presuppose: of what follows where it
+fails the model shows the loss of `found_slot_lost` alone. It admits a slot that an earlier start erased and never
 wrote, which the design's writer does not use, since it cannot know it.
 A broken configuration lists the properties that its fault leaves standing and the
 one that it must fail; each that it leaves out fails as well.
 
 **What the promise does not cover.** After a clearing that was cut a save may not
-last, so `OldOrNew`, `LaterSaveStands`, `HeadStays` and `NeverWraps` claim nothing
+last, so `OldOrNew`, `LaterSaveStands`, `HeadStays` and `TurnsRise` claim nothing
 until a clearing completes. The same holds of a range in which another system's erase
 was cut; the model's foreign bytes read the same at every start.
 
@@ -844,23 +847,32 @@ the next start reads it is the port's to wait for.
 
 | Configuration | Distinct states | Time |
 |---|---|---|
-| `Store_one_slot` (two units of one slot; any bytes, clearings) | 32,682 | 3 s |
-| `Store` (two units of two slots, two projects of one name; any bytes, clearings) | 594,225 | 15 s |
-| `Store_round` (two units of two slots, the lamp and its edit, two values, up to ten saves in one start) | 301,653 | 8 s |
-| `Store_three` (three units of two slots, three programs) | 3,963,133 | 33 s |
-| `Store_deep` (three units of two slots, two programs, clearings) | 10,820,683 | 97 s |
+| `Store_one_slot` (two units of one slot; any bytes, clearings) | 58,877 | 5 s |
+| `Store` (two units of two slots, two projects of one name; any bytes, clearings) | 1,601,792 | 54 s |
+| `Store_round` (two units of two slots, the lamp and its edit, two values, up to ten saves in one start) | 1,841,090 | 41 s |
+| `Store_three` (three units of two slots, three programs) | 11,249,954 | 165 s |
+| `Store_deep` (three units of two slots, two programs, clearings) | 26,385,580 | 639 s |
 
-The times are of a Threadripper PRO 5995WX under FreeBSD, 64 of its processors for the
-run, several checks at a time. `Store_deep` is a deep row because of its time.
+The times are of a Xeon W-3245 of 32 processors under macOS, with other work beside them;
+`Store_deep` ran alone, the others three at a time. `Store_deep` is a deep row because
+of its time.
 
 ### Findings of the store model
 
 No trace was found against the order of operations. What the text left open was
 settled in design 42.
 
-- **A turn is a unit's, not a start's** (`turn_reused`). Read as one turn for all
+- **A turn is a save's, not a start's** (`turn_reused`). With one turn for all
   saves of a start, a start that makes more saves than the range has slots leaves
   older snapshots of that turn later in the range, and the next start reads one.
+- **What a cut write left may change at the next operation on its unit, and the store
+  does not mind:** it erases a unit before it writes there. A writer that went on in
+  such a unit would lose a save that a start has read (`found_slot_lost`).
+- **No erase that is cut may make such a slot whole** (`memory_revives`). A write is
+  cut and reads torn; the next start goes back to erase its unit, and is cut; the slot
+  now reads whole at one start, as the newest, and on the strength of that the unit of
+  the last save that ended is erased. A third cut, and both are gone. The rule "not
+  forged" excludes it: that snapshot neither stood in the slot nor was being written.
 - **An operation that is refused is held to the memory's rules as a cut one is.**
   Broken by refused operations alone, each of the three rules still loses a save
   that ended.
@@ -898,7 +910,7 @@ waits.
 | Property | Says | Broken by |
 |---|---|---|
 | `PagesStay` | A page whose write ended is fetched until a clear reaches its unit, and so are the whole pages that the range began with | `full_unit_erased`; `unread_is_empty`: a unit that could not be read taken for one without a page; `memory_spreads` |
-| `InOrder` | Rows are fetched in the order of their adding, until a clear is cut while an earlier unit is in doubt | `cleared_from_the_first`; `clear_goes_on`: behind a refused erase; `memory_unsettled`, beside a cut clear; `foreign_unsettled`: another system's erase was cut |
+| `InOrder` | Rows are fetched in the order of their adding, until a clear is cut while an earlier unit is in doubt | `cleared_from_the_first`; `clear_goes_on`: behind a refused erase; `memory_unsettled`, beside a cut clear; `memory_revives`: a cut erase leaves whole a page whose own write was cut and had read torn; `foreign_unsettled`: another system's erase was cut |
 | `StartsApart` | Each start is fetched apart and in one piece | `number_of_the_unit_before`; `number_of_each_unit`; `joined_by_number_alone`: a start joined to foreign bytes that state its number |
 | `WrittenOnce` | A write goes to a page behind a completed erase, as its first | `found_unit_continued`: a start goes on in the unit it found; `page_rewritten`; `refused_erase_taken` |
 | `OwnHead` | A row has the columns that its own unit's head states | `head_carried`; `width_unread`: rows of another count of numbers |
@@ -918,14 +930,14 @@ before it, is fetched as that start's: its rows keep their own columns. Two to f
 
 | Configuration | Distinct states | Time |
 |---|---|---|
-| `Rows` (three units of two pages of rows, two tables, four rows; clearings) | 240,446 | 27 s |
-| `Rows_foreign` (three units of one page; any bytes) | 858,048 | 54 s |
-| `Rows_foreign_cleared` (two units of two pages; any bytes, clearings) | 646,671 | 51 s |
-| `Rows_one_page` (four units of one page of one row; clearings) | 52,270 | 26 s |
-| `Rows_unsettled` (as `Rows`, a cut write unsettled) | 270,888 | 40 s |
-| `Rows_deep` (four units of two pages, five rows; clearings) | 4,543,840 | 440 s |
+| `Rows` (three units of two pages of rows, two tables, four rows; clearings) | 351,500 | 35 s |
+| `Rows_foreign` (three units of one page; any bytes) | 927,488 | 58 s |
+| `Rows_foreign_cleared` (two units of two pages; any bytes, clearings) | 670,614 | 62 s |
+| `Rows_one_page` (four units of one page of one row; clearings) | 73,828 | 15 s |
+| `Rows_unsettled` (as `Rows`, a cut write unsettled) | 270,888 | 31 s |
+| `Rows_deep` (four units of two pages, five rows; clearings) | 7,529,892 | 649 s |
 
-The times are of the store model's host, which did other work too, four checks at a time.
+The times are of the store model's host, which did other work too, three checks at a time.
 `Rows_deep` is a deep row because of its time.
 
 ### Findings of the rows model
@@ -946,6 +958,9 @@ past it, and it says now what each asked for.
 - **The order behind one cut clear needs the third rule of the memory**
   (`memory_unsettled`): a head whose write was cut may be the first unit in doubt. All
   else holds without that rule (`Rows_unsettled`).
+- **No erase that is cut may make a torn page whole** (`memory_revives`), here as in the
+  store: a clear that is cut brings back a head whose write was cut, and a later fetch
+  shows that unit's older rows behind the ones written since.
 - **Foreign bytes can state the number of a start that comes behind them**
   (`joined_by_number_alone`), and the reader joined the two. A unit that states its own
   place begins a start.

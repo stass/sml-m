@@ -17,13 +17,16 @@ CONSTANTS
     \* The rules that the memory keeps behind an operation that did not complete
     Confined,       \* it changed nothing outside its target
     Settled,        \* a slot whose write was cut reads the same at every start
-    Unforged        \* it left nothing whole that was not there or being written
+    Unforged,       \* it left nothing whole that was not there or being written
+    Unrevived       \* an erase made nothing whole that a cut write had left torn
 
 ASSUME /\ Units \in Nat \ {0} /\ Slots \in Nat \ {0}
        /\ Confined \in BOOLEAN /\ Settled \in BOOLEAN /\ Unforged \in BOOLEAN
+       /\ Unrevived \in BOOLEAN
 
 VARIABLES
     range,          \* each cell: the set of what a read of it may give
+    half,           \* each cell: what a write that did not complete was to leave
     op              \* the operation that is out
 
 (***************************************************************************)
@@ -52,31 +55,55 @@ NoOp == [do |-> "none", place |-> 0, holds |-> Torn]
 Erase(u) == [do |-> "erase", place |-> u, holds |-> Torn]
 Write(c, x) == [do |-> "write", place |-> c, holds |-> x]
 
-(* What the operation leaves when it completes. *)
-Completed ==
+(* Nothing is left of the writes to these units that did not complete. *)
+Forgotten(units) == [c \in Cells |-> IF UnitOf(c) \in units THEN Torn ELSE half[c]]
+NoneHalf == [c \in Cells |-> Torn]
+
+(* What a write that did not complete left in its slot is held only until  *)
+(* the next operation on its unit, another slot's write for one, which may *)
+(* be cut too. Each such slot then reads anew, whole or not.               *)
+Anew(r) ==
+    LET loose == {c \in CellsOf(UnitOf(op.place)) \ {op.place} : half[c] # Torn}
+    IN {[c \in Cells |-> IF c \notin loose THEN r[c]
+                         ELSE IF c \in whole THEN {half[c]} ELSE {Torn}] : whole \in SUBSET loose}
+
+(* The operation completes. *)
+Completes ==
     IF op.do = "erase"
-    THEN [c \in Cells |-> IF UnitOf(c) = op.place THEN {Clean} ELSE range[c]]
-    ELSE [range EXCEPT ![op.place] = {op.holds}]
+    THEN /\ range' = [c \in Cells |-> IF UnitOf(c) = op.place THEN {Clean} ELSE range[c]]
+         /\ half' = Forgotten({op.place})
+    ELSE /\ range' \in Anew([range EXCEPT ![op.place] = {op.holds}])
+         /\ UNCHANGED half
 
 (***************************************************************************)
 (* An operation that did not complete, cut or refused, leaves of its       *)
 (* target one of these. Each cell of an erase may from then on read either *)
-(* way at each start; a write leaves its slot settled, on a memory that    *)
-(* keeps that rule. Nothing else changes, and nothing whole comes to stand *)
-(* that did not stand in the cell and was not being written.               *)
+(* way at each start; a write leaves its slot settled until the next       *)
+(* operation on the unit, on a memory that keeps that rule. No other slot  *)
+(* changes but those that such writes left before, and nothing whole comes *)
+(* to stand but what stood in the cell, what was being written there, and, *)
+(* at a write, what such a write before it was to leave.                   *)
 (***************************************************************************)
-Unerased(c) == {x \in range[c] : Whole(x)} \cup {Torn}
+Unerased(c) == {x \in range[c] \cup (IF Unrevived THEN {} ELSE {half[c]}) : Whole(x)} \cup {Torn}
 
 Partly(r) ==
     \/ /\ op.do = "erase"
        /\ r = [c \in Cells |-> IF UnitOf(c) = op.place THEN Unerased(c) ELSE range[c]]
     \/ /\ op.do = "write"
        /\ \E left \in IF Settled THEN {{op.holds}, {Torn}} ELSE {{op.holds, Torn}} :
-            r = [range EXCEPT ![op.place] = left]
+            r \in Anew([range EXCEPT ![op.place] = left])
     \/ /\ ~Confined /\ op # NoOp
        /\ \E c \in Cells : r = [range EXCEPT ![c] = {Torn}]
     \/ /\ ~Unforged /\ op # NoOp
        /\ \E c \in IF op.do = "erase" THEN CellsOf(op.place) ELSE {op.place} :
             r = [range EXCEPT ![c] = {Forged}]
+
+BreaksOff ==
+    /\ Partly(range')
+    /\ half' = IF op.do = "write" THEN [half EXCEPT ![op.place] = op.holds]
+               ELSE Forgotten({op.place})
+
+(* What a cell may come to give without another write to it. *)
+Left(c) == range'[c] \cup (IF Unrevived THEN {} ELSE {half'[c]})
 
 =============================================================================

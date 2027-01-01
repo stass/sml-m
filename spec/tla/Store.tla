@@ -29,7 +29,7 @@ Faults == {"none",
     "head_erased", "switch_again", "own_entries_alone", "key_claimed",
     "dropped_returns", "gap_filled", "start_saves",
     \* of the memory
-    "memory_spreads", "memory_unsettled", "memory_forges"}
+    "memory_spreads", "memory_unsettled", "memory_forges", "memory_revives"}
 
 ASSUME /\ Units \in Nat \ {0, 1} /\ Slots \in Nat \ {0}
        /\ Room \in Nat /\ MaxTurn \in Nat \ {0}
@@ -80,9 +80,11 @@ Forged == Snapshot(MaxTurn, <<Entry("color", "short", 0)>>)
 Confined == Fault # "memory_spreads"
 Settled == Fault # "memory_unsettled"
 Unforged == Fault # "memory_forges"
+Unrevived == Fault # "memory_revives"
 
 VARIABLES
     range,          \* each cell: the set of what a read of it may give
+    half,           \* each cell: what a write that did not complete was to leave
     run,            \* the program that runs, or "none" without power
     values,         \* its values: for each line an entry, or Unkept
     sequence,       \* all that the board keeps, as this start has it in RAM
@@ -104,7 +106,8 @@ VARIABLES
 board == <<run, values, sequence, owed, saving, at, op>>
 history == <<ended, unended, seen, doubt, cleared>>
 watch == <<paid, changed, asked, unread>>
-vars == <<range, board, history, watch>>
+memory == <<range, half>>
+vars == <<memory, board, history, watch>>
 
 INSTANCE Memory
 
@@ -173,6 +176,7 @@ ForeignCells == {Torn} \cup {Snapshot(t, s) : t \in 1..MaxTurn, s \in ForeignEnt
 
 Init ==
     /\ range \in [Cells -> {{x} : x \in IF Foreign THEN ForeignCells ELSE {Torn}}]
+    /\ half = NoneHalf
     /\ run = "none" /\ values = <<>> /\ sequence = <<>> /\ owed = FALSE
     /\ saving = FALSE /\ at = [unit |-> Units, next |-> Slots + 1, turn |-> 0]
     /\ op = NoOp /\ paid = 0
@@ -187,8 +191,9 @@ Init ==
 (***************************************************************************)
 Full(u, turn) == [unit |-> u, next |-> Slots + 1, turn |-> turn]
 
-(* The writer's turn at a start: the newest's. Each unit that it erases has *)
-(* the one after. The fault takes the next at the start and keeps it.      *)
+(* The writer's turn: the last save's, or the newest's at a start. Each    *)
+(* save has the one after. The fault takes the next at the start and keeps *)
+(* it.                                                                     *)
 Turn(newest) == IF Fault = "turn_reused" THEN newest + 1 ELSE newest
 
 Standing(read, c) ==
@@ -210,7 +215,7 @@ Start ==
     /\ \E p \in Programs, read \in Readings : Starts(p, read)
     /\ seen' = sequence' /\ doubt' = {}
     /\ paid' = Slots /\ changed' = FALSE /\ unread' = FALSE
-    /\ UNCHANGED <<range, op, ended, unended, asked, cleared>>
+    /\ UNCHANGED <<memory, op, ended, unended, asked, cleared>>
 
 (* The read of a unit is refused: the program has its first values, and    *)
 (* nothing is written in this start.                                       *)
@@ -227,7 +232,7 @@ StartUnread ==
                         values' = [i \in DOMAIN Lines(p) |-> Handed(Lines(p)[i], read[c].entries)]
                 ELSE values' = [i \in DOMAIN Lines(p) |-> Unkept]
     /\ paid' = Slots /\ changed' = FALSE /\ unread' = TRUE
-    /\ UNCHANGED <<range, op, asked, history>>
+    /\ UNCHANGED <<memory, op, asked, history>>
 
 (* A program sets a value, while an operation is out too. To set a kept    *)
 (* value to what it is costs nothing. Once saving is over a value is RAM's *)
@@ -239,41 +244,42 @@ Set ==
             /\ values[i] # Entry(Lines(run)[i].key, form, v)
             /\ values' = [values EXCEPT ![i] = Entry(Lines(run)[i].key, form, v)]
     /\ owed' = TRUE /\ changed' = TRUE
-    /\ UNCHANGED <<range, run, sequence, saving, at, op, paid, asked, unread, history>>
+    /\ UNCHANGED <<memory, run, sequence, saving, at, op, paid, asked, unread, history>>
 
-MayBegin == run # "none" /\ saving /\ owed /\ op = NoOp
-
-(* The unit is full. Without a next turn saving is over. *)
 NextTurn == CASE Fault = "turn_reused" -> at.turn
               [] Fault = "turn_wraps" /\ at.turn = MaxTurn -> 1
               [] OTHER -> at.turn + 1
 
+(* Without a next turn saving is over. *)
+MayBegin == run # "none" /\ saving /\ owed /\ op = NoOp /\ NextTurn <= MaxTurn
+
+(* The unit is full. *)
 BeginErase ==
-    /\ MayBegin /\ at.next > Slots /\ NextTurn <= MaxTurn
+    /\ MayBegin /\ at.next > Slots
     /\ op' = Erase(IF Fault = "head_erased" THEN at.unit ELSE UnitAfter(at.unit))
     /\ asked' = changed
-    /\ UNCHANGED <<range, run, values, sequence, owed, saving, at, paid, changed, unread, history>>
+    /\ UNCHANGED <<memory, run, values, sequence, owed, saving, at, paid, changed, unread, history>>
 
 (* It writes the values as they now stand; a later change owes the next. *)
 BeginWrite ==
     /\ MayBegin /\ at.next <= Slots
-    /\ op' = Write(Cell(at.unit, at.next), Snapshot(at.turn, Composed))
+    /\ op' = Write(Cell(at.unit, at.next), Snapshot(NextTurn, Composed))
     /\ owed' = FALSE
     /\ asked' = changed /\ changed' = FALSE /\ paid' = paid + 1
-    /\ UNCHANGED <<range, run, values, sequence, saving, at, unread, history>>
+    /\ UNCHANGED <<memory, run, values, sequence, saving, at, unread, history>>
 
-Opened == at' = [unit |-> op.place, next |-> 1, turn |-> NextTurn]
+Opened == at' = [unit |-> op.place, next |-> 1, turn |-> at.turn]
 
 EraseEnds ==
     /\ op.do = "erase"
-    /\ range' = Completed
+    /\ Completes
     /\ Opened /\ op' = NoOp /\ paid' = 0
     /\ UNCHANGED <<run, values, sequence, owed, saving, changed, asked, unread, history>>
 
 WriteEnds ==
     /\ op.do = "write"
-    /\ range' = Completed
-    /\ at' = [at EXCEPT !.next = @ + 1] /\ op' = NoOp
+    /\ Completes
+    /\ at' = [at EXCEPT !.next = @ + 1, !.turn = op.holds.turn] /\ op' = NoOp
     /\ sequence' = IF Fault = "dropped_returns"
                    THEN op.holds.entries \o
                         SelectSeq(sequence, LAMBDA e : e.key \notin Keys(op.holds.entries))
@@ -284,8 +290,8 @@ WriteEnds ==
     /\ UNCHANGED <<run, values, owed, saving, cleared, watch>>
 
 (* What the save that did not end may have left to be read. One that left  *)
-(* nothing is forgotten, since no start can read it.                       *)
-Readable(saves) == {s \in saves : \E c \in Cells : \E x \in range'[c] :
+(* nothing is forgotten, since no start is to read it.                     *)
+Readable(saves) == {s \in saves : \E c \in Cells : \E x \in Left(c) :
                         Whole(x) /\ x.entries = s}
 LeftBehind ==
     IF op.do = "write" /\ cleared
@@ -297,7 +303,7 @@ LeftBehind ==
 (* An operation is refused, or a write does not read back as written. Of   *)
 (* an erase the board may find its unit without a snapshot all the same.   *)
 Fails ==
-    /\ op # NoOp /\ Partly(range') /\ LeftBehind /\ op' = NoOp
+    /\ op # NoOp /\ BreaksOff /\ LeftBehind /\ op' = NoOp
     /\ IF Fault = "erase_by_reading" /\ op.do = "erase"
        THEN Opened /\ UNCHANGED saving
        ELSE /\ saving' = (Fault = "switch_again" /\ op.do = "erase")
@@ -313,7 +319,7 @@ Down ==
 
 PowerLost ==
     /\ run # "none" /\ Down
-    /\ IF op = NoOp THEN UNCHANGED <<range, history>> ELSE Partly(range') /\ LeftBehind
+    /\ IF op = NoOp THEN UNCHANGED <<memory, history>> ELSE BreaksOff /\ LeftBehind
 
 (***************************************************************************)
 (* The command that clears everything, while no program runs. It erases    *)
@@ -322,15 +328,16 @@ PowerLost ==
 (***************************************************************************)
 Clear ==
     /\ Clears /\ run = "none"
-    /\ range' = [c \in Cells |-> {Clean}]
+    /\ range' = [c \in Cells |-> {Clean}] /\ half' = NoneHalf
     /\ ended' = <<>> /\ unended' = {} /\ seen' = <<>> /\ doubt' = {} /\ cleared' = TRUE
     /\ UNCHANGED <<board, watch>>
 
 ClearCut ==
     /\ Clears /\ run = "none"
     /\ \E done \in SUBSET (1..Units), u \in 1..Units :
-        range' = [c \in Cells |-> IF UnitOf(c) = u THEN Unerased(c)
-                                  ELSE IF UnitOf(c) \in done THEN {Clean} ELSE range[c]]
+        /\ range' = [c \in Cells |-> IF UnitOf(c) = u THEN Unerased(c)
+                                     ELSE IF UnitOf(c) \in done THEN {Clean} ELSE range[c]]
+        /\ half' = Forgotten(done \cup {u})
     /\ ended' = <<>> /\ unended' = {} /\ seen' = <<>> /\ doubt' = {} /\ cleared' = FALSE
     /\ UNCHANGED <<board, watch>>
 
@@ -346,6 +353,7 @@ Spec == Init /\ [][Next]_vars
 (***************************************************************************)
 TypeOK ==
     /\ \A c \in Cells : range[c] # {} /\ \A x \in range[c] : x.turn \in 0..MaxTurn
+    /\ \A c \in Cells : half[c].turn \in 0..MaxTurn
     /\ run \in Programs \cup {"none"} /\ owed \in BOOLEAN /\ saving \in BOOLEAN
     /\ at.unit \in 1..Units /\ at.next \in 1..(Slots + 1) /\ at.turn \in 0..(MaxTurn + 1)
     /\ op.do \in {"none", "erase", "write"} /\ paid \in 0..(2 * Slots)
@@ -421,9 +429,9 @@ HeadStays ==
 (* a unit has slots.                                                       *)
 EraseEarned == op.do = "erase" => paid >= Slots
 
-(* No save has a turn below one that lies in the range. *)
-NeverWraps ==
+(* A save's turn is above every one that lies in the range. *)
+TurnsRise ==
     op.do = "write" /\ cleared =>
-        \A c \in Cells : \A x \in range[c] : x.turn <= op.holds.turn
+        \A c \in Cells : \A x \in range[c] : x.turn < op.holds.turn
 
 =============================================================================

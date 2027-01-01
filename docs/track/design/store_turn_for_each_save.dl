@@ -1,14 +1,13 @@
 item(id: :store_turn_for_each_save, title: "The store's turn advances with each erased unit, where one turn for each save would need no rule of its own", severity: :low) {
   tag(name: :simplify).
+  closed(as: :done, note: "Each save takes a turn of its own; design 42 and the model say so").
   idea(name: :turn_counts_saves, claim: "With a turn that every save advances, the writer's rule is one sentence and equal turns are foreign bytes alone; spec/tla/Store.tla with that writer passes each property, and the check of spec/store shows that a turn does not run out within the range's life",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "spec/tla/Store.tla with that writer: each of its configurations passes, the deep one among them, and each broken one fails the property that it exposes, TurnsRise among them, by which a save's turn is above every one in the range. 25,600,000 saves are 0.6 percent of the turns of 32 bits").
   body(text: """
-    Design 42, "The range": the slots of one erased unit share a turn, and the next unit takes
+    Design 42, "The range", had the slots of one erased unit share a turn, and the next unit take
     the next. The rule was read as one turn for a whole start, under which a start that goes
     round the range reads an old save (spec/tla/Store_broken_turn_reused.cfg). A turn for each
     save cannot be read so. It counts sixteen times as fast, which a turn of 32 bits bears: a
     range of sixteen units good for 100,000 erases takes 25,600,000 saves.
-
-    To decide before spec/store fixes the layout (plan V1.0g), or to drop.
   """).
 }

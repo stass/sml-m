@@ -32,7 +32,8 @@ Faults == {"none",
     \* of the clear
     "cleared_from_the_first", "clear_goes_on",
     \* of the memory, and of what another system left in it
-    "memory_spreads", "memory_unsettled", "memory_forges", "foreign_unsettled"}
+    "memory_spreads", "memory_unsettled", "memory_forges", "memory_revives",
+    "foreign_unsettled"}
 
 ASSUME /\ Slots > 1 /\ PageRows \in Nat \ {0} /\ MaxRows \in Nat \ {0}
        /\ Foreign \in BOOLEAN /\ Clears \in BOOLEAN /\ Fault \in Faults
@@ -61,9 +62,11 @@ Forged == RowsPage(CHOOSE t \in Tables : TRUE, 0, <<MaxRows + 1>>)
 Confined == Fault # "memory_spreads"
 Settled == Fault # "memory_unsettled"
 Unforged == Fault # "memory_forges"
+Unrevived == Fault # "memory_revives"
 
 VARIABLES
     range,          \* each cell: the set of what a read of it may give
+    half,           \* each cell: what a write that did not complete was to leave
     run,            \* the table of the program that runs, or "none"
     open,           \* the rows that wait in RAM
     writing,        \* FALSE once an operation failed in this start
@@ -79,7 +82,8 @@ VARIABLES
 
 board == <<run, open, writing, at, op, start>>
 history == <<added, written, doubtful, mixed>>
-vars == <<range, board, history>>
+memory == <<range, half>>
+vars == <<memory, board, history>>
 
 INSTANCE Memory
 
@@ -131,6 +135,7 @@ ForeignPages(c) ==
 HasPage(read, u) == \E c \in CellsOf(u) : Whole(read[c])
 
 Init ==
+    /\ half = NoneHalf
     /\ \E first \in OneOfEach([c \in Cells |-> IF Foreign THEN ForeignPages(c)
                                                ELSE {Torn}], 1) :
         /\ range = [c \in Cells |-> IF Fault = "foreign_unsettled"
@@ -173,7 +178,7 @@ Standing(read) ==
 (* A start: its pass reads the whole range. *)
 Starts(table, read) ==
     /\ run' = table /\ writing' = TRUE /\ at' = Standing(read)
-    /\ UNCHANGED <<range, open, op, start, history>>
+    /\ UNCHANGED <<memory, open, op, start, history>>
 
 Start == run = "none" /\ \E t \in Tables, read \in Readings : Starts(t, read)
 
@@ -184,7 +189,7 @@ StartUnread ==
         IF Fault = "unread_is_empty"
         THEN \E u \in 1..Units, read \in Readings :
                 Starts(t, [c \in Cells |-> IF UnitOf(c) = u THEN Torn ELSE read[c]])
-        ELSE run' = t /\ UNCHANGED <<range, open, writing, at, op, start, history>>
+        ELSE run' = t /\ UNCHANGED <<memory, open, writing, at, op, start, history>>
 
 WritesRows == op.do = "write" /\ SlotOf(op.place) > 1
 
@@ -195,7 +200,7 @@ Add ==
     /\ Len(open) < PageRows /\ added < MaxRows
     /\ added' = added + 1 /\ open' = Append(open, added + 1)
     /\ start' = IF start = 0 THEN added + 1 ELSE start
-    /\ UNCHANGED <<range, run, writing, at, op, written, doubtful, mixed>>
+    /\ UNCHANGED <<memory, run, writing, at, op, written, doubtful, mixed>>
 
 (* The open page is due at any step at which it holds a row. *)
 Due == run # "none" /\ writing /\ open # <<>> /\ op = NoOp
@@ -204,14 +209,14 @@ Due == run # "none" /\ writing /\ open # <<>> /\ op = NoOp
 BeginErase ==
     /\ Due /\ at.next > Slots /\ at.unit < Units
     /\ op' = Erase(at.unit + 1)
-    /\ UNCHANGED <<range, run, open, writing, at, start, history>>
+    /\ UNCHANGED <<memory, run, open, writing, at, start, history>>
 
 BeginWrite ==
     /\ Due /\ at.next <= Slots
     /\ op' = Write(Cell(at.unit, at.next),
                    IF at.next = 1 THEN HeadPage(at.number, run, start)
                    ELSE RowsPage(run, start, open))
-    /\ UNCHANGED <<range, run, open, writing, at, start, history>>
+    /\ UNCHANGED <<memory, run, open, writing, at, start, history>>
 
 (* A start's number is the place of its first unit. *)
 Opened ==
@@ -220,14 +225,14 @@ Opened ==
                       THEN op.place ELSE at.number]
 
 EraseEnds ==
-    /\ op.do = "erase" /\ range' = Completed /\ Opened /\ op' = NoOp
+    /\ op.do = "erase" /\ Completes /\ Opened /\ op' = NoOp
     /\ doubtful' = doubtful \ {op.place}
     /\ UNCHANGED <<run, open, writing, start, added, written, mixed>>
 
 HasRoom == WritesRows /\ Len(open) < PageRows
 
 WriteEnds ==
-    /\ op.do = "write" /\ range' = Completed /\ op' = NoOp
+    /\ op.do = "write" /\ Completes /\ op' = NoOp
     /\ at' = IF Fault = "page_rewritten" /\ HasRoom THEN at ELSE [at EXCEPT !.next = @ + 1]
     /\ open' = IF ~WritesRows \/ (Fault \in {"page_rewritten", "rows_carried"} /\ HasRoom)
                THEN open ELSE <<>>
@@ -237,7 +242,7 @@ WriteEnds ==
 (* An operation is refused, or a write does not read back as written: this *)
 (* start writes nothing more.                                              *)
 Fails ==
-    /\ op # NoOp /\ Partly(range') /\ op' = NoOp
+    /\ op # NoOp /\ BreaksOff /\ op' = NoOp
     /\ IF Fault = "refused_erase_taken" /\ op.do = "erase"
        THEN Opened /\ UNCHANGED <<open, writing>>
        ELSE open' = <<>> /\ writing' = FALSE /\ UNCHANGED at
@@ -246,7 +251,7 @@ Fails ==
 (* Without power RAM is gone, and the rows that waited in it. *)
 PowerLost ==
     /\ run # "none"
-    /\ IF op = NoOp THEN UNCHANGED range ELSE Partly(range')
+    /\ IF op = NoOp THEN UNCHANGED memory ELSE BreaksOff
     /\ run' = "none" /\ open' = <<>> /\ writing' = FALSE
     /\ at' = [unit |-> 0, next |-> Slots + 1, number |-> 0]
     /\ op' = NoOp /\ start' = 0
@@ -260,7 +265,7 @@ PowerLost ==
 (***************************************************************************)
 Clear ==
     /\ Clears /\ run = "none"
-    /\ range' = [c \in Cells |-> {Clean}]
+    /\ range' = [c \in Cells |-> {Clean}] /\ half' = NoneHalf
     /\ written' = {} /\ doubtful' = {} /\ mixed' = FALSE
     /\ UNCHANGED <<board, added>>
 
@@ -276,6 +281,7 @@ ClearCutIn(u, done) ==
         held == \E c \in CellsOf(u) : \E x \in range[c] : Whole(x)
     IN /\ range' = [c \in Cells |-> IF UnitOf(c) = u THEN Unerased(c)
                                     ELSE IF c \in untouched THEN range[c] ELSE {Clean}]
+       /\ half' = Forgotten(done \cup {u})
        /\ written' = written \cap
             UNION {UNION {RowsIn(x) : x \in range[c]} : c \in untouched}
        /\ doubtful' = IF held THEN before \cup {u} ELSE before
