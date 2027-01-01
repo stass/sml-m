@@ -1,5 +1,4 @@
-item(id: :nrf54l15_debug_open_at_boot, title: "The nRF54L15 release configuration: debug access at boot and the deployment", severity: :high) {
-  serves(criterion: "0.1: critical and high items sorted").
+item(id: :nrf54l15_debug_open_at_boot, title: "The nRF54L15 release configuration: debug access at boot and the deployment", severity: :medium) {
   tag(name: :security).
   tag(name: :design).
   body(text: """
@@ -36,6 +35,11 @@ item(id: :nrf54l15_debug_open_at_boot, title: "The nRF54L15 release configuratio
     up item 4. The answer of 21 December 2026 was given for a port that was for development
     only; the board is now fully supported, by its Zephyr firmware and smlm run. The owner on
     30 December 2026: its ready-made firmware is offered with debug open (a), and (b) stays the
-    work of a product's firmware after 0.1. Left for 0.1: the page of the board states it.
+    work of a product's firmware after 0.1.
+
+    For 0.1 nothing is left: the board's page states it, and no listed board runs the
+    bare-metal port, whose release configuration (debug at boot, glitch detector, deployment)
+    this item still holds. The ready-made firmware is the Zephyr build, whose configuration
+    disables both approtects.
     """).
 }
