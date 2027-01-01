@@ -17,6 +17,7 @@
 #include <stdio.h>
 
 #include "analog.h"
+#include "board.h"
 #include "pins.h"
 #include "rp2.h"
 #include "which_pico.h"
