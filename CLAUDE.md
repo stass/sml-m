@@ -417,7 +417,9 @@ args or short pipeline. Loops, `case`, nested substitution -> script file
   own diagnostics still go through the funnel.
 * **Generated files = build outputs, never committed;** build
   regenerates on spec/generator change; never hand-edited. Release
-  distribution carries generated sources.
+  distribution carries generated sources. One exception: a board page's pin
+  tables + drawings are committed, so GitHub shows them; `make check-pins`
+  fails when they differ from the board's table.
 * **Generated code is code:** readable, ASCII-only, deterministic, no UB,
   per style guide; from a Ruby generator in tree, or from `smlmc` for a
   product's declarations.
