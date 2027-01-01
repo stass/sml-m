@@ -3,7 +3,7 @@ item(id: :rows_file_without_dates, title: "The file of rows has no column of dat
   tag(name: :design).
   tag(name: :question).
   body(text: """
-    Design 52, "What a person types" and "Alternatives considered". The first outside review
+    Design 52, "What a person types" and "Risks and open questions". The first outside review
     (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267, H2) found that a date
     from the computer can land on the wrong start: the firmware's report names the running
     start by a count that a reset between the report and the loader repeats. A sound date

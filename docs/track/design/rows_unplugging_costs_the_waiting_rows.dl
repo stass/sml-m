@@ -1,15 +1,23 @@
 item(id: :rows_unplugging_costs_the_waiting_rows, title: "An unplugging always costs the rows that wait in RAM, sixteen at the most", severity: :medium) {
   serves(criterion: "0.1: rows kept on a Pico").
-  asks(question: "Design 52 writes a page of rows once, when it holds sixteen rows or when its oldest row has waited sixteen minutes. So every unplugging costs the rows that wait: up to fifteen, none older than sixteen minutes, and a log shorter than that leaves nothing. You were told that a cut may cost a page. Is the certain small loss right (1), or are rows written into the open page as they come (2), so that an unplugging costs nothing except in the instant of a write? Recommended: 1.").
+  asks(question: "Design 52 writes a page of rows once: when it holds sixteen rows, when it holds more rows than its start added before it, or when its oldest row has waited sixteen minutes. So every unplugging costs the rows that wait: sixteen at the most, and about half of a start's first rows; at one row a minute an unplugging after 2, 10 and 60 minutes keeps 1, 7 and 47 rows. You were told that a cut may cost a page. Is the certain small loss right (1), or are rows written into the open page as they come (2), so that an unplugging costs nothing except in the instant of a write? Recommended: 1.").
   tag(name: :design).
   tag(name: :question).
   body(text: """
-    Design 52, "Decisions every reader needs", "What each event costs a person" and
-    "Alternatives considered".
+    Design 52, "Decisions every reader needs", "What each event costs a person", "When a page
+    is written" and "Alternatives considered".
 
-    1. A page is written once. At one row a minute an unplugging costs the last 0 to 15
-    minutes, 7 on average; a person who tries the logger for ten minutes and unplugs it
-    fetches an empty file, and the guide has to say so. In return no page is ever written
+    1. A page is written once. At one row a minute an unplugging in the long run costs the
+    last 0 to 15 minutes, 7 on average. A start's first pages are small, of one row, two, four
+    and eight, so that a person who tries the logger for ten minutes and unplugs it fetches
+    seven rows; they cost each start three pages, the room of 48 rows, and every start that
+    adds a row takes a unit, so 173 starts fill a Pico (a restart each day: about 26 days of
+    one row a minute, where no restart gives 28.8). The small pages go by the count of rows
+    and not by the clock: a page due one minute behind its oldest row, then two, four and
+    eight, gives the same pages at one row a minute and spares a start shorter than a minute
+    its unit, but needs a count of the start's pages, keeps nothing of a trial's first two
+    minutes, and leaves what an unplugging keeps to the side of a deadline on which a row
+    fell. In return for the waiting rows no page is ever written
     twice: a written page stays whatever a cut does, the promise rests on the two rules of the
     memory that the store's cuts already test, the port is the store's as it stands, and the
     first outside review's four critical findings have no place to occur
