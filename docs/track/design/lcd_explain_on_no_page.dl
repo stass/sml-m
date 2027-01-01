@@ -4,4 +4,5 @@ item(id: :lcd_explain_on_no_page, title: "No page names Lcd.explain, so check-en
     docs/language. The library lcd came without explain on one (commit 2dbec63db), and every step
     of check-end-to-end behind named.rb does not run until it is there.
   """).
+  closed(as: :done, note: "docs/language/lcd.md names it.").
 }

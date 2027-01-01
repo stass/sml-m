@@ -17,4 +17,5 @@ item(id: :dht11_silent_on_the_pico, title: "The DHT11 that is wired to the Pico 
     the breadboard as the leg; then its VCC to 3V3 (never VBUS). Unplug the board and plug it in, and run climate.
     Where it is still silent: the same with another DHT11. Holds up the rows of climate, screen and dht (listed_and_not_tried).
   """).
+  closed(as: :done, note: "A wire: after the owner saw to the sensor's wires it answered, 71 F in five readings behind one another (records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@ec42011).").
 }

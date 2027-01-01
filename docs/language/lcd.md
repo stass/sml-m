@@ -130,6 +130,8 @@ fun main {lcd : Lcd.display} =
   | Err error => Log.line (Lcd.explain error)
 ```
 
+`Lcd.explain error` is the sentence that `Lcd.print` writes.
+
 It too takes a tenth of a second, and other processes run on meanwhile. Each call starts the display anew,
 so one that lost its power, or shows nonsense since a wire was touched, is right again at the next call. A flicker
 at each call should not be seen, but nobody has looked yet.
