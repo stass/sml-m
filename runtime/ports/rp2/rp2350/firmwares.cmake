@@ -49,7 +49,7 @@ smlm_rp2_start(panel_dark_clocks_hang ${smlm_rp2350_panel_dark}
     SMLM_RP2_SEED_CLOCKS_HANG)
 smlm_rp2_start(no_counter SMLM_RP2350_SEED_NO_COUNTER)
 foreach(start IN ITEMS panel_dark clocks_hang panel_dark_clocks_hang no_counter
-    guard_off boot_call)
+    guard_off boot_call reset_on_stack)
 	smlm_rp2350_console_over(${start})
 endforeach()
 
@@ -245,7 +245,7 @@ set_target_properties(rp2350_ready_seed_priority_apart
     rp2350_ready_seed_kinds_in_handler PROPERTIES SMLM_ONCE_LIST ready_pico2)
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
-# code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an
+# code that is not in SRAM yet; a forced reset that uses the stack; an image in SRAM that puts bytes into flash; and an
 # image definition that links to where no block is, one for the other cores, and a
 # second opening mark.
 smlm_rp2350_link(rp2350_seed_small_stack rp2350/test_start.c console 60000000
@@ -256,6 +256,10 @@ smlm_rp2_link(rp2350_seed_boot_call rp2350/test_start.c boot_call_console
     60000000 SMLM_RP2350_CASE_hang)
 set_tests_properties(firmware_check_rp2350_seed_boot_call PROPERTIES
     PASS_REGULAR_EXPRESSION "boot_calls: smlm_rp2_reset calls")
+smlm_rp2_link(rp2350_seed_reset_on_stack rp2350/test_start.c reset_on_stack_console
+    60000000 SMLM_RP2350_CASE_hang)
+set_tests_properties(firmware_check_rp2350_seed_reset_on_stack PROPERTIES
+    PASS_REGULAR_EXPRESSION "reset_stackless: smlm_rp2_force_reset uses the stack")
 smlm_rp2_link(rp2350_seed_flash_bytes rp2350/test_start.c console 60000000
     SMLM_RP2350_CASE_hang SMLM_RP2350_SEED_FLASH_BYTES)
 set_target_properties(rp2350_seed_flash_bytes PROPERTIES SMLM_IN_SRAM ON)
@@ -298,7 +302,9 @@ endif()
 # a strip of color LEDs (test_strip_block.c), with a clearing by the longest strip that the
 # generator takes and a quiesce that turns off the line of a frame that is out or of a
 # turn of timed pulses; and the pads of a serial line (test_uart_block.c), with one that
-# is pulled down behind the UART.
+# is pulled down behind the UART; and the pads at each reset that the firmware makes
+# (test_forced_reset.c), for both packages and a board with a panel, with a reset that
+# leaves the pads as they were and one that lets a handler in behind their rest.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
     "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
@@ -312,7 +318,11 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "strip_block_seed_frame_cut|strip_block|quiet while a frame is out|SMLM_RP2_SEED_FRAME_CUT"
     "strip_block_seed_turn_cut|strip_block|quiet while a driver has the arena|SMLM_RP2_SEED_TURN_CUT"
     "uart_block|uart_block||"
-    "uart_block_seed_pad_falls|uart_block|falls behind the UART|SMLM_RP2_SEED_PAD_FALLS")
+    "uart_block_seed_pad_falls|uart_block|falls behind the UART|SMLM_RP2_SEED_PAD_FALLS"
+    "forced_reset|forced_reset||" "forced_reset_larger|forced_reset||SMLM_RP2350B"
+    "forced_reset_panel|forced_reset||SMLM_RP2350_PANEL"
+    "forced_reset_seed_pads_left|forced_reset|a pad is not at rest|SMLM_RP2_SEED_PADS_LEFT"
+    "forced_reset_seed_handler_behind_rest|forced_reset|a handler ran behind the rest|SMLM_RP2_SEED_HANDLER_BEHIND_REST")
 	string(REPLACE "|" ";" test "${test}")
 	list(POP_FRONT test name source finding)
 	set(name rp2350_test_${name})
@@ -340,6 +350,11 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds)
 		list(INSERT scripts 1
 		    ${CMAKE_CURRENT_SOURCE_DIR}/rp2350/test_block.ld)
+	endif()
+	if(source STREQUAL "forced_reset")
+		target_sources(${name} PRIVATE console.c)
+		target_include_directories(${name} SYSTEM PRIVATE ${SMLM_TINYUSB}/src
+		    ${SMLM_PICO_SDK}/src/common/pico_usb_reset_interface_headers/include)
 	endif()
 	list(JOIN scripts ",-T," flags)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}

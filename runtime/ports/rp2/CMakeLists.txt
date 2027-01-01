@@ -160,6 +160,9 @@ foreach(seed IN LISTS SMLM_CHIP_START_SEEDS)
 	smlm_rp2_start(${seed} SMLM_RP2_SEED_${definition})
 endforeach()
 
+# No other source of the port has a way into a reset, so each has the pads at rest first.
+add_test(NAME resets COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/test_resets.rb)
+
 # The USB console and the frame of a run on it, over TinyUSB: its device
 # half, its console class and its RP2040 controller driver, compiled as its
 # authors wrote them with the port's tusb_config.h.

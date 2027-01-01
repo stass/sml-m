@@ -5815,6 +5815,13 @@ Run from repo root.
   * `image_definition.rb arm|riscv ELF` = our reading of the ROM's block; `test_chip.c` on
     `mps2-an505` = maps of both packages + order of the arming's writes, register macros
     redefined to a look at a stand-in in RAM;
+  * a reset that the firmware makes: behind `smlm_chip_before_reset` (`chip_start.h`: interrupts
+    masked, pads' blocks out of reset, panel dark, every other pad at rest), at two places of
+    `startup.c` alone, the forced reset + the marked start's way into the loader; a third, or a
+    name that resets the chip anywhere else in the port: `test_resets.rb` refuses it. Pads at each
+    way in = `test_forced_reset.c` on `mps2-an505`; firmware that leaves them as they were:
+    `SMLM_RP2_SEED_PADS_LEFT`. It uses no stack, a fault may have none left: `reset_stackless` of
+    `firmware_check.rb`;
   * traps: ROM's reboot uses a coprocessor -> CPACR untouched until the start's decision;
     include `pico.h` before pico-sdk's `platform_defs.h`, else the package reads as the larger;
     a call of an absent weak function links as `bl` to the next instruction (the stack

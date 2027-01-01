@@ -19,6 +19,10 @@
 #   runs what SRAM holds, and the watchdog is all that ends it.  A RISC-V core enters
 #   the image by its first bytes, in .vectors, which are held to the same.
 #
+# reset_stackless  The forced reset, which ends every fault, uses no stack: a fault at the
+#   stack's end leaves none, and a second fault there would lock the core up with the
+#   pads still driven.
+#
 # one_memory  An image that begins in SRAM puts nothing into flash.
 #
 # helper_origin  Every run-time ABI helper the firmware holds, and every
@@ -71,6 +75,7 @@ module FirmwareCheck
   VECTORS = ".vectors"
   BOOT = [".boot", VECTORS].freeze
   PHASE_THREE = "phase_three"
+  FORCED_RESET = "smlm_rp2_force_reset"
   FAULT_RECORD = "smlm_hard_fault"
 
   # A function of the disassembly: the functions it calls by name, and the
@@ -118,6 +123,14 @@ module FirmwareCheck
         "boot_calls: #{function.name} calls #{target}, which is not in #{BOOT.first}"
       end
     end
+  end
+
+  # The first instruction of the forced reset that names the stack.
+  def self.reset_stack(objdump, elf)
+    code = run(objdump, "-d", "--no-show-raw-insn", "--disassemble-symbols=#{FORCED_RESET}", elf).lines.grep(/\A\s*\h+:\s/)
+    return ["reset_stackless: the firmware has no #{FORCED_RESET}"] if code.empty?
+
+    code.grep(/\bsp\b|push/).first(1).map { "reset_stackless: #{FORCED_RESET} uses the stack: #{_1.split.join(' ')}" }
   end
 
   # The vectors that run before the copy, reset and HardFault, when the
@@ -251,7 +264,7 @@ module FirmwareCheck
     by_address = symbols(nm, elf).select { |name, _, type| type.match?(/[TtWw]/) && functions.key?(name) }
                                  .to_h { |name, address, _| [address, name] }
     findings + boot_calls(functions) + boot_vectors(functions, entries(objdump, elf, by_address), slot) +
-      one_memory(objdump, elf) + helper_origins(nm, elf, map, library) + memory_origins(map, chip) +
+      reset_stack(objdump, elf) + one_memory(objdump, elf) + helper_origins(nm, elf, map, library) + memory_origins(map, chip) +
       slot_findings(objdump, elf, all_names(nm, elf).uniq, chip, slot)
   end
 

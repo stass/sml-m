@@ -222,21 +222,58 @@ smlm_chip_enter_loader([[maybe_unused]] uint32_t reason)
 	enter_bootsel();
 }
 
+/* Takes the user pads' blocks out of reset.  The wait ends, since nothing holds them there. */
+[[gnu::always_inline]] static inline void
+open_pads(void)
+{
+	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
+	    RESETS_RESET_PADS_BANK0_BITS;
+
+	hw_clear_bits(&resets_hw->reset, blocks);
+	while (~resets_hw->reset_done & blocks)
+		;
+}
+
 /*
- * Before a reset that the firmware forces: a pad may keep through it what it was, so
- * a panel is dark, and no handler gives it light again.  A fault so early that the
- * pads' blocks are still in reset leaves them.
+ * Every pad at rest and connected, but for a panel's enable line, which holds the
+ * panel dark and would light it at rest.  A reset by the watchdog or the ROM leaves
+ * the latches that isolate a pad as they were, so a pad may hold until here what an
+ * earlier firmware made it.  A turn of the loop for each pad, so that the registers are
+ * enough in a fault, which may have left no stack.
+ */
+[[gnu::always_inline]] static inline void
+smlm_chip_rest_pads(void)
+{
+#pragma clang loop unroll(disable)
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++) {
+#ifdef SMLM_RP2350_PANEL
+		if (pad == SMLM_PANEL_DARK)
+			continue;
+#endif
+		smlm_chip_leave_pad(pad);
+		smlm_chip_connect_pad(pad,
+		    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
+	}
+}
+
+/*
+ * Before a reset that the firmware makes: a pad may keep what it was through the reset
+ * and for as long as the chip stays in its loader, with a motor or a light behind it.
+ * So every pad is brought to rest and a panel is dark, and no handler runs any more
+ * that would drive one again.
  */
 [[gnu::always_inline]] static inline void
 smlm_chip_before_reset(void)
 {
-#ifdef SMLM_RP2350_PANEL
-	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
-	    RESETS_RESET_PADS_BANK0_BITS;
-
+#ifndef SMLM_RP2_SEED_HANDLER_BEHIND_REST
 	smlm_core_mask();
-	if ((~resets_hw->reset_done & blocks) == 0)
-		smlm_panel_hold_dark();
+#endif
+	open_pads();
+#ifdef SMLM_RP2350_PANEL
+	smlm_panel_hold_dark();
+#endif
+#ifndef SMLM_RP2_SEED_PADS_LEFT
+	smlm_chip_rest_pads();
 #endif
 }
 
@@ -262,12 +299,7 @@ smlm_chip_feeds([[maybe_unused]] uint64_t now)
 smlm_chip_before_decision(void)
 {
 #ifdef SMLM_RP2350_PANEL
-	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
-	    RESETS_RESET_PADS_BANK0_BITS;
-
-	hw_clear_bits(&resets_hw->reset, blocks);
-	while (~resets_hw->reset_done & blocks)
-		;
+	open_pads();
 	smlm_panel_hold_dark();
 	smlm_panel_latch_row(SMLM_PANEL_NO_COLUMN);
 #endif
@@ -352,25 +384,6 @@ smlm_chip_see_counter(void)
 	from = smlm_rp2_now_us();
 	while (smlm_rp2_now_us() == from)
 		;
-}
-
-/*
- * Every pad at rest and connected.  A reset by the watchdog or the ROM leaves
- * the latches that isolate a pad as they were, so a pad may hold until here
- * what an earlier firmware made it.
- */
-static void
-smlm_chip_rest_pads(void)
-{
-	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++) {
-#ifdef SMLM_RP2350_PANEL
-		if (pad == SMLM_PANEL_DARK)
-			continue;
-#endif
-		smlm_chip_leave_pad(pad);
-		smlm_chip_connect_pad(pad,
-		    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
-	}
 }
 
 /* Keeps the reasons of the reset for the firmware. */

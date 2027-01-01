@@ -18,7 +18,7 @@
  *    there and the watchdog armed with its longest timeout and a reset that
  *    leaves the oscillators running.  A watchdog reset that found the mark
  *    enters BOOTSEL through the boot ROM, once what the ROM's reboot waits
- *    for is there.  Every reboot path of the boot ROM, PICOBOOT
+ *    for is there and the chip's pads may meet a reset.  Every reboot path of the boot ROM, PICOBOOT
  *    and pico-sdk writes scratch register 4, and a RUN-pin or power reset
  *    clears it, so the mark survives only a reset that no reboot set up: a
  *    hang, a lockup or a fault after the arming.
@@ -33,10 +33,10 @@
  * its start, where the core's guard stands, for an Arm core's HardFault too, so the
  * first push past the stack faults before it writes; a core with a register for it
  * has the guard from the first act on, another at the end of phase 3.  Every fault
- * ends in a forced watchdog reset, which touches nothing else: an Arm core enters
- * HardFault, and where that cannot push its frame it locks up, which the watchdog
- * ends; a RISC-V core's entry uses no stack.  Either way the mark is in place and
- * the next start enters BOOTSEL.
+ * ends in a forced watchdog reset, behind what the chip needs first: an Arm core enters
+ * HardFault, a Cortex-M33 with no room for the frame too, where a Cortex-M0+ locks up,
+ * which the watchdog ends; a RISC-V core's entry uses no stack.  Either way the mark is
+ * in place and the next start enters BOOTSEL.
  */
 
 #include <stddef.h>
@@ -88,6 +88,18 @@ void	smlm_rp2_reset(void);
 	SMLM_CHIP_LINE_VECTORS(smlm_rp2_force_reset),
 };
 
+/*
+ * Resets into the boot ROM's loader, from a start that a hang or a fault led to.  This
+ * and smlm_rp2_force_reset are the two ways in which the firmware makes a reset, each
+ * behind what the chip needs first.
+ */
+[[gnu::always_inline, noreturn]] static inline void
+reset_into_loader(uint32_t reason)
+{
+	smlm_chip_before_reset();
+	smlm_chip_enter_loader(reason);
+}
+
 #ifdef SMLM_RP2_SEED_RESET_IN_SRAM
 /* The seed: reset linked with the code that phase 2 has not copied yet. */
 [[noreturn]] void
@@ -125,7 +137,7 @@ smlm_rp2_reset(void)
 #endif
 	smlm_chip_before_decision();
 	if (reason != 0 && marked)
-		smlm_chip_enter_loader(reason);
+		reset_into_loader(reason);
 
 	/*
 	 * A reset of the core alone left the DMA at its work, which would read
@@ -149,13 +161,20 @@ smlm_rp2_reset(void)
 }
 
 /*
- * Forces the watchdog's reset at once, after what the chip needs before it, and
+ * Forces the watchdog's reset at once, behind what the chip needs before it, and
  * touches nothing else: the mark stays, so the next start enters BOOTSEL.  In flash,
- * so that it serves a fault in phase 1 too.
+ * so that it serves a fault in phase 1 too, and with no use of the stack, of which a
+ * fault may have left none: the link check holds it to that.
  */
 [[BOOT, noreturn]] void
 smlm_rp2_force_reset(void)
 {
+#ifdef SMLM_RP2_SEED_RESET_ON_STACK
+	/* The seed: a word on the stack. */
+	volatile uint32_t word = 0;
+
+	(void)word;
+#endif
 	smlm_chip_before_reset();
 	hw_set_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_TRIGGER_BITS);
 	for (;;)

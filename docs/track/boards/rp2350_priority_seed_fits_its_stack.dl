@@ -1,0 +1,16 @@
+item(id: :rp2350_priority_seed_fits_its_stack, title: "The RISC-V firmware's seed of a priority apart fits its stack exactly, so its test fails", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    rp2350_ready_seed_priority_apart must be refused by the stack bound, since handlers that
+    may interrupt one another need more stack than the ready-made firmware has. In the RP2350's
+    RISC-V mode its bound is 2368 bytes and the stack is 2368 (SMLM_CHIP_READY_STACK in
+    runtime/ports/rp2/rp2350/chip.cmake), so nothing is refused and the test
+    rp2350_ready_seed_priority_apart_stack of make check-rp2350-riscv fails. Seen with
+    Homebrew's clang 23 on macOS. The firmware that ships is within its bound; what is lost is
+    the proof that the check sees this fault, and the gate's run of that target.
+
+    The seed rests on the margin between the two firmwares' bounds. Either the seed's firmware
+    gets a stack of the shipped one's bound, computed and not written down, or the seed states
+    the bound that it must reach.
+    """).
+}
