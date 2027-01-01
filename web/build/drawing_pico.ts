@@ -53,7 +53,7 @@ const picoDot = (name: string, along: number, across: number, radius: number): s
   dot(name, onPico(along, across), radius / MM_PER_UNIT);
 
 function breadboard(): string {
-  const side = 0.34 * SCALE;
+  const side = rounded(0.34 * SCALE);
   const hole = (u: number, v: number): string =>
     `M${rounded(x(u) - side / 2)} ${rounded(y(v) - side / 2)}h${side}v${side}h${-side}z`;
   const holes = times(30, (i) => i + 1).flatMap((u) => [

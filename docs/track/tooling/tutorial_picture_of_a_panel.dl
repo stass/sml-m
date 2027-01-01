@@ -1,0 +1,11 @@
+item(id: :tutorial_picture_of_a_panel, title: "A tutorial's step on the Interstate 75 W or the micro:bit has no picture made from its run", severity: :low) {
+  serves(criterion: "0.1: a guide on the website").
+  tag(name: :tooling).
+  body(text: """
+    web/test/tutorials.mjs draws the picture of a step from the page's own code for the Pico
+    alone, and throws for another board. The panel of the Interstate 75 W is a canvas in the
+    page, so its picture needs the colors of the LEDs as shapes of the SVG: madeInterstate75w
+    is handed what shows them, so the test can hand it another (web/test/drawn.mjs). The first
+    tutorial on such a board (plan O1.12) needs it.
+    """).
+}

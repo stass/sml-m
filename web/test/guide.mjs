@@ -79,7 +79,7 @@ const TEXTS = {
   "docs/guide/two.md": "# Two\n\n## A part\n\n[above](#a-part), [elsewhere](https://other.example/a?b&c)",
   "examples/a/a.sml": "",
 };
-const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}{{allowed}}{{scripts}}{{kind}}{{player}}\n{{text}}";
+const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}{{allowed}}{{head}}{{kind}}{{player}}\n{{text}}";
 const LANDING = '<a href="docs/README.md">';
 
 function built({ list = LIST, texts = {}, landing = LANDING, parts } = {}) {

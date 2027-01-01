@@ -77,7 +77,7 @@ class Drawn {
 
 export function elementOf(markup) {
   const open = [new Drawn("", new Map())];
-  for (const [, end, tag, attributes, closed] of markup.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
+  for (const [, end, tag, attributes, closed, text] of markup.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>([^<]*)/g)) {
     if (end !== "") {
       open.pop();
       continue;
@@ -85,7 +85,9 @@ export function elementOf(markup) {
     const element = new Drawn(tag, new Map([...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])));
     const parent = open.at(-1);
     parent.replaceChildren(...parent.children, element);
-    if (closed === "") open.push(element);
+    if (closed !== "") continue;
+    element.textContent = text;
+    open.push(element);
   }
   return open[0].children[0];
 }

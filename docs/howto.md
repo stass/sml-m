@@ -6842,7 +6842,7 @@ Run from repo root.
   field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
-  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `held.ts` (a plain script before the first control: keeps presses until the page's code hears them, says so where it never comes), `page.ts` (the landing page: list, link, figures),
+  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `board.css` (that of the boards), `held.ts` (a plain script before the first control: keeps presses until the page's code hears them, says so where it never comes), `page.ts` (the landing page: list, link, figures),
   `player.ts` (what runs programs in any page: wiring of editors, Run, board, console; `Page`, `Player` = its interface; its markup = `playerOf` in `build/player.ts`, its programs = the `.sheet`s there; a page w/ it: `tutorial.ts`), `workers.ts` (made, ended),
   `bench_words.ts` (the parts' names), `pointer.ts` (a line + its part marked together), `seat.ts` (which board is drawn + its worker, ended w/ it), `runs.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
   `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each program's two texts: shipped, visitor's, put back), `editor.ts` (a clear
@@ -6896,6 +6896,9 @@ Run from repo root.
 * **A tutorial w/ the board in its page**: `docs/tutorials/NAME.md` + its row w/ `board:`. A step = a `##` section w/ one block `` ```sml FILE.sml `` (the whole program);
   its project file = the last `` ```toml FILE.toml `` up to there (say it again only where it changes). Nothing else is written for the site. `web/build/steps.ts` reads them, `step_images.ts` has `smlmc` build each (`make page-parts`;
   a step that does not build is said w/ `FILE:LINE`), the site builds them again w/ the page's compiler (other bytes -> "stale"). A program's name = `ADDRESS/N/FILE`, under which the reader's text is kept: a step put in between moves the later ones' names.
+  New step -> its play in `web/test/plays.mjs` (rows `[MS, does | sees | pictured, ...]`), a picture `![what is to be seen](pictures/NAME-N.svg)` in its section, `web/test/tutorials.mjs` (needs `BUILD/page-site` + `bin/smlmc`), which
+  fails w/ the right picture in `BUILD/page-site-check/tutorials/`: look at it, copy it to `docs/tutorials/pictures/`. `drawn.mjs` = the picture, from `web/pico.ts` over stand-ins + the rules of `web/board.css` (the look of every drawn board); the Pico alone so far:
+  a panel is a canvas, which a picture needs as dots. `meeting.mjs` = both sides of a run on a clock of the test's own, shared w/ `conversation.mjs`. A change of the Pico's drawing or of its rules makes every picture stale.
   `web/tutorial.ts` = the page's code (which step, where the player stands; `aside#player` is in the HTML hidden, so w/o script the page is its text), look in `guide.css` (`#player`). A board whose picture is higher than the Pico's (a screen on it) needs a width of its own there, or the texts below it have no room.
 * **The published page** is <https://sml-m.org/>, GitHub's static pages by the file `CNAME` of the site (<https://stass.github.io/sml-m/> leads on to it), up before the release by the owner's word (what it was
   built from: tracker `page_hosting_and_address`). It does not follow `master`: each publication replaces the

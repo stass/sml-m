@@ -9,6 +9,8 @@ each word.
 
 ## 1. The light is on while you hold the button
 
+![The button is held down, and the light is on](pictures/a-button-and-a-light-1.svg)
+
 A program has two files. The project file, `light.toml`, says what is joined to which pin:
 
 ```toml light.toml
@@ -43,6 +45,8 @@ on until you press.
 
 ## 2. Each press switches the light
 
+![Nobody holds the button any more, and the light is still on](pictures/a-button-and-a-light-2.svg)
+
 Now a press switches the light on, and the next one off. So the program has to remember two things: whether the light is
 on, and whether the button was down a moment ago. The wires stay, and so does `light.toml`.
 
@@ -69,6 +73,8 @@ fun main {button : Pin.input, lamp : Pin.output} =
 **Try it:** let the light be on at the start. One word in the last line does it.
 
 ## 3. Something else goes on meanwhile
+
+![The light is on, and so is the small one on the Pico, beside its USB plug](pictures/a-button-and-a-light-3.svg)
 
 The Pico has a small light of its own, called `LED` here. It is to blink, while the button goes on working. In one loop the
 two would be in each other's way: while the program waits for the next blink, it would miss a press. So each gets a

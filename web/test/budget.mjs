@@ -43,7 +43,7 @@ export function filesOfBoard(site, board) {
 // landing page's.
 function filesOfFirstStep(site, page, { board }) {
   const code = filesOf(site).filter((name) => name.endsWith(".js") && !COMPILER.test(name));
-  return [...code, "tutorial.js", `${board}.wasm`, ...allOf(site).filter((name) => name.startsWith(page.replace("index.html", "1/")))];
+  return [...code, "tutorial.js", "board.css", `${board}.wasm`, ...allOf(site).filter((name) => name.startsWith(page.replace("index.html", "1/")))];
 }
 const tutorialAt = (page) => pages.find(({ at, board }) => board !== undefined && page === `${at}index.html`);
 

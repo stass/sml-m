@@ -136,7 +136,7 @@ function refuseForeign(directory: string): void {
 // The files that the site has as they are elsewhere.
 function copied(into: string): void {
   mkdirSync(join(into, "fonts"), { recursive: true });
-  for (const name of ["page.css", "guide.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
+  for (const name of ["page.css", "board.css", "guide.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
   for (const path of globSync(join(WEB, "fonts/*.{woff2,txt}"))) copyFileSync(path, join(into, "fonts", basename(path)));
   for (const { name } of boards) copyFileSync(join(modules, `page_${name}.wasm`), join(into, `${name}.wasm`));
   copyFileSync(compiler, join(into, "page_compiler.js"));

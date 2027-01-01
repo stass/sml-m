@@ -5,7 +5,8 @@
 @font-face { font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 400 700; font-stretch: 62% 125%; }
 @font-face { font-family: MCode; src: url("fonts/mplus-1-code.woff2") format("woff2"); font-weight: 400 700; }
 
-:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; --gap: 32px; --figure: 366px; --text: minmax(0, 11fr) minmax(0, 12fr); }
+:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; }
+:root { --gap: 32px; --figure: 366px; --text: minmax(0, 11fr) minmax(0, 12fr); }
 /* A line of 77 letters of a program has room in the middle, and one of 75 beside the
    bar of a program that scrolls. */
 @media (min-width: 1400px) { :root { --figure: 336px; --text: 514px minmax(0, 1fr); } }
@@ -110,56 +111,8 @@ pre, .program, .scroll { scrollbar-width: auto; }
 #out .board::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 7px; }
 .honest { font-size: 13px; line-height: 1.4; margin-top: 10px; }
 
-/* The board, printed in the page's own inks. */
-#board svg { display: block; width: 100%; height: auto; overflow: visible; font-family: Archivo, sans-serif; font-stretch: 62%; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
-.bread .body, .strip, .usb, .bulb { fill: var(--pale); }
-.bread .gap, .pad, .ring, .part, .silk { fill: var(--sun); }
-.bread .holes { opacity: .55; }
-.bread .plus { fill: var(--red); }
-.usb { stroke: var(--ink); stroke-width: 1.6; }
-.cable { stroke: var(--ink); stroke-width: 13; fill: none; }
-.chip { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.silk.name { font: 900 13px Shoulders; }
-.pin text { font-weight: 700; }
-.pin .ground { opacity: .72; }
-.over { fill: transparent; }
-.pin:hover .over { fill: var(--ink); fill-opacity: .16; }
-.wire { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: miter; }
-.tip { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
-.wire.hot, .tip.hot { stroke: var(--red); }
-.lit .signal.wire { stroke-width: 5.5; }
-.away { visibility: hidden; }
-.lead { fill: none; stroke: var(--ink); stroke-width: 1.4; }
-.resistor { fill: var(--sun); stroke: var(--ink); stroke-width: 1.2; }
-.band.red, .bulb.red { fill: var(--red); }
-.bulb { stroke: var(--ink); stroke-width: 1.8; }
-.shine { fill: none; stroke: var(--ink); stroke-width: 1.2; }
-
-/* The panel of the Interstate 75 W, whose LEDs the page paints, and the board under it. */
-.wall { background: var(--ink); padding: calc(100% * 8 / 336); }
-.wall canvas { display: block; width: 100%; height: auto; }
-.ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
-.lines { stroke: var(--ink); stroke-width: .8; }
-
-/* The micro:bit V2, whose LEDs and buttons are larger than they are. */
-.lamp { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.finger text { font-weight: 700; }
-.face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
-.letter { font: 900 22px Shoulders; }
-
-[data-part=button] .cap { fill: var(--red); }
-[data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
-.face [data-part=button].down .cap { r: 18px; }
-.tick { stroke: var(--ink); stroke-width: 1.4; }
-[data-part=potentiometer] .cap { stroke: var(--sun); stroke-width: 1.1; }
-.hand { fill: none; stroke: var(--red); stroke-width: 5; }
-[data-part=buzzer] .ring { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.mouth, .pitch, .hertz { fill: var(--sun); }
-.pitch { font: 900 17px Shoulders; }
-.wave { fill: none; stroke: var(--red); stroke-width: 3; }
-.slot { fill: var(--sun); }
-.plate { fill: var(--red); }
-.dots, .led rect { fill: var(--pale); }
+/* The board, whose own look is in board.css. */
+#board svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* What a hand takes hold of.  A finger on it moves it, and not the page. */
 #board { position: relative; }
 .key, #grip { position: absolute; z-index: 1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

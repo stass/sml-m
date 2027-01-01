@@ -110,8 +110,8 @@ function refuseNamesOf(player: string, file: string, headings: readonly Heading[
 
 // What is allowed to a page with a board beyond what any page is.
 const ALLOWED = "script-src 'self'; connect-src 'self'; worker-src 'self'; ";
-const scriptsFor = (top: string): string =>
-  `<script src="${top}held.js"></script>\n<script type="module" src="${top}tutorial.js"></script>\n<link rel="modulepreload" href="${top}player.js">\n`;
+const headFor = (top: string): string =>
+  `<link rel="stylesheet" href="${top}board.css">\n<script src="${top}held.js"></script>\n<script type="module" src="${top}tutorial.js"></script>\n<link rel="modulepreload" href="${top}player.js">\n`;
 
 const mapOf = (addresses: readonly string[]): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -177,8 +177,8 @@ export function guideOf(
       text: tutorial === undefined ? html : ABSENT + html,
       beginning: escaped(headings[0]!.anchor),
       learn: way(at, entrance.at), source,
-      ...(tutorial === undefined ? { allowed: "", scripts: "", kind: "" }
-        : { allowed: ALLOWED, scripts: scriptsFor(top), kind: " tutorial" }),
+      ...(tutorial === undefined ? { allowed: "", head: "", kind: "" }
+        : { allowed: ALLOWED, head: headFor(top), kind: " tutorial" }),
     })];
   }));
   texts.set("sitemap.xml", mapOf(["", ...pages.map(({ at }) => at)]));

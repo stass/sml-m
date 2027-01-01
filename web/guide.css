@@ -63,8 +63,8 @@ article img { display: block; width: 176px; height: auto; }
   article { grid-column: 4 / -1; }
 }
 /* A page with a board in it.  A step's program in the text has a red edge while it is the one
-   on the board. */
-.try > pre { border-top-color: var(--ink); }
+   on the board, and its picture is the board of a moment of its run. */
+.tutorial article img { width: 336px; max-width: 100%; }
 .try.shown > pre { border-top-color: var(--red); }
 .try .ways { margin-top: 10px; align-items: center; }
 .try .ways .do { margin: 0; padding: 8px 16px 9px; text-decoration: none; }
