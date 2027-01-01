@@ -14,28 +14,29 @@
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, extname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
 import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
-import { foreignIn } from "./origins.ts";
+import { pages } from "./guide.ts";
+import { letters, wordmark } from "./letters.ts";
+import { foreignIn, tagsOf } from "./origins.ts";
+import { barFor, filled, guideOf, type Guide } from "./pages.ts";
 import { escaped, painted } from "./paint.ts";
 import { playerOf, sheetForLink } from "./player.ts";
-import { docsIn, releaseOf, withoutLinks } from "./release.ts";
+import { Refusal, refuse } from "./refusal.ts";
+import { ADDRESS, releaseOf, withoutGuideLinks, withoutLinks } from "./release.ts";
 import { tuneFigure } from "./tune.ts";
 
 const WEB = join(import.meta.dirname, "..");
 
 // The kinds of file on the site: those that a browser reads for more to ask for, which
-// are looked through, and those that it does not.
+// are looked through, and those that it does not.  The map of the site is a search engine's.
 const READ = [".css", ".html", ".js", ".svg"];
-const NOT_READ = [".img", ".places", ".txt", ".wasm", ".woff2"];
+const NOT_READ = [".img", ".places", ".txt", ".wasm", ".woff2", ".xml"];
 
 // The ways by which a text becomes markup, of which the page's code uses none.
 const MARKUP = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTML\w*|srcdoc|DOMParser|createContextualFragment|document\.write\w*)\b/;
-
-class Refusal extends Error {}
-const refuse = (why: string): never => { throw new Refusal(why); };
 
 const places = process.argv.slice(2);
 if (places.length !== 8) throw new Error("usage: site.ts VERSION TABLES TYPESCRIPT MODULES COMPILER IMAGES WORK SITE");
@@ -105,15 +106,11 @@ function compiled(contacts: Readonly<Record<string, Contacts>>, into: string): v
   if (status !== 0) refuse(`the page's code is not well typed:\n${stdout}`);
 }
 
-// The page's text, in which each {{NAME}} stands for a part, and each part has a place.
-function filled(text: string, parts: Readonly<Record<string, string>>): string {
-  const left = new Set(Object.keys(parts));
-  const page = text.replace(/\{\{([\w.]+)\}\}/g, (_, name: string) => {
-    left.delete(name);
-    return parts[name] ?? refuse(`index.html wants a part that there is not: ${name}`);
-  });
-  if (left.size > 0) refuse(`index.html has no place for ${[...left].join(", ")}`);
-  return page;
+// What of a file of the site a browser could ask for by itself.  The landing page is looked
+// at whole, but for its links to the repository.
+function askedIn(name: string, text: string): string {
+  if (name === "index.html") return withoutLinks(text);
+  return name.endsWith(".html") ? tagsOf(withoutGuideLinks(text)) : text;
 }
 
 function refuseForeign(directory: string): void {
@@ -122,15 +119,16 @@ function refuseForeign(directory: string): void {
     const kind = extname(path);
     if (NOT_READ.includes(kind)) continue;
     if (!READ.includes(kind)) refuse(`${basename(path)} is of a kind that the site has not`);
-    const foreign = foreignIn(kind === ".html" ? withoutLinks(read(path)) : read(path));
-    if (foreign.length > 0) refuse(`${basename(path)} names another site: ${foreign.join(", ")}`);
+    const name = relative(directory, path);
+    const foreign = foreignIn(askedIn(name, read(path)));
+    if (foreign.length > 0) refuse(`${name} names another site: ${foreign.join(", ")}`);
   }
 }
 
 // The files that the site has as they are elsewhere.
 function copied(into: string): void {
   mkdirSync(join(into, "fonts"), { recursive: true });
-  for (const name of ["page.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
+  for (const name of ["page.css", "guide.css", "mark.svg"]) copyFileSync(join(WEB, name), join(into, name));
   for (const path of globSync(join(WEB, "fonts/*.{woff2,txt}"))) copyFileSync(path, join(into, "fonts", basename(path)));
   for (const { name } of boards) copyFileSync(join(modules, `page_${name}.wasm`), join(into, `${name}.wasm`));
   copyFileSync(compiler, join(into, "page_compiler.js"));
@@ -195,6 +193,16 @@ const chosenAmong = (examples: readonly Example[]): Record<"tabs" | "says", stri
   says: examples.map(({ name, says }, i) => `<p data-of="${name}"${i === 0 ? "" : " hidden"}>${escaped(says)}</p>`).join(""),
 });
 
+function placed({ texts, pictures }: Guide, into: string): void {
+  const place = (name: string): string => {
+    const path = join(into, name);
+    mkdirSync(dirname(path), { recursive: true });
+    return path;
+  };
+  for (const [name, text] of texts) writeFileSync(place(name), text);
+  for (const [name, file] of pictures) copyFileSync(file, place(name));
+}
+
 function written(): void {
   const answers = builtInPage();
   const projects = new Map(examples.map((example) => [example, projectOf(example, answers.get(example.name)!)]));
@@ -212,8 +220,9 @@ function written(): void {
   copied(next);
   shipped(answers, next);
   compiled(contacts, next);
-  const page = filled(read(join(WEB, "index.html")), {
-    ...release,
+  const { headline, download, source } = release;
+  const landing = filled("index.html", read(join(WEB, "index.html")), {
+    headline, download, source, address: ADDRESS, letters, wordmark, sections: barFor(""),
     ...chosenAmong(examples),
     ...playerOf(
       [...projects].map(([{ name, board }, { text, libraries }]) => ({ name, board, libraries, program: program(name), project: text })),
@@ -225,9 +234,10 @@ function written(): void {
     "lamp.sml": painted(program("lamp")),
     tune: tuneFigure(program("tune")),
   });
-  const gone = docsIn(page, release).filter((path) => !existsSync(path));
-  if (gone.length > 0) refuse(`index.html leads to pages that there are not: ${gone.join(", ")}`);
-  writeFileSync(join(next, "index.html"), page);
+  const template = read(join(WEB, "guide.html"));
+  const foreign = foreignIn(template);
+  if (foreign.length > 0) refuse(`guide.html names another site: ${foreign.join(", ")}`);
+  placed(guideOf(pages, template, landing, release), next);
   refuseForeign(next);
   renameSync(next, site);
 }

@@ -6823,7 +6823,7 @@ Run from repo root.
   `teller.ts` (for a screen reader: `#shows` = each part now, `#voice` = what is new, paced; `console.ts` tells it all that it prints),
   `text.ts` (the one funnel for foreign text; the build refuses `innerHTML` + its like), `console.ts`, `marks.ts`, `figures.ts` (the three figures below). `web/build/site.ts` = the build: `drawing_BOARD.ts`
   the pictures (`shapes.ts`), `release.ts` what is said of the release + the links to the repository (from `SMLM_RELEASE` alone), `examples.ts` the list of examples (tab, sentences), `boards.ts` the boards: contacts compared w/ each one's header, TypeScript -> JavaScript,
-  `origins.ts` refuses a file that names another site (an `https:` link too, but `<a href>` to the repository: `{{source}}`, `{{docs}}/PAGE` in `index.html`; a `PAGE` not in the tree is refused). Tests in `make check-web`:
+  `origins.ts` refuses a file that names another site (in `index.html` an `https:` link too, but `<a href>` to the repository, `{{source}}`). Tests in `make check-web`:
   `web/test/conversation.mjs` (both sides + the real module on a clock of its own; each example under
   a hand against `page_runner_BOARD`, the native board),
   `web/test/site.mjs` (seeded faults of the build), `web/test/editing.mjs` (texts, marks, the compiler's worker in a thread:
@@ -6853,6 +6853,12 @@ Run from repo root.
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once
   nested, so work due at once goes through a `MessageChannel`.
+* **The guide on the site** = the files of `docs/` in the list `web/build/guide.ts`, a row each: `file`, `at` (address below the site's, `section/words/`, stays once published), `title`, `description`.
+  New page -> the file + its row + a link to it from another page (else "no page leads to"); every `.md` of `docs/guide` + `docs/language` has a row. Opening pages: `docs/README.md` (`learn/`),
+  `docs/language/for-programmers.md`, `docs/boards.md`, `docs/tutorials.md`, `docs/language/README.md` (`reference/`).
+  A link names a file, relative, as on GitHub (`web/index.html`: from `docs/` on); no page -> the repository. `markdown.ts` = the reader, few forms, refuses others w/ `FILE:LINE`
+  (no italics, no HTML, no quotation, no rule, no bare address; `` ` `` for a word meant as such); `pages.ts` = links, anchors as GitHub's, bar, `sitemap.xml`, `CNAME`; `letters.ts` = the name's shapes, both templates;
+  `web/guide.html` + `guide.css` (over `page.css`); `refusal.ts` = the build's one way to fail. The site's address: `ADDRESS` in `release.ts` alone. Tests: `web/test/guide.mjs` (needs `BUILD/page-site` alone), a drive in `browsers.mjs`.
 * **The published page** is <https://stass.github.io/sml-m/>, up before the release by the owner's word (what it was
   built from: tracker `page_hosting_and_address`). It does not follow `master`: each publication replaces the
   files of branch `gh-pages` w/ those of a checked build (`make check-web`). The owner reports that it works on mobile,

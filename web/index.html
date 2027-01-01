@@ -10,6 +10,7 @@
 <title>SML/M: small typed programs for microcontroller boards</title>
 <meta name="description" content="SML/M is a small typed language for microcontroller boards. Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen.">
 <meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="{{address}}">
 <link rel="icon" type="image/svg+xml" href="mark.svg">
 <link rel="stylesheet" href="page.css">
 <!-- Before the first control: it keeps what is pressed until the page can hear it. -->
@@ -20,11 +21,7 @@
 </head>
 <body>
 <svg class="shapes" aria-hidden="true">
-  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
-  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
-  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
-  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
-  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+  {{letters}}
   <!-- The boards of the list, each by what a person tells it by. -->
   <symbol id="a-pico" viewBox="0 0 84 36"><rect width="80" height="36" x="4"/><path class="pads" d="M7 2.5H82M7 33.5H82"/><rect class="sun" y="12" width="11" height="12"/><rect class="sun" x="40" y="11" width="14" height="14"/><circle class="red" cx="19" cy="9" r="2.6"/></symbol>
   <symbol id="a-microbit" viewBox="0 0 72 58"><rect width="72" height="58" rx="7"/><path class="grid" d="M26 13H48M26 18.500H48M26 24H48M26 29.500H48M26 35H48"/><circle class="red" cx="12" cy="25" r="5.5"/><circle class="red" cx="60" cy="25" r="5.5"/><rect class="sun" y="44" width="72" height="1.5"/><g class="sun"><circle cx="9" cy="51.5" r="3.5"/><circle cx="22.5" cy="51.5" r="3.5"/><circle cx="36" cy="51.5" r="3.5"/><circle cx="49.5" cy="51.5" r="3.5"/><circle cx="63" cy="51.5" r="3.5"/></g></symbol>
@@ -45,8 +42,9 @@
     <path d="M5 20h1M2 22h4"/>
   </svg>
   <header class="head">
-    <h1><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg><span class="line">small typed programs<br>for small boards</span></h1>
+    <h1>{{wordmark}}<span class="line">small typed programs<br>for small boards</span></h1>
     <p class="lead-in">Write a short program, press Run, and a board blinks, reads a sensor or draws on a screen. A mistake stops one part of the program and names its line, and the rest goes on.</p>
+    <p class="state">{{headline}}. <a href="docs/README.md">Learn SML/M</a> says where to begin.</p>
   </header>
   <div class="tools" id="tools">
     <div class="tabs" id="tabs" role="group" aria-label="Examples">{{tabs}}<button type="button" aria-pressed="false" data-example="shared" hidden>From a link</button></div>
@@ -56,7 +54,7 @@
     <p class="keys" id="keys">In the text, Ctrl+Enter runs the program, and Tab leaves the text.</p>
   </div>
   <div class="stage">
-    <nav aria-label="Page"><span>{{headline}}</span><a href="#begin">Begin</a><a href="#guide">Guide</a><a href="#source">Source</a></nav>
+    <nav aria-label="Sections">{{sections}}</nav>
     {{stage}}
     <div class="tries"><h2>three to try</h2><p>Choose <b>Blink</b> first.</p>
     <ol>
@@ -130,18 +128,19 @@
     <li><code>smlm run</code><span>builds the program and puts it on the board over USB</span></li>
   </ol>
   <p>Before that, the board gets its firmware, once. {{download}}</p>
-  <p>New to all of this? <a href="{{docs}}/guide/README.md">The guide</a> begins with a Raspberry Pi Pico in its box, and says what to buy.</p>
+  <p>New to all of this? <a href="docs/guide/README.md">The guide</a> begins with a Raspberry Pi Pico in its box, and says what to buy.</p>
 </div></section>
 </main>
 
 <footer class="row">
   <svg class="end" viewBox="0 0 377 250" aria-hidden="true"><use href="#mark" width="377" height="250"/></svg>
   <div id="guide"><h2>guide</h2><ul>
-    <li><a href="{{docs}}/guide/1-first-blink.md">Blink an LED</a>, from a board in its box</li>
-    <li><a href="{{docs}}/guide/4-a-button.md">Read a button</a></li>
-    <li><a href="{{docs}}/guide/7-a-screen.md">Write on a small screen</a></li>
-    <li><a href="{{docs}}/language/tones.md">Play a tune</a></li>
-    <li><a href="{{docs}}/language/README.md">Everything else</a>, page by page</li></ul></div>
+    <li><a href="docs/README.md">Learn SML/M</a>: where to begin</li>
+    <li><a href="docs/guide/1-first-blink.md">Blink an LED</a>, from a board in its box</li>
+    <li><a href="docs/guide/4-a-button.md">Read a button</a></li>
+    <li><a href="docs/guide/7-a-screen.md">Write on a small screen</a></li>
+    <li><a href="docs/language/tones.md">Play a tune</a></li>
+    <li><a href="docs/language/README.md">Everything else</a>, page by page</li></ul></div>
   <div id="source"><h2>source</h2><ul>
     <li><a href="{{source}}">The language, the runtime and every example</a></li>
     <li><a href="license.txt">BSD 2-Clause license</a></li>

@@ -1,0 +1,12 @@
+item(id: :guide_boxes_by_key, title: "In Safari a wide table or program of the guide may not scroll by key", severity: :low) {
+  serves(criterion: "0.1: a guide on the website").
+  body(text: """
+    On the site's guide pages a table or a block of code that is wider than the page scrolls
+    sideways in its own box (web/guide.css, `.table` and `article pre`). Chromium and Firefox let
+    the Tab key stop at such a box by themselves; whether Safari does is not tried. The landing
+    page gives its own blocks `tabindex="0"`. In the guide that would be some 600 stops, most of
+    them at boxes that do not scroll.
+    First try it in Safari, in a narrow window. If the box cannot be reached, the build can give
+    the attribute to the blocks with a line longer than the page's width alone.
+    """).
+}

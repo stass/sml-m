@@ -11,13 +11,23 @@ import { examples } from "../build/examples.ts";
 const FIRST_SCREEN_BYTES = 300_000;
 const FIRST_BOARD_BYTES = 1_000_000;
 const OTHER_BOARD_BYTES = 110_000;
+const GUIDE_PAGE_BYTES = 100_000;
 
 const [first] = examples;
 // What the page asks for only once its first example runs, or when a visitor asks.
 const COMPILER = /^(?:compil|page_compiler)/;
 const isAsked = (name) => /\.(?:img|places)$/.test(name) ? name.startsWith(`${first.name}.`) : !/\.txt$/.test(name);
 
-const filesOf = (site) => globSync("**", { cwd: site }).filter((name) => statSync(join(site, name)).isFile()).sort();
+const allOf = (site) => globSync("**", { cwd: site }).filter((name) => statSync(join(site, name)).isFile()).sort();
+// A page of the guide is a visit of its own, and the landing page asks for nothing of it.
+const isGuides = (name) => /\/index\.html$|^(?:guide\.css|pictures\/.*|sitemap\.xml|CNAME)$/.test(name);
+const filesOf = (site) => allOf(site).filter((name) => !isGuides(name));
+
+// What a page of the guide asks for: itself, its styles with their letters, its pictures.
+function filesOfPage(site, page) {
+  const pictures = [...readFileSync(join(site, page), "utf8").matchAll(/<img src="(?:\.\.\/)*([^"]*)"/g)].map(([, name]) => name);
+  return [page, "page.css", "guide.css", "mark.svg", ...allOf(site).filter((name) => name.endsWith(".woff2")), ...new Set(pictures)];
+}
 
 // What is asked for once a program for the board is chosen, and not before: its module and
 // what the compiler made of its examples.
@@ -43,6 +53,7 @@ export function weighed(site, faults = {}) {
     ["the first screen", firstScreen(site), FIRST_SCREEN_BYTES],
     ["all for the first board", firstBoards(site), FIRST_BOARD_BYTES],
     ...OTHERS.map((name) => [`what ${name} adds`, filesOfBoard(site, name), OTHER_BOARD_BYTES]),
+    ...allOf(site).filter((name) => name.endsWith("/index.html")).map((name) => [name, filesOfPage(site, name), GUIDE_PAGE_BYTES]),
   ].map(([what, names, most]) => ({ what, bytes: compressed(names), most }));
 }
 

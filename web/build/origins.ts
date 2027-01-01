@@ -15,3 +15,8 @@ const plain = (text: string): string => text.replace(/\\\/|\\2f ?|&#(?:47|x2f);/
 
 export const foreignIn = (text: string): string[] =>
   [...plain(text).matchAll(ADDRESS)].map(([address]) => address).filter((address) => !NO_PLACE.includes(address));
+
+// The tags of a page whose text can speak of addresses, as a guide's does, and that has no
+// script and no style written into it: there a browser asks for nothing that is text.  Each
+// < and > of the text is escaped.
+export const tagsOf = (page: string): string => (page.match(/<[^>]*>/g) ?? []).join("\n");

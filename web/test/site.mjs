@@ -61,6 +61,8 @@ test("a file that names another site is refused", () => {
     ["link", "web/index.html", 'href="license.txt"', 'href="https:&#47;&#47;other.example"'],
     ["like_ours", "web/index.html", '<a href="{{source}}">', '<a href="https://github.com/stass/sml-m.other.example/"></a><a href="{{source}}">'],
     ["way_out", "web/index.html", '<a href="{{source}}">', '<a href="{{source}}/../../../../other.example"></a><a href="{{source}}">'],
+    ["guides_style", "web/guide.html", "</head>", "<style>@import url(https://other.example/a.css);</style></head>"],
+    ["guides_picture", "web/guide.html", "<article>", '<article><img src="https://other.example/a.png">'],
     ["picture", "web/index.html", "<main>", '<img src="{{source}}/other.example.png"><main>'],
   ];
   for (const [name, file, right, wrong] of seeds) {
@@ -113,7 +115,7 @@ test("a part of the page's text without a place is refused", () => {
 });
 
 test("a link to a page of docs/ that is not there is refused", () => {
-  assert.match(saidOf("gone", "web/index.html", "/guide/4-a-button.md", "/guide/4-a-knob.md"), /pages that there are not: docs\/guide\/4-a-knob\.md/);
+  assert.match(saidOf("gone", "web/index.html", "/guide/4-a-button.md", "/guide/4-a-knob.md"), /index\.html leads to what is not there: docs\/guide\/4-a-knob\.md/);
 });
 
 // All that the page says of a release follows from the version: before the first, and of one.
@@ -129,14 +131,17 @@ test("the version alone makes the page a release's", () => {
     .map(({ parentPath, name }) => relative(site, join(parentPath, name))).sort();
   assert.deepEqual(files(second), files(first));
   const differ = files(first).filter((name) => !readFileSync(join(first, name)).equals(readFileSync(join(second, name))));
-  assert.deepEqual(differ, ["index.html"]);
+  // A page of the guide leads to the sources of the version, and says nothing else of it.
+  assert.ok(differ.includes("index.html"));
+  const withoutSources = (site, name) => readFileSync(join(site, name), "utf8").replace(/(?<=\/(?:tree|blob)\/)(?:master|v0\.1)\b/g, "");
+  for (const name of differ.filter((name) => name !== "index.html")) assert.equal(withoutSources(second, name), withoutSources(first, name));
 
   const before = readFileSync(join(first, "index.html"), "utf8");
   const after = readFileSync(join(second, "index.html"), "utf8");
-  assert.match(before, /<nav [^>]*><span>Nothing is released yet<\/span>/);
+  assert.match(before, /<p class="state">Nothing is released yet\./);
   assert.match(before, /There is no download yet/);
   assert.doesNotMatch(before, /releases\/|blob\/v|tree\/v/);
-  assert.match(after, /<nav [^>]*><span><a href="[^"]*\/releases\/tag\/v0\.1">SML\/M 0\.1<\/a><\/span>/);
+  assert.match(after, /<p class="state"><a href="[^"]*\/releases\/tag\/v0\.1">SML\/M 0\.1<\/a>\./);
   assert.doesNotMatch(after, /released yet|no download|\/master\b/);
   assert.equal(releaseOf("0.1; else"), undefined);
 });

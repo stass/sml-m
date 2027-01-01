@@ -23,7 +23,7 @@ you have: a board, and the parts beside it.
 
 The small screen is one of 128 by 64 dots with the chip SSD1306 ([which screen](screens.md)).
 
-**Nobody has played these games on a board yet.** They are played on a computer that stands in for the
+**Of these games only Wall has been played on a board**, a T-Deck. All are played on a computer that stands in for the
 screen, the buttons and the sensor, each time that SML/M is tested. Each picture is what a game showed
 there, dot by dot. The pictures are files in the directory `pictures` beside this page, and a browser
 opens them.

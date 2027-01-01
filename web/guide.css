@@ -1,0 +1,81 @@
+/* The pages of the guide, over the looks of page.css: the bar of sections, the headings
+   of a page beside its text, and the text. */
+
+.guide > header { align-items: end; padding-top: 24px; padding-bottom: 30px; }
+.guide .name { display: block; width: fit-content; }
+.guide .name:hover { background: none; }
+.guide .name:hover .wordmark { fill: var(--red); }
+.guide .wordmark { width: 190px; }
+.guide nav { grid-column: 2 / -1; flex-wrap: wrap; gap: 0 30px; margin: 0; font-size: 18px; }
+/* The section that the page is in has the slant of the name before it. */
+nav [aria-current]::before { content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 5px; background: var(--red); clip-path: polygon(0 100%, 58% 0, 100% 0, 42% 100%); vertical-align: -1px; }
+
+/* For who goes by key: past the bar and the headings. */
+.skip { position: absolute; left: 32px; top: -60px; z-index: 1; background: var(--ink); color: var(--sun); padding: 8px 14px; font-weight: 700; }
+.skip:focus { top: 0; }
+
+.contents { grid-column: 1; align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow: auto; border-top: 4px solid var(--ink); padding-top: 10px; font-size: 15px; }
+.contents summary { font-weight: 700; cursor: pointer; }
+.contents ul { list-style: none; padding: 0; margin-top: 6px; }
+.contents li { border-top: 1px solid var(--ink); }
+.contents a { display: block; padding: 5px 0 6px; text-decoration: none; }
+/* Beside the text the headings are always there, and nothing opens or closes them. */
+@media (min-width: 1101px) { @supports selector(::details-content) {
+  .contents::before { content: "On this page"; font-weight: 700; }
+  .contents summary { display: none; }
+  .contents ::details-content { content-visibility: visible; display: block; height: auto; }
+} }
+
+article { grid-column: 2 / -1; min-width: 0; padding-bottom: 40px; font-size: 17px; line-height: 1.55; }
+article > :is(p, ul, ol) { max-width: 44em; }
+article > * + * { margin-top: 16px; }
+article h1 { font-size: 72px; line-height: .9; max-width: 14em; text-wrap: balance; }
+article h1 + * { margin-top: 24px; }
+article h2 { font-size: 40px; margin-top: 52px; border-top: 4px solid var(--ink); padding-top: 14px; max-width: none; }
+article h3 { font-size: 20px; margin-top: 32px; }
+article :is(ul, ol) { padding-left: 26px; }
+article li + li { margin-top: 7px; }
+article li > :is(p, pre, ul, ol, .table) { margin-top: 10px; }
+article ul > li::marker { content: "/  "; color: var(--red); font: 900 18px Shoulders, Impact, sans-serif; }
+article ol > li::marker { font-weight: 700; }
+/* Code in a line of text, and a program.  What is wider than the page goes sideways in its
+   own box. */
+article :not(pre) > code { background: var(--pale); padding: 1px 4px; font-size: .84em; line-height: inherit; overflow-wrap: anywhere; }
+article pre { overflow: auto; background: var(--pale); border-top: 4px solid var(--ink); padding: 12px 16px 14px; max-width: 748px; font-size: 13.5px; line-height: 20px; tab-size: 2; }
+article :is(h1, h2):not(pre) > code { background: none; padding: 0; font: inherit; }
+article a code { text-decoration: inherit; }
+article a:hover code { background: none; }
+.table { overflow: auto; }
+article table { border-collapse: collapse; font-size: 15px; line-height: 1.45; border-bottom: 2px solid var(--ink); }
+article th { text-align: left; vertical-align: bottom; border-bottom: 4px solid var(--ink); }
+article td { vertical-align: top; border-top: 1px solid var(--ink); }
+article :is(th, td) { padding: 7px 18px 8px 0; min-width: 7em; max-width: 34em; }
+article :is(th, td):last-child { padding-right: 0; }
+article table code { overflow-wrap: normal; }
+article img { display: block; width: 176px; height: auto; }
+
+.guide > footer.row { display: flex; flex-wrap: wrap; gap: 4px 30px; border-top: 4px solid var(--ink); padding-top: 18px; padding-bottom: 40px; font-size: 15px; }
+
+@media (max-width: 1240px) {
+  .guide > header .name { grid-column: 1 / span 3; }
+  .guide nav { grid-column: 4 / -1; }
+  .contents { grid-column: 1 / span 3; }
+  article { grid-column: 4 / -1; }
+}
+/* No room beside the text: the headings stand before it, closed. */
+@media (max-width: 1100px) {
+  .guide > .row { display: block; }
+  .guide > header { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: center; }
+  .contents { position: static; max-height: none; margin-bottom: 26px; border-bottom: 1px solid var(--ink); padding-bottom: 8px; }
+}
+@media (max-width: 760px) {
+  .guide > header { padding-top: 16px; padding-bottom: 14px; }
+  .guide .wordmark { width: 130px; }
+  .guide nav { order: 0; width: 100%; justify-content: space-between; gap: 0 10px; font-size: 16px; }
+  .contents summary, .contents a { padding: 12px 0; }
+  article h1 { font-size: 46px; }
+  article h2 { font-size: 34px; margin-top: 40px; }
+  article { font-size: 16px; }
+  article img { width: 104px; }
+  article pre { font-size: 13px; padding: 10px 12px 12px; }
+}

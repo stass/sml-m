@@ -1233,6 +1233,7 @@ check-web: web check-page-compiler
 	SITE='$(PAGE_SITE)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
 	    RUNNERS='$(abspath $(BUILD))/runtime/plain' WORK='$(PAGE_SITE)-check/conversation' \
 	    '$(NODE)' --test web/test/conversation.mjs
+	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/guide' '$(NODE)' --test web/test/guide.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/editing' '$(NODE)' --test web/test/editing.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs

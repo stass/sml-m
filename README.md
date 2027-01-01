@@ -344,7 +344,7 @@ handed its pin.
   [examples/roll](examples/roll/roll.sml) you tilt that board to roll a marble to a light.
   [examples/bends](examples/bends/bends.sml) is a racer whose road runs to the horizon.
   [A list](docs/language/games.md#choose-a-game) shows a picture of each and the parts it needs.
-  Nobody has played them on a board yet.
+  Of these only `wall` has been played on a board, a T-Deck.
 - **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
   [a sensor of distance](docs/language/distance.md) and
   [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`

@@ -131,7 +131,7 @@ On two of them a few pins need care:
   another. For a button take a `P1` pin. If it has to be one of these, read it at the
   ticks of a timer.
 * **Some pins admit only some pulls**, because the board itself holds them. On the
-  Alif, a button works on the contacts named `P13_`*n* and `P14_`*n*, and on `P0_0` to
+  Alif, a button works on the contacts named `P13_n` and `P14_n`, `n` any number, and on `P0_0` to
   `P0_2`, `P0_4`, `P0_5`, `P1_0` to `P1_3`, `P1_7`, `P3_6`, `P6_3`, `P6_5` and `P8_2`. The
   contacts named `C` and `CK` pass through a part that keeps the last level, so most
   of them take `"none"` alone. On the PDK, `P2.07` admits no `"up"`.

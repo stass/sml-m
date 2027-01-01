@@ -38,11 +38,11 @@ svg { fill: var(--ink); }
 .wordmark { display: block; width: 100%; max-width: 372px; }
 h1 .line { display: block; margin-top: 18px; }
 .lead-in { margin-top: 14px; max-width: 26em; }
+.state { margin-top: 8px; font-weight: 700; }
 .head { grid-column: 2; }
 .tools { grid-column: 2; margin-top: 22px; min-width: 0; }
 .stage { grid-column: 3; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; }
 nav { display: flex; gap: 20px; font-weight: 700; margin-bottom: 14px; }
-nav span { margin-right: auto; font-weight: 400; }
 
 /* Two rows of five are the examples.  A program that came in a link has a row below them. */
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
@@ -255,9 +255,9 @@ footer h2 { margin-bottom: 14px; }
   .row > *, .sheet, .code { max-width: 100%; min-width: 0; }
   .top { padding-top: 18px; padding-bottom: 40px; }
   .stage, .tools { display: contents; }
-  nav { order: -2; margin: -12px 0 2px; font-size: 14px; gap: 8px; align-items: center; }
+  nav { order: -2; margin: -12px 0 2px; gap: 8px; justify-content: space-between; }
   .head { order: 0; }
-  .head .lead-in { font-size: 15px; margin-top: 8px; }
+  .head :is(.lead-in, .state) { font-size: 15px; margin-top: 8px; }
   h1, h2 { font-size: 36px; }
   h1 .line { margin-top: 10px; }
   .big { font-size: 58px; margin-bottom: 20px; }

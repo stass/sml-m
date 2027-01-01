@@ -27,3 +27,8 @@ export const painted = (program: string): string => paintedProgram(program.trimE
 const drawn = (lines: Painted): string => lines.map((line) => `<span>${line.map(marked).join("")}\n</span>`).join("");
 export const drawnProgram = (text: string): string => drawn(paintedProgram(text.trimEnd()));
 export const drawnProject = (text: string): string => drawn(paintedProject(text.trimEnd()));
+
+// A text that stands in a page to be read and copied, each line as it is.
+const colored = (lines: Painted): string => lines.map((line) => line.map(marked).join("")).join("\n");
+export const coloredProgram = (text: string): string => colored(paintedProgram(text));
+export const coloredProject = (text: string): string => colored(paintedProject(text));

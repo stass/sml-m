@@ -1,0 +1,11 @@
+item(id: :page_run_lost_once_in_firefox, title: "Once, in Firefox, a press on Run behind an edit built nothing", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    web/test/browsers.mjs, "the three things to try do what the page says", Firefox, 390 wide, on
+    a Mac with a load of 64: after the second edit and a click on Run the page still said
+    "Changed. Press Run." 20 s later. The whole file passed when it was run again, and so did 48
+    runs of this drive alone, four at a time. Not known: whether the click missed Run, which
+    stays at the top while the page scrolls, or the page lost it. If it comes again, have the
+    drive say what lies under the pointer as it comes down.
+    """).
+}

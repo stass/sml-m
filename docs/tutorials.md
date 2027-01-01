@@ -1,0 +1,41 @@
+# Tutorials
+
+Each page here builds something, one step after the other, and shows every program whole.
+
+## First steps with a Raspberry Pi Pico
+
+[First steps](guide/README.md) is for whoever has never programmed or never wired anything. Each page uses what the one
+before it built:
+
+1. [The first blink](guide/1-first-blink.md): a light goes on and off.
+2. [What the words mean](guide/2-what-the-words-mean.md): the light flashes as you want it.
+3. [A change, and a mistake](guide/3-a-change-and-a-mistake.md): the light beats like a heart.
+4. [A button](guide/4-a-button.md) switches the light.
+5. [Two things at once](guide/5-two-things-at-once.md): it blinks, and presses are counted meanwhile.
+6. [A sensor](guide/6-a-sensor.md): the computer shows the temperature.
+7. [A screen](guide/7-a-screen.md): the Pico shows it by itself.
+8. [Where to go next](guide/8-where-to-go-next.md).
+
+## Games
+
+[A small game on a small screen](language/games.md) builds a game with a ball and a bat in four steps, and then shows
+a snake, a flier, a ship among rocks, a road that bends and a marble to roll. They are for a Raspberry Pi Pico with a small
+screen, a micro:bit V2 with nothing wired, and a LilyGO T-Deck.
+
+## One part, and a program for it
+
+| You have | Page |
+|---|---|
+| A push button | [Reading a button](language/buttons.md) |
+| A knob, or a thumb joystick | [Reading a voltage](language/analog.md) |
+| A strip or a ring of color LEDs, such as NeoPixels | [Lighting a strip of color LEDs](language/color-leds.md) |
+| A piezo buzzer | [Playing a tune](language/tones.md) |
+| A servo, a stepper motor, or two motors for a robot | [Servos, motors and a robot](language/motors.md) |
+| A DHT11, a DHT22 or a BME280 | [Measuring temperature and humidity](language/climate.md) |
+| An HC-SR04 | [Measuring a distance](language/distance.md) |
+| A PIR motion detector, a relay or a rain plate | [A motion detector, a relay and a rain plate](language/relay-and-detectors.md) |
+| A small screen with an SSD1306 | [Text and pictures on a small screen](language/screens.md) |
+| A display of two lines, LCD1602 | [Letters on a character display](language/lcd.md) |
+| A DS3231 | [The date and the time](language/clock.md) |
+
+Not each of these games and parts has been seen working on a board. [What was tried](tried.md) says which have.

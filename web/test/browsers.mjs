@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { examples } from "../build/examples.ts";
+import { pages, sections } from "../build/guide.ts";
 import { secondPage } from "./second_page.mjs";
 import { BOARDS, filesOfBoard, firstScreen } from "./budget.mjs";
 import { madeInternet, PAGE } from "./internet.mjs";
@@ -412,8 +413,10 @@ async function anotherPage(visitor, internet) {
   await says(visitor, "This is your own text. Press Run.");
 }
 
+// Once round the page is fewer stops than these.
+const MOST_TABS = 60;
 async function tabTo(visitor, name, key = "Tab") {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < MOST_TABS; i++) {
     if (await visitor.ask(FOCUS) === name) return;
     await visitor.press(key);
   }
@@ -464,6 +467,31 @@ async function keysAlone(visitor) {
   await lightComes(visitor, 0, 0);
 }
 
+// What of the page reaches past the window, but for what lies in a box that goes sideways.
+const WIDER = () => {
+  const isInBox = (element) => {
+    const box = element.parentElement.closest("pre, .table, svg");
+    return box !== null && getComputedStyle(box).overflowX !== "visible";
+  };
+  return [...document.querySelectorAll("body > :not(.shapes), body > :not(.shapes) *")]
+    .filter((element) => element.getBoundingClientRect().right > innerWidth + 1 && !isInBox(element))
+    .map((element) => element.outerHTML.slice(0, 80));
+};
+
+// Every page of the guide is read, from the bar of the landing page on.
+async function everyGuidePage(visitor, internet) {
+  await visitor.open(PAGE);
+  const bar = await visitor.ask(() => [...document.querySelectorAll("nav a")].map((link) => link.href));
+  assert.deepEqual(bar, sections.map(({ at }) => PAGE + at));
+  for (const { at } of pages) {
+    await visitor.open(PAGE + at);
+    assert.ok(internet.files.includes(`${at}index.html`));
+    assert.deepEqual(await visitor.ask(WIDER), [], `${at} is wider than the window`);
+    const shown = await visitor.ask(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
+    assert.ok(shown, `${at} lacks a picture`);
+  }
+}
+
 // One drive by a new visitor, which has to leave nothing that went wrong in the page and
 // nothing asked for that is no file of the site.
 async function visit(engine, viewport, drive, faults) {
@@ -497,6 +525,7 @@ const DRIVES = {
   "a link for another board runs on that one": linkOfAnotherBoard,
   "another page holds the player with a program of its own": anotherPage,
   "the keys alone do all of it": keysAlone,
+  "every page of the guide is read": everyGuidePage,
 };
 
 // A text of the site with a fault in it.
@@ -509,8 +538,8 @@ const withScript = changed("<script ", '<script src="http://elsewhere.test/count
 const ELSEWHERE = /(?:GET http:\/\/|a way to )elsewhere\.test/;
 const POLICY = / *<meta http-equiv="Content-Security-Policy"[^>]*>/;
 
-// Each fault, the drive that has to see it, and in which words; and the one engine in which
-// it is a fault, where the others take it.
+// Each fault, the drive that has to see it, and in which words; the window, where it is not
+// the wide one; and the one engine in which it is a fault, where the others take it.
 const SEEDS = {
   "a script of another site": {
     drive: firstVisit, faults: { "index.html": withScript }, said: /the policy refuses http:\/\/elsewhere\.test/,
@@ -558,6 +587,9 @@ const SEEDS = {
   "a compiler that comes before a change": {
     drive: anotherPage, faults: { "player.js": changed("when === page.compiler", "true") }, said: /asked for before a change/,
   },
+  "a table of the guide with no box of its own": {
+    viewport: NARROW, drive: everyGuidePage, faults: { "guide.css": changed(".table { overflow: auto; }", "") }, said: /is wider than the window/,
+  },
   "a board that comes before Run": {
     drive: linkMadeAndOpened, faults: { "player.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); seat.worker();") }, said: /board_worker\.js/,
   },
@@ -574,9 +606,9 @@ test("the page in browsers", { concurrency: true, timeout: 300_000 }, async (t) 
           for (const [what, drive] of Object.entries(DRIVES)) await t.test(what, () => visit(engine, viewport, drive));
         })),
         t.test("the seeded faults are seen", async (t) => {
-          for (const [what, { only = name, drive, faults, said }] of Object.entries(SEEDS)) {
+          for (const [what, { only = name, viewport = WIDE, drive, faults, said }] of Object.entries(SEEDS)) {
             if (only !== name) continue;
-            await t.test(what, () => assert.rejects(visit(engine, WIDE, drive, faults), said));
+            await t.test(what, () => assert.rejects(visit(engine, viewport, drive, faults), said));
           }
         }),
       ]);
