@@ -4499,7 +4499,9 @@ Run from repo root.
   `smlm_analog_greatest`; a board's file has its reference,
   `smlm_analog_full_scale`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look; its
   registers on QEMU: `rp2350/test_analog_block.c`.
-  Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails.
+  Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails; on a Pico
+  `rp2040_analog_pico`, from A1 on (A0 = a kit's knob), w/ the margin of its rippling supply.
+  Trap: one read of a Pico W's high rail may be over 1% low (PFM regulator, light load): no driver fault.
   Zephyr: `zephyr/analog.c` over `glue/analog.c` (`adc_read_async`, a counted
   `k_busy_wait`, one look; never the plain `adc_read`: it sleeps w/o a bound); channels
   = `zephyr,user` `io-channels` of the overlay, held to `nrf54l15/board.h` by

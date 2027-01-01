@@ -29,8 +29,20 @@
 
 #define	CASE	"board_analog"
 
-/* What a driven rail may be off by: 40 of 4,095 counts, 1% of the scale. */
-enum { MARGIN = 640, MARGIN_MICROVOLTS = 33000 };
+/*
+ * The first input with nothing wired, and how far below the upper rail one reading may
+ * lie of a pad that drives itself there.  A Pico's supply ripples at a small load, on a
+ * Pico W to 74 of 4,095 counts below its mean, so one reading there has 80; and its first
+ * input is left to a knob.
+ */
+#ifdef SMLM_RP2_ANALOG_ON_A_PICO
+enum { FIRST = 1, BELOW = 1280, BELOW_MICROVOLTS = 66000 };
+#else
+enum { FIRST = 0, BELOW = 640, BELOW_MICROVOLTS = 33000 };
+#endif
+
+/* How far above the lower rail it may lie on either board: 40 counts, 1% of the scale. */
+enum { ABOVE = 640, ABOVE_MICROVOLTS = 33000 };
 
 /* What a pull of some 60 kilohms leaves of a rail, against the pad's leakage. */
 enum { PULLED_LOW_MOST = 200000, PULLED_HIGH_LEAST = 2500000 };
@@ -112,11 +124,11 @@ near_rail(uint32_t input, bool high)
 {
 	const uint32_t part = read(input), volts = microvolts(input);
 
-	if (high ? part < UINT16_MAX - MARGIN || part > UINT16_MAX :
-	    part > MARGIN)
+	if (high ? part < UINT16_MAX - BELOW || part > UINT16_MAX :
+	    part > ABOVE)
 		return (fail("a rail read as", part));
-	if (high ? volts < 3300000 - MARGIN_MICROVOLTS || volts > 3300000 :
-	    volts > MARGIN_MICROVOLTS)
+	if (high ? volts < 3300000 - BELOW_MICROVOLTS || volts > 3300000 :
+	    volts > ABOVE_MICROVOLTS)
 		return (fail("a rail in microvolts", volts));
 	return (true);
 }
@@ -125,21 +137,21 @@ near_rail(uint32_t input, bool high)
 static bool
 rails(uint32_t inputs)
 {
-	for (uint32_t alone = 0; alone < inputs; alone++)
+	for (uint32_t alone = FIRST; alone < inputs; alone++)
 		for (uint32_t high = 0; high < 2; high++) {
-			for (uint32_t i = 0; i < inputs; i++)
+			for (uint32_t i = FIRST; i < inputs; i++)
 				drive(i, (i == alone) == (high != 0));
 			settle();
-			for (uint32_t i = 0; i < inputs; i++)
+			for (uint32_t i = FIRST; i < inputs; i++)
 				if (!near_rail(i, (i == alone) == (high != 0)))
 					return (fail("of the input", i));
 		}
-	smlm_port_test_value(CASE, "low rail, part", (drive(0, false), settle(),
-	    read(0)));
-	smlm_port_test_value(CASE, "low rail, microvolts", microvolts(0));
-	smlm_port_test_value(CASE, "high rail, part", (drive(0, true), settle(),
-	    read(0)));
-	smlm_port_test_value(CASE, "high rail, microvolts", microvolts(0));
+	smlm_port_test_value(CASE, "low rail, part",
+	    (drive(FIRST, false), settle(), read(FIRST)));
+	smlm_port_test_value(CASE, "low rail, microvolts", microvolts(FIRST));
+	smlm_port_test_value(CASE, "high rail, part",
+	    (drive(FIRST, true), settle(), read(FIRST)));
+	smlm_port_test_value(CASE, "high rail, microvolts", microvolts(FIRST));
 	return (true);
 }
 
@@ -147,7 +159,7 @@ rails(uint32_t inputs)
 static bool
 pulls(uint32_t inputs)
 {
-	for (uint32_t i = 0; i < inputs; i++) {
+	for (uint32_t i = FIRST; i < inputs; i++) {
 		const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + i;
 		uint32_t up, down;
 
@@ -232,11 +244,11 @@ times(void)
 	systick_hw->rvr = M0PLUS_SYST_RVR_BITS;
 	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
 	    M0PLUS_SYST_CSR_ENABLE_BITS;
-	drive(0, true);
+	drive(FIRST, true);
 	settle();
 	for (uint32_t i = 0; i < 1000; i++) {
-		cycles = cycles_of(0, &answer);
-		if (answer < UINT16_MAX - MARGIN)
+		cycles = cycles_of(FIRST, &answer);
+		if (answer < UINT16_MAX - BELOW)
 			return (fail("one of many reads", answer));
 		if (cycles > most)
 			most = cycles;
@@ -254,7 +266,7 @@ times(void)
 	for (uint32_t i = 0; i < 20; i++) {
 		/* The conversion before is done, and the console's work too. */
 		settle();
-		cycles = cycles_of(0, &answer);
+		cycles = cycles_of(FIRST, &answer);
 		if (cycles > most)
 			most = cycles;
 		if (cycles > SLOW_CALL_CYCLES)
@@ -265,25 +277,25 @@ times(void)
 	smlm_port_test_value(CASE, "most cycles of an overdue read", most);
 	settle();
 	/* What the high input's conversion gives is no answer of the low one's. */
-	drive(1, false);
+	drive(FIRST + 1, false);
 	for (uint32_t i = 0; i < 100; i++) {
 		settle();
-		(void)read(0);
+		(void)read(FIRST);
 		/* The low input's calls fall anywhere in the conversion. */
 		busy_wait_at_least_cycles(i * 10);
 		for (uint32_t j = 0; j < 4; j++) {
-			answer = read(1);
-			if (answer > MARGIN)
+			answer = read(FIRST + 1);
+			if (answer > ABOVE)
 				return (fail("another input's answer", answer));
 		}
 	}
 	converter_clock(false);
-	answer = read(0);
-	if (answer < UINT16_MAX - MARGIN)
+	answer = read(FIRST);
+	if (answer < UINT16_MAX - BELOW)
 		return (fail("after an overdue read", answer));
 	adc_hw->cs = 0;
 	settle();
-	cycles = cycles_of(0, &answer);
+	cycles = cycles_of(FIRST, &answer);
 	systick_hw->csr = 0;
 	smlm_port_test_value(CASE, "switched off, cycles", cycles);
 	return ((cycles <= CALL_CYCLES && answer == 0) ||
@@ -309,6 +321,6 @@ smlm_port_test_run(void)
 	smlm_port_test_value(CASE, "inputs", inputs);
 	settle();
 	temperature();
-	return (smlm_port_test_report(CASE, inputs > 1 && rails(inputs) &&
+	return (smlm_port_test_report(CASE, inputs > FIRST + 1 && rails(inputs) &&
 	    pulls(inputs) && times()));
 }

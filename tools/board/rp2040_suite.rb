@@ -217,6 +217,7 @@ module Rp2040Suite
     plain_case("input pins, seed: a handler that rings no doorbell", "seed_input_unrung",
                failed_at("board_input: woken late, us")),
     plain_case("analog inputs at the rails", "analog", outcome(:passed)),
+    plain_case("analog inputs at the rails, by a Pico's table and with its A0 left alone", "analog_pico", outcome(:passed)),
     plain_case("analog inputs, seed: the converter's own count", "seed_analog_count", failed_at("board_analog: a rail read as")),
     plain_case("analog inputs, seed: another board's reference", "seed_analog_reference",
                failed_at("board_analog: a rail in microvolts")),

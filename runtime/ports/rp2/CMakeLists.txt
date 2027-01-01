@@ -726,9 +726,12 @@ smlm_rp2_recorder_tests(rp2040 board_pico.c recorder_tests)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait
-# for the converter's flag, and of a conversion begun while another is at work.
+# for the converter's flag, and of a conversion begun while another is at work; and the
+# same on a Pico, by its table, with a knob on A0.
 set(analog test_analog.c)
 smlm_rp2040_port_test(analog ${analog} engine)
+smlm_rp2040_port_test(analog_pico "${analog};board_pico.c" engine
+    SMLM_RP2_ANALOG_ON_A_PICO)
 smlm_rp2040_port_test(seed_analog_count
     "${analog};${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c" engine
     SMLM_ANALOG_SEED_COUNT)
@@ -738,7 +741,7 @@ smlm_rp2040_port_test(seed_analog_unbounded "${analog};analog.c" engine
     SMLM_RP2_SEED_WAIT_UNBOUNDED)
 smlm_rp2040_port_test(seed_analog_overdue "${analog};analog.c" engine
     SMLM_RP2_SEED_OVERDUE_TAKEN)
-set_target_properties(rp2040_analog rp2040_seed_analog_count
+set_target_properties(rp2040_analog rp2040_analog_pico rp2040_seed_analog_count
     rp2040_seed_analog_reference rp2040_seed_analog_unbounded
     rp2040_seed_analog_overdue PROPERTIES SMLM_ARENA_BYTES 98304)
 

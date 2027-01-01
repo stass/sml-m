@@ -17,5 +17,6 @@ item(id: :pico_reads_its_own_rail_low, title: "On a Pico WH two reads in a hundr
   """).
   idea(name: :the_regulator_ripples,
        claim: "The Pico's switching regulator ripples at a small load, which reaches a driven pad at once and the converter's reference through a filter; settled by the same 1,000 reads with the supply loaded by some tens of milliamperes, or with a meter on the 3.3 V contact, and by the KB2040, whose count should be 0",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412: 13 to 28 of 1,000 reads low at a small load, 0 of 2,000 with twelve free pads at 16, 31 or 62 MHz and nothing else changed; the rail under the pad's pull-up climbs in some 20 us and falls for 70 to 110 us, 74 of 4,095 counts below its mean at the most. Interrupts held off, a rest of 1 ms, another input before and a second read change nothing. The load in milliamperes was not measured, and the KB2040 was not there").
+  closed(as: :done, note: "The board's supply, not the driver. The Pico's case, rp2040_analog_pico, has a margin from that board's figures and leaves A0 to the knob; it passed ten runs of ten on the Pico WH and is in rp2040_suite. docs/language/analog.md says what one reading may be off by and has the mean of some.").
 }

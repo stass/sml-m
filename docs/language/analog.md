@@ -33,6 +33,39 @@ Two functions read it, and each measures once:
   KB2040 and the Pico it is as true as the 3.3 V supply, whose real voltage the board
   does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths.
 
+## One reading may be off by two hundredths
+
+A knob that nobody turns does not give the same number each time. On a Pico W
+single readings lay up to about 1,100 below the mean, out of 65,535: almost two
+hundredths of the whole turn. The board's supply goes up and down a little while
+the board has little to do. The knob follows it at once, and the voltage that the
+converter compares with follows slowly. A Pico and a Pico 2 have a supply of the
+same kind; nobody has measured theirs.
+
+Often that does not matter: a light that is a hundredth too dark looks the same.
+Where it does, take the mean of a few readings with a pause between them. A second
+reading at once does not help, because the supply is still low:
+
+```sml
+(* The mean of 16 readings, a millisecond apart. *)
+fun steady knob =
+  let
+    fun sum (0, total) = total
+      | sum (n, total) =
+          ( Process.sleep (Time.fromMilliseconds 1)
+          ; sum (n - 1, total + Analog.read knob) )
+  in
+    sum (16, 0) div 16
+  end
+```
+
+On the same Pico W the mean of 16 such readings stayed within about 300 of 65,535, half a
+hundredth. It was measured with a test firmware, not with this program.
+
+A program that switches something at a level, such as a fan at half a turn, switches
+back and forth while the knob stands there. Give it the mean too, and let it switch on
+at one level and off at one that is two hundredths lower.
+
 ## A broken converter reads as 0 V
 
 The part of the chip that measures can fail. If it does not answer in its time,

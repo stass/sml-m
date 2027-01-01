@@ -30,11 +30,18 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no An
     them, and what a hang does until then is a limit that the page states.
     The driver's fault that the review of this design found is pwm_slice_left_on_a_held_pad.
 
+    The analog case of a Pico (test_analog.c, SMLM_RP2_ANALOG_ON_A_PICO) has the margin that the
+    ripple of a Pico W's supply asks for, and leaves A0 to a knob. The Pico 2 has a supply of the
+    same kind (its datasheet, 5.4), so P1.22 begins with that margin and records the board's own.
+
     Owed by hand, and no part of the item's proof: a strip, a knob and a servo wired to a Pico 2.
     A page says "not tried" of each until a person has tried it.
     """).
   idea(name: :stopped_slice_takes_wrap_at_once,
        claim: "A stopped slice of the RP2350 goes by a new wrap at once, as the RP2040's does and pico-sdk says of both, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
+       verdict: :untested, evidence: "").
+  idea(name: :pico_power_save_off,
+       claim: "With GPIO 23 of a plain Pico or a Pico 2 high the regulator switches all the time and no read of a driven rail lies 40 counts low; settled by the analog case's 1,000 reads on such a board with that pad driven high. On a Pico W the wireless chip has that line",
        verdict: :untested, evidence: "").
   idea(name: :analog_pad_does_not_leak_on_a2,
        claim: "With its input buffer off, an analog pad of a chip of revision A2 does not leak (erratum E9), so the converter reads the lower rail under the pad's own pull-down, the pad coming from the upper rail; settled by plan row P1.22 on the Pico 2, whose chip is of that revision, with the input left on by the claim as the seed",
