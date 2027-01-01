@@ -55,6 +55,7 @@
    %{workspace_root}/libraries/screen/screen.sml
    %{workspace_root}/libraries/screen/screen.toml
    %{workspace_root}/libraries/servo/servo.sml
+   %{workspace_root}/libraries/sound/sound.sml
    spleen.sml
    %{workspace_root}/libraries/stepper/stepper.sml
    %{workspace_root}/libraries/strip/strip.sml

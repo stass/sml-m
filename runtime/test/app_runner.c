@@ -106,6 +106,7 @@
 #include "engine_start.h"
 #include "runner_devices.h"
 #include "runner_motion.h"
+#include "runner_sound.h"
 #include "smlmicro.h"
 #include "section_file.h"
 
@@ -118,6 +119,7 @@ static uint64_t	stop_at = SMLM_NEVER;
 /* The runs from one take of what the app said to the next; 0 for no take. */
 static uint64_t	takes;
 
+/* A reading of the clock, up to which a loudspeaker has played. */
 static void
 print_reading(uint64_t now)
 {
@@ -126,6 +128,7 @@ print_reading(uint64_t now)
 	if (now != last)
 		printf("clock %" PRIu64 "\n", now);
 	last = now;
+	runner_sound_until(now);
 }
 
 /* The one app of the engine. */

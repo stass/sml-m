@@ -1507,10 +1507,13 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_sound.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_streams.c
     ${PROJECT_SOURCE_DIR}/ports/page/ssd1306.c)
 target_include_directories(smlm_runner_devices INTERFACE
-    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/page)
+    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/page
+    ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_runner_devices INTERFACE smlm_bluetooth_check
     smlm_bluetooth_devices smlm_kinds)
 add_executable(engine_runner engine_runner.c engine_start.c)

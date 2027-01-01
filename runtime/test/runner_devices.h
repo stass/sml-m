@@ -28,6 +28,7 @@
  * with the name of the end policy that the project file states, which is no act of
  * a process.  The waves that such an output makes are those of a counter of 8 ns,
  * or, in a runner of a port's arithmetic (runner_waves.h of the port), that port's.
+ * The loudspeaker has a clock and a header of its own (runner_sound.h).
  * The kinds are a release's and those that the differential test of apps declares.
  */
 

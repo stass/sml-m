@@ -1014,7 +1014,7 @@
 (test
  (name test_sounds)
  (modules test_sounds)
- (libraries core driver cli tables app_testing alcotest))
+ (libraries core driver cli shipped_libraries tables app_testing alcotest))
 
 (test
  (name test_libraries)

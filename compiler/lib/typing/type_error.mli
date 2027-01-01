@@ -214,8 +214,9 @@ type problem =
           declares [main], as a program does *)
   | Library_structure_taken of { library : string; structure : string }
       (** a library whose structure every program has without it *)
-  | Library_without_recordings
-      (** a library of sounds with no type that a file's bytes can become *)
+  | Library_without_recordings of { is_shipped : bool }
+      (** a library of sounds with no type that a file's bytes can become; of one
+          that ships, a person has no source to change *)
   | Duplicate_signature_name
       (** a signature name bound twice in one declaration *)
   | Duplicate_specification

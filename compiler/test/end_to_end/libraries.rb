@@ -6,7 +6,7 @@
 # joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280,
 # veml7700, lcd and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
 # the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
-# given, the end that it goes to, and what a part is sent:
+# given, the end that it goes to, and what a part is sent, and sound, whose samples they print:
 #
 #   - the servo and the robot of EXAMPLES follow the knob and the sensor, and the servo is
 #     still while nobody turns the knob;
@@ -44,7 +44,11 @@
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
 #     own and from the runners' DHT22 and DHT11, return;
 #   - the programs of PROGRAMS that take plain readings return, each call that had to wait
-#     said one line, and a sensor that never answers is asked again and again after that.
+#     said one line, and a sensor that never answers is asked again and again after that;
+#   - the samples of each sound of the program of PROGRAMS that plays effects are those that the
+#     pitches and lengths make one by one, in whole blocks, none of them late; a play returns
+#     when its sound is over and a start at once, or when a long sound has found room; a
+#     process that starts waits for the sound of the one before it; and the steps are few.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -164,6 +168,20 @@ class LibraryActs
       end
     end
     sent.join(" ").match?(/dots( turn)+ dots/)
+  end
+
+  # What a loudspeaker is told of each sound, which begins with a cut that is not refused: the
+  # blocks of samples, each with the clock when it was handed over.  What comes before the first
+  # cut is a sound too.
+  def sounds
+    clock = 0
+    @lines.each_with_object([[]]) do |line, sounds|
+      case line
+      when /\Aclock (\d+)\z/ then clock = $1.to_i
+      when "0 0 called 0 0 = 0" then sounds << []
+      when /\A0 0 closed 0 2 sent (\S+)\z/ then sounds.last << [clock, [$1].pack("H*").bytes]
+      end
+    end.then { |before, *sounds| before.empty? ? sounds : [before, *sounds] }
   end
 
   # How the process ended, and the end policy that each output went to.
@@ -1439,6 +1457,93 @@ class ShippedLibraries
     end
   end
 
+  def effects_are_played
+    source = File.join(@programs, "library_sound")
+    holds("effects", acts_of(source)) { played?(_1) }
+    { "a wave that begins again at each block" => ["write (room, block, left, done, up, still, sum)", "write (room, block, left, done, false, 0, 0)"],
+      "a pitch that is not added up" => ["sum + samples * pitch - half", "0"],
+      "a sweep that stays" => ["if from = to then from", "if true then from"],
+      "a wave at the full scale" => ["flat 0wxAF", "flat 0wx80"],
+      "a pitch that is too high" => ["Int.min (4000, pitch)", "pitch"],
+      "a block for each part of a row" => ["write (room, free - now, rest, 0, false, 0, 0)", "beginning rest"],
+      "a sound behind the one before it" => ["until (Samples.cut, speaker)", "()"],
+      "a play that does not wait for the end" => ["until (Samples.over, speaker)", "()"],
+      "a room that is empty before the library comes back" => ["rest (restFor place)", "rest 300"],
+      "a start that waits for the end" => ["hand (speaker, beginning sound) )", "hand (speaker, beginning sound); until (Samples.over, speaker) )"],
+      "a rest that is longer than the sound needs" => ["rest (restFor place)", "rest 128"] }.each do |what, change|
+      caught("#{what}, of an effect", acts_of(source, libraries: { "sound" => [change] })) { played?(_1) }
+    end
+  end
+
+  # The samples of each sound of library_sound, in its order.
+  EFFECTS = [[[1000, 1000, 100]], [[440, 440, 250]], [[600, 150, 200]], [[150, 600, 1000]], [], [[440, 440, 257]],
+             [[523, 523, 100], [0, 0, 50], [659, 659, 7], [20, 4000, 30], [0, 0, 3], [4000, 4000, 20]]].freeze
+
+  # The samples of a wave from one pitch to another, one by one: of a tone by the number of each,
+  # and of a sweep by adding up the pitch, which changes at the end of each half wave.
+  def wave(from, to, length)
+    count = 16 * length
+    return [0xFF] * count if from.zero?
+    return Array.new(count) { |at| (at * from / 8000).even? ? 0xAF : 0x2F } if from == to
+
+    sum, pitch, up = 0, from, true
+    Array.new(count) do |at|
+      sum, pitch, up = sum - 8000, from + (to - from) * at / count, !up if sum >= 8000
+      sum += pitch
+      up ? 0xAF : 0x2F
+    end
+  end
+
+  def played?(acts)
+    sounds = acts.sounds
+    told = sounds.map { |blocks| blocks.flat_map(&:last) }
+    words = acts.timed_words
+    moments = words.map(&:first)
+    lasted = [0, *moments].each_cons(2).map { |from, to| to - from }
+    told == EFFECTS.map { |pieces| pieces.flat_map { wave(*_1) } } && sounds.all? { whole?(_1) && in_time?(_1) } &&
+      words.map(&:last) == ["played", "begun", "swept", "begun, and long", "silent", "begun, and a little long"] &&
+      lasted.zip([100..130, 0..0, 200..250, 740..900, 0..0, 32..70]).all? { |time, wanted| wanted.cover?(time) } &&
+      acts.ending == ["returned"] && acts.ends == { "speaker" => "finish" }
+  end
+
+  # Every block but the last has all the samples that it has room for.
+  def whole?(blocks) = blocks[..-2].all? { |_, samples| samples.size == 512 }
+
+  # Each block comes before those that went ahead of it have been heard.
+  def in_time?(blocks)
+    ahead = 0
+    blocks.all? { |clock, samples| (ahead += samples.size) && clock - blocks.first.first <= (ahead - samples.size) / 16 }
+  end
+
+  def a_sound_is_waited_for_by_the_next_process
+    source = File.join(__dir__, "sounds/again")
+    begun = lambda do |acts, moments|
+      acts.sounds.size == 2 && moments.cover?(acts.sounds.last.first.first) && acts.sounds.uniq { _1.map(&:last) }.size == 1
+    end
+    holds("a sound behind that of an ended process", acts_of(source)) { begun.(_1, 200..240) }
+    cut = [["end = \"finish\"", "end = \"cut\""]]
+    holds("a sound behind one that is cut with its process", acts_of(source, project: cut)) { begun.(_1, 8..50) }
+    caught("a cut that was refused and is not made again",
+           acts_of(source, libraries: { "sound" => [["(rest 8; until (ask, speaker))", "()"]] })) { begun.(_1, 200..240) }
+  end
+
+  # The steps of a second, waits included: 60 for each half wave of a tone, 75 of a sweep, and few
+  # where nothing sounds.
+  def an_effect_takes_few_steps
+    source = File.join(__dir__, "sounds/again")
+    runner = File.join(@runners, "app_runner_counts")
+    once = [["on_exit = \"restart\"\nrestart_limit = 1\nrestart_window_ms = 60000\n", ""]]
+    steps = lambda do |sound, **changes|
+      program = [["Sound.start (speaker, Sound.tone (440, 200))", "Sound.play (speaker, #{sound})"]]
+      acts_of(source, runner:, project: once, program:, lines: SHOWN_LINES, **changes).on_the_desk.steps
+    end
+    { "Sound.tone (880, 1000)" => 1760 * 60, "Sound.sweep (600, 150, 1000)" => 750 * 75, "Sound.tone (0, 1000)" => 11_000 }.each do |sound, most|
+      taken = steps.(sound)
+      wrong(sound, "it takes #{taken} steps, more than #{most}") unless taken.between?(1, most)
+      wrong("#{sound}, sample by sample", "it is not found out") if steps.(sound, libraries: { "sound" => [["val run = 64", "val run = 1"]] }) <= most
+    end
+  end
+
   def an_exchange_past_the_room_ends_the_process
     source = File.join(@programs, "library_registers")
     # Nothing goes before the reading, so no other fault can end the process.
@@ -1689,6 +1794,9 @@ checked.the_air_is_measured
 checked.the_light_is_measured
 checked.letters_are_printed
 checked.a_clock_is_set_and_read
+checked.effects_are_played
+checked.a_sound_is_waited_for_by_the_next_process
+checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read
 checked.a_key_is_waited_for

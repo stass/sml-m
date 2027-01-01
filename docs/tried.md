@@ -60,6 +60,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `lcd` | not tried | | |
 | `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `melody` | not tried | | |
+| `piano` | not tried | | |
 | `rainbow` | Adafruit Feather RP2040 DVI | On the board's own LED, one pixel, by eye. | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `rainbow` | Raspberry Pi Pico W | On a kit's ring of 16 color LEDs, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
 | `remote` | not tried | On a BBC micro:bit V2 it ran with no LED joined to `P0`; a laptop connected and wrote to it three times | |
@@ -106,6 +107,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `screen` | Raspberry Pi Pico W | `Screen.print` on a kit's SSD1306, by eye. An earlier form: text and a graph too | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |
 | `screen` | LilyGO T-Deck | An earlier form: pictures, text and `Screen.frame` on its color screen, of which a person looked at one picture | `records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `servo` | Raspberry Pi Pico W | A kit's servo of 9 g followed a knob, by eye, with `steady.sml` of the record, which keeps to angles from 10 to 170 | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942` |
+| `sound` | not tried | | |
 | `spleen` | LilyGO T-Deck | The letters of `screen`, readable in all four sizes | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `stepper` | not tried | | |
 | `strip` | Adafruit Feather RP2040 DVI | `rainbow` on the board's own LED, one pixel, by eye. | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |

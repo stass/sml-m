@@ -145,19 +145,24 @@ let refusals () =
     "p.toml:1:1: libraries names sound, and there is no such library: the project has no file \
      sound/sound.sml, smlmc ships no library, and nothing is fetched";
   let no_recordings =
-    "sound/sound.sml:1:1 (library shipped with smlmc): [sounds] of the project file makes a value of the type \
+    "sound/sound.sml:1:1 (library of the project): [sounds] of the project file makes a value of the type \
      `Sound.sound` of each file, and this library has no type for it: write `type sound` in its signature \
      and `datatype sound = Recording of bytes` in its structure, with more cases if you like"
   in
   List.iter
     (fun (what, source) ->
-      refused what ~shipped:[ library_of source ] ~project:with_two "fun main () = ()\n" no_recordings)
+      let files = ("sound/sound.sml", source) :: two_files in
+      refused what ~shipped:[] ~files ~project:with_two "fun main () = ()\n" no_recordings)
     [ ("a library without the type", "structure Sound = struct fun length () = 1 end\n");
       ("a type that is no datatype", "structure Sound = struct type sound = bytes end\n");
       ("a type with a parameter", "structure Sound = struct datatype 'a sound = Recording of bytes | Of of 'a end\n");
       ("no such case", "structure Sound = struct datatype sound = Record of bytes end\n");
       ("a case of another type", "structure Sound = struct datatype sound = Recording of string end\n");
       ("a case of nothing", "structure Sound = struct datatype sound = Recording end\n") ];
+  refused "the library that ships" ~shipped:Shipped_libraries.all ~project:with_two "fun main () = ()\n"
+    "sound/sound.sml:1:1 (library shipped with smlmc): [sounds] of the project file is for recorded sound, and \
+     this library plays effects alone: take [sounds] and its lines out, and make sounds with Sound.tone, \
+     Sound.sweep and Sound.row";
   let sounds_too : Libraries.shipped =
     { name = "sounds"; source = "structure Sounds = struct val x = 1 end\n"; project_file = None }
   in

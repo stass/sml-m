@@ -184,7 +184,7 @@ Three things are general, are no part of a game, and are each a row of the plan.
 
 - **A list of things keeps its order.** `Screen.frame` walks the kept list and the new one together (section 46, "What changed"), and it is right whatever their order. But a list that is turned round at each frame pairs every thing with another one, and both rectangles of each pair are drawn. A fold that puts each rock in front of the ones before it does that without a word of the program saying so. The guide's page says it, and each game's counting test would catch it.
 - **The micro:bit's motion sensor is a part**, and so a library by section 37's table: `lsm303agr`, which `examples/marble` reads as well.
-- **Two speakers are out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`), and the T-Deck's is section 49's (plan row L5.7). *Snake*, *Roll* and *Wall* are silent until then, and their pages say so.
+- **Two speakers are out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`), and the T-Deck's is section 49's (plan rows L5.4t and L5.7). *Snake*, *Roll* and *Wall* are silent until then, and their pages say so.
 
 A ship or a rock that leaves the glass at one edge is cut there, and is at the other edge once its middle is past the first. So the middle of each is always on the glass, and nothing is hit out of sight. Showing both halves is a second thing in the list, which the program adds if it wants it.
 

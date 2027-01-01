@@ -94,6 +94,15 @@ def with_key(code, before)
   { project: { "0x55" => "0x68" }, program: { before => typed + before, /\z/ => ")" } }
 end
 
+# What the keyboard of a T-Deck's piano has the speaker play, over and over, while CODE is held: the
+# first pitch of the sound, by the first half of its wave.
+def plays(code, samples)
+  does(**with_key(code, "run (keys, speaker)\n")) do |acts|
+    sounds = acts.sent(1).select { |block| block.size == 512 }.map { |block| block.take_while { _1 == 0xAF }.size }
+    "a half wave has #{sounds.uniq} samples" unless sounds.size > 10 && sounds.include?(samples)
+  end
+end
+
 # The registers of a clock at five past six in the evening, on 1 January 2027.
 AT_FIVE_PAST_SIX = [0, 0, 0x05, 0x18, 1, 0x01, 0x01, 0x27].freeze
 
@@ -294,6 +303,11 @@ PLAYS = {
       elsif acts.calls(2, 0) != [[[1], []]] then "the light is #{acts.calls(2, 0)}"
       end
     end
+  ],
+  "sounds.md" => [
+    RUNS,
+    all(example("piano"), plays(0x61, 31), plays(0x20, 16)),
+    says("1", "2", "3", every: 1000)
   ],
   "spi.md" => [example("dial")],
   "programs-with-libraries.md" => [

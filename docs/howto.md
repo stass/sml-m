@@ -4912,12 +4912,16 @@ Run from repo root.
 * **Sound** (`Samples.output`, `basis/kinds/samples.toml`, design 49): the one driver
   `ports/pins/samples.{h,c}`; `samples.h` = a port's contract (`smlm_samples_port_t`: `silent_runs`,
   `open`, `stopped`, `start`, `stop`, `lock`, `unlock`; one `smlm_samples_ended (output)` per start), a board's
-  row = `SMLM_SAMPLES_ENTRY`. No board has it yet (plan L5.7), nor the app runner (L5.4t). Everything is in the place,
+  row = `SMLM_SAMPLES_ENTRY`. No board has it yet (plan L5.7). App runner: `runtime/test/runner_sound.{h,c}` = this driver over hardware that plays by the runner's clock (one a image; time passes at clock readings only; a wait for its watch alone never ends). Everything is in the place,
   `smlm_samples_output_t`: 8 blocks of 512, 2 runs of 128 levels that `start` rewrites as I2S frames in
   place. A run is made + handed over at once, by the close that begins a sound or by the report, so
   `playing > 0` = not at rest. Rest = level 0: a PWM port needs a level of rest first (L5.5). Loudness =
   the library's alone. Tests: `runtime/test/samples_output.c` (`test_samples`; scripted hardware that compares each played run with what it was
   handed + stops by itself when it has none; `test_at_random` against a list), seeds `samples_seeds.rb`, `samples_load.c` (`test_samples_load`) = arena.
+  Library `libraries/sound` (effects alone: no `Recording` case yet -> `[sounds]` refused w/ `Library_without_recordings`): a sound = pieces
+  `{from, to, count}`, a place in it = a record handed from block to block by a `ref` (a fill's callback returns no value); samples only
+  `0wxAF`, `0wx2F`, `0wxFF`. Tests: `libraries.rb` (`effects_are_played` = each sample against `wave`, `an_effect_takes_few_steps`,
+  `sounds/again` = restart), `library_sound.sml`, `sound_costs` in `app_differential.ml`; page `sounds.md` in `parts.rb`.
 * Games: `examples/catch`, `snake`, `gaps` (one button + buzzer; its pitches = calls of the PWM output), `rocks` (four buttons + buzzer), `wall` + `roll`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
   a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by

@@ -128,7 +128,7 @@ type problem =
   | Nested_structure
   | Library_without_structure of { library : string; structure : string; has_main : bool }
   | Library_structure_taken of { library : string; structure : string }
-  | Library_without_recordings
+  | Library_without_recordings of { is_shipped : bool }
   | Duplicate_signature_name
   | Duplicate_specification
   | Equality_type_not_admitted of { name : string; declared : Types.t }
@@ -829,7 +829,10 @@ let problem_text ~line_to_add ~here = function
         "the library %s gives the structure `%s`, and the programs of this build have a structure of \
          that name without it: take the library out of the list, or give it another name"
         library structure
-  | Library_without_recordings ->
+  | Library_without_recordings { is_shipped = true } ->
+      "[sounds] of the project file is for recorded sound, and this library plays effects alone: take \
+       [sounds] and its lines out, and make sounds with Sound.tone, Sound.sweep and Sound.row"
+  | Library_without_recordings { is_shipped = false } ->
       "[sounds] of the project file makes a value of the type `Sound.sound` of each file, and this \
        library has no type for it: write `type sound` in its signature and `datatype sound = \
        Recording of bytes` in its structure, with more cases if you like"

@@ -1,0 +1,8 @@
+libraries = ["sound"]
+
+[devices]
+speaker = "SPEAKER"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

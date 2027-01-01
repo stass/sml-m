@@ -1,0 +1,17 @@
+item(id: :sound_stop, title: "A word that makes the T-Deck's speaker silent", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Should the library sound have Sound.stop speaker, which stops what sounds?").
+  body(text: """
+    The names of design 49 have no word for it. Sound.start (speaker, Sound.row []) does it, since a
+    row of no sounds is over at once, and the page sounds.md says so, but nobody would guess it. In
+    examples/piano a key without a note is such a row, under the name silence.
+      fun run (keys, speaker) =
+        ( case noteOf (Keyboard.key keys) of
+            SOME note => Sound.start (speaker, note)
+          | NONE => Sound.stop speaker
+        ; run (keys, speaker) )
+    It is one call of the kind, cut, and changes no other word. The other way is a value,
+    Sound.silence, which fits where a sound is chosen, as in the piano. Recommended: Sound.stop.
+  """).
+}

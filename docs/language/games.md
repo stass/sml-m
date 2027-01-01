@@ -34,7 +34,8 @@ opens them.
   and it plays one note at a time ([what to wire](tones.md#what-to-wire)).
 - **The micro:bit V2** has a speaker, but programs cannot use it yet, nor play notes on a buzzer
   there. So Snake and Roll are silent.
-- **The T-Deck** has a speaker too, and programs cannot use that one yet either. So Wall is silent.
+- **The T-Deck** has a speaker too, and the library [`sound`](sounds.md) plays effects on it. Wall does not use it, so it
+  is silent.
 
 ## What you need for the first game
 

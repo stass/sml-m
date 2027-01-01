@@ -80,18 +80,18 @@ with a `[[process]]` table for `main` and one for `music`. A sound that another 
 | Function | What it promises |
 |---|---|
 | `Sound.play : speaker * sound -> unit` | Stops what sounds, plays this and returns when its last sample has left the chip and the output is at rest |
-| `Sound.start : speaker * sound -> unit` | Stops what sounds and begins this. It returns once the device has accepted the whole sound. The device has room for a quarter of a second, so a sound no longer than that is not waited for, but for what an earlier process of the same slot left to finish; a longer one is waited for until its last part finds room |
+| `Sound.start : speaker * sound -> unit` | Stops what sounds and begins this. It returns once the device has accepted the whole sound. The device has room for a quarter of a second, so a sound no longer than that is not waited for, but for what an earlier process of the same slot left to finish; a longer one is waited for until its last part finds room, in rests of 32 ms for each block that it still needs and 128 at the most |
 | `Sound.tone : int * int -> sound` | A pitch in hertz for so many thousandths of a second. 0 is a rest |
 | `Sound.sweep : int * int * int -> sound` | From one pitch to another in that time |
-| `Sound.row : sound list -> sound` | One after the other, with no gap |
+| `Sound.row : sound list -> sound` | One after the other, with no gap. Of none it is over at once, so to start it makes the speaker silent |
 
 `play` waits by sleeping, so an entry with no mailbox can call it, and a message that comes meanwhile stays in the mailbox. Neither function answers anything: a device of this kind has no failure that it can tell. An unplugged speaker is silence.
 
-A pitch is held to 20 to 4,000 hertz, a length to 0 at the least. An effect is a square wave whose edges fall on samples, so a high pitch is a little rough; `tone` on a PWM pin is bound to no such grid.
+A pitch is held to 20 to 4,000 hertz, a length to 0 at the least and a day at the most. An effect is a square wave whose edges fall on samples, so a high pitch is a little rough; `tone` on a PWM pin is bound to no such grid. What rounding takes from one half wave the next ones get back, so a tone keeps its pitch over its whole length. A sweep takes its next pitch at the end of each half wave.
 
 ### How a file becomes a sound
 
-**The table `[sounds]`.** A key is a name that a program can write, and its value the path of a file at or below the project file's directory. The build makes the structure `Sounds`, with one value of the type `Sound.sound` for each line, as it makes `Services` of the processes; what the library hides for that is in section 8 ("Sound files"). The table without the library `sound` is refused with the line to add, or, by a compiler that has no such library, with the words that it has none: no program is built whose sounds nothing plays. A program that declares a `Sounds` of its own beside the table is refused, as one name declared twice.
+**The table `[sounds]`.** A key is a name that a program can write, and its value the path of a file at or below the project file's directory. The build makes the structure `Sounds`, with one value of the type `Sound.sound` for each line, as it makes `Services` of the processes; what the library hides for that is in section 8 ("Sound files"). The table without the library `sound` is refused with the line to add, or, by a compiler that has no such library, with the words that it has none, and beside one that plays effects alone it is refused too: no program is built whose sounds nothing plays. A program that declares a `Sounds` of its own beside the table is refused, as one name declared twice.
 
 **What is read.** WAV: whole numbers of 8, 16, 24 or 32 bits and floats of 32, one channel or two, 8,000 to 48,000 samples a second. That is what a computer's recorder and the audio editors write without being asked. Two channels become their mean. The rate becomes 16,000 behind a low-pass filter, in whole-number arithmetic, so an image is the same on every host. Nothing makes the file louder or quieter by itself; two channels that are each other's opposite cancel, as in any mean. A float that is no number, or lies outside the full scale, is refused with its place. Anything else is refused with what the file is and one command that makes a WAV of it: an MP3 is named as one. The command names no file, since a path that a stranger wrote is nothing to paste into a shell. Section 8 has how the compiler reads and converts ("Sound files").
 
@@ -192,14 +192,15 @@ No figure of this table is in the records yet (tracker `sound_unmeasured`). *Mea
 | What | Cost | How known |
 |---|---|---|
 | A second of sound in flash | 16,000 bytes | Computed: the form |
-| The library with the first program, without its samples | 1,064 bytes of image, of which a program that sends one byte to a writer has 360. The real library also packs blocks, cuts and sweeps | Measured, on the probe |
-| A game's two effects with the library | 1,136 bytes in all, no samples | Measured, on the probe |
+| The library with the first program, without its samples | 1,064 bytes of image, of which a program that sends one byte to a writer has 360 | Measured, on the probe |
+| A program that plays one tone, and one with a game's two effects | 1,356 and 1,408 bytes in all, of which 208 are those of a program that only names the speaker | Measured, on the library without recordings |
 | A sound that the program does not name | 0 bytes | Measured, on the probe |
 | Arena, for a program with a speaker | The room, 4,096 bytes, and two runs: 512 bytes for PWM, 1,024 for I2S. With its state 5,180 bytes on a 32-bit chip, and the row of its binding. The driver as built takes the 1,024 | Counted from the structure, which a test holds under 5,300 |
 | Arena, for the samples in the image | 500 bytes for each second: the start map that admission keeps of every constant (section 16). About 7,900 for a full slot | Computed: a bit for each word |
 | Arena, for any other program | 0 bytes | Section 13's rule |
 | Steps for a second of recording | About 1,800: 31 blocks of some 40 steps and 16 bulk copies each. The waits are not in it. At the 2.7 million steps a second of one workload of section 46's model, under 0.1 % of an RP2040; bulk copies are dearer than that mean step | Computed |
-| Steps for a second of a tone | About 60 for each half wave: 100,000 at 880 Hz, some 4 % of the same | Computed |
+| Steps for a second of a tone | 57 for each half wave: 102,000 at 880 Hz, some 4 % of the same. A half wave of a sweep is 70, and a second of silence 10,800 in all. Waits are in them | Counted, which a test holds to 60, 75 and 11,000 |
+| The heap, for a block of an effect | Two objects, whatever its pitch, and one copy for each half wave, from the image into the room | Counted |
 | The driver | 125 handlers a second of 128 samples each. On an M0+ a sample is 20 instructions, some 25 cycles: 0.3 % of an RP2040, and the port's own form of it beside. The step that begins a sound makes two runs, and its price is 4 | Counted in the compiled loop; the cycles are not measured |
 | The driver's code | 1,048 bytes on an M0+ and 1,110 on an M33 built for size, in a firmware whose board has a speaker | Measured, without a port |
 | From `start` to the first sample | The zeros that the hardware needs, 8 ms on the T-Deck, where its clocks stood still; the fade from rest, 1 ms for an effect; and at most 16 ms more where another sound is cut | Computed |

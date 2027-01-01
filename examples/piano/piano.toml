@@ -1,0 +1,6 @@
+# The T-Deck's own keyboard and loudspeaker.  Nothing is wired.
+libraries = ["keyboard", "sound"]
+
+[devices]
+keys = { at = "INTERNAL", address = 0x55 }
+speaker = "SPEAKER"

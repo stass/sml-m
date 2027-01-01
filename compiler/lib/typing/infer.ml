@@ -4117,7 +4117,9 @@ let made_sounds cx before_program ~given ~named libraries sounds =
           let library = List.assoc structure given in
           match Recorded_sounds.made cx.vars ~library ~items ~at:manifest_span sounds with
           | Some (definitions, binding) -> (definitions, [ binding ])
-          | None -> fail (first_place file) Library_without_recordings))
+          | None ->
+            let is_shipped = Source_text.owner file = Library Shipped in
+            fail (first_place file) (Library_without_recordings { is_shipped })))
 
 (* The structures of the kinds that are the Basis's own, the Basis's items,
    the structures of the other kinds of device, each library's items in the

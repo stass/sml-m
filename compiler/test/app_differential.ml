@@ -685,6 +685,11 @@ let a_keyboard =
    [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
+let a_loudspeaker =
+  "libraries = [\"sound\"]\n\
+   [devices]\nspeaker = \"SPEAKER\"\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
+
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
@@ -853,6 +858,21 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
     ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
+
+let calling_a_loudspeaker call times =
+  Printf.sprintf
+    "val hit = Sound.tone (880, 40)\n\
+     val longer = Sound.tone (4000, 40)\n\
+     fun go (_, 0) = ()\n\
+    \  | go (speaker, left) = (%s; go (speaker, left - 1))\n\
+     fun main ({speaker : Sound.speaker}, _) = go (speaker, %d)\n"
+    call times
+
+(* A sound is a reserve and two allocs for each of its two blocks, whatever its pitch, and a copy for
+   each half wave and one more where a block ends in one. *)
+let sound_costs =
+  [ ("Sound.start (speaker, hit)", { nothing with heap = 6; copies = 72 });
+    ("Sound.start (speaker, longer)", { nothing with heap = 6; copies = 320 }) ]
 
 (* A look at a keyboard allocates nothing, whether it finds a key or none. *)
 let keyboard_costs =
@@ -1537,6 +1557,7 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
   costs_hold ~runners ~work_dir ~project:a_stepper ~program:calling_a_stepper stepper_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
+  costs_hold ~runners ~work_dir ~project:a_loudspeaker ~program:calling_a_loudspeaker sound_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in
   let hold ?builds program costs fate =
     costs_hold ?builds ~runners ~work_dir ~project:a_part ~program:(program fate) costs

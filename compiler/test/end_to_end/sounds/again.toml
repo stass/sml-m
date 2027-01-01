@@ -1,0 +1,10 @@
+libraries = ["sound"]
+
+[devices]
+speaker = { at = "SPEAKER", end = "finish" }
+
+[[process]]
+entry = "main"
+on_exit = "restart"
+restart_limit = 1
+restart_window_ms = 60000

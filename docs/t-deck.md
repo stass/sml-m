@@ -33,6 +33,9 @@ The library `keyboard` reads it: [a first program of a few lines](language/keybo
 keyboard gives for each key. It keeps one key: one that is typed before the last was read takes its
 place. A program that uses [`I2c`](language/i2c.md) itself has room for 8 bytes each way there.
 
+**The speaker** is `speaker = "SPEAKER"` in a project file, and the library `sound` plays notes and effects on it:
+[Sounds from a T-Deck's speaker](language/sounds.md). Nobody has heard it yet.
+
 ## Which T-Deck
 
 | Board | How you know it | This file |

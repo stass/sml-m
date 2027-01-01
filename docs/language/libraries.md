@@ -26,6 +26,7 @@ page. It is for looking things up. Two others are for reading:
 | `mpu6050` | A sensor of motion | [Sensors on two wires](i2c.md#a-sensor-of-motion), and [below](#two-sensors-of-motion) |
 | `stepper` | A stepper motor, by degrees | [Servos, motors and a robot](motors.md#a-stepper-motor) |
 | `screen` | Text and pictures on a small screen | [Small screens](screens.md), and [below](#the-dots-of-a-picture) |
+| `sound` | Effects on a T-Deck's own speaker | [Sounds from a T-Deck's speaker](sounds.md) |
 | `strip` | A strip or a panel of color LEDs | [A strip of color LEDs](color-leds.md) |
 | `tone` | A tune on a small speaker | [Playing a tune](tones.md) |
 | `veml7700` | A sensor of light | [Measuring light](light.md) |

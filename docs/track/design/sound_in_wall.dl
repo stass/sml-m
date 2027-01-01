@@ -1,0 +1,11 @@
+item(id: :sound_in_wall, title: "Wall makes no sound on the T-Deck", severity: :low) {
+  body(text: """
+    The library sound has all that it takes: "sound" in the list and speaker = "SPEAKER" in
+    wall.toml; the speaker handed through main, games, balls and play; a Sound.start of a short tone
+    where a brick is hit and of a lower one at the bat, each one line in play; a sweep down at a lost
+    ball in balls and a row that rises for a broken wall in games. Sound.start of a sound up to a
+    quarter of a second waits for nothing, so the frame keeps its time; its steps, some 4,000 for 40
+    ms at 880 hertz, come on top of a frame's (desk.rb, dear_play). Then the page games.md, which
+    prints no Wall but says that it is silent, and design 50. After tones_on_the_t_deck was heard.
+  """).
+}

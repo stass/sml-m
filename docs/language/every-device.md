@@ -247,6 +247,8 @@ to its end. A watch tells when to ask again.
 - When the process ends, what was sent is still played (`"finish"`), or dropped with `end = "cut"`.
 - **Boards:** none yet.
 
+**Lesson:** [Sounds from a T-Deck's speaker](sounds.md), with a library that makes the samples.
+
 ## Timed pulses
 
 `Pulse.exchange (sonar, pulse, count)` sends one pulse of so many millionths of a second, and has the board write down
