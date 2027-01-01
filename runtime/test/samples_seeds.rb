@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# frozen_string_literal: true
+
+# samples_seeds.rb SOURCE OUT NAME
+#
+# Writes the driver of sound with the fault NAME to OUT, for the test that must
+# fail over it.
+
+require_relative "seeded_source"
+
+SEEDS = {
+  # A run handed to the hardware again, which has it still.
+  "run_repeated" => { "o->next_run = (o->next_run + 1) % SMLM_SAMPLES_RUNS;" => "" },
+  # A sound that begins and ends at once, at whatever level it has.
+  "no_fade" => { "if (goal - o->level > SMLM_SAMPLES_FADE_STEP)" => "if (made < SMLM_SAMPLES_RUN)\n\t\t\tbreak;\n\t\tif (goal > o->level)" },
+  # A cut that puts the output at rest at once.
+  "cut_to_rest" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;\n\to->level = 0;" },
+  # The sound behind a cut taken for the one before it, with no way between them.
+  "cut_goes_on" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;" },
+  # A cut that takes the hardware's runs back before their reports.
+  "cut_frees_runs" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;\n\to->playing = 0;\n\to->in_a_sound = false;" },
+  # A cut that begins the room anew, under a block that is lent.
+  "cut_moves_the_loan" => { "o->first = (o->first + o->accepted) % SMLM_SAMPLES_BLOCKS;\n" => "o->first = 0;\n" },
+  # A cut that says it was done, while the last holder's sound goes on.
+  "cut_through" => { "answer(o, o->ended,\n\t    SMLM_KINDS_ERROR_Samples_output_cut_Busy)" => "0" },
+  # A short block played to its room's end, with what an earlier sound left there.
+  "stale_samples" => { "(uint16_t)count;" => "SMLM_SAMPLES_BLOCK;\n\t\t(void)count;" },
+  # A lent block that is lent again.
+  "lent_twice" => { "const bool busy = o->lent || o->ended ||" => "const bool busy = o->ended ||" },
+  # An end whose finish is a cut, and one whose cut is a finish.
+  "finish_cuts" => { "if (end == SMLM_KINDS_END_Samples_output_cut)" => "if (end > 0)" },
+  "cut_finishes" => { "if (end == SMLM_KINDS_END_Samples_output_cut)" => "if (end == 0)" },
+  # An end that is over for the next holder before it is carried out.
+  "end_at_once" => { "o->ended = o->playing > 0;" => "o->ended = false;" },
+  # An end that waits for a report where nothing plays.
+  "end_unplayed_waits" => { "o->ended = o->playing > 0;" => "o->ended = true;" },
+  # A sound that is over with its last sample accepted into a run.
+  "over_early" => { "o->playing > 0,\n\t    SMLM_KINDS_ERROR" => "o->accepted > 0,\n\t    SMLM_KINDS_ERROR" },
+  # Hardware that stops right behind the way to rest.
+  "no_zeros_behind" => { "(o->accepted > 0 || o->owes_zeros))" => "(o->accepted > 0 || o->level != 0))" },
+  # An amplifier that wakes in the sound, at the first one or behind every stop.
+  "no_zeros_before" => { "o->silent = o->port->silent_runs;" => "o->silent = 0;" },
+  # Hardware that stopped by itself, before a report and before a close, taken for one that plays on.
+  "stop_unnoticed" => { "if (o->port->stopped(o)) {" => "if (o->playing == 0) {" },
+  "close_on_a_stop" => { "if (o->port->stopped(o)) {" => "if (o->playing == 0) {" },
+  # A place that the driver writes when the port has forgotten it.
+  "touched_last" => { "\t\to->ended = false;\n\t\ttell(o);\n\t\tport->stop(o);" => "\t\tport->stop(o);\n\t\to->ended = false;\n\t\ttell(o);" },
+  # One run at a time, so that the output waits for the handler between two.
+  "one_run" => { "while (o->playing < SMLM_SAMPLES_RUNS &&" => "while (o->playing < 1 &&" },
+  # A program that was refused and never hears of it, and one that always does.
+  "untold" => { "o->refused = false;\n\tsmlm_device_ready(o->ready);" => "o->refused = false;" },
+  "always_told" => { "if (!o->refused)\n\t\treturn;\n" => "" },
+  # A start and a cut that another context can come between.
+  "unlocked" => {
+    "const uint32_t before = o->port->lock();\n\n\to->lent = false;\n\tif (count > 0) {" =>
+      "const uint32_t before = 0;\n\n\to->lent = false;\n\tif (count > 0) {"
+  },
+  "cut_unlocked" => { "const uint32_t before = o->port->lock();\n\tconst uint64_t status = answer(o, o->ended," => "const uint32_t before = 0;\n\tconst uint64_t status = answer(o, o->ended," },
+}.freeze
+
+SeededSource.write(SEEDS, ARGV)

@@ -1,0 +1,7 @@
+item(id: :lcd_explain_on_no_page, title: "No page names Lcd.explain, so check-end-to-end stops", severity: :medium) {
+  body(text: """
+    compiler/test/end_to_end/named.rb wants every function of a library that ships on a page of
+    docs/language. The library lcd came without explain on one (commit 2dbec63db), and every step
+    of check-end-to-end behind named.rb does not run until it is there.
+  """).
+}

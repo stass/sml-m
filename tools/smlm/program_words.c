@@ -172,6 +172,7 @@ say_kind(sink_t to, const project_need_t *need)
 	    { "Pin.input", "input pin" }, { "I2c.device", "I2C bus" },
 	    { "Spi.device", "SPI bus" },
 	    { "Pulse.line", "pulse recorder" },
+	    { "Samples.output", "speaker" },
 	    { "Stream.reader", "serial input" },
 	    { "Stream.writer", "serial output" } };
 	const char *noun = NULL;

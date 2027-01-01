@@ -10,6 +10,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Pins](#pins) | `Pin.output`, `Pin.input`: on or off, high or low |
 | [Waves](#waves) | `Pwm.output`: the brightness of an LED, a servo, a tone |
 | [Voltages](#voltages) | `Analog.input`: a knob, a sensor that gives a voltage |
+| [A speaker](#a-speaker) | `Samples.output`: sound, sample by sample |
 | [Timed pulses](#timed-pulses) | `Pulse.line`: a distance sensor, a DHT22 |
 | [Parts on two wires](#parts-on-two-wires) | `I2c.device`: most sensors, small screens |
 | [Parts on an SPI bus](#parts-on-an-spi-bus) | `Spi.device`: converters, screens |
@@ -225,6 +226,26 @@ fun main {knob : Analog.input} =
   and the T-Deck have none.
 
 **Lesson:** [Reading a voltage](analog.md).
+
+## A speaker
+
+A `Samples.output` plays samples, 16,000 in a second. A sample is one byte by the telephone's law (G.711, µ-law): 255 is
+silence, 128 is the highest level and 0 the lowest. The device has room for eight blocks of up to 512 samples, a quarter
+of a second in all.
+
+- `Samples.send (speaker, write)` gives `write` the room of one block. What it wrote plays behind what was sent before. It
+  is `Err Samples.Send.Busy` while no block is free.
+- `Samples.cut speaker` drops what was sent. Up to 16 thousandths of a second of it are still heard.
+- `Samples.over speaker` is `Ok ()` when all that was sent has been heard and the speaker is silent, and
+  `Err Samples.Over.Busy` until then.
+
+Each of them is `Busy` too, `Samples.cut` as `Err Samples.Cut.Busy`, while the sound of the process before this one comes
+to its end. A watch tells when to ask again.
+
+- **A program that is late is heard as silence**, never as a buzz. The sound goes on with the next block.
+- **Nothing clicks.** The device goes from silence to your first sample and back in small steps of its own.
+- When the process ends, what was sent is still played (`"finish"`), or dropped with `end = "cut"`.
+- **Boards:** none yet.
 
 ## Timed pulses
 

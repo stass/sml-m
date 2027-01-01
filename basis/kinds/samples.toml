@@ -1,0 +1,28 @@
+# The kind of an output of sound: a loudspeaker behind an amplifier.
+
+structure = "Samples"
+
+# An output that plays samples one after another, 16,000 a second, each a byte by the
+# telephone's law (G.711, mu-law), in which 255 is silence.  The device has room for
+# eight blocks of 512 of them.
+#
+# send lends the room of one block, and what its callback wrote is accepted as a block,
+# however short it is, and plays behind what was accepted before.  Busy: no block is
+# free.  cut drops every accepted sample that the hardware does not have yet.  over
+# answers Ok when all that was accepted has left the chip and the output is at rest, and
+# Busy until then.  Each of them is Busy too from the end of a holder until its end
+# policy is carried out.  A watch tells of a free block, of rest and of that, to a
+# holder that was answered Busy.
+#
+# Between rest and a sound, behind a cut and where the program is late, the device
+# plays a short way of its own from the level where the output stands to the next one, so
+# that nothing clicks.  Under finish what is accepted when the holder ends is still
+# played, and under cut it is dropped.  After either an output that played is held low.
+[kind.output]
+ends = ["finish", "cut"]
+default_end = "finish"
+
+[kind.output.operations]
+send = { form = "fill", price = 4, errors = { Busy = [] } }
+cut = { form = "call", price = 1, errors = { Busy = [] } }
+over = { form = "call", price = 1, errors = { Busy = [] } }

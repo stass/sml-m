@@ -1,0 +1,168 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * Sound on every port: the one driver of the kind Samples.output, the functions that a
+ * port gives it for the hardware that plays and the report that it takes, and the row
+ * of a board's table.
+ *
+ * The program writes blocks of samples into the output's room.  The driver makes runs
+ * of levels of them, and the hardware plays one run while it has the next, so that it
+ * goes from one to the other with no work of the processor between two samples.
+ *
+ * All of that memory lies in the output's place, and each piece of it has one owner.
+ * A block is the program's while it is lent, the driver's from its close until the last
+ * of its samples is in a run or is cut, and free otherwise.  A run is the hardware's
+ * from its start to its report, whatever the program does meanwhile and also behind its
+ * end, and the driver's at every other time.
+ *
+ * The hardware rests at the level 0.  The driver goes from there to a sound, from a
+ * sound to there, and from where a cut left the output to the next one in steps of at most
+ * SMLM_SAMPLES_FADE_STEP, by levels of its own.  Hardware that begins anew first plays
+ * as many runs of zeros as its port states, in which an amplifier wakes that slept without
+ * its clocks.  A whole run of zeros goes behind the last sound, so that hardware which
+ * stops then cuts nothing but zeros.  Every other level is a sample's, as the law has it:
+ * no driver and no port makes a sound louder or softer.
+ */
+
+#ifndef SMLM_SAMPLES_H
+#define	SMLM_SAMPLES_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "smlm_kind_Samples_output.h"
+#include "smlm_kinds.h"
+#include "smlmicro.h"
+
+#define	SMLM_SAMPLES_A_SECOND		16000
+#define	SMLM_SAMPLES_BLOCK		512	/* bytes, a sample each */
+#define	SMLM_SAMPLES_BLOCKS		8
+#define	SMLM_SAMPLES_RUN		128	/* levels: 8 ms */
+#define	SMLM_SAMPLES_RUNS		2	/* that the hardware has at once */
+#define	SMLM_SAMPLES_FADE_STEP		256	/* of a full scale of 32768 */
+
+typedef struct smlm_samples_output smlm_samples_output_t;
+
+/*
+ * A run: the levels as the driver writes them, and the room for them as an I2S block
+ * sends them, a frame of two channels of 16 bits for each level.
+ */
+typedef union smlm_samples_run {
+	int16_t		levels[SMLM_SAMPLES_RUN];
+	uint32_t	frames[SMLM_SAMPLES_RUN];
+} smlm_samples_run_t;
+
+/*
+ * The port's side: the functions of one output, a constant that its entry names.  None
+ * of them waits or calls a function below, and stopped, start and stop are called under
+ * the lock.
+ *
+ * silent_runs is the count of runs of zeros that the hardware needs before a sound,
+ * whenever it begins anew.
+ *
+ * open brings the hardware to its first state: it stands still and drives none of its
+ * pads, whatever an engine before left there.  It is called once, as an engine
+ * configures the output, with no run in the hardware.
+ *
+ * start hands the hardware a run, at most SMLM_SAMPLES_RUNS at once, which it plays
+ * behind the one that it has with no gap and no level between them.  The port first
+ * writes the levels in the form that its hardware sends, in the same memory, and sees
+ * to it that the hardware reads what was written, as where a cache lies between.  Where
+ * the hardware stands still, start takes the pads and begins the clocks with the run.
+ * Hardware that has played every run and finds none stops, falls to rest and never plays
+ * one again; the next start begins it anew.
+ *
+ * stopped answers whether a start would begin the hardware anew, since it was never
+ * started or ran out of runs because the handler is late.  The driver asks it under the
+ * lock before it makes a run, whether a close or a report is the reason.  It is false
+ * only where a run that is started now joins the one before it: a port whose hardware
+ * can no longer join a run answers true while a queue still plays, and what that queue
+ * holds may then be lost.  Hardware that runs out between the answer and the start, in
+ * the time of making one run, jumps to the run's first level: a click, and the beginning
+ * of what follows lost to an amplifier that wakes.
+ *
+ * The port reports each run once, in their order, by smlm_samples_ended from a handler or
+ * a thread of its own, when the hardware reads nothing of it any more.  The last levels
+ * may still be in a queue of the hardware's, of less than a run.  A report is due
+ * before the run behind it ends, which is within 8 ms.
+ *
+ * stop is called in the report of the last run, which was zeros, and no run is left.  It
+ * drops the zeros that a queue still holds, stops the clocks together and holds every pad
+ * low, until the next start.
+ *
+ * lock keeps every other context from running a function of the output's until unlock,
+ * whichever context it is called in, and before is what it answered.  It is held while
+ * up to two runs are made, so a port states what that makes its other handlers wait.
+ *
+ * The port may keep the output's address from a start on and forgets it in stop, behind
+ * which the driver touches the output no more in that report.  So the port is quiet where
+ * it holds no address of an output, as another context may read under the lock.
+ */
+typedef struct smlm_samples_port {
+	uint32_t	silent_runs;
+	void		(*open)(smlm_samples_output_t *output);
+	bool		(*stopped)(smlm_samples_output_t *output);
+	void		(*start)(smlm_samples_output_t *output,
+			    smlm_samples_run_t *run);
+	void		(*stop)(smlm_samples_output_t *output);
+	uint32_t	(*lock)(void);
+	void		(*unlock)(uint32_t before);
+} smlm_samples_port_t;
+
+/*
+ * An output's place.  The configuration writes the first group, and the rest is 0 for an
+ * output that has not played.  The blocks from first on are accepted, used samples of the
+ * first are in runs already, and the one behind them is the next to be lent.
+ */
+struct smlm_samples_output {
+	const smlm_samples_port_t *port;
+	smlm_ready_t	*ready;
+
+	uint32_t	 first;
+	uint32_t	 accepted;	/* blocks */
+	uint32_t	 used;
+	uint32_t	 next_run;
+	uint32_t	 playing;	/* runs without a report */
+	uint32_t	 silent;	/* runs of zeros that it still needs */
+	int32_t		 level;		/* the last of the last run */
+	bool		 in_a_sound;	/* that level is a sound's */
+	bool		 owes_zeros;	/* a run of them behind the last one */
+	bool		 lent;
+	bool		 refused;	/* Busy was answered, and no signal since */
+	bool		 ended;		/* a holder, whose end goes on */
+
+	uint16_t	 lengths[SMLM_SAMPLES_BLOCKS];
+	uint8_t		 room[SMLM_SAMPLES_BLOCKS][SMLM_SAMPLES_BLOCK];
+	smlm_samples_run_t runs[SMLM_SAMPLES_RUNS];
+};
+
+/* The report of a run's end, after which the port rings its doorbell. */
+void	smlm_samples_ended(smlm_samples_output_t *output);
+
+/* What an entry has for the functions of the kind, and for its ends. */
+extern smlm_device_call_t *const
+    smlm_samples_calls[SMLM_KINDS_OPERATIONS_Samples_output];
+extern const smlm_scope_t
+    smlm_samples_scopes[SMLM_KINDS_OPERATIONS_Samples_output];
+extern const uint8_t smlm_samples_ends[SMLM_KINDS_ENDS_Samples_output];
+smlm_device_configure_t	smlm_samples_configure;
+smlm_device_reset_t	smlm_samples_reset;
+
+/* The entry of the unit in, whose hardware is by, a smlm_samples_port_t. */
+#define	SMLM_SAMPLES_ENTRY(in, printed, by, flag)			\
+	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Samples_output],	\
+	    .calls = smlm_samples_calls, .scopes = smlm_samples_scopes,	\
+	    .reset = smlm_samples_reset,				\
+	    .state = (void *)(uintptr_t)(by),				\
+	    .configure = smlm_samples_configure,			\
+	    .ready = (flag), .name = (printed),				\
+	    .ends = smlm_samples_ends,					\
+	    .end_count = SMLM_KINDS_ENDS_Samples_output,		\
+	    .unit = (in), .places = 1,					\
+	    .storage = { .fixed = sizeof(smlm_samples_output_t) } }
+
+#endif /* !SMLM_SAMPLES_H */

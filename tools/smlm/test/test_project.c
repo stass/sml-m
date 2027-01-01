@@ -268,6 +268,10 @@ test_refused_device(smlm_unit_t *unit)
 	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:3: sonar = \"PULSES\": this board has "
 	    "no pulse recorder PULSES. It has none.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 3 Samples.output horn SPEAKER\n",
+	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: horn = \"SPEAKER\": this board has "
+	    "no speaker SPEAKER. It has none.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_pin_in_use\n"
 	    "need 00000001\nholder 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": led has D7 already, "

@@ -2945,6 +2945,64 @@ foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
 	endif()
 endforeach()
 
+# The driver of sound (ports/pins/samples.c) over hardware that the test plays, and its
+# seeded faults, each written by samples_seeds.rb, which passes only if the named case
+# fails.
+function(smlm_samples_test name source)
+	add_executable(${name} samples_output.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_SAMPLES_SOURCE="${source}")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+endfunction()
+set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+smlm_samples_test(test_samples ${driver})
+add_test(NAME test_samples COMMAND test_samples)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_samples PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+foreach(seed_case IN ITEMS "run_repeated|test_lengths" "no_fade|test_lengths"
+    "cut_to_rest|test_cut" "cut_goes_on|test_cut" "cut_frees_runs|test_cut_before_a_report"
+    "cut_moves_the_loan|test_cut_in_a_fill" "cut_through|test_end"
+    "stale_samples|test_lengths" "lent_twice|test_nothing_sent" "finish_cuts|test_end"
+    "cut_finishes|test_end" "end_at_once|test_end"
+    "end_unplayed_waits|test_end_unplayed" "over_early|test_over"
+    "no_zeros_behind|test_lengths" "no_zeros_before|test_lengths"
+    "stop_unnoticed|test_late_reports"
+    "close_on_a_stop|test_close_on_a_stop" "touched_last|test_end"
+    "one_run|test_lengths" "untold|test_over" "always_told|test_room"
+    "unlocked|test_lengths" "cut_unlocked|test_cut")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_samples_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/samples_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/samples_seeds.rb
+	        ${driver} ${seeded} ${seed}
+	    DEPENDS ${driver} samples_seeds.rb seeded_source.rb VERBATIM)
+	smlm_samples_test(${name} ${seeded})
+	target_sources(${name} PRIVATE ${seeded})
+	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*samples_output\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# What an output of sound takes of an arena, and its entry under an engine.
+add_executable(test_samples_load samples_load.c place_load.c ${driver})
+target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
+    ${PROJECT_SOURCE_DIR}/ports/pins)
+target_link_libraries(test_samples_load PRIVATE smlm_test_base smlmicro
+    smlm_tables smlm_kinds smlm_container_samples)
+add_test(NAME test_samples_load COMMAND test_samples_load)
+
 # The driver of a HUB75 panel (ports/pins/hub75.c) under the driver of color LEDs
 # and over a stand-in of the block and the panel, for each DMA that the stand-in has,
 # with the list of its chip: one that follows links, and the RP2350's two channels.  Its

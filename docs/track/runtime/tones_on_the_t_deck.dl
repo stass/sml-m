@@ -1,7 +1,10 @@
 item(id: :tones_on_the_t_deck, title: "The T-Deck's speaker plays nothing", severity: :medium) {
   serves(criterion: "0.1: tones from the T-Deck's speaker").
   body(text: """
-    Plan L5.3, L5.4t and L5.7, by design 49: the kind for samples and its driver, the library sound
-    with its effects alone, and I2S on the T-Deck. The last needs the board and an ear.
+    Plan L5.4t and L5.7, by design 49: the library sound with its effects alone, and I2S on the
+    T-Deck, behind the driver in ports/pins/samples.h. The last needs the board and an ear.
+    A program that names Samples and not the library can send full scale, 1.7 W or more by the
+    amplifier's sheet, to a loudspeaker of unknown rating: L5.7 reads its marking, and says whether
+    the port must hold it lower.
     """).
 }

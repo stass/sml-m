@@ -459,8 +459,8 @@ let kinds_written () =
       "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_I2c_device.h";
       "out/smlm_kind_Pin_input.h";
       "out/smlm_kind_Pin_output.h"; "out/smlm_kind_Pulse_line.h"; "out/smlm_kind_Pwm_output.h";
-      "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Stream_reader.h"; "out/smlm_kind_Stream_writer.h";
-      "out/smlm_kind_Temperature_sensor.h" ]
+      "out/smlm_kind_Samples_output.h"; "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Stream_reader.h";
+      "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h" ]
   in
   let paths = Alcotest.(pair (list string) (list string)) in
   Alcotest.check paths "the release's" ([], released @ shared) (names [ "out" ]);
