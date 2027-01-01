@@ -690,6 +690,34 @@ function(smlm_rp2_pwm_tests prefix board names)
 	set(${names} ${tests} PARENT_SCOPE)
 endfunction()
 
+# The signal of a strip of color LEDs by its entry in a board's table, read back from its
+# pad with nothing wired, with the programs that lie in images; and its seeds: pulses too
+# short, and a frame that is reported while the line still has to rest.  The samples and the
+# engine's arena share the memory.  The list called names has all of them.
+function(smlm_rp2_color_led_tests prefix board images names)
+	set(tests)
+	foreach(test IN ITEMS "color_led" "seed_fast_pulses|SMLM_RP2_SEED_FAST_PULSES"
+	    "seed_short_latch|SMLM_RP2_SEED_SHORT_LATCH")
+		string(REPLACE "|" ";" definitions "${test}")
+		list(POP_FRONT definitions name)
+		set(sources test_color_led.c test_pin.c ${board})
+		if(name MATCHES "^seed_")
+			list(APPEND sources color_led.c)
+		endif()
+		set(name ${prefix}_${name})
+		smlm_rp2_port_test(${name} "${sources}" engine ${definitions})
+		target_compile_options(${name} PRIVATE --embed-dir=${images})
+		target_link_libraries(${name} PRIVATE smlm_readymade)
+		list(APPEND tests ${name})
+	endforeach()
+	set_target_properties(${tests} PROPERTIES SMLM_ARENA_BYTES 98304)
+	foreach(program IN ITEMS racing rainbow restarting)
+		set_property(SOURCE test_color_led.c APPEND PROPERTY OBJECT_DEPENDS
+		    ${images}/${program}.img)
+	endforeach()
+	set(${names} ${tests} PARENT_SCOPE)
+endfunction()
+
 # The firmwares of a chip that lists its own.
 if(EXISTS ${smlm_chip_dir}/firmwares.cmake)
 	include(${smlm_chip_dir}/firmwares.cmake)
@@ -872,22 +900,11 @@ if(SMLM_APP_IMAGES)
 	    ${images}/button.img)
 endif()
 
-# The signal of the board's color LED, read back from its pad, with the program
-# that shows without end, which lies beside the app test's; and its seeds: pulses
-# too short, and a frame that is reported while the line still has to rest.  The
-# samples and the engine's arena share the memory.
-function(smlm_rp2040_color_led_test name port)
-	smlm_rp2040_port_test(${name} "test_color_led.c;test_pin.c" ${port})
-	target_compile_options(rp2040_${name} PRIVATE --embed-dir=${images})
-	target_link_libraries(rp2040_${name} PRIVATE smlm_readymade)
-	set_target_properties(rp2040_${name} PROPERTIES SMLM_ARENA_BYTES 98304)
-	set_property(SOURCE test_color_led.c APPEND PROPERTY OBJECT_DEPENDS
-	    ${images}/racing.img ${images}/rainbow.img)
-endfunction()
+# The signal of the KB2040's own color LED, and that of a strip on the Pico's edge.
 if(SMLM_APP_IMAGES)
-	smlm_rp2040_color_led_test(color_led engine)
-	smlm_rp2040_color_led_test(seed_fast_pulses fast_pulses)
-	smlm_rp2040_color_led_test(seed_short_latch short_latch)
+	smlm_rp2_color_led_tests(rp2040 "" ${images} color_led_tests)
+	smlm_rp2_color_led_tests(rp2040_pico board_pico.c ${images}/edge_strip
+	    color_led_tests)
 endif()
 
 # The two boards of the Pico's name, which the firmware tells apart at its start.

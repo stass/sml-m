@@ -4883,9 +4883,13 @@ Run from repo root.
   a pixel); a generator's `out` = the place whose frame is out, null with none; a generator
   declares `NAME_{pixels,place_bytes,pixel_bytes}`, which the entry's `.storage` takes. The place over the port's
   code + `clock.c` on QEMU: `rp2350/test_strip_block.c`. A new pulse time: the `enum` of cycles, held by a
-  static assertion. Board test `rp2040_color_led` (`test_color_led.c`): PIO1 samples
-  the pad every 8 ns, so it needs no wire and nobody to look; programs
-  `device_apps/ready/{racing,rainbow}.sml`; seeds `rp2040_seed_{fast_pulses,short_latch}`.
+  static assertion. Board test = `test_color_led.c`, both chips (`smlm_rp2_color_led_tests` in
+  `rp2/CMakeLists.txt`): PIO1 samples the pad at each cycle, so it needs no wire and nobody to
+  look. Its strip = the board's own LED of one pixel, else 2 pixels on GP15 (refused when a part
+  holds the pad): `rp2040_color_led` (KB2040), `rp2040_pico_color_led`, `rp2350_sram_color_led`;
+  `_seed_{fast_pulses,short_latch}` of each. Programs `device_apps/ready/{racing,rainbow,restarting}.sml`,
+  which the Makefile builds for that strip too (`app-images/edge_strip/`). Cycles on either
+  core: `rp2/cycle_count.h`.
   **To add a kind of device:** toml in `basis/kinds/` + its line in
   `compiler/lib/basis/dune`, `Makefile` `kinds-c` (the header's copy) and
   `compiler/test/test_cli.ml` (`released`), its identification in

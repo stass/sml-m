@@ -20,7 +20,7 @@ set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
-    exchange_probed exchange_unmasked fast_pulses short_latch)
+    exchange_probed exchange_unmasked)
 # The stack of the ready-made firmware, no more than the greatest bound among it and
 # its variants, so that the check of the stack's bound refuses a build whose deepest path
 # grew, as by a frame that lies there for nothing; and the memory that a program may

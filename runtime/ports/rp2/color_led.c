@@ -44,8 +44,11 @@ enum {
 #ifndef SMLM_RP2_SEED_FAST_PULSES
 	DIVIDER = SYS_CLK_HZ / 12500000,
 #else
-	/* Seeded fault: a 1 that is high for less than its least time. */
-	DIVIDER = 8,
+	/*
+	 * Seeded fault: a 1 that is high for less than its least time, by a divider of
+	 * 8 at 125 MHz and of 9 at 150.
+	 */
+	DIVIDER = SYS_CLK_HZ / 15500000,
 #endif
 	CYCLE_NS = DIVIDER * 1000 / (SYS_CLK_HZ / 1000000),
 	SURE = 5,
@@ -170,7 +173,8 @@ prepare(uint32_t machine, uint32_t pin, uint32_t bits)
 	sm->instr = SET(PINS, 0);
 	sm->instr = SET(DIRECTIONS, 1);
 	sm->instr = JUMP(FRAME);
-	pads_bank0_hw->io[pin] = SMLM_CHIP_PAD_REST;
+	/* Its input on, by which the level of a line that is driven can be read. */
+	pads_bank0_hw->io[pin] = SMLM_CHIP_PAD_REST | PADS_BANK0_GPIO0_IE_BITS;
 	io_bank0_hw->io[pin].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO0_0 <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 	hw_set_bits(&pio0_hw->ctrl, MACHINE(machine));

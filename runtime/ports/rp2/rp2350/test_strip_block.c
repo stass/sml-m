@@ -14,7 +14,8 @@
  * one pixel and strips far shorter than the entry admits change no word of a guard at
  * any step of their life, and the channel is led to no word outside the frame; and the
  * port reads quiet at no time from a frame's start to its end, by which an engine that
- * is given up holds its arena until the last frame is out.  The state machine's program
+ * is given up holds its arena until the last frame is out.  While a frame is out the
+ * line's pad is the state machine's and has its input on.  The state machine's program
  * and the signal are not in it.
  */
 
@@ -139,11 +140,16 @@ smlm_rp2_panel_rests(void)
 	return (true);
 }
 
+static uint32_t
+line_pad(void)
+{
+	return (machine == SMLM_RP2_LED_MACHINE ? LED_PAD : STRIP_PAD);
+}
+
 void
 smlm_pin_release(uint32_t pin)
 {
-	must(pin == (machine == SMLM_RP2_LED_MACHINE ? LED_PAD : STRIP_PAD),
-	    "another pad was let go");
+	must(pin == line_pad(), "another pad was let go");
 }
 
 static void
@@ -185,6 +191,10 @@ end_frame(uint32_t wire)
 	must(channel->ctrl_trig == control && channel->write_addr ==
 	    (uint32_t)(uintptr_t)&pio.txf[machine], "the channel does more");
 	must(words[0] >> 16 == 24 * pixels - 1, "another count of bits");
+	/* The machine drives the pad, whose input is on, so that its level can be read. */
+	must(pads.io[line_pad()] == (SMLM_CHIP_PAD_REST | PADS_BANK0_GPIO0_IE_BITS) &&
+	    io.io[line_pad()].ctrl == IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO0_0 <<
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB, "the line's pad has its input off");
 	for (uint32_t i = 1; i <= pixels; i++)
 		must(words[i] == wire, "another color");
 	dma.ch[machine].ctrl_trig = 0;

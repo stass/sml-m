@@ -807,7 +807,7 @@ costs(void)
 		uint32_t cycles = smlm_rp2_cycles();
 
 		(void)set_wave(entry, period, 300000 + i * 1000);
-		cycles = (smlm_rp2_cycles() - cycles) & SMLM_RP2_CYCLES_MASK;
+		cycles = smlm_rp2_cycles_between(cycles, smlm_rp2_cycles());
 		if (load && cycles > loaded)
 			loaded = cycles;
 		if (!load && cycles > changed)

@@ -1,4 +1,4 @@
-item(id: :pico2_waves_analog_strips, title: "No board has shown the strips that the Pico 2 lists", severity: :medium) {
+item(id: :pico2_waves_analog_strips, title: "A strip wired to a Pico 2 has not been seen lit", severity: :medium) {
   serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
   tag(name: :portability).
   tag(name: :hypothesis).
@@ -16,8 +16,9 @@ item(id: :pico2_waves_analog_strips, title: "No board has shown the strips that 
     with a level (rp2350/test_pwm_block.c). A wave's counts are computed from the chip's clock
     (pwm_wave.h), which the chip's header states.
 
-    Read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip, and shown by
-    no run but for the analog inputs; each is an idea below with the row that settles it. The three kinds take 2.4 KiB of
+    What was read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip is an
+    idea below with the row that settles it. The waves, the analog inputs and the signal of a
+    strip were run on a Pico 2 in both modes, with nothing wired. The three kinds take 2.4 KiB of
     SRAM under the M33 and 2.1 under Hazard3
     (records:measurements/2026-12-31-three-kinds-in-the-pico-2s-firmware.md@a3ba0ea). The arena
     pays nothing for the table's 65 new entries, since no table of the engine is sized by a
@@ -44,6 +45,9 @@ item(id: :pico2_waves_analog_strips, title: "No board has shown the strips that 
   idea(name: :stopped_slice_takes_wrap_at_once,
        claim: "A stopped slice of the RP2350 goes by a new wrap at once, as the RP2040's does and pico-sdk says of both, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
        verdict: :confirmed, evidence: "Over 300 changes of the period in each mode the pad is low for no longer than a load may take. From the 180 waves whose period is longer than a load, that is up to 113 cycles on the M33 and 129 on Hazard3, beside the new wave's first count: records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031").
+  idea(name: :strip_signal_through_its_own_pad,
+       claim: "With its input on under a line that the generator drives, a pad of the Pico 2 shows a state machine beside it every pulse of a strip's frame, each within the LEDs' tolerance, under either of the chip's pairs of cores; settled by plan row P1.23, with nothing wired",
+       verdict: :confirmed, evidence: "On GP15 a 0 is high for 400 ns and low for 880, and a 1 for 800 and 480, in every frame of both modes; with the input off the same test sees no pulse: records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e. No light: a strip wired to the board is still owed by hand").
   idea(name: :pico_power_save_off,
        claim: "With GPIO 23 of a plain Pico or a Pico 2 high the regulator switches all the time and no read of a driven rail lies 40 counts low; settled by the analog case's 1,000 reads on such a board with that pad driven high. On a Pico W the wireless chip has that line",
        verdict: :inconclusive, evidence: "On a Pico 2 no read of a driven rail is low with the pad left alone either, so the 1,000 reads say nothing. Under a pad's pull-up the ripple shows: it spans 58 counts with GPIO 23 left alone or low, and 20 with it high, on both kinds of cores. A plain Pico was not measured: records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4").

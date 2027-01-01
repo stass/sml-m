@@ -657,8 +657,11 @@ check-cbmc:
 APP_IMAGES = $(abspath $(BUILD))/app-images/app_images.c
 # The programs that the ready-made firmware of a board is tested with; numbers, words,
 # nine and event state no size, for the test of the default memory too.
-READY_PROGRAMS = lamp spin fault crowd rainbow racing numbers words nine event button talk
+READY_PROGRAMS = lamp spin fault crowd $(STRIP_PROGRAMS) numbers words nine event button talk
 READY_APPS = runtime/test/device_apps/ready
+# Those of the test of a strip's signal (rp2/test_color_led.c), which are built for a strip
+# on the edge of a board too, on the contact and of the pixels that the test takes there.
+STRIP_PROGRAMS = rainbow racing restarting
 
 # A seeded fault of the T-Deck's selects, and the check of its screen's test that finds it.
 tdeck_screen_seed = '$(BUILD)/runtime/plain/zephyr_tdeck_screen_seed_select_$(1)' \
@@ -679,6 +682,13 @@ app-images: image-tools
 	set -e; for program in $(READY_PROGRAMS); do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "$(READY_APPS)/$$program.toml" \
 	    "$(READY_APPS)/$$program.sml" '$(dir $(APP_IMAGES))'"$$program.img"; done
+	mkdir -p '$(dir $(APP_IMAGES))edge_strip'
+	set -e; for program in $(STRIP_PROGRAMS); do \
+	    name='$(dir $(APP_IMAGES))edge_strip/'"$$program"; \
+	    sed 's/"NEOPIXEL"/{ at = "GP15", pixels = 2 }/' \
+	        "$(READY_APPS)/$$program.toml" > "$$name.toml"; \
+	    '$(abspath $(BUILD))/bin/smlmc' build "$$name.toml" \
+	    "$(READY_APPS)/$$program.sml" "$$name.img"; done
 	mkdir -p '$(dir $(APP_IMAGES))pico'
 	set -e; for program in fade knob ready/rainbow; do \
 	    name="pico/$$(basename "$$program")"; \

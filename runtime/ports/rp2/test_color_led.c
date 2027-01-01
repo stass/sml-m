@@ -5,15 +5,20 @@
  */
 
 /*
- * The signal of the board's own color LED, read back from its pad (port_test.h).
+ * The signal of a strip of color LEDs, read back from its pad (port_test.h): the
+ * board's own LED, a strip of one pixel, or on a board that has none a strip of two
+ * on the contact GP15, with nothing wired there.  The strip, its generator and the
+ * generator's interrupt are those of the board's table.
+ *
  * A state machine of the second programmable I/O block samples the pad at each
- * cycle of the processor, 8 ns apart, and a DMA channel keeps the samples.
+ * cycle of the processor, through the input that the driver has on under a line that
+ * it drives, and a DMA channel keeps the samples.
  * Every pulse is held to the LEDs' tolerance, the line's rest between two frames
  * to the latch time, and each frame to the color that was set: first with the
  * driver alone; then under a program that shows as fast as it can beside a
  * process that never waits, with the console at work; then with the engine given
- * up while a frame is out; and last a turn of the rainbow, each of its colors in
- * its place.
+ * up while a frame is out; then under a process that faults with a frame out and is
+ * started again; and last a turn of the rainbow, each of its colors in its place.
  */
 
 #include <string.h>
@@ -23,36 +28,45 @@
 #include "hardware/regs/intctrl.h"
 #include "hardware/resets.h"
 #include "hardware/structs/dma.h"
+#include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
-#include "hardware/structs/systick.h"
 #include "hardware/sync.h"
 
 #include "board.h"
+#include "chip_registers.h"
 #include "core.h"
+#include "cycle_count.h"
+#include "dma_channels.h"
 #include "generator.h"
+#include "pin_level.h"
 #include "port_test.h"
 #include "rp2.h"
 #include "start.h"
 
 enum {
-	SAMPLE_NS = 1000 / (SYS_CLK_HZ / 1000000),
-	WORDS = 2048,		/* half a millisecond, a frame and its rest */
-	FEW_WORDS = 160,	/* a frame alone, read well within a tick */
+	CLOCK_MHZ = SYS_CLK_HZ / 1000000,
+	WORDS = 600 * CLOCK_MHZ / 32,	/* 600 us, two frames of any here and a rest */
+	FEW_WORDS = 70 * CLOCK_MHZ / 32, /* a frame alone, read well within a tick */
 	SAMPLER = 0,		/* the state machine */
-	CHANNEL = 2,		/* past the generators' */
-	GAP_NS = 5000,		/* a low time that is no bit's */
+	CHANNEL = SMLM_RP2_CHANNELS,	/* past the drivers' */
+	GAP = 5 * CLOCK_MHZ,	/* samples of a low time that is no bit's */
+	FRAMES = 16,		/* more than a capture can have */
+	EDGE_PAD = 15,		/* of the contact that the programs name */
+	EDGE_PIXELS = 2,	/* of the programs' strip there */
 	PIXELS = 3,		/* of the test's own strip */
 	SUM = 85,		/* of the parts of each color of the program */
 	CAPTURES = 200,
 	RESETS = 50,
+	LIVES = 4,		/* of a process with three restarts */
 	CALLS = 100,
 	TURN_US = 256 * 20000,	/* of the rainbow */
-	LINE = PIO0_IRQ_0,
 };
+static_assert(EDGE_PIXELS <= PIXELS, "a place for either strip");
 
 /*
  * What captures of frames of some pixels of some bits found, in nanoseconds: the
- * least and the most of each pulse.
+ * least and the most of each pulse, over all of them; and the pixels of every whole
+ * frame of the last one.
  */
 typedef enum { ZERO_HIGH, ZERO_LOW, ONE_HIGH, ONE_LOW, PULSES } pulse_t;
 typedef struct {
@@ -60,11 +74,11 @@ typedef struct {
 	uint32_t	bits;
 	uint32_t	least[PULSES];
 	uint32_t	most[PULSES];
-	uint32_t	rest;		/* the least low time between frames */
+	uint32_t	rest;		/* the least between frames, or UINT32_MAX */
 	uint32_t	frames;		/* the whole ones */
 	uint32_t	broken;		/* of another count of bits */
-	uint32_t	last[PIXELS];	/* the pixels of the last whole one */
-	uint32_t	unlike;		/* whose parts do not add up to SUM */
+	uint32_t	count;		/* the whole ones of the last capture */
+	uint32_t	wire[FRAMES][PIXELS];
 } seen_t;
 
 static uint32_t samples[WORDS];
@@ -75,29 +89,82 @@ static const unsigned char racing[] = {
 static const unsigned char rainbow[] = {
 #embed "rainbow.img"
 };
+static const unsigned char restarting[] = {
+#embed "restarting.img"
+};
 
-/* The state of the board's color LED, the one strip of a single pixel. */
-static void *led;
+/* The state of the strip's entry in the board's table, and the strip's pixels. */
+static void *strip;
+static uint32_t length;
 
 /* The places that an engine would reserve for the test's strips, one at a time. */
 alignas(smlm_rp2_place_t) static unsigned char place[sizeof(smlm_rp2_place_t) +
     PIXELS * sizeof(uint32_t)];
 
+/* The board's own LED, or the strip of the edge where the board has none. */
 static bool
-find_led(void)
+find_strip(void)
 {
-	for (uint32_t i = 0; i < smlm_board.device_count && led == NULL; i++)
-		if (smlm_board.devices[i].configure ==
-		    smlm_color_led_configure && smlm_board.devices[i].admits[
-		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels].greatest == 1)
-			led = smlm_board.devices[i].state;
-	return (led != NULL);
+	for (uint32_t i = 0; i < smlm_board.device_count && length != 1; i++) {
+		const smlm_device_t *const entry = &smlm_board.devices[i];
+		bool own;
+
+		if (entry->configure != smlm_color_led_configure)
+			continue;
+		own = entry->admits[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels].greatest == 1;
+		if (!own &&
+		    ((const smlm_color_led_strip_t *)entry->state)->pin != EDGE_PAD)
+			continue;
+		strip = entry->state;
+		length = own ? 1 : EDGE_PIXELS;
+	}
+	return (strip != NULL);
 }
 
 static uint32_t
 pad(void)
 {
-	return (((const smlm_color_led_strip_t *)led)->pin);
+	return (((const smlm_color_led_strip_t *)strip)->pin);
+}
+
+/* The state machine of the strip's generator, whose number its DMA channel has. */
+static uint32_t
+machine(void)
+{
+	const smlm_rp2_generator_t *const port =
+	    ((const smlm_color_led_strip_t *)strip)->generator->port;
+
+	return (port->machine);
+}
+
+/*
+ * Whether the pad follows its own pull down and then up, before anything drives it:
+ * a part that a person has wired there and that holds a level is not driven against.
+ * The pull down comes first, since a pad of the RP2350 that has been high is held up
+ * by an input that is on.
+ */
+static bool
+pad_is_free(void)
+{
+	io_rw_32 *const settings = &pads_bank0_hw->io[pad()];
+	bool low, high;
+
+	*settings = SMLM_CHIP_PAD_REST | PADS_BANK0_GPIO0_IE_BITS;
+	low = (smlm_rp2_pin_levels() >> pad() & 1) == 0;
+	*settings = (SMLM_CHIP_PAD_REST & ~PADS_BANK0_GPIO0_PDE_BITS) |
+	    PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_IE_BITS;
+	high = (smlm_rp2_pin_levels() >> pad() & 1) != 0;
+	*settings = SMLM_CHIP_PAD_REST;
+	return (low && high);
+}
+
+/* As the driver leaves the pad of a strip that has ended. */
+static bool
+pad_rests(void)
+{
+	return (!smlm_port_test_pin_driven(pad()) &&
+	    pads_bank0_hw->io[pad()] == SMLM_CHIP_PAD_REST);
 }
 
 /* ---- the sampler ---- */
@@ -174,12 +241,18 @@ note(seen_t *seen, pulse_t pulse, uint32_t ns)
 		seen->most[pulse] = ns;
 }
 
-/* Whether a pulse that is high for ns is a 1. */
+/* The time of so many samples, to the nanosecond below. */
+static uint32_t
+ns_of(uint32_t count)
+{
+	return (count * 1000 / CLOCK_MHZ);
+}
+
+/* Whether a pulse that is high for ns is a 1: longer than any 0 may be. */
 static bool
 one(uint32_t ns)
 {
-	return (ns > (SMLM_COLOR_LED_ZERO_HIGH_NS +
-	    SMLM_COLOR_LED_ONE_HIGH_NS) / 2);
+	return (ns > SMLM_COLOR_LED_ZERO_HIGH_NS + SMLM_COLOR_LED_TOLERANCE_NS);
 }
 
 /*
@@ -191,22 +264,23 @@ static void
 look(seen_t *seen, bool from_start, uint32_t words)
 {
 	bool level = from_start, follows = from_start, whole = false;
-	uint32_t run = 0, high = 0, bits = 0;
+	/* The sampler waited for a high level for one cycle before its first sample. */
+	uint32_t run = from_start ? 1 : 0, high = 0, bits = 0;
 	uint32_t value[PIXELS] = { 0 };
 
+	seen->count = 0;
 	for (uint32_t i = 0; i < words * 32; i++) {
 		const bool now = (samples[i / 32] >> i % 32 & 1u) != 0;
 
 		run++;
 		/* The rest after a frame, whose last bit has only a high time. */
-		if (!level && !now && run * SAMPLE_NS == GAP_NS) {
-			whole = follows && bits == seen->pixels * seen->bits;
+		if (!level && !now && run == GAP) {
+			whole = follows && bits == seen->pixels * seen->bits &&
+			    seen->count < FRAMES;
 			if (whole) {
-				memcpy(seen->last, value, sizeof(value));
+				memcpy(seen->wire[seen->count++], value,
+				    sizeof(value));
 				seen->frames++;
-				seen->unlike += (value[0] >> 16) +
-				    (value[0] >> 8 & 0xff) +
-				    (value[0] & 0xff) != SUM;
 			} else if (follows)
 				seen->broken++;
 			follows = true;
@@ -216,27 +290,36 @@ look(seen_t *seen, bool from_start, uint32_t words)
 		if (level == now)
 			continue;
 		if (level) {
-			high = (run - 1) * SAMPLE_NS;
+			high = ns_of(run - 1);
 			if (follows && bits < seen->pixels * seen->bits) {
 				note(seen, one(high) ? ONE_HIGH : ZERO_HIGH, high);
 				value[bits / seen->bits] =
 				    value[bits / seen->bits] << 1 | one(high);
 			}
 			bits++;
-		} else if (run * SAMPLE_NS > GAP_NS) {
+		} else if (run > GAP) {
 			/* The samples have the whole rest after a whole frame. */
-			if (whole && (run - 1) * SAMPLE_NS < seen->rest)
-				seen->rest = (run - 1) * SAMPLE_NS;
+			if (whole && ns_of(run - 1) < seen->rest)
+				seen->rest = ns_of(run - 1);
 		} else if (follows)
 			note(seen, one(high) ? ONE_LOW : ZERO_LOW,
-			    (run - 1) * SAMPLE_NS);
+			    ns_of(run - 1));
 		level = now;
 		run = 1;
 	}
 }
 
+/* Whether a frame of the last capture is there and had these words on the wire. */
 static bool
-judge(const char *name, const seen_t *seen)
+was_sent(const seen_t *seen, uint32_t frame, const uint32_t wire[])
+{
+	return (frame < seen->count &&
+	    memcmp(seen->wire[frame], wire, seen->pixels * sizeof(wire[0])) == 0);
+}
+
+/* The whole frames of every capture and their pulses. */
+static bool
+judge_pulses(const char *name, const seen_t *seen)
 {
 	static const struct {
 		const char	*least;
@@ -255,7 +338,6 @@ judge(const char *name, const seen_t *seen)
 	bool ok = true;
 
 	smlm_port_test_value(name, "frames", seen->frames);
-	smlm_port_test_value(name, "rest, least ns", seen->rest);
 	for (uint32_t i = 0; i < PULSES; i++) {
 		smlm_port_test_value(name, pulses[i].least, seen->least[i]);
 		smlm_port_test_value(name, pulses[i].most, seen->most[i]);
@@ -267,6 +349,18 @@ judge(const char *name, const seen_t *seen)
 	if (seen->broken != 0 || seen->frames == 0)
 		return (smlm_port_test_fail(name, "broken frames",
 		    seen->broken));
+	return (true);
+}
+
+/* Those, and the rest between two of them. */
+static bool
+judge(const char *name, const seen_t *seen)
+{
+	if (!judge_pulses(name, seen))
+		return (false);
+	if (seen->rest == UINT32_MAX)
+		return (smlm_port_test_fail(name, "no rest between frames", 0));
+	smlm_port_test_value(name, "rest, least ns", seen->rest);
 	return (seen->rest >= SMLM_COLOR_LED_LATCH_NS ||
 	    smlm_port_test_fail(name, "the latch cut short", seen->rest));
 }
@@ -281,11 +375,12 @@ call_strip(void *state, uint32_t operation, uint32_t first, uint32_t second)
 	    0));
 }
 
+/* The strip's last pixel. */
 static uint32_t
 set(uint32_t color)
 {
 	return (call_strip(place,
-	    SMLM_KINDS_OPERATION_ColorLed_strip_set, 0, color));
+	    SMLM_KINDS_OPERATION_ColorLed_strip_set, length - 1, color));
 }
 
 static uint32_t
@@ -298,13 +393,13 @@ show(void)
 static bool
 configured(uint32_t end)
 {
-	static const int64_t parameters[] = {
+	const int64_t parameters[] = {
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    SMLM_KINDS_WORD_ColorLed_strip_order_default,
-		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = length,
 	};
 
-	smlm_color_led_configure(led, NULL, place, parameters, NULL, end);
+	smlm_color_led_configure(strip, NULL, place, parameters, NULL, end);
 	return (set(0) == SMLM_KINDS_ERROR_ColorLed_strip_set_Busy &&
 	    within_10_ms(smlm_rp2_quiet));
 }
@@ -320,9 +415,10 @@ alone(void)
 	    0xffffff, 0x112233 };
 	static const uint32_t sent[] = { 0xaaaaaa, 0x555555, 0x000000,
 	    0xffffff, 0x221133 };
+	uint32_t wire[PIXELS] = { 0 };
 	seen_t seen;
 
-	begin(&seen, 1, 24);
+	begin(&seen, length, 24);
 	if (!configured(SMLM_KINDS_END_ColorLed_strip_hold))
 		return (smlm_port_test_fail("alone", "not configured", 0));
 	for (uint32_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
@@ -335,18 +431,19 @@ alone(void)
 		    !within_10_ms(sampled) || !within_10_ms(smlm_rp2_quiet))
 			return (smlm_port_test_fail("alone", "no end", i));
 		look(&seen, true, WORDS);
-		if (seen.last[0] != sent[i])
+		wire[length - 1] = sent[i];
+		if (seen.count != 2 || !was_sent(&seen, 0, wire) ||
+		    !was_sent(&seen, 1, wire))
 			return (smlm_port_test_fail("alone", "sent",
-			    seen.last[0]));
+			    seen.wire[0][length - 1]));
 		smlm_port_test_pass();
 	}
-	smlm_port_test_value("alone", "sent",
-			    seen.last[0]);
+	smlm_port_test_value("alone", "sent", seen.wire[1][length - 1]);
 	return (judge("alone", &seen));
 }
 
 /*
- * A strip of three pixels, of three bytes and of four, on the LED's pad, from the
+ * A strip of three pixels, of three bytes and of four, on the same pad, from the
  * state machine of the board's strips: a pixel ends where the next begins, and each
  * order's bytes come as they should.
  */
@@ -393,10 +490,9 @@ longer_strip(void)
 		    !within_10_ms(smlm_rp2_quiet))
 			return (smlm_port_test_fail("longer", "show", i));
 		look(&seen, true, WORDS);
-		for (uint32_t p = 0; p < PIXELS; p++)
-			if (seen.last[p] != orders[i].wire[p])
-				return (smlm_port_test_fail("longer", "sent",
-				    seen.last[p]));
+		if (seen.count != 2 || !was_sent(&seen, 0, orders[i].wire) ||
+		    !was_sent(&seen, 1, orders[i].wire))
+			return (smlm_port_test_fail("longer", "sent", seen.count));
 		if (!judge("longer", &seen))
 			return (false);
 	}
@@ -414,12 +510,11 @@ costs(void)
 
 	if (!configured(SMLM_KINDS_END_ColorLed_strip_off))
 		return (smlm_port_test_fail("costs", "not configured", 0));
-	systick_hw->rvr = 0xffffff;
-	systick_hw->csr = 5;
+	smlm_rp2_cycles_begin();
 	for (uint32_t i = 0; i < CALLS; i++)
 		for (uint32_t part = 0; part < PARTS; part++) {
 			const uint32_t mask = save_and_disable_interrupts();
-			const uint32_t from = systick_hw->cvr;
+			const uint32_t from = smlm_rp2_cycles();
 			uint32_t taken;
 
 			if (part == SET)
@@ -429,7 +524,8 @@ costs(void)
 			else if (part == RESET)
 				smlm_color_led_reset(place,
 				    SMLM_KINDS_END_ColorLed_strip_off);
-			taken = (from - systick_hw->cvr) & 0xffffff;
+			taken = smlm_rp2_cycles_between(from,
+			    smlm_rp2_cycles());
 			restore_interrupts(mask);
 			if (taken > most[part])
 				most[part] = taken;
@@ -438,11 +534,10 @@ costs(void)
 				    part));
 			smlm_port_test_pass();
 		}
-	systick_hw->csr = 0;
 	for (uint32_t part = 0; part < PARTS; part++)
 		smlm_port_test_value("costs", names[part], most[part]);
-	return (!smlm_port_test_pin_driven(pad()) ||
-	    smlm_port_test_fail("costs", "driven after off", pad()));
+	return (pad_rests() ||
+	    smlm_port_test_fail("costs", "not at rest after off", pad()));
 }
 
 /* ---- under an engine ---- */
@@ -474,7 +569,7 @@ turn(smlm_engine_t *engine, uint32_t fuel)
 static bool
 frame_out(void)
 {
-	return (smlm_core_line_is_on(LINE));
+	return (smlm_core_line_is_on(PIO0_IRQ_0 + machine()));
 }
 
 static bool
@@ -483,7 +578,15 @@ no_frame_out(void)
 	return (!frame_out());
 }
 
-/* Ends the engine and waits until the LED is dark. */
+/* Past the configuration's frame, which has no color. */
+static bool
+begun(smlm_engine_t *engine)
+{
+	turn(engine, 1);
+	return (within_10_ms(no_frame_out));
+}
+
+/* Ends the engine and waits until the strip is dark. */
 static bool
 ended(smlm_engine_t *engine)
 {
@@ -509,14 +612,13 @@ turns_the_rainbow(void)
 {
 	smlm_engine_t *const engine = loaded(rainbow, sizeof(rainbow));
 	const uint64_t from = smlm_rp2_now_us();
+	uint32_t wire[PIXELS] = { 0 };
 	seen_t seen;
 
-	begin(&seen, 1, 24);
+	begin(&seen, length, 24);
 	if (engine == NULL)
 		return (smlm_port_test_fail("rainbow", "no engine", 0));
-	/* The configuration's frame, and past it. */
-	turn(engine, 1);
-	if (!within_10_ms(no_frame_out))
+	if (!begun(engine))
 		return (smlm_port_test_fail("rainbow", "no end", 0));
 	for (uint32_t hue = 0; hue < 256; hue++) {
 		sample(true, FEW_WORDS);
@@ -527,23 +629,82 @@ turns_the_rainbow(void)
 				    "no frame", hue));
 		}
 		look(&seen, true, FEW_WORDS);
-		if (seen.frames != hue + 1 || seen.last[0] != rainbow_at(hue))
+		wire[0] = rainbow_at(hue);
+		if (seen.count != 1 || !was_sent(&seen, 0, wire))
 			return (smlm_port_test_fail("rainbow", "another color",
-			    seen.last[0]));
+			    seen.wire[0][0]));
 	}
 	smlm_port_test_value("rainbow", "a turn, us",
 	    (uint32_t)(smlm_rp2_now_us() - from));
-	return (ended(engine) ||
+	return (ended(engine) ? judge_pulses("rainbow", &seen) :
 	    smlm_port_test_fail("rainbow", "not ended", 0));
+}
+
+/*
+ * A process that lights the strip's last pixel, and then the first too and faults with
+ * that frame out; each life as the one before, by what the program knows.  So the
+ * faulting life's frame is whole and a dark one follows it, and the first frame of the
+ * next life has the last pixel alone.
+ */
+static bool
+starts_again(void)
+{
+	enum { RED_WIRE = 0x005500, BLUE_WIRE = 0x000055 };
+	static const uint32_t dark[PIXELS];
+	smlm_engine_t *const engine = loaded(restarting, sizeof(restarting));
+	const uint64_t from = smlm_rp2_now_us();
+	uint32_t first[PIXELS] = { 0 }, second[PIXELS];
+	seen_t seen;
+
+	first[length - 1] = RED_WIRE;
+	memcpy(second, first, sizeof(second));
+	second[0] = BLUE_WIRE;
+	begin(&seen, length, 24);
+	if (engine == NULL)
+		return (smlm_port_test_fail("restarted", "no engine", 0));
+	if (!begun(engine))
+		return (smlm_port_test_fail("restarted", "no end", 0));
+	for (uint32_t i = 0; i < 2 * LIVES - 1; i++) {
+		const bool begins = i % 2 == 0;
+
+		sample(true, WORDS);
+		while (!sampled()) {
+			turn(engine, 100);
+			if (smlm_rp2_now_us() - from > 1000000)
+				return (smlm_port_test_fail("restarted",
+				    "no frame", i));
+		}
+		look(&seen, true, WORDS);
+		if (begins && (seen.count != 1 || !was_sent(&seen, 0, first)))
+			return (smlm_port_test_fail("restarted",
+			    "another first frame", seen.wire[0][0]));
+		if (!begins && (seen.count != 2 || !was_sent(&seen, 0, second) ||
+		    !was_sent(&seen, 1, dark)))
+			return (smlm_port_test_fail("restarted", "not dark",
+			    seen.wire[1][0]));
+	}
+	return (ended(engine) ? judge("restarted", &seen) :
+	    smlm_port_test_fail("restarted", "not ended", 0));
+}
+
+/* Whether a frame is one of the racing program's: a color of its in the last pixel. */
+static bool
+of_the_race(const uint32_t wire[])
+{
+	const uint32_t last = wire[length - 1];
+
+	return ((last >> 16) + (last >> 8 & 0xff) + (last & 0xff) == SUM &&
+	    (length == 1 || wire[0] == 0));
 }
 
 static bool
 beside_a_busy_process(void)
 {
 	smlm_engine_t *const engine = loaded(racing, sizeof(racing));
+	uint32_t unlike = 0;
 	seen_t seen;
 
-	begin(&seen, 1, 24);
+	begin(&seen, length, 24);
 	if (engine == NULL)
 		return (smlm_port_test_fail("beside", "no engine", 0));
 	/* Past the configuration's frame, which has no color. */
@@ -556,11 +717,13 @@ beside_a_busy_process(void)
 		if (i % 10 == 0)
 			smlm_port_test_say("beside: the console at work");
 		look(&seen, false, WORDS);
+		for (uint32_t f = 0; f < seen.count; f++)
+			unlike += !of_the_race(seen.wire[f]);
 	}
 	if (!ended(engine))
 		return (smlm_port_test_fail("beside", "no end", 0));
-	return ((seen.unlike == 0 || smlm_port_test_fail("beside",
-	    "frames of two colors", seen.unlike)) && judge("beside", &seen));
+	return ((unlike == 0 || smlm_port_test_fail("beside",
+	    "frames of two colors", unlike)) && judge("beside", &seen));
 }
 
 /*
@@ -571,11 +734,12 @@ static bool
 given_up(void)
 {
 	smlm_config_t config = { .normal_bytes = 4096 };
+	static const uint32_t dark[PIXELS];
 	smlm_engine_t *engine, *refused;
 	seen_t seen;
 
+	begin(&seen, length, 24);
 	for (uint32_t i = 0; i < RESETS; i++) {
-		begin(&seen, 1, 24);
 		engine = loaded(racing, sizeof(racing));
 		if (engine == NULL)
 			return (smlm_port_test_fail("given up", "no engine", i));
@@ -595,15 +759,16 @@ given_up(void)
 		if (!within_10_ms(smlm_rp2_quiet) || !within_10_ms(sampled))
 			return (smlm_port_test_fail("given up", "no end", i));
 		look(&seen, true, WORDS);
-		if (seen.broken != 0 || seen.frames != 2 || seen.last[0] != 0)
+		if (seen.count != 2 || !of_the_race(seen.wire[0]) ||
+		    !was_sent(&seen, 1, dark))
 			return (smlm_port_test_fail("given up", "not dark",
-			    seen.last[0]));
-		if (smlm_port_test_pin_driven(pad()) || frame_out() ||
-		    (dma_hw->ch[0].ctrl_trig & DMA_CH0_CTRL_TRIG_BUSY_BITS) != 0)
+			    seen.wire[1][length - 1]));
+		if (!pad_rests() || frame_out() || (dma_hw->ch[machine()].ctrl_trig &
+		    DMA_CH0_CTRL_TRIG_BUSY_BITS) != 0)
 			return (smlm_port_test_fail("given up", "at work", i));
 	}
 	smlm_port_test_value("given up", "engines", RESETS);
-	return (true);
+	return (judge("given up", &seen));
 }
 
 bool
@@ -611,13 +776,17 @@ smlm_port_test_run(void)
 {
 	bool ok;
 
-	if (!find_led())
+	if (!find_strip())
 		return (smlm_port_test_fail("strip", "none on the board", 0));
+	if (!pad_is_free())
+		return (smlm_port_test_fail("strip", "a part holds the pad", pad()));
+	smlm_port_test_value("strip", "pad", pad());
 	ok = smlm_port_test_report("alone", alone());
 	ok &= smlm_port_test_report("longer", longer_strip());
 	ok &= smlm_port_test_report("costs", costs());
 	ok &= smlm_port_test_report("beside", beside_a_busy_process());
 	ok &= smlm_port_test_report("given up", given_up());
+	ok &= smlm_port_test_report("restarted", starts_again());
 	ok &= smlm_port_test_report("rainbow", turns_the_rainbow());
 	return (ok);
 }

@@ -231,7 +231,7 @@ cycles_of(uint32_t input, uint32_t *answer)
 	const uint32_t from = smlm_rp2_cycles();
 
 	*answer = read(input);
-	return ((smlm_rp2_cycles() - from) & SMLM_RP2_CYCLES_MASK);
+	return (smlm_rp2_cycles_between(from, smlm_rp2_cycles()));
 }
 
 /*

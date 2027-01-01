@@ -163,6 +163,12 @@ class TestRp2350Suite < Minitest::Test
     assert_match(/another line/, wrong(ARM, "seed_queue_kept", report(:failed, "board_serial_line: a loss told to the next 00000001", back: :asked)))
   end
 
+  def test_the_strip
+    assert_nil wrong(RISCV, "color_led", report(:passed, "alone ok", back: :asked))
+    assert_nil wrong(ARM, "seed_short_latch", report(:failed, "alone: the latch cut short 00001450", back: :asked))
+    assert_match(/another line/, wrong(ARM, "seed_fast_pulses", report(:failed, "alone: the latch cut short 00001450", back: :asked)))
+  end
+
   # What the runner was asked for, each run ended by a board that needs no hand.
   def runs_of(target, image)
     config = File.join(@dir, "config")

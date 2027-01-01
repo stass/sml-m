@@ -5,10 +5,9 @@
  */
 
 /*
- * The processor's own count of its cycles, for a firmware that measures on a board: on
- * an Arm core SysTick's, which a firmware that counts has for itself, and on a RISC-V
- * core the cycle counter.  A count goes up and wraps past SMLM_RP2_CYCLES_MASK, so the
- * cycles between two are their difference under that mask.
+ * The cycles of the processor that a board test counts, on each core of the port: an
+ * Arm core's system timer, which counts down and wraps after 24 bits, a tenth of a
+ * second, and a RISC-V core's own counter, of which the lower 32 bits are read.
  */
 
 #ifndef SMLM_RP2_CYCLE_COUNT_H
@@ -19,8 +18,6 @@
 #ifndef __riscv
 #include "hardware/structs/systick.h"
 #include "pico/platform/cpu_regs.h"
-
-#define	SMLM_RP2_CYCLES_MASK	ARM_CPU_PREFIXED(SYST_CVR_BITS)
 
 static inline void
 smlm_rp2_cycles_begin(void)
@@ -33,12 +30,17 @@ smlm_rp2_cycles_begin(void)
 static inline uint32_t
 smlm_rp2_cycles(void)
 {
-	return (SMLM_RP2_CYCLES_MASK - systick_hw->cvr);
+	return (ARM_CPU_PREFIXED(SYST_CVR_BITS) - systick_hw->cvr);
+}
+
+/* Those from one count to another within one wrap. */
+static inline uint32_t
+smlm_rp2_cycles_between(uint32_t from, uint32_t to)
+{
+	return ((to - from) & ARM_CPU_PREFIXED(SYST_CVR_BITS));
 }
 #else
 #include "core.h"
-
-#define	SMLM_RP2_CYCLES_MASK	UINT32_MAX
 
 /* The port's start lets it count. */
 static inline void
@@ -50,6 +52,12 @@ static inline uint32_t
 smlm_rp2_cycles(void)
 {
 	return (smlm_hazard3_read(RVCSR_MCYCLE_OFFSET));
+}
+
+static inline uint32_t
+smlm_rp2_cycles_between(uint32_t from, uint32_t to)
+{
+	return (to - from);
 }
 #endif
 

@@ -109,6 +109,12 @@ module BoardSuite
     "seed_release_drives" => ["board_pwm: under a pull-up after the end"]
   }.freeze
 
+  # The same of a strip of color LEDs (test_color_led.c).
+  COLOR_LED_FAILURES = {
+    "seed_fast_pulses" => ["alone: a pulse out of tolerance"],
+    "seed_short_latch" => ["alone: the latch cut short"]
+  }.freeze
+
   # The fault status bits the fault cases look for.
   HARD_FAULT = 3            # IPSR: the HardFault exception
   UNDEFINSTR = 0x0001_0000  # CFSR: an undefined instruction

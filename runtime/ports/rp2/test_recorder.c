@@ -461,12 +461,12 @@ panel_settle(void)
 	while (!draw(0, 0)) {
 		const uint32_t now = smlm_rp2_cycles();
 
-		most(&stood, (now - before) & SMLM_RP2_CYCLES_MASK);
+		most(&stood, smlm_rp2_cycles_between(before, now));
 		before = now;
 		if (smlm_rp2_now_us() > until)
 			return (fail("a picture that is never proven", 0));
 	}
-	most(&stood, (smlm_rp2_cycles() - before) & SMLM_RP2_CYCLES_MASK);
+	most(&stood, smlm_rp2_cycles_between(before, smlm_rp2_cycles()));
 	smlm_port_test_value("board_recorder", "cycles that a picture's copy takes", stood);
 	return (stood <= COPY_US * CLOCK_MHZ || fail("a copy too long", stood));
 }
@@ -958,7 +958,7 @@ await_report(const pads_t *pads, uint64_t began)
 			told = !fail("a turn without an end", 0);
 		now = smlm_rp2_cycles();
 		if (!load.on && !told)
-			most(&seen.cycles, (now - before) & SMLM_RP2_CYCLES_MASK);
+			most(&seen.cycles, smlm_rp2_cycles_between(before, now));
 		before = now;
 	}
 	return (smlm_rp2_now_us());

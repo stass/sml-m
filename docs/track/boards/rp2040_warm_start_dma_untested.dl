@@ -14,6 +14,8 @@ item(id: :rp2040_warm_start_dma_untested, title: "No board test resets the RP204
     strip and the board's LED take the next program's first frame. On a host the port's own
     code shows that an engine that is given up hands its arena on only behind the last frame.
     The signal, the strip of three pixels and the engine given up fifty times with a frame out
-    (rp2040_color_led) have not run on a board since the frame moved into the arena.
+    hold on a Pico WH with the frame in the arena (rp2040_pico_color_led,
+    records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e). The KB2040's own LED
+    (rp2040_color_led) has not run since the frame moved there.
     """).
 }
