@@ -46,6 +46,10 @@ const UNKNOWN = /<[a-z/!?]|&#?\w+;|`|\*(?!\s)|~~|(?<![\p{L}\p{N}])_(?!\s)|(?<!\s
 // What a language's blocks are colored by; any other block stands as it is.
 const COLORED: Readonly<Record<string, (text: string) => string>> = { sml: coloredProgram, toml: coloredProject };
 
+// The language that our readers know: where a program of ours follows a block of it at once, the
+// two stand side by side.
+const BEFORE = "python";
+
 const FENCE = /^```(.*)$/;
 // The word behind a block's language that is the name of a file.
 const FILE = /^\S+\.\w+$/;
@@ -149,7 +153,7 @@ export function readMarkdown(file: string, markdown: string, { linked, pictured,
   function code(lines: readonly Line[]): string {
     const [language, name, ...more] = FENCE.exec(lines[0]!.text)![1]!.split(" ");
     const text = lines.slice(1, -1).map((line) => line.text).join("\n");
-    const markup = `<pre>${(COLORED[language!] ?? escaped)(text)}</pre>`;
+    const markup = `<pre${language === BEFORE ? ` class="before"` : ""}>${(COLORED[language!] ?? escaped)(text)}</pre>`;
     if (name === undefined || more.length > 0 || !FILE.test(name)) return markup;
     const section = headings.findLast(({ level }) => level <= 2);
     return written({ name, text: `${text}\n`, section, line: lines[0]!.number }, markup);

@@ -18,6 +18,7 @@ import { test } from "node:test";
 import { pictured } from "../build/boards.ts";
 import { drawingPico } from "../build/drawing_pico.ts";
 import { examples } from "../build/examples.ts";
+import { pages } from "../build/guide.ts";
 import { foreignIn } from "../build/origins.ts";
 import { releaseOf } from "../build/release.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
@@ -160,7 +161,9 @@ test("the site is within its budget of bytes, and a module without its optimizat
   // What the module that clang makes at -O0 takes by gzip, about, in bytes that stay so.
   const large = randomBytes(3_500_000);
   const over = (name) => overBudget(SITE, { [name]: large }).map((said) => said.replace(/ takes .*/, ""));
-  assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board", "tutorials/a-button-and-a-light/index.html with its board"]);
+  const tutorials = pages.filter(({ board }) => board === "pico").map(({ at }) => `${at}index.html with its board`).sort();
+  assert.ok(tutorials.length > 0);
+  assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board", ...tutorials]);
   assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
   assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds"]);
   assert.deepEqual(over("microbit.wasm"), ["what microbit adds"]);
@@ -191,7 +194,7 @@ test("an address is told from a comment and from the name of SVG", () => {
 test("a stale image is refused: one that the page's compiler does not make of the texts", () => {
   // The texts changed, and smlmc was not asked again.
   assert.match(saidOf("stale_project", "web/examples/blink.toml", "GP15", "GP16"), /blink\.img is stale/);
-  assert.match(saidOf("stale_step", "web/build/steps.ts", "program: text,", 'program: text.replace("10", "20"),'), /tutorials\/a-button-and-a-light\/1\/light\.img is stale/);
+  assert.match(saidOf("stale_step", "web/build/steps.ts", "program: text,", 'program: text.replace("fromMilliseconds 10)", "fromMilliseconds 20)"),'), /tutorials\/a-button-and-a-light\/1\/light\.img is stale/);
   const images = join(WORK, "images");
   cpSync(IMAGES, images, { recursive: true });
   const image = readFileSync(join(images, "melody.img"));

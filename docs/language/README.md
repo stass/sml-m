@@ -5,6 +5,16 @@ have every function, for looking things up. Whoever knows Standard ML can begin 
 [Coming from Standard ML](standard-ml.md). [What was tried](../tried.md) says which examples, libraries and parts a
 real board has run.
 
+## Learn the language, coming from Python
+
+| You want to | Page |
+|---|---|
+| see in ten minutes what is different | [SML/M for programmers](for-programmers.md) |
+| let a light blink, with its pin in a file of its own | [1. A program and its board](1-a-program-and-its-board.md) |
+| write a loop where nothing changes | [2. A name keeps its value](2-a-name-keeps-its-value.md) |
+| calculate, and read what the compiler says of types | [3. Functions, and types that you do not write](3-functions-and-types.md) |
+| say what a thing can be, and forget no case | [4. Cases in the place of classes](4-cases.md) |
+
 ## Write a program
 
 | You want to | Page |

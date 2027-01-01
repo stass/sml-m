@@ -6275,6 +6275,13 @@ Run from repo root.
   `SEEDS`, w/ its seeded faults. A changed message of smlmc or of `fault_words.c` -> change
   the page. Not checked: running text; try its claims by hand (bytes an element of `many-values.md` = the
   largest count that runs under two values of `heap_space_bytes`).
+* The pages for a programmer (`docs/language/for-programmers.md` + the chapters `docs/language/N-NAME.md`): `compiler/test/end_to_end/chapters.rb`
+  (in `make check-end-to-end`; alone: `ruby compiler/test/end_to_end/chapters.rb BIN .../test/app_runner_switch docs/language WORK`, 1 min) holds every `text`
+  to what its program says, to the compiler's whole message (`smlmc build:` ...) or to what `smlm` says of a stop (`FILE.sml:N: the process ...`). A change
+  is shown as `sml from` + `sml to`, or `sml without` (lines taken out; `toml` the same), is tried on the program above it, and its `text` stands behind; changes that
+  only the words of the page name + what the lights do -> `WATCHED` there. `python` = not run by any test: run it by hand (`from machine import ...` needs a stand-in), both sides have to say the same.
+  A new chapter = the file, its row in `web/build/guide.ts` w/ `board:`, in `docs/language/README.md`, its `WATCHED`, plays + pictures as any tutorial.
+  On the site `python` + the `sml` right behind it stand side by side, if the page has no board (`pre.before` in `guide.css`): lines of 57 signs at most.
 * `compiler/test/end_to_end/named.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/named.rb BUILD/compiler/default/compiler/test/structure_names.exe docs/language`,
   1 s): `no page names X.f` = a new function of `basis/`, a kind or a library: a row on its page,
@@ -6282,7 +6289,7 @@ Run from repo root.
   library: a row in its list. A row for
   several structures ("With `Int`, `I8` ..." = `several.rb`) names each; a program alone does not. A row w/
   a library's structure builds w/ that library in its project file.
-* The pages about parts (`docs/language/`, but for `games.md`, `waiting.md` + the reference):
+* The pages about parts (`docs/language/`, but for `games.md`, `waiting.md`, the pages for a programmer + the reference):
   `compiler/test/end_to_end/parts.rb` (in `make check-end-to-end`; alone: `ruby
   compiler/test/end_to_end/parts.rb SMLMC .../test/app_runner_switch docs/language examples WORK`, 10 s)
   builds each program of a page (an `sml` block w/ `fun main`) w/ the project file that a reader finds

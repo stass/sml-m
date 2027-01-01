@@ -1,0 +1,9 @@
+item(id: :literal_beside_a_real_hint, title: "`2 * r` with a real r is told to round the real", severity: :low) {
+  body(text: """
+    `fun f (r : real) = 2 * r` is refused with "expected int * int, found int * real; an int is a
+    whole number, written without a point; `Real.ceil`, `Real.floor`, `Real.round` or `Real.trunc`
+    makes an int of a real". What was meant is `2.0 * r`. With the
+    literal at the right, `r * 2`, the message says "a real is written with a point, as 2.0". Give
+    that hint wherever one operand is an integer literal and the other a real.
+    """).
+}

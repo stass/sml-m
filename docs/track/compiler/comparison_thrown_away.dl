@@ -1,0 +1,10 @@
+item(id: :comparison_thrown_away, title: "`n = n - 1;` as a step builds and says nothing", severity: :low) {
+  body(text: """
+    Whoever comes from Python or C writes `n = n - 1;` as a step. It compares, the `bool` is
+    thrown away, and the loop never ends. docs/language/2-a-name-keeps-its-value.md shows it as
+    the mistake that the compiler does not find. OCaml warns of a step whose value is no unit.
+    First step: count, over examples/, libraries/ and basis/, the steps before a `;` whose
+    value is not unit. Where hardly any is a comparison, a hint or a refusal for `=` alone costs
+    nobody anything. A refusal widens what is refused, and so is a question for the owner.
+    """).
+}

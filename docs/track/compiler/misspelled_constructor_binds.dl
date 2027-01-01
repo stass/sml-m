@@ -1,0 +1,15 @@
+item(id: :misspelled_constructor_binds, title: "A misspelled constructor in the last clause of a match binds a value, and nothing says so", severity: :medium) {
+  body(text: """
+    `datatype light = Red | Green  fun next Red = Green | next Gren = Red` builds: as in Standard
+    ML, a name that is no constructor is a variable, and it fits every value. In an earlier clause
+    the ones behind it are refused as redundant, with no word of the name. In the last one nothing
+    is said, and a kind that is added later is not found missing there. Somebody who knew Python
+    and read docs/language/4-cases.md for the first time met this within minutes, by a slip of the
+    hand; the page warns of it.
+    Ways: refuse a variable in a pattern that begins with a capital, which Standard ML allows and
+    hardly any program uses; or refuse one that is a letter or two away from a constructor of the
+    matched type; or only name it in the message on the redundant clause. The first two widen
+    what is refused, so they are the owner's to choose, after a consult. The first is the plain
+    rule: it needs no measure of likeness, and it finds the slip in every clause.
+    """).
+}

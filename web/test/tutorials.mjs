@@ -32,7 +32,7 @@ mkdirSync(WORK, { recursive: true });
 
 const tutorials = pages.filter(({ board }) => board !== undefined).map((page) => ({ page, steps: stepsOf(page) }));
 const allSteps = tutorials.flatMap(({ page, steps }) => steps.map((step, i) => ({ ...step, page, number: i + 1 })));
-const [HELD, SWITCHED] = allSteps;
+const [HELD, SWITCHED] = allSteps.filter(({ page }) => page.file === "docs/tutorials/a-button-and-a-light.md");
 
 // The board of the step's page, as the page's code lays and changes it.
 function pictureIn({ page, board }) {
@@ -81,7 +81,10 @@ async function played(step, program) {
     } else if (act === sees) {
       for (const [name, reading] of Object.entries(what[0])) {
         deviceOf(name);
-        assert.equal(shown.get(name) ?? 0, reading, `${step.name} at ${ms} ms: ${name}`);
+        const shows = shown.get(name) ?? 0;
+        // A frame sees some periods of a wave and a part of one.
+        const isSo = Math.abs(shows - reading) < 0.01;
+        assert.ok(isSo, `${step.name} at ${ms} ms: ${name} shows ${shows}, not ${reading}`);
       }
     } else if (act === pictured) {
       drawn = drawnAlone(svg);
@@ -150,7 +153,7 @@ test("a step that does something else, or whose picture is of another run, is fo
 test("a step whose program does not build is said with its place in the page", () => {
   const { page, line } = SWITCHED;
   const place = join(WORK, "unbuilt");
-  cpSync("docs/tutorials", join(place, "docs/tutorials"), { recursive: true });
+  for (const directory of ["docs/tutorials", "docs/language"]) cpSync(directory, join(place, directory), { recursive: true });
   const file = join(place, page.file);
   writeFileSync(file, readFileSync(file, "utf8").replace("then not lit", "then not light"));
   const words = [resolve("web/build/step_images.ts"), resolve(SMLMC), join(place, "images")];

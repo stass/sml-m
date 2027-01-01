@@ -30,8 +30,28 @@ export const entrance: Page = {
 const language: readonly Page[] = [
   {
     file: "docs/language/for-programmers.md", at: "language/",
-    title: "SML/M for programmers who know Python, JavaScript or Arduino",
-    description: "What is different in SML/M if you can program already: values that do not change, types that you do not write, and processes in the place of callbacks.",
+    title: "SML/M in ten minutes, for programmers who know Python",
+    description: "Five short programs in Python and the same in SML/M, and two more: names that do not change, types that you do not write, processes in the place of callbacks.",
+  },
+  {
+    file: "docs/language/1-a-program-and-its-board.md", at: "language/a-program-and-its-board/", board: "pico",
+    title: "1. A program and its board: pins without numbers in the code",
+    description: "A program in SML/M asks for a light, and a file beside it says on which pin that is. Blink one LED and then two, in your browser, and see what a mistake says.",
+  },
+  {
+    file: "docs/language/2-a-name-keeps-its-value.md", at: "language/a-name-keeps-its-value/", board: "pico",
+    title: "2. A name keeps its value: loops without a variable",
+    description: "How a loop works in a language where nothing is changed: a light flashes three times, and then counts from one to five, in Python and in SML/M.",
+  },
+  {
+    file: "docs/language/3-functions-and-types.md", at: "language/functions-and-types/", board: "pico",
+    title: "3. Functions, and types that you do not write",
+    description: "The compiler of SML/M finds the type of each value by itself. A knob switches a light and then dims it, and the messages show what that is good for.",
+  },
+  {
+    file: "docs/language/4-cases.md", at: "language/cases/", board: "pico",
+    title: "4. Cases in the place of classes: datatype and patterns",
+    description: "Write down what a thing can be, and the compiler finds each function that forgets a case: a traffic light in SML/M, beside an Enum in Python.",
   },
   {
     file: "docs/language/the-language.md", at: "language/piece-by-piece/",

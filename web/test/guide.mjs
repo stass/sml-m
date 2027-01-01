@@ -35,6 +35,7 @@ test("each form of the Markdown becomes what it means", () => {
       '<div class="table"><table><thead><tr><th>a</th><th>b</th></tr></thead>\n<tbody><tr><td><code>c | d</code></td><td>|</td></tr></tbody></table></div>'],
     ["```sml from\nval a = \"<\"\n\n(* b *)\n```", "<pre><b>val</b> a = &quot;&lt;&quot;\n\n<i>(* b *)</i></pre>"],
     ["```toml\n[devices]\nled = 1\n```", "<pre><b>[devices]</b>\nled = 1</pre>"],
+    ["```python\nn < 1\n```", "<pre class=\"before\">n &lt; 1</pre>"],
     ["`` a `b` ``", "<p><code>a `b`</code></p>"],
     ["2 * 3, a_b and 5 < 6", "<p>2 * 3, a_b and 5 &lt; 6</p>"],
     ["in\n8192. A number begins no list within a text", "<p>in\n8192. A number begins no list within a text</p>"],

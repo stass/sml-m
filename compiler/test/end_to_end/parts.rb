@@ -400,6 +400,7 @@ REFERENCE = File.read(File.join(__dir__, "reference.rb")).scan(/^  "([\w-]+\.md)
 ELSEWHERE = [
   "games.md", # desk.rb
   "waiting.md", # compiler/test/app_differential.ml
+  "for-programmers.md", # chapters.rb, with the chapters, whose programs are blocks with a name
   *REFERENCE
 ].freeze
 

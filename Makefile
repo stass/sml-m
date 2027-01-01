@@ -458,6 +458,8 @@ stage-smlmc: kinds-c
 # Then the pages of the language reference: that they name every function there is
 # (compiler/test/end_to_end/named.rb), each program they print, and each row of
 # their tables (compiler/test/end_to_end/reference.rb).
+# Then the pages that teach the language to a programmer: what each program and each change
+# of it says, and what the compiler does (compiler/test/end_to_end/chapters.rb).
 # Then the Bluetooth programs of examples/, its games and the programs that
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), the games held to one list and to their pictures
@@ -508,6 +510,9 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/reference.rb '$(abspath $(BUILD))/bin' \
 	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/language \
 	    '$(abspath $(BUILD))/reference'
+	$(RUBY) compiler/test/end_to_end/chapters.rb '$(abspath $(BUILD))/bin' \
+	    '$(abspath $(BUILD))/runtime/plain/test/app_runner_switch' docs/language \
+	    '$(abspath $(BUILD))/chapters'
 	$(RUBY) compiler/test/layout_facts/admitted.rb \
 	    '$(abspath $(BUILD))/compiler/default/compiler/test/layout_facts/shape_image.exe' \
 	    '$(abspath $(BUILD))/bin/smlm-verify' compiler/test/layout_facts \
