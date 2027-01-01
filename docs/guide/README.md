@@ -46,7 +46,7 @@ Each program here is built, and run against parts that a program plays, whenever
 | Board | What is different | Tried on a board |
 |---|---|---|
 | Raspberry Pi Pico W, also as Pico WH | The file and the pins are the same. `smlm run` calls it "Raspberry Pi Pico W". Its own small light cannot be used by a program | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11 and knob work with it. A plain Pico was not tried |
-| Raspberry Pi Pico 2 | Its file is `smlmicro-0.1-dev-pico2.uf2`; the pins have the same names and places. [Its page](../rp2350.md) | `blink` runs with either of the board's two files. Nobody has watched the light yet |
+| Raspberry Pi Pico 2 | Its file is `smlmicro-0.1-dev-pico2.uf2`; the pins have the same names and places. [Its page](../rp2350.md) | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
 | BBC micro:bit V2 | It has lights and buttons of its own, and its pins have other names. [Its page](../microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
 | LilyGO T-Deck | It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. [Its page](../t-deck.md) | `smlm install` works on a T-Deck Plus, and its keyboard, trackball and screen work too |
 

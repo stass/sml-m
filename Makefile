@@ -457,7 +457,8 @@ stage-smlmc: kinds-c
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), the games held to one list and to their pictures
 # (compiler/test/end_to_end/games.rb), each program that the pages about parts print
-# (compiler/test/end_to_end/parts.rb), and the programs of the libraries that set
+# (compiler/test/end_to_end/parts.rb), what the pages offer to a Pico 2 over that board's
+# table (compiler/test/end_to_end/pico2_pages.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
 # Then every cell of the fonts against its file, and the images of programs that
 # use one (compiler/test/end_to_end/fonts.rb).
@@ -469,7 +470,8 @@ check-end-to-end: stage-smlmc
 	  compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
-	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch $(PAGE_RUNNERS)
+	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch \
+	    board_takes_pico2 $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -519,6 +521,9 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/parts.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' docs/language examples \
 	    '$(abspath $(BUILD))/parts'
+	$(RUBY) compiler/test/end_to_end/pico2_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/board_takes_pico2' examples '$(abspath $(BUILD))/pico2-pages' \
+	    docs/rp2350.md docs/language/every-device.md docs/language/temperature.md
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'

@@ -10,6 +10,8 @@ LEDs it has:
 strip = { at = "D5", pixels = 30 }
 ```
 
+`D5` is a contact of a KB2040 or a Feather. On a Pico, a Pico W or a Pico 2 write one of theirs, such as `"GP15"`.
+
 ## With the library `strip`
 
 The library draws a whole picture with one call. Name it above the tables:

@@ -2342,12 +2342,8 @@ set_tests_properties(test_pad_kinds_seed_hundredths PROPERTIES
 set(images ${CMAKE_BINARY_DIR}/../../app-images/pico)
 set_source_files_properties(pico_programs.c PROPERTIES OBJECT_DEPENDS
     "${images}/fade.img;${images}/knob.img;${images}/rainbow.img;${images}/warm.img")
-foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
-	string(REPLACE "|" ";" row "${row}")
-	list(GET row 0 board)
-	list(GET row 1 table)
-	set(name test_pico_programs_${board})
-	add_executable(${name} EXCLUDE_FROM_ALL pico_programs.c
+function(smlm_pico_program name table)
+	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
@@ -2356,13 +2352,24 @@ foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
 	    ${PROJECT_SOURCE_DIR}/ports/rp2/temperature.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c)
-	target_compile_options(${name} PRIVATE --embed-dir=${images})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
 	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_tables
 	    smlm_kinds)
 	smlm_rp2_on_host(${name} ${table})
+endfunction()
+foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 board)
+	list(GET row 1 table)
+	set(name test_pico_programs_${board})
+	smlm_pico_program(${name} ${table} pico_programs.c)
+	target_compile_options(${name} PRIVATE --embed-dir=${images})
 endforeach()
+# What the pages print for a Pico 2 is loaded over its table by this, for
+# compiler/test/end_to_end/pico2_pages.rb.
+smlm_pico_program(board_takes_pico2 rp2/rp2350/board_pico2 board_takes.c)
+target_link_libraries(board_takes_pico2 PRIVATE smlm_section_file)
 
 target_link_libraries(test_load PRIVATE smlm_container_samples)
 target_link_libraries(test_run PRIVATE smlm_container_samples)

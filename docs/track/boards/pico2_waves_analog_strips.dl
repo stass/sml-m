@@ -1,46 +1,24 @@
-item(id: :pico2_waves_analog_strips, title: "A strip wired to a Pico 2 has not been seen lit", severity: :medium) {
-  serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
+item(id: :pico2_waves_analog_strips, title: "No strip, knob or servo was joined to a Pico 2, and nobody has watched its light", severity: :medium) {
   tag(name: :portability).
   tag(name: :hypothesis).
   body(text: """
-    The owner's answer of 31 December 2026 to "May I add dimming, analog inputs and LED strips on
-    the Pico 2 to the 0.1 scope and start on them?": yes. Design 35, "Waves, analog inputs and
-    color LEDs", has the decision, and plan rows P1.18 to P1.25 build it; it is item 13 of the
-    plan's section "The first release".
+    What is left of the Pico 2's waves, analog inputs and strips is for a person's hands and eyes.
+    It is no part of the proof of item 13 of the plan's section "The first release", whose work
+    (plan rows P1.18 to P1.26) is done: on a Pico 2 with nothing wired, under both kinds of
+    its cores, tests measured each of the three inside the chip, and the two ready-made files
+    load and run examples/dimmer
+    (records:measurements/2026-12-31-dimmer-under-a-pico-2s-two-files.md@6669321).
 
-    The RP2040's drivers serve both chips (runtime/ports/rp2: pwm.c, analog.c, color_led.c), and
-    the Pico 2's table takes the Pico's lists of contacts (pico_contacts.h), so a line of a
-    project file is the same on both boards, which test_pico_programs_pico and _pico2 hold for a
-    light that fades, a knob and a strip. Both of the board's firmwares link all three. The load
-    of a wave is followed on QEMU's Cortex-M33, by both readings of what a stopped slice does
-    with a level (rp2350/test_pwm_block.c). A wave's counts are computed from the chip's clock
-    (pwm_wave.h), which the chip's header states.
-
-    What was read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip is an
-    idea below with the row that settles it. The waves, the analog inputs and the signal of a
-    strip were run on a Pico 2 in both modes, with nothing wired. The three kinds take 2.4 KiB of
-    SRAM under the M33 and 2.1 under Hazard3
-    (records:measurements/2026-12-31-three-kinds-in-the-pico-2s-firmware.md@a3ba0ea). The arena
-    pays nothing for the table's 65 new entries, since no table of the engine is sized by a
-    board's (runtime/test/test_requests.c, test_tables_of_any_board).
-
-    The waves are shown on a Pico 2 under both kinds of cores, with the ends, the cycles of a
-    set and the time of a load (records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031).
-    A stopped slice takes a written level when it wraps and not before, which the driver does
-    not need: the load writes it with the counter at the wrap.
-
-    A pad that a wave holds high is low behind a hang's reset and the loader, and the firmware gives
-    every pad its rest state before each reset of its own making (P1.24)
-    (records:measurements/2026-12-31-a-pad-through-a-reset-of-a-pico-2.md@6f32055).
-    What the page states as a limit is the hang itself, some eight seconds.
-    The driver's fault that the review of this design found is pwm_slice_left_on_a_held_pad.
-
-    The analog inputs are shown on the board in both modes (plan row P1.22, rp2350_sram_analog):
-    records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4. The supply ripples
-    less than a Pico W's, and the case has the KB2040's margin of 1%.
-
-    Owed by hand, and no part of the item's proof: a strip, a knob and a servo wired to a Pico 2.
-    A page says "not tried" of each until a person has tried it.
+    To try, each with either of the two ready-made files:
+    - the light on the board, fading, with the first program of docs/rp2350.md's part "More on
+      the Pico 2": smooth, and dark at the low end;
+    - a knob on GP26 and an LED on GP15, with examples/dimmer: the LED follows the whole turn;
+    - a strip on GP15, with examples/rainbow as that part changes it: its colors right, and no
+      flicker; and whether a strip fed with 5 V takes the board's 3.3 V;
+    - a servo on GP16, with examples/knob, whose line names D9 of a KB2040: it turns over its
+      range and does not tremble.
+    Each that was seen changes its row of docs/tried.md, and with it docs/rp2350.md,
+    docs/language/every-device.md, analog.md and color-leds.md, which say "not tried".
     """).
   idea(name: :stopped_slice_takes_wrap_at_once,
        claim: "A stopped slice of the RP2350 goes by a new wrap at once, as the RP2040's does and pico-sdk says of both, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",

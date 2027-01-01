@@ -6238,6 +6238,14 @@ Run from repo root.
   in `writing-a-library.md` (`mpu6050`, `registers`) -> copy its file there. `Desk` (`on_a_desk.rb`) = builds + runs, shared w/ `desk.rb`. Not checked:
   a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
   (tracker `passages_of_part_pages`).
+* What a page offers to a Pico 2 (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/pico2_pages.rb SMLMC
+  .../test/board_takes_pico2 examples WORK PAGE...`, 2 s): each program that `docs/rp2350.md`, `every-device.md` +
+  `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
+  it), is loaded over that board's table on the host by `board_takes_pico2 IMAGE...` (`runtime/test/board_takes.c`), since
+  `smlmc` takes any pin; so is an output on each `GPn` + `LED` that their text names. Its seed = `"GP99"` for the first
+  contact of each. Left out: a `##` part whose heading names the Interstate, programs w/ `[bluetooth]`. `rule N` =
+  `SMLM_RULE_*` of `smlmicro.h`. Another board: one
+  `smlm_pico_program` in `runtime/test/CMakeLists.txt` for the RP2040's + RP2350's.
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +
