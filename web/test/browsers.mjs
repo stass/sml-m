@@ -200,16 +200,28 @@ async function pressAndSlider(visitor) {
   await lightComes(visitor, 0.65, 0.85);
 }
 
-// The micro:bit's LEDs that are lit, each by its column and its row.
-const LIT = () => [...document.querySelectorAll(".face .glow")]
-  .flatMap((glow, led) => (Number(glow.getAttribute("opacity")) > 0 ? [[led % 5, Math.floor(led / 5)]] : []));
+// From here on the page keeps each picture of the micro:bit's LEDs: those that are lit, each
+// by its column and its row.  A test that looks now and
+// then may miss one, and the snake that leaves at one side is back at the other.
+const KEEP_LIT = () => {
+  const face = document.querySelector(".face");
+  const look = () => [...face.querySelectorAll(".glow")]
+    .flatMap((glow, led) => (Number(glow.getAttribute("opacity")) > 0 ? [[led % 5, Math.floor(led / 5)]] : []));
+  globalThis.keptLit?.watcher.disconnect();
+  const pictures = [look()];
+  const watcher = new MutationObserver(() => pictures.push(look()));
+  watcher.observe(face, { subtree: true, attributeFilter: ["opacity"] });
+  globalThis.keptLit = { pictures, watcher };
+};
+const KEPT_LIT = () => globalThis.keptLit.pictures;
 
-// Waits until the snake, which is three LEDs long or more, lies in one of these ways: each is
-// three LEDs side by side, whatever else is lit with them.
+// The first of these ways in which the snake, which is three LEDs long or more, has lain since
+// KEEP_LIT: each is three LEDs side by side, whatever else is lit with them.
 async function snakeLies(visitor, ways) {
+  const wayOf = (lit) => Object.keys(ways).find((name) =>
+    [0, 1, 2, 3, 4].some((line) => ways[name](line).every((led) => lit.some((one) => String(one) === String(led)))));
   for (const end = performance.now() + 20_000; performance.now() < end; await sleep(20)) {
-    const lit = (await visitor.ask(LIT)).map(String);
-    const way = Object.keys(ways).find((name) => [0, 1, 2, 3, 4].some((line) => ways[name](line).every((led) => lit.includes(String(led)))));
+    const way = (await visitor.ask(KEPT_LIT)).map(wayOf).find((one) => one !== undefined);
     if (way !== undefined) return way;
   }
   assert.fail(`the snake never lies ${Object.keys(ways).join(" or ")}`);
@@ -223,9 +235,12 @@ async function bothButtons(visitor) {
   await visitor.open(PAGE);
   await visitor.click(tab("snake_leds"));
   await runs(visitor, "a square of 25 LEDs");
+  await visitor.ask(KEEP_LIT);
   await snakeLies(visitor, ACROSS);
+  await visitor.ask(KEEP_LIT);
   await visitor.click("#key");
   assert.equal(await snakeLies(visitor, UP_OR_DOWN), "up", "the snake goes down");
+  await visitor.ask(KEEP_LIT);
   await visitor.press("b");
   await snakeLies(visitor, ACROSS);
 }
