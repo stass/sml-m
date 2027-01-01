@@ -1,5 +1,4 @@
 item(id: :load_writable_image_storage, title: "Bind admitted images to host-designated stable storage", severity: :high) {
-  serves(criterion: "0.1: critical and high items sorted").
   tag(name: :security).
   tag(name: :residual).
   needs(on: :g8a_admission_activation).
@@ -37,10 +36,8 @@ item(id: :load_writable_image_storage, title: "Bind admitted images to host-desi
     The check image_storage_chokepoint refuses any further source that loads an image, tests aside.
     Left is smlm_load's own refusal of a range that no catalog designates, with the evidence named
     above. It guards a host that gets its ranges from elsewhere, and 0.1 lists none.
-    (1) It follows 0.1, with the catalog (M8.3f), as several apps in one firmware do; the
-    commitment stays in the design as it is (recommended). A security residual blocks a release by
-    the working agreement, so this is an exception that is the owner's to make. (2) 0.1 waits for it: M8.3f's selection
-    in the loader and its callers, for hosts that each have one image.
+    Follows 0.1: the owner accepted on 31 December 2026 that this refusal comes with the
+    catalog (M8.3f), as several apps in one firmware do, an exception to the rule that a
+    security residual blocks a release. The commitment stays in the design as it is.
     """).
-  asks(question: "May the loader's own check that an image lies where the firmware's list of apps says follow 0.1, together with that list? Nothing in 0.1 exposes its absence: each firmware, smlm and the browser page fix the image's place themselves, and nothing writes it while a program runs. A security residual otherwise blocks a release, so a yes is an exception. Recommended: yes. Otherwise 0.1 waits for plan row M8.3f.").
 }
