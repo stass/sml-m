@@ -1,5 +1,4 @@
 item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a list of blocks in the flash can end recovery without a probe", severity: :high) {
-  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :residual).
   tag(name: :portability).
   body(text: """
@@ -47,8 +46,12 @@ item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a l
     the flash; a program's image in the slot can hold such bytes), or that of a sealed firmware's
     later block, in an order that erases it before the first sector.
 
-    Left: plan row P1.3 takes its real file through the same check, and no A2 board's flash is
-    written before; until then such a board runs our firmware from its SRAM (P1.4).
+    The real file: make firmware-rp2350 and firmware-rp2350-riscv give each file they make to
+    the model over an erased flash and fail on a hang. The pico2 file built from e7acbe2c1
+    (SHA-256 fdfc8ad47dda66b5acb5e9202f8372bfbcba8c84413cb483260a850e125f97c9) was also given,
+    on 31 December 2026, over MicroPython 1.29.0, debugprobe 2.3.1 and itself: no state hangs
+    and at the end the firmware is taken. So do the interstate75w file and both RISC-V files
+    of that build, over the first two, the pico2 file and themselves.
 
     Outside the model: other words between two values after a cut write or erase; a cell that
     reads differently from one read to the next; the normal start's tries of the faster ways to
@@ -56,11 +59,13 @@ item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a l
     refuses; a written one-time memory; that the chip's ROM is the published source, which only a
     board shows; a file that someone else made.
 
-    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
+    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): held
     up item 3 for the Pico 2, a fully supported board whose chips in people's hands are of
-    revision A2 too. Before the Pico 2 is listed: the real file through the model's check, and
-    the page of the board saying which earlier contents of a flash the installation does not
-    exclude.
+    revision A2 too, by two things, both done: the real file through the model's check, and
+    the page of the board (docs/rp2350.md, "If the button no longer wakes the board") saying
+    which earlier contents of a flash the installation does not exclude. What remains is the
+    residual above, which design 35 accepts and which follows 0.1: no recovery with a debug
+    probe has been tried.
     """).
   idea(name: :cut_within_the_first_page,
        claim: "A cut within the write of the page that holds our block cannot make a link that closes a list on A2: a programmed word only loses one-bits, so every value that the link's word passes through can be listed and given to the model beside each earlier content of the flash; settled by adding those states to plan row P1.3b's model, which then finds no hang or names the earlier contents that give one",
