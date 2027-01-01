@@ -263,7 +263,7 @@ An operation has succeeded when the port answers so, and a write only when its s
 | What | Cost |
 |---|---|
 | `get`, `set`, `read`, `write` | One copy of the value, and the allocation of what `read` answers. No operation on the memory |
-| A start, where an app has a kept value | One pass over the range and one copy of a snapshot |
+| A start, where an app has a kept value | One pass over the range. The two snapshots of RAM take turns, so none is copied |
 | A save, other programs' values included | One write of one slot and its reading back. One erase before it at a start's first save and once in sixteen behind it |
 | A program that keeps nothing | Nothing. The firmware has the store's code, the range, two snapshots of RAM, and a stack where a thread does the work |
 

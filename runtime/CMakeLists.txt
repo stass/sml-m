@@ -374,6 +374,17 @@ target_include_directories(smlm_run_lines INTERFACE
 target_link_libraries(smlm_run_lines PUBLIC smlm_tables)
 target_compile_options(smlm_run_lines PRIVATE ${SMLM_FREESTANDING})
 
+# The values kept without power: a snapshot's reader and writer (src/store.h) and the
+# order of the operations on a range of flash (src/store_range.h), which a port carries
+# out.  Freestanding, for the firmware, and built for the host for its tests.
+set(SMLM_STORE_SOURCES ${PROJECT_SOURCE_DIR}/src/store.c
+    ${PROJECT_SOURCE_DIR}/src/store_range.c)
+add_library(smlm_store STATIC ${SMLM_STORE_SOURCES})
+target_include_directories(smlm_store INTERFACE
+    ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_store PUBLIC smlm_run_lines smlm_tables)
+target_compile_options(smlm_store PRIVATE ${SMLM_FREESTANDING})
+
 # The readers of the app slot's header and of the ready-made firmware's report,
 # the lines of the loader over a serial port, and the digest by which the header
 # names the image.

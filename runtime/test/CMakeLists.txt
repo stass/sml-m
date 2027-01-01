@@ -520,6 +520,8 @@ set(counting_tests test_build test_fuzz_admission test_object test_process
 file(GLOB unit_tests CONFIGURE_DEPENDS test_*.c)
 # test_watches needs an archive whose observation it can interrupt (below).
 list(FILTER unit_tests EXCLUDE REGEX "/test_watches\\.c$")
+# test_store_cut has a store over a range of few units (below).
+list(FILTER unit_tests EXCLUDE REGEX "/test_store_cut\\.c$")
 foreach(source IN LISTS unit_tests)
 	get_filename_component(name "${source}" NAME_WE)
 	add_executable(${name} ${source})
@@ -2762,6 +2764,139 @@ foreach(seed_case IN ITEMS
 	endif()
 endforeach()
 
+# The values kept without power (src/store.h, src/store_range.h): the vectors that the
+# specification judged (smlm_store_vectors.h), test_store, the fuzz target of what the
+# store reads (fuzz_store.h), whose committed findings test_store reads, and
+# fuzz_store_seeds, which writes its seed corpus.
+set(smlm_store_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/store)
+add_custom_command(
+    OUTPUT ${smlm_store_vectors_dir}/smlm_store_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/store_vectors.rb
+        ${smlm_store_vectors_dir}
+    DEPENDS ${smlm_tables_inputs} ${smlm_root}/tools/gen/store_vectors.rb
+        ${smlm_root}/spec/store/cases/slots.dl
+        ${smlm_root}/spec/store/cases/example.dl
+    COMMENT "Generating the store's vectors of spec/store"
+    VERBATIM)
+add_library(smlm_store_vectors INTERFACE
+    ${smlm_store_vectors_dir}/smlm_store_vectors.h)
+target_include_directories(smlm_store_vectors INTERFACE
+    ${smlm_store_vectors_dir})
+add_library(smlm_fuzz_store STATIC fuzz_store.c store_bytes.c store_memory.c)
+target_include_directories(smlm_fuzz_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_store PUBLIC smlm_store)
+target_link_libraries(test_store PRIVATE smlm_fuzz_store smlm_store_vectors)
+target_compile_definitions(test_store PRIVATE
+    "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
+add_executable(fuzz_store_seeds fuzz_store_seeds.c)
+target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
+
+# The store through every order of events up to a bound, over a range of units units of two
+# slots, as name; what follows are the sources' definitions.
+function(smlm_add_store_cut name units)
+	add_executable(${name} test_store_cut.c store_bytes.c store_memory.c
+	    ${SMLM_STORE_SOURCES})
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+	    smlm_tables)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_STORE_TEST_UNITS=${units} ${ARGN})
+	if(SMLM_SANITIZE)
+		target_compile_definitions(${name} PRIVATE SMLM_SANITIZED)
+	endif()
+endfunction()
+# The sanitizers slow it down by far, and find nothing more in the longer range.
+if(SMLM_SANITIZE)
+	set(store_cut_units 2)
+else()
+	set(store_cut_units 3)
+endif()
+smlm_add_store_cut(test_store_cut ${store_cut_units})
+add_test(NAME test_store_cut COMMAND test_store_cut)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_store_cut PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+
+# The seeded faults of the store, which are those of the writer and the reader in
+# spec/tla/Store.tla under their names there, and one of a line's length: test_store_cut over a store compiled with
+# one fault, which passes only if the named case breaks the named property.
+foreach(seed_case IN ITEMS
+    "first_found|test_foreign|OneAnswer"
+    "place_ignored|test_foreign|OneAnswer"
+    "place_before_turn|test_foreign|OneAnswer"
+    "unread_is_empty|test_cuts|UnreadIsFirst"
+    "key_unread|test_room|NoForeign"
+    "length_exact|test_cuts|KeptIsHanded"
+    "line_ignored|test_shorter_line|KeptIsHanded"
+    "last_of_key|test_foreign|KeptIsHanded"
+    "unread_handed|test_cuts|UnreadIsFirst"
+    "turn_reused|test_cuts|TurnsRise"
+    "turn_wraps|test_foreign|TurnsRise"
+    "found_slot_written|test_foreign|WrittenOnce"
+    "erase_by_reading|test_cuts|WrittenOnce"
+    "head_erased|test_cuts|HeadStays"
+    "switch_again|test_cuts|EraseEarned"
+    "own_entries_alone|test_room|OthersStay"
+    "key_claimed|test_room|OthersStay"
+    "dropped_returns|test_room|StartChangesNothing"
+    "dropped_returns|test_start_between_saves|equal"
+    "gap_filled|test_room|OthersStay"
+    "start_saves|test_cuts|OnlySetsWrite")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	list(GET seed_case 2 property)
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_store_cut_seed_${seed})
+	if(NOT TARGET ${name})
+		smlm_add_store_cut(${name} 2 SMLM_STORE_SEED_${seed_macro})
+	endif()
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_store_cut\\.c:[0-9]+: ${property}")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The seeded faults that test_store finds: a number of another length than its own handed
+# out, a program that keeps nothing and has the range read, and, where the sanitizer
+# reports it, a length used before it is bounded.
+foreach(seed_case IN ITEMS
+    "number_of_any_length|test_number_of_three_bytes|FAIL"
+    "read_without_values|test_counts_without_values|FAIL"
+    "length_unbounded|test_slots_judged|AddressSanitizer: heap-buffer-overflow")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	list(GET seed_case 2 failure)
+	if(failure MATCHES "AddressSanitizer" AND NOT SMLM_SANITIZE)
+		continue()
+	endif()
+	if(failure STREQUAL "FAIL")
+		set(failure "FAIL ${case}: .*test_store\\.c:[0-9]+")
+	endif()
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_store_seed_${seed})
+	add_executable(${name} test_store.c fuzz_store.c store_bytes.c
+	    store_memory.c ${SMLM_STORE_SOURCES})
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+	    smlm_store_vectors smlm_tables)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_STORE_SEED_${seed_macro}
+	    "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "${failure}")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # The loader over a serial port (ports/readymade: loader, restart) on a board of
 # the host's (loader_board.h): the vectors that the specification judged
 # (smlm_loader_vectors.h), test_loader, the fuzz target of what the board reads
@@ -4752,6 +4887,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_slot PRIVATE smlm_slot)
 	target_link_options(fuzz_slot PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_store fuzz_store.c store_bytes.c)
+	target_link_libraries(fuzz_store PRIVATE smlm_store)
+	target_link_options(fuzz_store PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_loader fuzz_loader.c line_checks.c loader_board.c)
 	target_link_libraries(fuzz_loader PRIVATE smlm_loader)
 	target_link_options(fuzz_loader PRIVATE -fsanitize=fuzzer)
@@ -4834,6 +4973,7 @@ if(SMLM_FUZZER)
 	        --fuzz shapes:$<TARGET_FILE:fuzz_shapes>:$<TARGET_FILE:fuzz_shapes_seeds>
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
+	        --fuzz store:$<TARGET_FILE:fuzz_store>:$<TARGET_FILE:fuzz_store_seeds>
 	        --fuzz loader:$<TARGET_FILE:fuzz_loader>:$<TARGET_FILE:fuzz_loader_seeds>
 	        --fuzz button_loader:$<TARGET_FILE:fuzz_button_loader>:$<TARGET_FILE:fuzz_button_loader_seeds>
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
@@ -4856,7 +4996,7 @@ if(SMLM_FUZZER)
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_collector fuzz_collector_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
-	    fuzz_slot fuzz_slot_seeds fuzz_loader fuzz_loader_seeds
+	    fuzz_slot fuzz_slot_seeds fuzz_store fuzz_store_seeds fuzz_loader fuzz_loader_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_firmware_file fuzz_firmware_file_seeds
