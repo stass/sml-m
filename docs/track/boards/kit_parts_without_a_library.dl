@@ -1,0 +1,9 @@
+item(id: :kit_parts_without_a_library, title: "Three parts of the kit KR-0006 have no library, and three more no page", severity: :medium) {
+  serves(criterion: "0.1: each part of the kit").
+  body(text: """
+    The character LCD, the joystick and the stepper need a small library each (plan L7.2 to L7.4);
+    the motion detector, the relay and the rain plate need a page (L7.5). No part needs a new kind
+    or driver. The part by part account, and what only the owner's box answers:
+    records:research/2027-01-01-the-parts-of-the-kit-kr-0006.md@4bb4ca5.
+    """).
+}

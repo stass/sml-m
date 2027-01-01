@@ -1,4 +1,5 @@
 item(id: :store_values_across_an_edit, title: "A kept value does not outlive an edit of its program", severity: :low) {
+  serves(criterion: "0.1: values kept without power").
   tag(name: :design).
   body(text: """
     Design 42, "Whose values, and what a load does": a snapshot states its owner, and the

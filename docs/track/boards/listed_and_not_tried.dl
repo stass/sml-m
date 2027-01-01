@@ -13,7 +13,7 @@ item(id: :listed_and_not_tried, title: "Most examples and half of the libraries 
       first: blink on a pin.
     - The Pico WH with the kit's screen and DHT11: climate and screen, and with them the
       library dht, once the sensor answers (dht11_silent_on_the_pico); then with
-      buttons, a buzzer, an LED and the knob: catch, snake, gaps, bends, rocks,
+      buttons and a buzzer, which the kit does not have, an LED and the knob: catch, snake, gaps, bends, rocks,
       switch, tune, melody, dimmer and fan, and with them button and tone; with the kit's ring
       of LEDs and its servo: tilt and knob, and with them servo.
     - The micro:bit V2 with an LED on P0, in a hand: remote. By itself, in a hand: which way marble rolls, snake_leds, roll, and what heart shows.
