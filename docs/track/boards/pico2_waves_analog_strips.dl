@@ -29,10 +29,10 @@ item(id: :pico2_waves_analog_strips, title: "A strip wired to a Pico 2 has not b
     A stopped slice takes a written level when it wraps and not before, which the driver does
     not need: the load writes it with the counter at the wrap.
 
-    One thing more is recorded on the board with nothing resting on it:
-    what a pad does through a hang's reset, since the firmware gives every pad its rest state
-    before each reset of its own making (P1.24), the one into the loader behind a hang among
-    them, and what a hang does until then is a limit that the page states.
+    A pad that a wave holds high is low behind a hang's reset and the loader, and the firmware gives
+    every pad its rest state before each reset of its own making (P1.24)
+    (records:measurements/2026-12-31-a-pad-through-a-reset-of-a-pico-2.md@6f32055).
+    What the page states as a limit is the hang itself, some eight seconds.
     The driver's fault that the review of this design found is pwm_slice_left_on_a_held_pad.
 
     The analog inputs are shown on the board in both modes (plan row P1.22, rp2350_sram_analog):
@@ -62,11 +62,14 @@ item(id: :pico2_waves_analog_strips, title: "A strip wired to a Pico 2 has not b
        verdict: :untested, evidence: "The pull-up, on a Pico 2 in both modes and on a Pico W, where it reads 42 low; 20 us between the two words end it on both; the temperature's sensor shows nothing of it: records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069").
   idea(name: :no_pad_held_through_a_reset,
        claim: "A pad that is driven high when the watchdog resets a hung firmware is not held high through that reset and the ROM's loader, since our firmware leaves no pad isolated (datasheet 9.3 and 9.7, which do not say it). Plan row P1.24b reads the pad by the converter before any firmware writes a pad, with a firmware in the flash that leaves the pads as it finds them: a high reading refutes this, and a low one says only that the pad was not high at that instant",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "With the firmware in the flash that leaves the pads as it finds them the pad reads 59 to 67 counts of 4,095, as under its pull-down, in 7 of 7 hangs on each kind of core, and a pad isolated before the hang reads high, 4,069 at least. One board, revision A2: records:measurements/2026-12-31-a-pad-through-a-reset-of-a-pico-2.md@6f32055").
   idea(name: :arena_floor_holds_with_three_kinds,
        claim: "With the three kinds in the Pico 2's table the least arena of the chip is near 428 KiB, in the RISC-V mode, and the floor of 424 KiB holds; settled by the links of plan row P1.20 in both modes. The sensor's bytes are plan row P1.26's",
        verdict: :confirmed, evidence: "The RISC-V firmware of the Pico 2 is the least and leaves 430.5 KiB, 2.1 less than without the three: records:measurements/2026-12-31-three-kinds-in-the-pico-2s-firmware.md@a3ba0ea").
   idea(name: :rest_in_the_start_before_the_decision,
        claim: "Giving every pad its rest state in the start that a hang led to, before it asks the ROM for the loader, ends a hold within that start and not with the loader's stay. The start does so, which QEMU shows over registers that are memory; settled by P1.24b's reading of an isolated pad behind such a start: low confirms this",
+       verdict: :confirmed, evidence: "With the ready-made firmware in the flash the pad that was isolated before the hang reads 59 to 64 counts, and at least 4,069 with the one that leaves the pads: records:measurements/2026-12-31-a-pad-through-a-reset-of-a-pico-2.md@6f32055").
+  idea(name: :rest_before_a_reset_can_go,
+       claim: "The rest state before each reset of the firmware's own making (smlm_chip_before_reset) changes nothing that a pad does, since a pad whose isolation is lifted follows its registers into their reset state, so the step could go and the start's alone stay; settled by plan row P1.24b's reading of a hang on a chip of a later revision, A3 or A4",
        verdict: :untested, evidence: "").
 }

@@ -5846,7 +5846,12 @@ Run from repo root.
     `startup.c` alone, the forced reset + the marked start's way into the loader; a third, or a
     name that resets the chip anywhere else in the port: `test_resets.rb` refuses it. Pads at each
     way in = `test_forced_reset.c` on `mps2-an505`; firmware that leaves them as they were:
-    `SMLM_RP2_SEED_PADS_LEFT`. It uses no stack, a fault may have none left: `reset_stackless` of
+    `SMLM_RP2_SEED_PADS_LEFT`. On the Pico 2 = `test_pad_left.c`, pairs of `rp2350_suite.rb --image
+    sram`: `pad_{held,held_hang,isolated_hang}` leaves pad 26 high, `behind_*` right after it reads
+    the pad in its start (`SMLM_RP2_LOOK_AT_PADS`), low w/ the ready-made firmware of the same
+    cores in the flash. `rp2350_ready_seed_pads_left.elf` there instead = what a hang leaves: then
+    `behind_pad_isolated_hang` must fail, high (the control: again after a change to the hook or
+    the start); write the ready-made one back. The reset uses no stack, a fault may have none left: `reset_stackless` of
     `firmware_check.rb`;
   * traps: ROM's reboot uses a coprocessor -> CPACR untouched until the start's decision;
     include `pico.h` before pico-sdk's `platform_defs.h`, else the package reads as the larger;

@@ -276,6 +276,10 @@ phase_three(uint32_t reason)
 
 	smlm_core_prepare();
 	smlm_chip_start_clocks();
+#ifdef SMLM_RP2_LOOK_AT_PADS
+	/* A test firmware looks at the pads as the start found them. */
+	smlm_rp2_look_at_pads();
+#endif
 	watchdog_hw->load = SMLM_CHIP_WATCHDOG_LIMIT;
 	reset_block(SMLM_CHIP_PERIPHERALS);
 	unreset_block_wait(SMLM_CHIP_PERIPHERALS);

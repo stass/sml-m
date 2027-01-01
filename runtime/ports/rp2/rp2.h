@@ -51,6 +51,12 @@ void	smlm_rp2_pendsv(void);
 [[noreturn]] void	smlm_rp2_force_reset(void);
 
 /*
+ * A test firmware's look at the pads as its start found them, which the start built with
+ * SMLM_RP2_LOOK_AT_PADS calls once its clocks run, before it resets the pads' blocks or writes a pad.
+ */
+void	smlm_rp2_look_at_pads(void);
+
+/*
  * The USB controller's handler (console.c); a stray interrupt, which forces
  * the watchdog's reset, in a firmware with no console.
  */

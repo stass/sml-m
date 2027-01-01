@@ -3,8 +3,9 @@
 # frozen_string_literal: true
 
 # The RP2350's cases of its start, of its recorder of timed pulses, of its serial line,
-# of its analog inputs, of its PWM outputs and of a strip of color LEDs on a board: each
-# one run of the runner (rp2040.rb) with the report that the case expects, in order.
+# of its analog inputs, of its PWM outputs, of a strip of color LEDs and of a pad through a
+# reset on a board: each one run of the runner (rp2040.rb) with the report that the case
+# expects, in order.
 #
 #   ruby tools/board/rp2350_suite.rb --config FILE --firmware DIR --logs DIR
 #                                    --image sram|interstate75w [--only NAME]
@@ -13,9 +14,9 @@
 # RISC-V cores, and its files say which: the cases are those of these cores, and
 # a file for the others is refused. --image names the files: rp2350_sram_NAME.elf,
 # which lie in SRAM alone and write no flash, with the seeds, for any board but for the
-# recorder's, the serial line's, the analog inputs', the waves' and the strip's, which
-# drive pads of a Pico 2 with nothing wired; or rp2350_interstate75w_NAME.elf, which are
-# written into the board's flash.
+# recorder's, the serial line's, the analog inputs', the waves', the strip's and those of a
+# pad through a reset, which drive pads of a Pico 2 with nothing wired; or
+# rp2350_interstate75w_NAME.elf, which are written into the board's flash.
 # FILE is the runner's configuration, with a line "place" where several boards are
 # attached and a line "flash write" for a board whose flash may be written.
 #
@@ -173,6 +174,14 @@ module Rp2350Suite
   def fault_case(name, expect) = unasked_case(name, AT_ONCE, expect)
   def hang_case(name) = unasked_case(name, AFTER_A_PERIOD, ->(r, _) { outcome(:interrupted).call(r) || said(r, "hangs from here on") })
 
+  # What the look at a pad says: the case that it came behind, and the pad low.
+  def behind(left)
+    lambda do |r, _ = nil|
+      found = word(r, "board_pad_left: behind")
+      found == 0x7061_6400 + left ? outcome(:passed).call(r) : "behind #{found.inspect}, not case #{left}"
+    end
+  end
+
   # A firmware that hangs before it has a console. Nothing that it says names
   # its build: that the load was verified and the board left is all there is.
   def silent_case(name)
@@ -224,8 +233,19 @@ module Rp2350Suite
     *BoardSuite::COLOR_LED_FAILURES.map { |name, lines| asked_case(name, failed_at(*lines)) }
   ].freeze
 
+  # A pad through a reset, each a firmware that holds it high and the one that looks at it
+  # behind that, by the word that the first left: each must find it low with a ready-made
+  # firmware in the flash, whose start brings the pads to rest behind a hang. Behind
+  # pad_isolated_hang it fails with rp2350_ready_seed_pads_left there, which shows that the
+  # look sees a held pad.
+  LOOKS = { "pad_held" => 1, "pad_held_hang" => 2, "pad_isolated_hang" => 3 }.freeze
+  PAD_LEFT = LOOKS.flat_map do |name, left|
+    held = left == 1 ? asked_case(name, outcome(:passed)) : hang_case(name)
+    [held, asked_case("pad_left", behind(left)).with(name: "behind_#{name}")]
+  end.freeze
+
   # Of any image, and then what lies in SRAM alone: the seeds, the serial line, the analog
-  # inputs, the waves and the strip.
+  # inputs, the waves, the strip and a pad through a reset.
   CASES = {
     Rp2Chips::RP2350_ARM => [
       [asked_case("facts", facts_held(ARM_FACTS)),
@@ -236,7 +256,7 @@ module Rp2350Suite
        hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang"), RECORDER],
       [asked_case("seed_no_stack_limit", method(:overwritten)),
        asked_case("seed_guard_off", facts_wrong(ARM_FACTS, "stack limit")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG, *WAVES, *STRIP]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG, *WAVES, *STRIP, *PAD_LEFT]
     ],
     Rp2Chips::RP2350_RISCV => [
       [asked_case("facts", facts_held(RISCV_FACTS)),
@@ -251,7 +271,7 @@ module Rp2350Suite
        asked_case("seed_guard_off", facts_wrong(RISCV_FACTS, "closed region", "closed how")),
        asked_case("seed_guard_elsewhere", facts_wrong(RISCV_FACTS, "closed region")),
        asked_case("seed_guard_half", facts_wrong(RISCV_FACTS, "closed region")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG, *WAVES, *STRIP]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS, *SERIAL_LINE, *ANALOG, *WAVES, *STRIP, *PAD_LEFT]
     ]
   }.freeze
 

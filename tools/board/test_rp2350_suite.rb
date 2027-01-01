@@ -169,6 +169,15 @@ class TestRp2350Suite < Minitest::Test
     assert_match(/another line/, wrong(ARM, "seed_fast_pulses", report(:failed, "alone: the latch cut short 00001450", back: :asked)))
   end
 
+  # The word of the firmware before says that the look at a pad came behind it.
+  def test_a_look_at_a_pad_comes_behind_its_own_case
+    look = S.behind(2)
+    assert_nil look.call(report(:passed, "board_pad_left: behind 70616402"))
+    assert_match(/not case 2/, look.call(report(:passed, "board_pad_left: behind 70616401")))
+    assert_match(/not case 2/, look.call(report(:passed, "board_pad_left ok")))
+    assert_match(/not passed/, look.call(report(:failed, "board_pad_left: behind 70616402")))
+  end
+
   # What the runner was asked for, each run ended by a board that needs no hand.
   def runs_of(target, image)
     config = File.join(@dir, "config")

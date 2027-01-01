@@ -145,6 +145,25 @@ set_target_properties(${analog_tests} PROPERTIES SMLM_IN_SRAM ON)
 smlm_rp2_pwm_tests(rp2350_sram rp2350/board_pico2.c pwm_tests)
 set_target_properties(${pwm_tests} PROPERTIES SMLM_IN_SRAM ON)
 
+# What a pad of the Pico 2 does through a reset (test_pad_left.c), in SRAM: a firmware for
+# each way that the pad is left, and the one behind it, whose start looks at the pad.
+smlm_rp2_start(pads_looked_at SMLM_RP2_LOOK_AT_PADS)
+add_library(smlm_rp2_pads_looked_at_engine INTERFACE)
+target_link_libraries(smlm_rp2_pads_looked_at_engine INTERFACE
+    smlm_rp2_pads_looked_at smlm_rp2_engine)
+set(pad_tests)
+foreach(test IN ITEMS "pad_held|engine|SMLM_RP2_PAD_CASE=1"
+    "pad_held_hang|engine|SMLM_RP2_PAD_CASE=2"
+    "pad_isolated_hang|engine|SMLM_RP2_PAD_CASE=3"
+    "pad_left|pads_looked_at_engine")
+	string(REPLACE "|" ";" definitions "${test}")
+	list(POP_FRONT definitions test port)
+	smlm_rp2_port_test(rp2350_sram_${test}
+	    "rp2350/test_pad_left.c;rp2350/board_pico2.c" ${port} ${definitions})
+	list(APPEND pad_tests rp2350_sram_${test})
+endforeach()
+set_target_properties(${pad_tests} PROPERTIES SMLM_IN_SRAM ON)
+
 # The signal of a strip on the Pico 2's edge, in SRAM.
 if(SMLM_APP_IMAGES)
 	cmake_path(GET SMLM_APP_IMAGES PARENT_PATH images)
@@ -152,7 +171,7 @@ if(SMLM_APP_IMAGES)
 	    color_led_tests)
 	set_target_properties(${color_led_tests} PROPERTIES SMLM_IN_SRAM ON)
 endif()
-foreach(test IN LISTS recorder_tests serial_tests analog_tests pwm_tests
+foreach(test IN LISTS recorder_tests serial_tests analog_tests pwm_tests pad_tests
     color_led_tests ITEMS ${name})
 	smlm_rp2350_definition(${test})
 endforeach()
@@ -246,6 +265,18 @@ smlm_rp2350_ready(ready_interstate75w rp2350/board_interstate75w.c
 unset(SMLM_READY_ENGINE)
 smlm_rp2350_ready(ready_pico2 rp2350/board_pico2.c
     "Raspberry Pi Pico 2${smlm_rp2350_mode}")
+# The Pico 2's firmware whose ways into a reset leave the pads as they are: for the board's
+# flash while test_pad_left.c looks at what a hang leaves of a pad, and no longer.
+smlm_rp2_start(pads_left SMLM_RP2_SEED_PADS_LEFT)
+add_library(smlm_rp2_pads_left_engine INTERFACE)
+target_link_libraries(smlm_rp2_pads_left_engine INTERFACE
+    smlm_rp2_pads_left smlm_rp2_engine)
+set(SMLM_READY_ENGINE pads_left_engine)
+smlm_rp2_ready(ready_seed_pads_left rp2350/board_pico2.c
+    "Raspberry Pi Pico 2 pads left${smlm_rp2350_mode}")
+unset(SMLM_READY_ENGINE)
+set_target_properties(rp2350_ready_seed_pads_left PROPERTIES SMLM_ONCE_LIST ready_pico2)
+smlm_rp2350_definition(rp2350_ready_seed_pads_left)
 # The Interstate 75 W has the panel left out of its table, and its test build has it.
 smlm_rp2_figures(rp2350_ready_interstate75w_panel_test)
 smlm_rp2_figures(rp2350_ready_interstate75w WITHOUT panel)
