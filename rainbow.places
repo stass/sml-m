@@ -1,0 +1,6 @@
+rainbow.toml
+need 4 ColorLed.strip strip GP15 order=5 pixels=30
+class 0 1 main
+size 0 44 stack_bytes
+size 0 89044 heap_space_bytes
+size 0 1024 scratch_bytes

@@ -1,0 +1,11 @@
+flames.toml
+need 4 ColorLed.strip panel HUB75 order=5 pixels=2048
+class 7 1 flames
+size 0 48 stack_bytes
+size 0 43740 heap_space_bytes
+size 0 1024 scratch_bytes
+size 0 512 mailbox_bytes
+class 10 1 careless
+size 0 20 stack_bytes
+size 0 43740 heap_space_bytes
+size 0 1024 scratch_bytes

@@ -1,0 +1,7 @@
+screen.toml
+need 4 Pulse.line climate PULSES line=GP17 trigger=
+need 5 I2c.device oled I2C address=60 speed=400000
+class 0 1 main
+size 0 4096 stack_bytes
+size 0 84480 heap_space_bytes
+size 0 1024 scratch_bytes

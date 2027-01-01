@@ -1,0 +1,12 @@
+melody.toml
+need 4 Pin.input button GP14 pull=2
+need 5 Pin.output lamp GP15
+need 6 Pwm.output speaker GP16
+class 8 1 main
+size 0 32 stack_bytes
+size 0 43992 heap_space_bytes
+size 0 1024 scratch_bytes
+class 11 1 music
+size 0 44 stack_bytes
+size 0 43992 heap_space_bytes
+size 0 1024 scratch_bytes

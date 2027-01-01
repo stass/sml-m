@@ -1,0 +1,10 @@
+restart.toml
+need 2 Pin.output led GP15
+class 4 1 main
+size 0 20 stack_bytes
+size 0 44012 heap_space_bytes
+size 0 1024 scratch_bytes
+class 7 1 careless
+size 0 20 stack_bytes
+size 0 44012 heap_space_bytes
+size 0 1024 scratch_bytes
