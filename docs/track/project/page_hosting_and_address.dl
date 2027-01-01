@@ -9,6 +9,8 @@ item(id: :page_hosting_and_address, title: "Where the landing page is published,
     phone that day and reports that it works on mobile, with no more detail.
     The address appears in the page's shared links, so a later change of address breaks the links
     that people have passed on, unless the old address keeps serving the page.
+    The owner bought the domain sml-m.org on 1 January 2027. The pages stay at GitHub, under that
+    domain, and the old address leads on to it.
     """).
   closed(as: :done, note: "The owner on 30 December 2026: the repository's own static pages at first.").
 }

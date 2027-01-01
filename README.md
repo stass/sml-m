@@ -49,7 +49,7 @@ Under construction, with nothing released yet. The language, the image format
 and the interfaces still change without notice.
 
 A page to try it in the browser, with no board, made before the first release:
-<https://stass.github.io/sml-m/>.
+<https://sml-m.org/>.
 
 What works today:
 

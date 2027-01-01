@@ -6859,7 +6859,7 @@ Run from repo root.
   A link names a file, relative, as on GitHub (`web/index.html`: from `docs/` on); no page -> the repository. `markdown.ts` = the reader, few forms, refuses others w/ `FILE:LINE`
   (no italics, no HTML, no quotation, no rule, no bare address; `` ` `` for a word meant as such); `pages.ts` = links, anchors as GitHub's, bar, `sitemap.xml`, `CNAME`; `letters.ts` = the name's shapes, both templates;
   `web/guide.html` + `guide.css` (over `page.css`); `refusal.ts` = the build's one way to fail. The site's address: `ADDRESS` in `release.ts` alone. Tests: `web/test/guide.mjs` (needs `BUILD/page-site` alone), a drive in `browsers.mjs`.
-* **The published page** is <https://stass.github.io/sml-m/>, up before the release by the owner's word (what it was
+* **The published page** is <https://sml-m.org/>, GitHub's static pages by the file `CNAME` of the site (<https://stass.github.io/sml-m/> leads on to it), up before the release by the owner's word (what it was
   built from: tracker `page_hosting_and_address`). It does not follow `master`: each publication replaces the
   files of branch `gh-pages` w/ those of a checked build (`make check-web`). The owner reports that it works on mobile,
   w/o saying which phone or examples; the trial by hand of step 4 is still owed.
@@ -6875,7 +6875,7 @@ Run from repo root.
      `http://localhost:8000/sml-m/` w/ the slash. By hand in Safari, Chrome, Firefox + on a phone: each example, one game.
   5. Branch `gh-pages` of the repository = the files of `page-site` at its root + an empty `.nojekyll` (GitHub then serves the files as they are),
      nothing else; push it. Settings, Pages: Source "Deploy from a branch", `gh-pages`, `/(root)`.
-     Address: `https://OWNER.github.io/REPOSITORY/`.
+     Address: `https://sml-m.org/`; the site's `CNAME` stays among the files, else the domain is lost.
   6. There: the first example blinks, a shared link opens in another browser, every link of the foot + "SML/M 0.1" leads somewhere.
      A later change of address breaks the links that people shared, unless the old one stays.
   7. The next commit takes the next `-dev` version.
