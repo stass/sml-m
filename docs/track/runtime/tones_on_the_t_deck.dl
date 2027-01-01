@@ -1,0 +1,7 @@
+item(id: :tones_on_the_t_deck, title: "The T-Deck's speaker plays nothing", severity: :medium) {
+  serves(criterion: "0.1: tones from the T-Deck's speaker").
+  body(text: """
+    Plan L5.3, L5.4t and L5.7, by design 49: the kind for samples and its driver, the library sound
+    with its effects alone, and I2S on the T-Deck. The last needs the board and an ear.
+    """).
+}
