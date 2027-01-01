@@ -20,7 +20,6 @@
 #include "load.h"
 #include "object_block.h"
 #include "smlm_isa.h"
-#include "walk_units.h"
 
 static uint32_t closed, copied, copies, loads, spent;
 
@@ -342,7 +341,7 @@ receive_tight(receiver_t *r, const smlm_code_t *code, const frame_t *f,
 	check_block(r, room);
 	/* An element that lies in both pieces is put together first. */
 	require(copied <= f->bytes + (split > 0 && split < f->bytes ?
-	    SMLM_WALK_COLUMNS * SMLM_CODEC_SLOT_BYTES : 0),
+	    SMLM_ISA_WALK_COLUMNS * SMLM_CODEC_SLOT_BYTES : 0),
 	    "a byte read twice");
 	if (outcome == SMLM_DECODED)
 		check_encoding(r, f, slots);

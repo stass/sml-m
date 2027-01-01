@@ -31,6 +31,15 @@ constant(name: :walk_elements, value: 4).   # the elements of a vector taken tog
 constant(name: :walk_text, value: 4).       # the bytes of text judged that one unit pays for: a character at least
 constant(name: :walk_bytes, value: 64).     # the bytes copied in one run that one unit pays for
 constant(name: :walk_commit, value: 2).     # the units of a send's commit, beside its copy
+# A walk takes the plain elements of a vector together, by columns: a pass over
+# the slots of an element costs walk_pass units for each, beside those of
+# walk_elements. An element is narrow enough for it where a whole step pays for
+# a pass and for its first few elements, so every step takes some. Whether the
+# elements are plain is read once, in the run of table words of one of them.
+constant(name: :walk_pass, value: 1).
+constant(name: :walk_columns, value: u / (p + 1)) if
+  constant(name: :walk_units, value: u), constant(name: :walk_pass, value: p).
+constant(name: :walk_run, value: 2).        # the slots of an element whose table words in that run one unit pays for
 constant(name: :origin_words, value: 3).    # the words a receive writes after its message
 constant(name: :text_shown_bytes, value: n) if text_figure(name: :shown_bytes, value: n). # program_text.dl
 constant(name: :text_kept_bytes, value: n) if text_figure(name: :kept_bytes, value: n).
@@ -1163,14 +1172,16 @@ spawn_outcome(name: :too_large, number: 2).
 # its argument is packed: one look at that slot, and nothing of a walk. It is
 # provisional until a board measures it.
 constant(name: :spawn_wait, value: 4).
+# What a step of a receive pays that reads no record: the least a unit can cost.
+constant(name: :receive_wait, value: 1).
 
 # The rows with a second price: a spawn's, for a step that gives up the turn with
-# its walk over, and a receive's, the least that a unit can cost, for a step that
-# reads no record. Such a price depends on the state of a slot or of the ring, so
-# none of these rows is paid for before the step has looked.
+# its walk over, and a receive's, for a step that reads no record. Such a price
+# depends on the state of a slot or of the ring, so none of these rows is paid
+# for before the step has looked.
 relation waiting_price(mnemonic: opcode, fuel: 1..16) lone per mnemonic.
 waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).
-waiting_price(mnemonic: m, fuel: 1) if opcode(mnemonic: m, pricing: :record).
+waiting_price(mnemonic: m, fuel: f) if opcode(mnemonic: m, pricing: :record), constant(name: :receive_wait, value: f).
 # What a spawned process pays for each step that decodes its argument, before its
 # first instruction: a receive's price, whose steps they are.
 constant(name: :argument_step, value: c) if opcode(mnemonic: "RECV", cost: c).
@@ -1306,6 +1317,11 @@ forbid walk_piece_above_step if
 forbid walk_commit_above_step if
   constant(name: :walk_commit, value: v), constant(name: :walk_bytes, value: k),
   constant(name: :walk_units, value: u), longest_message(bytes: n), v + (n + k - 1) / k > u.
+# The visit of a vector is paid for as one that copies the longest message, and
+# one whose elements go by columns reads a run in place of the copy.
+forbid walk_run_above_copy if
+  constant(name: :walk_columns, value: c), constant(name: :walk_run, value: r),
+  constant(name: :walk_bytes, value: k), longest_message(bytes: n), (c + r - 1) / r > (n + k - 1) / k.
 # A piece of text ends before a character, up to three bytes short of its
 # units, so one unit pays for a whole character.
 forbid walk_text_below_character if constant(name: :walk_text, value: k), k < 4.

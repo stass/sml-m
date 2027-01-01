@@ -358,8 +358,8 @@ vector(walk_t *w, uint32_t entry, uint32_t next)
 		w->units -= smlm_walk_copy_units(elements.count * bytes);
 		return (SMLM_PACKED);
 	}
-	if (elements.slots <= SMLM_WALK_COLUMNS) {
-		w->units -= (elements.slots + 1) / 2;
+	if (elements.slots <= SMLM_ISA_WALK_COLUMNS) {
+		w->units -= smlm_walk_run_units(elements.slots);
 		plain = smlm_plain_bytes(w->table, entry + 2, elements.slots,
 		    w->place.room);
 	}

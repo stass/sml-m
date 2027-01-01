@@ -298,7 +298,7 @@ static bool
 columns(walk_t *w, uint32_t run, uint32_t count)
 {
 	const uint32_t plain = w->place.plain;
-	uint8_t across[SMLM_WALK_COLUMNS * SLOT];
+	uint8_t across[SMLM_ISA_WALK_COLUMNS * SLOT];
 	const uint8_t *from;
 	uint32_t whole;
 
@@ -377,8 +377,8 @@ vector(walk_t *w, uint32_t entry, uint32_t next)
 		return (take_bytes(w, elements.words, count * bytes) ?
 		    SMLM_DECODED : SMLM_DECODING_BAD_RECORD);
 	}
-	if (elements.slots <= SMLM_WALK_COLUMNS) {
-		spend(w, (elements.slots + 1) / 2);
+	if (elements.slots <= SMLM_ISA_WALK_COLUMNS) {
+		spend(w, smlm_walk_run_units(elements.slots));
 		plain = smlm_plain_bytes(w->table, entry + 2, elements.slots,
 		    w->place.bytes_left);
 	}

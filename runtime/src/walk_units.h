@@ -39,22 +39,23 @@ smlm_walk_copy_units(uint32_t bytes)
 #define	SMLM_WALK_VISIT_UNITS						\
 	(SMLM_WALK_OBJECT_UNITS + SMLM_WALK_LONGEST_COPY_UNITS)
 
-/*
- * The most slots of an element taken by columns.  A pass over them costs a unit
- * for each, whatever the elements, and one more for each few elements, so a
- * step always pays for some.
- */
-#define	SMLM_WALK_COLUMNS	(SMLM_ISA_WALK_UNITS / 2U)
-
 static_assert(SMLM_WALK_VISIT_UNITS <= SMLM_ISA_WALK_UNITS,
     "a step pays for any visit");
-static_assert((SMLM_WALK_COLUMNS + 1) / 2 <= SMLM_WALK_LONGEST_COPY_UNITS,
-    "a look at an element's run costs no more than the longest copy");
+
+/*
+ * The units of reading the run of table words of an element of slots slots, at
+ * most SMLM_ISA_WALK_COLUMNS: no more than those of the longest copy.
+ */
+static inline uint32_t
+smlm_walk_run_units(uint32_t slots)
+{
+	return ((slots + SMLM_ISA_WALK_RUN - 1) / SMLM_ISA_WALK_RUN);
+}
 
 /*
  * How many of the next count elements, count above 0, of slots slots each, a
- * walk with *units left may take by columns, which it takes off: a pass over
- * the columns costs a unit for each slot, and one more goes with each few
+ * walk with *units left may take by columns.  It takes off their units: for
+ * each slot, SMLM_ISA_WALK_PASS for the pass and one more for each few
  * elements.  The seeded fault SMLM_CODEC_SEED_COLUMNS_FREE takes any number of
  * them for nothing.
  */
@@ -62,16 +63,16 @@ static inline uint32_t
 smlm_walk_paid_elements(uint32_t *units, uint32_t slots, uint32_t count)
 {
 #ifndef SMLM_CODEC_SEED_COLUMNS_FREE
-	uint32_t passes = 1 + (count + SMLM_ISA_WALK_ELEMENTS - 1) /
-	    SMLM_ISA_WALK_ELEMENTS;
+	uint32_t each = SMLM_ISA_WALK_PASS +
+	    (count + SMLM_ISA_WALK_ELEMENTS - 1) / SMLM_ISA_WALK_ELEMENTS;
 
-	if (passes * slots > *units) {
-		passes = *units / slots;
-		if (passes < 2)
+	if (each * slots > *units) {
+		each = *units / slots;
+		if (each <= SMLM_ISA_WALK_PASS)
 			return (0);
-		count = (passes - 1) * SMLM_ISA_WALK_ELEMENTS;
+		count = (each - SMLM_ISA_WALK_PASS) * SMLM_ISA_WALK_ELEMENTS;
 	}
-	*units -= passes * slots;
+	*units -= each * slots;
 #else
 	(void)units;
 	(void)slots;

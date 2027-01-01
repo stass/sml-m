@@ -1,5 +1,6 @@
 item(id: :cost_profile_in_specs, title: "The runtime writes four figures of the cost profile by hand, three of them in no spec", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
+  closed(as: :done, note: "The four figures are constants of spec/isa that the runtime reads by name: receive_wait, walk_pass, walk_columns (derived from walk_units and walk_pass) and walk_run").
   body(text: """
     MAXSTEP, POLL and Q are in spec/isa/fuel.dl, which spec/isa, spec/sched and spec/budget
     load; the prices of the instructions, their chunks and the units of a message's walk in

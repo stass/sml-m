@@ -424,7 +424,7 @@ M0 in progress (repo + skeletons). Today:
   arms, writes the token), `smlm_peers_cancel`, `smlm_peers_serve_timer` (all a
   tranche does; engine.c only charges it), peers.c; late arithmetic =
   `smlm_late` (ticks.h). A canceled marker at the head = receipt REMOVED: the
-  receive's PC stays, price 1. What a receipt means to the step = `received()`,
+  receive's PC stays, price `receive_wait`. What a receipt means to the step = `received()`,
   inside the noinline `receive_to`/`receive_by`: a switch over receipts in the
   step itself costs the nRF54L15's switch loop its straight dispatch
   (`step_code_switch`), though no receive is in that loop, and a branch on it

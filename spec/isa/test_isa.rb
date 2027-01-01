@@ -132,7 +132,7 @@ class TestIsa < Minitest::Test
     m = model
     assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x71, *0x80..0xAF, *0xB0..0xB5, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
-                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
+                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, walk_pass: 1, walk_columns: 8, walk_run: 2, spawn_wait: 4, receive_wait: 1, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
                    canonical_nan_f32: 0x7FC00000,
                    canonical_nan_real_high: 0x7FF80000, window_bits_max: 64, window_displacement_max: 1023 },
@@ -1543,8 +1543,11 @@ class TestIsa < Minitest::Test
     assert_refused(sample(:said_without_queue), :silent, [[0, 1, 0, :text_without_queue]], [0, 0, :text_without_queue])
   end
 
+  # A copy of so short a message has fewer units, so a unit reads more of a run,
+  # which would otherwise cost more than that copy.
   def test_a_said_text_is_no_longer_than_a_message
-    assert_violates(:text_beyond_a_message, "longest_message(bytes: 256)." => "longest_message(bytes: 100).")
+    assert_violates(:text_beyond_a_message, "longest_message(bytes: 256)." => "longest_message(bytes: 100).",
+                                            "constant(name: :walk_run, value: 2)" => "constant(name: :walk_run, value: 4)")
   end
 
   # The end kinds are a return, the faults under their own numbers, and an end
@@ -1683,13 +1686,24 @@ class TestIsa < Minitest::Test
     assert_violates :message_without_resumes, send => send.sub("resumes: 1", "resumes: 0")
   end
 
-  # A step of a walk pays for the largest visit, for the longest commit and for a
-  # character, each at its bound and one past it.
+  # A step of a walk pays for the largest visit, for the longest commit, for the
+  # run of the widest element taken by columns and for a character, each at its
+  # bound and one past it.
   def test_walk_constraints
     constant = ->(name, value) { "constant(name: :#{name}, value: #{value})" }
     assert_empty findings(patched(constant.(:walk_object, 2) => constant.(:walk_object, 11), constant.(:walk_commit, 2) => constant.(:walk_commit, 12)).database)
-    { walk_piece_above_step: [:walk_object, 2, 12], walk_commit_above_step: [:walk_commit, 2, 13], walk_text_below_character: [:walk_text, 4, 3] }.each do |label, (name, is, past)|
+    { walk_piece_above_step: [:walk_object, 2, 12], walk_commit_above_step: [:walk_commit, 2, 13],
+      walk_run_above_copy: [:walk_run, 2, 1], walk_text_below_character: [:walk_text, 4, 3] }.each do |label, (name, is, past)|
       assert_violates label, constant.(name, is) => constant.(name, past)
+    end
+  end
+
+  # The widest element taken by columns follows from the price of a pass: one
+  # slot more, and a whole step would pay for the pass and none of the elements.
+  def test_a_step_pays_for_a_pass_and_some_elements
+    { 1 => 8, 2 => 5, 3 => 4 }.each do |pass, slots|
+      m = patched("constant(name: :walk_pass, value: 1)" => "constant(name: :walk_pass, value: #{pass})").database.check!
+      assert_equal slots, m.rows(:constant, name: :walk_columns).first.value
     end
   end
 

@@ -4960,14 +4960,14 @@ operation_price(const smlm_process_t *process, uint32_t cost, uint32_t named)
 
 /*
  * The price of the next step of a receive whose row costs cost: that, which
- * pays for the most units that a step of a walk may do, or the least where the
- * step will find no message or will not read it.
+ * pays for the most units that a step of a walk may do, or that of a step that
+ * will find no message or will not read it.
  */
 [[gnu::noinline]] static uint32_t
 record_price(const smlm_process_t *process, uint32_t cost, uint32_t descriptor)
 {
 	return (smlm_peers_pending(process->peers, process->slot, descriptor) ?
-	    cost : 1);
+	    cost : SMLM_ISA_RECEIVE_WAIT);
 }
 
 /*
