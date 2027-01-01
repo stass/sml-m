@@ -16,7 +16,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 
 | Board | Its files | Tried on a board | Record |
 |---|---|---|---|
-| [Raspberry Pi Pico](guide/README.md) or Pico W | `smlmicro-0.1-dev-pico.uf2` | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob and ring of color LEDs work with it. A plain Pico was not tried | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
+| [Raspberry Pi Pico](guide/README.md) or Pico W | `smlmicro-0.1-dev-pico.uf2` | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick and ring of color LEDs work with it. A plain Pico was not tried | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5` |
 | [Raspberry Pi Pico 2](rp2350.md) | `smlmicro-0.1-dev-pico2.uf2`, `smlmicro-0.1-dev-pico2-riscv.uf2` | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet | `records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe`, `records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031`, `records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4`, `records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e` |
 | [BBC micro:bit V2](microbit.md) | `smlmicro-0.1-dev-microbit.hex`, `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6`, `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
 | [LilyGO T-Deck](t-deck.md) | `smlmicro-0.1-dev-t-deck.bin` | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it | `records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d`, `records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a`, `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
@@ -53,7 +53,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `gaps` | not tried | | |
 | `gps` | not tried | | |
 | `heart` | BBC micro:bit V2 | It ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
-| `joystick` | not tried | | |
+| `joystick` | Raspberry Pi Pico W | A kit's joystick moves the dot on the kit's SSD1306, by hand and eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5` |
 | `keyboard` | not tried | An earlier form said a line that was typed on a T-Deck Plus; this one waits by `Keyboard.key`, which has run on no board | |
 | `knob` | not tried | | |
 | `lamp` | Nordic nRF54L15-PDK | It ran and said that it advertises; nothing has connected to it | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
@@ -94,7 +94,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `ds3231` | not tried | | |
 | `grid` | BBC micro:bit V2 | In `heart`, which ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
 | `hcsr04` | Raspberry Pi Pico W | In `sonar`; and an earlier form, with which a kit's sensor followed a hand from 11 to 35 cm | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
-| `joystick` | not tried | | |
+| `joystick` | Raspberry Pi Pico W | In its example, with a kit's joystick | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5` |
 | `keyboard` | LilyGO T-Deck | An earlier form: its calls `start` and `read`, and not `Keyboard.key` | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `lcd` | not tried | | |
 | `lsm303agr` | BBC micro:bit V2 | In `marble`, and in a program that says its numbers: as the board lay they made up 1.01 of the earth's pull | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
