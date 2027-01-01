@@ -236,6 +236,7 @@ Made by the project owner on 15 December 2026.
 - The first release takes two things more (1 January 2027, decided by the owner; the plan's section "The first release", items 14 and 15): support for each part of the Pico kit 52Pi KR-0006, and values kept without power. The second replaces the decision of 27 December 2026 that the store follows 0.1; section 42 is revised first, after a study of how other systems keep values and files, and the owner sees what a program writes before any code.
 - Tones from the T-Deck's own speaker are part of 0.1 (1 January 2027, decided by the owner; section 49; the plan's section "The first release", item 16). The T-Deck is the only board at hand with a speaker and an amplifier. Recorded sound, and a speaker on any other board, follow 0.1 as before.
 - Rows of measurements that a Pico keeps by itself are part of 0.1 (1 January 2027, decided by the owner; section 52; the plan's section "The first release", item 17). The owner was shown the program, the file that `smlm fetch` writes, how much fits, that a full table stops, that an unplugged board gives no dates, and that 0.1 has no low-power sleep.
+- A guide on the website is part of 0.1 (1 January 2027, decided by the owner; the plan's rows O1, item 18): for a reader who programs and may not know microcontrollers, with tutorials that hold the drawn board in the page. Pages may name old games ("Asteroids and old copyrighted names are fine"); graphics, sounds and levels stay our own.
 
 ## Open questions
 
