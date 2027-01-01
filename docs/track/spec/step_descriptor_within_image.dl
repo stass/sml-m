@@ -20,17 +20,16 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     REPLY states and makes it with the mailbox of the process slot that its address names.
     SPAWN states it with the argument of the class that its word names, before a slot is looked
     at, and MONITOR as TIMER does; both make it.
-    Left: (1) the row of a route (plan row C1.2, after 0.1) with its comparison. An omitted comparison is a `bytes`
-    argument decoded as `string`, its text unchecked. No image states a route before plan row C1.1, and no
-    step sends on one, so nothing of this part is open in 0.1; it holds up C1.2.
-    The load judges the mailbox of a class again only where it
-    starts its processes, so M8.8 judges a spawned class's in the copy that it keeps.
-    (2) The numbers' fields in the quota section, with the rest
-    of its layout (quota_section_rules_in_image_spec), and with the list of routes the rule that
-    each route has one number: spec/image checks that for the mailboxes, whose classes it counts.
-
-    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"):
-    follows 0.1 with plan row C1.2, as stated above; the severity is that of the hole a missing
-    comparison would be, and stays.
+  """).
+  closed(as: :done, note: """
+    Every messaging step that the runtime has compares its descriptor before it writes a word, and
+    answers BadMessage: SEND, SENDS, RECV, RECVR, RECVBY, TIMER, WATCH, MONITOR and REPLY in
+    inbox_of (runtime/src/peers.c), SPAWN with its class's argument. A send to a process that has ended
+    answers Closed first. test_messages,
+    test_deadlines, test_own_timers, test_replies and test_spawns each give a step another
+    descriptor; the seeds PEERS_SEED_ANY_DESCRIPTOR and PEERS_SEED_ANY_ARGUMENT are caught.
+    No image states a route and no step sends on one, so nothing is open in 0.1. The comparison
+    of a routed send is in plan row C1.2, and the rule that each route has one number, which
+    comes with the layout of the list of routes, in quota_section_rules_in_image_spec.
   """).
 }

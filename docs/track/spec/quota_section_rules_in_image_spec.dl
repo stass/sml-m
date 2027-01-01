@@ -16,5 +16,7 @@ item(id: :quota_section_rules_in_image_spec, title: "spec/image states the posit
     the layout's generator reads each millisecond field's width from ms_figure, so no field is
     wider than the bound checks (spec/image README, findings "The load contract", 2 to 4). The
     same layout says where an image states a scope's duration, which no design section says.
+    With the list of routes (plan row C1.1) comes the rule that each route has one number, which
+    spec/image checks for the mailboxes, whose classes it counts.
     """).
 }
