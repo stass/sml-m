@@ -8,7 +8,8 @@
 # the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
 # given, the end that it goes to, and what a part is sent:
 #
-#   - the servo and the robot of EXAMPLES follow the knob and the sensor;
+#   - the servo and the robot of EXAMPLES follow the knob and the sensor, and the servo is
+#     still while nobody turns the knob;
 #   - a joystick on two scripted inputs stands where its library's bounds say;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
 #     states, of a motor's two the one that goes low first;
@@ -206,20 +207,49 @@ class ShippedLibraries
     @failures = 0
   end
 
+  def a_servo_goes_where_it_is_told
+    source = File.join(@programs, "library_servo")
+    follows = lambda do |acts|
+      angles = acts.readings("knob", 1).map { |reading| reading * 180 / 65_535 }
+      acts.waves == (angles + [0, 0, 90, 180, 180]).map { |degrees| pulse(degrees) } && angles.uniq.size > 2
+    end
+    holds("a servo's pulses", acts_of(source), &follows)
+    { "a servo's width made a constant" => ["period, width degrees)", "period, width 90)"],
+      "a servo's period halved" => ["val period = 20000000", "val period = 10000000"] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "servo" => [change] }), &follows)
+    end
+  end
+
+  # Where a knob stands, by the readings that it goes over there again and again.  Three are
+  # spans that were measured on a Raspberry Pi Pico W with nobody at the part: a knob's near
+  # its end, a joystick's in the middle, and the widest of all, that of a pad on its pull-up.
+  # The others are a place a little further on than the middle, and both ends.
+  STANDS = [[64_431, 65_535, 64_900, 65_535], [32_151, 33_016, 32_600], [34_500, 33_900, 35_000],
+            [61_518, 63_695, 62_600], [0, 1_100, 300], [65_535]].freeze
+  LOOKS = 60
+
+  # Within half of the looks at the knob in each place the servo has got there, and for the
+  # other half it is still, no more than 3 degrees from any angle that is read.
   def a_servo_follows_its_knob
-    { File.join(@examples, "knob/knob") => [], File.join(@programs, "library_servo") => [0, 0, 90, 180, 180] }.each do |source, after|
-      follows = lambda do |acts|
-        angles = acts.readings("knob", 1).map { |reading| reading * 180 / 65_535 }
-        # The example never ends, and its last reading may be cut off from its wave.
-        all_but = acts.ending.empty? ? 1 : 0
-        begins_with(acts.waves, (angles + after).map { |degrees| pulse(degrees) }, all_but:) && angles.uniq.size > 2
+    source = File.join(@examples, "knob/knob")
+    hands = "0:#{STANDS.flat_map { |stand| stand.cycle.first(LOOKS) }.join(",")}"
+    follows = lambda do |acts|
+      # The program's first look at the knob sets no wave.
+      looks = [nil, *acts.waves].each_slice(LOOKS).first(STANDS.size)
+      looks.size == STANDS.size && looks.zip(STANDS).all? do |waves, stand|
+        angles = stand.map { |reading| reading * 180 / 65_535 }
+        near = (angles.max - 3..angles.min + 3).map { |degrees| pulse(degrees) }
+        rest = waves.drop(LOOKS / 2).uniq
+        rest.size == 1 && near.include?(rest.first)
       end
-      name = File.basename(source)
-      holds("the servo of #{name}", acts_of(source), &follows)
-      { "a servo's width made a constant" => ["period, width degrees)", "period, width 90)"],
-        "a servo's period halved" => ["val period = 20000000", "val period = 10000000"] }.each do |what, change|
-        caught("#{what}, in #{name}", acts_of(source, libraries: { "servo" => [change] }), &follows)
-      end
+    end
+    holds("the servo of knob", acts_of(source, hands:, lines: SHOWN_LINES / 20), &follows)
+    step = "Int.quot (angle (Analog.read knob) - last, 4)"
+    { "a servo that is turned to each reading" => [step, "(angle (Analog.read knob) - last)"],
+      "a servo that goes half of the way" => [step, step.sub("4", "2")],
+      "a step that is rounded down" => [step, "(angle (Analog.read knob) - last) div 4"],
+      "a servo that stays" => [step, "0"] }.each do |what, change|
+      caught(what, acts_of(source, program: [change], hands:, lines: SHOWN_LINES / 20), &follows)
     end
   end
 
@@ -1612,6 +1642,7 @@ end
 smlmc, runners, libraries, examples, programs, work = ARGV
 abort "usage: libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK" if work.nil?
 checked = ShippedLibraries.new(smlmc:, runners:, libraries:, examples:, programs:, work:)
+checked.a_servo_goes_where_it_is_told
 checked.a_servo_follows_its_knob
 checked.a_joystick_is_read
 checked.a_robot_follows_its_eye

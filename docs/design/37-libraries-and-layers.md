@@ -249,12 +249,18 @@ servo = { at = "D9", end = "low" }
 (* The knob's reading, 0 to 65535, as an angle from 0 to 180 degrees. *)
 fun angle reading = reading * 180 div 65535
 
-fun follow (knob, servo) =
-  ( Servo.set (servo, angle (Analog.read knob))
-  ; Process.sleep (Time.fromMilliseconds 20)
-  ; follow (knob, servo) )
+(* Each time the servo goes a quarter of the way to the knob.  The reading of a knob that
+   nobody turns goes up and down by a few degrees.  Int.quot drops what is left over, so
+   a quarter of 3 degrees is 0: the servo stops where no reading is further away. *)
+fun follow (knob, servo, last) =
+  let val next = last + Int.quot (angle (Analog.read knob) - last, 4) in
+    Servo.set (servo, next);
+    Process.sleep (Time.fromMilliseconds 20);
+    follow (knob, servo, next)
+  end
 
-fun main {knob : Analog.input, servo : Pwm.output} = follow (knob, servo)
+fun main {knob : Analog.input, servo : Pwm.output} =
+  follow (knob, servo, angle (Analog.read knob))
 ```
 
 Arduino's own example [F1], without its comments:
@@ -273,7 +279,11 @@ void loop() {
 }
 ```
 
-The two do the same and are of one length: a reading, an angle, a pause. Here the pins stand in the project file and are refused at load when another app has them, and the servo goes slack when the program ends. A servo whose travel has other limits than the library's is the library copied into the project, with two numbers changed.
+Both are a reading, an angle and a pause. Here the pins stand in the project file and are refused at load when another app has them, and the servo goes slack when the program ends. A servo whose travel has other limits than the library's is the library copied into the project, with two numbers changed; angles that one servo does not reach are words of the page on servos and not of the program.
+
+**Why a quarter of the way.** Arduino's turns the servo to each reading, and under a program that did so a servo on a Pico W trembled all the time, since the reading of a knob at rest wandered by some 3 degrees (records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942). The program here goes a quarter of the way at each look. A step is 0 for what is less than 4 degrees off, so the servo comes to rest where every reading is within 3 degrees: in the middle of a span of up to 6, and up to 3 degrees beside the knob. The knob's span was 3; the widest that was measured on that board, of a pad that its own pull-up holds, was 5.98, which leaves no margin (records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412). A rare reading beyond it moves the servo by one degree.
+
+Two other ways were weighed. A mean of readings alone would still tremble between two angles. A least distance for a turn has to be as wide as the whole span, and turns the servo in steps of that size.
 
 **A behavior with a state: a button that switches a lamp**, on the KB2040, with the button between pad D5 and ground.
 
@@ -491,7 +501,7 @@ The picture is computed when the program is built, and a row of another length, 
 
 Each passing case stands beside the seeded fault that shows the code under test ran.
 
-- **The programs** of the guide build through their `libraries` lines and run against the kinds' fakes, in the evaluator and compiled, and each on the board it names at that board's checkpoint. The servo's pulse follows the analog fake's value, the robot's four outputs the eye's level and the strip's colors a scripted exchange of the MPU6050; the rows and columns show the heart's bits in turn while the other process computes; the lamp switches once for each press of a recorded bounce on the pin fake; the tune's pitches come in order while a pressed button switches the light. Seeds, each failing its program's test and no other: the servo's width made a constant; the eye's level turned; the level of `Button.down` turned, so that the lamp switches at the release; a byte order of the reading swapped; a row's index held at zero; the tune played in the process that reads the buttons.
+- **The programs** of the guide build through their `libraries` lines and run against the kinds' fakes, in the evaluator and compiled, and each on the board it names at that board's checkpoint. The servo's pulse follows the analog fake's value, and the knob's servo is still while that wanders as a knob at rest does, the robot's four outputs the eye's level and the strip's colors a scripted exchange of the MPU6050; the rows and columns show the heart's bits in turn while the other process computes; the lamp switches once for each press of a recorded bounce on the pin fake; the tune's pitches come in order while a pressed button switches the light. Seeds, each failing its program's test and no other: the servo's width made a constant; the servo turned to each reading; the eye's level turned; the level of `Button.down` turned, so that the lamp switches at the release; a byte order of the reading swapped; a row's index held at zero; the tune played in the process that reads the buttons.
 - **A part that fails and comes back.** The I2C fake refuses its address: the reading is `Err NoAnswer` and the strip turns red; it answers again: the sensor is started again and the colors follow. A part of another identity is `Err Unexpected` from `start`. Seed: the check of the identity removed; the strip shows colors of the wrong part.
 - **An accepted exchange is taken.** A reply that the fake gives late, within the bus's bound, is the reading's value. An exchange that the bus gives up is `Err Bus`; the next reading waits while the bus is not yet quiet and then succeeds. Seed: a count on the wait; the late reply is left, and the next reading never starts.
 - **A color is not lost.** The phone's fake writes a color while the strip's fake holds a frame on the wire, and nothing after: the strip shows that color. Seed: a `fill` that passes over a refused pixel; the color before stays.
@@ -517,14 +527,14 @@ Figures of images are the sizes of the files that `smlmc build` writes on a host
 
 | What | Cost | Least it could be |
 |---|---|---|
-| A library that is named and not used | No byte of the image, nothing at run time. Built: the servo's program with five libraries more has the same 364 bytes of size; that the bytes are the same is the counting test's | The same |
+| A library that is named and not used | No byte of the image, nothing at run time. Built: the servo's program with five libraries more has the same 408 bytes of size; that the bytes are the same is the counting test's | The same |
 | A call of a library on a kind of calls (a servo, a motor) | The kind's calls and the arithmetic between them; no allocation, no message, no process (target) | The same |
 | A reading over I2C | One exchange; the reply parsed in the memory that the driver lends, with no copy; a closure of 8 or 12 bytes in a region of 32 for the bytes to send; no object in the heap but what the program keeps of the result, and for an acceleration one of 20 bytes, kept or not, and as many for a reply that is `Unexpected`; for `Mpu6050`, where all three axes are 0, one exchange more, which asks whether the sensor still wakes; for `Lsm303agr` 8 bytes more in the one exchange, for its settings; a sleep of a thousandth of a second for each look that finds no outcome yet, whose count on a board is unmeasured | The watch's message in the place of the sleeps, which needs the caller's mailbox |
 | `Strip.fill`, `Strip.draw` | A call for the strip's length, one for each pixel and one for the frame, and for `draw` a call of the program's function for each pixel; no allocation by the library (target); a sleep of a thousandth for each look that finds the strip busy | The same |
 | A command to a process | One message: encoded, copied into the ring and decoded once (section 12) | The same, for a process |
 | The screen's process | 3,648 bytes of sizes: 64 of derived stack, 2,048 of stated heap, and by default 1,024 of scratch and a ring of 512. With the process's own records and the collector's maps for that heap (section 16) its block is 4,936 bytes, by the loader's arithmetic compiled for a Cortex-M4; the micro:bit's own figure is still to be read (tracker `microbit_leds`) | A class that states nothing takes up to 16,072 bytes, those records included (section 16) |
 | `Grid.scroll` | One message and one sleep for each column, and five of each at the end that move the last one out; no allocation; 4 bytes in the image for each place from `!` to `Z`, 232 in all. The heart that ships is 1,864 bytes with its text and 1,184 without, by the compiler that ships with it | The same, without the dark places |
-| The images | 364 bytes for the servo, 372 for the button, 680 for the robot, 2,812 for the tilt sensor with three libraries, by the compiler that ships with it, 1,052 for the heart without its text; in the guide, 776 for the lamp, 1,052 for the melody, 780 for the robot at a wall | |
+| The images | 408 bytes for the servo, by a compiler of `1010c7eb6`, 372 for the button, 680 for the robot, 2,812 for the tilt sensor with three libraries, by the compiler that ships with it, 1,052 for the heart without its text; in the guide, 776 for the lamp, 1,052 for the melody, 780 for the robot at a wall | |
 | The build | Each named library is read and typed once in each build; nothing is kept between builds | A cache, where a build is reported slow |
 
 **What a process's memory rules out.** A class that states nothing takes up to 16,072 bytes, and the micro:bit's firmware with Bluetooth has an arena of 86 KiB in all (section 16). So a process for every part, or for each of eight buttons, is not a design that these boards hold. Hence the rules above: functions first; a process only for what must go on apart; and its memory stated in the project file, which brings a screen to under 4 KB of sizes. What has many small paces is asked in turn by one loop.

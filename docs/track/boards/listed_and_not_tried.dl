@@ -14,7 +14,8 @@ item(id: :listed_and_not_tried, title: "Most examples and half of the libraries 
     - The Pico WH with
       buttons and a buzzer, which the kit does not have, an LED and the knob: catch, snake, gaps, bends, rocks,
       switch, tune, melody, dimmer and fan, and with them button and tone; with the kit's ring
-      of LEDs and its servo: tilt and knob, and with them servo; with its motion detector and relay: visitor.
+      of LEDs: tilt; with its motion detector and relay: visitor. Of dimmer, whether its LED flickers
+      near dark with the knob at rest, whose reading wanders by about 1,100 of 65,535.
       The page relay-and-detectors.md states from sheets and shops what this run has to show: the voltage at
       the detector's OUT; at the relay's IN with its jumper at H and at L; whether 3.3 V makes it click;
       whether the rain plate's AO falls when wet, and its dry and wet numbers.

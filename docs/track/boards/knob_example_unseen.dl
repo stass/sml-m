@@ -1,0 +1,17 @@
+item(id: :knob_example_unseen, title: "examples/knob as it stands was not watched with a servo", severity: :low) {
+  serves(criterion: "0.1: what is listed was tried on a board").
+  body(text: """
+    On a Pico W a servo trembled under an example that turned it to each reading, and was still
+    under a program with the mean of 16 readings, more than 2 degrees for a turn, and angles from
+    10 to 170 (records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942). The example
+    goes a quarter of the way to one reading at each look, and from 0 to 180. By the readings
+    that were measured on that board its servo comes to rest; no servo has shown it, and none was
+    measured while a servo on the same board moved.
+
+    To see, with the kit's wiring (knob on GP26, servo on GP16): the servo is still for a minute
+    with the knob at each end and in the middle; it follows a slow and a fast turn smoothly;
+    whether it hums at 0 and at 180.
+  """).
+  idea(name: :servo_trembles_with_a_tilt_sensor, claim: "The servo of docs/language/programs-with-libraries.md that leans with an MPU6050 is turned to each reading, and trembles while nobody moves the sensor; settled by that program on a board, and the quarter of the way that examples/knob goes would still it", verdict: :untested, evidence: "").
+  tag(name: :residual).
+}

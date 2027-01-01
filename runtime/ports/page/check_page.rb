@@ -309,19 +309,20 @@ class PageCheck
     found_out("a button that answers its pull while it is down", native(image, 100, "_seed_pulled", hands: presses), seen)
   end
 
-  # The servo's wave is high for 1.5 ms of its 20 with the knob in the middle, for 0.5 ms
-  # with no turn and for 2.5 ms with all of it. The light is asked for twice in each
-  # period, and the first time within its first millionths of a second. A wave comes at the
-  # end of the one before it.
+  # The servo's wave is high for 1.5 ms of its 20 with the knob in the middle. With no turn
+  # and with all of it the servo gets there in less than 400 ms and stops 3 degrees before the
+  # end, where the wave is high for 0.533 ms and for 2.466 ms. The light is asked for twice in
+  # each period, and the first time within its first millionths of a second. A wave comes at
+  # the end of the one before it.
   def follows_the_knob
     image = example("knob", "D9" => "GP9")
-    turns = hands(TURN, 200_000 => 0, 400_000 => 65_535, 600_000 => 65_536)
-    seen = run("examples/knob", image, 80, hands: turns)
+    turns = hands(TURN, 200_000 => 0, 800_000 => 65_535, 1_400_000 => 65_536)
+    seen = run("examples/knob", image, 160, hands: turns)
     shares = seen.scan(/^(\d+) light 9 (\d+)$/).map { |found| found.map(&:to_i) }.reject { |_, share| share == 1000 }
-    told = [0...200_000, 225_000...400_000, 425_000...600_000].map do |span|
+    told = [0...200_000, 600_000...800_000, 1_200_000...1_400_000].map do |span|
       shares.select { |time, _| span.cover?(time) }.map(&:last).uniq
     end
-    wrong("examples/knob", "the light is #{told}:\n#{seen}") unless told == [[75], [25], [125]]
+    wrong("examples/knob", "the light is #{told}:\n#{seen}") unless told == [[75], [26], [123]]
     wrong("examples/knob", "a turn past the last was taken:\n#{seen}") unless seen.match?(/ hand 0 2 65536 refused$/)
   end
 

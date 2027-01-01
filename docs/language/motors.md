@@ -6,7 +6,9 @@ this. `robot` drives two such motors. `stepper` turns [a stepper motor](#a-stepp
 many degrees. You name a library in the first line of your project
 file, and there is nothing to download.
 
-Nobody has run `servo`, `motor`, `robot` or `stepper` on a board yet. They were tested against a
+A kit's servo followed a knob on a Raspberry Pi Pico W, and was still while nobody turned it. That
+program kept the servo still in another way than the example below, which nobody has watched with a
+servo yet. Nobody has run `motor`, `robot` or `stepper` on a board yet. They were tested against a
 stand-in for the pins on a computer. Try yours with the wheels off the ground.
 
 The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico
@@ -25,6 +27,9 @@ knob = "A0"
 servo = { at = "D9", end = "low" }
 ```
 
+These are pins of a KB2040. On a Raspberry Pi Pico write `"GP26"` for the knob and
+`at = "GP16"` for the servo.
+
 `Servo.set (servo, 90)` turns the servo to 90 degrees. The angle goes from 0 to 180, and
 what lies past either end counts as that end. The call returns at once and the servo turns
 as fast as it can; nothing tells your program when it has arrived. A second servo is a second
@@ -33,7 +38,30 @@ line in the project file, `arm = "D7"`, and the same function: `Servo.set (arm, 
 A servo has three wires: ground, its supply, and the signal, which goes to the pin. Give the
 servo a supply of its own, of the voltage that its data sheet names, and join that supply's
 ground to a `GND` of the board. The knob's middle leg goes to `A0` and its outer legs to `3V`
-and `GND`, never to the servo's supply.
+and `GND`, never to the servo's supply. On a Pico the knob's supply is `3V3`, and that of one
+small servo can be `VBUS`, the 5 V of the USB cable.
+
+### A servo that trembles
+
+A knob that nobody turns does not [read the same each time](analog.md#one-reading-may-be-off-by-two-hundredths).
+On a Pico W its reading went up and down by some 3 degrees of the servo, and a servo that was
+turned to each reading trembled all the time. So the example goes only a quarter of the way to
+the knob, 50 times a second:
+
+```sml
+fun follow (knob, servo, last) =
+  let val next = last + Int.quot (angle (Analog.read knob) - last, 4) in
+    Servo.set (servo, next);
+    Process.sleep (Time.fromMilliseconds 20);
+    follow (knob, servo, next)
+  end
+```
+
+`Int.quot` drops what is left over, so a quarter of 1, 2 or 3 degrees is 0, and the servo stays
+where it is. After a big turn of the knob it gets there in about a third of a second. It may
+stop up to 3 degrees beside the knob, so a full turn can end at 177. By the readings that were
+measured on that board the servo is still. The program that was tried there took the mean of 16
+readings, and turned the servo only for more than 2 degrees.
 
 ### At the ends of its travel
 
@@ -56,7 +84,8 @@ and wears out sooner. To find the ends:
 1. Start in the middle, at 90, and go outward in steps of 5 degrees.
 2. Where the servo stops turning or begins to hum, you are past its end. Go back a step at
    once.
-3. Keep your program between the two angles that you found.
+3. Keep your program between the two angles that you found. In `examples/knob` the function
+   `angle` says them: `10 + reading * 160 div 65535` goes from 10 to 170.
 
 If you want 0 and 180 to be the two ends of your own servo, make a directory `servo` beside
 your project file and copy `libraries/servo/servo.sml` of SML/M into it. The build then

@@ -1,6 +1,8 @@
 # On the KB2040: the middle pin of a knob on A0, its outer pins on 3V and GND.
 # The signal wire of a servo on D9; the servo takes its own 5 V supply, with a
 # ground in common.
+# On a Raspberry Pi Pico: knob = "GP26", its outer pins on 3V3 and GND, and at = "GP16"
+# for the servo, whose supply is VBUS, the 5 V of the USB cable, and whose ground is GND.
 libraries = ["servo"]
 
 [devices]

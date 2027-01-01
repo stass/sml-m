@@ -12,7 +12,8 @@ item(id: :robot_on_a_drv8833, title: "The robot has not run on a DRV8833, nor ea
        AIN1 rests before or while AIN2 begins, both high for two periods of 50 us at the most.
     3. runtime/test/device_apps/library_waves.sml with the board's pads, on each board with three
        outputs: it returns. An Unreachable at a library's line is a wave that the board refused.
-    4. examples/knob with an SG90 on its own 5 V: where it stops turning at either end, against
+    4. A program that calls Servo.set with one angle after another, with an SG90 on its own 5 V
+       (examples/knob stops 3 degrees before an end): where it stops turning at either end, against
        the 0 and 171 degrees that docs/language/motors.md computes from its sheet.
     The archive that carries libraries/ for a person to copy from comes with plan M10.4.
   """).

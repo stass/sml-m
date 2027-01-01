@@ -69,6 +69,10 @@ A program that switches something at a level, such as a fan at half a turn, swit
 back and forth while the knob stands there. Give it the mean too, and let it switch on
 at one level and off at one that is two hundredths lower.
 
+A servo that is turned to each reading trembles.
+[`examples/knob`](../../examples/knob/knob.sml) is written to keep it still without
+a mean; nobody has watched it with a servo yet ([how](motors.md#a-servo-that-trembles)).
+
 ## A thumb joystick
 
 A thumb joystick, as many kits have it, is two knobs under one stick: one for left and right, one for up
@@ -150,7 +154,7 @@ there the number grows from 1 to 100. It is 100 a little before the end, since n
 Pushed into a corner, a round stick may give less than 100 on both.
 
 The library cannot tell a stick that is not there. A wire that came off gives any number, often one that
-stays at one side. Neither the library nor the example has met a real joystick yet.
+stays at one side. A kit's joystick moved the example's dot on a Raspberry Pi Pico W.
 
 ## A broken converter reads as 0 V
 

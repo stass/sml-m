@@ -74,7 +74,7 @@ offers them and, in its last column, what was tried on a real board ([the whole 
 
 | Board | What its firmware offers | Tried on a board |
 |---|---|---|
-| Raspberry Pi Pico and Pico W (RP2040, Cortex-M0+) | input and output pins, the Pico's LED among them, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, the chip's temperature, I2C, SPI, serial lines, sensors of distance, temperature and humidity; one firmware for both, which finds out which it is on. A program cannot light the LED of the Pico W, and has no radio yet | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick and ring of color LEDs work with it. A plain Pico was not tried |
+| Raspberry Pi Pico and Pico W (RP2040, Cortex-M0+) | input and output pins, the Pico's LED among them, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, the chip's temperature, I2C, SPI, serial lines, sensors of distance, temperature and humidity; one firmware for both, which finds out which it is on. A program cannot light the LED of the Pico W, and has no radio yet | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried |
 | Raspberry Pi Pico 2 (RP2350) | input and output pins, its LED among them, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, the chip's temperature, I2C, SPI, serial lines, sensors of distance, temperature and humidity; a firmware file for each of the chip's two kinds of processor | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
 | BBC micro:bit V2 (nRF52833, Cortex-M4) | input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
 | LilyGO T-Deck (ESP32-S3) | [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it |
@@ -302,13 +302,15 @@ handed its pin.
   that fails goes out alone (not tried with an LED yet).
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
-  turned. With `robot`, [examples/robot](examples/robot/robot.sml) drives two motors
-  while something moves. With `stepper`, [examples/second_hand](examples/second_hand/second_hand.sml)
-  turns a hand by 6 degrees each second. None of the three was tried on a board.
+  turned, and is written to keep it still while nobody turns the knob. With `robot`,
+  [examples/robot](examples/robot/robot.sml) drives two motors while something moves.
+  With `stepper`, [examples/second_hand](examples/second_hand/second_hand.sml) turns a hand
+  by 6 degrees each second. A servo followed a knob on a Pico W with
+  [another program](docs/tried.md); these three examples were not watched on a board.
   [Servos, motors and a robot](docs/language/motors.md) has the wiring.
 - **A thumb joystick.** With `libraries = ["joystick"]`, `Joystick.read` says how far the stick is pushed, and
   [examples/joystick](examples/joystick/joystick.sml) moves a dot over a small screen with it
-  ([how](docs/language/analog.md#a-thumb-joystick)). It has not been tried with a real joystick.
+  ([how](docs/language/analog.md#a-thumb-joystick)). A kit's joystick works with it on a Pico W.
 - **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
   do what [examples/tune](examples/tune/tune.sml),
   [examples/rainbow](examples/rainbow/rainbow.sml) and
