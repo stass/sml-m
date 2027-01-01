@@ -10,7 +10,7 @@
 - **The two dearest games keep their rate on the kit's screen, by the model.** The racer with 24 rows of road returns thirty frames a second and with 32 rows twenty-seven. The ship among rocks returns thirty with eleven rocks adrift. No frame was timed on a board ("Costs").
 - **A list of things keeps its order from one frame to the next.** The same rocks in the opposite order cost the probe twice the steps and twice the bytes, and it fell to eighteen frames a second; they cost `examples/rocks` a quarter more. Each game's counting test holds its figure, and the guide's page says it.
 - **A picture turned or mirrored is shown here and waits.** None of the six needs it: the ship turns by its points.
-- **Three parts lack something general that a game brings out**: the micro:bit has no sound and its motion sensor no library, and the T-Deck's speaker is section 49's. Each is its own row of the plan, and no game hides it.
+- **Three parts lack something general that a game brings out**: the micro:bit has no sound and its motion sensor no library, and the T-Deck's speaker is section 49's, by which *Wall* sounds. Each is its own row of the plan, and no game hides it.
 
 The list, the names and the two functions are the owner's decisions of 30 December 2026.
 
@@ -39,7 +39,7 @@ Sixteen, in the order of delight for effort. Steps and bytes are for one frame o
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | A flier that must pass through gaps in walls that come at it. *Gaps* | One key, a fall at once, and one more try | 1 | The flier and two walls, two dots each | 169, counted ("Costs") | 9,332, counted | A beep at a gap, a fall of pitches at the end | 61 | Kit; panel |
 | 2 | A snake that grows as it eats. *Snake* | Everybody knows it; the 25 LEDs are enough | 2: turn left, turn right | A head comes and a tail goes | 36, counted (section 46); none on LEDs | 4,342, counted; 2,544 for the 25 LEDs with the process that lights them, counted | A beep for each bite | 45 | micro:bit; kit; panel |
-| 3 | A bat, a ball and a wall of bricks. *Wall* | A wall to break, in color | 2, or the trackball | The ball, the bat, at times a brick | 56, counted; 394 on the T-Deck ("Costs") | 7,837, counted; 10,026 on the T-Deck | A beep for each brick | 81 | T-Deck; kit; panel |
+| 3 | A bat, a ball and a wall of bricks. *Wall* | A wall to break, in color | 2, or the trackball | The ball, the bat, at times a brick | 56, counted; 394 on the T-Deck ("Costs") | 7,837, counted; 10,167 on the T-Deck | A pop for each brick, a click at the bat and a tick at a side, a tune for a lost ball and for a broken wall | 109 | T-Deck; kit; panel |
 | 4 | A runner who jumps what comes at him. *Hop* | One key and a score that climbs | 1 | The runner, two things that come | 58, counted | 6,588, counted | A beep for a jump | 40 | Kit |
 | 5 | Two bats and a ball, for two people. *Rally* | Two people at one board | 4, two each | The ball and two bats | About 60, estimated from the first game's 51 | About 6,000, estimated | A beep at each bat | 40 | Kit |
 | 6 | Who presses first when the LEDs light. *Quick* | A duel in ten seconds | 2, one each | All 25 LEDs, once | None | Under 3,500, estimated | None needed | 25 | micro:bit |
@@ -156,7 +156,7 @@ fun play (screen, speaker, ball, score, sound) =
 
 Without it a game has a beep, which is `Tone.set` before the frame (section 46). A tune beside the play would be a process of its own with `Tone.melody`, a message and a second entry of the project file. That is right for music that goes on, and too much for three notes at a point.
 
-Where a board has section 49's speaker, `Sound.start (speaker, sound)` begins a described or recorded sound and returns, which is the same need met with more. `Tone.next` is for the buzzer on a PWM pin that the kit has, and section 49 is no part of the first release.
+Where a board has section 49's speaker, `Sound.start (speaker, sound)` begins a described or recorded sound and returns, which is the same need met with more: a sound is not tied to the frames, and the game keeps nothing of it. *Wall* does so. `Tone.next` is for the buzzer on a PWM pin that the kit has.
 
 ### A picture turned or mirrored
 
@@ -184,7 +184,7 @@ Three things are general, are no part of a game, and are each a row of the plan.
 
 - **A list of things keeps its order.** `Screen.frame` walks the kept list and the new one together (section 46, "What changed"), and it is right whatever their order. But a list that is turned round at each frame pairs every thing with another one, and both rectangles of each pair are drawn. A fold that puts each rock in front of the ones before it does that without a word of the program saying so. The guide's page says it, and each game's counting test would catch it.
 - **The micro:bit's motion sensor is a part**, and so a library by section 37's table: `lsm303agr`, which `examples/marble` reads as well.
-- **Two speakers are out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`), and the T-Deck's is section 49's (plan rows L5.4t and L5.7). *Snake*, *Roll* and *Wall* are silent until then, and their pages say so.
+- **One speaker is out of reach.** The micro:bit's waits for its PWM outputs (tracker `microbit_waves_and_analog`). *Snake* and *Roll* are silent until then, and their pages say so.
 
 A ship or a rock that leaves the glass at one edge is cut there, and is at the other edge once its middle is past the first. So the middle of each is always on the glass, and nothing is hit out of sight. Showing both halves is a second thing in the list, which the program adds if it wants it.
 
@@ -219,7 +219,7 @@ Each game's proof has two halves: a scripted play over the runner's stand-in chi
 | Lines at the top level | A program whose ship is a top-level value builds, and its image holds the picture's bytes and no code of lines | A maker that the build-time evaluation refuses |
 | A row of pitches | Over the runner's PWM output: the pitches of a row are set in order, one for each call, and silence follows the last; a row replaced in its midst goes on with the new one | A last pitch that is not followed by silence |
 | Images | A program of section 44's or 46's examples has the same image, byte for byte, with the additions in the library and without them. A program that names `Screen.lines` grows by no more than the figure of "Costs" | A case for lines in `put`; a font that a program of lines carries |
-| Each of the six, scripted | The example is built and run on the desk with its presses. After stated frames the glass, or the 25 LEDs, or the panel's colors, is a committed picture; the score that the play must reach is on it; the pitches that the play must sound were set | One change of the program that a player would notice, a different one for each game: a gap that does not move, a snake that does not grow, a ball that passes through a brick, a rock that does not break, a road that does not bend, a marble that rolls uphill |
+| Each of the six, scripted | The example is built and run on the desk with its presses. After stated frames the glass, or the 25 LEDs, or the panel's colors, is a committed picture; the score that the play must reach is on it; the pitches that the play must sound were set, and of *Wall* each brick that goes has its pop, and no frame waits for a sound | One change of the program that a player would notice, a different one for each game: a gap that does not move, a snake that does not grow, a ball that passes through a brick, a rock that does not break, a road that does not bend, a marble that rolls uphill |
 | The list | Each example named in "The six" is in `examples/`; each example that calls `Screen.frame` and `Random` is named there, and one that only moves a thing, as a dot by a stick, is no game; the guide's page lists the same ones by the same names, each with the committed picture of its scripted play, drawn as the build draws it | An example that the list lacks; a name in the list that has no example; a dot of a picture that the game does not draw |
 | Each of the six, counted | The steps, bytes and exchanges of a frame of the scripted play stay under the game's figure of "Costs" | The list of things turned round at each frame |
 | Each of the six, by hand | A person plays for a minute on the real part and says that it answers the keys; the time of a frame is taken on the board and goes to the records repository and to "Costs" | None: a person plays |
@@ -273,7 +273,7 @@ A frame has 33 ms, so whoever shoots seven times a second among eleven fast rock
 
 ***Bends***, `examples/bends` itself in its scripted play of 753 frames with 24 rows of road, two crashes and a stand on the grass among them: 29,198 steps, 373 bytes and 14.2 exchanges a frame, counted. From frame 30 to frame 488, where the car only drives, a frame is 30,768 steps, 412 bytes and 15.7 exchanges, fewer steps and fewer bytes than the probe's. At the probe's milliseconds for a step that is 16.0 ms of turn and drawing, estimated, and 12.6 ms of wire and exchanges, computed: 28.6 ms, thirty frames a second with a seventh left. With 32 rows a frame from 30 to 279 is 32,156 steps, 543 bytes and 19.5 exchanges, 33.1 ms by the same reckoning, thirty a second with nothing left. No car ahead is drawn above the horizon, since its rectangle would join eight more rows of the glass to the road's. The game with 24 rows runs in a heap of 3,072 bytes, and its image is 22,308 bytes. No frame of it was timed on a board.
 
-***Wall***, `examples/wall` itself in 445 frames of its scripted play, behind the first frame and before any print: 10,026 steps, 394 bytes and 7.7 exchanges a frame, counted. That is within section 46's figure for forty bricks, 15,880 steps, 719 bytes and 13.6 exchanges, where the bat moves in every frame; here it stands still in most. At that section's milliseconds for a step and an exchange it is some 6 ms on the model of the RP2040, estimated; the T-Deck's own processor is not modeled, and no frame was timed there. The wall is sent once, in the first frame of a game, which is the whole glass (section 44); a frame behind it sends what moved, and a brick where one goes.
+***Wall***, `examples/wall` itself in 445 frames of its scripted play, behind the first frame and before any print: 10,167 steps, 394 bytes and 7.7 exchanges a frame, counted. That is within section 46's figure for forty bricks, 15,880 steps, 719 bytes and 13.6 exchanges, where the bat moves in every frame; here it stands still in most. At that section's milliseconds for a step and an exchange it is some 6 ms on the model of the RP2040, estimated; the T-Deck's own processor is not modeled, and no frame with a sound was timed there. Its sounds are 128 of the steps. A frame with a pop has 4,200 to 6,700 steps for it, one with the bat's click 1,100, and the dearest, in which the wall is broken and its tune begins, 28,104 in all: 10.4 ms at the 2.7 million steps a second of section 46's model of an RP2040, computed, of the 33 that a frame has. The wall is sent once, in the first frame of a game, which is the whole glass (section 44); a frame behind it sends what moved, and a brick where one goes.
 
 ***Roll***, `examples/roll` itself in 97 frames of its scripted play: 1,160 steps, one reading of the sensor (a byte sent and 14 back) and one message to the process that lights the LEDs, counted. That process takes 1,150 steps in the time of a frame, whatever is shown. No frame was timed on a board.
 
@@ -282,7 +282,7 @@ A frame has 33 ms, so whoever shoots seven times a second among eleven fast rock
 - **First**, what needs nothing new: *Gaps* on the kit's screen, *Snake* on the micro:bit, *Wall* on the T-Deck, and, once its board is supported, *Bends* on the panel.
 - **Then** `Screen.lines` and `Tone.next`, and with them *Rocks* and *Bends* on the kit's screen.
 - **Then** the motion sensor's library and *Roll*.
-- **When a program asks**: `Screen.mirrored` and `Screen.turned`; a sound on the micro:bit and the T-Deck; the next games of the table, *Hop* and *Rally* first.
+- **When a program asks**: `Screen.mirrored` and `Screen.turned`; a sound on the micro:bit; the next games of the table, *Hop* and *Rally* first.
 
 ## Alternatives considered
 
@@ -294,7 +294,7 @@ A frame has 33 ms, so whoever shoots seven times a second among eleven fast rock
 | Who turns the ship | The program turns its points, once, with a table of sixteen sines | *A picture that is turned by any angle*: dots of a turned picture fall between dots, and a ship of lines would break up. *`Math.sin`*: it is there, at `real`; the table is one line and whole numbers |
 | How the road is drawn | Two paths, a point for each row | *Rows of boxes one dot high on the one-color glass*, which need no new word: seven frames a second in the probe, since each byte of the glass is joined from eight rows ("A picture of lines"). *A road of ready pictures, one for each bend*: some 400 bytes each, and the marks of the middle still move |
 | Where the racer is shown | On the kit's screen, and in color on the panel | *The panel alone*: fewer people have one, and the kit's screen reaches its rate. *The T-Deck*: half of its glass in each frame is a tenth of a second and more |
-| A tune beside the play | A row of pitches that the game hands on | *A process with `Tone.melody`*: an entry, a message and a mailbox for three notes. *A row that the library times by a clock of its own*: a state in the library, and a second pace beside the frame's. *Section 49's `Sound.start`*: right where its speaker is, and outside the first release |
+| A tune beside the play | A row of pitches that the game hands on | *A process with `Tone.melody`*: an entry, a message and a mailbox for three notes. *A row that the library times by a clock of its own*: a state in the library, and a second pace beside the frame's. *Section 49's `Sound.start`*: right where its speaker is, as in *Wall*; the kit has a buzzer |
 | A library for games | None | Nothing above is a game's alone (section 46) |
 | Which six | Those that show each part and need the least | *Hop* and *Rally* in the place of *Rocks* and *Bends*: nothing new to build, and not the two kinds that the owner named. *Quick* in the place of *Roll*: no library to write, and the board's sensor unused |
 

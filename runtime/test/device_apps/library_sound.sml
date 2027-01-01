@@ -15,7 +15,7 @@ fun main ({speaker : Sound.speaker}, _) =
   ; Log.line "swept"
   ; Sound.start (speaker, Sound.sweep (150, 600, 1000))
   ; Log.line "begun, and long"
-  ; Sound.start (speaker, Sound.row [])
+  ; Sound.stop speaker
   ; Log.line "silent"
   ; Sound.start (speaker, Sound.tone (440, 257))
   ; Log.line "begun, and a little long"

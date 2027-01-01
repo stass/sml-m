@@ -19,9 +19,26 @@ val wholeWall = List.concat
   [row (24, Color.rgb (255, 60, 60)), row (34, Color.rgb (255, 170, 0)),
    row (44, Color.rgb (60, 200, 60)), row (54, Color.rgb (60, 130, 255))]
 
+(* What can be heard.  A brick comes with how many dots it is from the top. *)
+datatype event = Bat | Side | Brick of int | Lost | Broken
+
+(* Three notes, one after another. *)
+fun tune pitches = Sound.row (List.map (fn pitch => Sound.tone (pitch, 80)) pitches)
+
+(* The higher a brick, the higher its pop.  The speaker takes a quarter of a second at once, and no
+   sound here is longer, so the game never waits for one. *)
+fun noise event =
+  case event of
+    Bat => Sound.tone (440, 20)
+  | Side => Sound.tone (220, 10)
+  | Brick y => let val pitch = 1040 - 10 * y in Sound.sweep (pitch, 2 * pitch, 40) end
+  | Lost => tune [392, 330, 262]
+  | Broken => tune [523, 659, 784]
+
 (* One frame, and then the next.  Once the ball is lost or no brick is left, this gives the
    wall as it is then. *)
-fun play (screen, left, right, batX, (x, y), (dx, dy), wall, (leftBefore, rightBefore)) =
+fun play (screen, speaker, left, right, batX, (x, y), (dxBefore, dyBefore), wall,
+          (leftBefore, rightBefore)) =
   let
     (* The trackball has a sensor for each side.  It goes from high to low, or back, at each
        step that the ball under your finger makes to that side. *)
@@ -40,49 +57,63 @@ fun play (screen, left, right, batX, (x, y), (dx, dy), wall, (leftBefore, rightB
        middle is at x + 4, and at 312 it is at the right edge. *)
     val dx =
       if isHit then Int.quot (x + 4 - batX - batWidth div 2, 6)
-      else if x <= 0 then Int.abs dx
-      else if x >= 312 then ~(Int.abs dx)
-      else dx
+      else if x <= 0 then Int.abs dxBefore
+      else if x >= 312 then ~(Int.abs dxBefore)
+      else dxBefore
     val dy =
       if isHit then ~ballSpeed
       else if y <= 0 then ballSpeed
-      else if List.null hitBricks then dy
-      else ~dy
+      else if List.null hitBricks then dyBefore
+      else ~dyBefore
+    val event =
+      if y >= 240 then SOME Lost
+      else if List.null wall then SOME Broken
+      else if isHit then SOME Bat
+      else
+        case hitBricks of
+          (_, brickY, _) :: _ => SOME (Brick brickY)
+        | [] => if dx <> dxBefore orelse dy <> dyBefore then SOME Side else NONE
   in
+    Option.app (fn event => Sound.start (speaker, noise event)) event;
     Screen.frame (screen, (0, 0, Screen.text (Screen.medium, score)) :: bat :: ball :: wall);
-    if y >= 240 orelse List.null wall then wall
-    else play (screen, left, right, batX, (x + dx, y + dy), (dx, dy), wall, (leftNow, rightNow))
+    case event of
+      SOME Lost => wall
+    | SOME Broken => wall
+    | _ =>
+        play (screen, speaker, left, right, batX, (x + dx, y + dy), (dx, dy), wall,
+              (leftNow, rightNow))
   end
 
 (* So many balls, one after another, at the same wall.  Each comes up from the middle, straight
    or a little to a side, by chance. *)
-fun balls (screen, left, right, wall, count) =
+fun balls (screen, speaker, left, right, wall, count) =
   let
     val batX = (320 - batWidth) div 2
     val levels = (Pin.read left, Pin.read right)
     val wall =
-      play (screen, left, right, batX, (156, 200), (Random.below 7 - 3, ~ballSpeed), wall, levels)
+      play (screen, speaker, left, right, batX, (156, 200), (Random.below 7 - 3, ~ballSpeed), wall,
+            levels)
   in
     if count = 1 orelse List.null wall then wall
-    else balls (screen, left, right, wall, count - 1)
+    else balls (screen, speaker, left, right, wall, count - 1)
   end
 
-fun games (screen, left, right) =
+fun games (screen, speaker, left, right) =
   let
-    val wall = balls (screen, left, right, wholeWall, 3)
+    val wall = balls (screen, speaker, left, right, wholeWall, 3)
     val score = List.length wholeWall - List.length wall
   in
     Screen.print (screen, if List.null wall then "You broke the wall!"
                           else "Game over\nscore " ^ Int.toString score);
     Process.sleep (Time.fromSeconds 2);
-    games (screen, left, right)
+    games (screen, speaker, left, right)
   end
 
 fun main {bus : Spi.device, command : Pin.output, light : Pin.output,
-          left : Pin.input, right : Pin.input} =
+          left : Pin.input, right : Pin.input, speaker : Sound.speaker} =
   let val screen = Screen.createColor (Screen.tdeck, {bus = bus, command = command}) in
     (* The light behind the glass is off until the wall is there to see. *)
     Screen.frame (screen, wholeWall);
     Pin.set (light, true);
-    games (screen, left, right)
+    games (screen, speaker, left, right)
   end

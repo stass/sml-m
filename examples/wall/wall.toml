@@ -1,5 +1,5 @@
-# On a LilyGO T-Deck, whose screen and trackball these are.  Nothing is wired.
-libraries = ["screen"]
+# On a LilyGO T-Deck, whose screen, trackball and speaker these are.  Nothing is wired.
+libraries = ["screen", "sound"]
 
 [devices]
 bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
@@ -7,3 +7,4 @@ command = { at = "SCREEN_DC", end = "hold" }  # tells the screen a command from 
 light = { at = "BACKLIGHT", end = "low" }
 left = { at = "TRACKBALL_LEFT", pull = "up" }
 right = { at = "TRACKBALL_RIGHT", pull = "up" }
+speaker = "SPEAKER"

@@ -17,7 +17,7 @@ structure Sound :> sig
   val sweep : int * int * int -> sound
 
   (* Sounds one behind the other, with no gap.  Of no sounds it is one that is over at
-     once, so to start it makes the speaker silent. *)
+     once. *)
   val row : sound list -> sound
 
   (* Stops what sounds, plays this and returns when it has been heard to its end.  The
@@ -31,6 +31,9 @@ structure Sound :> sig
      end = "cut".  A process that is started behind it waits for that before its first
      sound. *)
   val start : speaker * sound -> unit
+
+  (* Stops what sounds, and returns. *)
+  val stop : speaker -> unit
 end = struct
   type speaker = Samples.output
 
@@ -142,8 +145,10 @@ end = struct
         | Err (Samples.Send.Callback ()) => General.unreachable ()
       end
 
+  fun stop speaker = until (Samples.cut, speaker)
+
   fun start (speaker, sound) =
-    ( until (Samples.cut, speaker)
+    ( stop speaker
     ; hand (speaker, beginning sound) )
 
   fun play (speaker, sound) =

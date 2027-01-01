@@ -81,7 +81,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `trackball` | LilyGO T-Deck | Each way of the ball and its press, by hand | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `tune` | not tried | | |
 | `visitor` | not tried | | |
-| `wall` | LilyGO T-Deck | Played by a person | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
+| `wall` | LilyGO T-Deck | An earlier form, without sound: played by a person. Nobody has heard its sounds | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
 | `weather` | not tried | | |
 
 ## Libraries

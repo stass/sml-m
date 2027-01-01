@@ -1,7 +1,5 @@
 item(id: :sound_stop, title: "A word that makes the T-Deck's speaker silent", severity: :low) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Should the library sound have Sound.stop speaker, which stops what sounds?").
   body(text: """
     The names of design 49 have no word for it. Sound.start (speaker, Sound.row []) does it, since a
     row of no sounds is over at once, and the page sounds.md says so, but nobody would guess it. In
@@ -14,4 +12,5 @@ item(id: :sound_stop, title: "A word that makes the T-Deck's speaker silent", se
     It is one call of the kind, cut, and changes no other word. The other way is a value,
     Sound.silence, which fits where a sound is chosen, as in the piano. Recommended: Sound.stop.
   """).
+  closed(as: :done, note: "Sound.stop, as recommended here: the coordinator's decision of 1 January 2027, not an answer of the owner. The piano is written by it. Design 49.").
 }

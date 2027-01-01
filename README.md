@@ -339,7 +339,7 @@ handed its pin.
   [examples/snake](examples/snake/snake.sml) and [examples/gaps](examples/gaps/gaps.sml), a
   flier with one button and a buzzer, are two more, [examples/rocks](examples/rocks/rocks.sml)
   is a ship among rocks with four buttons, and [examples/wall](examples/wall/wall.sml)
-  is a wall of colored bricks on the T-Deck. [examples/snake_leds](examples/snake_leds/snake_leds.sml)
+  is a wall of colored bricks on the T-Deck, with sounds. [examples/snake_leds](examples/snake_leds/snake_leds.sml)
   is the snake on a micro:bit's own LEDs and buttons, and in
   [examples/roll](examples/roll/roll.sml) you tilt that board to roll a marble to a light.
   [examples/bends](examples/bends/bends.sml) is a racer whose road runs to the horizon.

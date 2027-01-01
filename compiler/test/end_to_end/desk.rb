@@ -1029,7 +1029,19 @@ games.wrong("rocks, eleven adrift in a list that is turned round", "not found ou
 
 # The place of each brick of the wall, and those that are seen, by the dots of two corners.
 BRICKS = [24, 34, 44, 54].product([*0...10]).map { |y, column| [32 * column + 1, y] }.freeze
-def bricks_on(glass) = BRICKS.count { |x, y| glass.dots(x, y, 1, 1) + glass.dots(x + 29, y + 7, 1, 1) == %w[1 1] }
+def bricks_on(glass) = BRICKS.select { |x, y| glass.dots(x, y, 1, 1) + glass.dots(x + 29, y + 7, 1, 1) == %w[1 1] }
+
+# The sounds of the wall: how many thousandths of a second each lasts, and how many samples the first
+# half wave of each of its notes has.  The pop of a brick is named by how far down the brick is.
+NOISES = { [20, 19] => "bat", [10, 37] => "side", [40, 10] => 24, [40, 12] => 34, [40, 14] => 44, [40, 16] => 54,
+           [240, 21, 25, 31] => "lost", [240, 16, 13, 11] => "broken" }.freeze
+def noises(acts)
+  acts.sounds(5).map do |blocks|
+    samples = blocks.flat_map(&:last)
+    notes = samples.each_slice(80 * 16).map { |note| note.take_while { _1 == 0xAF }.size }
+    NOISES.fetch([samples.size / 16, *notes], "a sound of #{samples.size} samples, its notes #{notes}")
+  end
+end
 
 # A trackball that is rolled by so many steps, a look apart, so many looks after one another.
 def rolls(*looks) = looks.flat_map { |wait, steps| [wait, *[1] * (steps - 1)] }
@@ -1037,36 +1049,46 @@ def rolls(*looks) = looks.flat_map { |wait, steps| [wait, *[1] * (steps - 1)] }
 # Hands on the trackball for a game of three balls.  The bat hits the first one twice, and between
 # them goes to the right edge and to the left one; the second ball falls beside it; and the third it
 # hits once.  Twice a ball comes down onto a brick from above.  Of the wall: 0 bus, 1 command,
-# 2 left, 3 light, 4 right.
+# 2 left, 3 light, 4 right, 5 speaker.
 ROLLS = { 2 => [*rolls([1, 12], [110, 3], [4, 12], [120, 6], [87, 12]), 164, 9999],
           4 => [*rolls([37, 23], [66, 3], [45, 8], [249, 5]), 94, 9999] }.freeze
 breaks = lambda do |acts|
   said, game, behind = one_game(acts.color_glasses(bus: 0, line: 1))
   scores = game.map { _1.line(0) }
-  left = game.map { bricks_on(_1) }
+  walls = game.map { bricks_on(_1) }
+  left = walls.map(&:size)
+  gone = walls.each_cons(2).filter_map { |before, after| (before - after).first&.last }
+  heard = noises(acts).slice_after("lost").first(3).flatten
+  looks = acts.timed_calls(2, 0).map(&:first).first(game.size)
   bats = game.map { |glass| glass.dots(0, 233, 320, 1).first }
   starts, ends = [bats.map { _1.index("1") }, bats.map { _1.rindex("1") }]
   if said != "score 10" then "the game ends with #{said.inspect}"
   elsif scores != left.map { (40 - _1).to_s } then "it shows the scores #{scores.uniq} for #{left.uniq} bricks"
+  elsif looks.each_cons(2).any? { |one, next_one| next_one - one > 36 } then "a frame is longer than the runner's 36 ms"
   elsif game.size != 523 then "the game has #{game.size} frames"
   elsif [starts.min, ends.min, starts.max, ends.max] != [0, 47, 272, 319] then "the bat goes from #{starts.min}..#{ends.min} to #{starts.max}..#{ends.max}"
   elsif acts.timed_calls(3, 0) != [[acts.timed_calls(2, 0).first.first, [1], []]] then "the light is #{acts.timed_calls(3, 0)}, not on as the first ball starts"
-  elsif behind.empty? || [behind.first.line(0), bricks_on(behind.first)] != ["0", 40] then "no game follows"
+  elsif heard.grep(Integer) != gone then "bricks go at #{gone}, and it sounds #{heard}"
+  elsif heard.grep(String).tally != { "side" => 4, "bat" => 3, "lost" => 3 } then "beside the bricks it sounds #{heard.grep(String).tally}"
+  elsif behind.empty? || [behind.first.line(0), bricks_on(behind.first).size] != ["0", 40] then "no game follows"
   else Pictures.against("wall", game[-20].rows) # the last ball falls
   end
 end
 rolled = { hands: ROLLS, lines: 60_000, stop: 21_500 }
 games.holds("wall", **rolled, &breaks)
 { "a brick that stays" => { "val (hitBricks, wall)" => "val (hitBricks, _)" },
-  "a ball that flies through bricks" => { "else ~dy" => "else dy" },
+  "a ball that flies through bricks" => { "else ~dyBefore" => "else dyBefore" },
   "a ball that flies through the bat" => { "if isHit then ~ballSpeed" => "if false then ~ballSpeed" },
-  "a bat that does not aim" => { "if isHit then Int.quot (x + 4 - batX - batWidth div 2, 6)" => "if isHit then dx" },
+  "a bat that does not aim" => { "if isHit then Int.quot (x + 4 - batX - batWidth div 2, 6)" => "if isHit then dxBefore" },
   "a bat that leaves the screen" => { "Int.max (batX - batStep, 0)" => "batX - batStep" },
   "a step of which every second is lost" => { "leftNow <> leftBefore" => "leftBefore andalso not leftNow" },
   "a level of the last ball that moves the next bat" => { "(Pin.read left, Pin.read right)" => "(not (Pin.read left), Pin.read right)" },
   "a light that comes on over nothing" => { "Screen.frame (screen, wholeWall);" => "", "Pin.set (light, true);" => "Pin.set (light, true); Screen.frame (screen, wholeWall);" },
   "a whole wall for each ball" => { "right, wall, count - 1)" => "right, wholeWall, count - 1)" },
-  "one color that is wrong" => { "Color.rgb (255, 170, 0)" => "Color.rgb (255, 170, 8)" } }.each do |what, change|
+  "one color that is wrong" => { "Color.rgb (255, 170, 0)" => "Color.rgb (255, 170, 8)" },
+  "a pop that is lower for a higher brick" => { "1040 - 10 * y" => "260 + 10 * y" },
+  "a bat without its click" => { "else if isHit then SOME Bat\n      else" => "else" },
+  "a game that waits for its sounds" => { "Sound.start (speaker, noise event)" => "Sound.play (speaker, noise event)" } }.each do |what, change|
   games.caught(what, "wall", program: change, **rolled, &breaks)
 end
 
@@ -1075,25 +1097,32 @@ end
 cost = lambda do |program|
   early, late = [1_000, 17_000].map { |stop| games.play("wall", program:, **rolled, stop:) }
   frames = [late, early].map { _1.color_glasses(bus: 0, line: 1).size }.reduce(:-)
-  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_030, bytes: 395, exchanges: 7.7)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_170, bytes: 395, exchanges: 7.7)
 end
 cost.call(nil)&.then { games.wrong("wall", _1) }
 turned = { "bat :: ball :: wall)" => "bat :: ball :: (if y mod 8 = 0 then List.rev wall else wall))" }
 games.wrong("wall, a wall that is turned round at each second frame", "not found out") unless cost.call(turned)
 
 # A wall of one brick is beside the first ball's way up.  The ball turns at the top of the screen,
-# breaks the brick on its way down, and the game is over before that ball is lost.
+# breaks the brick on its way down, and the game is over before that ball is lost.  The frame of that
+# tune, which has the most half waves, is the one that a sound makes the dearest.
 one_brick = { /^val wholeWall = .*?\]\n/m => "val wholeWall = [(270, 54, Screen.box (30, 8, white))]\n" }
 wins = lambda do |acts|
   said, game, = one_game(acts.color_glasses(bus: 0, line: 1), "You broke the wall!")
-  "the game says #{said.inspect} behind #{game.size} frames, at the score #{game.last&.line(0)}" if [said, game.size, game.last&.line(0)] != ["", 63, "1"]
+  if [said, game.size, game.last&.line(0)] != ["", 63, "1"] then "the game says #{said.inspect} behind #{game.size} frames, at the score #{game.last&.line(0)}"
+  elsif noises(acts) != %w[side broken] then "it sounds #{noises(acts)}"
+  end
 end
 won = { hands: { 2 => [9999], 4 => [9999] }, lines: 20_000, stop: 3_500 }
 games.holds("wall", program: one_brick, **won, &wins)
-{ "a game that goes on with no brick" => { "y >= 240 orelse List.null wall" => "y >= 240" },
-  "a ball that leaves the screen at the top" => { "else if y <= 0 then ballSpeed" => "" } }.each do |what, change|
+{ "a game that goes on with no brick" => { "    | SOME Broken => wall\n" => "" },
+  "a ball that leaves the screen at the top" => { "else if y <= 0 then ballSpeed" => "" },
+  "a broken wall without its tune" => { "else if List.null wall then SOME Broken\n" => "\n" } }.each do |what, change|
   games.caught(what, "wall", program: { **one_brick, **change }, **won, &wins)
 end
+breaking = games.play("wall", program: one_brick, **won).sounds(5).last.first.first
+before, behind = [breaking - 18, breaking + 18].map { |stop| games.play("wall", program: one_brick, **won, stop:).steps }
+games.wrong("wall, the frame in which it is broken", "it takes #{behind - before} steps") unless (behind - before).between?(1, 28_110)
 
 # Hands that hold the board level for two readings of the sensor behind the one of its start, tilt it
 # until the marble is at each of six lights, and then hold it at the top edge until the seventh has

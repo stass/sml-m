@@ -8,4 +8,5 @@ item(id: :sound_in_wall, title: "Wall makes no sound on the T-Deck", severity: :
     ms at 880 hertz, come on top of a frame's (desk.rb, dear_play). Then the page games.md, which
     prints no Wall but says that it is silent, and design 50. After tones_on_the_t_deck was heard.
   """).
+  closed(as: :done, note: "examples/wall gives each thing that happens in a frame a sound by its function noise, all by Sound.start; held by desk.rb. What an ear has to say of them is in tones_on_the_t_deck.").
 }

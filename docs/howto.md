@@ -4957,6 +4957,8 @@ Run from repo root.
   rectangle that is sent). A change of the program moves the crash: its hands `STEERS` are then found anew.
   `wall` = T-Deck, color, trackball (a step = a level that changed since the last look; `HANDS` counts of 1): `Acts#color_glasses`
   reads the bytes at `SCREEN_CS` w/ the level of `SCREEN_DC` as `ColorGlass#rows` for `Pictures.against`; it takes the T-Deck's set-up alone.
+  Its sounds = `Acts#sounds (device)` (each from its cut on), named by `NOISES` (length + first half wave of each note), held to the bricks
+  that go on the glass: a changed pitch or length in `noise` changes that table.
   Cost of a frame there = the difference of two runs (`Desk#play`, `dear`): a whole glass is 153,600 bytes.
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in

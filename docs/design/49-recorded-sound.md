@@ -81,11 +81,12 @@ with a `[[process]]` table for `main` and one for `music`. A sound that another 
 |---|---|
 | `Sound.play : speaker * sound -> unit` | Stops what sounds, plays this and returns when its last sample has left the chip and the output is at rest |
 | `Sound.start : speaker * sound -> unit` | Stops what sounds and begins this. It returns once the device has accepted the whole sound. The device has room for a quarter of a second, so a sound no longer than that is not waited for, but for what an earlier process of the same slot left to finish; a longer one is waited for until its last part finds room, in rests of 32 ms for each block that it still needs and 128 at the most |
+| `Sound.stop : speaker -> unit` | Stops what sounds. The output goes to rest behind what its hardware has already |
 | `Sound.tone : int * int -> sound` | A pitch in hertz for so many thousandths of a second. 0 is a rest |
 | `Sound.sweep : int * int * int -> sound` | From one pitch to another in that time |
-| `Sound.row : sound list -> sound` | One after the other, with no gap. Of none it is over at once, so to start it makes the speaker silent |
+| `Sound.row : sound list -> sound` | One after the other, with no gap. Of none it is over at once |
 
-`play` waits by sleeping, so an entry with no mailbox can call it, and a message that comes meanwhile stays in the mailbox. Neither function answers anything: a device of this kind has no failure that it can tell. An unplugged speaker is silence.
+`play` waits by sleeping, so an entry with no mailbox can call it, and a message that comes meanwhile stays in the mailbox. None of the three answers anything: a device of this kind has no failure that it can tell. An unplugged speaker is silence.
 
 A pitch is held to 20 to 4,000 hertz, a length to 0 at the least and a day at the most. An effect is a square wave whose edges fall on samples, so a high pitch is a little rough; `tone` on a PWM pin is bound to no such grid. What rounding takes from one half wave the next ones get back, so a tone keeps its pitch over its whole length. A sweep takes its next pitch at the end of each half wave.
 

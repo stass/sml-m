@@ -29,7 +29,9 @@ item(id: :tones_on_the_t_deck, title: "The T-Deck's speaker beeps, and how well 
     above all, where a half wave is 2 to 4 samples; whether a key that cuts a note clicks; whether a
     rest of 20 ms parts two notes; whether the piano follows the keys; and whether a sound stays
     whole beside a program that draws on the screen, whose transfers go through the same DMA
-    controller. Then the pages t-deck.md and sounds.md stop saying what was not heard.
+    controller, as examples/wall does in every frame: whether its click at the bat, of 20 ms, and its
+    tick at a side, of 10, are heard, and whether its four pops and two tunes please. Then
+    the pages t-deck.md, sounds.md and games.md stop saying what was not heard.
 
     The pads were not seen: a firmware whose table also read them back gave 0 for all three
     within a tone too, for a reason that is not known, so it shows nothing of the pads behind a

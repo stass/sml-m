@@ -34,17 +34,18 @@ For a buzzer that you put on a pin, on any board, there is another library, `ton
 - A `row` is a sound too, so it can stand in another `row`.
 - A sound is a value. Give it a name at the top of your program, and play it as often as you like.
 
-## Two ways to play it
+## Two ways to play it, and one to stop it
 
 | You write | It returns |
 |---|---|
 | `Sound.play (speaker, sound)` | When the sound is over |
 | `Sound.start (speaker, sound)` | At once, and the sound goes on by itself |
+| `Sound.stop speaker` | At once, and the speaker falls silent |
 
-- **The speaker plays one sound at a time, and the newest wins.** Both cut off what still sounds.
-- `Sound.start` is for a game or another loop that must not stand still. It hands the sound to the speaker, which has
+- **The speaker plays one sound at a time, and the newest wins.** `play` and `start` cut off what still sounds.
+- `Sound.start` is for a game or another loop that must not stand still, as in
+  [`examples/wall`](games.md#a-game-in-color-on-the-t-deck). It hands the sound to the speaker, which has
   room for a quarter of a second. With a longer sound it waits until the last part of it has found room.
-- `Sound.start (speaker, Sound.row [])` makes the speaker silent.
 - A sound that was started is still played to its end when your program ends. To have it cut off there, write
   `speaker = { at = "SPEAKER", end = "cut" }`.
 
@@ -66,23 +67,25 @@ speaker = "SPEAKER"
    E, T, Y and U the black ones between them.  The space bar is an alarm. *)
 
 (* A pitch in hertz, for a fifth of a second. *)
-fun note pitch = Sound.tone (pitch, 200)
+fun note pitch = SOME (Sound.tone (pitch, 200))
 
 val alarm = Sound.row [Sound.sweep (500, 1500, 120), Sound.sweep (1500, 500, 120)]
-val silence = Sound.row []
 
+(* The sound of a key, or NONE for a key that has no note. *)
 fun soundOf key =
   case key of
     #"a" => note 262 | #"w" => note 277 | #"s" => note 294 | #"e" => note 311
   | #"d" => note 330 | #"f" => note 349 | #"t" => note 370 | #"g" => note 392
   | #"y" => note 415 | #"h" => note 440 | #"u" => note 466 | #"j" => note 494
   | #"k" => note 523
-  | #" " => alarm
-  | _ => silence
+  | #" " => SOME alarm
+  | _ => NONE
 
 (* Each key stops the sound before it. *)
 fun run (keys, speaker) =
-  ( Sound.start (speaker, soundOf (Keyboard.key keys))
+  ( case soundOf (Keyboard.key keys) of
+      SOME sound => Sound.start (speaker, sound)
+    | NONE => Sound.stop speaker
   ; run (keys, speaker) )
 
 fun main {keys : Keyboard.tdeck, speaker : Sound.speaker} = run (keys, speaker)

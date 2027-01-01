@@ -18,7 +18,7 @@ you have: a board, and the parts beside it.
 | ![A flier between two walls](pictures/gaps.svg) | [**Gaps**](#a-game-with-one-button-and-a-buzzer): fly through the gaps in the walls. [`examples/gaps`](../../examples/gaps/gaps.sml) | Raspberry Pi Pico, the small screen, one button, a buzzer | One button: up | A beep for each wall, and a fall of notes at the end |
 | ![A ship and four rocks](pictures/rocks.svg) | [**Rocks**](#a-ship-among-rocks): shoot the rocks before one hits your ship. [`examples/rocks`](../../examples/rocks/rocks.sml) | Raspberry Pi Pico, the small screen, four buttons, a buzzer | Four buttons: turn left, turn right, push, shoot | A sound for each shot and for each hit |
 | ![A car on a road, and another one ahead](pictures/bends.svg) | [**Bends**](#a-road-that-bends): stay on the road, and pass the cars ahead. [`examples/bends`](../../examples/bends/bends.sml) | Raspberry Pi Pico, the small screen, two buttons, a buzzer | Two buttons: left and right | A hum that rises with the speed, and three falling notes at the end |
-| ![A wall of colored bricks, a ball and a bat](pictures/wall.svg) | [**Wall**](#a-game-in-color-on-the-t-deck): break a wall of colored bricks. [`examples/wall`](../../examples/wall/wall.sml) | LilyGO T-Deck, nothing else | Its trackball: roll left and right | None |
+| ![A wall of colored bricks, a ball and a bat](pictures/wall.svg) | [**Wall**](#a-game-in-color-on-the-t-deck): break a wall of colored bricks. [`examples/wall`](../../examples/wall/wall.sml) | LilyGO T-Deck, nothing else | Its trackball: roll left and right | A pop for each brick, a click at the bat, a tick at a side, and a tune for a lost ball and for a broken wall |
 | ![Two lit LEDs, the marble and the light](pictures/roll.svg) | [**Roll**](#a-game-that-you-tilt-on-the-microbit): roll a marble to the light before its time is over. [`examples/roll`](../../examples/roll/roll.sml) | BBC micro:bit V2, nothing else | Tilt the board; no button | None |
 
 The small screen is one of 128 by 64 dots with the chip SSD1306 ([which screen](screens.md)).
@@ -34,8 +34,7 @@ opens them.
   and it plays one note at a time ([what to wire](tones.md#what-to-wire)).
 - **The micro:bit V2** has a speaker, but programs cannot use it yet, nor play notes on a buzzer
   there. So Snake and Roll are silent.
-- **The T-Deck** has a speaker too, and the library [`sound`](sounds.md) plays effects on it. Wall does not use it, so it
-  is silent.
+- **The T-Deck** lacks nothing: it has a speaker of its own, and the library [`sound`](sounds.md) plays on it.
 
 ## What you need for the first game
 
@@ -568,8 +567,8 @@ game. A smaller `bendLength` brings the next bend sooner.
 
 In [`examples/wall`](../../examples/wall/wall.sml) a ball breaks a wall of forty colored bricks, and a bat
 keeps it in the air. A game has three balls. It runs on a [LilyGO T-Deck](../t-deck.md), with that
-board's own screen and trackball, so nothing is wired. The game has no sound, since programs cannot use
-that board's speaker yet. [Its project file](../../examples/wall/wall.toml) names the parts.
+board's own screen, trackball and speaker, so nothing is wired.
+[Its project file](../../examples/wall/wall.toml) names the parts. Nobody has heard its sounds on a board yet.
 
 - **The trackball steers.** The sensor of a side changes its level, from high to low or back, once for
   each step of the ball to that side. `leftNow <> leftBefore` is such a step, and it moves the bat by 12
@@ -577,10 +576,17 @@ that board's speaker yet. [Its project file](../../examples/wall/wall.toml) name
 - **The wall is a list.** `List.partition` makes two lists of it: the bricks that the ball touches, and
   those that stay. The score is how many bricks are gone.
 - **The bat aims.** The middle of the bat sends the ball straight up, and its ends send it to the side.
+- **What happens has a name, and each name a sound.** In a frame the ball may meet the bat, a side or a
+  brick, be lost, or break the last brick. `play` finds out which, and the function `noise` gives the sound
+  for it, so all the game's sounds stand in one place. A brick's pop is higher the higher the brick lies.
+- **The game never waits for a sound.** [`Sound.start`](sounds.md#two-ways-to-play-it-and-one-to-stop-it)
+  returns at once with a sound of up to a quarter of a second, and none here is longer. A new sound cuts
+  off the one before it.
 - **The light comes on last.** The T-Deck's screen has a light behind it, which is dark until the first
   picture is there.
 
-To change it: a larger `batStep` is a faster bat, and a larger `batWidth` an easier game.
+To change it: a larger `batStep` is a faster bat, a larger `batWidth` an easier game, and the numbers in
+`noise` are other sounds.
 
 ## A game that you tilt, on the micro:bit
 

@@ -170,19 +170,8 @@ class LibraryActs
     sent.join(" ").match?(/dots( turn)+ dots/)
   end
 
-  # What a loudspeaker is told of each sound, which begins with a cut that is not refused: the
-  # blocks of samples, each with the clock when it was handed over.  What comes before the first
-  # cut is a sound too.
-  def sounds
-    clock = 0
-    @lines.each_with_object([[]]) do |line, sounds|
-      case line
-      when /\Aclock (\d+)\z/ then clock = $1.to_i
-      when "0 0 called 0 0 = 0" then sounds << []
-      when /\A0 0 closed 0 2 sent (\S+)\z/ then sounds.last << [clock, [$1].pack("H*").bytes]
-      end
-    end.then { |before, *sounds| before.empty? ? sounds : [before, *sounds] }
-  end
+  # What the loudspeaker, the one device, is told of each sound.
+  def sounds = on_the_desk.sounds(0)
 
   # How the process ended, and the end policy that each output went to.
   def ending = found(/\A0 0 (returned|halted|faulted \w+)\z/).flatten

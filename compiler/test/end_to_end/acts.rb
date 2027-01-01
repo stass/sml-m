@@ -139,6 +139,20 @@ class Acts
   def lent(device) = found(/\A0 0 opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
   def sent(device) = found(/\A0 0 closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
 
+  # What a loudspeaker is told of each sound, which begins with a cut that is not refused: the
+  # blocks of samples, each with the clock when it was handed over.  What comes before the first
+  # cut is a sound too.
+  def sounds(device)
+    clock = 0
+    @lines.each_with_object([[]]) do |line, sounds|
+      case line
+      when /\Aclock (\d+)\z/ then clock = $1.to_i
+      when "0 0 called #{device} 0 = 0" then sounds << []
+      when /\A0 0 closed #{device} \d+ sent (\S+)\z/ then sounds.last << [clock, bytes($1)]
+      end
+    end.then { |before, *sounds| before.empty? ? sounds : [before, *sounds] }
+  end
+
   # What a device took before each wait of the first process, where it took anything.
   def sent_before_waits(device)
     @lines.slice_after("0 0 slept").map { |lines| Acts.new(lines).sent(device) }.reject(&:empty?)
