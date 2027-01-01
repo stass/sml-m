@@ -133,7 +133,7 @@ class TestArchive < Minitest::Test
   end
 
   def test_links_that_lead_nowhere
-    put("docs/a.md", "[b](b.md#part) [c](../c.txt) [site](https://example.com) [self](#part) [d](../lib)")
+    put("docs/a.md", "\u00e9 [b](b.md#part) [c](../c.txt) [site](https://example.com) [self](#part) [d](../lib)")
     put("docs/b.md", "")
     put("c.txt", "")
     put("lib/x", "")

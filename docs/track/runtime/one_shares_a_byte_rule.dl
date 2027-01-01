@@ -1,0 +1,11 @@
+item(id: :one_shares_a_byte_rule, title: "Whether two ranges share a byte is decided in the engine and in the judge", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    `shares_byte` of runtime/src/engine.c has no branch on the order of addresses, so that the
+    profile of a build, and the firmware made with it, is the same from an arm64 and an x86-64
+    host. `overlap` of runtime/src/judge.c decides the same with `&&`. No run that makes the
+    profile reaches it today (its caller is smlm_verify alone); one that did would make the
+    profile differ between hosts again. Wanted: one helper without a branch for both. The
+    judge also refuses a range that wraps.
+    """).
+}

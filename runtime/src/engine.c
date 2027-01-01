@@ -470,7 +470,11 @@ check_align(const smlm_arena_t *by_class[CLASSES])
 	return (SMLM_OK);
 }
 
-/* Whether two ranges have a byte in common; an empty range has none. */
+/*
+ * Whether two ranges have a byte in common; an empty range has none.  No
+ * branch: the build's profile would count which range is the lower, which
+ * differs between hosts, and the firmware compiled from it would differ too.
+ */
 static bool
 shares_byte(range_t a, range_t b)
 {
@@ -501,8 +505,7 @@ check_overlap(const smlm_arena_t *by_class[CLASSES],
     const smlm_arena_t arenas[], size_t count, const smlm_config_t *cfg,
     const smlm_port_t *port, const void *ctx, smlm_engine_t **out)
 {
-	range_t ranges[CLASSES], hosts[4];
-	uintptr_t at;
+	range_t ranges[CLASSES], hosts[5];
 	size_t n;
 
 	n = 0;
@@ -519,7 +522,7 @@ check_overlap(const smlm_arena_t *by_class[CLASSES],
 	hosts[1] = object_range(cfg, sizeof(*cfg));
 	hosts[2] = object_range(port, sizeof(*port));
 	hosts[3] = object_range(out, sizeof(*out));
-	at = (uintptr_t)ctx;
+	hosts[4] = object_range(ctx, 1);
 	for (size_t i = 0; i < n; i++) {
 		for (size_t j = i + 1; j < n; j++)
 			if (shares_byte(ranges[i], ranges[j]))
@@ -527,8 +530,6 @@ check_overlap(const smlm_arena_t *by_class[CLASSES],
 		for (size_t j = 0; j < sizeof(hosts) / sizeof(hosts[0]); j++)
 			if (shares_byte(ranges[i], hosts[j]))
 				return (SMLM_ERR_ARENA_OVERLAP);
-		if (at >= ranges[i].start && at < ranges[i].end)
-			return (SMLM_ERR_ARENA_OVERLAP);
 	}
 	return (SMLM_OK);
 }

@@ -18,6 +18,9 @@ require_relative "places"
 require_relative "tar_file"
 require_relative "../gen/fonts"
 
+# The pages have letters that are not ASCII, whatever the locale is.
+Encoding.default_external = Encoding::UTF_8
+
 # Makes the archive that a person downloads for one platform, from parts that are
 # built already:
 #

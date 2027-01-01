@@ -4997,7 +4997,9 @@ Run from repo root.
   profile reaches -> "no profile data available for file": have a program or
   a spec process reach it, else `smlm_never_profiled`. Block counts must not
   depend on addresses (branch on a pointer's order -> another profile each
-  run). Archive symbols `llvm.*` = call weights, no imports.
+  run, or another on an arm64 than on an x86-64 Mac, and so other firmware; compare
+  `llvm-profdata show --all-functions --counts` of both). Archive symbols `llvm.*` = call
+  weights, no imports.
 * App test on the ports (`arm-m/test_app.c`, over `port_test.h`): compiled
   images through `smlm_load` + engine. `make app-images` (`app_images.rb`):
   `PROGRAMS` of bench/, `bench/list/classes.toml` (started + spawned class, FAST)
