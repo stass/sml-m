@@ -6154,6 +6154,13 @@ Run from repo root.
   `test_store_cut` (every order of events of `Store.tla` over `Memory.tla`'s memory,
   `test/store_memory.c`, a range of 2 or 3 units of 2 slots by `SMLM_STORE_TEST_UNITS`; a failure prints the
   property's name in the model + the events), seeds `SMLM_STORE_SEED_*` = the model's faults; fuzz `fuzz_store`.
+  Reader (library `smlm_rows`, freestanding, no effect): `runtime/src/rows.c`. A start's pass =
+  `smlm_rows_units_used` (flash in place, from the range's end, erased bytes cost no check); the
+  fetch, over a copy = `smlm_rows_walk`, loop `smlm_rows_next_table`, in it `smlm_rows_next_row`
+  (start counted per table, time, rows missing before it), + `smlm_rows_passed_over`. A page alone:
+  `smlm_rows_is_whole`, `smlm_rows_read_head`, `smlm_rows_read_rows`. Tests: `test_rows` (pages of
+  `spec/rows/cases` by `tools/gen/rows_vectors.rb`, ranges by `test/rows_bytes.h`), `test_rows_pass`
+  (what the pass reads), seeds `SMLM_ROWS_SEED_*`; fuzz `fuzz_rows`, findings `runtime/test/fuzz/rows/`.
 * App slot (ready-made firmware + `smlm`): `spec/slot` = one source
   (header, place + capacity per chip, identity line + its flash place,
   report lines + their order). C: `smlm_slot.h` via `gen.rb c`:

@@ -522,6 +522,8 @@ file(GLOB unit_tests CONFIGURE_DEPENDS test_*.c)
 list(FILTER unit_tests EXCLUDE REGEX "/test_watches\\.c$")
 # test_store_cut has a store over a range of few units (below).
 list(FILTER unit_tests EXCLUDE REGEX "/test_store_cut\\.c$")
+# test_rows_pass has a reader whose check is counted (below).
+list(FILTER unit_tests EXCLUDE REGEX "/test_rows_pass\\.c$")
 foreach(source IN LISTS unit_tests)
 	get_filename_component(name "${source}" NAME_WE)
 	add_executable(${name} ${source})
@@ -2919,6 +2921,93 @@ foreach(seed_case IN ITEMS
 	endif()
 endforeach()
 
+# The reader of the log of rows (src/rows.h): the vectors that the specification judged
+# (smlm_rows_vectors.h), test_rows, the fuzz target of the reader (fuzz_rows.h), whose
+# committed findings test_rows reads, and fuzz_rows_seeds, which writes its seed corpus.
+set(smlm_rows_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/rows)
+file(GLOB smlm_rows_cases CONFIGURE_DEPENDS ${smlm_root}/spec/rows/cases/*.dl)
+add_custom_command(
+    OUTPUT ${smlm_rows_vectors_dir}/smlm_rows_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/rows_vectors.rb
+        ${smlm_rows_vectors_dir}
+    DEPENDS ${smlm_tables_inputs} ${smlm_rows_cases}
+    COMMENT "Generating the vectors of spec/rows"
+    VERBATIM)
+add_library(smlm_rows_vectors INTERFACE
+    ${smlm_rows_vectors_dir}/smlm_rows_vectors.h)
+target_include_directories(smlm_rows_vectors INTERFACE
+    ${smlm_rows_vectors_dir})
+add_library(smlm_fuzz_rows STATIC fuzz_rows.c rows_bytes.c)
+target_include_directories(smlm_fuzz_rows PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_rows PUBLIC smlm_rows)
+target_link_libraries(test_rows PRIVATE smlm_fuzz_rows smlm_rows_vectors)
+target_compile_definitions(test_rows PRIVATE
+    "SMLM_FUZZ_ROWS_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/rows\"")
+add_executable(fuzz_rows_seeds fuzz_rows_seeds.c)
+target_link_libraries(fuzz_rows_seeds PRIVATE smlm_fuzz_rows)
+
+# What a start's pass reads, by a reader whose check test_rows_pass counts.
+add_library(smlm_rows_counted STATIC ${PROJECT_SOURCE_DIR}/src/rows.c)
+target_include_directories(smlm_rows_counted INTERFACE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_rows_counted PUBLIC smlm_run_lines smlm_tables)
+target_compile_definitions(smlm_rows_counted PRIVATE
+    smlm_run_crc_add=count_check_add)
+add_executable(test_rows_pass test_rows_pass.c rows_bytes.c)
+target_link_libraries(test_rows_pass PRIVATE smlm_unit smlm_rows_counted)
+add_test(NAME test_rows_pass COMMAND test_rows_pass)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_rows_pass PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+
+# The seeded faults of the reader of rows: test_rows over a reader compiled with one
+# fault, which passes only if the named case fails.  A length and a count used before they
+# are bounded, which the sanitizer reports too; and those of spec/tla/Rows.tla's reader,
+# under their names there: rows given the head of the unit before, rows of another width
+# than their head's, and a start that goes on with foreign bytes which state its number.
+# The last is a start carried across a unit without a head.
+foreach(seed_case IN ITEMS
+    "length_unbounded|test_pages|FAIL"
+    "length_unbounded|test_length_past_the_page|AddressSanitizer: heap-buffer-overflow"
+    "count_unbounded|test_pages|FAIL"
+    "count_unbounded|test_count_past_the_range|AddressSanitizer: heap-buffer-overflow"
+    "width_unread|test_units|FAIL"
+    "width_unread|test_tables|FAIL"
+    "head_carried|test_missing_head|FAIL"
+    "joined_by_number_alone|test_number_stated_before|FAIL"
+    "missing_head_crossed|test_missing_head|FAIL")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	list(GET seed_case 2 failure)
+	if(failure MATCHES "AddressSanitizer" AND NOT SMLM_SANITIZE)
+		continue()
+	endif()
+	if(failure STREQUAL "FAIL")
+		set(failure "FAIL ${case}: .*test_rows\\.c:[0-9]+")
+	endif()
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_rows_seed_${seed})
+	if(NOT TARGET ${name})
+		add_executable(${name} test_rows.c fuzz_rows.c rows_bytes.c
+		    ${PROJECT_SOURCE_DIR}/src/rows.c)
+		target_include_directories(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/src)
+		target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+		    smlm_rows_vectors smlm_tables)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_ROWS_SEED_${seed_macro}
+		    "SMLM_FUZZ_ROWS_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/rows\"")
+	endif()
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "${failure}")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # The loader over a serial port (ports/readymade: loader, restart) on a board of
 # the host's (loader_board.h): the vectors that the specification judged
 # (smlm_loader_vectors.h), test_loader, the fuzz target of what the board reads
@@ -4913,6 +5002,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_store PRIVATE smlm_store)
 	target_link_options(fuzz_store PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_rows fuzz_rows.c rows_bytes.c)
+	target_link_libraries(fuzz_rows PRIVATE smlm_rows)
+	target_link_options(fuzz_rows PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_loader fuzz_loader.c line_checks.c loader_board.c)
 	target_link_libraries(fuzz_loader PRIVATE smlm_loader)
 	target_link_options(fuzz_loader PRIVATE -fsanitize=fuzzer)
@@ -4996,6 +5089,7 @@ if(SMLM_FUZZER)
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
 	        --fuzz store:$<TARGET_FILE:fuzz_store>:$<TARGET_FILE:fuzz_store_seeds>
+	        --fuzz rows:$<TARGET_FILE:fuzz_rows>:$<TARGET_FILE:fuzz_rows_seeds>
 	        --fuzz loader:$<TARGET_FILE:fuzz_loader>:$<TARGET_FILE:fuzz_loader_seeds>
 	        --fuzz button_loader:$<TARGET_FILE:fuzz_button_loader>:$<TARGET_FILE:fuzz_button_loader_seeds>
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
@@ -5018,7 +5112,7 @@ if(SMLM_FUZZER)
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_collector fuzz_collector_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
-	    fuzz_slot fuzz_slot_seeds fuzz_store fuzz_store_seeds fuzz_loader fuzz_loader_seeds
+	    fuzz_slot fuzz_slot_seeds fuzz_store fuzz_store_seeds fuzz_loader fuzz_loader_seeds fuzz_rows fuzz_rows_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_firmware_file fuzz_firmware_file_seeds

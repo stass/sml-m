@@ -8,6 +8,8 @@ item(id: :rows_figures_unread, title: "Figures that design 52 has not read or me
        verdict: :inconclusive, evidence: "Not run, and nothing rests on it: design 52 writes each page once, whole, into a unit that its start erased, so rows need only what the store needs of a memory.").
   idea(name: :a_supply_that_fails_in_a_starts_first_erase_wears_one_unit, claim: "A start that is cut in its first erase, or between that erase and its head, leaves no whole page in its unit, so the next start erases the same unit, also when each erase ended: the unit wears by starts and not by logs. A start's first page is due with its first row, so a supply that sags under each erase spends that unit's 100,000 erases in 28 hours at a start a second; a first page that waits until the start has lasted a minute would bound it to one erase a minute, as tracker store_wear_by_starts proposes for the store, and would cost a logger that is tried its first minute. A count of the erases of each unit under the cut rig of plan row Q1.10 settles how many a board really takes",
        verdict: :untested, evidence: "").
+  idea(name: :a_starts_pass_over_an_empty_range_is_short, claim: "On a Pico a start's pass over an empty range, which looks at each of its 708,608 bytes and runs none through the check, ends within 100 ms; the time of smlm_rows_units_used on the board, over an empty range and over one of pages that fail their check, settles it, and a compare by words is next if it is longer",
+       verdict: :untested, evidence: "").
   body(text: """
     Design 52, "Room and wear on a Pico", "Behind 0.1" and "Risks and open questions". Not
     read: the sheet of the Pico 2's flash; what claims the T-Deck's flash behind the store, and

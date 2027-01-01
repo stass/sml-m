@@ -19,7 +19,7 @@ module Gen
     module_function
 
     SPEC = File.expand_path("../../spec/store", __dir__)
-    FILES = [File.expand_path("../slot/slot.dl", SPEC), File.join(SPEC, "store.dl")].freeze
+    FILES = [File.expand_path("../slot/slot.dl", SPEC), *%w[kept_page store].map { File.join(SPEC, "#{_1}.dl") }].freeze
     CASES = %w[slots example].map { File.join(SPEC, "cases", "#{_1}.dl") }.freeze
 
     def render

@@ -388,6 +388,13 @@ target_include_directories(smlm_store PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(smlm_store PUBLIC smlm_run_lines smlm_tables)
 target_compile_options(smlm_store PRIVATE ${SMLM_FREESTANDING})
 
+# The reader of the log of rows (src/rows.h).  Freestanding, for the firmware and for
+# smlm alike, and built for the host for its tests.
+add_library(smlm_rows STATIC ${PROJECT_SOURCE_DIR}/src/rows.c)
+target_include_directories(smlm_rows INTERFACE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_rows PUBLIC smlm_run_lines smlm_tables)
+target_compile_options(smlm_rows PRIVATE ${SMLM_FREESTANDING})
+
 # The readers of the app slot's header and of the ready-made firmware's report,
 # the lines of the loader over a serial port, and the digest by which the header
 # names the image.

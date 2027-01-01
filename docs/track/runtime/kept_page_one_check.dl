@@ -1,0 +1,11 @@
+item(id: :kept_page_one_check, title: "A slot of the store and a page of rows have one check, and two functions make it", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    spec/store/kept_page.dl gives a slot of the store and a page of rows one form: 256 bytes,
+    the fill, and a CRC-32 of the bytes from the fifth on. runtime/src/rows.c makes the check
+    in smlm_rows_is_whole, and the store's reader (plan V1.0c) makes the same one in a static
+    function of its own. One function over the 256 bytes serves both readers and both writers;
+    the writer of rows (plan Q1.7) is the third to need it. The tests' own copies
+    (runtime/test/rows_bytes.c and the store's) can become one likewise.
+  """).
+}

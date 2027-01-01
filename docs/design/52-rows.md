@@ -206,7 +206,8 @@ Each has a counting test.
 | `Rows.add` | Two copies of the row: the program's into the table's room, the driver's into the open page |
 | A page | One write and its reading back; each fifteenth also an erase and a head |
 | A start's first fifteen rows, a minute apart | Four pages |
-| A start with a table, a fetch | One pass over the range |
+| A start with a table | One pass over the range at the most: from its end to the last unit that holds a whole page |
+| A fetch | One read of the range; the reader then goes over the copy once for each table, and compares each head with those before it |
 | A program without a table | No RAM, no pass, no operation |
 
 ## Alternatives considered
