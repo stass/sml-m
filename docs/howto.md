@@ -6762,7 +6762,11 @@ Run from repo root.
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once
   nested, so work due at once goes through a `MessageChannel`.
-* **The day of the release: the page.** The owner does it; nothing is published before. The page leads to the release, so the release comes first.
+* **The published page** is <https://stass.github.io/sml-m/>, up before the release by the owner's word (what it was
+  built from: tracker `page_hosting_and_address`). It does not follow `master`: each publication replaces the
+  files of branch `gh-pages` w/ those of a checked build (`make check-web`). The owner reports that it works on mobile,
+  w/o saying which phone or examples; the trial by hand of step 4 is still owed.
+* **The day of the release: the page.** The owner does it, or says to. The page of the release leads to it, so the release comes first.
   1. `SMLM_RELEASE` in `runtime/CMakeLists.txt` -> `0.1`. The page follows by itself (`make web`): head, download, links to tag `v0.1`.
      The Markdown pages do not: `git grep -n -e '0\.1-dev' -e 'no download' -e 'nothing released' -- README.md docs` finds what they say; read README's "Status" too.
      Commit; tag that commit `v0.1` (`web/build/release.ts` expects `v` + the version); push `master` + the tag.
@@ -6778,7 +6782,7 @@ Run from repo root.
   6. There: the first example blinks, a shared link opens in another browser, every link of the foot + "SML/M 0.1" leads somewhere.
      A later change of address breaks the links that people shared, unless the old one stays.
   7. The next commit takes the next `-dev` version.
-  A later version of the page = steps 3 to 6 from its own tag, the whole branch replaced.
+  A later version of the released page = steps 3 to 6 from its own tag, the whole branch replaced.
 * **The compiler in a page** = `compiler/page/` (bytecode of `Cli.run`, dune profile
   `page` alone) -> `make page-compiler` (`wasm_of_ocaml`) -> `web/compiler.ts`
   (typed; the answer for a stack that ended). `make check-page-compiler` (in `make

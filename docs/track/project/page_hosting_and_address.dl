@@ -3,7 +3,10 @@ item(id: :page_hosting_and_address, title: "Where the landing page is published,
   body(text: """
     Design 51, "The landing page"; plan Y1.10. The site's build writes one directory that any
     host of static files serves unchanged: no header that such a host cannot set, no server code,
-    no database, no byte from another site. The owner publishes; nothing is published before.
+    no database, no byte from another site. The owner publishes, or says to.
+    Published at https://stass.github.io/sml-m/ on 31 December 2026, by the owner's word, before
+    the release, as branch gh-pages, from a build of commit 19744d1f2. The owner opened it on a
+    phone that day and reports that it works on mobile, with no more detail.
     The address appears in the page's shared links, so a later change of address breaks the links
     that people have passed on, unless the old address keeps serving the page.
     """).

@@ -48,6 +48,9 @@ The program stays on the board and starts again whenever the board has power.
 Under construction, with nothing released yet. The language, the image format
 and the interfaces still change without notice.
 
+A page to try it in the browser, with no board, made before the first release:
+<https://stass.github.io/sml-m/>.
+
 What works today:
 
 - the language, its compiler and a reference evaluator;
