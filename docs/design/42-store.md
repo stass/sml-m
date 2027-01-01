@@ -256,7 +256,7 @@ An operation has succeeded when the port answers so, and a write only when its s
 | The counts of "Costs" | Operations counted for a start, a first save, a later one, and a program that keeps nothing | A read with no value bound |
 | A memory that fails | Fakes that refuse each operation, one that refuses an erase and reads erased, and one that refuses the read of the newest unit: nothing follows the failure in that start, and the next start reads the newest snapshot | The end of saving removed; a refused read taken for an empty range |
 | The host's file | Each step of a save cut, and each made to fail alone | The rename before the sync |
-| A board's memory and its promise | Cuts by the hub's switch, each start's readings held by the model's rules against an account that is kept off the board; the ordinary firmware cut through a thousand saves | A firmware that writes one byte outside its slot |
+| A board's memory and its promise | The supply cut in the midst of operations by a second board, which measures how it falls; each start's readings held by the model's rules against an account that is kept off the board; the ordinary firmware cut through a thousand saves | A firmware that writes one byte outside its slot |
 
 ## Costs
 
