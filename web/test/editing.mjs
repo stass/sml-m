@@ -19,7 +19,7 @@ import { madeCompiler } from "./compiler.mjs";
 const { SITE, WORK } = process.env;
 const ofSite = (name) => import(pathToFileURL(join(SITE, name)));
 const { MOST_SECONDS, madeBuilder } = await ofSite("builder.js");
-const { MOST_SILENT_SECONDS, madePlayer } = await ofSite("player.js");
+const { MOST_SILENT_SECONDS, madeRuns } = await ofSite("runs.js");
 const { covered, cut } = await ofSite("editor.js");
 const { named, unseenIn } = await ofSite("text.js");
 const { paintedProgram, paintedProject } = await ofSite("paint.js");
@@ -53,7 +53,7 @@ test("the compiler's worker makes of the examples' texts what the site ships", a
     assert.equal(what, "built", name);
     assert.deepEqual(Buffer.from(image), readFileSync(join(SITE, `${name}.img`)), name);
     assert.deepEqual(Buffer.from(places), readFileSync(join(SITE, `${name}.places`)), name);
-    const named = new RegExp(`data-example="${name}" data-libraries="([^"]*)"`).exec(page)[1];
+    const named = new RegExp(`data-of="${name}" data-libraries="([^"]*)"`).exec(page)[1];
     // Of those that the tables have, which tell a part.
     assert.deepEqual(libraries, named.split(" ").filter((each) => Object.hasOwn(library, each)), name);
   });
@@ -227,27 +227,27 @@ test("what ends the compiler's worker is heard whatever build it names, and once
 
 test("a board that does not answer is given up, and one that never did is waited for", () => {
   const did = [];
-  const player = madePlayer({
+  const runs = madeRuns({
     send: ({ message, run }) => did.push(`${message} ${run}`), atFrame: (work) => work(),
     started() {}, refused() {}, shown() {}, silent: () => did.push("silent"),
   });
-  const pass = (seconds) => { for (let i = 0; i < seconds; i++) player.second(); };
-  player.run(blink, 1);
+  const pass = (seconds) => { for (let i = 0; i < seconds; i++) runs.second(); };
+  runs.run(blink, 1);
   pass(3 * MOST_SILENT_SECONDS);
   assert.deepEqual(did, ["run 1"]);
-  player.take({ message: "started", run: 1 });
+  runs.take({ message: "started", run: 1 });
   pass(MOST_SILENT_SECONDS - 1);
   assert.deepEqual(did, ["run 1", "ask 1"]);
   pass(1);
   assert.deepEqual(did, ["run 1", "ask 1", "silent"]);
   // What it says after all is of no run any more.
-  player.take({ message: "shown", run: 1, changes: [], lines: [] });
+  runs.take({ message: "shown", run: 1, changes: [], lines: [] });
   pass(3 * MOST_SILENT_SECONDS);
   assert.equal(did.length, 3);
   // The board in its place is held to the same, and an older run's answer is none of it.
-  player.run(blink, 1);
+  runs.run(blink, 1);
   pass(MOST_SILENT_SECONDS - 1);
-  player.take({ message: "shown", run: 1, changes: [], lines: [] });
+  runs.take({ message: "shown", run: 1, changes: [], lines: [] });
   pass(1);
   assert.deepEqual(did.slice(3), ["run 2", "silent"]);
 });

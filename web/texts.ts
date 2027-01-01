@@ -18,6 +18,13 @@ export type Kept = {
 
 const KEY = "sml-m.texts";
 
+// The name of the place for a program that comes in a link, where a page has one.
+export const SHARED = "shared";
+
+// What the files of a program are called: its name is its place on the site, and may have
+// directories.
+export const fileOf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);
+
 type Row = readonly [name: string, project: string, program: string, isAside: boolean];
 const isRow = (value: unknown): value is Row =>
   Array.isArray(value) && value.length === 4 && value.slice(0, 3).every((each) => typeof each === "string") && typeof value[3] === "boolean";

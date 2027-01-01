@@ -272,11 +272,12 @@ test("a shared link holds the texts as they are, and goes when they change", asy
   assert.deepEqual([field.hidden, told.textContent], [true, "too long"]);
 });
 
-// The desk of the site over this storage, with two examples and stand-ins for its page.
-function madePage({ madeDesk }, storage) {
+// The desk of the site over this storage, with two examples or the programs of another page,
+// and stand-ins for its page.
+function madePage({ madeDesk }, storage, names = ["blink", "switch", "shared"]) {
   const back = new Plain();
   const sheets = new Map();
-  for (const name of ["blink", "switch", "shared"]) {
+  for (const name of names) {
     const pair = () => {
       const place = new Plain();
       place.append(new Plain(name === "shared" ? "" : `${name}\n`));
@@ -286,7 +287,7 @@ function madePage({ madeDesk }, storage) {
   }
   const sheet = (name) => ({ querySelector: (selector) => sheets.get(name)[selector] });
   globalThis.document = { createElement: () => new Plain() };
-  const desk = madeDesk(["blink", "switch"], "shared", { sheet, back, storage, changed() {}, replaced() {}, run() {} });
+  const desk = madeDesk(names, { sheet, back, storage, changed() {}, replaced() {}, run() {} });
   const type = (program) => {
     const field = sheets.get(desk.name())[".program .pair"].children[1];
     field.value = program;
@@ -344,14 +345,22 @@ function assertKept(code) {
   assert.equal(again.desk.texts().program, "one of mine");
   open(again.desk, "tp.two", two);
   assert.equal(again.desk.texts().program, "two of mine");
+  // What another page of the site keeps, for the same file as here, is no example and no link.
+  const step = madePage(code, storage, ["steps/2/blink"]);
+  assert.equal(step.desk.texts().program, "steps/2/blink");
+  step.type("a step of mine");
+  assert.equal(step.desk.lastLink(), "tp.one");
+  const third = madePage(code, storage);
+  assert.deepEqual([third.desk.name(), third.desk.texts().program, third.desk.lastLink()], ["blink", "mine", "tp.one"]);
 }
 
 test("a link's program takes the place of no text of the visitor's, and does not run unasked", async () => {
   assertKept(await of(SITE, "desk.js"));
-  const files = ["editor.js", "paint.js", "text.js", "texts.js"];
+  const files = ["editor.js", "link.js", "page_tables.js", "paint.js", "text.js", "texts.js"];
   const seeds = [
     ["runs", "!isShared() && isFirst()", "isFirst()"],
     ["over", "ofLink.key = link;", ""],
+    ["step", "kept.last(isLink)", "kept.last((last) => !names.includes(last))"],
   ];
   for (const [name, right, wrong] of seeds) {
     const code = await seeded(name, "desk.js", right, wrong, ...files);

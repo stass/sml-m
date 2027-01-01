@@ -6763,7 +6763,7 @@ Run from repo root.
   time (`smlm_page_led_line_serve`), `dht.c` = a DHT11's + DHT22's answer (pure; the runners'
   `runner_pulse.c` has it too), `pulses.c` = the recorder that the rows of `rp2/recorder.h` name + the
   sensors on its lines: a turn ends on the page's clock (`smlm_page_pulses_due`), reported by the
-  first run behind it (`smlm_page_pulses_serve`). `panel.c` = a HUB75 panel's LEDs from the driver's list of transfers (pure), `panel_line.c` = the block of `pins/hub75_block.h` that the page has, `matrix.c` = LEDs on rows + columns of pins, told a round at a time (pure). A drawn board = its own module: `board_NAME.c` (table by the board's own `*_contacts.h`) + `PAGE_BOARDS` (`Makefile`) + a row in `page.cmake` (chip's dir, pins, arena's file, lists' dir) + `board` in `spec/page` + a row in `web/build/boards.ts` w/ its drawing + a picture (`Picture` of `web/picture.ts`; only parts of its own -> `own_parts.ts`) in `web/page.ts`. New part: model in its own file + entry in `board_NAME.c` + driver in
+  first run behind it (`smlm_page_pulses_serve`). `panel.c` = a HUB75 panel's LEDs from the driver's list of transfers (pure), `panel_line.c` = the block of `pins/hub75_block.h` that the page has, `matrix.c` = LEDs on rows + columns of pins, told a round at a time (pure). A drawn board = its own module: `board_NAME.c` (table by the board's own `*_contacts.h`) + `PAGE_BOARDS` (`Makefile`) + a row in `page.cmake` (chip's dir, pins, arena's file, lists' dir) + `board` in `spec/page` + a row in `web/build/boards.ts` w/ its drawing + a picture (`Picture` of `web/picture.ts`; only parts of its own -> `own_parts.ts`) in `PICTURES` of `web/player.ts`. New part: model in its own file + entry in `board_NAME.c` + driver in
   `page.cmake` + case in `test_parts.c` w/ a seed (`host_tests.cmake`) + an example in
   `check_page.rb`. A chip's model is shared w/ the runner (design 51, "Parts"). Same C natively:
   `test_page` (board w/ programs), `test_parts` (models + rule), `test_page_pulses` (the line), `page_runner_BOARD IMAGE FUEL RUNS
@@ -6795,11 +6795,12 @@ Run from repo root.
   field chooses from must be in `PAGE_MESSAGES` (`tools/gen/tables.rb`) or the generator refuses.
 * **The page itself** = `web/`; `make web` -> `$(BUILD)/page-site`, static files only (once `make fetch-web`).
   Look at it: `python3 -m http.server -d $BUILD/page-site 8000`, any file server (a `file:` address loads no module or worker).
-  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `held.ts` (a plain script before the first control: keeps presses until `page.ts` hears them, says so where its code never comes), `page.ts` (wiring),
-  `seat.ts` (which board is drawn + its worker, ended w/ it), `player.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
-  `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each example's two texts: shipped, visitor's, put back), `editor.ts` (a clear
+  `index.html` (`{{NAME}}` = a part that the build puts in), `page.css` (the look), `held.ts` (a plain script before the first control: keeps presses until the page's code hears them, says so where it never comes), `page.ts` (the landing page: list, link, figures),
+  `player.ts` (what runs programs in any page: wiring of editors, Run, board, console; `Page`, `Player` = its interface; its markup = `playerOf` in `build/player.ts`, its programs = the `.sheet`s there; a page w/ it -> `test/second_page.mjs`), `workers.ts` (made, ended),
+  `bench_words.ts` (the parts' names), `pointer.ts` (a line + its part marked together), `seat.ts` (which board is drawn + its worker, ended w/ it), `runs.ts` (page's side of the conversation: run numbers, one `ask` at a frame; a board that answered once and is silent for
+  `MOST_SILENT_SECONDS` -> `silent`), `desk.ts` (each program's two texts: shipped, visitor's, put back), `editor.ts` (a clear
   `textarea` over the same text drawn; marks, bars for signs unseen), `paint.ts` (text -> pieces by line, shared w/ `build/paint.ts`),
-  `texts.ts` (localStorage), `link.ts` (two texts <-> the address after `#`; every bound of a link), `sharing.ts` (its button,
+  `texts.ts` (localStorage; a program's name -> its files'), `link.ts` (two texts <-> the address after `#`; every bound of a link), `sharing.ts` (its button,
   field, what is said of a link), `opening.ts` (the address followed, at load + at `hashchange`; the refusals' sentences), `builder.ts` (page's side of the compiler's conversation: one build at a time, a new worker after
   `too_deep`, an error or `MOST_SECONDS`) <-> `compiler_worker.ts` -> `compile.ts` (one build -> `built`/`failed` w/ marks) -> `compiler.ts`, `board.ts` (worker's
   side: loop, clock, pause; `Around` = its clock, timers, answers, so a test gives its own),
@@ -6816,7 +6817,7 @@ Run from repo root.
   `web/test/compiler.mjs`; needs `BUILD/page-site` alone),
   `web/test/link.mjs` (a fragment for each case of `spec/page/cases/links.dl`; fuzz `web/test/fuzz_link.mjs`, longer in `make soak`
   where Node is; needs `BUILD/page-site` alone), `web/test/keys_and_voice.mjs` (the editor's keys, what is said and how often; the same need); `web/test/seeded.mjs` = a site's module w/ a fault.
-  `web/test/browsers.mjs` = `page.ts`'s wiring, in 3 engines at 1440 + 390 wide, ~1 min
+  `web/test/browsers.mjs` = the wiring of `player.ts` + `page.ts`, in 3 engines at 1440 + 390 wide, ~1 min
   (once `make fetch-browsers`; `SITE=... PLAYWRIGHT=BUILD/external/playwright-core-* node --test --test-force-exit web/test/browsers.mjs`; missing engine -> skipped, "not run"):
   `internet.mjs` = the one server a browser reaches (proxy; lists files asked + strange requests), `visitor.mjs` = keys, pointer, `until`; `PAGE` lies below a path, `/sml-m/`, as at the repository's static pages; `holdBack(file)` = a slow connection; `change(file, fault)`; new drive -> `DRIVES`. A Mac's WebKit = `webkit_view.js` (JXA, `osascript`): real NSEvents to a `WKWebView`
   off screen, needs nobody logged in; Playwright's WebKit does (`applicationDidFinishLaunching` never comes else). Traps there: no display -> no `requestAnimationFrame` (timer stands in); a view in no window is
@@ -6834,7 +6835,7 @@ Run from repo root.
   New example -> that file, a row of `web/build/examples.ts`, its hands in `conversation.mjs`; lines <= 77
   letters (75 in a program of more than 12 lines) or the page scrolls them sideways. New part in the
   picture -> a place in `wiring.ts` (a wire for each contact), a drawing in `drawing_pico.ts`, a word in
-  `WORDS` (`page.ts`), its reading in `reads` (`board.ts`), how it shows in `pico.ts` + in words in `WORDS` (`teller.ts`) (tested on
+  `WORDS` (`bench_words.ts`), its reading in `reads` (`board.ts`), how it shows in `pico.ts` + in words in `WORDS` (`teller.ts`) (tested on
   `web/test/elements.mjs`, stand-ins for a browser's elements). Traps: the policy allows no inline
   style or script (set SVG attributes, not `style=`); a tap can be shorter than a program's look at a button
   (`SHORTEST_PRESS_MS`); a fault names its process only w/ the places that `run` carries; a timer of 0 ms waits ~4 ms once

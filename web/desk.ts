@@ -1,11 +1,12 @@
-// desk: the examples' texts in their editors, one example shown at a time: as they ship,
-// or as the visitor left them.  A program that came in a link has a place of its own
+// desk: the texts of a page's programs in their editors, one program shown at a time: as
+// it ships, or as the visitor left it.  A program that came in a link has a place of its own
 // beside them, so it takes the place of no text of the visitor's.
 
 import { madeEditor, type Editor } from "./editor.ts";
+import { isLink } from "./link.ts";
 import type { Mark } from "./page_tables.ts";
 import { paintedProgram, paintedProject } from "./paint.ts";
-import { madeKept, type Texts } from "./texts.ts";
+import { fileOf, madeKept, SHARED, type Texts } from "./texts.ts";
 
 type Example = {
   readonly name: string;
@@ -63,9 +64,8 @@ const keyOf = (line: string): string | undefined => /^\s*([^\s=]+)\s*=/.exec(lin
 const oneEnd = (text: string): string => text.replace(/\r\n?/g, "\n");
 const same = (one: Texts, other: Texts): boolean => one.program === other.program && one.project === other.project;
 
-// The example of the names that was changed last is shown at first, or the first.  Of the
-// name shared is the place for a program that comes in a link.
-export function madeDesk(names: readonly string[], shared: string, page: Page): Desk {
+// The program of the names that was changed last is shown at first, or the first.
+export function madeDesk(names: readonly string[], page: Page): Desk {
   const kept = madeKept(page.storage);
   const textsOf = ({ program, project }: Example): Texts => ({ program: program.text(), project: project.text() });
 
@@ -76,8 +76,8 @@ export function madeDesk(names: readonly string[], shared: string, page: Page): 
 
   function madeExample(name: string): Example {
     const place = (kind: string): HTMLElement => page.sheet(name).querySelector<HTMLElement>(`.${kind} .pair`)!;
-    const program = madeEditor(place("program"), `The program, ${name}.sml`, paintedProgram, changed, page.run);
-    const project = madeEditor(place("project"), `The project file, ${name}.toml`, paintedProject, changed, page.run);
+    const program = madeEditor(place("program"), `The program, ${fileOf(name)}.sml`, paintedProgram, changed, page.run);
+    const project = madeEditor(place("project"), `The project file, ${fileOf(name)}.toml`, paintedProject, changed, page.run);
     const example: Example = { name, key: name, first: { program: program.text(), project: project.text() }, program, project, aside: undefined };
     takeKept(example);
     return example;
@@ -90,11 +90,10 @@ export function madeDesk(names: readonly string[], shared: string, page: Page): 
   }
 
   const examples = names.map(madeExample);
-  const ofLink = madeExample(shared);
   let shown = examples.find(({ name }) => name === kept.last((last) => names.includes(last))) ?? examples[0]!;
 
   const isFirst = (): boolean => same(textsOf(shown), shown.first);
-  const isShared = (): boolean => shown === ofLink;
+  const isShared = (): boolean => shown.name === SHARED;
 
   function keep(): boolean {
     if (!isFirst()) return kept.keep(shown.key, { ...textsOf(shown), isAside: false });
@@ -135,13 +134,14 @@ export function madeDesk(names: readonly string[], shared: string, page: Page): 
     texts: () => textsOf(shown),
     isShipped: () => !isShared() && isFirst(),
     isOfLink: () => isShared() && isFirst(),
-    link: () => (isShared() ? ofLink.key : undefined),
-    lastLink: () => kept.last((last) => !names.includes(last)),
+    link: () => (isShared() ? shown.key : undefined),
+    lastLink: () => kept.last(isLink),
     choose(name) {
-      shown = [...examples, ofLink].find((example) => example.name === name) ?? shown;
+      shown = examples.find((example) => example.name === name) ?? shown;
       offerBack();
     },
     hold(link, texts) {
+      const ofLink = examples.find(({ name }) => name === SHARED)!;
       // First, so that nothing is ever kept under another link than its own.
       ofLink.key = link;
       // As an editor has them, which knows one end of a line.
@@ -154,7 +154,7 @@ export function madeDesk(names: readonly string[], shared: string, page: Page): 
     keyAt: (y) => keyOf(shown.project.lineAt(y) ?? ""),
     keyAtCaret: () => keyOf(shown.project.lineOfCaret() ?? ""),
     readOnly() {
-      for (const { program, project } of [...examples, ofLink]) for (const editor of [program, project]) editor.readOnly();
+      for (const { program, project } of examples) for (const editor of [program, project]) editor.readOnly();
     },
   };
 }

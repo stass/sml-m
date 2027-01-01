@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { examples } from "../build/examples.ts";
+import { secondPage } from "./second_page.mjs";
 import { BOARDS, filesOfBoard, firstScreen } from "./budget.mjs";
 import { madeInternet, PAGE } from "./internet.mjs";
 import { ENGINES, engineOf } from "./visitor.mjs";
@@ -259,7 +260,7 @@ async function runBeforePage(visitor, internet, another) {
 }
 
 async function codeThatNeverComes(visitor, internet) {
-  internet.change("page.js", changed("./teller.js", "./gone.js"));
+  internet.change("player.js", changed("./teller.js", "./gone.js"));
   await visitor.open(PAGE);
   await says(visitor, "The board does not run here.");
   // That is what went wrong, and it was meant to.
@@ -382,6 +383,35 @@ async function linkOfAnotherBoard(visitor, internet, another) {
   assert.ok(!internet.files.includes("pico.wasm"), "the first board is asked for too");
 }
 
+// A page at another depth of the site, with a program of its own and the Pico alone.
+async function anotherPage(visitor, internet) {
+  const { address, program } = await secondPage(SITE, internet);
+  await visitor.open(new URL(address, PAGE).href);
+  await runs(visitor, "a light on GP16.");
+  await lightComes(visitor, 1, 1);
+  await sleep(500);
+  assert.deepEqual(internet.files.filter((name) => /compile/.test(name) || /\.(?:img|wasm)$/.test(name)).sort(),
+    ["pico.wasm", `${program}.img`].sort(), "asked for before a change");
+  await visitor.click(FIELD);
+  await goToEnd(visitor);
+  await visitor.type(MISTAKE);
+  await isAsked(internet, /^compiler_worker\.js$/);
+  assert.match(await visitor.text("out"), /^Changed\. Press Run\./);
+  await visitor.click("#go");
+  await says(visitor, "steady.sml:");
+  assert.match(await visitor.text("out"), /(?:^|[^/\w])steady\.sml:\d+[:.]/);
+  await visitor.click("#back");
+  await runs(visitor, "a light on GP16.");
+  await visitor.click("#back");
+  await says(visitor, "This is your own text. Press Run.");
+  // The two pages keep their texts in one place of the browser, and neither takes the other's.
+  await visitor.open(PAGE);
+  await blinks(visitor);
+  assert.ok(await visitor.ask(() => document.querySelector('[data-example="shared"]').hidden), "a text of another page is taken for a link's");
+  await visitor.open(new URL(address, PAGE).href);
+  await says(visitor, "This is your own text. Press Run.");
+}
+
 async function tabTo(visitor, name, key = "Tab") {
   for (let i = 0; i < 40; i++) {
     if (await visitor.ask(FOCUS) === name) return;
@@ -465,6 +495,7 @@ const DRIVES = {
   "the three things to try do what the page says": threeToTry,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
   "a link for another board runs on that one": linkOfAnotherBoard,
+  "another page holds the player with a program of its own": anotherPage,
   "the keys alone do all of it": keysAlone,
 };
 
@@ -508,12 +539,12 @@ const SEEDS = {
     only: "webkit", drive: linkMadeAndOpened, faults: { "sharing.js": changed("MAKING_MS = 50", "MAKING_MS = 6000") }, said: /the link is not copied/,
   },
   "a link's program that runs at once": {
-    drive: linkMadeAndOpened, faults: { "page.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
+    drive: linkMadeAndOpened, faults: { "player.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
     // It is built or it runs, as fast as the machine is.
     said: /'(Running, with a light on GP15\.|The compiler is loading, and then it builds this\.)'/,
   },
   "a link's program on the first board": {
-    drive: linkOfAnotherBoard, faults: { "page.js": changed("boardOfLink = name;", "") }, said: /no device/,
+    drive: linkOfAnotherBoard, faults: { "player.js": changed("boardOf.set(SHARED, name);", "") }, said: /no device/,
   },
   "two buttons in each other's place": {
     drive: bothButtons, faults: { "hands.js": changed("button.place(devices[number])", "button.place(devices[1 - number])") }, said: /the snake goes down/,
@@ -524,8 +555,11 @@ const SEEDS = {
   "a board that nobody chose": {
     drive: everyExample, faults: { "page.js": (text) => `${text}\nfetch("interstate75w.wasm");` }, said: /asked for with no program for its board/,
   },
+  "a compiler that comes before a change": {
+    drive: anotherPage, faults: { "player.js": changed("when === page.compiler", "true") }, said: /asked for before a change/,
+  },
   "a board that comes before Run": {
-    drive: linkMadeAndOpened, faults: { "page.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); seat.worker();") }, said: /board_worker\.js/,
+    drive: linkMadeAndOpened, faults: { "player.js": changed("desk.hold(link, texts);", "desk.hold(link, texts); seat.worker();") }, said: /board_worker\.js/,
   },
 };
 

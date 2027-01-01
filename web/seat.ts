@@ -2,7 +2,7 @@
 // its own, which is made once the page has something for it, and ended with its board.
 
 import type { Board } from "./page_tables.ts";
-import type { Player } from "./player.ts";
+import type { Runs } from "./runs.ts";
 
 export type Seat<Worker> = {
   // The board that is drawn.
@@ -20,7 +20,7 @@ export type Seat<Worker> = {
 
 export function madeSeat<Worker>(
   first: Board,
-  around: { made(board: Board): Worker; ended(worker: Worker): void; player(): Pick<Player, "hasAnswered" | "renewed" | "another"> },
+  around: { made(board: Board): Worker; ended(worker: Worker): void; runs(): Pick<Runs, "hasAnswered" | "renewed" | "another"> },
 ): Seat<Worker> {
   let board = first;
   let worker: Worker | undefined;
@@ -36,15 +36,15 @@ export function madeSeat<Worker>(
     worker: () => (worker ??= around.made(board)),
     clear,
     change(name) {
-      hasAnyAnswered ||= around.player().hasAnswered();
+      hasAnyAnswered ||= around.runs().hasAnswered();
       clear();
-      around.player().another();
+      around.runs().another();
       board = name;
     },
     fell() {
-      const hasAnswered = around.player().hasAnswered();
+      const hasAnswered = around.runs().hasAnswered();
       clear();
-      around.player().renewed();
+      around.runs().renewed();
       return hasAnswered ? "failed" : hasAnyAnswered ? "not_come" : "none_runs";
     },
   };

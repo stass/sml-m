@@ -21,6 +21,7 @@ import { examples } from "../build/examples.ts";
 import { foreignIn } from "../build/origins.ts";
 import { releaseOf } from "../build/release.ts";
 import { drawnProgram, painted } from "../build/paint.ts";
+import { playerOf } from "../build/player.ts";
 import { heightWith, ledAt, places, waysTo } from "../wiring.ts";
 import { overBudget } from "./budget.mjs";
 
@@ -56,7 +57,7 @@ test("a file that names another site is refused", () => {
   const seeds = [
     ["script", "web/index.html", "<main>", '<script src="https://other.example/a.js"></script><main>'],
     ["bare_host", "web/page.css", 'url("fonts/archivo.woff2")', "url(//other.example/a.woff2)"],
-    ["request", "web/page.ts", "new URL(name, import.meta.url)", '"wss://other.example"'],
+    ["request", "web/player.ts", "new URL(name, import.meta.url)", '"wss://other.example"'],
     ["link", "web/index.html", 'href="license.txt"', 'href="https:&#47;&#47;other.example"'],
     ["like_ours", "web/index.html", '<a href="{{source}}">', '<a href="https://github.com/stass/sml-m.other.example/"></a><a href="{{source}}">'],
     ["way_out", "web/index.html", '<a href="{{source}}">', '<a href="{{source}}/../../../../other.example"></a><a href="{{source}}">'],
@@ -67,10 +68,18 @@ test("a file that names another site is refused", () => {
   }
 });
 
+test("a program of a page has a name that is no link's, and a board that the page draws", () => {
+  const of = (name, board = "pico") =>
+    () => playerOf([{ name, board, libraries: [], program: "", project: "" }], [{ board: "pico", picture: "" }]);
+  assert.match(of("steps/2/blink")().sheets, /data-of="steps\/2\/blink"[^]*<b>blink\.toml</);
+  for (const name of ["steps/0.1/blink", "shared", "blink?", "/blink", 'a"b']) assert.throws(of(name), /can be called/, name);
+  assert.throws(of("blink", "microbit"), /does not draw/);
+});
+
 test("code that a message of the tables does not fit is refused", () => {
   assert.match(saidOf("tables", "page_tables.ts", "readonly leftOut: number;", "readonly leftOut: string;"),
     /not well typed:[^]*board\.ts/);
-  assert.match(saidOf("message", "web/player.ts", 'message: "ask"', 'message: "tell"'), /not well typed:[^]*player\.ts/);
+  assert.match(saidOf("message", "web/runs.ts", 'message: "ask"', 'message: "tell"'), /not well typed:[^]*runs\.ts/);
 });
 
 test("a picture with other contacts than the board's is refused", () => {
@@ -189,7 +198,7 @@ test("a stale image is refused: one that the page's compiler does not make of th
 
 test("the site names the libraries that the compiler read, however the file writes them", () => {
   const page = readFileSync(join(SITE, "index.html"), "utf8");
-  const tabs = [...page.matchAll(/data-example="(\w+)" data-libraries="([^"]*)"/g)].map(([, name, libraries]) => [name, libraries]);
+  const tabs = [...page.matchAll(/data-of="(\w+)" data-libraries="([^"]*)"/g)].map(([, name, libraries]) => [name, libraries]);
   assert.deepEqual(tabs.map(([name]) => name), examples.map(({ name }) => name));
   assert.deepEqual(tabs.find(([name]) => name === "melody"), ["melody", "button tone"]);
 });

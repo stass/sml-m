@@ -26,14 +26,16 @@ export async function madeInternet(site, faults = {}) {
   const strange = [];
   // The files that are slow in coming, each with what its answer waits for.
   const late = new Map();
+  // Files that the test has beside those of the site.
+  const added = new Map();
   const server = createServer(async (request, response) => {
     const { host, pathname } = new URL(request.url, `http://${request.headers.host}`);
     const root = new URL(PAGE);
     const isOwn = host === root.host && pathname.startsWith(root.pathname);
-    const name = pathname.slice(root.pathname.length) || "index.html";
+    const name = pathname.slice(root.pathname.length).replace(/(?:^|(?<=\/))$/, "index.html");
     let bytes;
     try {
-      if (isOwn) bytes = readFileSync(join(site, name));
+      if (isOwn) bytes = added.get(name) ?? readFileSync(join(site, name));
     } catch {
       // Said below: the site has no such file.
     }
@@ -67,6 +69,7 @@ export async function madeInternet(site, faults = {}) {
       late.set(name, promise);
       return resolve;
     },
+    add: (name, bytes) => void added.set(name, bytes),
     // Serves a text of the site changed from now on.
     change: (name, fault) => { faults = { ...faults, [name]: fault }; },
     close() {

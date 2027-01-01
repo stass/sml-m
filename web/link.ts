@@ -94,8 +94,12 @@ async function half(piece: string, isCompressed: boolean, most: number): Promise
   }
 }
 
+// Whether this is a link to a program, sound or damaged, and no place in a page and no
+// program's name.
+export const isLink = (fragment: string): boolean => fragment.includes(constants.linkSeparator);
+
 export async function read(fragment: string): Promise<Reading> {
-  if (!fragment.includes(constants.linkSeparator)) return "no_program";
+  if (!isLink(fragment)) return "no_program";
   if (fragment.length > constants.linkChars) return "too_long";
   const [marker, ...pieces] = fragment.split(constants.linkSeparator);
   const form = Object.values(linkForm).find((each) => each.marker === marker!.slice(0, 1));

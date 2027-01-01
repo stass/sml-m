@@ -28,7 +28,7 @@ const SECOND_US = 1_000_000;
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
 
-const { madePlayer } = await import(pathToFileURL(join(SITE, "player.js")));
+const { madeRuns } = await import(pathToFileURL(join(SITE, "runs.js")));
 const { constants, library, takes } = await import(pathToFileURL(join(SITE, "page_tables.js")));
 const { saidIn } = await import(pathToFileURL(join(SITE, "console.js")));
 const theHands = await import(pathToFileURL(join(SITE, "hands.js")));
@@ -41,10 +41,10 @@ const { show } = await import(pathToFileURL(join(SITE, "text.js")));
 const { madeBoard, ofBoard } = await import(pathToFileURL(join(SITE, "board.js")));
 const modules = Object.fromEntries(["pico", "interstate75w", "microbit"].map((name) => [name, readFileSync(join(SITE, `${name}.wasm`))]));
 
-// An example as the site has it, with the libraries that its tab names.
+// An example as the site has it, with the libraries that its sheet names.
 const page = readFileSync(join(SITE, "index.html"), "utf8");
 function example(name) {
-  const [, libraries, board] = new RegExp(`data-example="${name}" data-libraries="([^"]*)" data-board="([^"]*)"`).exec(page);
+  const [, libraries, board] = new RegExp(`data-of="${name}" data-libraries="([^"]*)" data-board="([^"]*)"`).exec(page);
   const [image, places] = ["img", "places"].map((kind) => readFileSync(join(SITE, `${name}.${kind}`)));
   return { board, image, places, libraries: libraries.split(" ").filter((each) => Object.hasOwn(library, each)) };
 }
@@ -119,10 +119,10 @@ async function meeting(made = madeBoard, name = "pico") {
       said.push({ time: now - began, from: "board", ...message });
       // As a worker's message comes: what it holds is the page's own.
       const own = structuredClone(message);
-      at(now, () => player.take(own));
+      at(now, () => runs.take(own));
     },
   });
-  const player = madePlayer({
+  const runs = madeRuns({
     send: (message) => {
       said.push({ time: now - began, from: "page", ...message });
       at(now, () => board(message));
@@ -141,14 +141,14 @@ async function meeting(made = madeBoard, name = "pico") {
   });
 
   return {
-    player, said, light, readings, lines, words,
+    runs, said, light, readings, lines, words,
     bench: () => bench,
     // The turns that the board's loop took, and those that it still waits for.
     turns: () => turns,
     turnsDue: () => turnsDue,
     hide(nowHidden) {
       hidden = nowHidden;
-      player.hide(hidden);
+      runs.hide(hidden);
       if (!hidden) for (const work of waiting.splice(0)) at(now, work);
     },
     // Goes on for so many microseconds.
@@ -208,8 +208,8 @@ function assertOrderly(said) {
 const shownIn = (said) => said.filter(({ message }) => message === "shown");
 
 test("the light of blink goes on and off at the program's times", async () => {
-  const { player, said, light, pass } = await meeting();
-  player.run(blink, 1);
+  const { runs, said, light, pass } = await meeting();
+  runs.run(blink, 1);
   pass(1.1 * SECOND_US);
   assertSwitchedAt(light, [0, 250, 500, 750, 1000]);
   assertOrderly(said);
@@ -220,8 +220,8 @@ test("the light of blink goes on and off at the program's times", async () => {
 });
 
 async function pausedInAWait(made) {
-  const { player, said, light, pass, hide } = await meeting(made);
-  player.run(blink, 1);
+  const { runs, said, light, pass, hide } = await meeting(made);
+  runs.run(blink, 1);
   pass(0.3 * SECOND_US);
   hide(true);
   pass(5 * SECOND_US);
@@ -242,9 +242,9 @@ test("a hidden page pauses the board, and a wait goes on where it was", async ()
 });
 
 test("a run that starts in a hidden page waits for it", async () => {
-  const { player, light, pass, hide } = await meeting();
+  const { runs, light, pass, hide } = await meeting();
   hide(true);
-  player.run(blink, 1);
+  runs.run(blink, 1);
   pass(3 * SECOND_US);
   assert.deepEqual(light, []);
   hide(false);
@@ -253,15 +253,15 @@ test("a run that starts in a hidden page waits for it", async () => {
 });
 
 test("each run has its own number, however fast they follow", async () => {
-  const { player, said, pass } = await meeting();
-  player.run(blink, 1);
+  const { runs, said, pass } = await meeting();
+  runs.run(blink, 1);
   pass(0.1 * SECOND_US);
-  player.stop();
-  player.run(blink, 1);
-  player.run(blink, 1);
+  runs.stop();
+  runs.run(blink, 1);
+  runs.run(blink, 1);
   pass(0.1 * SECOND_US);
-  player.stop();
-  player.run(blink, 1);
+  runs.stop();
+  runs.run(blink, 1);
   pass(0.1 * SECOND_US);
   assertOrderly(said);
   assert.deepEqual(said.filter(({ message }) => message === "run").map(({ run }) => run), [1, 2, 3, 4]);
@@ -272,45 +272,45 @@ function pageAlone() {
   const sent = [];
   const frames = [];
   const shown = [];
-  const player = madePlayer({
+  const runs = madeRuns({
     send: ({ message, run }) => sent.push(`${message} ${run}`),
     atFrame: (work) => frames.push(work),
     started: ({ run }) => shown.push(`started ${run}`),
     refused: () => {},
     shown: ({ run }) => shown.push(`shown ${run}`),
   });
-  return { player, sent, shown, frame: () => frames.splice(0).forEach((work) => work()) };
+  return { runs, sent, shown, frame: () => frames.splice(0).forEach((work) => work()) };
 }
 
 test("the page takes no answer of an older run, nor of one that it stopped", () => {
-  const { player, shown, frame } = pageAlone();
-  player.run(blink, 1);
-  player.take({ message: "started", run: 1 });
+  const { runs, shown, frame } = pageAlone();
+  runs.run(blink, 1);
+  runs.take({ message: "started", run: 1 });
   frame();
-  player.run(blink, 1);
-  player.take({ message: "shown", run: 1 });
-  player.take({ message: "started", run: 2 });
+  runs.run(blink, 1);
+  runs.take({ message: "shown", run: 1 });
+  runs.take({ message: "started", run: 2 });
   frame();
-  player.stop();
-  player.take({ message: "shown", run: 2 });
+  runs.stop();
+  runs.take({ message: "shown", run: 2 });
   assert.deepEqual(shown, ["started 1", "started 2"]);
 });
 
 test("a stop and a run within one frame leave one question", () => {
-  const { player, sent, frame } = pageAlone();
-  player.run(blink, 1);
-  player.take({ message: "started", run: 1 });
-  player.stop();
-  player.run(blink, 1);
-  player.take({ message: "started", run: 2 });
+  const { runs, sent, frame } = pageAlone();
+  runs.run(blink, 1);
+  runs.take({ message: "started", run: 1 });
+  runs.stop();
+  runs.run(blink, 1);
+  runs.take({ message: "started", run: 2 });
   frame();
   assert.deepEqual(sent, ["run 1", "stop 1", "run 2", "ask 2"]);
 });
 
 test("an image that the board refuses is an answer", async () => {
   for (const [image, why] of [[new Uint8Array(100), "refused"], [new Uint8Array(1 << 20), "no_memory"]]) {
-    const { player, said, pass } = await meeting();
-    player.run(alone(image), 1);
+    const { runs, said, pass } = await meeting();
+    runs.run(alone(image), 1);
     pass(SECOND_US);
     assert.deepEqual(said.filter(({ from }) => from === "board").map(({ message, why }) => [message, why]), [["refused", why]]);
     assertOrderly(said);
@@ -341,12 +341,12 @@ const MS = { blink: 1100, switch: 1200, dimmer: 1200, melody: 4500, restart: 450
 async function shownOf(name, made) {
   const program = example(name);
   const it = await meeting(made, program.board);
-  it.player.run(program, 1);
+  it.runs.run(program, 1);
   let from = 0;
   for (const [ms, device, what, value] of HANDS[name]) {
     it.pass((ms - from) * 1000);
     from = ms;
-    it.player.set(device, what, value);
+    it.runs.set(device, what, value);
   }
   it.pass((MS[name] - from) * 1000);
   return it;
@@ -489,16 +489,16 @@ const BUTTON_AND_LAMP = '[devices]\nbutton = { at = "GP14", pull = "up" }\nlamp 
 test("a press wakes a program that waits for nothing else, and none that is paused", async () => {
   const program = built("wakes", WAITS_FOR_A_PRESS, { toml: BUTTON_AND_LAMP });
   async function turnsWhilePaused(made) {
-    const { player, readings, turns, turnsDue, pass, hide } = await meeting(made);
-    player.run(program, 1);
+    const { runs, readings, turns, turnsDue, pass, hide } = await meeting(made);
+    runs.run(program, 1);
     pass(0.2 * SECOND_US);
     assert.equal(turnsDue(), 0);
-    player.set(0, "pressed", 1);
+    runs.set(0, "pressed", 1);
     pass(0.1 * SECOND_US);
     assert.equal(readings.at(-1)?.reading, 1);
     hide(true);
     const before = turns();
-    player.set(0, "pressed", 0);
+    runs.set(0, "pressed", 0);
     pass(0.1 * SECOND_US);
     const taken = turns() - before;
     hide(false);
@@ -517,10 +517,10 @@ fun reckless () = careless ()
 `, { toml: '[devices]\nled = "GP15"\n[[process]]\nentry = "main"\n[[process]]\nentry = "careless"\n[[process]]\nentry = "reckless"\n' });
   const oneLine = ["const room = constants.frameLines", "const room = 1"];
   async function wordsSeen(made, isStopped) {
-    const { player, lines, said, pass } = await meeting(made);
-    player.run(program, 1);
+    const { runs, lines, said, pass } = await meeting(made);
+    runs.run(program, 1);
     while (lines.length === 0) pass(1000);
-    if (isStopped) player.run(blink, 1);
+    if (isStopped) runs.run(blink, 1);
     pass(0.2 * SECOND_US);
     assertOrderly(said);
     return lines.map(({ text }) => /process (\w+) stopped/.exec(Buffer.from(text).toString())?.[1]);
@@ -533,8 +533,8 @@ fun reckless () = careless ()
 });
 
 test("a line longer than its room is cut, and says so", async () => {
-  const { player, lines, pass } = await meeting();
-  player.run(built("long", `fun main {led : Pin.output} = Log.line "${"a".repeat(constants.lineBytes + 20)}"\n`), 1);
+  const { runs, lines, pass } = await meeting();
+  runs.run(built("long", `fun main {led : Pin.output} = Log.line "${"a".repeat(constants.lineBytes + 20)}"\n`), 1);
   pass(0.1 * SECOND_US);
   assert.deepEqual(lines.map(({ text, cut }) => [text.length, cut]), [[constants.lineBytes, true]]);
   const [whole, cut] = [constants.wordsBytes, constants.wordsBytes + 1].map((count) => ofBoard(new Uint8Array(count)));
@@ -920,17 +920,17 @@ test("a panel's LEDs have the colors that the program gave them", async () => {
 
 test("a board of another kind may be long in coming, as the first", () => {
   let silences = 0;
-  const player = madePlayer({ send() {}, atFrame() {}, started() {}, refused() {}, shown() {}, silent: () => { silences++; } });
-  const wait = () => { for (let i = 0; i < 20; i++) player.second(); };
-  player.run(blink, 1);
-  player.take({ message: "started", run: 1 });
-  player.another();
-  assert.equal(player.hasAnswered(), false);
-  player.run(blink, 1);
+  const runs = madeRuns({ send() {}, atFrame() {}, started() {}, refused() {}, shown() {}, silent: () => { silences++; } });
+  const wait = () => { for (let i = 0; i < 20; i++) runs.second(); };
+  runs.run(blink, 1);
+  runs.take({ message: "started", run: 1 });
+  runs.another();
+  assert.equal(runs.hasAnswered(), false);
+  runs.run(blink, 1);
   wait();
   assert.equal(silences, 0);
-  player.take({ message: "started", run: 2 });
-  player.run(blink, 1);
+  runs.take({ message: "started", run: 2 });
+  runs.run(blink, 1);
   wait();
   assert.equal(silences, 1);
 });
@@ -939,7 +939,7 @@ test("a board of another kind may be long in coming, as the first", () => {
 // it was sent and whether it has ended.
 function assertBoardsChange({ madeSeat }) {
   const workers = [];
-  const player = madePlayer({
+  const runs = madeRuns({
     send: (message) => seat.worker().sent.push(message.message), atFrame() {}, started() {}, refused() {}, shown() {},
     silent() { assert.fail("a board that has not come yet was given up"); },
   });
@@ -949,25 +949,25 @@ function assertBoardsChange({ madeSeat }) {
       return workers.at(-1);
     },
     ended(worker) { worker.hasEnded = true; },
-    player: () => player,
+    runs: () => runs,
   });
   const boards = () => workers.map(({ name, sent, hasEnded }) => [name, sent.length, hasEnded]);
   // A board that never answers, with none before it, is none that runs here.
-  player.run(blink, 1);
+  runs.run(blink, 1);
   assert.deepEqual([seat.fell(), boards()], ["none_runs", [["pico", 1, true]]]);
-  player.run(blink, 1);
-  player.take({ message: "started", run: 2 });
+  runs.run(blink, 1);
+  runs.take({ message: "started", run: 2 });
   seat.change("interstate75w");
   assert.deepEqual([seat.board(), boards()], ["interstate75w", [["pico", 1, true], ["pico", 1, true]]]);
-  player.stop();
-  player.run(blink, 1);
+  runs.stop();
+  runs.run(blink, 1);
   assert.deepEqual(boards().slice(2), [["interstate75w", 1, false]]);
   // Its files may be long in coming, and where they do not, it can be asked for again.
-  for (let i = 0; i < 20; i++) player.second();
+  for (let i = 0; i < 20; i++) runs.second();
   assert.equal(seat.fell(), "not_come");
-  player.run(blink, 1);
+  runs.run(blink, 1);
   assert.deepEqual(boards().slice(2), [["interstate75w", 1, true], ["interstate75w", 1, false]]);
-  player.take({ message: "started", run: 4 });
+  runs.take({ message: "started", run: 4 });
   assert.equal(seat.fell(), "failed");
 }
 
@@ -976,8 +976,8 @@ test("a program runs on the board that it is for, and the other board is gone", 
   const seeds = [
     ["a board that keeps its worker", "around.ended(worker);\n        worker = undefined;", "around.ended(worker);"],
     ["a worker that is not ended", "around.ended(worker);", ";"],
-    ["a board that has answered before it came", "around.player().another();", ""],
-    ["a page that forgets the first board", "hasAnyAnswered ||= around.player().hasAnswered();", ""],
+    ["a board that has answered before it came", "around.runs().another();", ""],
+    ["a page that forgets the first board", "hasAnyAnswered ||= around.runs().hasAnswered();", ""],
   ];
   for (const [what, right, wrong] of seeds) {
     const made = await seeded("seat.js", what.replaceAll(" ", "_"), right, wrong);
@@ -1038,10 +1038,10 @@ test("the picture has one part for each of its places, and each contact of the b
 test("a value that the part does not take, or that 32 bits do not hold, changes nothing", async () => {
   const strange = [2 ** 32, 2 ** 32 + 65535, -(2 ** 32), 65536, -1, 0.5, NaN, Infinity];
   async function lightAfter(value, device, made) {
-    const { player, readings, pass } = await meeting(made);
-    player.run(example("dimmer"), 1);
+    const { runs, readings, pass } = await meeting(made);
+    runs.run(example("dimmer"), 1);
     pass(0.2 * SECOND_US);
-    player.set(device, "turn", value);
+    runs.set(device, "turn", value);
     pass(0.2 * SECOND_US);
     return readings.at(-1).reading;
   }
@@ -1052,14 +1052,14 @@ test("a value that the part does not take, or that 32 bits do not hold, changes 
 });
 
 test("the page sends a hand's value for the program that runs alone", () => {
-  const { player, sent, frame } = pageAlone();
-  player.set(0, "pressed", 1);
-  player.run(blink, 1);
-  player.set(0, "pressed", 1);
-  player.take({ message: "started", run: 1 });
-  player.set(0, "pressed", 1);
-  player.stop();
-  player.set(0, "pressed", 0);
+  const { runs, sent, frame } = pageAlone();
+  runs.set(0, "pressed", 1);
+  runs.run(blink, 1);
+  runs.set(0, "pressed", 1);
+  runs.take({ message: "started", run: 1 });
+  runs.set(0, "pressed", 1);
+  runs.stop();
+  runs.set(0, "pressed", 0);
   frame();
   assert.deepEqual(sent, ["run 1", "set 1", "stop 1"]);
 });
@@ -1069,8 +1069,8 @@ test("a buzzer beside another PWM output has no part, nor has the other", async 
   (ignore (Pwm.set (glow, 1000000, 500000)); Pin.set (lamp, true); Tone.set (speaker, 440);
    Process.sleep (Time.fromSeconds 5))
 `, { toml: 'libraries = ["tone"]\n[devices]\nspeaker = { at = "GP16", end = "low" }\nglow = "GP18"\nlamp = "GP15"\n', libraries: ["tone"] });
-  const { player, bench, readings, pass } = await meeting();
-  player.run(program, 1);
+  const { runs, bench, readings, pass } = await meeting();
+  runs.run(program, 1);
   pass(0.2 * SECOND_US);
   assert.deepEqual(bench().map(({ field, part, contacts, width }) => [field, part, contacts[0], width]).sort(),
     [["glow", "none", "GP18", 0], ["lamp", "light", "GP15", 1], ["speaker", "none", "GP16", 0]]);
@@ -1085,8 +1085,8 @@ test("a program that the visitor changed is built in the page and runs on the bo
   const { what, image, places, libraries } = await answer();
   await end();
   assert.equal(what, "built");
-  const { player, light, said, pass } = await meeting();
-  player.run({ image, places, libraries }, 1);
+  const { runs, light, said, pass } = await meeting();
+  runs.run({ image, places, libraries }, 1);
   pass(0.45 * SECOND_US);
   assertSwitchedAt(light, [0, 120, 240, 360]);
   assertOrderly(said);
@@ -1094,8 +1094,8 @@ test("a program that the visitor changed is built in the page and runs on the bo
 
 test("a refusal of the load is said in the board's words", async () => {
   const program = built("elsewhere", readFileSync("examples/blink/blink.sml", "utf8"), { toml: '[devices]\nled = "GP23"\n' });
-  const { player, words, said, pass } = await meeting();
-  player.run(program, 1);
+  const { runs, words, said, pass } = await meeting();
+  runs.run(program, 1);
   pass(0.1 * SECOND_US);
   const told = Buffer.from(words[0]).toString();
   assert.deepEqual(said.find(({ message }) => message === "refused").marks, [{ source: "project", line: 2, from: 0, to: 0 }]);
@@ -1130,8 +1130,8 @@ fun main {led : Pin.output} = (Log.line "first"; again led)
 
 for (const [name, program] of Object.entries(RESTLESS)) {
   test(`a program that ${name} without rest gets one bounded message in a frame`, async () => {
-    const { player, said, lines, pass } = await meeting();
-    player.run(built(name, program), 1);
+    const { runs, said, lines, pass } = await meeting();
+    runs.run(built(name, program), 1);
     pass(0.5 * SECOND_US);
     assertOrderly(said);
     const shown = shownIn(said);
@@ -1148,7 +1148,7 @@ for (const [name, program] of Object.entries(RESTLESS)) {
 // How many turns the loop of a program without rest takes once this was done to it.
 async function turnsBehind(done, made) {
   const it = await meeting(made);
-  it.player.run(built("rest", RESTLESS.switches), 1);
+  it.runs.run(built("rest", RESTLESS.switches), 1);
   it.pass(0.05 * SECOND_US);
   assert.ok(it.turns() > 5);
   const before = it.turns();
@@ -1159,7 +1159,7 @@ async function turnsBehind(done, made) {
 
 // A turn may come before the page's message does, and the one behind it is called off.
 test("a stop and a hidden page end the loop", async () => {
-  const stops = ({ player }) => player.stop();
+  const stops = ({ runs }) => runs.stop();
   const hides = ({ hide }) => hide(true);
   assert.ok(await turnsBehind(stops) <= 2);
   assert.ok(await turnsBehind(hides) <= 2);
@@ -1171,10 +1171,10 @@ test("a stop and a hidden page end the loop", async () => {
 
 test("a run behind another leaves one loop", async () => {
   async function loops(made) {
-    const { player, pass, turnsDue } = await meeting(made);
+    const { runs, pass, turnsDue } = await meeting(made);
     const program = built("loops", RESTLESS.switches);
-    player.run(program, 1);
-    player.run(program, 1);
+    runs.run(program, 1);
+    runs.run(program, 1);
     pass(0.1 * SECOND_US);
     return turnsDue();
   }
@@ -1183,12 +1183,12 @@ test("a run behind another leaves one loop", async () => {
 });
 
 test("a program refused in a hidden page leaves the next one unpaused", async () => {
-  const { player, light, pass, hide } = await meeting();
-  player.run(alone(new Uint8Array(100)), 1);
+  const { runs, light, pass, hide } = await meeting();
+  runs.run(alone(new Uint8Array(100)), 1);
   hide(true);
   pass(0.1 * SECOND_US);
   hide(false);
-  player.run(blink, 1);
+  runs.run(blink, 1);
   pass(0.6 * SECOND_US);
   assertSwitchedAt(light.map(({ time, reading }) => ({ time: time - 0.1 * SECOND_US, reading })), [0, 250, 500]);
 });

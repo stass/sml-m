@@ -19,7 +19,8 @@ import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
 import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
 import { foreignIn } from "./origins.ts";
-import { drawnProgram, drawnProject, escaped, painted } from "./paint.ts";
+import { escaped, painted } from "./paint.ts";
+import { playerOf, sheetForLink } from "./player.ts";
 import { docsIn, releaseOf, withoutLinks } from "./release.ts";
 import { tuneFigure } from "./tune.ts";
 
@@ -188,28 +189,15 @@ function projectOf({ name }: Example, { libraries }: Answer): Project {
   return { text, libraries, contacts };
 }
 
-// The examples in the page: a tab for each, its texts and its sentences, the first shown.
-function chosenAmong(projects: ReadonlyMap<Example, Project>): Record<"tabs" | "sheets" | "says", string> {
-  const each = (drawn: (example: Example, project: Project, attributes: string) => string, between: string): string =>
-    [...projects].map(([example, project], i) =>
-      drawn(example, project, `data-of="${example.name}"${i === 0 ? "" : " hidden"}`)).join(between);
-  return {
-    tabs: [...projects].map(([{ name, board, tab }, { libraries }], i) =>
-      `<button type="button" aria-pressed="${i === 0}" data-example="${name}" data-libraries="${escaped(libraries.join(" "))}" data-board="${board}">${tab}</button>`).join(""),
-    sheets: each(({ name }, project, attributes) =>
-      `<div class="sheet" ${attributes}>\n` +
-      `      <div class="program"><div class="pair"><pre>${drawnProgram(program(name))}</pre></div></div>\n` +
-      `      <div class="project"><b>${name}.toml</b><div class="scroll"><div class="pair"><pre>${drawnProject(project.text)}</pre></div></div></div>\n` +
-      `    </div>`, "\n    "),
-    says: each(({ says }, _, attributes) => `<p ${attributes}>${escaped(says)}</p>`, ""),
-  };
-}
+// The examples to choose among: a tab for each and its sentences, the first shown.
+const chosenAmong = (examples: readonly Example[]): Record<"tabs" | "says", string> => ({
+  tabs: examples.map(({ name, tab }, i) => `<button type="button" aria-pressed="${i === 0}" data-example="${name}">${tab}</button>`).join(""),
+  says: examples.map(({ name, says }, i) => `<p data-of="${name}"${i === 0 ? "" : " hidden"}>${escaped(says)}</p>`).join(""),
+});
 
 function written(): void {
   const answers = builtInPage();
   const projects = new Map(examples.map((example) => [example, projectOf(example, answers.get(example.name)!)]));
-  // The page's first board is that of its first example.
-  const [first] = examples;
   const pictures = new Map(boards.map((board) => {
     const own = examples.find((example) => example.board === board.name) ?? refuse(`${board.name} has no example`);
     return [board, board.picture(projects.get(own)!.contacts, sharingOn(board))];
@@ -226,9 +214,12 @@ function written(): void {
   compiled(contacts, next);
   const page = filled(read(join(WEB, "index.html")), {
     ...release,
-    boards: [...pictures].map(([{ name }, picture]) =>
-      `<div class="drawn" data-board="${name}"${name === first!.board ? "" : " hidden"}>${picture}</div>`).join(""),
-    ...chosenAmong(projects),
+    ...chosenAmong(examples),
+    ...playerOf(
+      [...projects].map(([{ name, board }, { text, libraries }]) => ({ name, board, libraries, program: program(name), project: text })),
+      [...pictures].map(([{ name }, picture]) => ({ board: name, picture })),
+    ),
+    sheet_for_link: sheetForLink,
     "tune.sml": painted(program("tune")),
     "sonar.sml": painted(program("sonar")),
     "lamp.sml": painted(program("lamp")),
