@@ -140,7 +140,7 @@ Behind an erase that completed, each slot takes one write: every sheet states th
 | **Settled.** A slot reads the same at every start until the next operation on its unit, also after a write that was cut | A cut write reads whole at one start; on the strength of that the unit with the last ended save is erased; a second cut comes before the new save has ended, and the first cut one then reads broken |
 | **Not forged.** A cut leaves no whole snapshot but the one that stood in the slot or the one being written | A program is handed a value that nothing set. The check makes that unlikely of chance remains and states no odds |
 
-A unit whose erase did not complete need not be settled: the writer erases no unit that holds the newest snapshot, and writes into none before an erase of it has completed. What another system left is the exception: where a cut ended its erase, a slot may read otherwise from start to start, and the first saves may not last, as behind a `forget` that was cut.
+What a cut write left in a slot is held by Settled alone, so a later operation on its unit, one that is cut too, may change it again. A unit whose erase did not complete need not be settled: the writer erases no unit that holds the newest snapshot, and writes into none before an erase of it has completed. What another system left is the exception: where a cut ended its erase, a slot may read otherwise from start to start, and the first saves may not last, as behind a `forget` that was cut.
 
 ### Why a cut leaves the old or the new
 
