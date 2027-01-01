@@ -1,9 +1,9 @@
 ; The instruction, image, trace and message tables and the figures of a build's
 ; defaults (Isa, Image, Trace, Codec, Budget and their type-only interfaces),
-; and what a project file's libraries, Bluetooth's lines and sounds are held to
-; (Library, Bluetooth and Slot), generated from spec/isa, spec/image, spec/trace,
-; spec/codec, spec/budget, spec/bluetooth and spec/slot by
-; tools/gen/gen.rb.
+; what a project file's libraries, Bluetooth's lines and sounds are held to
+; (Library, Bluetooth and Slot), and the values kept without power (Store),
+; generated from spec/isa, spec/image, spec/trace, spec/codec, spec/budget,
+; spec/bluetooth, spec/slot and spec/store by tools/gen/gen.rb.
 ; The generator owns the directory it writes and deletes any other file in
 ; it, so the rule runs it into a scratch directory in its sandbox and copies
 ; the modules out; the targets and the copy name the files gen.rb ocaml
@@ -16,7 +16,7 @@
  (wrapped false)
  (libraries checked_int)
  (modules_without_implementation isa_types image_types trace_types codec_types budget_types
-  library_types bluetooth_types slot_types chance_types))
+  library_types bluetooth_types slot_types store_types chance_types))
 
 (rule
  (targets
@@ -44,6 +44,9 @@
   slot_types.mli
   slot.mli
   slot.ml
+  store_types.mli
+  store.mli
+  store.ml
   chance_types.mli
   chance.mli
   chance.ml)
@@ -81,6 +84,9 @@
     gen/slot_types.mli
     gen/slot.mli
     gen/slot.ml
+    gen/store_types.mli
+    gen/store.mli
+    gen/store.ml
     gen/chance_types.mli
     gen/chance.mli
     gen/chance.ml

@@ -190,7 +190,8 @@ class TestGen < Minitest::Test
     m = spec.model
     case spec.source.layouts
     in false then []
-    in :sized | :indexed then m.rows(:layout).map(&:name)
+    in :sized then m.rows(spec.source.sized.first).map(&:name)
+    in :indexed then m.rows(:layout).map(&:name)
     end
   end
 
@@ -199,8 +200,9 @@ class TestGen < Minitest::Test
   def layout_facts(spec, name)
     m = spec.model
     if spec.source.layouts == :sized
-      layout = m.rows(:layout, name:).first
-      fields = m.rows(:field, layout: name).map { [_1.name, _1.offset, _1.size] }
+      layouts, fields = spec.source.sized
+      layout = m.rows(layouts, name:).first
+      fields = m.rows(fields, layout: name).map { [_1.name, _1.offset, _1.size] }
       return [layout.bytes, nil, fields]
     end
 
@@ -249,7 +251,7 @@ class TestGen < Minitest::Test
       File.utime(Time.at(0), Time.at(0), header)
       File.write(File.join(dir, "stale.h"), "")
       generate("c", dir)
-      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_trace.h],
+      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_store.h smlm_trace.h],
                    Dir.children(dir).sort
       assert_equal Gen::OWNED, File.read(File.join(dir, ".gitignore"))
       assert_equal Time.at(0), File.mtime(header),
@@ -387,19 +389,21 @@ class TestGen < Minitest::Test
   # Bytes that are all different, read by a layout's decoder and stored by its
   # encoder, are the same bytes again.
   def test_decoders_read_what_encoders_store
-    layouts = Gen::Reader.read(Gen::SOURCES.find(&:decoders), Gen::SOURCES.find(&:decoders).program(ROOT)).layouts
-    checks = layouts.map do |layout|
+    layouts = Gen::SOURCES.select(&:decoders).flat_map do |source|
+      Gen::Reader.read(source, source.program(ROOT)).layouts.map { [source.spec, _1] }
+    end
+    checks = layouts.map do |spec, layout|
       name = layout.name.snake
-      size = "SMLM_SNAPSHOT_#{layout.name.upper}_SIZE"
+      size = "SMLM_#{spec.upcase}_#{layout.name.upper}_SIZE"
       <<~C
         {
-        \tsmlm_snapshot_#{name}_fields_t v;
+        \tsmlm_#{spec}_#{name}_fields_t v;
         \tuint8_t in[#{size}], out[#{size}] = { 0 };
 
         \tfor (int i = 0; i < #{size}; i++)
         \t\tin[i] = (uint8_t)(i + 1);
-        \tsmlm_snapshot_get_#{name}(in, &v);
-        \tsmlm_snapshot_put_#{name}(out, &v);
+        \tsmlm_#{spec}_get_#{name}(in, &v);
+        \tsmlm_#{spec}_put_#{name}(out, &v);
         \tif (memcmp(in, out, sizeof(in)) != 0)
         \t\treturn (1);
         }
@@ -407,11 +411,11 @@ class TestGen < Minitest::Test
     end
     Dir.mktmpdir do |tmp|
       generate("c", "#{tmp}/c")
-      File.write("#{tmp}/decode.c", "#include <string.h>\n#include \"smlm_snapshot.h\"\n" \
+      File.write("#{tmp}/decode.c", "#include <string.h>\n#include \"smlm_snapshot.h\"\n#include \"smlm_store.h\"\n" \
                                     "int\nmain(void)\n{\n#{checks.join}\treturn (0);\n}\n")
       _, err, status = Open3.capture3(CC, *C_FLAGS, "-I", "#{tmp}/c", "-o", "#{tmp}/decode", "#{tmp}/decode.c")
       assert status.success?, err
-      assert_equal 3, layouts.size
+      assert_equal({ snapshot: 3, store: 2 }, layouts.map(&:first).tally)
       assert system("#{tmp}/decode")
     end
   end

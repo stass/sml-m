@@ -1,0 +1,10 @@
+item(id: :store_pace_by_chip, title: "The pace of kept values is stated for a chip, and it is the flash part beside the chip that wears", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    spec/store/store.dl states the erases of a unit, and with them the pace, one for each chip that
+    has a range: the RP2040's are the W25Q16JV's of a Pico and a Pico W. Another board with an
+    RP2040 or an RP2350 has a part of its own, which can be good for fewer erases, and nothing
+    refuses it the Pico's pace. Before a second board of a chip keeps values: its part's figure is
+    read, and where it differs the row is the board's.
+  """).
+}

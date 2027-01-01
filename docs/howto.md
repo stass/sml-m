@@ -6127,6 +6127,13 @@ Run from repo root.
   (`tools/board/fuzz/run_format/`). New line kind/field: edit
   `spec/run/run.dl` + a case; Ruby follows; a new form needs a
   matcher in `RunFormat::FORMS` (load fails otherwise).
+* Values kept without power: `spec/store/store.dl`, read over
+  `spec/slot/slot.dl` (the range) = one source (snapshot bytes, key
+  derivation, bounds, erases + pace). C `smlm_store.h` (`SMLM_STORE_*`,
+  `smlm_store_put_head`, `_get_entry`), OCaml `Store`. Its relations share
+  one name space w/ slot.dl: a clash = "declared twice" at load. A chip's
+  range: its row in `spec/slot` `store_range` + its erases in `unit_erases`.
+  One snapshot as bytes: `spec/store/cases/example.dl`.
 * App slot (ready-made firmware + `smlm`): `spec/slot` = one source
   (header, place + capacity per chip, identity line + its flash place,
   report lines + their order). C: `smlm_slot.h` via `gen.rb c`:

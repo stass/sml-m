@@ -1,0 +1,37 @@
+# Programs whose values fit one snapshot, and programs whose values do not.
+
+program(name: :game, fits: 1).
+line(program: :game, value: "best", kind: :number, bytes: 4).
+
+program(name: :lamp, fits: 1).
+line(program: :lamp, value: "saved", kind: :bytes, bytes: 3).
+
+# As many numbers as a snapshot takes.
+program(name: :numbers, fits: 1).
+line(program: :numbers, value: "v1", kind: :number, bytes: 4).
+line(program: :numbers, value: "v2", kind: :number, bytes: 4).
+line(program: :numbers, value: "v3", kind: :number, bytes: 4).
+line(program: :numbers, value: "v4", kind: :number, bytes: 4).
+line(program: :numbers, value: "v5", kind: :number, bytes: 4).
+line(program: :numbers, value: "v6", kind: :number, bytes: 4).
+line(program: :numbers, value: "v7", kind: :number, bytes: 4).
+line(program: :numbers, value: "v8", kind: :number, bytes: 4).
+line(program: :numbers, value: "v9", kind: :number, bytes: 4).
+line(program: :numbers, value: "v10", kind: :number, bytes: 4).
+line(program: :numbers, value: "v11", kind: :number, bytes: 4).
+line(program: :numbers, value: "v12", kind: :number, bytes: 4).
+line(program: :numbers, value: "v13", kind: :number, bytes: 4).
+line(program: :numbers, value: "v14", kind: :number, bytes: 4).
+line(program: :numbers, value: "v15", kind: :number, bytes: 4).
+line(program: :numbers, value: "v16", kind: :number, bytes: 4).
+line(program: :numbers, value: "v17", kind: :number, bytes: 4).
+
+# One value with all the room, and one of a byte more.
+program(name: :alone, fits: 1).
+line(program: :alone, value: "all", kind: :bytes, bytes: 234).
+program(name: :too_long, fits: 0).
+line(program: :too_long, value: "all", kind: :bytes, bytes: 235).
+# The same bytes in two values: the second has an entry's first bytes of its own.
+program(name: :two_halves, fits: 0).
+line(program: :two_halves, value: "one", kind: :bytes, bytes: 117).
+line(program: :two_halves, value: "other", kind: :bytes, bytes: 117).

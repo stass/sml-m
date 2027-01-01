@@ -3,7 +3,7 @@
 
 require "strata"
 
-# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot, spec/bluetooth and spec/page, read from the checked Strata model
+# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot, spec/store, spec/bluetooth and spec/page, read from the checked Strata model
 # into a value that the renderers (c.rb, ocaml.rb, typescript.rb) share. Every name, number and
 # type comes from the model and the declarations of its relations; SOURCES
 # says only which relations are tables and what shape each has. gen.rb is
@@ -116,6 +116,8 @@ module Gen
   # :indexed (fields are numbered and typed, and the spec derives `offset`,
   # `fixed_bytes`, `carry` and `max_carry`, and names the codes of an
   # enumerated field in `enum_value`, as spec/trace does), or false.
+  # sized: the relations of a :sized shape, which a specification that loads
+  # another's layouts names itself.
   # encoders: whether C of ours writes the layouts, as it does those of
   # spec/trace and spec/slot, while those of spec/image are only read in C.
   # decoders: whether C of ours reads them whole, as smlm-inspect does those of
@@ -153,9 +155,9 @@ module Gen
   # nil for the whole file. languages: the renderers whose output has a
   # consumer; spec/sched has none in OCaml, so it renders no OCaml module.
   Source = Data.define(:spec, :path, :uses, :constants, :texts, :enums, :layouts, :section,
-                       :languages, :encoders, :decoders, :shapes) do
+                       :languages, :encoders, :decoders, :shapes, :sized) do
     def initialize(spec:, path:, uses:, constants:, enums:, layouts:, texts: nil, section: nil,
-                   languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false, shapes: false)
+                   sized: %i[layout field], languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false, shapes: false)
       super
     end
 
@@ -432,6 +434,14 @@ module Gen
       constants: :slot_bound, enums: [], layouts: false
     ),
     RAM_SLOT,
+    # The values kept without power: the board and the host's file write and read
+    # a snapshot, and the build makes keys and holds a program's values to one.
+    Source.new(
+      spec: :store, path: "spec/store/store.dl", uses: ["spec/slot/slot.dl"],
+      constants: :store_constant, texts: :store_text,
+      enums: [EnumSource.new(relation: :value_kind, name: :name, key: :code)],
+      layouts: :sized, sized: %i[store_layout store_field], encoders: true, decoders: true
+    ),
     BLUETOOTH,
     CONSOLE_BLUETOOTH,
     PAGE,
@@ -447,7 +457,7 @@ module Gen
       model = program.database.check!
       enum_relations = source.enums.map(&:relation)
       layouts = case source.layouts
-                in :sized then layouts(model)
+                in :sized then layouts(model, *source.sized)
                 in :indexed then indexed_layouts(model)
                 in false then []
                 end
@@ -615,11 +625,11 @@ module Gen
       value.is_a?(Integer) ? value : Gen.plain(value.to_s, origin:)
     end
 
-    def layouts(model)
-      model.rows(:layout).map do |layout|
-        fields = model.rows(:field, layout: layout.name).sort_by(&:offset)
+    def layouts(model, layouts, fields)
+      model.rows(layouts).map do |layout|
+        rows = model.rows(fields, layout: layout.name).sort_by(&:offset)
         Layout.new(name: Name.of(layout.name), size: layout.bytes,
-                   fields: fields.map { field(layout, _1) }, max_carry: nil)
+                   fields: rows.map { field(layout, _1) }, max_carry: nil)
       end
     end
 

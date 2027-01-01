@@ -1,0 +1,7 @@
+# One snapshot in bytes, in lower-case hex: the fifth save of a board, by a
+# lamp that keeps the color ff8000, with the best of a game behind it, 12. The
+# fill follows the bytes stated.
+
+kept_entry(position: 1, key: "e5707e11ed79a127", kind: :bytes, value: "ff8000").
+kept_entry(position: 2, key: "ae119340fcb56853", kind: :number, value: "0c000000").
+example(turn: 5, bytes: "614b1f8d01001b0005000000e5707e11ed79a1270203ff8000ae119340fcb5685301040c000000").

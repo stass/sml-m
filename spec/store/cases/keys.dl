@@ -1,0 +1,7 @@
+# Keys by the names, as bytes in lower-case hex.
+
+key_of(project: "presses", value: "best", key: "ae119340fcb56853").
+key_of(project: "lamp", value: "saved", key: "e5707e11ed79a127").
+key_of(project: "lamp", value: "best", key: "5907d3cb56e262b0").
+# No pair of names runs into another's text.
+key_of(project: "lam", value: "psaved", key: "7cee965109b32e31").

@@ -1,0 +1,251 @@
+# spec/store: the values that a board keeps without power: the bytes of a
+# snapshot, the key of a value, and the bounds of a save, of the range and of
+# its wear. Loaded over the app slot's tables, which place each chip's range
+# and state its flash.
+
+# ---------------------------------------------------------------- the snapshot
+#
+# A snapshot is a slot's bytes: the head, the entries one behind another, and
+# a fill to the slot's end. Numbers are little-endian. The check is the CRC-32
+# of IEEE 802.3, as an image's is, over every byte of the slot behind it, the
+# fill too.
+
+relation store_constant(name: symbol, value: 0..4294967295) lone per name.
+relation store_text(name: symbol, value: string) lone per name.
+
+# It changes with the bytes of a snapshot and with the derivation of a key. A
+# slot of another format is not whole.
+store_constant(name: :format, value: 1).
+store_constant(name: :slot_bytes, value: 256).
+# The writer writes the byte that an erase leaves over all that the entries do
+# not take, since the check covers it. A reader takes nothing from it.
+store_constant(name: :fill_byte, value: b) if constant(name: :erased_byte, value: b).
+
+relation width(type: symbol, bytes: 1..8) lone per type.
+
+width(type: :u8, bytes: 1).
+width(type: :u16, bytes: 2).
+width(type: :u32, bytes: 4).
+width(type: :u64, bytes: 8).
+
+relation part(name: symbol).
+
+part(name: :head).   # a slot's first bytes
+part(name: :entry).  # an entry's first bytes; the value's follow
+
+relation says(part: part, position: 1..8, name: symbol, type: width, meaning: string)
+  lone per (part, position), lone per (part, name).
+
+says(part: :head, position: 1, name: :check, type: :u32,
+     meaning: "The CRC-32 of the bytes of the slot behind this field.").
+says(part: :head, position: 2, name: :format, type: :u16,
+     meaning: "The constant format.").
+says(part: :head, position: 3, name: :used, type: :u16,
+     meaning: "The bytes of all entries, which begin behind the head.").
+says(part: :head, position: 4, name: :turn, type: :u32,
+     meaning: "One more than the turn of the save before, or 1 where the range has no whole snapshot.").
+says(part: :entry, position: 1, name: :key, type: :u64,
+     meaning: "The bytes of the key in their order, read as a little-endian number.").
+says(part: :entry, position: 2, name: :kind, type: :u8,
+     meaning: "A value_kind. An entry of another kind is kept, and handed to no value.").
+says(part: :entry, position: 3, name: :length, type: :u8,
+     meaning: "The bytes of the value, which follow. A number of other than number_bytes is handed to no value.").
+
+relation value_kind(name: symbol, code: 1..255) lone per name, lone per code.
+
+value_kind(name: :number, code: 1).  # an int of number_bytes, in two's complement
+value_kind(name: :bytes, code: 2).   # as many as were written, none included
+
+store_constant(name: :number_bytes, value: 4).
+
+relation stands(part: part, position: integer, offset: integer) lone per (part, position).
+
+stands(part: a, position: 1, offset: 0) if part(name: a).
+stands(part: a, position: q, offset: o + b) if
+  stands(part: a, position: p, offset: o), says(part: a, position: p, type: t), width(type: t, bytes: b),
+  q = p + 1, says(part: a, position: q).
+
+relation store_layout(name: part, bytes: integer) lone per name.
+relation store_field(layout: part, offset: integer, name: symbol, size: integer, type: symbol, meaning: string)
+  lone per (layout, name).
+
+store_layout(name: a, bytes: n) if part(name: a), n = sum(b) { says(part: a, type: t), width(type: t, bytes: b) }.
+store_field(layout: a, offset: o, name: n, size: b, type: t, meaning: m) if
+  says(part: a, position: p, name: n, type: t, meaning: m), width(type: t, bytes: b),
+  stands(part: a, position: p, offset: o).
+
+forbid position_left_out if says(part: a, position: p), not stands(part: a, position: p).
+
+# The check is one pass over the bytes from here to the slot's end, so it
+# stands before them all.
+store_constant(name: :checked_from, value: o + b) if
+  store_field(layout: :head, name: :check, offset: o, size: b).
+forbid check_not_first if store_field(layout: :head, name: :check, offset: o), o != 0.
+
+# The room of all entries, and the longest value, which has it alone.
+store_constant(name: :entries_bytes, value: s - h) if
+  store_constant(name: :slot_bytes, value: s), store_layout(name: :head, bytes: h).
+store_constant(name: :greatest_bytes, value: r - e) if
+  store_constant(name: :entries_bytes, value: r), store_layout(name: :entry, bytes: e).
+
+relation counts(part: part, field: symbol, most: integer) lone per (part, field).
+
+counts(part: :head, field: :used, most: n) if store_constant(name: :entries_bytes, value: n).
+counts(part: :entry, field: :length, most: n) if store_constant(name: :greatest_bytes, value: n).
+
+forbid count_past_its_field if
+  counts(part: a, field: f, most: n), store_field(layout: a, name: f, size: b), n >= shl(1, 8 * b).
+
+# ---------------------------------------------------------------- a whole slot
+#
+# What a reader finds in a slot, as far as the decision looks: whether the
+# check holds, the format, the bytes that the entries are said to take, and
+# the length that an entry states which begins at a place among them.
+
+relation found(slot: symbol, check_holds: 0..1, format: 0..65535, used: 0..65535) lone per slot.
+relation length_at(slot: symbol, at: integer, length: 0..255) lone per (slot, at).
+
+# The places where an entry begins, and the end of the last one. None lies
+# past the bytes said to be used, and those never past the slot.
+relation begins(slot: symbol, at: integer).
+
+begins(slot: s, at: 0) if
+  found(slot: s, check_holds: 1, format: f, used: u), store_constant(name: :format, value: f),
+  store_constant(name: :entries_bytes, value: r), u <= r.
+begins(slot: s, at: n) if
+  begins(slot: s, at: a), found(slot: s, used: u), store_layout(name: :entry, bytes: e), a + e <= u,
+  length_at(slot: s, at: a, length: l), n = a + e + l, n <= u.
+
+relation whole(slot: symbol).
+
+whole(slot: s) if begins(slot: s, at: u), found(slot: s, used: u).
+
+relation judged(slot: symbol, whole: 0..1) lone per slot.
+
+forbid whole_differs if judged(slot: s, whole: 1), not whole(slot: s).
+forbid whole_differs if judged(slot: s, whole: 0), whole(slot: s).
+forbid entry_past_the_slot if begins(slot: s, at: a), store_constant(name: :entries_bytes, value: r), a > r.
+# A case says what the reader meets at each place that it comes to.
+forbid length_unstated if
+  begins(slot: s, at: a), found(slot: s, used: u), store_layout(name: :entry, bytes: e), a + e <= u,
+  not length_at(slot: s, at: a).
+
+# ---------------------------------------------------------------- a value's key
+#
+# The first key_bytes bytes of the SHA-1 of a text: the project's name, the
+# separator and the value's name. It keeps names apart and is no secret.
+
+store_constant(name: :key_bytes, value: b) if store_field(layout: :entry, name: :key, size: b).
+store_text(name: :separator, value: "/").
+
+relation key_of(project: string, value: string, key: string) lone per (project, value).
+relation keyed_text(project: string, value: string, text: string) lone per (project, value).
+
+keyed_text(project: p, value: v, text: t) if
+  key_of(project: p, value: v), store_text(name: :separator, value: x), t = cat(p, x, v).
+
+# With a separator in a name two pairs of names could have one text.
+forbid separator_in_name if key_of(project: p), store_text(name: :separator, value: x), index(p, x) != 0.
+forbid separator_in_name if key_of(value: v), store_text(name: :separator, value: x), index(v, x) != 0.
+
+# An example: a snapshot's turn and entries, and the bytes of its head and
+# its entries.
+relation kept_entry(position: 1..2, key: string, kind: value_kind, value: string) lone per position.
+relation example(turn: integer, bytes: string) lone.
+
+# ---------------------------------------------------------------- a program's values
+#
+# A program's values, each at the greatest length that its line admits, fit
+# one snapshot, so a save never leaves one of them out.
+
+relation program(name: symbol, fits: 0..1) lone per name.
+relation line(program: program, value: string, kind: value_kind, bytes: 0..65535) lone per (program, value).
+
+relation takes(program: program, bytes: integer) lone per program.
+
+takes(program: p, bytes: n) if
+  program(name: p), store_layout(name: :entry, bytes: e), k = count { line(program: p) },
+  s = sum(b) { line(program: p, bytes: b) }, n = k * e + s.
+
+forbid number_of_another_width if
+  line(value: v, kind: :number, bytes: b), store_constant(name: :number_bytes, value: n), b != n.
+forbid values_past_the_slot if
+  program(name: p, fits: 1), takes(program: p, bytes: n), store_constant(name: :entries_bytes, value: r), n > r.
+forbid values_within_the_slot if
+  program(name: p, fits: 0), takes(program: p, bytes: n), store_constant(name: :entries_bytes, value: r), n <= r.
+
+# ---------------------------------------------------------------- the range
+#
+# One count of units serves every chip that has a range. A slot is whole write
+# blocks, and a unit whole slots.
+
+store_constant(name: :range_units, value: n) if store_range(units: n).
+store_constant(name: :unit_slots, value: e / s) if
+  store_range(chip: c), chip(name: c, erase_bytes: e), store_constant(name: :slot_bytes, value: s).
+
+forbid unit_not_slots if
+  store_range(chip: c), chip(name: c, erase_bytes: e), store_constant(name: :slot_bytes, value: s), e mod s != 0.
+forbid slot_not_blocks if
+  store_range(chip: c), chip(name: c, write_bytes: w), store_constant(name: :slot_bytes, value: s), s mod w != 0.
+
+# ---------------------------------------------------------------- when a save begins
+#
+# Times are in milliseconds.
+
+store_constant(name: :rest_ms, value: 250).     # the values have not changed for this long,
+store_constant(name: :latest_ms, value: 5000).  # or the first change not saved is this old
+# The writes that a start has, and the most that powered time gathers: those
+# of the unit that the start's first save erases.
+store_constant(name: :allowance, value: n) if store_constant(name: :unit_slots, value: n).
+
+# ---------------------------------------------------------------- wear
+
+relation wear_figure(name: symbol, value: integer) lone per name.
+
+wear_figure(name: :life_years, value: 10).          # of power, that the range lasts at the least
+wear_figure(name: :year_seconds, value: 31557600).  # 365.25 days
+wear_figure(name: :pace_step_ms, value: 1000).      # a pace is whole steps
+
+relation life(ms: integer) lone.
+
+life(ms: y * s * 1000) if wear_figure(name: :life_years, value: y), wear_figure(name: :year_seconds, value: s).
+
+# The erases that the maker's sheet states for a unit of the flash that the
+# range lies in. The RP2040's is the W25Q16JV of a Pico and a Pico W; another
+# board's part has its own.
+relation unit_erases(chip: chip, erases: integer) lone per chip.
+
+unit_erases(chip: :rp2040, erases: 100000).
+
+forbid range_without_erases if store_range(chip: c), not unit_erases(chip: c).
+forbid erases_without_range if unit_erases(chip: c), not store_range(chip: c).
+
+# The writes that a range takes in its life: each erase of a unit admits one
+# to each of its slots.
+relation range_writes(chip: chip, writes: integer) lone per chip.
+
+range_writes(chip: c, writes: n * k * e) if
+  store_range(chip: c, units: n), store_constant(name: :unit_slots, value: k), unit_erases(chip: c, erases: e).
+
+# The powered time that earns one write, so that the life takes no more writes
+# than the range has: rounded up, since a shorter pace would wear it out.
+relation pace(chip: chip, ms: integer) lone per chip.
+
+pace(chip: c, ms: p) if
+  range_writes(chip: c, writes: w), life(ms: l), wear_figure(name: :pace_step_ms, value: s),
+  p = (l + w * s - 1) / (w * s) * s.
+
+store_constant(name: n, value: p) if pace(chip: c, ms: p), n = symbol(cat(string(c), "_pace_ms")).
+
+forbid pace_wears_out if pace(chip: c, ms: p), range_writes(chip: c, writes: w), life(ms: l), p * w < l.
+forbid pace_past_the_least if
+  pace(chip: c, ms: p), range_writes(chip: c, writes: w), life(ms: l), wear_figure(name: :pace_step_ms, value: s),
+  (p - s) * w >= l.
+forbid pace_not_steps if pace(chip: c, ms: p), wear_figure(name: :pace_step_ms, value: s), p mod s != 0.
+
+# Each save takes a turn, and a range takes no more saves than writes. So a
+# range that began empty wears out before its turns do.
+store_constant(name: :greatest_turn, value: shl(1, 8 * b) - 1) if store_field(layout: :head, name: :turn, size: b).
+
+forbid turn_runs_out if
+  range_writes(chip: c, writes: w), store_constant(name: :greatest_turn, value: g), w > g.

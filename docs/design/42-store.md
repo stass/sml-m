@@ -120,11 +120,11 @@ The store holds one **sequence** of entries in RAM: all that the board keeps. A 
 
 A save makes the sequence anew. In front stand the running program's kept values; behind them the other entries, in their order, without those whose keys stand in front. The sequence is cut before the first entry that does not fit, and what is cut is gone for good: the store has no other record of it. So an entry leaves only when a value is set under its key or when room runs out, oldest saved first, one at a time. A start, and a program that sets nothing, write nothing.
 
-A slot takes some eighteen numbers. The build and the load hold a program's values, at their greatest lengths, to the room of one snapshot, so they always fit.
+A snapshot takes seventeen numbers. The build and the load hold a program's values, at their greatest lengths, to the room of one snapshot, so they always fit.
 
 ### The range
 
-The store's **range** is sixteen erase **units** of the board's flash, on every chip. Each is divided into **slots** of 256 bytes, and a snapshot is one slot's. A slot is **whole** if its bytes pass the check and every length lies within it; each is judged by itself, where it lies.
+The store's **range** is sixteen erase **units** of the board's flash, on every chip. Each is divided into **slots** of 256 bytes, and a snapshot is one slot's. A slot is **whole** if its bytes pass the check, it states this release's format and every length lies within it; each is judged by itself, where it lies.
 
 **The reader** takes the newest whole snapshot: the one of the greatest turn, and of equal turns the one that lies last in the range. That is one order for any bytes. A range with no whole snapshot keeps nothing.
 
@@ -158,7 +158,7 @@ A save is **owed** when a value has changed or has become kept since the last on
 
 - **Rest** makes one save of a color dragged on a phone. **The latest time** is for a value that never rests, such as a noisy reading kept in every pass.
 - **The allowance** is a count of writes. A start has sixteen, as many as the unit that its first save erases; powered time earns one for each **pace**, up to sixteen; each write spends one before it begins.
-- **The pace** is derived: ten years of power, over the writes that the range takes in its life, which are its slots times the erases that the part's sheet states for a unit.
+- **The pace** is derived: ten years of power, over the writes that the range takes in its life, which are its slots times the erases that the part's sheet states for a unit, rounded up to a whole second.
 
 So powered time takes no more erases than ten years allow, and each start that saves adds one at the most. Sixteen units last through 1,600,000 such starts on a flash good for 100,000 erases, 160,000 on the nRF52 parts and 80,000 on the nRF54L15: at twenty starts a day, eleven years on the least of them. A ready-made firmware that hangs does not add to them: the start that its watchdog brings runs no program (section 28).
 
@@ -201,7 +201,7 @@ Files, values of other types (`store_values_of_any_type`), kept values of two ap
 | On a memory that keeps the rules, a start reads the save that ended last, or one that was cut or failed behind it, and what a start has read stands until a later save | One order names the newest; the erase falls on the unit behind it; a range that was not read whole is never written | The first whole slot taken; a failed read taken for an empty range | `OldOrNew`, `LaterSaveStands`, `OneAnswer`, `UnreadIsFirst` |
 | A save keeps the other entries in their order, up to the first that has no room, and what it drops does not return | One function makes the sequence, and there is no other record | Entries kept beside the sequence | `OthersStay`, `StartChangesNothing` |
 | Each write goes once to a slot that this start erased, and the newest's unit is never erased | The first save of a start erases, and saving goes on only behind operations that succeeded | A save into a unit that the start found; an erase taken as done because it reads erased | `WrittenOnce`, `HeadStays` |
-| A program is handed what is kept under its keys, and no entry of another key or kind, or longer than its line | The entry states all three, and they are compared whole | A kind or length taken on trust | `KeptIsHanded`, `NoForeign`, the fuzz target |
+| A program is handed what is kept under its keys, and no entry of another key or kind, or of a length that its line does not admit, which for a number is any but its own | The entry states all three, and they are compared whole | A kind or length taken on trust | `KeptIsHanded`, `NoForeign`, the fuzz target |
 | Powered time and starts that save bound the erases | Only a value that was set owes a save, every write is charged before it begins, and a unit is left only when full | A start that saves what it read; a second try behind a failure; a pace written by hand | `OnlySetsWrite`, `EraseEarned`, the counts in logical time |
 | The store changes no byte outside its range | Operations name a unit and a slot, no address | A range that shares a unit with the slot | `spec/slot`'s broken sample; the build check that admits flash routines in the store's port file alone |
 | Any bytes in the range are read within bounds, and a turn never wraps | One function reads a slot, with checked arithmetic | A length used before it is bounded | The fuzz target, `TurnsRise` |

@@ -1,0 +1,45 @@
+# What a slot reads as, and whether it is a whole snapshot.
+
+found(slot: :nothing_kept, check_holds: 1, format: 1, used: 0).
+judged(slot: :nothing_kept, whole: 1).
+
+found(slot: :two, check_holds: 1, format: 1, used: 27).
+length_at(slot: :two, at: 0, length: 4).
+length_at(slot: :two, at: 14, length: 3).
+judged(slot: :two, whole: 1).
+
+# A value of no bytes ends where its entry's first bytes do.
+found(slot: :empty_value, check_holds: 1, format: 1, used: 10).
+length_at(slot: :empty_value, at: 0, length: 0).
+judged(slot: :empty_value, whole: 1).
+
+found(slot: :full, check_holds: 1, format: 1, used: 244).
+length_at(slot: :full, at: 0, length: 234).
+judged(slot: :full, whole: 1).
+
+found(slot: :damaged, check_holds: 0, format: 1, used: 27).
+judged(slot: :damaged, whole: 0).
+
+found(slot: :other_format, check_holds: 1, format: 2, used: 0).
+judged(slot: :other_format, whole: 0).
+
+# The entries are said to take a byte more than the slot has for them.
+found(slot: :used_past_slot, check_holds: 1, format: 1, used: 245).
+length_at(slot: :used_past_slot, at: 0, length: 235).
+judged(slot: :used_past_slot, whole: 0).
+
+# The last value ends a byte past the bytes that are used.
+found(slot: :value_past_used, check_holds: 1, format: 1, used: 27).
+length_at(slot: :value_past_used, at: 0, length: 4).
+length_at(slot: :value_past_used, at: 14, length: 4).
+judged(slot: :value_past_used, whole: 0).
+
+# Behind the last entry stand fewer bytes than the first ones of another.
+found(slot: :entry_cut, check_holds: 1, format: 1, used: 23).
+length_at(slot: :entry_cut, at: 0, length: 4).
+judged(slot: :entry_cut, whole: 0).
+
+# The last value ends a byte past the slot, which the bytes used do not say.
+found(slot: :value_past_slot, check_holds: 1, format: 1, used: 244).
+length_at(slot: :value_past_slot, at: 0, length: 235).
+judged(slot: :value_past_slot, whole: 0).
