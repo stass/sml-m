@@ -33,6 +33,15 @@ pwm_block_give_pad(uint32_t pad, bool to_slice)
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 }
 
+/* Whether the pad carries its slice. */
+static inline bool
+pwm_block_given(uint32_t pad)
+{
+	return ((io_bank0_hw->io[pad].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >>
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB ==
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PWM_A_0);
+}
+
 /* The level of the pad's output, which the slice takes when it wraps. */
 static inline void
 pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)

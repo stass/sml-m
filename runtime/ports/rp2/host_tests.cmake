@@ -100,26 +100,33 @@ foreach(seed_case IN ITEMS "" "SEED_CHANCE_UNBOUNDED|a wait past the limit"
 	endif()
 endforeach()
 
-# The driver of the PWM outputs over a model of the slices: the place of an output,
-# and an engine that is given up with loads due.  Its seed follows the word of every
-# slice at the interrupt of one.
-foreach(variant IN ITEMS plain SEED_EVERY_WORD_FOLLOWED)
-	string(TOLOWER ${variant} name)
-	set(name rp2040_pwm_places_${name})
+# The driver of the PWM outputs over a model of the slices, for the RP2040 and for each
+# package of the RP2350: the place of an output, an engine that is given up with loads
+# due, and two engines in turn on the pads of one slice.  Its seeds follow the word of
+# every slice at the interrupt of one; leave the slice on the pad that the first engine
+# held; and give the larger package the smaller one's map of slices, by which GP40 does
+# not find GP32.
+foreach(test IN ITEMS "rp2040_pwm_places_plain|rp2040||" "rp2350_pwm_places_plain|rp2350||"
+    "rp2350b_pwm_places_plain|rp2350||SMLM_RP2350B"
+    "rp2040_pwm_places_seed_every_word_followed|rp2040|a pad that the chip has|SMLM_RP2_SEED_EVERY_WORD_FOLLOWED"
+    "rp2040_pwm_places_seed_slice_left_on_pad|rp2040|pad carries the next one's wave|SMLM_RP2_SEED_SLICE_LEFT_ON_PAD"
+    "rp2350b_pwm_places_seed_rp2040_counters|rp2350|pad at the next one's configuration|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS")
+	string(REPLACE "|" ";" test "${test}")
+	list(POP_FRONT test name chip finding)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_pwm_places.c
 	    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c)
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/pwm_model.h)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
-	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${CMAKE_CURRENT_LIST_DIR}/${chip} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
+	target_compile_definitions(${name} PRIVATE ${test})
 	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
-	if(NOT variant STREQUAL plain)
-		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
+	if(finding)
 		set_tests_properties(${name} PROPERTIES
-		    PASS_REGULAR_EXPRESSION "a pad that the chip has")
+		    PASS_REGULAR_EXPRESSION "${finding}")
 	endif()
 endforeach()
 

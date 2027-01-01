@@ -722,6 +722,64 @@ given_up(void)
 	return (true);
 }
 
+/*
+ * An engine with the first output is given up, whose wave ended under end, and the next
+ * engine has the other output, of the same slice.  A pad that the wave was held on is
+ * released at that configuration, and one at a level of the processor's stays driven;
+ * and the other's wave moves neither.
+ */
+static bool
+in_turn(uint32_t first, uint32_t end, uint32_t next)
+{
+	const bool kept = end != SMLM_KINDS_END_Pwm_output_hold;
+	const uint32_t pad = pad_of(first);
+	uint64_t until;
+	bool high;
+
+	begin(first, end);
+	if (!set(first, 100000, 25000) || !makes(pad, 100000, 25000))
+		return (fail("the first engine's wave, pad", pad));
+	finish(first);
+	smlm_port_test_quiesce();
+	begin(next, SMLM_KINDS_END_Pwm_output_release);
+	if (driven(pad) != kept)
+		return (fail(kept ? "a level that is gone, pad" :
+		    "driven behind its engine, pad", pad));
+	if (!set(next, 200000, 150000) || !makes(pad_of(next), 200000, 150000))
+		return (fail("the wave of the next engine, pad", pad_of(next)));
+	high = (sio_hw->gpio_in >> pad & 1u) != 0;
+	until = smlm_rp2_now_us() + 1000;
+	while (smlm_rp2_now_us() < until)
+		if (((sio_hw->gpio_in >> pad & 1u) != 0) != high ||
+		    driven(pad) != kept)
+			return (fail("moves under another's wave, pad", pad));
+	finish(next);
+	smlm_pin_release(pad);
+	return (true);
+}
+
+/* Each two outputs of one slice, in both orders. */
+static bool
+slice_changes_pads(void)
+{
+	uint32_t pairs = 0;
+
+	for (uint32_t i = 0; i < smlm_board.device_count; i++)
+		for (uint32_t j = 0; j < smlm_board.device_count; j++) {
+			if (!is_output(i) || !is_output(j) ||
+			    pad_of(i) == pad_of(j) ||
+			    SMLM_CHIP_PWM_COUNTER_OF(pad_of(i)) !=
+			    SMLM_CHIP_PWM_COUNTER_OF(pad_of(j)))
+				continue;
+			pairs++;
+			if (!in_turn(i, SMLM_KINDS_END_Pwm_output_hold, j) ||
+			    !in_turn(i, SMLM_KINDS_END_Pwm_output_low, j))
+				return (false);
+		}
+	smlm_port_test_value(CASE, "pairs of pads of one slice", pairs);
+	return (pairs != 0 || fail("no pair of pads of one slice", 0));
+}
+
 /* No device interrupts here. */
 void
 smlm_port_test_device_irq(void)
@@ -734,5 +792,6 @@ smlm_port_test_run(void)
 	return (smlm_port_test_report(CASE, priorities() &&
 	    every_entry() && waves() &&
 	    high_sweep() && period_sweep() && replaced() && ends() &&
-	    levels() && refusals() && costs() && given_up()));
+	    levels() && refusals() && costs() && given_up() &&
+	    slice_changes_pads()));
 }

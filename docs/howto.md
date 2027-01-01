@@ -4465,7 +4465,8 @@ Run from repo root.
   `pwm_wave.h` by the chip's clock (`SMLM_CHIP_CLOCK_HZ`, `chip.h`; pure, host tests
   `rp2040_pwm_wave_*`, `rp2350_pwm_wave_*`); an output's state = its place
   (`smlm_rp2_output_t`, `rp2/board.h`), host test `rp2040_pwm_places_*`
-  (`test_pwm_places.c` over `pwm_model.h`: guards, an engine given up w/ loads due).
+  (`test_pwm_places.c` over `pwm_model.h`: guards, an engine given up w/ loads due, two engines in turn on one slice's pads;
+  also `rp2350_*`, `rp2350b_*` = the chip's two packages).
   Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
   machine + DMA hand over the length of every high + low time of a pad, 2 cycles
   a step, nothing wired; another slice cannot count the pad: a GPIO reaches its

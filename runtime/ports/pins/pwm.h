@@ -35,7 +35,9 @@ static_assert(SMLM_PINS <= UINT8_MAX + 1, "a pad's number in a place");
  * place, or on a port that keeps nothing there as SMLM_NUMBER_STATE of its pad.
  *
  * smlm_pwm_release leaves the pad as smlm_pin_release does and its counter
- * ready, whatever either held; it comes before the other two.  smlm_pwm_level
+ * ready, whatever either held.  It leaves so every other pad that the counter
+ * still reaches, which an engine that is gone held.  It comes before the other
+ * two.  smlm_pwm_level
  * ends the wave and drives the pad at the level.
  *
  * smlm_pwm_wave gives the pad the wave of the nearest period and high time that

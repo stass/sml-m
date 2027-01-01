@@ -19,6 +19,7 @@
 #include "pwm_wave.h"
 
 void		pwm_block_give_pad(uint32_t pad, bool to_slice);
+bool		pwm_block_given(uint32_t pad);
 void		pwm_block_level(uint32_t number, uint32_t pad, uint32_t level);
 void		pwm_block_load(uint32_t number, uint32_t pad,
 		    const smlm_rp2_wave_t *wave);

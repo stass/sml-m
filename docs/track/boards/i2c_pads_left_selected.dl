@@ -1,14 +1,26 @@
-item(id: :i2c_pads_left_selected, title: "An engine's I2C pads stay the controller's when the next engine has the bus on another pair", severity: :medium) {
+item(id: :i2c_pads_left_selected, title: "An engine's I2C pads stay the controller's when the next engine has the bus on another pair", severity: :high) {
+  tag(name: :security).
   idea(name: :pair_released_before_the_next, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, a second engine reads the same part on GP8/GP9 only if the first pair was given back", verdict: :untested, evidence: "").
+  idea(name: :write_reaches_the_old_pair, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, and a part left wired there, what a second engine writes through a bus of GP8/GP9 appears on GP4 and GP5 too, and the part there takes it where both parts have one address; settled by a host case over the bus's model, or on a board by a state machine that reads GP4 and GP5 during the second engine's write", verdict: :untested, evidence: "").
   body(text: """
     A peripheral that is selected on several pads sees the OR of them (RP2040 datasheet,
     2.19.2). i2c_block_claim (runtime/ports/rp2/i2c_block.h) selects a pair and nothing
     lets go of it, so behind an engine that is given up the old pair, held high by its
     pull-ups, hides the new one where both are the same controller's: every bit reads 1.
+
+    The same pads carry what the controller sends, which is inferred and was not seen: a
+    peripheral's output appears on every pad that selects it (the datasheet says so of a PWM
+    slice, 4.5.2, and of the inputs alone in general). So the address that the next engine's
+    program calls on GP8/GP9 is called on GP4/GP5 too; and where a part has that address on
+    both pairs, both answer, which the OR of them passes on, and every byte written goes to
+    both: a program writes to a part on pads that it was not given. That is why this is a
+    fault of security.
+
     Read from the code, not seen. The ready-made firmware makes one engine in a start, so it
     is not reached there. The serial line gives its pads back as the next engine configures
     its first half (uart.c, free_pads); the bus could do the same. Design 13, "Ends", asks
     it of every driver: a configuration takes what its unit occupies from a pad that is not
-    its device's. pwm_slice_left_on_a_held_pad is the same fault of a PWM slice.
+    its device's. pwm_slice_left_on_a_held_pad was the same fault of a PWM slice, and
+    free_pads of pwm.c is its answer.
     """).
 }

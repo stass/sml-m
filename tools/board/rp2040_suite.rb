@@ -198,6 +198,8 @@ module Rp2040Suite
                failed_at("board_pwm: a pulse of neither wave, cycles", "board_pwm: a period cut short, cycles")),
     plain_case("PWM outputs, seed: a load that outlives its engine", "seed_load_left_due",
                failed_at("board_pwm: the memory of an engine that was given up")),
+    plain_case("PWM outputs, seed: a slice left on the pad of an engine that is gone", "seed_slice_left_on_pad",
+               failed_at("board_pwm: driven behind its engine, pad")),
     plain_case("timed pulses, by the board's entry, alone and beside the rest", "recorder", outcome(:passed)),
     plain_case("timed pulses, seed: a pulse that is short", "seed_short_pulse",
                failed_at(*BoardSuite::RECORDER_FAILURES["seed_short_pulse"])),

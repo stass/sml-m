@@ -87,12 +87,34 @@ stop(smlm_rp2_output_t *output, uint32_t number)
 	pwm_block_listen();
 }
 
+/*
+ * The slice reaches no pad but the output's.  A slice appears on every pad that
+ * selects it, on each of its halves, and one engine has one output of it: so another
+ * pad that still selects it was held by an engine that is gone.
+ */
+static void
+free_pads(const smlm_rp2_output_t *output, uint32_t number)
+{
+#ifndef SMLM_RP2_SEED_SLICE_LEFT_ON_PAD
+	/* Left out by a seeded fault: the other pad carries what the slice does next. */
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+		if (pad != output->place.pad &&
+		    SMLM_CHIP_PWM_COUNTER_OF(pad) == number &&
+		    pwm_block_given(pad))
+			smlm_pin_release(pad);
+#else
+	(void)output;
+	(void)number;
+#endif
+}
+
 void
 smlm_pwm_release(void *handed)
 {
 	smlm_rp2_output_t *const output = handed;
 	const uint32_t number = take(output);
 
+	free_pads(output, number);
 	smlm_pin_release(output->place.pad);
 	stop(output, number);
 }

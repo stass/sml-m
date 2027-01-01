@@ -685,7 +685,8 @@ smlm_rp2040_port_test(pins_pico_w "${pins}" picos
 
 # The PWM outputs, each wave measured through its pad by a state machine, with
 # the seeds of a high time one count off, of a period written while the wave runs,
-# and of a quiesce that leaves a load due.
+# of a quiesce that leaves a load due, and of a slice left on the pad that the engine
+# before held.
 smlm_rp2040_port_test(pwm test_pwm.c engine)
 smlm_rp2040_port_test(seed_high_one_off "test_pwm.c;pwm.c" engine
     SMLM_RP2_SEED_HIGH_ONE_OFF)
@@ -693,9 +694,12 @@ smlm_rp2040_port_test(seed_wave_at_once "test_pwm.c;pwm.c" engine
     SMLM_RP2_SEED_WAVE_AT_ONCE)
 smlm_rp2040_port_test(seed_load_left_due "test_pwm.c;clock.c" engine
     SMLM_RP2_SEED_LOAD_LEFT_DUE)
+smlm_rp2040_port_test(seed_slice_left_on_pad "test_pwm.c;pwm.c" engine
+    SMLM_RP2_SEED_SLICE_LEFT_ON_PAD)
 # No engine runs in these: the room is the test's own.
 set_target_properties(rp2040_pwm rp2040_seed_high_one_off
-    rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
+    rp2040_seed_wave_at_once rp2040_seed_load_left_due rp2040_seed_slice_left_on_pad
+    PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The recorder of timed pulses by its entry in the Pico's table.
 smlm_rp2_recorder_tests(rp2040 board_pico.c recorder_tests)
