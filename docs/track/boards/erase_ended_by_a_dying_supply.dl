@@ -1,0 +1,21 @@
+item(id: :erase_ended_by_a_dying_supply, title: "A flash that has lost its state can read as ready, so an erase cut by the supply can be called ended", severity: :medium) {
+  body(text: """
+    The boot ROM waits for an erase by reading the flash's status register until its lowest bit
+    is zero (pico-bootrom-rp2040 b2, bootrom/program_flash_generic.c, flash_wait_ready). Below
+    its write inhibit voltage, between 2.0 and 1.0 V, the W25Q16JV is in reset and answers
+    nothing (its sheet, revision G, 10.3), and the RP2040 runs on for some of that fall. So the
+    port can answer that an erase has ended which the supply cut short. A write is held to its
+    pages as they then read; an erase is not.
+
+    Whoever writes behind such an erase, on the same dying supply, writes into a unit that no
+    erase completed, which every rule of design 42's memory excludes: "A unit whose erase a cut
+    ended need not be settled: the writer writes into none before an erase of it has completed".
+    The store's first save of a start is an erase and a write in one go, so a cut in it can meet
+    this. The cut rig counts such an end for none and never has the Pico follow an erase with
+    a write by itself, so its runs do not ask for it.
+    """).
+  idea(name: :erase_and_write_in_one_go, claim: "With the power cut in an erase that a write follows at once, no page written behind it reads whole at one start and otherwise at a later one; settled by a command of the rig's for the two together, its account holding every page of the unit as one whose erase was cut",
+       verdict: :untested, evidence: "").
+  idea(name: :erase_held_to_blank, claim: "An erase that answers only once its unit reads erased, past the cache, twice, is never called ended by a supply that is going: a reading costs some hundred microseconds for a unit",
+       verdict: :untested, evidence: "").
+}

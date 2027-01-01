@@ -762,6 +762,14 @@ endfunction()
 smlm_rp2_link(rp2040_flash test_flash.c console 30000000)
 smlm_rp2040_writes_flash(rp2040_flash)
 smlm_rp2_bound(rp2040_flash)
+# The Pico's half of the rig that cuts its power (cut/README.md), and its seed, which writes
+# a byte more than it was asked for.
+foreach(name IN ITEMS cut_pico seed_cut_spills)
+	smlm_rp2_link(rp2040_${name} cut/cut_pico.c plain SMLM_NEVER)
+	smlm_rp2040_writes_flash(rp2040_${name})
+	smlm_rp2_bound(rp2040_${name})
+endforeach()
+target_compile_definitions(rp2040_seed_cut_spills PRIVATE SMLM_RP2_SEED_CUT_SPILLS)
 
 function(smlm_rp2040_port_test name test port)
 	smlm_rp2_port_test(rp2040_${name} "${test}" ${port} ${ARGN})

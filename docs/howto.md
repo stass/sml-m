@@ -5942,6 +5942,15 @@ Run from repo root.
   (`test_flash.c`). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
   (`smlm_rp2040_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
   span + all it calls in SRAM. Range = `store_range` in `spec/slot`.
+* Power cut in an operation on a Pico's flash: `runtime/ports/rp2/cut/` (README = wiring, risks,
+  what a count means): `cut_pico.c` (RP2040, in flash, serial line only), `cut_board.c` (Pico 2, in
+  SRAM, USB + line), hardware in `pico_block.h` / `board_block.h`. Host side `tools/board/cut_power.rb`
+  (rig + run), `cut_plan.rb` (which op, when), `cut_account.rb` (rules); test `test_cut_power.rb`
+  (`check-runner`). `rp2_cut_rig` in the host suite = that program over both firmwares as they are,
+  on a played supply + flash (`test_rig.{c,rb}`). Run: `make cut-pico RP2040_CONFIG=F CUTTER_CONFIG=F
+  CUTS=N BOARD_LOGS=DIR`, both configs w/ a `place` line; log = JSON lines; `CUT_FLAGS=--planted` =
+  seed firmware, must end in `BREACH confined`; exit 2 = rig trouble or too few cuts half done. `uhubctl` cuts no
+  power at the owner's hub.
 * RP2040 engine (`runtime/ports/rp2/`): `clock.c` (raw 64-bit timer; the
   engine's alarm; `init`/`init_scripted`/`quiesce`/`quiet`/`post`),
   `idle.c` (doorbell, idle; feeds the watchdog, sleeps <= 1 s), `timer.h`

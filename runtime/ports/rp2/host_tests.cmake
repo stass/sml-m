@@ -131,6 +131,50 @@ foreach(seed_case IN ITEMS "" "SEED_FLASH_UNMASKED|an interrupt is on in the spa
 	endif()
 endforeach()
 
+# The rig that cuts a Pico's power (cut/README.md), played: the computer's program over the
+# firmwares of both boards as they are.  The seed is a Pico that writes a byte more than it
+# was asked for, in the page behind; and a byte that the line damages is no breach.
+find_package(Threads REQUIRED)
+foreach(seed_case IN ITEMS "|no breach" "_seed_spills|breach: confined")
+	string(REGEX MATCH "^([^|]*)[|](.*)$" seed_case "${seed_case}")
+	set(name rp2_cut_rig${CMAKE_MATCH_1})
+	set(wanted "${CMAKE_MATCH_2}")
+	add_library(${name}_pico OBJECT ${CMAKE_CURRENT_LIST_DIR}/cut/cut_pico.c)
+	target_compile_definitions(${name}_pico PRIVATE
+	    smlm_rp2_main=smlm_cut_pico_main
+	    smlm_rp2_run_deadline_us=smlm_cut_pico_deadline_us)
+	if(CMAKE_MATCH_1)
+		target_compile_definitions(${name}_pico PRIVATE
+		    SMLM_RP2_SEED_CUT_SPILLS)
+	endif()
+	add_library(${name}_board OBJECT ${CMAKE_CURRENT_LIST_DIR}/cut/cut_board.c)
+	target_compile_definitions(${name}_board PRIVATE
+	    smlm_rp2_main=smlm_cut_board_main)
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/cut/test_rig.c
+	    ${CMAKE_CURRENT_LIST_DIR}/flash.c)
+	foreach(part IN ITEMS ${name}_pico ${name}_board ${name})
+		target_compile_options(${part} PRIVATE
+		    -include ${CMAKE_CURRENT_LIST_DIR}/cut/rig_model.h)
+		target_compile_definitions(${part} PRIVATE SMLM_RP2_BUILD=0x1234u
+		    SMLM_RP2_RUN_DEADLINE_US=SMLM_NEVER)
+		target_include_directories(${part} PRIVATE
+		    ${CMAKE_CURRENT_LIST_DIR}/cut ${CMAKE_CURRENT_LIST_DIR}/host
+		    ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/rp2040)
+		target_link_libraries(${part} PRIVATE smlmicro smlm_run_lines)
+	endforeach()
+	target_link_libraries(${name} PRIVATE ${name}_pico ${name}_board
+	    Threads::Threads)
+	add_test(NAME ${name} COMMAND ${SMLM_RUBY}
+	    ${CMAKE_CURRENT_LIST_DIR}/cut/test_rig.rb $<TARGET_FILE:${name}> 24)
+	set_tests_properties(${name} PROPERTIES TIMEOUT 300
+	    PASS_REGULAR_EXPRESSION "${wanted}"
+	    FAIL_REGULAR_EXPRESSION "a run that met no operation")
+endforeach()
+add_test(NAME rp2_cut_rig_damaged_line COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_LIST_DIR}/cut/test_rig.rb $<TARGET_FILE:rp2_cut_rig> 24 20000)
+set_tests_properties(rp2_cut_rig_damaged_line PROPERTIES TIMEOUT 300
+    PASS_REGULAR_EXPRESSION "trouble: a line of the Pico's came damaged")
+
 # One source of the port sends flash commands at run time, the operations': no other file
 # includes their way to the boot ROM's routines, makes one of its own or names the flash's
 # interface, but for the start, whose way is to the loader, and the probe of the flash.

@@ -1,0 +1,13 @@
+item(id: :cut_rig_two_played_rigs, title: "The rig that cuts a Pico's power is played twice, in Ruby and in C", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    tools/board/test_cut_power.rb plays both boards in Ruby (class Boards, some 170 lines), with a
+    fault of the flash or of the rig for each case. runtime/ports/rp2/cut/test_rig.c plays the
+    hardware under the real firmwares of both, with two faults. The second could take the faults
+    of the first as arguments and replace it; the account's own cases need neither. It costs
+    the runner's checks their independence of a built runtime, and some ten seconds a case.
+
+    CutAccount::Page has seven fields, of which fresh, stirred and older each belong to one kind:
+    a type for each kind would make the other mixtures impossible.
+    """).
+}

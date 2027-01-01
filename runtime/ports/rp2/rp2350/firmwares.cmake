@@ -458,3 +458,16 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 		    PASS_REGULAR_EXPRESSION "${finding}")
 	endif()
 endforeach()
+
+# The half of the rig that cuts a Pico's power (cut/README.md), on a Pico 2: in SRAM, so
+# that it leaves the board's flash as it was.
+if(NOT SMLM_CORE STREQUAL "hazard3")
+	smlm_rp2350_link(rp2350_cut_board cut/cut_board.c console SMLM_NEVER)
+	target_sources(rp2350_cut_board PRIVATE analog.c)
+	target_include_directories(rp2350_cut_board PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
+	target_link_libraries(rp2350_cut_board PRIVATE smlm_kinds)
+	set_target_properties(rp2350_cut_board PROPERTIES SMLM_IN_SRAM ON)
+	smlm_rp2_bound(rp2350_cut_board)
+endif()

@@ -74,7 +74,7 @@ comma = ,
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-writers zephyr-nrf54l15-programs \
-	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load board-host-smlm \
+	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load cut-pico board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
 
@@ -216,6 +216,10 @@ help:
 	@echo 'make board                 the board cases on the boards configured'
 	@echo '                           (NRF54L15_CONFIG=, ALIF_HP_CONFIG=,'
 	@echo '                           RP2040_CONFIG= their files; ARM_TOOLCHAIN= as check-nrf54l15)'
+	@echo 'make cut-pico              cut a Pico'"'"'s power within writes and erases of its'
+	@echo '                           flash, CUTS times, by a Pico 2 wired to it'
+	@echo '                           (runtime/ports/rp2/cut/README.md, RP2040_CONFIG='
+	@echo '                           CUTTER_CONFIG=)'
 	@echo 'make board-rp2040-load     the slowest load of a full slot on a board'
 	@echo '                           (RP2040_BOARD=kb2040 or pico, RP2040_CONFIG=)'
 	@echo 'Build output: $(BUILD) (set BUILD= to move it)'
@@ -297,6 +301,7 @@ check-runner:
 	$(RUBY) tools/board/test_rp2040_suite.rb
 	$(RUBY) tools/board/test_rp2040_ready_suite.rb
 	$(RUBY) tools/board/test_rp2040_load_suite.rb
+	$(RUBY) tools/board/test_cut_power.rb
 	$(RUBY) tools/board/test_firmware_file.rb
 	$(RUBY) tools/board/test_firmware_flash.rb
 	$(RUBY) tools/board/test_rp2350_rom_search.rb
@@ -2398,6 +2403,20 @@ board-rp2040: check-rp2040 firmware board-host-smlm
 	    --files '$(BUILD)/firmware' \
 	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h'
 	$(call rp2040_load,kb2040)
+
+# Cuts a Pico's power in the midst of writes and erases of its flash, CUTS times, by a
+# Pico 2 that is wired to it (runtime/ports/rp2/cut/README.md), and says whether the flash
+# then held what a memory for kept values has to.  RP2040_CONFIG and CUTTER_CONFIG are the
+# runner's configurations of the two, each with its board's place; CUT_FLAGS=--loaded
+# leaves out the loading, and --planted gives the Pico a firmware that has to be caught.
+CUTS ?= 3000
+cut-pico: build-rp2040 build-rp2350
+	@test -n '$(CUTTER_CONFIG)' || { echo 'make cut-pico: set CUTTER_CONFIG to the configuration of the Pico 2 that cuts' >&2; exit 2; }
+	mkdir -p '$(BOARD_LOGS)'
+	$(RUBY) tools/board/cut_power.rb --pico '$(RP2040_CONFIG)' \
+	    --cutter '$(CUTTER_CONFIG)' --cuts '$(CUTS)' --logs '$(BOARD_LOGS)' \
+	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2' \
+	    --cutter-firmware '$(BUILD)/runtime/rp2350/ports/rp2' $(CUT_FLAGS)
 
 # The slowest load of a full app slot under the watchdog of a board's ready-made
 # firmware, three times, and under one of a shorter period, which must not live
