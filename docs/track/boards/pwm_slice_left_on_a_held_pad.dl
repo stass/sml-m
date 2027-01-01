@@ -1,0 +1,32 @@
+item(id: :pwm_slice_left_on_a_held_pad, title: "A pad that one engine held as a wave carries the wave that the next engine sets on the slice's other pad", severity: :high) {
+  serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
+  tag(name: :security).
+  idea(name: :held_pad_carries_the_next_wave,
+       claim: "On an RP2040 or an RP2350, with an engine that held a wave on GP0 under hold given up and no reset of the chip, a wave that a second engine sets on GP16 appears on GP0 too; settled by the host case of plan row P1.18b, which must fail on the driver before its change, and by the board's case of P1.21",
+       verdict: :untested, evidence: "").
+  body(text: """
+    One output of a PWM slice can be selected on two pads, GPIO n and n + 16, and appears on
+    each that selects it (RP2040 datasheet 4.5.2; RP2350 datasheet 12.5.2). An engine that
+    ends an output under hold leaves its pad with the slice, and the port's quiesce takes the
+    slices' interrupts away and nothing else (runtime/ports/rp2/clock.c, smlm_rp2_quiesce).
+    The next engine's configuration of the slice's other pad releases that pad alone
+    (runtime/ports/rp2/pwm.c, smlm_pwm_release), so the wave that its program sets appears on
+    the first pad too: a program drives a pad that it was not given. With the slice's other
+    output, on GP1, the held pad is driven low instead, since a level is written to the
+    register of both outputs at once (pwm_block.h, pwm_block_level).
+
+    Read from the code and the datasheets, not seen on a board; found by the review of design
+    35 (records:reviews/2026-12-31-waves-analog-and-strips-on-the-pico-2.md@e2976be, H1). The
+    board's handover case takes a pad of another slice on purpose (test_pwm.c, given_up), so
+    it does not meet this. The ready-made firmware makes one engine in a start and does not
+    reach it; a host that gives an engine up and starts another without a reset of the chip
+    does.
+
+    Design 13, "Ends", and design 23, "Devices", state the contract: the configuration of an
+    output takes its slice from every other pad that selects it, by the pads' own registers,
+    and releases that pad, as the serial line does with its UART (uart.c, free_pads). Plan
+    row P1.18b builds it, its failing case first. i2c_pads_left_selected is the same fault of
+    the I2C controller. The drivers of waves of the other ports (runtime/ports/zephyr/pwm.c)
+    have not been read against design 13's rule.
+    """).
+}

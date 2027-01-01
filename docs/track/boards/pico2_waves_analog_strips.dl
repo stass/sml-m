@@ -19,22 +19,32 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no An
 
     Read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip, and shown by
     no run; each is an idea below with the row that settles it. Computed, from the drivers'
-    objects of the RP2040's build and the Interstate 75 W's: under 3 KiB of SRAM for the three
-    kinds and the sensor, and about 1.8 KiB of the engine's tables for the 66 entries.
+    objects of the RP2040's build and the Interstate 75 W's: about 2.6 KiB of SRAM for the
+    three kinds. The arena pays nothing for the table's 65 new entries, since no table of the
+    engine is sized by a board's (runtime/test/test_requests.c, test_tables_of_any_board).
+
+    Two things are recorded on the board with nothing resting on them: what a stopped slice
+    does with a written level, since the load writes it with the counter at the wrap, and
+    what a pad does through a hang's reset, since the firmware gives every pad its rest state
+    before each reset of its own making (P1.24) and a hang is a limit that the page states.
+    The driver's fault that the review of this design found is pwm_slice_left_on_a_held_pad.
 
     Owed by hand, and no part of the item's proof: a strip, a knob and a servo wired to a Pico 2.
     A page says "not tried" of each until a person has tried it.
     """).
   idea(name: :stopped_slice_takes_wrap_at_once,
-       claim: "A stopped slice of the RP2350 goes by a new wrap at once and by a new level only when it wraps, as the RP2040's does, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
+       claim: "A stopped slice of the RP2350 goes by a new wrap at once, as the RP2040's does and pico-sdk says of both, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
        verdict: :untested, evidence: "").
   idea(name: :analog_pad_does_not_leak_on_a2,
-       claim: "With its input buffer off, an analog pad of a chip of revision A2 does not leak (erratum E9), so the converter reads the lower rail under the pad's own pull-down; settled by plan row P1.22 on the Pico 2, whose chip is of that revision, with the input left on as the seed",
+       claim: "With its input buffer off, an analog pad of a chip of revision A2 does not leak (erratum E9), so the converter reads the lower rail under the pad's own pull-down, the pad coming from the upper rail; settled by plan row P1.22 on the Pico 2, whose chip is of that revision, with the input left on by the claim as the seed",
        verdict: :untested, evidence: "").
   idea(name: :no_pad_held_through_a_reset,
-       claim: "A pad that a wave drives high is pulled low at once by a watchdog's reset and stays so in the ROM's loader, since our firmware leaves no pad isolated (datasheet 9.3 and 9.7); the start is written for the other reading, that the pad holds until the next start. Settled by plan row P1.24: the converter reads the pad before the next firmware's start writes a pad",
+       claim: "A pad that is driven high when the watchdog resets a hung firmware is not held high through that reset and the ROM's loader, since our firmware leaves no pad isolated (datasheet 9.3 and 9.7, which do not say it). Plan row P1.24b reads the pad by the converter before the next firmware writes a pad: a high reading refutes this, and a low one says only that the pad was not high at that instant",
        verdict: :untested, evidence: "").
   idea(name: :arena_floor_holds_with_three_kinds,
-       claim: "With the three kinds and the sensor in the Pico 2's table the least arena of the chip is near 428 KiB, in the RISC-V mode, and the floor of 424 KiB holds; settled by the links of plan row P1.20 in both modes",
+       claim: "With the three kinds in the Pico 2's table the least arena of the chip is near 428 KiB, in the RISC-V mode, and the floor of 424 KiB holds; settled by the links of plan row P1.20 in both modes. The sensor's bytes are plan row P1.26's",
+       verdict: :untested, evidence: "").
+  idea(name: :rest_in_the_start_before_the_decision,
+       claim: "If P1.24b shows that a pad holds through a hang's reset, giving every pad its rest state in the start before the watchdog rule's decision, as a panel's latches are cleared there, ends the hold within the start and not with the loader's stay; settled by P1.24b's reading behind such a start",
        verdict: :untested, evidence: "").
 }

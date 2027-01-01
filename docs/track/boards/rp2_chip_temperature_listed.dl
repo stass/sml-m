@@ -9,14 +9,18 @@ item(id: :rp2_chip_temperature_listed, title: "Whether the Pico 2, the Pico and 
     Both chips have the sensor on the converter's input behind the last pad's, with one line
     from volts to degrees in both datasheets (RP2040 4.9.5, RP2350 12.4.6). So the port's part
     is written once for both chips, on the converter's driver: about 0.3 KiB of code in SRAM on
-    the RP2350 and a row in a board's table, and plan row P1.26, of size S. A count of the
+    the RP2350 and a row in a board's table, and plan row P1.26, of size M: the converter's
+    driver writes its control register whole at every call, so the sensor's bias goes into
+    every such word, and the driver has to tell a failed conversion from a count of 0
+    (design 35, "The chip's temperature"). A count of the
     converter is 0.47 of a degree, and a hundredth of the board's reference is over four
     degrees, so a page must say that the answer shows a change and no room's temperature.
 
-    Yes for the Pico 2, the Pico and the Pico W (recommended): the thermometer of design 31
-    runs on all three with nothing wired, and the three boards keep the same lines of a project
-    file. The cost is P1.26, a reading recorded on each board, and on the Picos a change of the
-    ready-made firmware, whose board suite runs again.
+    Yes for the Pico 2, the Pico and the Pico W (recommended): the three boards keep the same
+    lines of a project file, and a program that prints the chip's temperature on the console
+    runs on all three with nothing wired. The cost is P1.26, a reading recorded on each board,
+    and on the Picos a change of the converter's driver and of the ready-made firmware, whose
+    board suite runs again.
 
     Yes for the Pico 2 alone: the smallest addition, and the one board of the two that has what
     the other lacks under the same name.
@@ -26,5 +30,5 @@ item(id: :rp2_chip_temperature_listed, title: "Whether the Pico 2, the Pico and 
 
     Plan rows P1.18 to P1.25 wait for nothing of this.
     """).
-  asks(question: "May the Pico 2 list the chip's temperature as TEMPERATURE in 0.1, and the Pico and the Pico W with it, by one function for both chips (plan row P1.26, small)? Recommended: yes, for all three.").
+  asks(question: "May the Pico 2 list the chip's temperature as TEMPERATURE in 0.1, and the Pico and the Pico W with it, by one function for both chips (plan row P1.26, of medium size)? Recommended: yes, for all three.").
 }

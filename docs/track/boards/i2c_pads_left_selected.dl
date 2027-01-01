@@ -7,6 +7,8 @@ item(id: :i2c_pads_left_selected, title: "An engine's I2C pads stay the controll
     pull-ups, hides the new one where both are the same controller's: every bit reads 1.
     Read from the code, not seen. The ready-made firmware makes one engine in a start, so it
     is not reached there. The serial line gives its pads back as the next engine configures
-    its first half (uart.c, free_pads); the bus could do the same.
+    its first half (uart.c, free_pads); the bus could do the same. Design 13, "Ends", asks
+    it of every driver: a configuration takes what its unit occupies from a pad that is not
+    its device's. pwm_slice_left_on_a_held_pad is the same fault of a PWM slice.
     """).
 }
