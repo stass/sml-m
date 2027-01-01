@@ -1,0 +1,230 @@
+# Heads in bytes, and what a reader takes each page for.
+
+# The head of a start that began with the range's first unit.
+found_page(page: :logger, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :logger, number: 1).
+found_name(page: :logger, position: 1, length: 6, text: "logger").
+found_name(page: :logger, position: 2, length: 8, text: "readings").
+found_name(page: :logger, position: 3, length: 11, text: "temperature").
+found_name(page: :logger, position: 4, length: 8, text: "humidity").
+page_bytes(page: :logger, bytes: "5e406c5901020100066c6f676765720872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :logger, reading: :head).
+
+# Every name of the greatest length, and the last unit of a Pico.
+found_page(page: :widest, check_holds: 1, layout: 1, columns: 8).
+found_number(page: :widest, number: 173).
+found_name(page: :widest, position: 1, length: 23, text: "PPPPPPPPPPPPPPPPPPPPPPP").
+found_name(page: :widest, position: 2, length: 23, text: "TTTTTTTTTTTTTTTTTTTTTTT").
+found_name(page: :widest, position: 3, length: 23, text: "aaaaaaaaaaaaaaaaaaaaaaa").
+found_name(page: :widest, position: 4, length: 23, text: "bbbbbbbbbbbbbbbbbbbbbbb").
+found_name(page: :widest, position: 5, length: 23, text: "ccccccccccccccccccccccc").
+found_name(page: :widest, position: 6, length: 23, text: "ddddddddddddddddddddddd").
+found_name(page: :widest, position: 7, length: 23, text: "eeeeeeeeeeeeeeeeeeeeeee").
+found_name(page: :widest, position: 8, length: 23, text: "fffffffffffffffffffffff").
+found_name(page: :widest, position: 9, length: 23, text: "ggggggggggggggggggggggg").
+found_name(page: :widest, position: 10, length: 23, text: "hhhhhhhhhhhhhhhhhhhhhhh").
+page_bytes(page: :widest, bytes: "55eee9430108ad00175050505050505050505050505050505050505050505050175454545454545454545454545454545454545454545454176161616161616161616161616161616161616161616161176262626262626262626262626262626262626262626262176363636363636363636363636363636363636363636363176464646464646464646464646464646464646464646464176565656565656565656565656565656565656565656565176666666666666666666666666666666666666666666666176767676767676767676767676767676767676767676767176868686868686868686868686868686868686868686868").
+judged(page: :widest, reading: :head).
+
+# Names of one letter, and the greatest number that the field has.
+found_page(page: :shortest, check_holds: 1, layout: 1, columns: 1).
+found_number(page: :shortest, number: 65535).
+found_name(page: :shortest, position: 1, length: 1, text: "Z").
+found_name(page: :shortest, position: 2, length: 1, text: "t").
+found_name(page: :shortest, position: 3, length: 1, text: "x").
+page_bytes(page: :shortest, bytes: "e367e6190101ffff015a01740178").
+judged(page: :shortest, reading: :head).
+
+# Only a column may not have the names of the file's own, which begin in lower case.
+found_page(page: :taken_by_no_column, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :taken_by_no_column, number: 2).
+found_name(page: :taken_by_no_column, position: 1, length: 5, text: "start").
+found_name(page: :taken_by_no_column, position: 2, length: 7, text: "seconds").
+found_name(page: :taken_by_no_column, position: 3, length: 3, text: "a_1").
+found_name(page: :taken_by_no_column, position: 4, length: 5, text: "Start").
+page_bytes(page: :taken_by_no_column, bytes: "1520d91301020200057374617274077365636f6e647303615f31055374617274").
+judged(page: :taken_by_no_column, reading: :head).
+
+# One bit of the check differs.
+found_page(page: :damaged, check_holds: 0, layout: 1, columns: 2).
+found_number(page: :damaged, number: 1).
+found_name(page: :damaged, position: 1, length: 6, text: "logger").
+found_name(page: :damaged, position: 2, length: 8, text: "readings").
+found_name(page: :damaged, position: 3, length: 11, text: "temperature").
+found_name(page: :damaged, position: 4, length: 8, text: "humidity").
+page_bytes(page: :damaged, bytes: "5f406c5901020100066c6f676765720872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :damaged, reading: :broken).
+
+# A page of a later release.
+found_page(page: :later_layout, check_holds: 1, layout: 3, columns: 2).
+found_number(page: :later_layout, number: 1).
+found_name(page: :later_layout, position: 1, length: 6, text: "logger").
+found_name(page: :later_layout, position: 2, length: 8, text: "readings").
+found_name(page: :later_layout, position: 3, length: 11, text: "temperature").
+found_name(page: :later_layout, position: 4, length: 8, text: "humidity").
+page_bytes(page: :later_layout, bytes: "98b09f5e03020100066c6f676765720872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :later_layout, reading: :other).
+
+found_page(page: :no_column, check_holds: 1, layout: 1, columns: 0).
+found_number(page: :no_column, number: 1).
+found_name(page: :no_column, position: 1, length: 6, text: "logger").
+found_name(page: :no_column, position: 2, length: 8, text: "readings").
+page_bytes(page: :no_column, bytes: "cae8cea401000100066c6f676765720872656164696e6773").
+judged(page: :no_column, reading: :other).
+
+found_page(page: :nine_columns, check_holds: 1, layout: 1, columns: 9).
+found_number(page: :nine_columns, number: 1).
+found_name(page: :nine_columns, position: 1, length: 1, text: "p").
+found_name(page: :nine_columns, position: 2, length: 1, text: "t").
+found_name(page: :nine_columns, position: 3, length: 1, text: "a").
+found_name(page: :nine_columns, position: 4, length: 1, text: "b").
+found_name(page: :nine_columns, position: 5, length: 1, text: "c").
+found_name(page: :nine_columns, position: 6, length: 1, text: "d").
+found_name(page: :nine_columns, position: 7, length: 1, text: "e").
+found_name(page: :nine_columns, position: 8, length: 1, text: "f").
+found_name(page: :nine_columns, position: 9, length: 1, text: "g").
+found_name(page: :nine_columns, position: 10, length: 1, text: "h").
+found_name(page: :nine_columns, position: 11, length: 1, text: "i").
+page_bytes(page: :nine_columns, bytes: "2a075e2f0109010001700174016101620163016401650166016701680169").
+judged(page: :nine_columns, reading: :other).
+
+# A table's name of 24 characters: nothing behind it is looked at.
+found_page(page: :long_name, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :long_name, number: 1).
+found_name(page: :long_name, position: 1, length: 6, text: "logger").
+found_name(page: :long_name, position: 2, length: 24, text: "rrrrrrrrrrrrrrrrrrrrrrrr").
+page_bytes(page: :long_name, bytes: "bd3e25cf01020100066c6f67676572187272727272727272727272727272727272727272727272720b74656d70657261747572650868756d6964697479").
+judged(page: :long_name, reading: :other).
+
+found_page(page: :long_last_name, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :long_last_name, number: 1).
+found_name(page: :long_last_name, position: 1, length: 6, text: "logger").
+found_name(page: :long_last_name, position: 2, length: 8, text: "readings").
+found_name(page: :long_last_name, position: 3, length: 11, text: "temperature").
+found_name(page: :long_last_name, position: 4, length: 24, text: "hhhhhhhhhhhhhhhhhhhhhhhh").
+page_bytes(page: :long_last_name, bytes: "dfeca9d601020100066c6f676765720872656164696e67730b74656d706572617475726518686868686868686868686868686868686868686868686868").
+judged(page: :long_last_name, reading: :other).
+
+found_page(page: :empty_name, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :empty_name, number: 1).
+found_name(page: :empty_name, position: 1, length: 6, text: "logger").
+found_name(page: :empty_name, position: 2, length: 8, text: "readings").
+found_name(page: :empty_name, position: 3, length: 0, text: "").
+page_bytes(page: :empty_name, bytes: "bec7885001020100066c6f676765720872656164696e6773000868756d6964697479").
+judged(page: :empty_name, reading: :other).
+
+found_page(page: :digit_first, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :digit_first, number: 1).
+found_name(page: :digit_first, position: 1, length: 6, text: "logger").
+found_name(page: :digit_first, position: 2, length: 8, text: "readings").
+found_name(page: :digit_first, position: 3, length: 3, text: "2nd").
+found_name(page: :digit_first, position: 4, length: 8, text: "humidity").
+page_bytes(page: :digit_first, bytes: "2d1f90b401020100066c6f676765720872656164696e677303326e640868756d6964697479").
+judged(page: :digit_first, reading: :other).
+
+found_page(page: :line_first, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :line_first, number: 1).
+found_name(page: :line_first, position: 1, length: 7, text: "_logger").
+found_name(page: :line_first, position: 2, length: 8, text: "readings").
+found_name(page: :line_first, position: 3, length: 11, text: "temperature").
+found_name(page: :line_first, position: 4, length: 8, text: "humidity").
+page_bytes(page: :line_first, bytes: "e6ca3e8c01020100075f6c6f676765720872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :line_first, reading: :other).
+
+# What a spreadsheet would take for a formula.
+found_page(page: :formula, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :formula, number: 1).
+found_name(page: :formula, position: 1, length: 6, text: "logger").
+found_name(page: :formula, position: 2, length: 8, text: "readings").
+found_name(page: :formula, position: 3, length: 11, text: "temperature").
+found_name(page: :formula, position: 4, length: 2, text: "=1").
+page_bytes(page: :formula, bytes: "0ebe2dad01020100066c6f676765720872656164696e67730b74656d7065726174757265023d31").
+judged(page: :formula, reading: :other).
+
+# What would leave the directory of a file that has the name.
+found_page(page: :path, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :path, number: 1).
+found_name(page: :path, position: 1, length: 9, text: "../logger").
+found_name(page: :path, position: 2, length: 8, text: "readings").
+found_name(page: :path, position: 3, length: 11, text: "temperature").
+found_name(page: :path, position: 4, length: 8, text: "humidity").
+page_bytes(page: :path, bytes: "1521472e01020100092e2e2f6c6f676765720872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :path, reading: :other).
+
+# Names whose first character is good.
+found_page(page: :path_behind_a_letter, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :path_behind_a_letter, number: 1).
+found_name(page: :path_behind_a_letter, position: 1, length: 6, text: "a/../x").
+found_name(page: :path_behind_a_letter, position: 2, length: 8, text: "readings").
+found_name(page: :path_behind_a_letter, position: 3, length: 11, text: "temperature").
+found_name(page: :path_behind_a_letter, position: 4, length: 8, text: "humidity").
+page_bytes(page: :path_behind_a_letter, bytes: "8ede69cf0102010006612f2e2e2f780872656164696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :path_behind_a_letter, reading: :other).
+
+found_page(page: :minus_within, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :minus_within, number: 1).
+found_name(page: :minus_within, position: 1, length: 6, text: "logger").
+found_name(page: :minus_within, position: 2, length: 9, text: "read-ings").
+found_name(page: :minus_within, position: 3, length: 11, text: "temperature").
+found_name(page: :minus_within, position: 4, length: 8, text: "humidity").
+page_bytes(page: :minus_within, bytes: "f4f63b7301020100066c6f6767657209726561642d696e67730b74656d70657261747572650868756d6964697479").
+judged(page: :minus_within, reading: :other).
+
+found_page(page: :space_within, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :space_within, number: 1).
+found_name(page: :space_within, position: 1, length: 6, text: "logger").
+found_name(page: :space_within, position: 2, length: 8, text: "readings").
+found_name(page: :space_within, position: 3, length: 16, text: "room temperature").
+found_name(page: :space_within, position: 4, length: 8, text: "humidity").
+page_bytes(page: :space_within, bytes: "595ceb8801020100066c6f676765720872656164696e677310726f6f6d2074656d70657261747572650868756d6964697479").
+judged(page: :space_within, reading: :other).
+
+found_page(page: :line_end_within, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :line_end_within, number: 1).
+found_name(page: :line_end_within, position: 1, length: 6, text: "logger").
+found_name(page: :line_end_within, position: 2, length: 8, text: "readings").
+found_name(page: :line_end_within, position: 3, length: 3, text: "a\nb").
+found_name(page: :line_end_within, position: 4, length: 8, text: "humidity").
+page_bytes(page: :line_end_within, bytes: "a4fa6e9301020100066c6f676765720872656164696e677303610a620868756d6964697479").
+judged(page: :line_end_within, reading: :other).
+
+found_page(page: :equals_last, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :equals_last, number: 1).
+found_name(page: :equals_last, position: 1, length: 6, text: "logger").
+found_name(page: :equals_last, position: 2, length: 8, text: "readings").
+found_name(page: :equals_last, position: 3, length: 11, text: "temperature").
+found_name(page: :equals_last, position: 4, length: 9, text: "humidity=").
+page_bytes(page: :equals_last, bytes: "112edff701020100066c6f676765720872656164696e67730b74656d70657261747572650968756d69646974793d").
+judged(page: :equals_last, reading: :other).
+
+found_page(page: :column_twice, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :column_twice, number: 1).
+found_name(page: :column_twice, position: 1, length: 6, text: "logger").
+found_name(page: :column_twice, position: 2, length: 8, text: "readings").
+found_name(page: :column_twice, position: 3, length: 8, text: "humidity").
+found_name(page: :column_twice, position: 4, length: 8, text: "humidity").
+page_bytes(page: :column_twice, bytes: "04fe8e1c01020100066c6f676765720872656164696e67730868756d69646974790868756d6964697479").
+judged(page: :column_twice, reading: :other).
+
+found_page(page: :column_start, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :column_start, number: 1).
+found_name(page: :column_start, position: 1, length: 6, text: "logger").
+found_name(page: :column_start, position: 2, length: 8, text: "readings").
+found_name(page: :column_start, position: 3, length: 5, text: "start").
+found_name(page: :column_start, position: 4, length: 8, text: "humidity").
+page_bytes(page: :column_start, bytes: "6987302a01020100066c6f676765720872656164696e67730573746172740868756d6964697479").
+judged(page: :column_start, reading: :other).
+
+found_page(page: :column_seconds, check_holds: 1, layout: 1, columns: 2).
+found_number(page: :column_seconds, number: 1).
+found_name(page: :column_seconds, position: 1, length: 6, text: "logger").
+found_name(page: :column_seconds, position: 2, length: 8, text: "readings").
+found_name(page: :column_seconds, position: 3, length: 11, text: "temperature").
+found_name(page: :column_seconds, position: 4, length: 7, text: "seconds").
+page_bytes(page: :column_seconds, bytes: "a2f1747101020100066c6f676765720872656164696e67730b74656d7065726174757265077365636f6e6473").
+judged(page: :column_seconds, reading: :other).
+
+# An erased page. Its bytes are all fill.
+found_page(page: :erased, check_holds: 0, layout: 255, columns: 255).
+page_bytes(page: :erased, bytes: "").
+judged(page: :erased, reading: :broken).

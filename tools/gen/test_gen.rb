@@ -251,7 +251,7 @@ class TestGen < Minitest::Test
       File.utime(Time.at(0), Time.at(0), header)
       File.write(File.join(dir, "stale.h"), "")
       generate("c", dir)
-      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_store.h smlm_trace.h],
+      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_rows.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_store.h smlm_trace.h],
                    Dir.children(dir).sort
       assert_equal Gen::OWNED, File.read(File.join(dir, ".gitignore"))
       assert_equal Time.at(0), File.mtime(header),
@@ -411,11 +411,11 @@ class TestGen < Minitest::Test
     end
     Dir.mktmpdir do |tmp|
       generate("c", "#{tmp}/c")
-      File.write("#{tmp}/decode.c", "#include <string.h>\n#include \"smlm_snapshot.h\"\n#include \"smlm_store.h\"\n" \
+      File.write("#{tmp}/decode.c", "#include <string.h>\n#include \"smlm_snapshot.h\"\n#include \"smlm_store.h\"\n#include \"smlm_rows.h\"\n" \
                                     "int\nmain(void)\n{\n#{checks.join}\treturn (0);\n}\n")
       _, err, status = Open3.capture3(CC, *C_FLAGS, "-I", "#{tmp}/c", "-o", "#{tmp}/decode", "#{tmp}/decode.c")
       assert status.success?, err
-      assert_equal({ snapshot: 3, store: 2 }, layouts.map(&:first).tally)
+      assert_equal({ snapshot: 3, store: 2, rows: 3 }, layouts.map(&:first).tally)
       assert system("#{tmp}/decode")
     end
   end

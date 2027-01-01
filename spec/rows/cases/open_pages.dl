@@ -1,0 +1,22 @@
+# Open pages, and whether each is due.
+
+# A start's first pages, of one row, two, four, eight and then sixteen.
+open_page(id: :first_row, columns: 2, before: 0, rows: 1, waited_ms: 0, due: 1).
+open_page(id: :second_page_begun, columns: 2, before: 1, rows: 1, waited_ms: 0, due: 0).
+open_page(id: :second_page, columns: 2, before: 1, rows: 2, waited_ms: 60000, due: 1).
+open_page(id: :third_page_short, columns: 2, before: 3, rows: 3, waited_ms: 120000, due: 0).
+open_page(id: :third_page, columns: 2, before: 3, rows: 4, waited_ms: 180000, due: 1).
+open_page(id: :fourth_page_short, columns: 2, before: 7, rows: 7, waited_ms: 360000, due: 0).
+open_page(id: :fourth_page, columns: 2, before: 7, rows: 8, waited_ms: 420000, due: 1).
+open_page(id: :fifth_page_short, columns: 2, before: 15, rows: 15, waited_ms: 840000, due: 0).
+open_page(id: :fifth_page, columns: 2, before: 15, rows: 16, waited_ms: 900000, due: 1).
+
+# Later ones are due when they are full, which more columns are sooner.
+open_page(id: :full_of_two, columns: 2, before: 1000, rows: 16, waited_ms: 0, due: 1).
+open_page(id: :thirteen_of_three, columns: 3, before: 1000, rows: 13, waited_ms: 0, due: 0).
+open_page(id: :fourteen_of_three, columns: 3, before: 1000, rows: 14, waited_ms: 0, due: 1).
+open_page(id: :six_of_eight, columns: 8, before: 7, rows: 6, waited_ms: 0, due: 1).
+
+# A row that has waited sixteen minutes, and one a millisecond short of it.
+open_page(id: :waited, columns: 2, before: 1000, rows: 1, waited_ms: 960000, due: 1).
+open_page(id: :still_waits, columns: 2, before: 1000, rows: 1, waited_ms: 959999, due: 0).

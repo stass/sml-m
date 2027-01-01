@@ -3,7 +3,7 @@
 
 require "strata"
 
-# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot, spec/store, spec/bluetooth and spec/page, read from the checked Strata model
+# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot, spec/store, spec/rows, spec/bluetooth and spec/page, read from the checked Strata model
 # into a value that the renderers (c.rb, ocaml.rb, typescript.rb) share. Every name, number and
 # type comes from the model and the declarations of its relations; SOURCES
 # says only which relations are tables and what shape each has. gen.rb is
@@ -179,6 +179,7 @@ module Gen
 
   CODE_UNIT = "spec/isa/code_unit.dl"
   PROGRAM_TEXT = "spec/isa/program_text.dl"
+  KEPT_PAGE = %w[spec/slot/slot.dl spec/store/kept_page.dl].freeze
   FUEL = "spec/isa/fuel.dl"
   OBJECT = "spec/layout/object.dl"
   ENTRY = "spec/image/entry.dl"
@@ -195,6 +196,7 @@ module Gen
     enums: [EnumSource.new(relation: :slot_state, name: :name),
             EnumSource.new(relation: :app_state, name: :name),
             EnumSource.new(relation: :process_state, name: :name),
+            EnumSource.new(relation: :yes_or_no, name: :name),
             EnumSource.new(relation: :alphabet, name: :name),
             EnumSource.new(relation: :form, name: :name),
             EnumSource.new(relation: :line_kind, name: :name),
@@ -437,10 +439,20 @@ module Gen
     # The values kept without power: the board and the host's file write and read
     # a snapshot, and the build makes keys and holds a program's values to one.
     Source.new(
-      spec: :store, path: "spec/store/store.dl", uses: ["spec/slot/slot.dl"],
+      spec: :store, path: "spec/store/store.dl", uses: KEPT_PAGE,
       constants: :store_constant, texts: :store_text,
       enums: [EnumSource.new(relation: :value_kind, name: :name, key: :code)],
-      layouts: :sized, sized: %i[store_layout store_field], encoders: true, decoders: true
+      layouts: :sized, sized: %i[kept_layout kept_field], encoders: true, decoders: true
+    ),
+    # The log of rows: the board writes its pages and reads them at a start,
+    # smlm reads them, and the build holds a table's names to a head.
+    Source.new(
+      spec: :rows, path: "spec/rows/rows.dl", uses: KEPT_PAGE,
+      constants: :rows_constant, texts: :rows_text,
+      enums: [EnumSource.new(relation: :page_layout, name: :part, key: :code),
+              EnumSource.new(relation: :name_character, name: :sort),
+              EnumSource.new(relation: :full_page, name: :name, key: :columns)],
+      layouts: :sized, sized: %i[kept_layout kept_field], encoders: true, decoders: true
     ),
     BLUETOOTH,
     CONSOLE_BLUETOOTH,

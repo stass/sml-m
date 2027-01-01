@@ -11,7 +11,7 @@ item(id: :listen_time_with_texts, title: "smlm can give up on a board whose long
     """).
   needs(on: :smlm_run_one_console_reader).
   closed(as: :done, note: """
-    Each wait for a whole report is BOARD_LISTEN_MS, 3,972 ms: twice the 1,236 ms that spec/slot
+    Each wait for a whole report is BOARD_LISTEN_MS, 3,976 ms: twice the 1,238 ms that spec/slot
     derives for the longest report at the slowest rate (SMLM_SLOT_REPORT_WIRE_MS), the interval and
     half a second. The three seconds of read_reports had the same fault.
     """).

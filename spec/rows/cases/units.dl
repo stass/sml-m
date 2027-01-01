@@ -1,0 +1,15 @@
+# A page of rows beside the first page of its unit, and whether its rows are read.
+
+unit_of(unit: :two_under_two, head: :logger, rows: :first, read: 1).
+unit_of(unit: :eight_under_eight, head: :widest, rows: :widest_rows, read: 1).
+# Another start's number in the head asks nothing of the rows.
+unit_of(unit: :one_under_one, head: :shortest, rows: :late, read: 1).
+unit_of(unit: :one_under_two, head: :logger, rows: :late, read: 0).
+unit_of(unit: :three_under_two, head: :logger, rows: :three, read: 0).
+unit_of(unit: :two_under_one, head: :shortest, rows: :first, read: 0).
+unit_of(unit: :damaged_head, head: :damaged, rows: :first, read: 0).
+unit_of(unit: :later_head, head: :later_layout, rows: :first, read: 0).
+unit_of(unit: :no_head, head: :erased, rows: :first, read: 0).
+unit_of(unit: :rows_as_head, head: :first, rows: :second, read: 0).
+unit_of(unit: :head_as_rows, head: :logger, rows: :logger, read: 0).
+unit_of(unit: :damaged_rows, head: :logger, rows: :unchecked, read: 0).

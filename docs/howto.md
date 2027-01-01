@@ -6133,7 +6133,14 @@ Run from repo root.
   `smlm_store_put_head`, `_get_entry`), OCaml `Store`. Its relations share
   one name space w/ slot.dl: a clash = "declared twice" at load. A chip's
   range: its row in `spec/slot` `store_range` + its erases in `unit_erases`.
-  One snapshot as bytes: `spec/store/cases/example.dl`.
+  One snapshot as bytes: `spec/store/cases/example.dl`. What a slot shares w/ a
+  page of rows (256 bytes, fill, check, widths, offsets from the order of fields)
+  = `spec/store/kept_page.dl`, loaded below both.
+* Log of rows: `spec/rows/rows.dl` over the same two files (head + rows page,
+  names, `page_rows` by columns, due). C `smlm_rows.h` (`SMLM_ROWS_*`), OCaml
+  `Rows`. Pages as bytes for a reader + a writer: `spec/rows/cases/heads.dl`,
+  `rows.dl`. Range (derived: store's end to the Bluetooth keys) + what may be
+  asked of the loader there (`rows_request`) + report line `rows`: `spec/slot`.
 * App slot (ready-made firmware + `smlm`): `spec/slot` = one source
   (header, place + capacity per chip, identity line + its flash place,
   report lines + their order). C: `smlm_slot.h` via `gen.rb c`:

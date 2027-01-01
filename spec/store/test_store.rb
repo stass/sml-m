@@ -15,20 +15,20 @@ require "strata"
 
 class TestStore < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
-  RULES = %w[spec/slot/slot.dl spec/store/store.dl].map { File.read(File.join(ROOT, _1)) }.join.freeze
+  RULES = %w[spec/slot/slot.dl spec/store/kept_page.dl spec/store/store.dl].map { File.read(File.join(ROOT, _1)) }.join.freeze
   CASES = Dir[File.join(__dir__, "cases", "*.dl")].sort.map { File.read(_1) }.join.freeze
 
   # The binding that names what a finding is about.
   KEYS = {
-    position_left_out: :p, check_not_first: :o, count_past_its_field: :f, whole_differs: :s, entry_past_the_slot: :s,
+    position_left_out: :p, check_not_first: :a, count_past_its_field: :f, whole_differs: :s, entry_past_the_slot: :s,
     length_unstated: :s, number_of_another_width: :v, values_past_the_slot: :p, values_within_the_slot: :p,
-    unit_not_slots: :c, slot_not_blocks: :c, range_without_erases: :c, erases_without_range: :c, pace_wears_out: :p,
+    unit_not_pages: :c, page_not_blocks: :c, range_without_erases: :c, erases_without_range: :c, pace_wears_out: :p,
     pace_past_the_least: :p, pace_not_steps: :p, turn_runs_out: :w
   }.freeze
 
   PACE_RULE = /^pace\(chip: c, ms: p\) if\n.*?\.\n/m
   RANGE = "store_range(chip: :rp2040, offset: 1314816, units: 16).\n"
-  SLOT = "store_constant(name: :slot_bytes, value: 256)"
+  SLOT = "kept_constant(name: :page_bytes, value: 256)"
   ERASES = "unit_erases(chip: :rp2040, erases: 100000).\n"
 
   # Samples with edits of the specification, without the cases.
@@ -40,11 +40,11 @@ class TestStore < Minitest::Test
     "a turn of two bytes" => [[["name: :turn, type: :u32", "name: :turn, type: :u16"]], [[:turn_runs_out, 25_600_000]]],
     "a slot of 512 bytes" => [[[SLOT, SLOT.sub("256", "512")]], [[:count_past_its_field, :length]]],
     "a slot that divides no unit" => [[[SLOT, SLOT.sub("256", "768")], ["name: :length, type: :u8", "name: :length, type: :u16"]],
-                                      [[:unit_not_slots, :rp2040]]],
-    "a slot of half a page" => [[[SLOT, SLOT.sub("256", "128")]], [[:slot_not_blocks, :rp2040]]],
+                                      [[:unit_not_pages, :rp2040]]],
+    "a slot of half a page" => [[[SLOT, SLOT.sub("256", "128")]], [[:page_not_blocks, :rp2040]]],
     "a check behind the format" => [[["head, position: 1, name: :check", "head, position: 2, name: :check"],
                                      ["head, position: 2, name: :format", "head, position: 1, name: :format"]],
-                                    [[:check_not_first, 2]]],
+                                    [[:check_not_first, :head]]],
     "a gap in the head" => [[["head, position: 4, name: :turn", "head, position: 5, name: :turn"]], [[:position_left_out, 5]]],
     "a range whose wear is unread" => [[[ERASES, ""]], [[:range_without_erases, :rp2040]]],
     "wear without a range" => [[[ERASES, "#{ERASES}unit_erases(chip: :rp2350, erases: 100000).\n"]],
@@ -122,14 +122,14 @@ class TestStore < Minitest::Test
       assert_findings(expected, database, name)
     end
     broken = (SAMPLES.values + CASE_SAMPLES.values).flat_map(&:last).grep(Array).map(&:first)
-    assert_equal File.read(File.join(__dir__, "store.dl")).scan(/^forbid (\w+)/).flatten.map(&:to_sym).uniq.sort, broken.uniq.sort
+    assert_equal %w[kept_page.dl store.dl].map { File.read(File.join(__dir__, _1)) }.join.scan(/^forbid (\w+)/).flatten.map(&:to_sym).uniq.sort, broken.uniq.sort
   end
 
   def test_the_fields_tile_each_part
-    sizes = model.rows(:store_layout).to_h { [_1.name, _1.bytes] }
+    sizes = model.rows(:kept_layout).to_h { [_1.name, _1.bytes] }
     assert_equal({ head: 12, entry: 10 }, sizes)
     sizes.each do |name, bytes|
-      fields = model.rows(:store_field, layout: name).sort_by(&:offset)
+      fields = model.rows(:kept_field, layout: name).sort_by(&:offset)
       assert_equal [0, *fields.map { _1.offset + _1.size }], [*fields.map(&:offset), bytes]
     end
   end

@@ -2,7 +2,7 @@
 
 The values that a board keeps without power: the bytes of a snapshot, format 1, with its entries and its turn; the key of a value; the bounds of a program's values, of a save and of the range; and each range's erases with the pace derived from them. Run with `ruby -I tools/strata/lib spec/store/test_store.rb`.
 
-The program is `store.dl`, loaded over `slot.dl` of `spec/slot`, which places each chip's range and states its units' and its flash's bytes, so neither is repeated here. Design 42 keeps the contract: when a save begins, what it writes, which snapshot counts, what a cut can leave. The order of the operations, the turns among them, is the model `spec/tla/Store.tla`. `tools/gen/gen.rb` renders the tables into `smlm_store.h`, with a function that stores and one that reads each of the two heads, and into the OCaml module `Store`.
+The program is `store.dl`, loaded over `slot.dl` of `spec/slot`, which places each chip's range and states its units' and its flash's bytes, so neither is repeated here, and over `kept_page.dl`, which has what a slot shares with a page of the rows (`spec/rows`): its bytes, the fill, the check, the widths, and how offsets follow from the order of fields. Design 42 keeps the contract: when a save begins, what it writes, which snapshot counts, what a cut can leave. The order of the operations, the turns among them, is the model `spec/tla/Store.tla`. `tools/gen/gen.rb` renders the tables into `smlm_store.h`, with a function that stores and one that reads each of the two heads, and into the OCaml module `Store`.
 
 A slot has 256 bytes: a head of 12, 244 for the entries, and a fill of erased bytes behind them. An entry is 10 bytes and its value, so a snapshot takes 17 numbers, or one value of 234 bytes.
 
@@ -18,7 +18,7 @@ A slot has 256 bytes: a head of 12, 244 for the entries, and a fill of erased by
 | Relation | Content | Design 42 |
 |---|---|---|
 | `store_constant` | The format, the bytes of a slot, the fill, a number's bytes, the two times of a save; and, derived, the room of the entries, the longest value, a key's bytes, the greatest turn, the units of a range, the slots of a unit, the allowance and each pace | "The snapshot", "The range", "When a save begins" |
-| `part`, `width`, `says`; `stands`, `store_layout`, `store_field` | What the head and an entry say, in their order; their offsets and sizes are derived | "The snapshot" |
+| `part`, `width`, `says`; `stands`, `kept_layout`, `kept_field` | What the head and an entry say, in their order; their offsets and sizes are derived | "The snapshot" |
 | `value_kind` | The kinds and their numbers in an entry | "A kept value" |
 | `counts` | The most that each count in a snapshot comes to | "The snapshot" |
 | `found`, `length_at`, `begins`, `whole`, `judged` | What a reader meets in a slot, where its entries begin, and whether it is whole | "The range" |
@@ -38,7 +38,7 @@ A slot has 256 bytes: a head of 12, 244 for the entries, and a fill of erased by
 | `separator_in_name` | A name with the separator, by which two pairs of names could have one key |
 | `number_of_another_width` | A number's line of another length than a number's |
 | `values_past_the_slot`, `values_within_the_slot` | Values said to fit one snapshot that do not, and the other way round |
-| `unit_not_slots`, `slot_not_blocks` | A unit that is not whole slots; a slot that is not whole write blocks |
+| `unit_not_pages`, `page_not_blocks` | A unit that is not whole slots; a slot that is not whole write blocks |
 | `range_without_erases`, `erases_without_range` | A range whose wear is not stated; wear of no range |
 | `pace_wears_out` | A pace under which ten years of power take more writes than the range has: one written by hand, or rounded down |
 | `pace_past_the_least`, `pace_not_steps` | A pace longer than it has to be; one that is not whole seconds |

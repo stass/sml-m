@@ -372,6 +372,36 @@ test_report_processes(smlm_unit_t *unit)
 	    "end\n"));
 }
 
+/* What is said of an app with a table of rows, and of no other. */
+static void
+test_report_rows(smlm_unit_t *unit)
+{
+	static smlm_slot_reader_t reader;
+	const smlm_slot_rows_t *rows = &reader.report.rows;
+
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "rows 0000a230 no yes no\nsilent\nend\n"), SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, rows->said && !rows->full && rows->dropped &&
+	    !rows->ended);
+	SMLM_CHECK_EQ(unit, rows->room, 41520);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "rows 00000000 yes no yes\nend\n"), SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, rows->said && rows->full && !rows->dropped &&
+	    rows->ended);
+	SMLM_CHECK_EQ(unit, rows->room, 0);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "end\n"), SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, !rows->said);
+	SMLM_CHECK(unit, !reads_whole(IDENTITY "none\nrows 00000000 yes no no\n"
+	    "end\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
+	    "rows 00000000 yes no\nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
+	    "rows 00000000 yes no off\nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
+	    "rows 0000000a yes no no\nend\n"));
+}
+
 /* What a firmware with a radio says of it, whether or not a program is there. */
 static void
 test_report_radio(smlm_unit_t *unit)
@@ -663,6 +693,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_report_values),
 	SMLM_UNIT_CASE(test_report_refusal),
 	SMLM_UNIT_CASE(test_report_processes),
+	SMLM_UNIT_CASE(test_report_rows),
 	SMLM_UNIT_CASE(test_report_radio),
 	SMLM_UNIT_CASE(test_report_order),
 	SMLM_UNIT_CASE(test_report_texts),

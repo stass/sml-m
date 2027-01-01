@@ -3,7 +3,7 @@
 ## Decisions every reader needs
 
 - **A table is a device with a name**, which a line of the project file's `[rows]` states with its columns. `Rows.add` hands it a row of whole numbers, and no call waits for the memory.
-- **A page is written once**, whole: when it holds sixteen rows, more rows than its start added before it, or a row that has waited sixteen minutes. So a written page stays, and a cut costs the rows that wait in RAM: sixteen at the most, and about half of a start's first rows.
+- **A page is written once**, whole: when it is full with sixteen rows or fewer wide ones, when it holds more rows than its start added before it, or when a row has waited sixteen minutes. So a written page stays, and a cut costs the rows that wait in RAM: sixteen at the most, and about half of a start's first rows.
 - **A start writes only into a unit that it has erased itself**, behind every page that it found, as the store does (section 42), and a clear erases from the range's end. So rows stand in the order of their adding, whatever a cut left, and behind a clear that was cut too; two such clears can mix them until one ends.
 - **Each unit says whose rows it holds**: its first page names the project, the table and the columns, so `smlm fetch` needs no program.
 - **A full board stops, and only a person clears it**: neither the firmware nor `smlm run` erases a page of rows.
@@ -91,7 +91,7 @@ start,seconds,temperature,humidity
 
 ### Pages and units
 
-The rows' **range** is whole erase units behind the store's (`spec/slot`), each of sixteen **pages** of 256 bytes. A page is **whole** if it passes its CRC-32 and every length lies within it (`spec/rows`).
+The rows' **range** is whole erase units behind the store's (`spec/slot`), each of sixteen **pages** of 256 bytes. A page is **whole** if it passes its CRC-32. A whole page is a head or a rows page if it says so by its layout's number and keeps the bounds of one (`spec/rows`); any other is passed over.
 
 - A unit's first page is its **head**: the start's **number**, the place of its first unit, the project's and the table's names, and the columns.
 - The other fifteen are **rows pages**: sixteen rows at the most, each with its time, and the count of rows that the start added before them.
@@ -106,13 +106,13 @@ The start behind a cut begins with its own erase: of the same unit where the cut
 
 **The reader** is one function of the firmware's pass and `smlm fetch`, and judges each unit by itself:
 
-- A rows page is read under its own unit's whole head, if each row has as many numbers as the head has columns. Any other page is passed over and counted.
-- A unit goes on with the start of the unit before it only if both heads are whole and state one number, and that is not the unit's own place: there a start begins, whatever bytes of another system state before it.
+- A rows page is read under its own unit's head, if each row has as many numbers as the head has columns. Any other page is passed over and counted.
+- A unit goes on with the start of the unit before it only if both have a head and the two state one number, and that is not the unit's own place: there a start begins, whatever bytes of another system state before it.
 - A jump in the count of rows added shows rows missing inside a start.
 
 ### When a page is written
 
-Rows wait in the **open page** in RAM. It is **due** when it holds sixteen rows or more rows than the start added before it, or when its oldest row has waited sixteen minutes.
+Rows wait in the **open page** in RAM. It is **due** when it is full, with sixteen rows or as many as its columns leave room for, when it holds more rows than the start added before it, or when its oldest row has waited sixteen minutes.
 
 - **More rows than before it** makes a start's first pages small: one row, two, four, eight, then sixteen. Each page's own count decides it: the memory holds nothing more, and no page has a second write.
 - **The deadline** makes a slow table's rows due in sixteen minutes. Nothing is written at rest, which would close a page behind each slow row.

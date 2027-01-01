@@ -1,0 +1,20 @@
+# What a command may ask a Pico's loader for: units of the rows' range, which
+# begins at 1380352 behind the store's and ends at 2088960, where the keys of
+# a Pico W's Bluetooth lie.
+
+rows_request(id: :whole_range, chip: :rp2040, act: :read, offset: 1380352, bytes: 708608, allowed: 1).
+rows_request(id: :first_unit_read, chip: :rp2040, act: :read, offset: 1380352, bytes: 4096, allowed: 1).
+rows_request(id: :last_unit_read, chip: :rp2040, act: :read, offset: 2084864, bytes: 4096, allowed: 1).
+rows_request(id: :first_unit_erased, chip: :rp2040, act: :erase, offset: 1380352, bytes: 4096, allowed: 1).
+rows_request(id: :last_unit_erased, chip: :rp2040, act: :erase, offset: 2084864, bytes: 4096, allowed: 1).
+
+rows_request(id: :store_read, chip: :rp2040, act: :read, offset: 1376256, bytes: 4096, allowed: 0).
+rows_request(id: :store_erased, chip: :rp2040, act: :erase, offset: 1376256, bytes: 4096, allowed: 0).
+rows_request(id: :keys_read, chip: :rp2040, act: :read, offset: 1380352, bytes: 712704, allowed: 0).
+rows_request(id: :keys_erased, chip: :rp2040, act: :erase, offset: 2088960, bytes: 4096, allowed: 0).
+rows_request(id: :two_units_erased, chip: :rp2040, act: :erase, offset: 2080768, bytes: 8192, allowed: 0).
+rows_request(id: :half_units_erased, chip: :rp2040, act: :erase, offset: 1382400, bytes: 4096, allowed: 0).
+rows_request(id: :page_read, chip: :rp2040, act: :read, offset: 1380352, bytes: 256, allowed: 0).
+rows_request(id: :nothing_read, chip: :rp2040, act: :read, offset: 1380352, bytes: 0, allowed: 0).
+# A chip without a range for rows.
+rows_request(id: :other_chip, chip: :rp2350, act: :read, offset: 1380352, bytes: 4096, allowed: 0).

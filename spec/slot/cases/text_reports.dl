@@ -111,3 +111,11 @@ said(report: :text_of_a_damaged_image, at: 3, kind: :damaged).
 said(report: :text_of_a_damaged_image, at: 4, kind: :text).
 said(report: :text_of_a_damaged_image, at: 5, kind: :bare_count).
 said(report: :text_of_a_damaged_image, at: 6, kind: :close).
+
+report(id: :texts_and_rows, whole: 1).
+said(report: :texts_and_rows, at: 1, kind: :identity).
+said(report: :texts_and_rows, at: 2, kind: :present).
+said(report: :texts_and_rows, at: 3, kind: :app).
+said(report: :texts_and_rows, at: 4, kind: :bare_count).
+said(report: :texts_and_rows, at: 5, kind: :rows).
+said(report: :texts_and_rows, at: 6, kind: :close).

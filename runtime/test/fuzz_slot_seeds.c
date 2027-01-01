@@ -53,6 +53,8 @@ main(int argc, char **argv)
 	const char *runs = "\n" PRESENT "app running 00011140\n"
 	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\nend\n";
+	const char *rows = "\n" PRESENT "app running 00011140\n"
+	    "rows 0000a230 no yes no\nend\n";
 	const char *speaks = "\n" PRESENT "app running 00011140\n"
 	    "text 00000000 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"
 	    "text 00000000 0000000000000001 00000001 +\\xc2\\xb0\n"
@@ -85,6 +87,8 @@ main(int argc, char **argv)
 	    large, strlen(large));
 	failed |= write_seed(argv[1], "report_runs", SMLM_FUZZ_SLOT_REPORT, runs,
 	    strlen(runs));
+	failed |= write_seed(argv[1], "report_rows", SMLM_FUZZ_SLOT_REPORT, rows,
+	    strlen(rows));
 	failed |= write_seed(argv[1], "report_speaks", SMLM_FUZZ_SLOT_CHECKED,
 	    speaks, strlen(speaks));
 	return (failed);

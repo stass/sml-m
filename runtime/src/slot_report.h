@@ -63,6 +63,21 @@ struct smlm_slot_process {
 };
 
 /*
+ * What a report says of the rows that the app's table keeps: said only of an app with
+ * one.  room is how many more rows fit, and the rest tells what has come about since the
+ * board started: no room is left, rows were dropped, and no row is written any more.
+ */
+typedef struct smlm_slot_rows smlm_slot_rows_t;
+
+struct smlm_slot_rows {
+	bool		said;
+	uint32_t	room;
+	bool		full;
+	bool		dropped;
+	bool		ended;
+};
+
+/*
  * What a report says of the firmware's radio.  state is the kind of the line
  * that says whether it started, silent or started, or 0 of a firmware without
  * one.  The rest is of one that started: name_end is the number whose four
@@ -117,6 +132,7 @@ struct smlm_slot_report {
 	uint32_t		process_count;
 	smlm_slot_process_t	processes[SMLM_SLOT_REPORT_PROCESSES];
 	uint32_t		left_out;
+	smlm_slot_rows_t	rows;
 	smlm_slot_radio_t	radio;
 };
 

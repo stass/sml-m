@@ -20,7 +20,7 @@ require_relative "said_texts"
 class TestSlot < Minitest::Test
   DIR = __dir__
   RULES = File.join(DIR, "slot.dl")
-  CASES = %w[units reports].map { File.join(DIR, "cases", "#{_1}.dl") }.freeze
+  CASES = %w[units reports rows_requests].map { File.join(DIR, "cases", "#{_1}.dl") }.freeze
   PROGRAM = Strata.program(files: [RULES])
 
   # The bindings that name what a finding is about, per constraint.
@@ -28,8 +28,9 @@ class TestSlot < Minitest::Test
     header_gap: %i[n], slot_unaligned: %i[c], capacity_unaligned: %i[c], capacity_empty: %i[c],
     slot_past_flash: %i[c], slot_over_kept: %i[c n], slot_off_page: %i[c], mapped_chip_unknown: %i[c],
     board_flash_short: %i[n], board_words_long: %i[w], unit_not_blocks: %i[c], header_past_unit: %i[c], identity_over_start: %i[c], identity_past_unit: %i[c],
-    slot_over_identity: %i[c], store_unaligned: %i[c], store_before_slot_end: %i[c], store_past_flash: %i[c],
-    store_without_second_unit: %i[c], state_differs: %i[u], state_not_one: %i[u], magic_reads_erased: [],
+    slot_over_identity: %i[c], store_unaligned: %i[c], store_before_slot_end: %i[c], store_past_flash: %i[c], store_over_kept: %i[c],
+    store_without_second_unit: %i[c], rows_without_range: %i[c], rows_over_store: %i[c], rows_over_kept: %i[c],
+    rows_past_flash: %i[c],    rows_leave_flash: %i[c], request_differs: %i[r], state_differs: %i[u], state_not_one: %i[u], magic_reads_erased: [],
     present_past_flash: %i[u], whole_differs: %i[r],
     number_not_fixed: %i[f], state_word_long: %i[w], state_without_words: %i[f],
     tag_not_letters: %i[t], field_gap: %i[k p], text_not_last: %i[k], line_bound_short: %i[k],
@@ -46,6 +47,7 @@ class TestSlot < Minitest::Test
   # The ESP32-S3's.
   ESP32S3 = "flash_bytes: 8388608, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
   RP2040_STORE = "store_range(chip: :rp2040, "
+  ROWS_RULE = /^rows_range\(chip: c, .*?\.\n/m
   RP2040_LINE = "identity_place(chip: :rp2040, start_bytes: 448, "
 
   # Each rule's sample: the edits of the specification that break it, and
@@ -76,13 +78,31 @@ class TestSlot < Minitest::Test
     identity_over_start: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 256"]], [[:identity_over_start, :rp2040]]],
     identity_past_unit: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 3969"]], [[:identity_past_unit, :rp2040]]],
     slot_over_identity: [[["#{RP2040}slot_offset: 1048576", "#{RP2040}slot_offset: 0"]], [[:slot_over_identity, :rp2040]]],
-    store_unaligned: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 1314817"]], [[:store_unaligned, :rp2040]]],
+    store_unaligned: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 1314817"]], [[:store_unaligned, :rp2040], [:rows_leave_flash, :rp2040]]],
     # In the last unit of the slot.
     store_before_slot_end: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 1310720"]], [[:store_before_slot_end, :rp2040]]],
     # Its last unit begins where the smallest flash ends.
-    store_past_flash: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 2035712"]], [[:store_past_flash, :rp2040]]],
+    store_past_flash: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 2035712"]],
+                       %i[store_past_flash store_over_kept rows_without_range].map { [_1, :rp2040] }],
+    # Over the first of the Bluetooth's units, at the end of the flash.
+    store_over_kept: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 2027520"]],
+                      %i[store_over_kept rows_without_range].map { [_1, :rp2040] }],
     store_without_second_unit: [[["#{RP2040_STORE}offset: 1314816, units: 16", "#{RP2040_STORE}offset: 1314816, units: 1"]],
                                 [[:store_without_second_unit, :rp2040]]],
+    # A chip whose store has no range.
+    rows_without_range: [[["keeps_rows(chip: :rp2040).", "keeps_rows(chip: :rp2040).\nkeeps_rows(chip: :rp2350)."]],
+                         [[:rows_without_range, :rp2350]]],
+    # Ranges written by hand: one that shares the store's last unit, one that
+    # reaches the first unit of the Bluetooth's, and one short of each end.
+    rows_over_store: [[[ROWS_RULE, "rows_range(chip: :rp2040, offset: 1376256, units: 174).\n"]], [[:rows_over_store, :rp2040]]],
+    rows_over_kept: [[[ROWS_RULE, "rows_range(chip: :rp2040, offset: 1380352, units: 174).\n"]], [[:rows_over_kept, :rp2040]]],
+    rows_past_flash: [[[ROWS_RULE, "rows_range(chip: :rp2040, offset: 1380352, units: 176).\n"]],
+                      %i[rows_over_kept rows_past_flash].map { [_1, :rp2040] }],
+    # Faults of what the range is derived from.
+    rows_to_the_flash_end: [[[/^behind_store\(chip: c, offset: o\) if .*?\.\n/, ""]], [[:rows_over_kept, :rp2040]]],
+    rows_from_a_unit_before: [[["offset: o + n * e) if store_range", "offset: o + n * e - e) if store_range"]], [[:rows_over_store, :rp2040]]],
+    rows_begin_late: [[[ROWS_RULE, "rows_range(chip: :rp2040, offset: 1384448, units: 172).\n"]], [[:rows_leave_flash, :rp2040]]],
+    rows_end_early: [[[ROWS_RULE, "rows_range(chip: :rp2040, offset: 1380352, units: 172).\n"]], [[:rows_leave_flash, :rp2040]]],
     magic_reads_erased: [[["value: 0x744C6D73", "value: 0xFFFFFFFF"]], [[:magic_reads_erased]]],
     number_not_fixed: [[["alphabet: :hex, least: 8", "alphabet: :hex, least: 1"]], [[:number_not_fixed, :word]]],
     state_word_long: [[["app_state(name: :escalated)", "app_state(name: :escalated_stop)"]],
@@ -106,7 +126,7 @@ class TestSlot < Minitest::Test
     opening_follows: [[["follow(from: :more, to: :close).", "follow(from: :more, to: :close).\nfollow(from: :none, to: :identity)."]],
                       [[:opening_follows, :none], *%i[identity none].map { [:repeat_unbounded, _1] }]],
     line_after_close: [[["follow(from: :more, to: :close).", "follow(from: :more, to: :close).\nfollow(from: :close, to: :more)."]],
-                       [[:line_after_close, :more], *%i[advertises close connected more outstanding silent started].map { [:repeat_unbounded, _1] }]],
+                       [[:line_after_close, :more], *%i[advertises close connected more outstanding rows silent started].map { [:repeat_unbounded, _1] }]],
     repeat_unbounded: [[["repeated(kind: :name, bound: :report_names).\n", ""]], [[:repeat_unbounded, :name]]],
     repeat_without_bound: [[["bound: :report_names)", "bound: :names)"]], [[:repeat_without_bound, :name]]],
     state_unsaid: [[["state_line(state: :none, kind: :none).\n", ""]],
@@ -120,6 +140,12 @@ class TestSlot < Minitest::Test
   # Faults of the decision and of the order: the edit, and the cases that
   # then differ.
   CASE_FAULTS = {
+    "  o >= s, o + b <= s + n * e," => ["  o + b <= s + n * e,", %i[store_erased store_read].map { [:request_differs, _1] }],
+    "o + b <= s + n * e, (o - s)" => ["o <= s + n * e, (o - s)", %i[keys_erased keys_read].map { [:request_differs, _1] }],
+    "(o - s) mod e = 0, b mod e = 0, b > 0" => ["b mod e = 0, b > 0", [[:request_differs, :half_units_erased]]],
+    "b mod e = 0, b > 0" => ["b > 0", [[:request_differs, :page_read]]],
+    "act: :erase), in_rows(request: r, units: 1)" => ["act: :erase), in_rows(request: r)", [[:request_differs, :two_units_erased]]],
+    "of_app(kind: :app)." => ["of_app(kind: :app).\nof_app(kind: :none).", [[:whole_differs, :rows_of_no_app]]],
     "capacity: k), n <= k.\n\nrelation decided" =>
       ["capacity: k), k > 0, n >= 0.\n\nrelation decided",
        [[:state_differs, :cut_write], [:present_past_flash, :cut_write], [:state_differs, :too_large]]],
@@ -166,19 +192,30 @@ class TestSlot < Minitest::Test
   # that opens the radio's before its closing one.
   def radio_variants(model)
     radio = model.rows(:of_radio).map(&:kind)
-    model.rows(:report, whole: 1).map(&:id).product(model.rows(:opens_radio).map(&:kind)).flat_map do |id, opening|
-      kinds = model.rows(:said, report: id).sort_by(&:at).map(&:kind)
-      next [] if kinds.intersect?(radio)
+    with_line(model, model.rows(:opens_radio).map(&:kind)) { |last| !radio.include?(last) }
+  end
 
-      name = "#{id}_#{opening}"
-      ["report(id: :#{name}, whole: 1).",
-       *[*kinds[..-2], opening, kinds.last].map.with_index(1) { |kind, at| "said(report: :#{name}, at: #{at}, kind: :#{kind})." }]
+  # Each that ends with a line of the app's, with the rows' line.
+  def rows_variants(model)
+    app = model.rows(:of_app).map(&:kind)
+    with_line(model, [:rows]) { |last| app.include?(last) }
+  end
+
+  # The whole reports whose last line but one the block takes, each with a line
+  # of every one of kinds before its closing one.
+  def with_line(model, kinds)
+    model.rows(:report, whole: 1).map(&:id).product(kinds).flat_map do |id, kind|
+      said = model.rows(:said, report: id).sort_by(&:at).map(&:kind)
+      next [] unless yield said[-2]
+
+      ["report(id: :#{id}_#{kind}, whole: 1).",
+       *[*said[..-2], kind, said.last].map.with_index(1) { |line, at| "said(report: :#{id}_#{kind}, at: #{at}, kind: :#{line})." }]
     end.join("\n")
   end
 
   # A pair that no whole report holds would be an order that no case shows.
   def test_every_pair_is_used
-    model = cases.then { _1.with(text: radio_variants(_1.check!)) }.check!
+    model = [method(:rows_variants), method(:radio_variants)].reduce(cases) { |all, variants| all.with(text: variants.call(all.check!)) }.check!
     whole = model.rows(:report, whole: 1).map(&:id)
     used = whole.flat_map { |id| model.rows(:said, report: id).sort_by(&:at).map(&:kind).each_cons(2).to_a }
     assert_equal model.rows(:follow).map { [_1.from, _1.to] }.sort, used.uniq.sort
@@ -244,6 +281,7 @@ class TestSlot < Minitest::Test
     assert_equal [0x10000200, 0x10100000, 0x10101000, 0x40000],
                  constants.values_at(:rp2040_identity_address, :rp2040_header_address, :rp2040_image_address, :rp2040_capacity)
     assert_equal [0x10141000, 16], constants.values_at(:rp2040_store_address, :rp2040_store_units)
+    assert_equal [0x10151000, 173, 708_608], constants.values_at(:rp2040_rows_address, :rp2040_rows_units, :rp2040_rows_bytes)
     assert_equal [0x40000], model.rows(:slot_bound, name: :greatest_capacity).map(&:value)
   end
 end
@@ -570,11 +608,11 @@ class TestText < Minitest::Test
   # full queue of texts that are all escapes.
   def test_figures
     assert_equal 42, model.fetch(:constant, name: :report_texts).value
-    once = %i[present app bare_count more silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
+    once = %i[present app bare_count more rows silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
     process = %i[process faulted].sum { model.fetch(:longest, kind: _1).bytes } + (4 * model.fetch(:longest, kind: :caller).bytes)
     assert_equal 1 + 132 + once + (64 * process) + (4 * 512), model.rows(:longest_report).first.bytes
-    assert_equal [[:nrf52833, 1236], [:nrf52840, 1236], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
-    assert_equal({ request_byte: 149, request_line_bytes: 25, report_wire_ms: 1236 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
+    assert_equal [[:nrf52833, 1238], [:nrf52840, 1238], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
+    assert_equal({ request_byte: 149, request_line_bytes: 25, report_wire_ms: 1238 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
   end
 end
 

@@ -109,6 +109,8 @@ read_state(smlm_slot_form_t form, value_t *value)
 		SMLM_SLOT_APP_STATE_LIST(MATCH)
 	} else if (form == SMLM_SLOT_FORM_PROCESS_STATE) {
 		SMLM_SLOT_PROCESS_STATE_LIST(MATCH)
+	} else if (form == SMLM_SLOT_FORM_YES_OR_NO) {
+		SMLM_SLOT_YES_OR_NO_LIST(MATCH)
 	}
 #undef MATCH
 	return (false);
@@ -483,6 +485,22 @@ add_caller(smlm_slot_report_t *report, const value_t *values)
 	return (true);
 }
 
+/* What the app's rows line says. */
+static smlm_slot_rows_t
+rows_of(const value_t *values)
+{
+	return ((smlm_slot_rows_t){
+		.said = true,
+		.room = values[SMLM_SLOT_LINE_FIELD_ROWS_ROOM].number,
+		.full = values[SMLM_SLOT_LINE_FIELD_ROWS_FULL].number ==
+		    SMLM_SLOT_YES_OR_NO_YES,
+		.dropped = values[SMLM_SLOT_LINE_FIELD_ROWS_DROPPED].number ==
+		    SMLM_SLOT_YES_OR_NO_YES,
+		.ended = values[SMLM_SLOT_LINE_FIELD_ROWS_ENDED].number ==
+		    SMLM_SLOT_YES_OR_NO_YES,
+	});
+}
+
 /* Says of the radio that it started. */
 static void
 start_radio(smlm_slot_report_t *report, const line_t *line)
@@ -572,6 +590,10 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 		report->left_out = values[SMLM_SLOT_LINE_FIELD_MORE_COUNT].number;
 		return (report->left_out != 0 &&
 		    report->process_count == SMLM_SLOT_REPORT_PROCESSES);
+	case SMLM_SLOT_LINE_KIND_ROWS:
+		report->rows = rows_of(values);
+		/* A full board has room for no row. */
+		return (!report->rows.full || report->rows.room == 0);
 	case SMLM_SLOT_LINE_KIND_SILENT:
 		report->radio.state = line->kind;
 		return (true);

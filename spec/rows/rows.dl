@@ -1,0 +1,261 @@
+# spec/rows: the log of rows that a board keeps without power: the bytes of a
+# unit's head and of a page of rows, the names that a head may hold, what a
+# head asks of its rows, and when a page is due. Loaded over the app slot's
+# tables, which place each chip's range, and over the form of a kept page.
+
+relation rows_constant(name: symbol, value: 0..4294967295) lone per name.
+relation rows_text(name: symbol, value: string) lone per name.
+
+rows_constant(name: :page_bytes, value: b) if kept_constant(name: :page_bytes, value: b).
+rows_constant(name: :fill_byte, value: b) if kept_constant(name: :fill_byte, value: b).
+rows_constant(name: :checked_from, value: b) if kept_constant(name: :checked_from, value: b).
+rows_constant(name: :number_bytes, value: b) if kept_constant(name: :number_bytes, value: b).
+# A unit's first page is its head, and every other one a page of rows.
+rows_constant(name: :unit_pages, value: n) if kept_constant(name: :unit_pages, value: n).
+
+# ---------------------------------------------------------------- the two pages
+#
+# A head's fields are followed by its names, each a byte with its length and
+# then its characters: the project's, the table's, and the columns' in the order
+# of a row's numbers. A page of rows has behind its fields one row behind
+# another, each its own field and then a number for each column.
+
+part(name: :head).
+part(name: :rows).
+part(name: :row).
+
+opens_page(part: :head).
+opens_page(part: :rows).
+
+# The number in a page that says which of the two it is. It changes with the
+# bytes of that page, and no number is used again: a page of any other number
+# is passed over.
+relation page_layout(part: opens_page, code: 1..255) lone per part, lone per code.
+
+page_layout(part: :head, code: 1).
+page_layout(part: :rows, code: 2).
+
+says(part: :head, position: 1, name: :check, type: :u32,
+     meaning: "The CRC-32 of the bytes of the page behind this field.").
+says(part: :head, position: 2, name: :layout, type: :u8,
+     meaning: "The page_layout of a head.").
+says(part: :head, position: 3, name: :columns, type: :u8,
+     meaning: "The columns, whose names follow those of the project and the table.").
+says(part: :head, position: 4, name: :number, type: :u16,
+     meaning: "The number of the start: the place in the range of its first unit, counted from 1.").
+says(part: :rows, position: 1, name: :check, type: :u32,
+     meaning: "The CRC-32 of the bytes of the page behind this field.").
+says(part: :rows, position: 2, name: :layout, type: :u8,
+     meaning: "The page_layout of a page of rows.").
+says(part: :rows, position: 3, name: :columns, type: :u8,
+     meaning: "The numbers of each row.").
+says(part: :rows, position: 4, name: :count, type: :u16,
+     meaning: "The rows that follow.").
+says(part: :rows, position: 5, name: :before, type: :u32,
+     meaning: "The rows that the start added before the first of these, dropped ones too.").
+says(part: :rows, position: 6, name: :time, type: :u64,
+     meaning: "The milliseconds from the start to the adding of the first of these rows.").
+says(part: :row, position: 1, name: :later, type: :u32,
+     meaning: "The milliseconds from the adding of the first row of the page to that of this one.").
+
+# ---------------------------------------------------------------- the bounds
+
+rows_constant(name: :columns_most, value: 8).
+rows_constant(name: :rows_most, value: 16).
+rows_constant(name: :wait_ms, value: 960000).  # the oldest row of a page waits no longer
+
+# A head has room for the names of most columns, all of the greatest length,
+# so a name is judged by itself and never with the others.
+rows_constant(name: :name_bytes, value: (p - h) / (2 + k) - 1) if
+  kept_constant(name: :page_bytes, value: p), kept_layout(name: :head, bytes: h),
+  rows_constant(name: :columns_most, value: k).
+
+forbid head_past_page if
+  kept_constant(name: :page_bytes, value: p), kept_layout(name: :head, bytes: h),
+  rows_constant(name: :columns_most, value: k), rows_constant(name: :name_bytes, value: n),
+  h + (2 + k) * (1 + n) > p.
+
+# The rows of a full page, by the columns: as many as fit, and no more than
+# rows_most.
+relation columns(count: integer).
+
+columns(count: 1).
+columns(count: j) if columns(count: i), rows_constant(name: :columns_most, value: m), i < m, j = i + 1.
+
+relation page_rows(columns: integer, fit: integer, rows: integer) lone per columns.
+
+page_rows(columns: k, fit: f, rows: min(f, m)) if
+  columns(count: k), rows_constant(name: :rows_most, value: m), kept_constant(name: :page_bytes, value: p),
+  kept_layout(name: :rows, bytes: h), kept_layout(name: :row, bytes: r), kept_constant(name: :number_bytes, value: b),
+  f = (p - h) / (r + k * b).
+
+# Each as one member, for the writer and the reader.
+relation full_page(name: symbol, columns: 1..255, rows: integer) lone per name, lone per columns.
+
+full_page(name: n, columns: k, rows: r) if page_rows(columns: k, rows: r), n = symbol(cat("of_", string(k))).
+
+forbid columns_without_row if page_rows(columns: k, rows: n), n < 1.
+
+counts(part: :head, field: :columns, most: n) if rows_constant(name: :columns_most, value: n).
+counts(part: :head, field: :number, most: n) if n = max(u) { rows_range(units: u) }.
+counts(part: :rows, field: :count, most: n) if rows_constant(name: :rows_most, value: n).
+# A page's last row joins it while its write waits for other operations, which
+# is seconds and nothing beside the field's room.
+counts(part: :row, field: :later, most: n) if rows_constant(name: :wait_ms, value: n).
+
+# What a range holds of rows, where no start leaves a page small.
+relation range_rows(chip: chip, columns: integer, rows: integer) lone per (chip, columns).
+
+range_rows(chip: c, columns: k, rows: n * (u - 1) * r) if
+  rows_range(chip: c, units: n), kept_constant(name: :unit_pages, value: u), page_rows(columns: k, rows: r).
+
+# ---------------------------------------------------------------- names
+#
+# The project's name, the table's and each column's: 1 to name_bytes
+# characters, of which the first is of a sort that begins. Two columns of a
+# table share no name, and none has that of a column which every file has.
+
+relation name_character(sort: symbol, characters: string, begins: 0..1) lone per sort, lone per characters.
+
+name_character(sort: :upper, characters: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", begins: 1).
+name_character(sort: :lower, characters: "abcdefghijklmnopqrstuvwxyz", begins: 1).
+name_character(sort: :digit, characters: "0123456789", begins: 0).
+name_character(sort: :line, characters: "_", begins: 0).
+
+rows_text(name: :start_column, value: "start").
+rows_text(name: :seconds_column, value: "seconds").
+
+# ---------------------------------------------------------------- what a page reads as
+#
+# What a reader finds in a page, as far as the decision looks. What it says of
+# columns, rows and names is of a page whose check holds and whose layout has
+# them. Nothing is looked at behind a name whose length is none of a name's.
+
+relation found_page(page: symbol, check_holds: 0..1, layout: 0..255, columns: 0..255) lone per page.
+relation found_number(page: found_page, number: 0..65535) lone per page.
+relation found_name(page: found_page, position: 1..257, length: 0..255, text: string) lone per (page, position).
+relation found_rows(page: found_page, rows: 0..65535, before: 0..4294967295, time: integer) lone per page.
+
+relation is_whole(page: symbol).
+
+is_whole(page: p) if found_page(page: p, check_holds: 1).
+
+# The characters of a name that a head states, and those that may stand there.
+relation character_of(name: string, at: integer, character: string) lone per (name, at).
+
+character_of(name: n, at: 1, character: substr(n, 1, 1)) if found_name(text: n), n != "".
+character_of(name: n, at: j, character: substr(n, j, 1)) if
+  character_of(name: n, at: i), i < length(n), j = i + 1.
+
+relation may_stand(name: string, at: integer).
+
+may_stand(name: n, at: 1) if
+  character_of(name: n, at: 1, character: c), name_character(characters: s, begins: 1), index(s, c) > 0.
+may_stand(name: n, at: i) if
+  character_of(name: n, at: i, character: c), i > 1, name_character(characters: s), index(s, c) > 0.
+
+relation is_name(name: string).
+
+is_name(name: n) if
+  found_name(text: n), n != "", k = count { may_stand(name: n) }, k = length(n).
+
+relation taken_name(page: symbol, position: integer).
+
+taken_name(page: p, position: i) if found_name(page: p, position: i, text: n), i > 2, rows_text(value: n).
+taken_name(page: p, position: i) if
+  found_name(page: p, position: i, text: n), i > 2, found_name(page: p, position: j, text: n), j > 2, j < i.
+
+relation good_name(page: symbol, position: integer).
+
+good_name(page: p, position: i) if
+  found_page(page: p, columns: k), found_name(page: p, position: i, length: l, text: n), i <= k + 2,
+  rows_constant(name: :name_bytes, value: m), l <= m, is_name(name: n), not taken_name(page: p, position: i).
+
+# A reader takes a head or a page of rows only as one of this release's
+# layouts with every count within its bounds. Any other whole page is passed
+# over, and keeps its unit from an erase as they do.
+relation reading(name: symbol).
+
+reading(name: :head).
+reading(name: :rows).
+reading(name: :other).
+reading(name: :broken).
+
+# The latest first row that is taken: the field's greatest signed number, so that
+# the time of no row behind it passes 64 bits.
+relation time_most(ms: integer) one.
+
+time_most(ms: shl(1, 8 * b - 2) - 1 + shl(1, 8 * b - 2)) if kept_field(layout: :rows, name: :time, size: b).
+
+relation is_head(page: symbol).
+relation is_rows(page: symbol).
+
+is_head(page: p) if
+  is_whole(page: p), found_page(page: p, layout: c, columns: k), page_layout(part: :head, code: c), columns(count: k),
+  n = count { good_name(page: p) }, n = k + 2.
+is_rows(page: p) if
+  is_whole(page: p), found_page(page: p, layout: c, columns: k), page_layout(part: :rows, code: c),
+  page_rows(columns: k, rows: m), found_rows(page: p, rows: n, time: t), n >= 1, n <= m, t <= g, time_most(ms: g).
+
+relation reads_as(page: symbol, reading: reading) lone per page.
+
+reads_as(page: p, reading: :head) if is_head(page: p).
+reads_as(page: p, reading: :rows) if is_rows(page: p).
+reads_as(page: p, reading: :other) if is_whole(page: p), not is_head(page: p), not is_rows(page: p).
+reads_as(page: p, reading: :broken) if found_page(page: p), not is_whole(page: p).
+
+relation judged(page: found_page, reading: reading) lone per page.
+
+forbid reading_differs if judged(page: p, reading: r), not reads_as(page: p, reading: r).
+forbid page_unjudged if found_page(page: p), not judged(page: p).
+# A case says what a reader meets: a page's own fields, and a name's characters.
+forbid fields_unstated if
+  found_page(page: p, check_holds: 1, layout: c), page_layout(part: :head, code: c), not found_number(page: p).
+forbid fields_unstated if
+  found_page(page: p, check_holds: 1, layout: c), page_layout(part: :rows, code: c), not found_rows(page: p).
+forbid name_length_differs if
+  found_name(page: p, position: i, length: l, text: n), l != length(n).
+
+# ---------------------------------------------------------------- a head and its rows
+#
+# Rows are read under the head of their own unit, whose columns are as many as
+# the numbers of each row. A page alone with a head that is none, or with one
+# of other columns, is passed over.
+
+relation unit_of(unit: symbol, head: found_page, rows: found_page, read: 0..1) lone per unit.
+relation read_under(unit: symbol).
+
+read_under(unit: u) if
+  unit_of(unit: u, head: h, rows: p), is_head(page: h), is_rows(page: p),
+  found_page(page: h, columns: k), found_page(page: p, columns: k).
+
+forbid unit_differs if unit_of(unit: u, read: 1), not read_under(unit: u).
+forbid unit_differs if unit_of(unit: u, read: 0), read_under(unit: u).
+
+# ---------------------------------------------------------------- when a page is due
+#
+# The open page of a start: its rows, those that the start added before them,
+# and how long the oldest has waited. More rows than before it makes a start's
+# first pages small.
+
+relation open_page(id: symbol, columns: 1..8, before: integer, rows: 1..16, waited_ms: integer, due: 0..1) lone per id.
+relation is_due(page: symbol).
+
+is_due(page: i) if open_page(id: i, columns: k, rows: n), page_rows(columns: k, rows: m), n >= m.
+is_due(page: i) if open_page(id: i, before: b, rows: n), n > b.
+is_due(page: i) if open_page(id: i, waited_ms: w), rows_constant(name: :wait_ms, value: m), w >= m.
+
+forbid due_differs if open_page(id: i, due: 1), not is_due(page: i).
+forbid due_differs if open_page(id: i, due: 0), is_due(page: i).
+
+# ---------------------------------------------------------------- bytes
+#
+# The bytes of a page that a case states, in lower-case hex; what follows them
+# is the fill. The rows of a page, by their place in it.
+
+relation page_bytes(page: found_page, bytes: string) lone per page.
+relation row_in(page: found_page, position: 1..16, later: 0..4294967295) lone per (page, position).
+relation number_in(page: found_page, position: 1..16, column: 1..8, number: -2147483648..2147483647)
+  lone per (page, position, column).
+
+forbid bytes_unstated if found_page(page: p), not page_bytes(page: p).

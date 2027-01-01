@@ -1,14 +1,12 @@
 # spec/store: the values that a board keeps without power: the bytes of a
 # snapshot, the key of a value, and the bounds of a save, of the range and of
 # its wear. Loaded over the app slot's tables, which place each chip's range
-# and state its flash.
+# and state its flash, and over the form of a kept page.
 
 # ---------------------------------------------------------------- the snapshot
 #
-# A snapshot is a slot's bytes: the head, the entries one behind another, and
-# a fill to the slot's end. Numbers are little-endian. The check is the CRC-32
-# of IEEE 802.3, as an image's is, over every byte of the slot behind it, the
-# fill too.
+# A slot is a kept page. A snapshot is its bytes: the head, the entries one
+# behind another, and the fill to the slot's end.
 
 relation store_constant(name: symbol, value: 0..4294967295) lone per name.
 relation store_text(name: symbol, value: string) lone per name.
@@ -16,25 +14,13 @@ relation store_text(name: symbol, value: string) lone per name.
 # It changes with the bytes of a snapshot and with the derivation of a key. A
 # slot of another format is not whole.
 store_constant(name: :format, value: 1).
-store_constant(name: :slot_bytes, value: 256).
-# The writer writes the byte that an erase leaves over all that the entries do
-# not take, since the check covers it. A reader takes nothing from it.
-store_constant(name: :fill_byte, value: b) if constant(name: :erased_byte, value: b).
-
-relation width(type: symbol, bytes: 1..8) lone per type.
-
-width(type: :u8, bytes: 1).
-width(type: :u16, bytes: 2).
-width(type: :u32, bytes: 4).
-width(type: :u64, bytes: 8).
-
-relation part(name: symbol).
+store_constant(name: :slot_bytes, value: p) if kept_constant(name: :page_bytes, value: p).
+store_constant(name: :fill_byte, value: b) if kept_constant(name: :fill_byte, value: b).
 
 part(name: :head).   # a slot's first bytes
 part(name: :entry).  # an entry's first bytes; the value's follow
 
-relation says(part: part, position: 1..8, name: symbol, type: width, meaning: string)
-  lone per (part, position), lone per (part, name).
+opens_page(part: :head).
 
 says(part: :head, position: 1, name: :check, type: :u32,
      meaning: "The CRC-32 of the bytes of the slot behind this field.").
@@ -56,45 +42,18 @@ relation value_kind(name: symbol, code: 1..255) lone per name, lone per code.
 value_kind(name: :number, code: 1).  # an int of number_bytes, in two's complement
 value_kind(name: :bytes, code: 2).   # as many as were written, none included
 
-store_constant(name: :number_bytes, value: 4).
+store_constant(name: :number_bytes, value: n) if kept_constant(name: :number_bytes, value: n).
 
-relation stands(part: part, position: integer, offset: integer) lone per (part, position).
-
-stands(part: a, position: 1, offset: 0) if part(name: a).
-stands(part: a, position: q, offset: o + b) if
-  stands(part: a, position: p, offset: o), says(part: a, position: p, type: t), width(type: t, bytes: b),
-  q = p + 1, says(part: a, position: q).
-
-relation store_layout(name: part, bytes: integer) lone per name.
-relation store_field(layout: part, offset: integer, name: symbol, size: integer, type: symbol, meaning: string)
-  lone per (layout, name).
-
-store_layout(name: a, bytes: n) if part(name: a), n = sum(b) { says(part: a, type: t), width(type: t, bytes: b) }.
-store_field(layout: a, offset: o, name: n, size: b, type: t, meaning: m) if
-  says(part: a, position: p, name: n, type: t, meaning: m), width(type: t, bytes: b),
-  stands(part: a, position: p, offset: o).
-
-forbid position_left_out if says(part: a, position: p), not stands(part: a, position: p).
-
-# The check is one pass over the bytes from here to the slot's end, so it
-# stands before them all.
-store_constant(name: :checked_from, value: o + b) if
-  store_field(layout: :head, name: :check, offset: o, size: b).
-forbid check_not_first if store_field(layout: :head, name: :check, offset: o), o != 0.
+store_constant(name: :checked_from, value: o) if kept_constant(name: :checked_from, value: o).
 
 # The room of all entries, and the longest value, which has it alone.
 store_constant(name: :entries_bytes, value: s - h) if
-  store_constant(name: :slot_bytes, value: s), store_layout(name: :head, bytes: h).
+  store_constant(name: :slot_bytes, value: s), kept_layout(name: :head, bytes: h).
 store_constant(name: :greatest_bytes, value: r - e) if
-  store_constant(name: :entries_bytes, value: r), store_layout(name: :entry, bytes: e).
-
-relation counts(part: part, field: symbol, most: integer) lone per (part, field).
+  store_constant(name: :entries_bytes, value: r), kept_layout(name: :entry, bytes: e).
 
 counts(part: :head, field: :used, most: n) if store_constant(name: :entries_bytes, value: n).
 counts(part: :entry, field: :length, most: n) if store_constant(name: :greatest_bytes, value: n).
-
-forbid count_past_its_field if
-  counts(part: a, field: f, most: n), store_field(layout: a, name: f, size: b), n >= shl(1, 8 * b).
 
 # ---------------------------------------------------------------- a whole slot
 #
@@ -113,7 +72,7 @@ begins(slot: s, at: 0) if
   found(slot: s, check_holds: 1, format: f, used: u), store_constant(name: :format, value: f),
   store_constant(name: :entries_bytes, value: r), u <= r.
 begins(slot: s, at: n) if
-  begins(slot: s, at: a), found(slot: s, used: u), store_layout(name: :entry, bytes: e), a + e <= u,
+  begins(slot: s, at: a), found(slot: s, used: u), kept_layout(name: :entry, bytes: e), a + e <= u,
   length_at(slot: s, at: a, length: l), n = a + e + l, n <= u.
 
 relation whole(slot: symbol).
@@ -127,7 +86,7 @@ forbid whole_differs if judged(slot: s, whole: 0), whole(slot: s).
 forbid entry_past_the_slot if begins(slot: s, at: a), store_constant(name: :entries_bytes, value: r), a > r.
 # A case says what the reader meets at each place that it comes to.
 forbid length_unstated if
-  begins(slot: s, at: a), found(slot: s, used: u), store_layout(name: :entry, bytes: e), a + e <= u,
+  begins(slot: s, at: a), found(slot: s, used: u), kept_layout(name: :entry, bytes: e), a + e <= u,
   not length_at(slot: s, at: a).
 
 # ---------------------------------------------------------------- a value's key
@@ -135,7 +94,7 @@ forbid length_unstated if
 # The first key_bytes bytes of the SHA-1 of a text: the project's name, the
 # separator and the value's name. It keeps names apart and is no secret.
 
-store_constant(name: :key_bytes, value: b) if store_field(layout: :entry, name: :key, size: b).
+store_constant(name: :key_bytes, value: b) if kept_field(layout: :entry, name: :key, size: b).
 store_text(name: :separator, value: "/").
 
 relation key_of(project: string, value: string, key: string) lone per (project, value).
@@ -164,7 +123,7 @@ relation line(program: program, value: string, kind: value_kind, bytes: 0..65535
 relation takes(program: program, bytes: integer) lone per program.
 
 takes(program: p, bytes: n) if
-  program(name: p), store_layout(name: :entry, bytes: e), k = count { line(program: p) },
+  program(name: p), kept_layout(name: :entry, bytes: e), k = count { line(program: p) },
   s = sum(b) { line(program: p, bytes: b) }, n = k * e + s.
 
 forbid number_of_another_width if
@@ -176,17 +135,10 @@ forbid values_within_the_slot if
 
 # ---------------------------------------------------------------- the range
 #
-# One count of units serves every chip that has a range. A slot is whole write
-# blocks, and a unit whole slots.
+# One count of units serves every chip that has a range.
 
 store_constant(name: :range_units, value: n) if store_range(units: n).
-store_constant(name: :unit_slots, value: e / s) if
-  store_range(chip: c), chip(name: c, erase_bytes: e), store_constant(name: :slot_bytes, value: s).
-
-forbid unit_not_slots if
-  store_range(chip: c), chip(name: c, erase_bytes: e), store_constant(name: :slot_bytes, value: s), e mod s != 0.
-forbid slot_not_blocks if
-  store_range(chip: c), chip(name: c, write_bytes: w), store_constant(name: :slot_bytes, value: s), s mod w != 0.
+store_constant(name: :unit_slots, value: n) if kept_constant(name: :unit_pages, value: n).
 
 # ---------------------------------------------------------------- when a save begins
 #
@@ -245,7 +197,7 @@ forbid pace_not_steps if pace(chip: c, ms: p), wear_figure(name: :pace_step_ms, 
 
 # Each save takes a turn, and a range takes no more saves than writes. So a
 # range that began empty wears out before its turns do.
-store_constant(name: :greatest_turn, value: shl(1, 8 * b) - 1) if store_field(layout: :head, name: :turn, size: b).
+store_constant(name: :greatest_turn, value: shl(1, 8 * b) - 1) if kept_field(layout: :head, name: :turn, size: b).
 
 forbid turn_runs_out if
   range_writes(chip: c, writes: w), store_constant(name: :greatest_turn, value: g), w > g.

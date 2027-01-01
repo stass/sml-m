@@ -1,0 +1,76 @@
+# The page that a board keeps without power: 256 bytes that are written once
+# behind an erase of their unit, and that say by themselves whether they are
+# whole. A slot of the store is one, and a page of rows. Loaded over the app
+# slot's tables and below the store's rules or the rows'.
+#
+# Numbers are little-endian. The check is the CRC-32 of IEEE 802.3, as an
+# image's is, over every byte of the page behind it, the fill too.
+
+relation kept_constant(name: symbol, value: 0..4294967295) lone per name.
+
+kept_constant(name: :page_bytes, value: 256).
+# The writer writes the byte that an erase leaves over all that its content
+# does not take, since the check covers it. A reader takes nothing from it.
+kept_constant(name: :fill_byte, value: b) if constant(name: :erased_byte, value: b).
+kept_constant(name: :number_bytes, value: 4).  # of a program's int, in two's complement
+
+relation width(type: symbol, bytes: 1..8) lone per type.
+
+width(type: :u8, bytes: 1).
+width(type: :u16, bytes: 2).
+width(type: :u32, bytes: 4).
+width(type: :u64, bytes: 8).
+
+# ---------------------------------------------------------------- layouts
+#
+# A part is a run of fields, one behind another with no gap. Those that stand
+# first in a page begin with the check.
+
+relation part(name: symbol).
+relation opens_page(part: part).
+
+relation says(part: part, position: 1..8, name: symbol, type: width, meaning: string)
+  lone per (part, position), lone per (part, name).
+
+relation stands(part: part, position: integer, offset: integer) lone per (part, position).
+
+stands(part: a, position: 1, offset: 0) if part(name: a).
+stands(part: a, position: q, offset: o + b) if
+  stands(part: a, position: p, offset: o), says(part: a, position: p, type: t), width(type: t, bytes: b),
+  q = p + 1, says(part: a, position: q).
+
+relation kept_layout(name: part, bytes: integer) lone per name.
+relation kept_field(layout: part, offset: integer, name: symbol, size: integer, type: symbol, meaning: string)
+  lone per (layout, name).
+
+kept_layout(name: a, bytes: n) if part(name: a), n = sum(b) { says(part: a, type: t), width(type: t, bytes: b) }.
+kept_field(layout: a, offset: o, name: n, size: b, type: t, meaning: m) if
+  says(part: a, position: p, name: n, type: t, meaning: m), width(type: t, bytes: b),
+  stands(part: a, position: p, offset: o).
+
+forbid position_left_out if says(part: a, position: p), not stands(part: a, position: p).
+
+# The check is one pass over the bytes from here to the page's end, so it
+# stands before them all.
+kept_constant(name: :checked_from, value: o + b) if
+  opens_page(part: a), kept_field(layout: a, name: :check, offset: o, size: b).
+forbid check_not_first if opens_page(part: a), not kept_field(layout: a, name: :check, offset: 0).
+
+# The most that a field has to state.
+relation counts(part: part, field: symbol, most: integer) lone per (part, field).
+
+forbid count_past_its_field if
+  counts(part: a, field: f, most: n), kept_field(layout: a, name: f, size: b), n >= shl(1, 8 * b).
+
+# ---------------------------------------------------------------- pages of a unit
+#
+# A page is whole write blocks, and a unit whole pages, of every chip that
+# keeps anything.
+
+kept_constant(name: :unit_pages, value: e / p) if
+  store_range(chip: c), chip(name: c, erase_bytes: e), kept_constant(name: :page_bytes, value: p).
+
+forbid unit_not_pages if
+  store_range(chip: c), chip(name: c, erase_bytes: e), kept_constant(name: :page_bytes, value: p), e mod p != 0.
+forbid page_not_blocks if
+  store_range(chip: c), chip(name: c, write_bytes: w), kept_constant(name: :page_bytes, value: p), p mod w != 0.

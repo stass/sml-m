@@ -1,0 +1,212 @@
+# Pages of rows in bytes, and what a reader takes each for.
+
+# The first row of a start, a minute behind it.
+found_page(page: :first, check_holds: 1, layout: 2, columns: 2).
+found_rows(page: :first, rows: 1, before: 0, time: 60027).
+row_in(page: :first, position: 1, later: 0).
+number_in(page: :first, position: 1, column: 1, number: 21).
+number_in(page: :first, position: 1, column: 2, number: 40).
+page_bytes(page: :first, bytes: "582614a402020100000000007bea000000000000000000001500000028000000").
+judged(page: :first, reading: :rows).
+
+found_page(page: :second, check_holds: 1, layout: 2, columns: 2).
+found_rows(page: :second, rows: 2, before: 1, time: 120027).
+row_in(page: :second, position: 1, later: 0).
+number_in(page: :second, position: 1, column: 1, number: 21).
+number_in(page: :second, position: 1, column: 2, number: 40).
+row_in(page: :second, position: 2, later: 60000).
+number_in(page: :second, position: 2, column: 1, number: -3).
+number_in(page: :second, position: 2, column: 2, number: 41).
+page_bytes(page: :second, bytes: "f778b5490202020001000000dbd401000000000000000000150000002800000060ea0000fdffffff29000000").
+judged(page: :second, reading: :rows).
+
+# Sixteen rows, one a minute.
+found_page(page: :full, check_holds: 1, layout: 2, columns: 2).
+found_rows(page: :full, rows: 16, before: 15, time: 960027).
+row_in(page: :full, position: 1, later: 0).
+number_in(page: :full, position: 1, column: 1, number: 20).
+number_in(page: :full, position: 1, column: 2, number: 40).
+row_in(page: :full, position: 2, later: 60000).
+number_in(page: :full, position: 2, column: 1, number: 21).
+number_in(page: :full, position: 2, column: 2, number: 41).
+row_in(page: :full, position: 3, later: 120000).
+number_in(page: :full, position: 3, column: 1, number: 22).
+number_in(page: :full, position: 3, column: 2, number: 42).
+row_in(page: :full, position: 4, later: 180000).
+number_in(page: :full, position: 4, column: 1, number: 20).
+number_in(page: :full, position: 4, column: 2, number: 43).
+row_in(page: :full, position: 5, later: 240000).
+number_in(page: :full, position: 5, column: 1, number: 21).
+number_in(page: :full, position: 5, column: 2, number: 44).
+row_in(page: :full, position: 6, later: 300000).
+number_in(page: :full, position: 6, column: 1, number: 22).
+number_in(page: :full, position: 6, column: 2, number: 45).
+row_in(page: :full, position: 7, later: 360000).
+number_in(page: :full, position: 7, column: 1, number: 20).
+number_in(page: :full, position: 7, column: 2, number: 46).
+row_in(page: :full, position: 8, later: 420000).
+number_in(page: :full, position: 8, column: 1, number: 21).
+number_in(page: :full, position: 8, column: 2, number: 47).
+row_in(page: :full, position: 9, later: 480000).
+number_in(page: :full, position: 9, column: 1, number: 22).
+number_in(page: :full, position: 9, column: 2, number: 48).
+row_in(page: :full, position: 10, later: 540000).
+number_in(page: :full, position: 10, column: 1, number: 20).
+number_in(page: :full, position: 10, column: 2, number: 49).
+row_in(page: :full, position: 11, later: 600000).
+number_in(page: :full, position: 11, column: 1, number: 21).
+number_in(page: :full, position: 11, column: 2, number: 50).
+row_in(page: :full, position: 12, later: 660000).
+number_in(page: :full, position: 12, column: 1, number: 22).
+number_in(page: :full, position: 12, column: 2, number: 51).
+row_in(page: :full, position: 13, later: 720000).
+number_in(page: :full, position: 13, column: 1, number: 20).
+number_in(page: :full, position: 13, column: 2, number: 52).
+row_in(page: :full, position: 14, later: 780000).
+number_in(page: :full, position: 14, column: 1, number: 21).
+number_in(page: :full, position: 14, column: 2, number: 53).
+row_in(page: :full, position: 15, later: 840000).
+number_in(page: :full, position: 15, column: 1, number: 22).
+number_in(page: :full, position: 15, column: 2, number: 54).
+row_in(page: :full, position: 16, later: 900000).
+number_in(page: :full, position: 16, column: 1, number: 20).
+number_in(page: :full, position: 16, column: 2, number: 55).
+page_bytes(page: :full, bytes: "25332488020210000f0000001ba60e000000000000000000140000002800000060ea00001500000029000000c0d40100160000002a00000020bf0200140000002b00000080a90300150000002c000000e0930400160000002d000000407e0500140000002e000000a0680600150000002f000000005307001600000030000000603d08001400000031000000c0270900150000003200000020120a00160000003300000080fc0a001400000034000000e0e60b00150000003500000040d10c001600000036000000a0bb0d001400000037000000").
+judged(page: :full, reading: :rows).
+
+# A start of 58 days: its time takes more than 32 bits. The last row joined the page while its write waited.
+found_page(page: :late, check_holds: 1, layout: 2, columns: 1).
+found_rows(page: :late, rows: 2, before: 4000000000, time: 5000000000).
+row_in(page: :late, position: 1, later: 0).
+number_in(page: :late, position: 1, column: 1, number: 1).
+row_in(page: :late, position: 2, later: 962000).
+number_in(page: :late, position: 2, column: 1, number: 2).
+page_bytes(page: :late, bytes: "0e2906d80201020000286bee00f2052a010000000000000001000000d0ad0e0002000000").
+judged(page: :late, reading: :rows).
+
+# As many rows of eight numbers as a page has room for, and the ends of a number.
+found_page(page: :widest_rows, check_holds: 1, layout: 2, columns: 8).
+found_rows(page: :widest_rows, rows: 6, before: 7, time: 1).
+row_in(page: :widest_rows, position: 1, later: 0).
+number_in(page: :widest_rows, position: 1, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 1, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 1, column: 3, number: 0).
+number_in(page: :widest_rows, position: 1, column: 4, number: -1).
+number_in(page: :widest_rows, position: 1, column: 5, number: 0).
+number_in(page: :widest_rows, position: 1, column: 6, number: 1).
+number_in(page: :widest_rows, position: 1, column: 7, number: 2).
+number_in(page: :widest_rows, position: 1, column: 8, number: 3).
+row_in(page: :widest_rows, position: 2, later: 1).
+number_in(page: :widest_rows, position: 2, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 2, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 2, column: 3, number: 0).
+number_in(page: :widest_rows, position: 2, column: 4, number: -1).
+number_in(page: :widest_rows, position: 2, column: 5, number: 1).
+number_in(page: :widest_rows, position: 2, column: 6, number: 2).
+number_in(page: :widest_rows, position: 2, column: 7, number: 3).
+number_in(page: :widest_rows, position: 2, column: 8, number: 4).
+row_in(page: :widest_rows, position: 3, later: 2).
+number_in(page: :widest_rows, position: 3, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 3, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 3, column: 3, number: 0).
+number_in(page: :widest_rows, position: 3, column: 4, number: -1).
+number_in(page: :widest_rows, position: 3, column: 5, number: 2).
+number_in(page: :widest_rows, position: 3, column: 6, number: 3).
+number_in(page: :widest_rows, position: 3, column: 7, number: 4).
+number_in(page: :widest_rows, position: 3, column: 8, number: 5).
+row_in(page: :widest_rows, position: 4, later: 3).
+number_in(page: :widest_rows, position: 4, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 4, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 4, column: 3, number: 0).
+number_in(page: :widest_rows, position: 4, column: 4, number: -1).
+number_in(page: :widest_rows, position: 4, column: 5, number: 3).
+number_in(page: :widest_rows, position: 4, column: 6, number: 4).
+number_in(page: :widest_rows, position: 4, column: 7, number: 5).
+number_in(page: :widest_rows, position: 4, column: 8, number: 6).
+row_in(page: :widest_rows, position: 5, later: 4).
+number_in(page: :widest_rows, position: 5, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 5, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 5, column: 3, number: 0).
+number_in(page: :widest_rows, position: 5, column: 4, number: -1).
+number_in(page: :widest_rows, position: 5, column: 5, number: 4).
+number_in(page: :widest_rows, position: 5, column: 6, number: 5).
+number_in(page: :widest_rows, position: 5, column: 7, number: 6).
+number_in(page: :widest_rows, position: 5, column: 8, number: 7).
+row_in(page: :widest_rows, position: 6, later: 5).
+number_in(page: :widest_rows, position: 6, column: 1, number: -2147483648).
+number_in(page: :widest_rows, position: 6, column: 2, number: 2147483647).
+number_in(page: :widest_rows, position: 6, column: 3, number: 0).
+number_in(page: :widest_rows, position: 6, column: 4, number: -1).
+number_in(page: :widest_rows, position: 6, column: 5, number: 5).
+number_in(page: :widest_rows, position: 6, column: 6, number: 6).
+number_in(page: :widest_rows, position: 6, column: 7, number: 7).
+number_in(page: :widest_rows, position: 6, column: 8, number: 8).
+page_bytes(page: :widest_rows, bytes: "35c312c9020806000700000001000000000000000000000000000080ffffff7f00000000ffffffff000000000100000002000000030000000100000000000080ffffff7f00000000ffffffff010000000200000003000000040000000200000000000080ffffff7f00000000ffffffff020000000300000004000000050000000300000000000080ffffff7f00000000ffffffff030000000400000005000000060000000400000000000080ffffff7f00000000ffffffff040000000500000006000000070000000500000000000080ffffff7f00000000ffffffff05000000060000000700000008000000").
+judged(page: :widest_rows, reading: :rows).
+
+found_page(page: :three, check_holds: 1, layout: 2, columns: 3).
+found_rows(page: :three, rows: 2, before: 31, time: 960027).
+row_in(page: :three, position: 1, later: 0).
+number_in(page: :three, position: 1, column: 1, number: 1).
+number_in(page: :three, position: 1, column: 2, number: 2).
+number_in(page: :three, position: 1, column: 3, number: 3).
+row_in(page: :three, position: 2, later: 20).
+number_in(page: :three, position: 2, column: 1, number: 4).
+number_in(page: :three, position: 2, column: 2, number: 5).
+number_in(page: :three, position: 2, column: 3, number: 6).
+page_bytes(page: :three, bytes: "0764891e020302001f0000001ba60e00000000000000000001000000020000000300000014000000040000000500000006000000").
+judged(page: :three, reading: :rows).
+
+# The greatest counts that are taken, and rows that stand out of order: what foreign bytes may claim.
+found_page(page: :claims, check_holds: 1, layout: 2, columns: 1).
+found_rows(page: :claims, rows: 2, before: 4294967295, time: 9223372036854775807).
+row_in(page: :claims, position: 1, later: 4294967295).
+number_in(page: :claims, position: 1, column: 1, number: 1).
+row_in(page: :claims, position: 2, later: 0).
+number_in(page: :claims, position: 2, column: 1, number: 2).
+page_bytes(page: :claims, bytes: "13df461302010200ffffffffffffffffffffff7fffffffff010000000000000002000000").
+judged(page: :claims, reading: :rows).
+
+# One millisecond later than is taken.
+found_page(page: :time_past_its_field, check_holds: 1, layout: 2, columns: 1).
+found_rows(page: :time_past_its_field, rows: 1, before: 0, time: 9223372036854775808).
+page_bytes(page: :time_past_its_field, bytes: "5b7ec877020101000000000000000000000000800000000001000000").
+judged(page: :time_past_its_field, reading: :other).
+
+found_page(page: :unchecked, check_holds: 0, layout: 2, columns: 2).
+found_rows(page: :unchecked, rows: 1, before: 0, time: 60027).
+page_bytes(page: :unchecked, bytes: "592614a402020100000000007bea000000000000000000001500000028000000").
+judged(page: :unchecked, reading: :broken).
+
+found_page(page: :no_row, check_holds: 1, layout: 2, columns: 2).
+found_rows(page: :no_row, rows: 0, before: 0, time: 60027).
+page_bytes(page: :no_row, bytes: "577a40aa02020000000000007bea000000000000").
+judged(page: :no_row, reading: :other).
+
+# Seventeen rows of one number would fit the page.
+found_page(page: :seventeen, check_holds: 1, layout: 2, columns: 1).
+found_rows(page: :seventeen, rows: 17, before: 0, time: 0).
+page_bytes(page: :seventeen, bytes: "d18162600201110000000000000000000000000000000000000000000100000001000000020000000200000003000000030000000400000004000000050000000500000006000000060000000700000007000000080000000800000009000000090000000a0000000a0000000b0000000b0000000c0000000c0000000d0000000d0000000e0000000e0000000f0000000f0000001000000010000000").
+judged(page: :seventeen, reading: :other).
+
+# The seventh row of eight numbers would end behind the page.
+found_page(page: :past_the_page, check_holds: 1, layout: 2, columns: 8).
+found_rows(page: :past_the_page, rows: 7, before: 0, time: 0).
+page_bytes(page: :past_the_page, bytes: "da195775020807000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000").
+judged(page: :past_the_page, reading: :other).
+
+found_page(page: :of_no_column, check_holds: 1, layout: 2, columns: 0).
+found_rows(page: :of_no_column, rows: 1, before: 0, time: 0).
+page_bytes(page: :of_no_column, bytes: "1f6026d80200010000000000000000000000000000000000").
+judged(page: :of_no_column, reading: :other).
+
+found_page(page: :of_nine_columns, check_holds: 1, layout: 2, columns: 9).
+found_rows(page: :of_nine_columns, rows: 1, before: 0, time: 0).
+page_bytes(page: :of_nine_columns, bytes: "d7ee2aaa0209010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000").
+judged(page: :of_nine_columns, reading: :other).
+
+# The greatest count that the field has.
+found_page(page: :most_rows, check_holds: 1, layout: 2, columns: 2).
+found_rows(page: :most_rows, rows: 65535, before: 0, time: 0).
+page_bytes(page: :most_rows, bytes: "aa4178d10202ffff000000000000000000000000").
+judged(page: :most_rows, reading: :other).

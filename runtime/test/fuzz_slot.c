@@ -162,6 +162,21 @@ put_present(writer_t *w, const smlm_slot_report_t *report)
 		abort();
 }
 
+static const char *
+yes_or_no(bool holds)
+{
+	return (holds ? "yes" : "no");
+}
+
+static void
+put_rows(writer_t *w, const smlm_slot_rows_t *rows)
+{
+	if (rows->said)
+		put(w, "rows %08" PRIx32 " %s %s %s\n", rows->room,
+		    yes_or_no(rows->full), yes_or_no(rows->dropped),
+		    yes_or_no(rows->ended));
+}
+
 static void
 put_radio(writer_t *w, const smlm_slot_radio_t *radio)
 {
@@ -205,6 +220,7 @@ smlm_fuzz_slot_write(const smlm_slot_report_t *report,
 	/* No line but more says that slots were left out, and never of none. */
 	if (report->left_out != 0)
 		put(&w, "more %08" PRIx32 "\n", report->left_out);
+	put_rows(&w, &report->rows);
 	put_radio(&w, &report->radio);
 	put(&w, "end\n");
 	return (w.length);
