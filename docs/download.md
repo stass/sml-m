@@ -29,7 +29,7 @@ program that runs on it.
 |---|---|---|---|
 | Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | [The guide](guide/README.md) | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11 and knob work with it. A plain Pico was not tried |
 | Adafruit KB2040, experimental | `smlmicro-0.1-dev-kb2040.uf2` | [The guide](guide/README.md), with the changes [below](#the-guide-with-a-kb2040-or-a-feather) | Programs that switch four of its pins run, with a firmware made for measuring |
-| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Programs for its red LED and its color LED run. What the lights showed was not written down |
+| Adafruit Feather RP2040 DVI, experimental | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | the same | Its color LED burns as a candle, shows colored sparks and goes through the rainbow, by eye. A program for its red LED runs; what that LED showed was not written down |
 | BBC micro:bit V2 | `smlmicro-0.1-dev-microbit.hex` | [The micro:bit](microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
 | BBC micro:bit V2, for programs with Bluetooth | `smlmicro-0.1-dev-microbit-bluetooth.hex` | [The micro:bit](microbit.md) | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
 | Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet |

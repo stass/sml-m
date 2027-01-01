@@ -23,7 +23,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | [Nordic nRF54L15-PDK](nrf54l15.md) | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | Programs run. `lamp` says that it sends over Bluetooth, but no other device has received it yet | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | [Nordic nRF52840 Dongle](dongle.md) | `smlmicro-0.1-dev-nrf52840-dongle.hex` | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet | `records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648`, `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | [Adafruit KB2040](download.md) | `smlmicro-0.1-dev-kb2040.uf2` | Programs that switch four of its pins run, with a firmware made for measuring | `records:measurements/2026-12-24-beside-micropython.md@247dd5a` |
-| [Adafruit Feather RP2040 DVI](download.md) | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | Programs for its red LED and its color LED run. What the lights showed was not written down | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
+| [Adafruit Feather RP2040 DVI](download.md) | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | Its color LED burns as a candle, shows colored sparks and goes through the rainbow, by eye. A program for its red LED runs; what that LED showed was not written down | `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b`, `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | [Pimoroni Interstate 75 W](rp2350.md) | `smlmicro-0.1-dev-interstate75w.uf2`, `smlmicro-0.1-dev-interstate75w-riscv.uf2` | `flames` burns on a panel of 64 by 32 LEDs, so far with a test firmware and not with a file of the download | `records:measurements/2026-12-26-rp2350-on-two-boards.md@6b895d6` |
 | Alif DevKit | none | SML/M's own tests, with test firmwares | `records:measurements/2026-12-21-alif-devkit-port-tests.md@266fb08` |
 
@@ -40,7 +40,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `blink` | Nordic nRF54L15-PDK | It ran | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | `blink` | Raspberry Pi Pico 2 | It ran, with each of the board's two files | `records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe` |
 | `button` | not tried | | |
-| `candle` | not tried | | |
+| `candle` | Adafruit Feather RP2040 DVI | Flickers orange like a flame on the board's own LED, by eye | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `catch` | not tried | | |
 | `climate` | not tried | On a Pico W it ran, and the DHT11 that is wired there did not answer | |
 | `clock` | not tried | | |
@@ -58,7 +58,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `lamp` | Nordic nRF54L15-PDK | It ran and said that it advertises; nothing has connected to it | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
 | `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `melody` | not tried | | |
-| `rainbow` | not tried | | |
+| `rainbow` | Adafruit Feather RP2040 DVI | On the board's own LED, one pixel, by eye. A strip was not tried | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `remote` | not tried | On a BBC micro:bit V2 it ran with no LED joined to `P0`; a laptop connected and wrote to it three times | |
 | `restart` | Nordic nRF52840 Dongle | It ran, with `LD1` for its LED: one process failed nine times and was started again each time, while the other ran on; nobody looked at its light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `rgb_lamp` | Nordic nRF52840 Dongle | It ran; a laptop connected, set three colors and read each back; nobody looked at the light | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
@@ -69,7 +69,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `snake` | not tried | | |
 | `snake_leds` | not tried | | |
 | `sonar` | Raspberry Pi Pico W | A kit's sensor: 297 mm in 46 of 51 lines, else up to 311; nobody measured the distance | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
-| `sparks` | not tried | On a Pico W it ran with no color LED joined | |
+| `sparks` | Adafruit Feather RP2040 DVI | Changing colors on the board's own LED, by eye | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `switch` | not tried | | |
 | `thermometer` | BBC micro:bit V2 | A Dongle with a firmware of its own connected to it, 19 times | `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
 | `tilt` | not tried | | |
@@ -100,7 +100,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `screen` | LilyGO T-Deck | An earlier form: pictures, text and `Screen.frame` on its color screen, of which a person looked at one picture | `records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `servo` | not tried | | |
 | `spleen` | LilyGO T-Deck | The letters of `screen`, readable in all four sizes | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
-| `strip` | not tried | On a Pico W it ran with no strip joined | |
+| `strip` | Adafruit Feather RP2040 DVI | `rainbow` on the board's own LED, one pixel, by eye. A strip of more was not tried | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `tone` | not tried | | |
 | `veml7700` | not tried | | |
 

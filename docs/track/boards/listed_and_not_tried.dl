@@ -8,9 +8,7 @@ item(id: :listed_and_not_tried, title: "Most examples and half of the libraries 
       connection to lamp with a value written and read back
       (zephyr_bluetooth_connection_nrf54l15). The Dongle has its rows of beacon, battery and
       rgb_lamp, the micro:bit V2 of beacon and battery.
-    - The Feather RP2040 DVI alone, whose color LED is on the board: candle, sparks and rainbow, and
-      with them the library strip. With a hand at its button BOOT: button. On 31 December 2026 it was not
-      at the laptop: its port there was empty.
+    - The Feather RP2040 DVI, with a hand at its button BOOT: button.
     - The Interstate 75 W with each of its two files of the download, its panel taken off by a hand
       first: blink on a pin.
     - The Pico WH with the kit's screen and DHT11: climate and screen, and with them the
