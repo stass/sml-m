@@ -22,7 +22,7 @@ criterion(id: "gates before M9c", milestone: "M9c").
 criterion(id: "inputs for H1", milestone: "H1").
 criterion(id: "release targets hold", milestone: "M10").
 
-# The sixteen items of the first release (docs/implementation-plan.md, "The first release"):
+# The seventeen items of the first release (docs/implementation-plan.md, "The first release"):
 # an open item that serves one holds that item up.
 criterion(id: "0.1: a macOS download that opens", milestone: "M10").
 criterion(id: "0.1: a guide and a language reference", milestone: "M10").
@@ -40,6 +40,7 @@ criterion(id: "0.1: waves, analog inputs and strips on the Pico 2", milestone: "
 criterion(id: "0.1: each part of the kit", milestone: "M10").
 criterion(id: "0.1: values kept without power", milestone: "M10").
 criterion(id: "0.1: tones from the T-Deck's speaker", milestone: "M10").
+criterion(id: "0.1: rows kept on a Pico", milestone: "M10").
 
 # The kinds of open work this project names.
 tag_name(name: :gate).        # a design gate of the plan (G1 to G9)

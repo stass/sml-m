@@ -1,7 +1,7 @@
 item(id: :log_kept_on_the_board, title: "A log of measurements that a board keeps by itself and hands to the computer later", severity: :low) {
   tag(name: :design).
   idea(name: :an_appended_log_beside_the_store, claim: "A log is a range and a kind of its own beside the store: records appended and never reclaimed, a cut that costs at most the record being written, and a fetch by smlm through the writer of the slot; it needs nothing of the store but the port's three operations and the rule of where work on the memory runs. A design with the program of a thermometer that logs for a day on a battery, and what full does, settles it",
-       verdict: :untested, evidence: "").
+       verdict: :inconclusive, evidence: "Design 52 shows it on paper, with the program, the fetch through the loader and a full board that stops; it needs the store's read and write and no erase of the firmware's, the write taking a part of a slot, and a cut puts the slot being written at stake. The engine is open until littlefs is measured (tracker rows_engine).").
   body(text: """
     Logging and reading the log on a computer is the larger half of what hobbyists write to
     flash: 50,944 Arduino sketches include SD.h, and 17 percent of the newer CircuitPython
@@ -13,9 +13,9 @@ item(id: :log_kept_on_the_board, title: "A log of measurements that a board keep
     It has none that a board keeps by itself. Design 42's store is not for it: a snapshot is
     small, and the allowance is made for values that change seldom ("What 0.1 leaves out").
 
-    Open, for the design: how the computer reads the range on each board, where the firmware
-    today reads nothing from the computer but a request to enter a loader (design 28); what a
-    full log does, stop or drop the oldest; whether loading a program clears it; and whether a
-    record is a line of text or columns that the project file declares. Follows 0.1.
+    Design 52 answers these: the computer reads the range through each board's loader, a
+    full board stops, a load clears nothing, and a row is the numbers of columns that the
+    project file names. Whether it is part of 0.1 is the owner's (tracker
+    rows_in_the_first_release).
   """).
 }

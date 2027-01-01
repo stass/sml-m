@@ -1,0 +1,11 @@
+item(id: :rows_as_records, title: "A row as a record whose fields are the table's columns, checked at the build", severity: :low) {
+  tag(name: :design).
+  idea(name: :a_row_is_a_record, claim: "Rows.add (readings, {temperature = t, humidity = h}) with the field's type {temperature : int, humidity : int} Rows.table lets the build check each column by name and drop the order of a list; it needs the kind whose devices differ by a type that a kept value of any type needs as well; a design of that kind with both uses settles it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52 takes a row as a list of whole numbers, in the order of the line's columns. A
+    wrong count ends the process at the first row, and numbers in another order are not
+    caught. A record would catch both at the build. Section 13 has no kind whose devices differ
+    by a type (tracker store_values_of_any_type names the same need).
+  """).
+}

@@ -62,6 +62,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [49 Recorded sound: a file beside the program, and a speaker](49-recorded-sound.md)
 - [50 The first games: six, each on a part that a person has](50-first-games.md) (the list and its names; `Screen.lines` and `Tone.next`)
 - [51 In the browser: a drawn board that runs a program](51-in-the-browser.md)
+- [52 Rows: measurements that a board keeps and a computer fetches](52-rows.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)

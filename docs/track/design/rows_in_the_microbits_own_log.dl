@@ -1,0 +1,10 @@
+item(id: :rows_in_the_microbits_own_log, title: "Rows on a micro:bit, in the log that its interface chip shows as a page", severity: :low) {
+  tag(name: :design).
+  idea(name: :the_interface_chip_holds_the_rows, claim: "A micro:bit has no room for rows in its own flash, and its interface chip has flash that it shows on the board's drive as a page with a table when the bytes have the form of the micro:bit's own log; writing that form through the chip's protocol would give rows there with no fetch; reading that protocol and the form settles whether it is small enough",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "Room, wear and boards": the micro:bit's slot gave its free units to the store.
+    The micro:bit's data logger keeps its rows in the interface chip's flash (codal-microbit-v2
+    at c849b868, inc/MicroBitLog.h, lines 30 to 90). Follows 0.1.
+  """).
+}

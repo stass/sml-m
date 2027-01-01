@@ -1,0 +1,33 @@
+item(id: :rows_surface_words, title: "The words of rows: the table, the kind, its function, the two commands and the file", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 52, "What a program writes" and "What a person types". The program:
+
+      [rows]
+      readings = ["temperature", "humidity"]
+
+      fun run (climate, readings) =
+        ( Rows.add (readings, [Dht11.celsius climate, Dht11.percent climate])
+        ; Process.sleep (Time.fromSeconds 60)
+        ; run (climate, readings) )
+
+      fun main {climate : Dht11.sensor, readings : Rows.table} = run (climate, readings)
+
+    The file:
+
+      start,seconds,time,temperature,humidity
+      1,0.412,,21,40
+      3,86400.377,2027-01-01 09:14:02,19,44
+
+    Log is taken by Log.line, so the words are Rows and rows. Later words: thousandths in the
+    line's long form, Rows.date and Rows.full.
+
+    The other ways for a row: a record {temperature = t, humidity = h}, which the build could
+    check by name and which needs a kind whose devices differ by a type (tracker
+    rows_as_records); each column a device of its own; a line of text. A list is the smallest
+    that needs nothing new; what it does not catch is numbers in another order than the
+    columns, and a wrong count is met at the first row and not at the build.
+  """).
+  closed(as: :done, note: "As shown: the owner saw the program, the project file, smlm fetch with its file, and smlm forget --rows, and answered \"yeah do it in 0.1\" on 1 January 2027.").
+}

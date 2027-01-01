@@ -1,0 +1,17 @@
+item(id: :rows_figures_unread, title: "Figures that design 52 has not read or measured", severity: :low) {
+  tag(name: :design).
+  idea(name: :a_battery_ends_a_log_before_the_room, claim: "A Pico with an idle program draws enough that three AA cells last days and not the four weeks that its room for rows holds; its draw measured with the program of design 52 settles it",
+       verdict: :untested, evidence: "").
+  idea(name: :the_s3_rom_reads_flash, claim: "The ESP32-S3's ROM loader answers the slow read of flash that esptool 5.7.0 states, so smlm fetch needs no code loaded into the chip; a probe on the T-Deck settles it",
+       verdict: :untested, evidence: "").
+  idea(name: :a_slot_takes_writes_of_its_parts, claim: "Each board's memory takes a write beside written bytes of a slot and keeps the store's three rules through it, a cut among them; the rig's cuts on each board settle it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "Room, wear and boards" and "Risks and open questions". Not read: the sheet of
+    the Pico 2's flash; what claims the T-Deck's flash behind the store, and how large a range
+    a clear of reasonable length allows there. Not measured: a board's draw with an idle
+    program, 0.1 having no low-power sleep; the pause of a write of a piece on each board.
+    A sleep that restarts the program at each waking would cost three slots for each row: it
+    is weighed when such a sleep is designed.
+  """).
+}

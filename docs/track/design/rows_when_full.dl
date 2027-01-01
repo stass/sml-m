@@ -1,0 +1,15 @@
+item(id: :rows_when_full, title: "A board that is full of rows stops until a person clears it", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 52, "Full" and "The engine". With stop the firmware never erases: no row is lost
+    without a person's word, wear needs no allowance, and no erase of 45 to 400 ms falls among
+    fast rows. A program sees Rows.full, and smlm run and smlm fetch say that the room is full.
+
+    The other way, a table that keeps the newest rows, suits a board that is watched for
+    months and read seldom. It needs an erase while the program logs, with its pause, an
+    allowance against wear as the store has, and rows of other programs going with nobody's
+    word. It can follow as a line's choice if a case asks.
+  """).
+  closed(as: :done, note: "As recommended: the owner was told that a full board stops and counts what it missed, and answered \"yeah do it in 0.1\" on 1 January 2027.").
+}

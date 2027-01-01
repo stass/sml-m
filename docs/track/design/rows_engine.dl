@@ -1,0 +1,21 @@
+item(id: :rows_engine, title: "The engine under rows: a log of our own beside the store, or files of littlefs", severity: :medium) {
+  serves(criterion: "0.1: rows kept on a Pico").
+  asks(question: "Do rows get a small log of our own beside the store, over the same port, also where littlefs may come later for writable files? Or is littlefs the one base under rows? Recommended: a log of our own, unless the measurement of littlefs shows an append that lasts without an erase.").
+  tag(name: :design).
+  tag(name: :question).
+  idea(name: :a_synced_append_of_littlefs_erases, claim: "In littlefs 2.11.3 a row that is synced alone costs an erase of a block and a copy of what the last block held, where a log of our own writes sixteen bytes; counting the erases, the bytes and the longest call of a thousand synced appends over an emulated flash settles it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "The engine", keeps the program's words, the commands, the file, time and a full
+    board the same over both engines, and compares them for one row of two numbers that must
+    last on a Pico. Read from littlefs's DESIGN.md, SPEC.md and lfs.c, and not measured: one
+    erase and up to 4 KiB copied for each synced row, against no erase and 16 bytes; a longest
+    call of some 450 ms by the sheet's limits, against 3 ms; a hundred rows a second would sync
+    by the block and lose up to 340 rows at a cut.
+
+    What decides: the measured erases, bytes, pause, code and RAM of a synced append; whether a
+    slow row may pause the program as an erase does; whether the loop can hand littlefs one
+    operation at a time on a port without threads; a fuzz run of littlefs in smlm over
+    untrusted bytes; and whether writable files have a user soon. Plan row Q1.0 closes this.
+  """).
+}

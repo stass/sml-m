@@ -192,7 +192,7 @@ A file system confines a cut to no slot, so a host keeps the same snapshot in on
 
 ### What 0.1 leaves out
 
-A log of measurements (tracker `log_kept_on_the_board`), files, values of other types (`store_values_of_any_type`), kept values of two apps in one firmware (`store_for_several_apps`), a way for a program to learn that a save has ended, a list of what a board keeps, and a command that clears one program's values. Text is kept as bytes.
+A log of measurements (section 52), files, values of other types (`store_values_of_any_type`), kept values of two apps in one firmware (`store_for_several_apps`), a way for a program to learn that a save has ended, a list of what a board keeps, and a command that clears one program's values. Text is kept as bytes.
 
 ## Invariants
 

@@ -1,0 +1,23 @@
+item(id: :rows_in_the_first_release, title: "Whether rows that a board keeps by itself are part of the first release", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    What a person gets from the least slice: a Pico that writes a temperature and a humidity
+    down each minute with no computer near, for four weeks; smlm fetch, which gives a CSV file
+    with the count of each start, the time since it, and a date for a board that kept its power
+    until the fetch; smlm forget --rows.
+
+    What it costs: plan rows Q1.0 to Q1.9. It shares the store's port, its cut test, its rig and
+    its command that clears, so it starts behind V1.0c, V1.3a, V1.3c and V1.9. Q1.0 waits for
+    the measurements of littlefs (tracker rows_engine).
+
+    What it leaves for later (Q1.10 to Q1.16): numbers shown with a decimal point, a date from
+    a clock, the Pico W and the Pico 2, the T-Deck, the boards of Nordic's chips, a host, and
+    several tables in a program.
+
+    Against it: 0.1 grows by ten rows, and how long a battery lasts is not known (tracker
+    rows_figures_unread), so the first person's weeks are shown on a wall plug before a
+    battery.
+  """).
+  closed(as: :done, note: "Yes: \"yeah do it in 0.1\" (the owner, 1 January 2027).").
+}
