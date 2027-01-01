@@ -161,13 +161,15 @@ add_test(NAME rp2040_other_chip_refused COMMAND ${CMAKE_COMMAND}
     -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
 
 # The driver of the I2C bus over a model of its hardware, with the cases of every
-# I2C driver.  The hardware is the same on every chip of the port, and the driver has
-# no number of a chip, so one chip's header stands for all.  Its seeds: more replies
+# I2C driver.  The hardware is the same on every chip of the port but for the count of
+# its pads, so the cases run for the RP2040 and for each package of the RP2350, with the
+# seed of pads that the controller keeps from the engine before.  The other seeds, on
+# the RP2040 alone: more replies
 # on their way than the controller holds, a transfer without an end where no stop
 # can come, a stop of another controller taken for the transfer's own, a data line that
 # is clocked on though it is free, and a clock that outlives its engine; and of the kind's
 # driver, the clock of the part that is bound last, and a speed that no controller makes.
-function(smlm_rp2_i2c_test name)
+function(smlm_rp2_i2c_test_on chip name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_i2c_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/i2c_model.c
 	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c
@@ -178,15 +180,27 @@ function(smlm_rp2_i2c_test name)
 	    -include ${CMAKE_CURRENT_LIST_DIR}/i2c_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
-	    ${CMAKE_CURRENT_LIST_DIR}/host ${CMAKE_CURRENT_LIST_DIR}/rp2040
-	    ${PROJECT_SOURCE_DIR}/src
+	    ${CMAKE_CURRENT_LIST_DIR}/host ${CMAKE_CURRENT_LIST_DIR}/${chip}
+	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus
 	    smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
-smlm_rp2_i2c_test(rp2_i2c_bus)
+function(smlm_rp2_i2c_test name)
+	smlm_rp2_i2c_test_on(rp2040 ${name} ${ARGN})
+endfunction()
+foreach(test IN ITEMS "rp2040|rp2_i2c_bus|" "rp2350|rp2350_i2c_bus|"
+    "rp2350|rp2350b_i2c_bus|SMLM_RP2350B")
+	string(REPLACE "|" ";" test "${test}")
+	list(POP_FRONT test chip name)
+	smlm_rp2_i2c_test_on(${chip} ${name} ${test})
+	smlm_rp2_i2c_test_on(${chip} ${name}_seed_pads_kept ${test}
+	    SMLM_RP2_SEED_I2C_PADS_KEPT)
+	set_tests_properties(${name}_seed_pads_kept PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL test_send_in_turn: .*FAIL test_read_in_turn: ")
+endforeach()
 foreach(seed IN ITEMS REPLIES_OVERRUN STOP_UNBOUNDED ANY_STOP CLOCKED_ON
     STOP_ASKED_LAST FILLED_ON)
 	string(TOLOWER ${seed} name)

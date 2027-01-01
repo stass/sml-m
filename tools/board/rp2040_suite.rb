@@ -192,6 +192,8 @@ module Rp2040Suite
     returning_case("the SPI bus, seed: a turn that is never reported", "seed_turn_never_reports", hung_after(/\Athe bus begins\z/, AFTER_AN_OLD_TURN)),
     plain_case("the I2C bus, seed: too short a high time", "seed_short_high",
                failed_at("clock high to repeated start: too short, needed")),
+    plain_case("the I2C bus, seed: a controller left on the pads of an engine that is gone", "seed_i2c_pads_kept",
+               failed_at("board_i2c_times: the bus is on the pads of the engine before, lines")),
     plain_case("PWM outputs, every pulse measured", "pwm", outcome(:passed)),
     plain_case("PWM outputs, seed: a high time one count longer", "seed_high_one_off", failed_at("board_pwm: asked, period")),
     plain_case("PWM outputs, seed: a period written under a pulse", "seed_wave_at_once",

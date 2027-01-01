@@ -48,6 +48,22 @@ require(bool holds)
 	exit(EXIT_FAILURE);
 }
 
+i2c_model_user_t i2c_model_users[SMLM_CHIP_PADS];
+
+static i2c_model_user_t *
+user_of(uint32_t pad)
+{
+	require(pad < SMLM_CHIP_PADS);
+	return (&i2c_model_users[pad]);
+}
+
+bool
+i2c_model_reaches(uint32_t pad)
+{
+	return (i2c_model.running && i2c_block_given(pad) &&
+	    SMLM_RP2_I2C_OF(pad) == SMLM_RP2_I2C_OF(i2c_model.data));
+}
+
 static bool
 interrupts(void)
 {
@@ -298,6 +314,19 @@ i2c_block_claim(uint32_t data)
 {
 	i2c_model.data = data;
 	i2c_block_end(data);
+	*user_of(data) = *user_of(data + 1) = I2C_MODEL_AN_I2C;
+}
+
+bool
+i2c_block_given(uint32_t pad)
+{
+	return (*user_of(pad) == I2C_MODEL_AN_I2C);
+}
+
+void
+smlm_pin_release(uint32_t pin)
+{
+	*user_of(pin) = I2C_MODEL_NOBODY;
 }
 
 void
@@ -336,6 +365,9 @@ i2c_model_reply(uint8_t byte)
 {
 	/* No handler came in time, or more was asked for than there is room. */
 	require(i2c_model.running && block.reply_count < I2C_BLOCK_DEPTH);
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+		if (pad / 2 != i2c_model.data / 2 && i2c_model_reaches(pad))
+			byte = UINT8_MAX;
 	block.replies[block.reply_count++] = byte;
 	deliver();
 }

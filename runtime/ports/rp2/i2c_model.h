@@ -7,7 +7,8 @@
 /*
  * A model of the hardware of the RP2040's I2C bus for tests on a host: the functions
  * of i2c_block.h, in whose place it stands, over a controller with its two queues
- * and its interrupt, an alarm, a clock and a part whose doings a test plays.
+ * and its interrupt, an alarm, a clock and a part whose doings a test plays; and over
+ * the pads, of which the controller reaches each that selects it.
  */
 
 #ifndef SMLM_RP2_I2C_BLOCK_H
@@ -16,6 +17,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "chip.h"
+#include "pins.h"
 #include "rp2.h"
 
 #define	I2C_BLOCK_DEPTH		16u
@@ -38,6 +41,7 @@ void		i2c_block_listen(uint32_t data, bool goes_on, bool more);
 void		i2c_block_abort(uint32_t data);
 void		i2c_block_clock(uint32_t data, bool low);
 void		i2c_block_claim(uint32_t data);
+bool		i2c_block_given(uint32_t pad);
 void		i2c_block_alarm(uint64_t at);
 uint32_t	save_and_disable_interrupts(void);
 void		restore_interrupts(uint32_t before);
@@ -76,6 +80,21 @@ typedef struct {
 } i2c_model_t;
 
 extern i2c_model_t	i2c_model;
+
+/* Who has each pad, which outlasts i2c_model_reset. */
+typedef enum : uint8_t {
+	I2C_MODEL_NOBODY,
+	I2C_MODEL_AN_I2C,	/* the controller that the chip has for the pad */
+	I2C_MODEL_ANOTHER	/* a device of another kind */
+} i2c_model_user_t;
+extern i2c_model_user_t	i2c_model_users[SMLM_CHIP_PADS];
+
+/*
+ * Whether what the controller sends now appears on the pad.  The controller hears
+ * every such pad too, the OR of them: a pair beside its own, where nothing answers, is
+ * high, and hides each 0 that a part sends.
+ */
+bool	i2c_model_reaches(uint32_t pad);
 
 /* The machine as after a reset: nothing held, nothing asked, the clock at 1. */
 void	i2c_model_reset(void);

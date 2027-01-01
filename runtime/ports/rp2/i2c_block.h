@@ -33,6 +33,7 @@
 #include "chip_registers.h"
 #include "core.h"
 #include "i2c.h"
+#include "i2c_pads.h"
 #include "rp2.h"
 #include "timer.h"
 
@@ -68,29 +69,23 @@ enum {
 	I2C_HOLD = SYS_CLK_HZ * 3 / 10000000 + 1
 };
 
-static inline uint32_t
-i2c_block_number(uint32_t data)
-{
-	return (data / 2 % 2);
-}
-
 static inline i2c_hw_t *
 i2c_block_registers(uint32_t data)
 {
-	return ((i2c_hw_t *)(uintptr_t)(I2C0_BASE + i2c_block_number(data) *
+	return ((i2c_hw_t *)(uintptr_t)(I2C0_BASE + SMLM_RP2_I2C_OF(data) *
 	    (I2C1_BASE - I2C0_BASE)));
 }
 
 static inline uint32_t
 i2c_block_reset_bit(uint32_t data)
 {
-	return (RESETS_RESET_I2C0_BITS << i2c_block_number(data));
+	return (RESETS_RESET_I2C0_BITS << SMLM_RP2_I2C_OF(data));
 }
 
 static inline uint32_t
 i2c_block_line(uint32_t data)
 {
-	return (I2C0_IRQ + i2c_block_number(data));
+	return (I2C0_IRQ + SMLM_RP2_I2C_OF(data));
 }
 
 /* Whether nothing holds any of these lines low, the pair's or one of it. */
@@ -286,6 +281,15 @@ i2c_block_claim(uint32_t data)
 		    IO_BANK0_GPIO3_CTRL_FUNCSEL_VALUE_I2C1_SCL <<
 		    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 	}
+}
+
+/* Whether the pad is a controller's. */
+static inline bool
+i2c_block_given(uint32_t pad)
+{
+	return ((io_bank0_hw->io[pad].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >>
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB ==
+	    IO_BANK0_GPIO3_CTRL_FUNCSEL_VALUE_I2C1_SCL);
 }
 
 /* The time that the bus is called at, in place of the one before. */

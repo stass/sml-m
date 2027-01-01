@@ -25,6 +25,10 @@
  * from a rise has to be longer than the least by a whole such rise.  A time that
  * ends with a rise ends for the bus when the line leaves the low level, so the
  * rise that was measured is taken off it.
+ *
+ * All this comes behind an engine that had the controller on another pair of pads and is
+ * gone.  Nothing of the bus appears there; and a part that acknowledges is heard, whose
+ * every 0 the old pair, high where nothing is wired, would hide.
  */
 
 #include <stdbool.h>
@@ -54,6 +58,7 @@
 
 enum {
 	DATA = 4,		/* the pad of the data line; the clock's is next */
+	OLD_DATA = 8,		/* that of the engine before, of one controller */
 	SAMPLES_IN_US = SYS_CLK_HZ / 1000000,
 	WORDS = 8192,		/* a millisecond, two whole transfers and more */
 	RISE_WORDS = 512,
@@ -79,6 +84,8 @@ enum {
 	    IO_BANK0_GPIO0_CTRL_OUTOVER_LSB
 };
 static_assert(CONTROLLERS == 3, "what the part's program makes of HELD_LOW");
+static_assert(SMLM_RP2_I2C_OF(OLD_DATA) == SMLM_RP2_I2C_OF(DATA),
+    "the two engines have one controller");
 
 /*
  * The part, for an exchange of one byte each way: it acknowledges its address and
@@ -409,6 +416,21 @@ static struct {
 	uint32_t	last;
 } others;
 
+/* The levels that each line of the engine before was seen at, as bits of a set. */
+static struct {
+	uint32_t	high;
+	uint32_t	low;
+} old_pair;
+
+static void
+look_at_old_pair(void)
+{
+	const uint32_t lines = sio_hw->gpio_in >> OLD_DATA & I2C_BOTH;
+
+	old_pair.high |= lines;
+	old_pair.low |= ~lines & I2C_BOTH;
+}
+
 /*
  * Takes each outcome, and where more is wanted gives each part without an exchange
  * one of a byte each way.  Answers whether no part has an exchange.
@@ -418,6 +440,7 @@ serve(uint32_t wanted, bool more)
 {
 	bool idle = true;
 
+	look_at_old_pair();
 	for (uint32_t i = 0; i < PARTS; i++) {
 		smlm_bus_client_t *const part = &parts[i].client;
 		smlm_lent_t lent;
@@ -503,6 +526,9 @@ measure(uint32_t outcome, bool repeats)
 		if (smlm_rp2_now_us() > until)
 			return (fail("an exchange without an end", 0));
 	ok = judge(&seen, repeats);
+	if ((old_pair.high & old_pair.low) != 0)
+		ok = fail("the bus is on the pads of the engine before, lines",
+		    old_pair.high & old_pair.low);
 	if (others.count != 0) {
 		smlm_port_test_value(CASE, "other outcomes", others.count);
 		ok = fail("the last of them", others.last);
@@ -542,14 +568,14 @@ smlm_port_test_run(void)
 	static const int64_t values[PARTS][SMLM_KINDS_PARAMETERS_I2c_device] = {
 		{ 0x2a, SMLM_TEST_I2C_HZ }, { 0x55, SMLM_TEST_I2C_HZ } };
 	static const int64_t slow[] = { 0x2a, SMLM_I2C_SLOW };
-	static smlm_rp2_i2c_pair_t pair = { DATA };
+	static smlm_rp2_i2c_pair_t pair = { DATA }, old = { OLD_DATA };
 	bool ok;
 
 	machines_begin();
 	ok = rise(I2C_DATA, "the data line rises in");
 	ok = rise(I2C_CLOCK, "the clock line rises in") && ok;
-	/* An engine before this one had a slow part, which is forgotten with it. */
-	smlm_rp2_i2c_configure(&pair, &smlm_rp2_i2c_ready[0], &parts[0], slow,
+	/* An engine before this one had a slow part, on other pads; both are forgotten. */
+	smlm_rp2_i2c_configure(&old, &smlm_rp2_i2c_ready[0], &parts[0], slow,
 	    NULL, 0);
 	smlm_port_test_quiesce();
 	memset(parts, 0, sizeof(parts));

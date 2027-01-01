@@ -1,26 +1,25 @@
 item(id: :i2c_pads_left_selected, title: "An engine's I2C pads stay the controller's when the next engine has the bus on another pair", severity: :high) {
+  closed(as: :done, note: "The configuration of a bus releases every other pad that still selects its controller (runtime/ports/rp2/i2c.c, free_pads); the board's case passes on a Pico WH at 100 and at 400 kHz. The RP2350's run is i2c_times_on_the_rp2350's.").
   tag(name: :security).
-  idea(name: :pair_released_before_the_next, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, a second engine reads the same part on GP8/GP9 only if the first pair was given back", verdict: :untested, evidence: "").
-  idea(name: :write_reaches_the_old_pair, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, and a part left wired there, what a second engine writes through a bus of GP8/GP9 appears on GP4 and GP5 too, and the part there takes it where both parts have one address; settled by a host case over the bus's model, or on a board by a state machine that reads GP4 and GP5 during the second engine's write", verdict: :untested, evidence: "").
+  idea(name: :pair_released_before_the_next, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, a second engine reads the same part on GP8/GP9 only if the first pair was given back", verdict: :confirmed, evidence: "With a part that a state machine plays, not the same part on both pairs: on a Pico WH with the controller left on GP8/GP9, a part that acknowledges on GP4/GP5 went unheard in 1,152 exchanges, the last NoAnswer, and with the pair given back every exchange was answered (records:measurements/2026-12-31-an-i2c-pair-left-to-the-controller.md@2a12372). The host case failed on the driver before the change, under the maps of the RP2040 and of both packages of the RP2350").
+  idea(name: :write_reaches_the_old_pair, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, and a part left wired there, what a second engine writes through a bus of GP8/GP9 appears on GP4 and GP5 too, and the part there takes it where both parts have one address; settled by a host case over the bus's model, or on a board by a state machine that reads GP4 and GP5 during the second engine's write", verdict: :confirmed, evidence: "With nothing on the old pair, so that a part there takes the bytes was not seen: on a Pico WH with the controller left on GP8/GP9, both lines moved there while the next engine called addresses on GP4/GP5 (records:measurements/2026-12-31-an-i2c-pair-left-to-the-controller.md@2a12372). The host case failed on the driver before the change, under the same three maps").
   body(text: """
     A peripheral that is selected on several pads sees the OR of them (RP2040 datasheet,
     2.19.2). i2c_block_claim (runtime/ports/rp2/i2c_block.h) selects a pair and nothing
     lets go of it, so behind an engine that is given up the old pair, held high by its
     pull-ups, hides the new one where both are the same controller's: every bit reads 1.
 
-    The same pads carry what the controller sends, which is inferred and was not seen: a
-    peripheral's output appears on every pad that selects it (the datasheet says so of a PWM
-    slice, 4.5.2, and of the inputs alone in general). So the address that the next engine's
-    program calls on GP8/GP9 is called on GP4/GP5 too; and where a part has that address on
-    both pairs, both answer, which the OR of them passes on, and every byte written goes to
-    both: a program writes to a part on pads that it was not given. That is why this is a
-    fault of security.
+    The same pads carry what the controller sends, as a PWM slice's do. So the address that
+    the next engine's program calls on GP8/GP9 is called on GP4/GP5 too; and where a part has
+    that address on both pairs, both answer, which the OR of them passes on, and every byte
+    written goes to both: a program writes to a part on pads that it was not given. That is
+    why this is a fault of security.
 
-    Read from the code, not seen. The ready-made firmware makes one engine in a start, so it
-    is not reached there. The serial line gives its pads back as the next engine configures
-    its first half (uart.c, free_pads); the bus could do the same. Design 13, "Ends", asks
-    it of every driver: a configuration takes what its unit occupies from a pad that is not
-    its device's. pwm_slice_left_on_a_held_pad was the same fault of a PWM slice, and
-    free_pads of pwm.c is its answer.
+    The ready-made firmware makes one engine in a start, so it is not reached there; a host
+    that gives an engine up and starts another without a reset of the chip reaches it. The
+    serial line (uart.c) and the PWM outputs (pwm.c) give their pads back in the same way, in a
+    free_pads of their own. No other driver of the port can have one unit's line on several
+    pads: the SPI bus has one set of pads in a board's file, a state machine reaches the pads
+    that its own registers number, and the converter reads one input at a time.
     """).
 }

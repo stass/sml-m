@@ -30,6 +30,9 @@ enum { SMLM_RP2_I2C_PARTS = 4, SMLM_RP2_I2C_ROOM = 32 };
 /* The lines of a pair, as the bits of a set. */
 enum { I2C_DATA = 1, I2C_CLOCK = 2, I2C_BOTH = 3 };
 
+/* The controller that the chip connects to a pad, by one rule on every package. */
+#define	SMLM_RP2_I2C_OF(pad)	((pad) / 2 % 2)
+
 /* An entry's own state: the GPIO of its data line, which names the pair. */
 typedef struct smlm_rp2_i2c_pair {
 	uint32_t	data;

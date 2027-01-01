@@ -4749,7 +4749,9 @@ Run from repo root.
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
   a board's table (the entry's state = the pair's data pad, `SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Times on the wire = the two counts of `i2c_block.h`,
   one pair for each speed; read back by the board tests `rp2040_i2c_times`, `_400` (`test_i2c_times.c`: 8 ns samples of both pads, a state machine that
-  acknowledges by the data pad's output override; nothing wired). Trap of any PIO sampler: empty its queue before the DMA
+  acknowledges by the data pad's output override; nothing wired; an engine before it on GP8/GP9, whose pads must stay still). Other
+  packages: `rp2350_i2c_bus`, `rp2350b_i2c_bus`. A controller, UART or PWM slice reaches every pad that selects it -> each driver's
+  `free_pads` at configuration (`i2c.c`, `uart.c`, `pwm.c`); SPI has one set of pads per board's file, PIO a pad per machine. Trap of any PIO sampler: empty its queue before the DMA
   channel starts, else a capture begins w/ the last one's words + shows levels that never were.
 * **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2/priorities.c`, over the chip's line numbers
   (handlers' places: `SMLM_CHIP_LINE_VECTORS` in each `chip_start.h`); startup sets all lines from it,

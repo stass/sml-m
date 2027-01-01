@@ -37,11 +37,27 @@ enum {
 	WRONG = 99
 };
 
-enum { SMLM_RP2_I2C_NUMBER(UNDER_TEST, "I2C", DATA) };
+/* The bus under test, and the pairs that engines in turn have it on. */
+#ifndef SMLM_RP2350B
+#define	PAIRS(X)							\
+	X(GP4, "GP4", 4) X(GP6, "GP6", 6) X(GP8, "GP8", 8)		\
+	X(GP28, "GP28", 28)
+#else
+#define	PAIRS(X)							\
+	X(GP4, "GP4", 4) X(GP6, "GP6", 6) X(GP8, "GP8", 8)		\
+	X(GP28, "GP28", 28) X(GP30, "GP30", 30) X(GP32, "GP32", 32)	\
+	X(GP46, "GP46", 46)
+#endif
+enum { SMLM_RP2_I2C_NUMBER(UNDER_TEST, "I2C", DATA) PAIRS(SMLM_RP2_I2C_NUMBER) };
 
 static const smlm_device_t entry[] = {
 	SMLM_RP2_I2C_ENTRY(UNDER_TEST, "I2C", DATA)
 };
+static const smlm_device_t pairs[] = { PAIRS(SMLM_RP2_I2C_ENTRY) };
+
+/* The controller of each pair, by the chips' datasheets; the last three are the larger's. */
+static const uint8_t controllers[] = { 0, 1, 0, 0, 1, 0, 1 };
+static_assert(COUNT(controllers) >= COUNT(pairs), "a controller for each pair");
 
 static const uint32_t addresses[I2C_PARTS] = { 0x48, 0x19 };
 
@@ -117,16 +133,22 @@ rung(void)
 	(void)smlm_host_reads(&host);
 }
 
+/* What the last engine left is given up, and ends. */
 static void
-renew_at(const uint32_t speeds[I2C_PARTS])
+give_up(void)
 {
-	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
 	i2c_model_rung = rung;
 	(void)smlm_host_reads(&host);
 	i2c_model_pass(i2c_model.now + 2 * STOP);
 	smlm_host_has_to_know(&host);
 	smlm_rp2_bus_ends();
+}
+
+static void
+renew_at(const uint32_t speeds[I2C_PARTS])
+{
+	give_up();
 	i2c_model_reset();
 	memset(&wire, 0, sizeof(wire));
 	smlm_i2c_engine_begin(entry, 1, addresses, speeds);
@@ -568,6 +590,73 @@ test_clock_held_midway(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, answer(0, 1), 0);
 }
 
+/* A pad that a device of another kind has beside the engines in turn. */
+enum { ANOTHERS = 12 };
+
+/*
+ * From pads that no bus has, an engine has an exchange on one pair and is given up, and
+ * the next begins one on another pair, whose bytes are on the wire.
+ */
+static void
+in_turn(smlm_unit_t *unit, const smlm_device_t *first, const smlm_device_t *next)
+{
+	renew();
+	give_up();
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+		i2c_model_users[pad] = I2C_MODEL_NOBODY;
+	i2c_model_users[ANOTHERS] = I2C_MODEL_ANOTHER;
+	smlm_i2c_engine_begin(first, 1, addresses, smlm_i2c_slow);
+	SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+	send();
+	reply(200);
+	i2c_model_stop();
+	SMLM_CHECK_EQ(unit, answer(0, 1), 0);
+	give_up();
+	smlm_i2c_engine_begin(next, 1, addresses, smlm_i2c_slow);
+	SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+	send();
+}
+
+static uint32_t
+data_of(const smlm_device_t *pair)
+{
+	return (((const smlm_rp2_i2c_pair_t *)pair->state)->data);
+}
+
+/*
+ * What the next engine sends appears on its own pair and on no other pad.  A pair of the
+ * other controller stays as it was left, and so does a pad that another device has.
+ */
+static void
+test_send_in_turn(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < COUNT(pairs) * COUNT(pairs); i++) {
+		const uint32_t first = i / COUNT(pairs), next = i % COUNT(pairs);
+		const bool stays = first == next ||
+		    controllers[first] != controllers[next];
+
+		in_turn(unit, &pairs[first], &pairs[next]);
+		for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+			SMLM_CHECK_EQ(unit, i2c_model_reaches(pad),
+			    pad / 2 == data_of(&pairs[next]) / 2);
+		SMLM_CHECK_EQ(unit, i2c_block_given(data_of(&pairs[first])), stays);
+		SMLM_CHECK_EQ(unit, i2c_block_given(data_of(&pairs[first]) + 1), stays);
+		SMLM_CHECK_EQ(unit, i2c_model_users[ANOTHERS], I2C_MODEL_ANOTHER);
+	}
+}
+
+/* The next engine reads what its part sends, whatever pair the one before had. */
+static void
+test_read_in_turn(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < COUNT(pairs) * COUNT(pairs); i++) {
+		in_turn(unit, &pairs[i / COUNT(pairs)], &pairs[i % COUNT(pairs)]);
+		reply(200);
+		i2c_model_stop();
+		SMLM_CHECK_EQ(unit, answer(0, 1), 0);
+	}
+}
+
 /* The arenas of the last engines are looked at too. */
 static void
 test_left(smlm_unit_t *unit)
@@ -591,6 +680,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_data_freed_for_nothing),
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),
+	SMLM_UNIT_CASE(test_send_in_turn),
+	SMLM_UNIT_CASE(test_read_in_turn),
 	SMLM_UNIT_CASE(test_left),
 };
 

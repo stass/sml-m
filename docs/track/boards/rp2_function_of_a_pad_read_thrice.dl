@@ -1,0 +1,10 @@
+item(id: :rp2_function_of_a_pad_read_thrice, title: "Three drivers of the RP2 port each read which peripheral a pad has", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    pwm_block_given, uart_block_given and i2c_block_given (runtime/ports/rp2) each take the
+    function's number out of a pad's control register. One function of the port for that
+    number would leave each driver a comparison. The three free_pads stay apart: each has its
+    own map from a pad to its unit, its own pads to pass over and, for the serial line, its own
+    way to let go, which keeps the pull-up.
+  """).
+}

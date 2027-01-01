@@ -23,6 +23,7 @@
 #include "bus.h"
 #include "i2c_block.h"
 #include "i2c_pads.h"
+#include "pins.h"
 #include "unit_turn.h"
 
 /*
@@ -320,6 +321,26 @@ smlm_i2c_now(void)
 }
 
 /*
+ * The pair's controller reaches no other pad.  It sends on every pad that selects it
+ * and hears them all at once, and one engine has one pair: so another pad that still
+ * selects it was held by an engine that is gone.
+ */
+static void
+free_pads(uint32_t data)
+{
+#ifndef SMLM_RP2_SEED_I2C_PADS_KEPT
+	/* Left out by a seeded fault: the old pair has what is sent, and hides a reply. */
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+		if (pad / 2 != data / 2 &&
+		    SMLM_RP2_I2C_OF(pad) == SMLM_RP2_I2C_OF(data) &&
+		    i2c_block_given(pad))
+			smlm_pin_release(pad);
+#else
+	(void)data;
+#endif
+}
+
+/*
  * Every part gives the bus its pads, the same for all that one engine has.  No
  * transfer runs then, since an engine configures its devices once, at its start, and
  * is made on a quiet machine.
@@ -334,6 +355,7 @@ smlm_rp2_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
 	(void)end;
 	smlm_i2c_configure(storage, SMLM_RP2_I2C_ROOM, &work.bus, &work.clock,
 	    ready, parameters);
+	free_pads(pair->data);
 	i2c_block_claim(pair->data);
 	work.data = pair->data;
 }

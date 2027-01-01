@@ -5,6 +5,8 @@ item(id: :i2c_times_on_the_rp2350, title: "The I2C bus's times are not measured 
     5.70 us before a repeated start at 100 kHz, which is the least of 4.7 us and the slowest rise
     of 1 us with nothing to spare, and 5.0 us between two transfers beside the handler's own time,
     which has to cover 0.7 us. Nobody has read them back.
+    The same case shows that nothing of the bus appears on the pair of an engine before it, which
+    the RP2350 has on a host alone (i2c_pads_left_selected).
   """).
   idea(name: :i2c_times_test_there, claim: "test_i2c_times.c, built for the RP2350 as a program in SRAM, finds every time long enough", verdict: :untested, evidence: "").
   tag(name: :portability).
