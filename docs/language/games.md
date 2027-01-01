@@ -568,7 +568,7 @@ game. A smaller `bendLength` brings the next bend sooner.
 In [`examples/wall`](../../examples/wall/wall.sml) a ball breaks a wall of forty colored bricks, and a bat
 keeps it in the air. A game has three balls. It runs on a [LilyGO T-Deck](../t-deck.md), with that
 board's own screen, trackball and speaker, so nothing is wired.
-[Its project file](../../examples/wall/wall.toml) names the parts. Nobody has heard its sounds on a board yet.
+[Its project file](../../examples/wall/wall.toml) names the parts. It was played on a T-Deck, with its sounds.
 
 - **The trackball steers.** The sensor of a side changes its level, from high to low or back, once for
   each step of the ball to that side. `leftNow <> leftBefore` is such a step, and it moves the bat by 12

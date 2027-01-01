@@ -19,7 +19,7 @@ returns when it is over.
 **It needs a board with a speaker of its own,** and today that is the [T-Deck](../t-deck.md). There is nothing to wire.
 For a buzzer that you put on a pin, on any board, there is another library, `tone`: [Playing a tune](tones.md).
 
-**Not tried:** nobody has heard this on a board yet. The programs of this page were run beside a made-up speaker.
+**Tried:** the piano below and the sounds of the game `wall` were heard on a T-Deck. The other programs of this page were run beside a made-up speaker.
 
 ## Three ways to make a sound
 
