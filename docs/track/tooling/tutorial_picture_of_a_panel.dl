@@ -8,4 +8,5 @@ item(id: :tutorial_picture_of_a_panel, title: "A tutorial's step on the Intersta
     is handed what shows them, so the test can hand it another (web/test/drawn.mjs). The first
     tutorial on such a board (plan O1.12) needs it.
     """).
+  closed(as: :done, note: "web/test/tutorials.mjs makes the picture of a step on each of the three drawn boards by the page's own code for it. For the Interstate 75 W it hands that code something that keeps the panel's colors, and drawn.mjs has the LEDs as shapes, in the lights that the page's canvas gets (lightsOf of web/led_wall.ts). Tested: an example on each board leaves its light in the picture, and an LED is at its place in its color.").
 }

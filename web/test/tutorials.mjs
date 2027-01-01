@@ -15,10 +15,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { examples } from "../build/examples.ts";
 import { pages } from "../build/guide.ts";
 import { stepsOf } from "../build/steps.ts";
 import { madeCompiler } from "./compiler.mjs";
-import { drawnAlone } from "./drawn.mjs";
+import { drawnAlone, drawnPanel } from "./drawn.mjs";
 import { elementOf, Stand } from "./elements.mjs";
 import { meeting } from "./meeting.mjs";
 import { does, pictured, plays, sees } from "./plays.mjs";
@@ -26,6 +27,8 @@ import { does, pictured, plays, sees } from "./plays.mjs";
 const { SITE, SMLMC, WORK } = process.env;
 const { library, takes } = await import(pathToFileURL(join(SITE, "page_tables.js")));
 const { madePico } = await import(pathToFileURL(join(SITE, "pico.js")));
+const { madeInterstate75w } = await import(pathToFileURL(join(SITE, "interstate75w.js")));
+const { madeMicrobit } = await import(pathToFileURL(join(SITE, "microbit.js")));
 
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
@@ -34,21 +37,31 @@ const tutorials = pages.filter(({ board }) => board !== undefined).map((page) =>
 const allSteps = tutorials.flatMap(({ page, steps }) => steps.map((step, i) => ({ ...step, page, number: i + 1 })));
 const [HELD, SWITCHED] = allSteps.filter(({ page }) => page.file === "docs/tutorials/a-button-and-a-light.md");
 
-// The board of the step's page, as the page's code lays and changes it.
-function pictureIn({ page, board }) {
-  if (board !== "pico") throw new Error(`no picture can be made of ${board} yet`);
-  const html = readFileSync(join(SITE, page.at, "index.html"), "utf8");
-  const [drawn] = /<div class="drawn" data-board="pico"[^]*?<\/svg><\/div>/.exec(html);
-  const root = elementOf(drawn);
-  const over = { buttons: [new Stand(), new Stand()], potentiometer: new Stand() };
-  return { svg: root.querySelector("svg"), picture: madePico(root, over) };
+// What the page's code makes of a board's drawing, and how that is a file as it stands.
+const allInSvg = (made) => (root, over) => ({ picture: made(root, over), fileNow: () => drawnAlone(root.querySelector("svg")) });
+const BOARDS = {
+  pico: allInSvg(madePico),
+  microbit: allInSvg(madeMicrobit),
+  // Its panel is painted on a canvas, so here another keeps the colors for the file.
+  interstate75w(root, over) {
+    let colors;
+    const keeps = () => (shown) => { colors = shown; };
+    return { picture: madeInterstate75w(root, keeps, over), fileNow: () => drawnAlone(root.querySelector("svg"), drawnPanel(colors)) };
+  },
+};
+
+// The board of a page of the site, as the page's code lays and changes it.
+function pictureIn(at, board) {
+  const html = readFileSync(join(SITE, at, "index.html"), "utf8");
+  const [drawn] = new RegExp(`<div class="drawn" data-board="${board}"[^]*?</svg></div>`).exec(html);
+  return BOARDS[board](elementOf(drawn), { buttons: [new Stand(), new Stand()], potentiometer: new Stand() });
 }
 
 // Plays the program of a step: holds it to what is to be seen, and to no mistake that the
 // board tells of, and gives its picture.
 async function played(step, program) {
   const it = await meeting(undefined, step.board);
-  const { svg, picture } = pictureIn(step);
+  const { picture, fileNow } = pictureIn(step.page.at, step.board);
   it.runs.run(program, 1);
   const shown = new Map();
   let from = 0;
@@ -87,7 +100,7 @@ async function played(step, program) {
         assert.ok(isSo, `${step.name} at ${ms} ms: ${name} shows ${shows}, not ${reading}`);
       }
     } else if (act === pictured) {
-      drawn = drawnAlone(svg);
+      drawn = fileNow();
     }
   }
   const told = it.lines.filter(({ by }) => by === "board").map(({ text }) => Buffer.from(text).toString());
@@ -133,6 +146,39 @@ for (const step of allSteps) {
     assert.ok(section.split("<h2 ")[0].includes(`pictures/${pictureOf(step)}"`), "the step does not show its picture");
   });
 }
+
+test("a picture has what its board shows, whichever board it is", async () => {
+  for (const board of Object.keys(BOARDS)) {
+    const { name } = examples.find((example) => example.board === board);
+    const it = await meeting(undefined, board);
+    it.runs.run(shippedOf({ name, project: readFileSync(`web/examples/${name}.toml`, "utf8") }), 1);
+    it.pass(600_000);
+    const { picture, fileNow } = pictureIn("", board);
+    picture.place(it.bench());
+    const dark = fileNow();
+    for (const { device, reading } of it.readings) picture.show(device, reading);
+    assert.notEqual(fileNow(), dark, `${name} leaves no light in the picture`);
+  }
+});
+
+test("a rule for the class of a whole drawing is in its picture too", () => {
+  const file = pictureIn("", "microbit").fileNow();
+  assert.match(file, /^\.face \.body \{/m);
+  assert.match(file, /<g class="face">[^]*class="body"[^]*<\/g>\n<\/svg>/);
+});
+
+test("each LED of a panel is in its picture, at its place and in its color", () => {
+  const colors = new Uint8Array(3 * 64 * 32);
+  colors.set([255, 0, 0], 0);
+  colors.set([255, 0, 0], 3 * 63);
+  colors.set([0, 0, 255], 3 * (31 * 64 + 2));
+  const { markup } = drawnPanel(colors);
+  assert.match(markup, /<g transform="translate\(8 -168\) scale\(0\.3125\)" stroke-width="13\.2" stroke-linecap="round">/);
+  const [, unlit] = /stroke-dasharray="0 16" d="([^"]*)"/.exec(markup);
+  assert.equal(unlit, Array.from({ length: 32 }, (_, row) => `M8 ${16 * row + 8}H1017`).join(""));
+  const lit = [...markup.matchAll(/<path stroke="(rgb[^"]*)" d="([^"]*)"/g)].map(([, color, lenses]) => [color, lenses]);
+  assert.deepEqual(lit, [["rgb(255 31 23)", "M8 8h0M1016 8h0"], ["rgb(36 31 255)", "M40 504h0"]]);
+});
 
 test("a step that does something else, or whose picture is of another run, is found", async () => {
   const changed = (step, kind, right, wrong) => {
