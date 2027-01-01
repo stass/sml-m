@@ -1,5 +1,6 @@
 # spec/slot: the app slot of a board's flash and what the ready-made
-# firmware says about it: the slot's place on each chip, the header that
+# firmware says about it: the slot's place on each chip, the range behind it
+# where a board keeps values without power, the header that
 # stands in the slot's first erase unit, the states that the bytes of that
 # unit put the slot in, and the lines of the firmware's report, of which
 # the first is the identity line that also lies in the firmware's flash,
@@ -143,6 +144,14 @@ kept_range(chip: :nrf52840, name: :loader, offset: 917504, bytes: 131072).
 kept_range(chip: :nrf52833, name: :firmware, offset: 0, bytes: 327680).
 kept_range(chip: :nrf52833, name: :storage, offset: 499712, bytes: 24576).
 
+# Where a board keeps values without power: whole erase units behind the
+# slot's capacity, so that neither the firmware nor a program shares one with
+# them. The RP2040's row is made for the flash of a Pico and a Pico W, the
+# smallest of its boards, and says nothing of how another board's flash wears.
+relation store_range(chip: chip, offset: integer, units: integer) lone per chip.
+
+store_range(chip: :rp2040, offset: 1314816, units: 16).
+
 # A chip's figures for the C: absolute addresses and byte counts, and the
 # rate that loader.dl states.
 relation chip_figure(chip: symbol, name: string, value: integer) lone per (chip, name).
@@ -183,6 +192,16 @@ forbid board_flash_short if
 forbid mapped_chip_unknown if mapped_flash(chip: c), not chip(name: c).
 forbid header_past_unit if layout(name: :header, bytes: b), chip(name: c, erase_bytes: e), b > e.
 forbid unit_not_blocks if chip(name: c, erase_bytes: e, write_bytes: w), q = e / w, q * w != e.
+
+# The store's range is whole units of its own, inside the smallest flash. Its
+# writer erases one unit while another holds the newest values, so it has two.
+forbid store_unaligned if
+  store_range(chip: c, offset: o), chip(name: c, erase_bytes: e), q = o / e, q * e != o.
+forbid store_before_slot_end if
+  store_range(chip: c, offset: o), chip(name: c, erase_bytes: e, slot_offset: s, capacity: k), o < s + e + k.
+forbid store_past_flash if
+  store_range(chip: c, offset: o, units: n), chip(name: c, flash_bytes: f, erase_bytes: e), o + n * e > f.
+forbid store_without_second_unit if store_range(chip: c, units: n), n < 2.
 
 # The identity line has room for the longest line inside the firmware's
 # first erase unit, past what the chip fixes there, and so below the slot.

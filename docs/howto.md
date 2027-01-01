@@ -6108,7 +6108,8 @@ Run from repo root.
   spell the identity line's number out). No member named `count` in a table: its macro is
   the enum's size (`gen.rb` refuses). ESP32-S3: slot's place =
   the chip's (`chip`, `mapped_flash`), flash's size + mode = its board's row, `esp32s3_board`, found by
-  the identity line's name (a new board = a row there; the emulated one has the first). The Bangle.js 2's slot in
+  the identity line's name (a new board = a row there; the emulated one has the first). Flash range of
+  kept values behind the slot: `store_range` (no generated table has it). The Bangle.js 2's slot in
   RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
   `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), rendered w/ the tables of the
   two other files by `gen.rb banglejs2 DIR` into that board's OWN `smlm_slot.h` (build: `gen/banglejs2/`, w/ an

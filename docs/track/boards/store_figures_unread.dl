@@ -36,8 +36,12 @@ item(id: :store_figures_unread, title: "The store's pace and pauses rest on figu
 
     Read, from pinned sources. The Pico's and Pico W's flash, the W25Q16JV (revision G, SHA-256
     6d23cdf5...4d82, design reference N7): a page program time of 0.4 ms typically and 3 ms at
-    the longest, a sector erase time of 45 ms and 400 ms, at least 100,000 cycles for a sector;
-    the sheet's word on an operation that loses power was not looked for. The ESP32-S3's flash
+    the longest, a sector erase time of 45 ms and 400 ms, at least 100,000 cycles for a sector,
+    more than 20 years of retention, with no word on how cycles shorten it. Of power lost in an
+    operation the sheet speaks for a suspended one alone: the page, sector or block that was
+    suspended may become corrupted. That names an extent and supports the rule confined, for a
+    state that the store never enters; of settled and not forged it says nothing, nor of what
+    an operation leaves that runs when power goes. The ESP32-S3's flash
     by Espressif's table (H10, table 5-11): 0.8 and 5 ms, 70 and 500 ms, 100,000 cycles. The
     nRF52840 and the nRF52833 erase a page in at most 85 ms and 87.5 ms and write a word in 41
     and 42.5 microseconds, halt the processor where it runs from flash, take two writes of a
@@ -49,11 +53,14 @@ item(id: :store_figures_unread, title: "The store's pace and pauses rest on figu
     and 11.16.1). Zephyr's limit on a flash operation that waits for the radio is 34 seconds
     on the nRF52 parts and 24 on the nRF54L15, by the review of the store.
 
-    Unread, and to fetch and pin with plan V1.1: the sheet of the Pico 2's flash, the W25Q32RV,
-    of which the maker's flyer gives 0.25 ms and 30 ms and does not say typical or longest; the
-    part that the T-Deck's module is fitted with; what any sheet says of an operation that loses
-    power. The KB2040's W25Q64JV and the Interstate 75 W's part wait with their boards, which
-    are experimental.
+    Unread, each to fetch and pin with its board's row: the sheet of the Pico 2's flash, the
+    W25Q32RV, of which the maker's flyer gives 0.25 ms and 30 ms and does not say typical or
+    longest (plan V1.6); the part that the T-Deck's module is fitted with (plan V1.7). Unread
+    for every Winbond part: the maker's application note AN0000022, "Design Techniques Protect
+    Against Inadvertent Power Disruption during Erase", which its site lists and which could not
+    be fetched without its download form. It may say what a cut erase leaves, so it is wanted
+    before the Pico's cuts (plan V1.3c). The KB2040's W25Q64JV and the Interstate 75 W's part
+    wait with their boards, which are experimental.
 
     Unmeasured, at each board's row: the pause of a write and of an erase as the engine, USB,
     a bus, a strip's frame, a panel, a connection and a sound see it; whether the nRF54L15's

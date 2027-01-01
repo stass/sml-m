@@ -28,7 +28,8 @@ class TestSlot < Minitest::Test
     header_gap: %i[n], slot_unaligned: %i[c], capacity_unaligned: %i[c], capacity_empty: %i[c],
     slot_past_flash: %i[c], slot_over_kept: %i[c n], slot_off_page: %i[c], mapped_chip_unknown: %i[c],
     board_flash_short: %i[n], board_words_long: %i[w], unit_not_blocks: %i[c], header_past_unit: %i[c], identity_over_start: %i[c], identity_past_unit: %i[c],
-    slot_over_identity: %i[c], state_differs: %i[u], state_not_one: %i[u], magic_reads_erased: [],
+    slot_over_identity: %i[c], store_unaligned: %i[c], store_before_slot_end: %i[c], store_past_flash: %i[c],
+    store_without_second_unit: %i[c], state_differs: %i[u], state_not_one: %i[u], magic_reads_erased: [],
     present_past_flash: %i[u], whole_differs: %i[r],
     number_not_fixed: %i[f], state_word_long: %i[w], state_without_words: %i[f],
     tag_not_letters: %i[t], field_gap: %i[k p], text_not_last: %i[k], line_bound_short: %i[k],
@@ -40,18 +41,21 @@ class TestSlot < Minitest::Test
 
   # The RP2040's rows, but for the figures that a sample changes.
   RP2040 = "flash_bytes: 2097152, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
+  # The RP2350's, which has no store's range behind its slot.
+  RP2350 = "flash_bytes: 4194304, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
   # The ESP32-S3's.
   ESP32S3 = "flash_bytes: 8388608, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
+  RP2040_STORE = "store_range(chip: :rp2040, "
   RP2040_LINE = "identity_place(chip: :rp2040, start_bytes: 448, "
 
   # Each rule's sample: the edits of the specification that break it, and
   # everything the edits break.
   SAMPLES = {
     header_gap: [[["header_field(position: 4", "header_field(position: 5"]], [[:header_gap, :digest]]],
-    slot_unaligned: [[["#{RP2040}slot_offset: 1048576", "#{RP2040}slot_offset: 1048577"]], [[:slot_unaligned, :rp2040]]],
+    slot_unaligned: [[["#{RP2350}slot_offset: 1048576", "#{RP2350}slot_offset: 1048577"]], [[:slot_unaligned, :rp2350]]],
     capacity_unaligned: [[["#{RP2040}slot_offset: 1048576, capacity: 262144)", "#{RP2040}slot_offset: 1048576, capacity: 262143)"]], [[:capacity_unaligned, :rp2040]]],
     capacity_empty: [[["#{RP2040}slot_offset: 1048576, capacity: 262144)", "#{RP2040}slot_offset: 1048576, capacity: 0)"]], [[:capacity_empty, :rp2040]]],
-    slot_past_flash: [[["flash_bytes: 2097152", "flash_bytes: 1310720"]], [[:slot_past_flash, :rp2040]]],
+    slot_past_flash: [[["flash_bytes: 4194304", "flash_bytes: 1310720"]], [[:slot_past_flash, :rp2350]]],
     header_past_unit: [[["name: :digest, size: 32", "name: :digest, size: 5000"], ["size: 1..32", "size: 1..5000"]],
                        %i[esp32s3 nrf52833 nrf52840 nrf54l15 rp2040 rp2350].map { [:header_past_unit, _1] }],
     # A flash that ends one unit below the slot's end.
@@ -72,6 +76,13 @@ class TestSlot < Minitest::Test
     identity_over_start: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 256"]], [[:identity_over_start, :rp2040]]],
     identity_past_unit: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 3969"]], [[:identity_past_unit, :rp2040]]],
     slot_over_identity: [[["#{RP2040}slot_offset: 1048576", "#{RP2040}slot_offset: 0"]], [[:slot_over_identity, :rp2040]]],
+    store_unaligned: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 1314817"]], [[:store_unaligned, :rp2040]]],
+    # In the last unit of the slot.
+    store_before_slot_end: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 1310720"]], [[:store_before_slot_end, :rp2040]]],
+    # Its last unit begins where the smallest flash ends.
+    store_past_flash: [[["#{RP2040_STORE}offset: 1314816", "#{RP2040_STORE}offset: 2035712"]], [[:store_past_flash, :rp2040]]],
+    store_without_second_unit: [[["#{RP2040_STORE}offset: 1314816, units: 16", "#{RP2040_STORE}offset: 1314816, units: 1"]],
+                                [[:store_without_second_unit, :rp2040]]],
     magic_reads_erased: [[["value: 0x744C6D73", "value: 0xFFFFFFFF"]], [[:magic_reads_erased]]],
     number_not_fixed: [[["alphabet: :hex, least: 8", "alphabet: :hex, least: 1"]], [[:number_not_fixed, :word]]],
     state_word_long: [[["app_state(name: :escalated)", "app_state(name: :escalated_stop)"]],
