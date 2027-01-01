@@ -30,5 +30,5 @@ item(id: :rp2_chip_temperature_listed, title: "Whether the Pico 2, the Pico and 
 
     Plan rows P1.18 to P1.25 wait for nothing of this.
     """).
-  asks(question: "May the Pico 2 list the chip's temperature as TEMPERATURE in 0.1, and the Pico and the Pico W with it, by one function for both chips (plan row P1.26, of medium size)? Recommended: yes, for all three.").
+  closed(as: :done, note: "The owner on 31 December 2026: yes, for the Pico, the Pico W and the Pico 2. Plan row P1.26 builds it.").
 }
