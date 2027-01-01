@@ -1,0 +1,12 @@
+item(id: :rows_written_before_the_loader, title: "The rows that wait are written when smlm asks the firmware for its loader", severity: :low) {
+  tag(name: :design).
+  idea(name: :a_stop_writes_the_open_page, claim: "When smlm fetch, smlm run or smlm stop asks a running firmware for the loader, the loop writes the open page of rows first, one write of 3 ms at the most, so a board that kept its power loses no row at a fetch; the request is served above the loop so that no program holds it off (design 28), so the write needs a bound after which the loader is entered without it; a design of that order in sections 23 and 28, with a model of a loop that does not answer, settles whether it is small enough",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "Alternatives considered". A page of rows is written when it is full or sixteen
+    minutes old, so a fetch from a board on the desk misses up to fifteen rows, and a trial of
+    a few minutes fetches nothing. A write before the loader would make the desk's case exact.
+    It does nothing for a board that lost its power, which is the owner's question in tracker
+    rows_unplugging_costs_the_waiting_rows.
+  """).
+}

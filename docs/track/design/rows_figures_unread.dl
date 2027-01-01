@@ -5,13 +5,23 @@ item(id: :rows_figures_unread, title: "Figures that design 52 has not read or me
   idea(name: :the_s3_rom_reads_flash, claim: "The ESP32-S3's ROM loader answers the slow read of flash that esptool 5.7.0 states, so smlm fetch needs no code loaded into the chip; a probe on the T-Deck settles it",
        verdict: :untested, evidence: "").
   idea(name: :a_slot_takes_writes_of_its_parts, claim: "Each board's memory takes a write beside written bytes of a slot and keeps the store's three rules through it, a cut among them; the rig's cuts on each board settle it",
+       verdict: :inconclusive, evidence: "Not run, and nothing rests on it: design 52 writes each page once, whole, into a unit that its start erased, so rows need only what the store needs of a memory.").
+  idea(name: :a_supply_that_fails_in_a_starts_first_erase_wears_one_unit, claim: "A start whose first erase is cut leaves no whole page in its unit, so the next start erases the same unit; a supply that sags under each erase then spends that unit's 100,000 erases in days at fast rows; a first page that waits until the start has lasted some seconds would bound it, as tracker store_wear_by_starts proposes for the store. A count of the erases of one unit under the cut rig of plan row Q1.10 settles how many a board really takes",
        verdict: :untested, evidence: "").
   body(text: """
-    Design 52, "Room, wear and boards" and "Risks and open questions". Not read: the sheet of
-    the Pico 2's flash; what claims the T-Deck's flash behind the store, and how large a range
-    a clear of reasonable length allows there. Not measured: a board's draw with an idle
-    program, 0.1 having no low-power sleep; the pause of a write of a piece on each board.
-    A sleep that restarts the program at each waking would cost three slots for each row: it
-    is weighed when such a sleep is designed.
+    Design 52, "Room and wear on a Pico", "Behind 0.1" and "Risks and open questions". Not
+    read: the sheet of the Pico 2's flash; what claims the T-Deck's flash behind the store, and
+    how large a range a clear of reasonable length allows there. Not measured: a board's draw
+    with an idle program, 0.1 having no low-power sleep; the pauses of a page's write and a
+    unit's erase on the board; the time of a start's pass over 173 units.
+
+    On a Pico 2 of revision A2 pico-sdk's Bluetooth storage begins one unit earlier
+    (btstack_flash_bank.h at the commit of design reference H18, lines 19 to 28), and the
+    owner's Pico 2 is of that revision (design 35): its range for rows is a unit shorter than
+    the Pico's rule gives.
+
+    A sleep that restarts the program at each waking would reach no page, since every start
+    would end before its first page is due: rows then need a page that is written before the
+    sleep. It is weighed when such a sleep is designed.
   """).
 }

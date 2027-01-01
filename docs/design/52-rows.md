@@ -2,36 +2,32 @@
 
 ## Decisions every reader needs
 
-- **A table is a device with a name**, which a line of the project file's table `[rows]` states with its columns. `Rows.add` hands it one row of whole numbers, and no call waits for the memory.
-- **The rows are the board's, not the program's.** They stand in parts. A start that adds rows begins one, and each states its project, its table, its columns and its start. So `smlm fetch` reads them with no program, whichever one wrote them; a restart shows; and an edit, a changed column and another program only begin a new part.
-- **A row carries the time since its start.** A date comes from a mark: one that the program writes from a clock, or one that the computer supplies at the fetch for a start that is still running.
-- **A full board stops, and only the computer clears it.** The firmware never erases a row, so no row is lost without a person's word, wear needs no rule, and no erase falls among fast rows.
-- **`smlm fetch` reads through the board's loader**, as `smlm forget` erases through it. The running firmware is asked for nothing new.
-- **The engine is open** between a log of our own beside the store, over the same port, and files of littlefs. Everything above holds over either.
+- **A table is a device with a name**, which a line of the project file's `[rows]` states with its columns. `Rows.add` hands it one row of whole numbers, and no call waits for the memory.
+- **A page is written once**, whole: when sixteen rows of two numbers fill its 256 bytes, or when its oldest row has waited sixteen minutes. So a written page stays, and a cut of the supply costs the rows that wait in RAM: sixteen at the most, none older than sixteen minutes.
+- **A start writes only into a unit that it has erased itself**, as the store does (section 42), so nothing need be known of what a cut, a clear or another system left.
+- **Each unit says whose rows it holds**: its first page names the project, the table and the columns, so `smlm fetch` needs no program.
+- **A full board stops, and only a person clears it.** Neither the firmware nor `smlm run` erases a page of rows.
+- **The engine is a small log of our own**, over the store's three operations of the port. `smlm fetch` reads it through the board's loader [H20, `main.cpp`, 1061 to 1071], as `smlm forget` erases through it.
 
 ## Context and requirements
 
-Two people. One logs temperature and humidity each minute for weeks with no computer near, unplugs the board, plugs it into the computer and opens the data in a spreadsheet. The other takes fast readings for some seconds, of a motion or a knob, and reads them later.
-
-Logging is the larger half of what hobbyists write to flash (`records:research/2027-01-01-how-others-keep-values-and-files.md@2de5595`, section 6). `Log.line` (section 39) serves a board that stays attached, and the store (section 42) a few bytes that change seldom.
+Two people. One logs temperature and humidity each minute for weeks with no computer near, then opens the data in a spreadsheet. The other takes fast readings of a motion for some seconds. Logging is the larger half of what hobbyists write to flash (`records:research/2027-01-01-how-others-keep-values-and-files.md@2de5595`, section 6).
 
 Required:
 
 - One command gives a file that a spreadsheet opens, from a board that holds any program or none.
-- Unplugging is how logging ends, so a row is in the memory a moment after it is added.
-- Rows of several starts stay in order, a restart shows, and no row is lost without a person's word.
-- What stands still while the memory works is stated, and a program without a table pays nothing.
+- Unplugging is how logging ends, so its cost is small and plainly said.
+- Rows of several starts stay in order, and a restart shows.
+- What stands still is stated, and a program without a table spends no RAM and no time.
 
-### What other systems do
-
-The micro:bit's data logger takes a value for each named column, adds the time since power on, stops when full, and shows on the board's drive as a page that saves CSV [Z1] [Z2]. Its shape is taken here. Espruino, CircuitPython and Arduino append text that the program formats, to flash or a card's file system [Z3] [Z6]. Zephyr's FCB [Z4] and FlashDB's time series [Z5] are engines for entries of bytes. Appendix B says of each why no code of it is used; littlefs stands in "The engine".
+The owner chose the loss: sixteen rows to a page, so that a Pico holds four weeks of one row a minute and a cut may cost sixteen rows; a page for each row would hold two days. The shape is the micro:bit data logger's [Z1] [Z2]; appendix B treats it and the engines [Z3] to [Z6].
 
 ## Overview
 
 ### What a program writes
 
 ```toml
-# climate.toml.  A DHT11 on a Raspberry Pi Pico: its VCC to 3V3, its data leg to GP17
+# logger.toml.  A DHT11 on a Raspberry Pi Pico: its VCC to 3V3, its data leg to GP17
 # and its GND to GND.
 libraries = ["dht11"]
 
@@ -43,225 +39,199 @@ readings = ["temperature", "humidity"]
 ```
 
 ```sml
-(* Writes down the room's temperature and humidity each minute, with no computer near. *)
-fun run (climate, readings) =
-  ( Rows.add (readings, [Dht11.celsius climate, Dht11.percent climate])
-  ; Process.sleep (Time.fromSeconds 60)
-  ; run (climate, readings) )
+(* Writes down the room's temperature and humidity each minute, with no computer
+   near: whole degrees Celsius and whole percents, rounded down. *)
 
-fun main {climate : Dht11.sensor, readings : Rows.table} = run (climate, readings)
+datatype message = Minute
+
+(* One row, or one line that says why the sensor gave none. *)
+fun note (climate, readings) =
+  case Dht11.read climate of
+    Ok {temperature, humidity} =>
+      Rows.add (readings, [temperature div 1000, humidity div 1000])
+  | Err error => Log.line (Dht11.explain error)
+
+fun run (climate, readings, inbox) =
+  case Process.receive inbox of
+    Minute => (note (climate, readings); run (climate, readings, inbox))
+
+fun main ({climate : Dht11.sensor, readings : Rows.table}, inbox) =
+  ( Process.sendEvery (inbox, Time.fromSeconds 60, Minute)
+  ; run (climate, readings, inbox) )
 ```
 
-A table is a device (section 13) of the kind `Rows.table`, at the board's one entry `ROWS`, which occupies no pad. Its line is the list of its columns' names, in the order of a row's numbers. `Rows.add (table, row)` takes an `int list`, answers at once, and gives the row the time of the call. A row with another count of numbers than the line has columns ends the process, with a fault that names both counts: a mistake of the program, met at its first row.
+A table is a device (section 13) of the kind `Rows.table`, at the board's entry `ROWS`, which occupies no pad. Its line lists its columns, in the order of a row's numbers. A program has one table.
 
-A program has one table. Beyond the least slice stand three words: a line `{ columns = [...], thousandths = ["temperature"] }`, whose named columns the file shows divided by a thousand, as the sensor libraries count; `Rows.date` ("Time"); and `Rows.full table`, which answers whether rows are being dropped.
+`Rows.add (table, row)` takes an `int list`, answers at once, and gives the row the time of the call. It is a function of the Basis over the kind's one operation, a fill (section 13): the program's own code walks the list, under fuel, into one row's room, which the driver lends. A count of numbers other than the columns' ends the process, with a fault that names both.
 
-What surprises:
-
-- A row is in the memory a quarter of a second after `add`, not when `add` returns.
-- `smlm fetch` restarts the board.
-- Numbers in another order than the line's columns are not caught.
+A failed reading leaves its minute without a row, and the timer keeps the minute. What surprises: a DHT11 answers what it measured before the call (section 37), so a row's numbers are a minute older than its time; and numbers in another order than the columns are not caught.
 
 ### What a person types
 
 ```
 $ smlm fetch
-climate-readings.csv: 41,212 rows of 3 starts. The last start has dates.
+The board restarts. Rows that it has not yet written, sixteen at the most, are lost.
+logger-readings.csv: 38,400 rows of 3 starts.
 The board's room for rows is 93 percent full. "smlm forget --rows" clears it.
-$ head -3 climate-readings.csv
-start,seconds,time,temperature,humidity
-1,0.412,,21,40
-1,60.431,,21,40
-$ tail -1 climate-readings.csv
-3,86400.377,2027-01-01 09:14:02,19,44
+$ head -3 logger-readings.csv
+start,seconds,temperature,humidity
+1,60.004,21,40
+1,120.004,21,40
 ```
 
-- **`smlm fetch`** writes one file for each project and table that the board holds, `PROJECT-TABLE.csv`, into the current directory, and says how many rows and starts each has and how full the board is. It changes nothing on the board. It never replaces a file: it names the one in its way and writes none.
-- **`smlm forget --rows`** clears the rows of every program and leaves kept values and the program. `smlm forget --all` clears both (section 28).
-- **`smlm run`** says how many more rows fit where the program has a table, and once that the board is full.
+- **`smlm fetch`** writes a file for each project, table and list of columns that the board holds, into the current directory: `PROJECT-TABLE.csv`, or the first of `PROJECT-TABLE-2.csv` and so on that does not exist. A file appears whole or not at all, and none is replaced. The command checks that it can write there before it asks for the loader, and changes nothing in the board's flash.
+- **`smlm forget --rows`** erases every program's rows and leaves kept values and the program; `--all` erases both (section 28).
+- **`smlm run`** says how many more rows fit, and once that the board is full or that rows cannot be written.
 
-**The file** is CSV in UTF-8 with one header line: `start`, `seconds`, `time`, then the table's columns. `start` counts the starts that wrote rows since the last clear; `seconds` is the time since that start, to the thousandth; `time` is a date or empty. A table whose columns changed has one file with every column that any of its rows has, in the order in which they first appear, and an empty cell where a row has none.
+**The file** is CSV in UTF-8 with one header line: `start`, `seconds`, then the columns. `start` counts the file's starts, by their place on the board. `seconds` is the time since that start, to the thousandth; how long the board was off between two is not known. There is no date: a board knows none, and 0.1 takes none from the computer.
 
-**A program that runs meanwhile** is stopped as by `smlm run`, loses the rows that were not yet written, and starts again behind the fetch. With another program on the board, or none, the fetch is the same.
+### What each event costs a person
 
-### Time
+The guide and the Pico's page say this as plainly.
 
-A board knows no date, and counts from zero after every start. So a row carries what the board does know: its start, from its part, and the time since that start.
-
-A **mark** says that at one time since a start it was a certain date. `smlm fetch` dates each row of a start from the nearest mark before it, or the start's first. A start without a mark has an empty `time`. A mark has two sources:
-
-- **The computer, at the fetch.** Before it asks for the loader, `smlm fetch` reads the firmware's report (section 28), which states the running start's count and how long it has run. That start's rows get dates from the computer's clock. So a board whose battery stays on while the cable goes in has dates, and one that was unplugged has none.
-- **The program, from a clock.** `Rows.date (readings, Ds3231.time clock)` writes a mark among the rows. Its argument is the record that the clock's library answers, so a GPS or a phone serves as well.
-
-A date is as its source has it: local time, with no zone.
-
-### Full
-
-Rows added to a full board are dropped and counted. `smlm run` says so, `smlm fetch` says that the room is full, and `Rows.full` answers true. The person fetches and clears. No line chooses otherwise.
-
-### Parts
-
-What a board keeps is **parts**, in the order in which they were written. A part is a header and the rows behind it. The header states the count of the start, the project's and the table's names, and the columns with what the line says of each. A row is its numbers and its time; a mark stands among the rows. `spec/rows` states the layout and the bounds.
-
-A start's first row begins a part, and each part is read by what it states itself. That gives every line of this table:
-
-| Event | Rows |
+| Event | Cost |
 |---|---|
-| A power cut, a reset, a fault, `smlm stop`, `smlm run` after any edit | Stay. The next row begins a part, and a start, in the same file |
-| A column added, removed or renamed | Stay. The file has the columns of both |
-| Another program | Stay. Its rows follow, for a file of their own; two projects of one name and one table's name share a file |
-| A new firmware | Stay where the installer writes only what its file names. 0.1 promises nothing of rows across releases |
-| `smlm forget --rows` or `--all` | Gone, for every program |
+| A cut, an unplugging, a reset, `smlm fetch`, `smlm run`, `smlm stop` | The rows that wait: sixteen at the most, none older than sixteen minutes. A log of less than sixteen rows and sixteen minutes leaves nothing |
+| The start behind it | A new start in the file, and the room left in the last unit: 112 rows on average, 224 at the most. A start that writes no page costs nothing |
+| A full board | Rows added are dropped until a person fetches and clears |
+| An edit, a changed column, another program | Nothing: each unit names what it holds |
+| `smlm forget --rows`, `--all` | All rows, of every program |
 
-No program reads a row, its own or another's.
+### Pages and units
 
-### When rows reach the memory, and what a cut costs
+The rows' **range** is whole erase units behind the store's (`spec/slot`), each of sixteen **pages** of 256 bytes. A page is **whole** if it passes its CRC-32 and every length lies within it (`spec/rows`).
 
-`add` copies the row to a queue in RAM. The queue is written once it has rested a quarter of a second, or holds a slot's worth of rows. Rows that find the queue full are dropped and counted. So one row a minute is written a quarter of a second after it is added, and a hundred a second in five writes a second.
+- A unit's first page is its **head**: its start's number, the project's and the table's names, and the columns.
+- The other fifteen are **rows pages**: sixteen rows at the most, each with its time, and the count of rows that the start added before them.
 
-After a power cut a start reads every row whose write had ended, in order. A cut can cost the rows not yet written and what the engine puts at stake in the write under way.
+**The writer.** A start's pass over the range finds the last unit that holds a whole page. When the first page is due, the writer erases the unit behind that one and writes a head and the page. Later pages fill the unit; then it erases the next and writes a head of the same start. It erases only a unit in which the pass found no whole page, and writes only behind its own erase. The board is **full** when no unit is left.
+
+A cut ends the start, and the next begins with its own erase: of the same unit where the cut left no whole page, of the next where it left one. Cuts in a row repeat these two cases.
+
+**The memory that the promise needs.** Of the store's three rules rows need two: a cut changes nothing outside the page being written or the unit being erased, and leaves no whole page but the one being written. Whether a cut page reads alike at every start only decides which unit the next start takes. The store's cuts on a Pico (plan row V1.3c) are evidence for rows too.
+
+**The reader** is one function, shared by the firmware's pass and `smlm fetch`. It judges each page and each unit by itself, by place:
+
+- A unit's rows pages belong to its head. Without a whole head they are passed over and counted, never given another unit's columns.
+- A head with another number than the unit before begins a new start in the file; nothing else rests on the number.
+- A jump in the count of rows added shows rows missing inside a start.
+
+### When a page is written
+
+`add` copies the row into the **open page** in RAM. The page is **due** when it is full, or when its oldest row has waited sixteen minutes. The deadline holds a slower table's loss to sixteen minutes, where one row an hour would lose sixteen hours. Nothing is written at rest: that closes a page behind each slow row and leaves two days of room.
+
+Rows share the store's port and its rule of one operation at a time (section 42, "Where the work runs, and what stands still"). The loop takes the store's operations and the rows' in turn, so neither waits for more than one. A row that finds no room in RAM, while a due page waits, is dropped, and the next page's count shows it.
+
+### What stands still
+
+On a Pico all that runs from flash stands still for an operation: 0.4 ms and at most 3 ms for a write, 45 ms and at most 400 ms for an erase [N7]. One row a minute has a write each sixteen minutes and an erase each four hours; a hundred a second have six writes a second and an erase each 2.4 seconds. A pause shows as a gap in `seconds`.
+
+An operation stops beside a table what it stops beside a kept value, and the load refuses the same units (section 23). The clear's erases run in the loader: 8 seconds, 69 at the sheet's limit.
+
+### Room and wear on a Pico
+
+The range is 173 units: the 175 behind the store's, less the two of pico-sdk's Bluetooth storage at the flash's end [Z7].
+
+| | Rows of two numbers |
+|---|---|
+| 173 units of 15 rows pages of 16 rows | 41,520 |
+| One row a minute, no restart | 28.8 days |
+| One row a minute, a restart each day | 26.7 days |
+| One row an hour | 2,595, a page each: 108 days |
+| A hundred rows a second | 6.9 minutes |
+
+More columns leave fewer rows to a page. A unit is erased once by the start that fills it and once by a clear, of the 100,000 erases that the flash takes [N7]. How long a battery lasts is unknown: 0.1 has no low-power sleep (section 14, "Sleep").
 
 ### The engine
 
-Two engines can carry parts. The surface above is the same over both.
+The other base was littlefs [N2], which carries files too. Its release 2.11.3 was measured over an emulated flash of a Pico's units and pages (`records:research/2027-01-01-littlefs-measured.md@069c4d3`):
 
-**A log of our own.** The rows' range is whole erase units of the board's flash beside the store's, divided into slots of 256 bytes as the store's are. Three rules make it:
-
-- **Only the clear erases.** `smlm forget --rows` erases every unit through the loader and then writes a **clear's stamp** into the range's first slot. The writer writes only under a whole stamp, so every byte that it writes was erased by a command that ended, and a clear that was cut leaves no stamp. `smlm run` clears a range that has no stamp and no whole part before it loads a program that has a table.
-- **Rows are appended in pieces.** A **piece** is the rows of one write under a check, and lies within one slot. It takes the next bytes that nothing wrote since the clear, whole words at a time, which the memories' sheets allow [N7, page 33; H88, 4.3.10.1]. A part's header is a piece.
-- **A start never writes where a cut may have been.** It begins in the second slot behind the last one that reads as written, so no slot of an unfinished write is written again.
-
-Parts are read in the order of their place, and the board is full when no slot is left. The promise rests on the store's three rules of the memory (section 42, "The memory that the promise needs"). They put the slot being written at stake: the pieces already in it, fifteen rows of two numbers at the most, with the row under way. On a flash whose write changes only the bytes that it names, the row under way is all, and each board's cuts show which.
-
-A whole slot for each write, as the store writes, would cost 256 bytes a row, 10 MB in four weeks of one a minute, or a quarter of an hour of rows at a cut if rows waited to fill it. Pieces cost 16 bytes a row.
-
-The store's one slot of some eighteen numbers is no limit here, since rows share nothing that a slot holds. They share the port, the loop's rule of one operation at a time, the memory's rules with the rig that cuts power, and the loader's way to clear.
-
-**Files of littlefs.** The range is one file system [N2]. A part is a file, its header in front; a write appends and syncs.
-
-The figures are a Pico's [N7], for one row of two numbers that must last. Those of littlefs are read from its release 2.11.3, with blocks of 4 KiB and writes of 256 bytes. None is measured.
-
-| | A log of our own | Files of littlefs |
+| | A log of our own | littlefs |
 |---|---|---|
-| Erases | None. One of each unit at a clear | One for each row: the first write behind a sync allocates and erases a block [N2, `lfs.c`, 2922 to 2937]. One more when the directory's pair of blocks is full of commits [N2, `DESIGN.md`, 403 to 420] |
-| Bytes written | 16 | What the last block held, up to 4 KiB, copied into the new one [N2, `lfs.c`, 2953 to 2958], since a block that a commit names never changes [N2, `DESIGN.md`, 564 to 570]; then a commit to the pair [N2, `SPEC.md`, 36 to 99] |
-| Longest pause in one call | One write: 3 ms | An erase, up to sixteen writes and a commit, all inside littlefs's own call: some 450 ms by the sheet's limits, and twice that where the pair is compacted |
-| RAM | The queue, two slots' worth | Three caches of a write's size or more, and a map of free blocks |
-| A cut | Written rows stay; the slot being written is at stake. By stated rules of the memory, in a model | The file is as its last sync that ended left it [N2, `DESIGN.md`, 46 to 49]. What that needs of a memory at a cut is not stated |
-| Read with no program | One reader of parts, ours, which the firmware uses at a start and `smlm` at a fetch | littlefs's own code in `smlm`, over the range's bytes. Its conduct on bytes that anybody wrote is not stated |
+| Erases for 10,000 rows | 42 | 10,603 with each row synced, since a sync copies the log's last block [N2, `lfs.c`, 2922 to 2958]; 349 with a sync for 32 rows, which a cut then costs |
+| Longest call, at the sheet's limits | One operation: 400 ms | 1,254 ms; 445 ms with a sync for 32 rows |
+| Code, Cortex-M0+ at `-O2` | 1 to 2 KB, estimated | 19,578 bytes |
 
-At a hundred rows a second littlefs cannot sync five times a second: five erases take 225 ms of each second typically, and more than the second at the sheet's limit. It would sync when a block fills, and a cut then costs up to 4 KiB, some 340 rows.
+littlefs lost nothing in more than a million cuts, and is the base once programs write files into a board's own flash, which no release promises yet. For rows alone it costs ten times the code and eight times the erases.
 
-**What decides** (tracker `rows_engine`): the measured erases, bytes, pause, code and RAM of a synced append over an emulated flash; whether a slow row may pause the program as an erase does, and a fast table lose three seconds at a cut; whether the loop can hand littlefs one operation at a time on a port without threads; a fuzz run of it over untrusted bytes; and whether writable files have a user soon.
+### Behind 0.1
 
-### Where the work runs, and what stands still
-
-Rows share the store's port and its rule that one operation is out at a time (section 42, "Where the work runs, and what stands still"); a save goes first. Each chip's section says of each kind of unit whether its work runs on through a write, or the load refuses it beside a table.
-
-With a log of our own the firmware only writes. On a Pico everything that runs from flash stands still for a write, 0.4 ms and at most 3 ms [N7]: once a minute for the first person, five times a second for the second. A row has the time of its `add`, so a pause shows as a gap and never as a wrong time. The erases are the clear's, while no program runs: some 8 seconds for a Pico's range, and 69 at the sheet's limit.
-
-### Room, wear and boards
-
-With a log of our own a row of two numbers takes 16 bytes, and a unit 256 rows; fast rows share a piece's check, and 320 fit. A start costs at most three slots. The range is every unit behind the store's that nothing else holds (`spec/slot`).
-
-| Board | Units | Rows | At one a minute | At a hundred a second | How `smlm` reads |
-|---|---|---|---|---|---|
-| Pico, Pico W | 173: 191 less the store's 16 and the two of pico-sdk's Bluetooth storage [Z7] | 44,272 | 4 weeks | 9 minutes | The chip's loader, through `picotool save` with a range [H20, `main.cpp`, 1061 to 1071]. The first board |
-| Pico 2 | 684, with its store placed as the Pico's | 175,088 | 17 weeks | 36 minutes | The same. The second |
-| T-Deck | Its row's choice, of 3,759 at the most (unverified) | | | | The ROM loader's slow read, which esptool states [H64, `esptool/targets/esp32.py`, 398 to 416] and no board of ours has shown. Behind a probe |
-| nRF54L15 | 97 | 24,816 | 17 days | 5 minutes | A request of the load mode that reads, in `spec/slot`. Later |
-| nRF52840 Dongle | 21 | 5,360 | 3 days | 1 minute | The same |
-| micro:bit | None: its slot gave the store its units | | | | Not offered (tracker `rows_in_the_microbits_own_log`) |
-
-A board without `ROWS` refuses a program that has a table at the load, and `smlm run` says that this board has no room for rows. On a POSIX host the port appends the file itself, with `time` from the host's clock, in the store's directory (section 21).
-
-**Wear.** A unit is erased once for each clear. A Pico's flash takes 100,000 erases of a unit and is stated to keep data for 20 years [N7]; 100,000 clears are 8,400 years of one row a minute. With littlefs one row a minute is one erase a minute, which its allocator spreads over the free blocks [N2, `DESIGN.md`, 959 to 975]: some 33 years.
-
-**Unknown:** how long a battery lasts. 0.1 has no low-power sleep (section 14, "Sleep"), and no board's draw is measured, so the battery and not the room may end a log. Also unread: the Pico 2's flash sheet, and what claims the T-Deck's flash (tracker `rows_figures_unread`).
+A column with a decimal point; dates; `Rows.full`; several tables; the Pico W and the Pico 2, whose Bluetooth storage is a unit larger on revision A2 [Z7]; the T-Deck, behind a probe of its ROM loader's read; Nordic's boards; a POSIX host; the micro:bit.
 
 ## Invariants
 
 | Invariant | Why it holds | What breaks it | Checked by |
 |---|---|---|---|
-| A row whose write ended is fetched, in the order of adding, until a clear | Parts are read by place, and the firmware has no erase | A writer that erases; a fetch that writes | `RowsStay`, `InOrder`; the cut test |
-| No byte is written twice between clears, none that a cut write may have touched, and none without a whole stamp | The writer only goes forward, a start skips, and the stamp is written last | A start that goes on where the last row ends; an erase taken as done because it reads erased | `WrittenOnce`, `StampLast` |
-| No row is fetched that no program added | Each piece is under a check, and a cut makes no whole one | A row taken past a failed check | `NoForgedRow`, the fuzz target |
-| Rows change no byte outside their range, and `smlm fetch` reads none | Operations name a slot, no address; one function of `smlm` builds each read | A range that shares a unit with the store or the Bluetooth storage | `spec/slot`'s broken sample; the function's refusal |
+| A page whose write ended is fetched, its rows in order, until a person clears it | A page is written once, into a unit that this start erased; the firmware erases only a unit in which its pass found no whole page | A row added to a written page; a start that goes on in the unit it found | `PagesStay`, `InOrder`, `WrittenOnce`; the cut test |
+| No row gets columns that its own unit's head does not state, and none is fetched that no program added | Each unit is read alone, each page under its check | A head carried into the next unit; a row taken past a failed check | `OwnHead`, `NoForgedRow`; the fuzz target |
+| Nothing outside the range is written or fetched | Operations name a unit and a page; one function of `smlm` builds each read | A range that shares a unit with the store's | `spec/slot`'s broken samples; the function's refusal |
 
 ## Failure
 
-- **An operation that fails ends writing until the board starts again**, as in the store. Rows are dropped and counted, and `smlm run` says that rows could not be written.
-- **A range without a whole stamp** takes no rows, and `smlm fetch` still gives the parts that read whole. Where it holds none, `smlm run` clears it; otherwise `smlm run` says to fetch and to clear.
-- **A clear that is cut short** has removed the stamp first. Run again, it ends.
-- **A fetch that is cut short** has written no file, and is typed again.
-- **Bytes that are no part** are passed over, and `smlm fetch` says how many slots hold them.
+- **A failed operation ends writing until the board starts again**, as in the store; a write has succeeded only when its page reads back. **A start that could not read the whole range** writes nothing.
+- **What a board can tell afterwards.** Full shows by place, and rows dropped inside a start by the next page's count. A start that ended early looks the same whether the supply was cut or the memory refused a write; so `smlm fetch` says when each start's last row was, never that a start is complete.
+- **A clear that is cut short** leaves some rows, and is run again. **A fetch that is cut short** has written whole files or none, and is typed again.
+- **Pages that are not whole, or of a layout that this release does not know,** are passed over and counted. A whole page of any layout keeps its unit from an erase.
 
 ## Interfaces
 
-- **The kind** `Rows.table`, with the parameters of its line, at the entry `ROWS`. The build writes the project's name and the table's into the request.
-- **The port's operations** are the store's read and write, the write taking a part of a slot. Under littlefs they are its block device's.
-- **`spec/rows`**: the stamp, a part's header, the pieces, the names' alphabet and the bounds. **`spec/slot`**: each chip's range, the loader's read, and the report's line for rows (section 28): the state, the room left, the running start's count and time, and the rows dropped.
+- **The kind** `Rows.table`, with one operation, the fill of one row, at the entry `ROWS`. The build writes the names into the request, and the load holds them to `spec/rows` again, since an image can state any.
+- **The port's operations** are the store's: read the range, write a page, erase a unit.
+- **`spec/rows`**: the two layouts, the names' grammar and the bounds. **`spec/slot`**: each chip's range, the loader's read, and the report's line for rows (section 28): the room left, full, rows dropped, writing ended.
 
 ## Refusals
 
 | Where | What is refused |
 |---|---|
-| `smlmc build` | A line that is not a list of names; no column, or more than the bound; a name that is not letters, digits and `_` behind a letter, is too long, stands twice, or is `start`, `seconds` or `time`; a second table; a field without its line, or a line without its field |
-| The load | A table where there is no `ROWS`; a unit that its chip does not bind beside a table |
-| `smlm fetch` | A board without the range; a file in its way; a board whose loader it cannot reach |
+| `smlmc build` | A line that is not a list of names; no column, or too many; a name outside the grammar, the table's and the project's too; a column `start` or `seconds`, or twice; a second table; a field without its line, or the reverse |
+| The load | A table where there is no `ROWS`; names or columns outside `spec/rows`; a unit that its chip does not bind beside a table |
+| `smlm fetch` | A board without the range; a directory that it cannot write; a loader that it cannot reach |
 
 ## Security
 
-- **The range is untrusted input** to the firmware and to `smlm`. The reader does bounded work whatever the bytes. A name is held to the build's alphabet and length before it becomes a file's name or a header's cell, and every other cell is a number that `smlm` prints, so no bytes of the board choose a path or begin a formula.
-- **One function builds each read**, with a range inside the rows', as one builds each erase. The Pico W's Bluetooth keys lie behind the range.
-- **A grant of `ROWS` gives** appends until the board is full, with their pauses: one program can cost the next its room, which a person clears. It gives no reading and no erase. Anybody with the cable reads every row, so rows are no place for a secret.
+- **The range is untrusted input.** The reader does bounded work whatever the bytes, and a unit gives one head and fifteen pages of rows at the most, so the range bounds the files and their bytes.
+- **One grammar holds every name**, at the build, the load and the fetch: letters, digits and `_` behind a letter. So no name begins a formula or chooses a path, and every other cell is a number that `smlm` prints. File names are compared without regard to case, and refused bytes pass the escaping funnel (section 28). A name is a claim: a second program that states the same names adds rows to the same file.
+- **A grant of `ROWS` gives** rows until the board is full, with their pauses: one program can cost the next its room. It gives no reading, and no erase of a page. Anybody with the cable reads every row; one function of `smlm` builds each read, inside the range, since the Pico W's Bluetooth keys lie behind it.
 
 ## Verification
 
 | What is shown | How | Seed that must fail |
 |---|---|---|
-| The order of operations, with a log of our own | `spec/tla/Rows.tla` over the store's memory: cuts in every write and in a row, a cut clear, failures, two programs | A start that does not skip; a stamp written first; a write with no stamp |
-| The C keeps the order | On a host over a memory of bits: scripts of rows, starts, programs and clears, cut before, inside and behind each operation | The model's faults, planted in C |
-| The reader takes any bytes | A fuzz target, with pieces that pass the check and are wrong inside | A length used unbounded; a name passed unchecked |
-| What survives | In the evaluator and compiled, over one memory: an edit, a column renamed and back, two programs | A header without the columns |
-| When rows reach the memory, and full | In logical time: one row is one write a quarter of a second later; a full queue and a full range count their drops | Rest removed; the range's end not compared |
-| The fetch, with its dates | A recorded range of two programs and three starts, one with a mark, against its expected files, byte for byte, with and without the report's time; a file in the way | A mark applied to another start; a read outside the range |
-| A board | Cuts by the hub's switch through writes, held against an account kept off the board; a day of rows, unplugged, fetched; a hundred rows a second with the gaps measured | A firmware that drops each hundredth row |
+| The order of operations | `spec/tla/Rows.tla` over the memory of `Store.tla`, the two rules assumed and a cut page unsettled: cuts in every operation and in a row, a cut clear, failures, a range of any bytes. The C on a host, cut inside and around each operation | A start that goes on in the unit it found; a page written twice; an erase of a unit that holds a page: each in the model, and planted in C |
+| The reader takes any bytes | A fuzz target: pages that pass the check and are wrong inside, a torn last page, a unit without its head between two good ones | A length used unbounded; rows given the head of the unit before |
+| When a page is written | In logical time: sixteen rows are one write; one row is one write sixteen minutes later; a store's erase meanwhile; a failed write; rows without room, counted | A deadline that each row starts anew; the store always first |
+| The program | This section's, in the evaluator and compiled, with equal rows: a failed reading, a renamed column, three numbers for two columns | A head without the columns; a count not compared |
+| The fetch | A recorded range of two programs, three starts and two lists of columns against its files, byte for byte; a name that is taken | A read outside the range; a file replaced |
+| A board | Before the writer: pages that a test firmware wrote come back through the loader byte for byte. Then the hub's switch cuts through writes and erases, each start's fetch held against an account kept off the board; a day of rows, unplugged, fetched; a hundred a second, the gaps measured | A firmware that writes a page twice; one that drops each hundredth row |
 
 ## Costs
 
+Each has a counting test.
+
 | What | Cost |
 |---|---|
-| `Rows.add` | One copy of the row into the queue. The list is the program's allocation |
-| A write | One operation for all that waits |
-| A start with a table | One pass over the range |
-| A fetch | One read of the range, and a restart of the board |
-| A program without a table | Nothing. The firmware has the code and the range, and RAM only where a table is bound |
-
-Each row has a counting test.
+| `Rows.add` | One copy of the row into the open page |
+| A page | One write and its reading back; each fifteenth also an erase and a head |
+| A start with a table, or a fetch | One pass over the range |
+| A program without a table | No RAM, no pass, no operation |
 
 ## Alternatives considered
 
-- **A row as a record**, `{temperature = t, humidity = h}`, checked by name when built. It needs a kind whose devices differ by a type, which section 13 does not have (tracker `rows_as_records`).
-- **Each column a device.** Names are checked with what exists, but every column is passed through the program.
-- **Lines of text**, as Espruino and Arduino write. The program formats and allocates each row, and a start, a time and a header are its own to invent.
-- **The oldest rows dropped when full**, as FCB offers. The firmware would erase while it logs: a pause of 45 to 400 ms among fast rows [N7], an allowance against wear, and rows gone with nobody's word.
-- **A unit erased by each start**, as the store does. It costs each start a unit and an erase; the stamp and the skip give the same with neither.
-- **A fetch served by the running firmware**, which would read commands from the computer: section 28 keeps it from that.
-- **A drive**, as CircuitPython's: a USB drive in the firmware, and a memory that two sides write.
-- **Rows cleared at a load**: an edit would cost a week's log.
+- **Rows written into the open page as they come.** An unplugging then costs nothing but in the instant of a write, when it can cost the same page. It needs a write of a part of a page, which pico-sdk's routine does not take; a check for each row; and a promise about a page that is written sixteen times and then cut, of which no sheet speaks.
+- **A mark of a finished clear**, behind which a start erases one unit and trusts the rest. It spares fast rows their erases, and needs a unit for the mark, the loader's write of it, which pads and erases a whole unit, and a command before a board's first row.
+- **A write when `smlm` asks for the loader**, for a board that kept its power. That request is served above the loop (section 28; tracker `rows_written_before_the_loader`).
+- **One head for a start**: damaged later, it takes the columns of weeks. **One file with the columns of all**: many heads make a file far larger than the range.
+- **Dates from the computer**: the report would have to name a start that a reset before the loader cannot repeat.
 
 ## Risks and open questions
 
-The owner's, each in the tracker with its options:
+The owner's:
 
-1. **Whether rows are part of 0.1** (tracker `rows_in_the_first_release`). The least slice is a Pico alone, with a log of our own: a list of columns, `Rows.add`, `smlm fetch` with the computer's dates, and `smlm forget --rows` (plan rows Q1.0 to Q1.9). Recommended: that slice, behind the store's rows.
-2. **The engine** (tracker `rows_engine`). Recommended: a log of our own, also where littlefs comes for files, unless the measurement shows a synced append without an erase.
-3. **The words** of the program, the commands and the file (tracker `rows_surface_words`). Recommended as designed.
-4. **A full board stops, with no other choice** (tracker `rows_when_full`). Recommended.
+1. **An unplugging always costs the rows that wait**, where the owner was told that a cut may cost a page (tracker `rows_unplugging_costs_the_waiting_rows`). Recommended: as designed, since the promise then rests on the store's rules alone.
+2. **The file has no column `time` in 0.1** (tracker `rows_file_without_dates`). Recommended: none until a date has a source.
 
 Open in the design:
 
-- **Whether each memory takes a write beside written bytes of a slot and keeps the store's rules through it.** Each board's cuts decide.
-- **A sleep that restarts the program** at each waking would spend three slots for each row.
-- **The figures unread** (tracker `rows_figures_unread`).
+- **Whether the Pico's memory keeps the two rules.** A breach in its cuts ends the board's offer of rows.
+- **Fast rows pause for an erase each 2.4 seconds** (tracker `rows_erase_among_fast_rows`).
+- **A supply that fails inside each start's first erase** wears one unit; **a sleep that restarts the program** reaches no page (tracker `rows_figures_unread`).

@@ -1,0 +1,11 @@
+item(id: :rows_erase_among_fast_rows, title: "A table of fast rows pauses for an erase each 240 rows", severity: :low) {
+  tag(name: :hypothesis).
+  idea(name: :an_erase_ahead_hides_the_pause, claim: "At a hundred rows a second design 52's writer erases a unit each 2.4 seconds, 45 ms and at most 400 ms by the sheet, in which a Pico's program stands still and takes no reading; erasing the next unit ahead, while no page is due, moves the pause out of a burst of some seconds; the gaps in seconds of plan row Q1.15's run at a hundred rows a second, with and without it, settle whether it is wanted",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 52, "What stands still". A start writes only into a unit that it has erased itself,
+    so the erases fall among the rows. One row a minute meets one each four hours. The other
+    way to spare fast rows their erases, a mark of a finished clear behind which a start trusts
+    units that it did not erase, is rejected in design 52 ("Alternatives considered").
+  """).
+}

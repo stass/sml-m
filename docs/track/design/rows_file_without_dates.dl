@@ -1,0 +1,19 @@
+item(id: :rows_file_without_dates, title: "The file of rows has no column of dates in the first release", severity: :low) {
+  asks(question: "The file that smlm fetch writes in 0.1 has the columns start, seconds and the table's own, and no column time. You were shown a file with a column time, filled from the computer's clock for a board that kept its power until the fetch. Is a file without dates right for 0.1? Recommended: yes.").
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 52, "What a person types" and "Alternatives considered". The first outside review
+    (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267, H2) found that a date
+    from the computer can land on the wrong start: the firmware's report names the running
+    start by a count that a reset between the report and the loader repeats. A sound date
+    needs a start that the report can name without a repeat, which is designed with
+    Rows.date and a clock's library, behind 0.1.
+
+    The other choice: keep the column and leave it empty in 0.1, so that the file's shape does
+    not change when dates come. An empty column in every file reads as a fault.
+
+    Without dates the file says when each row was added since its start, to the thousandth of
+    a second, and not how long the board was off between two starts.
+  """).
+}

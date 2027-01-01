@@ -1,28 +1,22 @@
 item(id: :rows_engine, title: "The engine under rows: a log of our own beside the store, or files of littlefs", severity: :medium) {
   serves(criterion: "0.1: rows kept on a Pico").
-  asks(question: "Do rows get a small log of our own beside the store, over the same port, also where littlefs may come later for writable files? Or is littlefs the one base under rows? Recommended: a log of our own, unless the measurement of littlefs shows an append that lasts without an erase.").
   tag(name: :design).
   tag(name: :question).
   idea(name: :a_synced_append_of_littlefs_erases, claim: "In littlefs 2.11.3 a row that is synced alone costs an erase of a block and a copy of what the last block held, where a log of our own writes sixteen bytes; counting the erases, the bytes and the longest call of a thousand synced appends over an emulated flash settles it",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "records:research/2027-01-01-littlefs-measured.md@069c4d3, over an emulated flash of a Pico's units and pages: 10,603 erases for 10,000 rows that are each synced over 175 units and 10,476 over 16; 349 with a sync for 32 rows; a longest call of three erases and eighteen writes, 142 ms typically and 1,254 ms at the sheet's limits; 19,578 bytes of code on a Cortex-M0+ at -O2. No loss in more than a million cuts where a write is a whole page.").
   body(text: """
-    Design 52, "The engine", keeps the program's words, the commands, the file, time and a full
-    board the same over both engines, and compares them for one row of two numbers that must
-    last on a Pico. Read from littlefs's DESIGN.md, SPEC.md and lfs.c, and not measured: one
-    erase and up to 4 KiB copied for each synced row, against no erase and 16 bytes; a longest
-    call of some 450 ms by the sheet's limits, against 3 ms; a hundred rows a second would sync
-    by the block and lose up to 340 rows at a cut.
+    The question was whether rows get a small log of our own beside the store, over the same
+    port, or whether littlefs is the one base under rows, since files are wanted later.
 
-    What decides: the measured erases, bytes, pause, code and RAM of a synced append; whether a
-    slow row may pause the program as an erase does; whether the loop can hand littlefs one
-    operation at a time on a port without threads; a fuzz run of littlefs in smlm over
-    untrusted bytes; and whether writable files have a user soon. Plan row Q1.0 closes this.
+    What a cut of the supply may cost was decided first (the owner, 1 January 2027): rows are
+    grouped, sixteen to a page of 256 bytes, so a cut may cost the open page, sixteen rows or
+    sixteen minutes at one a minute, and a Pico has room for some four weeks; a page for each
+    row was the other choice, with room for some two days.
 
-    What a cut of the supply may cost is decided (the owner, 1 January 2027): rows are grouped,
-    sixteen to a page of 256 bytes, so a cut may cost the open page, sixteen rows or sixteen
-    minutes at one a minute, and a Pico has room for some four weeks; a page for each row was
-    the other choice, with room for some two days. The first outside review
-    (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267) found four critical and
-    seven high faults of the engine and the example, which the next revision answers.
+    The first outside review (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267)
+    found four critical and seven high faults of the engine and the example. Design 52 answers
+    each: a page is written once, whole, into a unit that its start erased, and each unit names
+    its own columns; there is no mark of a clear, and no page is written twice.
   """).
+  closed(as: :done, note: "A log of our own, in a range beside the store's, over the store's three operations of the port. Two advisers asked apart (records:reviews/2027-01-01-which-storage-engine-astra.md@ac33bcd, records:reviews/2027-01-01-which-storage-engine-fable.md@ac33bcd) and the measurement agree. littlefs is sound and would be the base if files that a program writes into a board's own flash were promised for the same release. Design 52, \"The engine\"; plan row Q1.0.").
 }

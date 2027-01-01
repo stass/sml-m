@@ -1,0 +1,35 @@
+item(id: :rows_unplugging_costs_the_waiting_rows, title: "An unplugging always costs the rows that wait in RAM, sixteen at the most", severity: :medium) {
+  serves(criterion: "0.1: rows kept on a Pico").
+  asks(question: "Design 52 writes a page of rows once, when it holds sixteen rows or when its oldest row has waited sixteen minutes. So every unplugging costs the rows that wait: up to fifteen, none older than sixteen minutes, and a log shorter than that leaves nothing. You were told that a cut may cost a page. Is the certain small loss right (1), or are rows written into the open page as they come (2), so that an unplugging costs nothing except in the instant of a write? Recommended: 1.").
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 52, "Decisions every reader needs", "What each event costs a person" and
+    "Alternatives considered".
+
+    1. A page is written once. At one row a minute an unplugging costs the last 0 to 15
+    minutes, 7 on average; a person who tries the logger for ten minutes and unplugs it
+    fetches an empty file, and the guide has to say so. In return no page is ever written
+    twice: a written page stays whatever a cut does, the promise rests on the two rules of the
+    memory that the store's cuts already test, the port is the store's as it stands, and the
+    first outside review's four critical findings have no place to occur
+    (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267, C1 to C4). Room on a
+    Pico: 41,520 rows of two numbers, 28.8 days at one a minute.
+
+    2. Rows written into the open page as they come, a quarter of a second behind the call.
+    An unplugging then costs nothing unless it falls into the 0.4 to 3 ms of a write, when it
+    can cost the same page of sixteen rows. It needs a write of a part of a page, which
+    pico-sdk's routine does not take; a check for each row; a rule for a page that was
+    programmed sixteen times and then cut, of which the flash's sheet says nothing, so a probe
+    and a cut rig of its own; and on the nRF52 and the nRF54L15 the limits of two writes to a
+    word and of whole lines. The room is the same.
+
+    Beside 1, and after the slice: the firmware writes the waiting rows when smlm asks for the
+    loader, so that a board that kept its power loses nothing at a fetch (tracker
+    rows_written_before_the_loader).
+
+    Told with this, and not asked: smlm fetch never refuses for a file in its way; it writes
+    logger-readings.csv, or logger-readings-2.csv where that exists, and replaces none. A table
+    whose columns changed has a file for each list of columns.
+  """).
+}
