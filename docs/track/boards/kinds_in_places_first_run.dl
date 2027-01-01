@@ -12,10 +12,13 @@ item(id: :kinds_in_places_first_run, title: "The board cases of pins, PWM output
       Pico WH with their seed
       (records:measurements/2026-12-31-a-waves-load-with-the-counter-first.md@673fac1), and so did
       the analog inputs by the Pico's table
-      (records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412).
-      Both analog cases are owed again, as the Pico 2's row changed them: the pad's register is
-      compared behind its pulls and the sensor's voltage is judged; and the seed
-      rp2040_seed_analog_input_on, which that chip's pads show by the register alone.
+      (records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412),
+      and again with the chip's temperature in turn with a pad
+      (records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069).
+      The KB2040's case is owed again, as it changed by that and by the Pico 2's row: the pad's
+      register is compared behind its pulls. So are its seeds rp2040_seed_analog_input_on, which
+      that chip's pads show by the register alone, rp2040_seed_analog_no_bias and
+      rp2040_seed_analog_cold, of which the last two failed as they should by the Pico's table.
     - The Zephyr boards: that the kernel runs a thread whose record and stack lie in an arena, at
       the first load of a program that names TEMPERATURE. On the nRF54L15-PDK the cases
       temperature and radio_temperature: the bytes that the thread leaves of its stack; a place

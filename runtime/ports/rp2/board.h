@@ -11,8 +11,8 @@
  * of color LEDs, which has its generator beside its pad; that of a pair of pads
  * for the I2C bus (i2c_pads.h), which has the one bus of the firmware; that of the SPI
  * bus (spi_pads.h), which has its three pads; and that of a serial line's half
- * (serial_pads.h), which has its half of a UART.  And what the port keeps in the place
- * of a PWM output.
+ * (serial_pads.h), which has its half of a UART; and that of the chip's temperature
+ * sensor, which has no pad.  And what the port keeps in the place of a PWM output.
  *
  * A board has a generator for a strip on a pad of the user's choice, and one for its
  * own color LED if it has one.
@@ -34,6 +34,7 @@
 #include "recorder.h"
 #include "serial_pads.h"
 #include "spi_pads.h"
+#include "temperature.h"
 
 enum {
 	SMLM_RP2_FIRST_SLICE = SMLM_CHIP_PADS,
@@ -76,11 +77,24 @@ static_assert(offsetof(smlm_rp2_output_t, place) == 0, "what begins a place");
 	    .pin_count = 1 },
 
 /*
- * What the port has of the converter beside an analog input's functions (analog.h): the
- * pull-up of a claimed input's pad, and the converter off again.
+ * What the port has of the converter beside an analog input's functions (analog.h).
+ * smlm_rp2_converter_on turns it on, with the bias of the chip's temperature sensor, and
+ * waits a millisecond if it was off.  smlm_rp2_converted makes one conversion of an input,
+ * a pad's or the sensor's, and stores its count; false is one that failed or was not done
+ * in its time, and stores nothing.  The others are the pull-up of a claimed input's pad,
+ * and the converter off again.
  */
+void		smlm_rp2_converter_on(void);
+[[nodiscard]] bool	smlm_rp2_converted(uint32_t input, uint32_t *count);
 void		smlm_rp2_analog_pull_up(uint32_t input);
 void		smlm_rp2_analog_off(void);
+
+/* The chip's temperature sensor: a unit without a pin, and an entry without a place. */
+#define	SMLM_RP2_TEMPERATURE_NUMBER	SMLM_RP2_UNIT_TEMPERATURE,
+#define	SMLM_RP2_TEMPERATURE_UNIT					\
+	[SMLM_RP2_UNIT_TEMPERATURE] = { .pin_count = 0 },
+#define	SMLM_RP2_TEMPERATURE_ENTRY					\
+	SMLM_TEMPERATURE_ENTRY(SMLM_RP2_UNIT_TEMPERATURE, 0)
 
 /* Names the chip of a board, on whose definitions alone its file compiles. */
 #define	SMLM_RP2_BOARD_ON(chip)						\

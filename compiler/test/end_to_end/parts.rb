@@ -296,6 +296,8 @@ PLAYS = {
     end),
     example("heart")
   ],
+  # The chip of the runner warms by 0.625 degrees a reading, from 1.25 below zero on.
+  "temperature.md" => [says("3437", "13437", "23437")],
   # What the second does is in desk.rb, with a fault of the library.
   "tones.md" => [example("tune"), RUNS],
   "watching.md" => [
@@ -335,6 +337,7 @@ SEEDS = {
     "a sensor that sees nothing" => ["Robot.stop robot", "Robot.forward robot", "4: the motors are told"],
     "a process that is missing" => ["\n[[process]]\nentry = \"music\"\n", "", "5: it was not run: smlmc build: "]
   },
+  "temperature.md" => { "a mean of half as many" => ["(sum (chip, 16) div 16)", "(sum (chip, 16) div 8)", "1: it says [\"6875\""] },
   "watching.md" => { "a device of another name" => ["led = \"NEOPIXEL\"", "light = \"NEOPIXEL\"", "only led (ColorLed.strip)"] },
   "writing-a-library.md" => {
     # The page quotes what the build says then.

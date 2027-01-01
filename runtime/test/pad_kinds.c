@@ -15,6 +15,7 @@
  *  - LED_PIN is the pin of the entry LED if a level lights it, and BUTTON_PIN a
  *    button's, 30 for none; BESIDE_LED is a pad of that LED's counter, or "";
  *  - OWN names its own color LED, or is "";
+ *  - SENSORS is 1 if it lists the chip's temperature, and 0 if not;
  *  - BUS_DATA and BUS_CLOCK are the pads that its entry I2C has.
  */
 
@@ -41,14 +42,15 @@
 
 /* ---- the port ---- */
 
-typedef enum { NOTHING, RELEASED, LEVEL, WAVE, CLAIMED, CONVERTED } asked_t;
+typedef enum { NOTHING, RELEASED, LEVEL, WAVE, CLAIMED, CONVERTED,
+	CONVERTER_ON } asked_t;
 
 /* The last thing asked, how often anything was, and what is answered. */
 static struct {
 	asked_t		what;
 	uint32_t	pad, first, second, times;
 	uint32_t	count;
-	bool		makes;
+	bool		makes, fails;
 } port;
 
 static void
@@ -124,6 +126,21 @@ smlm_analog_count(uint32_t input)
 {
 	ask(CONVERTED, input, 0, 0);
 	return (port.count);
+}
+
+void
+smlm_rp2_converter_on(void)
+{
+	ask(CONVERTER_ON, 0, 0, 0);
+}
+
+bool
+smlm_rp2_converted(uint32_t input, uint32_t *count)
+{
+	ask(CONVERTED, input, 0, 0);
+	if (!port.fails)
+		*count = port.count;
+	return (!port.fails);
 }
 
 /* ---- the table ---- */
@@ -416,6 +433,51 @@ test_analog_scaled_widest(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_analog_scaled(1, 1, INT32_MAX), INT32_MAX);
 }
 
+/*
+ * The chip's temperature at every count, within a thousandth of a degree and a half of what
+ * its voltage gives: 0.706 V at 27 degrees, and 1.721 mV less for each above.  A conversion
+ * that failed is no temperature, and a count of 0 is one.
+ */
+static void
+test_temperature(smlm_unit_t *unit)
+{
+	const uint32_t entry = entry_of(SMLM_KINDS_KIND_Temperature_sensor,
+	    "TEMPERATURE");
+	const smlm_device_t *sensor;
+
+	SMLM_CHECK_EQ(unit, entry < BOARD.device_count, SENSORS);
+	if (SENSORS == 0)
+		return;
+	sensor = &BOARD.devices[entry];
+	SMLM_CHECK_EQ(unit, unit_of(entry)->pin_count, 0);
+	sensor->configure(sensor->state, NULL, NULL, NULL, NULL,
+	    SMLM_KINDS_END_Temperature_sensor_release);
+	SMLM_CHECK(unit, port.what == CONVERTER_ON);
+	for (port.count = 0; port.count <= 4095; port.count++) {
+		const uint32_t before = port.times;
+		const int32_t degrees = (int32_t)convert(sensor,
+		    SMLM_KINDS_OPERATION_Temperature_sensor_read);
+		const int64_t nanovolts = INT64_C(706000000) -
+		    INT64_C(1721) * (degrees - 27000);
+
+		SMLM_CHECK_EQ(unit, port.times - before, 1);
+		SMLM_CHECK(unit, port.what == CONVERTED && port.pad == 4);
+		/* Half a microvolt, and half a thousandth of a degree twice, in nanovolts. */
+		SMLM_CHECK(unit, llabs(nanovolts * 4095 -
+		    port.count * INT64_C(3300000000)) <= (500 + 1721) * 4095);
+	}
+	port.count = 0;
+	SMLM_CHECK_EQ(unit, (int32_t)convert(sensor,
+	    SMLM_KINDS_OPERATION_Temperature_sensor_read), 437227);
+	port.count = 4095;
+	SMLM_CHECK_EQ(unit, (int32_t)convert(sensor,
+	    SMLM_KINDS_OPERATION_Temperature_sensor_read), -1480263);
+	port.fails = true;
+	SMLM_CHECK_EQ(unit, (int32_t)convert(sensor,
+	    SMLM_KINDS_OPERATION_Temperature_sensor_read), INT32_MIN);
+	port.fails = false;
+}
+
 /* ---- two entries at once ---- */
 
 /* The second pad of a counter is refused with the name of the first. */
@@ -613,6 +675,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_pwm_ends),
 	SMLM_UNIT_CASE(test_analog_scales),
 	SMLM_UNIT_CASE(test_analog_scaled_widest),
+	SMLM_UNIT_CASE(test_temperature),
 	SMLM_UNIT_CASE(test_two_at_once),
 	SMLM_UNIT_CASE(test_led_beside_a_pad),
 	SMLM_UNIT_CASE(test_longest_strip),

@@ -25,11 +25,12 @@ set(SMLM_CHIP_PADS 30)
 # The seeds of the start: the stack's limit not set, and, refused by the link check,
 # phase 1 calling code that is not in SRAM yet.
 set(SMLM_CHIP_START_SEEDS guard_off boot_call reset_on_stack)
-# What the engine takes beside the pins: the waves, the analog inputs, the color LEDs
-# and a board's table.
-set(SMLM_CHIP_DRIVERS pwm.c analog.c color_led.c rp2350/board_pico2.c)
+# What the engine takes beside the pins: the waves, the analog inputs, the
+# chip's temperature, the color LEDs and a board's table.
+set(SMLM_CHIP_DRIVERS pwm.c analog.c temperature.c color_led.c rp2350/board_pico2.c)
 set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
 # The stack of the ready-made firmwares, no more than the greatest bound among them, so

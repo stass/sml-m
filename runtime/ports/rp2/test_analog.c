@@ -5,10 +5,9 @@
  */
 
 /*
- * The analog inputs on the board, with nothing wired to it: a pad gives its own
- * converter the two rails, by its output and by its pulls, and the chip's
- * temperature sensor a voltage between them.  What a voltage of a source of its
- * own reads takes a wire.
+ * The analog inputs and the chip's temperature on the board, with nothing wired to it: a
+ * pad gives its own converter the two rails, by its output and by its pulls.  What a
+ * voltage of a source of its own reads takes a wire.
  */
 
 #include <stddef.h>
@@ -26,6 +25,7 @@
 #include "cycle_count.h"
 #include "port_test.h"
 #include "rp2.h"
+#include "temperature.h"
 
 #define	CASE	"board_analog"
 
@@ -47,6 +47,24 @@ enum { ABOVE = 640, ABOVE_MICROVOLTS = 33000 };
 
 /* The supply, which every board's table states as its inputs' full scale. */
 enum { SUPPLY = 3300000 };
+
+/*
+ * In thousandths of a degree, what a chip at work has, and more: the upper rail would be
+ * 1,480 degrees below zero and ground 437 above.
+ */
+enum { COLDEST = -40000, WARMEST = 125000 };
+
+/*
+ * How far the pad's rail may move the mean of the sensor's readings behind it, in
+ * thousandths of a degree: six counts.  Without its bias it moves it by ten degrees.
+ */
+enum { PAD_MOVES_MOST = 3000 };
+
+/*
+ * How far the mean of first readings, each right behind a claim, may lie from that of later
+ * ones.  A converter that is read as it comes on is five degrees off.
+ */
+enum { COLD_MOST = 2000, CLAIMS = 16, OFF_US = 5000 };
 
 /* What a pull of some 60 kilohms leaves of a rail, against the pad's leakage. */
 enum { PULLED_LOW_MOST = 200000, PULLED_HIGH_LEAST = 2500000 };
@@ -100,12 +118,19 @@ microvolts(uint32_t input)
 }
 
 static void
-settle(void)
+wait_us(uint32_t us)
 {
 	const uint64_t from = smlm_rp2_now_us();
 
-	while (smlm_rp2_now_us() < from + 200)
+	while (smlm_rp2_now_us() < from + us)
 		continue;
+}
+
+/* The name settle is a driver's, and the stack's bound tells functions by their names. */
+static void
+let_settle(void)
+{
+	wait_us(200);
 }
 
 /* The pad drives itself, its input buffer staying off. */
@@ -147,16 +172,16 @@ rails(uint32_t inputs)
 		for (uint32_t high = 0; high < 2; high++) {
 			for (uint32_t i = FIRST; i < inputs; i++)
 				drive(i, (i == alone) == (high != 0));
-			settle();
+			let_settle();
 			for (uint32_t i = FIRST; i < inputs; i++)
 				if (!near_rail(i, (i == alone) == (high != 0)))
 					return (fail("of the input", i));
 		}
 	smlm_port_test_value(CASE, "low rail, part",
-	    (drive(FIRST, false), settle(), read(FIRST)));
+	    (drive(FIRST, false), let_settle(), read(FIRST)));
 	smlm_port_test_value(CASE, "low rail, microvolts", microvolts(FIRST));
 	smlm_port_test_value(CASE, "high rail, part",
-	    (drive(FIRST, true), settle(), read(FIRST)));
+	    (drive(FIRST, true), let_settle(), read(FIRST)));
 	smlm_port_test_value(CASE, "high rail, microvolts", microvolts(FIRST));
 	return (true);
 }
@@ -167,7 +192,7 @@ pulled(uint32_t input, uint32_t pull)
 {
 	hw_write_masked(&pads_bank0_hw->io[SMLM_CHIP_FIRST_ANALOG + input], pull,
 	    PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
-	settle();
+	let_settle();
 	return (microvolts(input));
 }
 
@@ -202,27 +227,96 @@ pulls(uint32_t inputs)
 	return (true);
 }
 
+/* Out of line, as convert is. */
+[[gnu::noinline]] static int32_t
+read_sensor(void)
+{
+	return ((int32_t)smlm_temperature_calls
+	    [SMLM_KINDS_OPERATION_Temperature_sensor_read](NULL, 0, 0, 0));
+}
+
+static void
+claim_sensor(void)
+{
+	smlm_temperature_configure(NULL, NULL, NULL, NULL, NULL,
+	    SMLM_KINDS_END_Temperature_sensor_release);
+}
+
+static void
+claim_pad(void)
+{
+	smlm_analog_configure(SMLM_NUMBER_STATE(FIRST), NULL, NULL, NULL, NULL,
+	    SMLM_KINDS_END_Analog_input_release);
+}
+
 /*
- * A voltage between the rails, and no more is asked of it: the sensor gives 0.706 V
- * at 27 degrees and 1.721 mV less for each more (the datasheet, the RP2040's 4.9.5 and
- * the RP2350's 12.4.6).
+ * The mean of a hundred readings of the sensor, each behind one of the pad at a rail, over
+ * the ripple of the board's supply, which moves a reading of a Pico's by three degrees.
  */
 static bool
-temperature(void)
+in_turn(bool high, int32_t *mean)
 {
-	uint32_t volts;
+	int32_t least = INT32_MAX, most = INT32_MIN, sum = 0;
 
-	hw_set_bits(&adc_hw->cs, ADC_CS_TS_EN_BITS);
-	settle();
-	adc_hw->cs = (uint32_t)SMLM_CHIP_SENSOR_INPUT << ADC_CS_AINSEL_LSB |
-	    ADC_CS_TS_EN_BITS | ADC_CS_START_ONCE_BITS | ADC_CS_EN_BITS;
-	settle();
-	volts = smlm_analog_scaled(adc_hw->result & ADC_RESULT_BITS,
-	    smlm_analog_greatest, smlm_analog_full_scale);
-	adc_hw->cs = ADC_CS_EN_BITS;
-	smlm_port_test_value(CASE, "temperature sensor, microvolts", volts);
-	return ((volts > ABOVE_MICROVOLTS && volts < SUPPLY - BELOW_MICROVOLTS) ||
-	    fail("the sensor at a rail", volts));
+	drive(FIRST, high);
+	let_settle();
+	for (uint32_t i = 0; i < 100; i++) {
+		int32_t degrees;
+
+		wait_us(100);
+		if (!near_rail(FIRST, high))
+			return (false);
+		degrees = read_sensor();
+		if (degrees < COLDEST || degrees > WARMEST)
+			return (fail("the chip's temperature, thousandths",
+			    (uint32_t)degrees));
+		least = degrees < least ? degrees : least;
+		most = degrees > most ? degrees : most;
+		sum += degrees;
+	}
+	*mean = sum / 100;
+	smlm_port_test_value(CASE, high ? "temperature behind a high pad, least" :
+	    "temperature behind a low pad, least", (uint32_t)least);
+	smlm_port_test_value(CASE, "the same, mean", (uint32_t)*mean);
+	smlm_port_test_value(CASE, "the same, most", (uint32_t)most);
+	return (true);
+}
+
+/*
+ * The chip's temperature and a pad read in turn, whichever was claimed first on a
+ * converter that was off, each reading its own: no rail is a temperature that a chip
+ * has, and the sensor's readings are the same behind either rail, which they are not
+ * without its bias.  The first readings behind the claim are no others either.  How warm
+ * the chip is, is written down and passes nothing.
+ */
+static bool
+turns(void)
+{
+	for (uint32_t sensor_first = 0; sensor_first < 2; sensor_first++) {
+		int32_t first = 0, high, low;
+
+		for (uint32_t i = 0; i < CLAIMS; i++) {
+			smlm_rp2_analog_off();
+			wait_us(OFF_US);
+			if (sensor_first != 0)
+				claim_sensor();
+			claim_pad();
+			if (sensor_first == 0)
+				claim_sensor();
+			first += read_sensor() / CLAIMS;
+		}
+		smlm_port_test_value(CASE, "first readings behind a claim, mean",
+		    (uint32_t)first);
+		if (!in_turn(true, &high) || !in_turn(false, &low))
+			return (false);
+		if (high - low > PAD_MOVES_MOST || low - high > PAD_MOVES_MOST)
+			return (fail("the temperature follows the pad read before it",
+			    (uint32_t)(high - low)));
+		if (first - high > COLD_MOST || high - first > COLD_MOST)
+			return (fail("the first readings are off by",
+			    (uint32_t)(first - high)));
+	}
+	return (true);
 }
 
 static uint32_t
@@ -245,13 +339,13 @@ converter_clock(bool slow)
 	clock_hw_t *const clock = &clocks_hw->clk[clk_adc];
 
 	hw_clear_bits(&clock->ctrl, CLOCKS_CLK_ADC_CTRL_ENABLE_BITS);
-	settle();
+	let_settle();
 	clock->div = (slow ? 3u : 1u) << CLOCKS_CLK_ADC_DIV_INT_LSB;
 	clock->ctrl = (slow ? CLOCKS_CLK_ADC_CTRL_AUXSRC_VALUE_XOSC_CLKSRC :
 	    CLOCKS_CLK_ADC_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB) <<
 	    CLOCKS_CLK_ADC_CTRL_AUXSRC_LSB;
 	hw_set_bits(&clock->ctrl, CLOCKS_CLK_ADC_CTRL_ENABLE_BITS);
-	settle();
+	let_settle();
 }
 
 /* A call takes its time and no more, whatever the converter does. */
@@ -262,7 +356,7 @@ times(void)
 
 	smlm_rp2_cycles_begin();
 	drive(FIRST, true);
-	settle();
+	let_settle();
 	for (uint32_t i = 0; i < 1000; i++) {
 		cycles = cycles_of(FIRST, &answer);
 		if (answer < UINT16_MAX - BELOW)
@@ -282,7 +376,7 @@ times(void)
 	most = 0;
 	for (uint32_t i = 0; i < 20; i++) {
 		/* The conversion before is done, and the console's work too. */
-		settle();
+		let_settle();
 		cycles = cycles_of(FIRST, &answer);
 		if (cycles > most)
 			most = cycles;
@@ -291,12 +385,15 @@ times(void)
 		if (answer != 0)
 			return (fail("an overdue read answers", answer));
 	}
+	let_settle();
+	if (read_sensor() != SMLM_TEMPERATURE_NONE)
+		return (fail("an overdue temperature", 0));
 	smlm_port_test_value(CASE, "most cycles of an overdue read", most);
-	settle();
+	let_settle();
 	/* What the high input's conversion gives is no answer of the low one's. */
 	drive(FIRST + 1, false);
 	for (uint32_t i = 0; i < 100; i++) {
-		settle();
+		let_settle();
 		(void)read(FIRST);
 		/* The low input's calls fall anywhere in the conversion. */
 		busy_wait_at_least_cycles(i * SLOW_CONVERSION / 100);
@@ -311,7 +408,7 @@ times(void)
 	if (answer < UINT16_MAX - BELOW)
 		return (fail("after an overdue read", answer));
 	adc_hw->cs = 0;
-	settle();
+	let_settle();
 	cycles = cycles_of(FIRST, &answer);
 	smlm_port_test_value(CASE, "switched off, cycles", cycles);
 	return ((cycles <= CALL_CYCLES && answer == 0) ||
@@ -335,7 +432,7 @@ smlm_port_test_run(void)
 		inputs++;
 	}
 	smlm_port_test_value(CASE, "inputs", inputs);
-	settle();
+	let_settle();
 	return (smlm_port_test_report(CASE, inputs > FIRST + 1 && rails(inputs) &&
-	    pulls(inputs) && temperature() && times()));
+	    pulls(inputs) && turns() && times()));
 }

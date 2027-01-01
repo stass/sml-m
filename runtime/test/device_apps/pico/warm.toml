@@ -1,0 +1,4 @@
+# On a Raspberry Pi Pico or a Pico 2: the chip's temperature, and the board's own LED.
+[devices]
+sensor = "TEMPERATURE"
+led = "LED"

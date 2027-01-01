@@ -197,16 +197,19 @@ module Rp2350Suite
     asked_case("seed_quiet_unrung", failed_at("board_serial_line: no doorbell for the quiet"), run: SERIAL)
   ].freeze
 
-  # The analog inputs at their pads' own rails and pulls, and the seeds, the last by the leak
-  # of revision A2, which holds a pad whose input is on above what its pull-down gives; on a
-  # later one it fails by the pad's register.
+  # The analog inputs at their pads' own rails and pulls, and the chip's temperature in turn
+  # with one; and the seeds, that of the input by the leak of revision A2, which holds a pad
+  # whose input is on above what its pull-down gives; on a later one it fails by the pad's
+  # register.
   ANALOG = [
     asked_case("analog", outcome(:passed)),
     asked_case("seed_analog_count", failed_at("board_analog: a rail read as")),
     asked_case("seed_analog_reference", failed_at("board_analog: a rail in microvolts")),
     asked_case("seed_analog_unbounded", failed_at("board_analog: an overdue read takes, cycles")),
     asked_case("seed_analog_overdue", failed_at("board_analog: another input's answer")),
-    asked_case("seed_analog_input_on", failed_at("board_analog: the pulls of the input", "board_analog: a claimed pad is pulled, or its input on"))
+    asked_case("seed_analog_input_on", failed_at("board_analog: the pulls of the input", "board_analog: a claimed pad is pulled, or its input on")),
+    asked_case("seed_analog_no_bias", failed_at("board_analog: the temperature follows the pad read before it")),
+    asked_case("seed_analog_cold", failed_at("board_analog: the first readings are off by"))
   ].freeze
 
   # The PWM outputs through their own pads, and their seeds.

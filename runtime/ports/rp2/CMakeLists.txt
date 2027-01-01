@@ -643,10 +643,11 @@ function(smlm_rp2_serial_tests prefix board names)
 endfunction()
 
 # The analog inputs of a board by their entries in its table, at the rails that the pads
-# give themselves, with the seeds of the converter's own count handed out, of another
-# board's reference, of a wait for the converter's flag, of a conversion begun while
-# another is at work, and of a claim that leaves the pad's input on.  The list called
-# names has all of them.
+# give themselves, and the chip's temperature read in turn with one.  The seeds: the
+# converter's own count handed out, another board's reference, a wait for the converter's
+# flag, a conversion begun while another is at work, a claim that leaves the pad's input on,
+# a conversion's word without the temperature sensor's bias, and a converter that is read as
+# it comes on.  The list called names has all of them.
 function(smlm_rp2_analog_tests prefix board names)
 	set(tests)
 	foreach(test IN ITEMS "analog"
@@ -654,7 +655,9 @@ function(smlm_rp2_analog_tests prefix board names)
 	    "seed_analog_reference||SMLM_ANALOG_SEED_REFERENCE"
 	    "seed_analog_unbounded|analog.c|SMLM_RP2_SEED_WAIT_UNBOUNDED"
 	    "seed_analog_overdue|analog.c|SMLM_RP2_SEED_OVERDUE_TAKEN"
-	    "seed_analog_input_on|analog.c|SMLM_RP2_SEED_ANALOG_INPUT_ON")
+	    "seed_analog_input_on|analog.c|SMLM_RP2_SEED_ANALOG_INPUT_ON"
+	    "seed_analog_no_bias|analog.c|SMLM_RP2_SEED_NO_BIAS"
+	    "seed_analog_cold|analog.c|SMLM_RP2_SEED_CONVERTER_COLD")
 		string(REPLACE "|" ";" test "${test}")
 		list(POP_FRONT test name source)
 		smlm_rp2_port_test(${prefix}_${name} "test_analog.c;${board};${source}"
@@ -922,10 +925,13 @@ set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 smlm_rp2_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
     SMLM_READY_PICOS SMLM_READY_TAKES_DRIVERS)
 
-# One order of the kinds' code for every board of the chip.
+# One order of the kinds' code for every board of the chip, and in it the chip's
+# temperature, which the Picos alone list.
 set(smlm_rp2040_row ROW inputs analog spi i2c pwm color_leds pulses serial)
+set(smlm_rp2040_picos_row ROW inputs analog temperature spi i2c pwm color_leds pulses
+    serial)
 smlm_rp2_ready_taking_drivers(ready_pico board_pico.c which_pico.c
-    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS ${smlm_rp2040_row})
+    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS ${smlm_rp2040_picos_row})
 smlm_rp2_ready_taking_drivers(ready_feather_dvi board_feather_dvi.c ""
     "Feather RP2040 DVI" ${smlm_rp2040_row})
 smlm_rp2_ready_taking_drivers(ready board_kb2040.c "" "KB2040" ${smlm_rp2040_row})

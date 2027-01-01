@@ -4499,8 +4499,9 @@ Run from repo root.
   `Analog.input`: `ports/pins/analog_driver.c` (both scales = one function,
   `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` +
   `smlm_analog_greatest`; a board's file has its reference,
-  `smlm_analog_full_scale`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look; its
-  registers on QEMU: `rp2350/test_analog_block.c`.
+  `smlm_analog_full_scale`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look, each word
+  w/ the temperature sensor's bias (`ON_BITS`); `smlm_rp2_converted` tells a failed conversion from a count
+  of 0; registers on QEMU: `rp2350/test_analog_block.c`.
   Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails; on a Pico
   `rp2040_analog_pico`, from A1 on (A0 = a kit's knob), w/ the margin of its rippling supply; on a Pico 2
   `rp2350_sram_{analog,seed_analog_*}` (`smlm_rp2_analog_tests`). Cycles of either core: `rp2/cycle_count.h`.
@@ -4516,7 +4517,11 @@ Run from repo root.
   A compiled program to its end on the board: `test_to_end.h`; a call's cycles held to
   its price: `test_costs.h`.
   `Temperature.sensor`: `ports/pins/temperature_driver.c` over `smlm_temperature_claim`,
-  `smlm_temperature_measure` (`SMLM_TEMPERATURE_NONE` = no answer in time). Zephyr:
+  `smlm_temperature_measure` (`SMLM_TEMPERATURE_NONE` = no answer in time). RP2040 + RP2350:
+  `rp2/temperature.c` on the converter's driver, row `SMLM_RP2_TEMPERATURE_ENTRY` of `board_pico.c` +
+  `rp2350/board_pico2.c`; arithmetic: `test_pad_kinds_*`; board: the turns of `test_analog.c`. A host test that
+  links a Pico's table links `temperature_driver.c` too, w/ `rp2/temperature.c` or `unused_pads.c` behind it.
+  Zephyr:
   `glue/temperature.c` (own thread at priority 13 makes Zephyr's unbounded
   `sensor_sample_fetch`; the read = `k_sem_give`, counted `k_busy_wait`, one look). The
   thread + its stack = the place (`SMLM_ZEPHYR_TEMPERATURE_PLACE`, `<board>/board.h`,
@@ -4965,7 +4970,7 @@ Run from repo root.
   pin of `PINS` x end policy + entry of `ENDS`, D77 = a pin of no board; run by
   `test_blink.c` on the boards and at once on the host as `test_blink_asked`,
   so every check with `app-images` goes from the project file to the pin; likewise
-  `test_pico_programs_{pico,pico2}` (`runtime/test/pico_programs.c`): a fade, a knob + a strip with
+  `test_pico_programs_{pico,pico2}` (`runtime/test/pico_programs.c`): a fade, a knob, a strip + the chip's temperature with
   the lines of `device_apps/pico/`, over both boards' tables + each chip's arithmetic of waves;
   the other host builds of that test have none). A new `blink` board: its pin
   in `PINS`. A new policy or way of ending: `ENDS` + `test_asked_images`.

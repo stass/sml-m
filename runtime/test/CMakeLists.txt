@@ -2256,13 +2256,18 @@ set_tests_properties(test_pulse_load_seed_places_together PROPERTIES
 # counter left out of a PWM output's unit, whose second pad is admitted then, and on
 # the Pico 2 its LED beside GP8; the generator left out of a strip's, whose second
 # strip is; the clock's pad left out of the I2C bus's, whose other uses are; the
-# converter's own count handed out; and the microvolts of another reference.
+# converter's own count handed out; the microvolts of another reference; and the chip's
+# temperature in hundredths of a degree.
 function(smlm_pad_kinds_test name table)
-	cmake_parse_arguments(is "" "BOARD;INPUTS;STRIPS;LED;BESIDE_LED;BUTTON;OWN"
+	cmake_parse_arguments(is ""
+	    "BOARD;INPUTS;STRIPS;LED;BESIDE_LED;BUTTON;OWN;SENSORS"
 	    "PADS;BUS;SEED"
 	    ${ARGN})
 	if(NOT is_BOARD)
 		set(is_BOARD smlm_board)
+	endif()
+	if(NOT is_SENSORS)
+		set(is_SENSORS 0)
 	endif()
 	list(GET is_PADS 0 first)
 	list(GET is_PADS 1 second)
@@ -2274,6 +2279,8 @@ function(smlm_pad_kinds_test name table)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/rp2/temperature.c
 	    ${PROJECT_SOURCE_DIR}/ports/rp2/${table}.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/rp2)
@@ -2281,7 +2288,8 @@ function(smlm_pad_kinds_test name table)
 	    FIRST="${first}" SECOND="${second}" OTHER="${other}"
 	    INPUTS=${is_INPUTS} STRIPS=${is_STRIPS} LED_PIN=${is_LED}
 	    BESIDE_LED="${is_BESIDE_LED}"
-	    BUTTON_PIN=${is_BUTTON} OWN="${is_OWN}" BUS_DATA="${data}"
+	    BUTTON_PIN=${is_BUTTON} OWN="${is_OWN}"
+	    SENSORS=${is_SENSORS} BUS_DATA="${data}"
 	    BUS_CLOCK="${clock}" ${is_SEED})
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
@@ -2294,7 +2302,7 @@ smlm_pad_kinds_test(test_pad_kinds_kb2040 ${kb2040})
 smlm_pad_kinds_test(test_pad_kinds_feather_dvi board_feather_dvi INPUTS 31
     STRIPS 31 LED 13 BUTTON 7 OWN NEOPIXEL PADS D10 D11 D12
     BUS SDA SCL)
-set(contacts INPUTS 29 STRIPS 29 BUTTON 30 PADS GP4 GP5 GP6
+set(contacts INPUTS 29 STRIPS 29 BUTTON 30 SENSORS 1 PADS GP4 GP5 GP6
     BUS GP4 GP5)
 set(pico_led LED 25 BESIDE_LED GP8)
 set(pico2 rp2350/board_pico2 ${contacts} ${pico_led})
@@ -2314,6 +2322,8 @@ smlm_pad_kinds_test(test_pad_kinds_seed_count ${kb2040}
     SEED SMLM_ANALOG_SEED_COUNT)
 smlm_pad_kinds_test(test_pad_kinds_seed_reference ${kb2040}
     SEED SMLM_ANALOG_SEED_REFERENCE)
+smlm_pad_kinds_test(test_pad_kinds_seed_hundredths ${pico2}
+    SEED SMLM_TEMPERATURE_SEED_HUNDREDTHS)
 set_tests_properties(test_pad_kinds_seed_slice_left_out
     test_pad_kinds_seed_generator_left_out PROPERTIES
     PASS_REGULAR_EXPRESSION "test_two_at_once")
@@ -2324,12 +2334,14 @@ set_tests_properties(test_pad_kinds_seed_clock_left_out PROPERTIES
 set_tests_properties(
     test_pad_kinds_seed_count test_pad_kinds_seed_reference PROPERTIES
     PASS_REGULAR_EXPRESSION "test_analog_scales")
+set_tests_properties(test_pad_kinds_seed_hundredths PROPERTIES
+    PASS_REGULAR_EXPRESSION "FAIL test_temperature")
 
-# Three programs with the Pico's lines of a project file, over its table and the
+# Four programs with the Pico's lines of a project file, over its table and the
 # Pico 2's.  The Makefile's app-images writes their images and then builds and runs these.
 set(images ${CMAKE_BINARY_DIR}/../../app-images/pico)
 set_source_files_properties(pico_programs.c PROPERTIES OBJECT_DEPENDS
-    "${images}/fade.img;${images}/knob.img;${images}/rainbow.img")
+    "${images}/fade.img;${images}/knob.img;${images}/rainbow.img;${images}/warm.img")
 foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 board)
@@ -2340,6 +2352,8 @@ foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/rp2/temperature.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c)
 	target_compile_options(${name} PRIVATE --embed-dir=${images})
@@ -3025,6 +3039,7 @@ function(smlm_ready_test name test)
 		    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 		    unused_pads.c
 		    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c)
 		target_include_directories(${name} PRIVATE

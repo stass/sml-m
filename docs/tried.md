@@ -115,6 +115,8 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | Random draws | LilyGO T-Deck | The same | `records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176` |
 | The chip's temperature | Nordic nRF54L15-PDK | Read, with a test firmware; compared with no thermometer | `records:measurements/2026-12-25-chip-temperature-under-zephyr-on-the-nrf54l15.md@3898c9d` |
 | The chip's temperature | Nordic nRF52840 Dongle | Read by `beacon`; compared with no thermometer | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
+| The chip's temperature | Raspberry Pi Pico W | Read once a second by the program of its page; compared with no thermometer | `records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069` |
+| The chip's temperature | Raspberry Pi Pico 2 | The same, under each of its two kinds of cores | `records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069` |
 | An analog read | Nordic nRF54L15-PDK | A pad's own levels, with a test firmware | `records:measurements/2026-12-25-analog-read-under-zephyr-on-the-nrf54l15.md@4c99f9f` |
 | An analog read | Raspberry Pi Pico W | A pad's own levels, and a knob that nobody turned, with a test firmware | `records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412` |
 | An analog read | Raspberry Pi Pico 2 | A pad's own levels, under each of its two kinds of cores, with a test firmware; no knob was wired | `records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4` |

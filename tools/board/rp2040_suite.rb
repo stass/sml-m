@@ -232,6 +232,10 @@ module Rp2040Suite
                failed_at("board_analog: another input's answer")),
     plain_case("analog inputs, seed: a claim that leaves the pad's input on", "seed_analog_input_on",
                failed_at("board_analog: a claimed pad is pulled, or its input on")),
+    plain_case("analog inputs, seed: a conversion without the temperature sensor's bias", "seed_analog_no_bias",
+               failed_at("board_analog: the temperature follows the pad read before it")),
+    plain_case("analog inputs, seed: a converter that is read as it comes on", "seed_analog_cold",
+               failed_at("board_analog: the first readings are off by")),
     returning_case("compiled programs, seed: the engine hangs", "seed_engine_hang", hung_after(/\Alist ok\z/, AFTER_A_TEST)),
     *SCRIPTS.map { |name, *ends| plain_case("scripted #{name}", "script_#{name}", script(name, *ends)) },
     plain_case("scripted, seed: one record changed", "script_seed_changed", method(:script_seed))

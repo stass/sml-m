@@ -251,7 +251,7 @@ smlm_rp2_figures(rp2350_ready_interstate75w_panel_test)
 smlm_rp2_figures(rp2350_ready_interstate75w WITHOUT panel)
 smlm_rp2_figures(rp2350_ready_pico2)
 if(NOT SMLM_CORE STREQUAL "hazard3")
-	set(kinds pins inputs pwm analog color_leds i2c serial spi pulses)
+	set(kinds pins inputs pwm analog temperature color_leds i2c serial spi pulses)
 	smlm_rp2_figures_without(rp2350/board_pico2.c "Raspberry Pi Pico 2" ${kinds})
 	list(TRANSFORM kinds PREPEND rp2350_ready_without_ OUTPUT_VARIABLE names)
 	set_target_properties(${names} PROPERTIES SMLM_ONCE_LIST ready_pico2)
@@ -330,9 +330,10 @@ endif()
 # is pulled down behind the UART; and the PWM outputs (test_pwm_block.c), for both
 # packages, with a load that writes the level before the counter, one that does not stop
 # the slice, a word followed whose load nobody waits for, a quiesce that leaves a load due,
-# and a slice left on the pad that the engine before held; and the analog inputs
-# (test_analog_block.c), for both packages, with a wait for the converter's flag, which
-# meets the test's deadline; and the pads at each reset that the firmware makes
+# and a slice left on the pad that the engine before held; and the analog inputs and the
+# chip's temperature (test_analog_block.c), for both packages, with a wait for the
+# converter's flag, which meets the test's deadline, a conversion's word without the
+# sensor's bias, and a claim that does not wait for the converter; and the pads at each reset that the firmware makes
 # (test_forced_reset.c), for both packages and a board with a panel, with a reset that
 # leaves the pads as they were and one that lets a handler in behind their rest.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
@@ -356,7 +357,9 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "pwm_block_seed_load_left_due|pwm_block|asked for its wrap behind the quiesce|SMLM_RP2_SEED_LOAD_LEFT_DUE"
     "pwm_block_seed_slice_left_on_pad|pwm_block|has the slice behind the next one's configuration|SMLM_RP2_SEED_SLICE_LEFT_ON_PAD"
     "analog_block|analog_block||" "analog_block_larger|analog_block||SMLM_RP2350B"
-    "analog_block_seed_wait_unbounded|analog_block|a conversion whose flag never comes|SMLM_RP2_SEED_WAIT_UNBOUNDED"
+    "analog_block_seed_wait_unbounded|analog_block|a sensor that never answers|SMLM_RP2_SEED_WAIT_UNBOUNDED"
+    "analog_block_seed_no_bias|analog_block|a word of the converter without the sensor's bias|SMLM_RP2_SEED_NO_BIAS"
+    "analog_block_seed_cold|analog_block|a converter is claimed as it comes on|SMLM_RP2_SEED_CONVERTER_COLD"
     "forced_reset|forced_reset||" "forced_reset_larger|forced_reset||SMLM_RP2350B"
     "forced_reset_panel|forced_reset||SMLM_RP2350_PANEL"
     "forced_reset_seed_pads_left|forced_reset|a pad is not at rest|SMLM_RP2_SEED_PADS_LEFT"

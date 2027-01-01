@@ -1,0 +1,9 @@
+item(id: :page_pico_without_its_temperature, title: "The Pico that a page draws lists no TEMPERATURE, and the board does", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    A program that names TEMPERATURE runs on a Pico, a Pico W and a Pico 2, and the page's Pico
+    (runtime/ports/page/board_pico.c) refuses it with the names that it has. Its table would take
+    the same row from ports/rp2/board.h, and the page a dial for the chip beside that of a DHT, or a
+    fixed number. Recommended: the dial, when a program of the gallery reads the chip.
+    """).
+}

@@ -15,9 +15,10 @@ set(SMLM_CHIP_PADS 30)
 set(SMLM_CHIP_START_SEEDS early_hang guard_off short_period boot_call reset_in_sram)
 # What the engine takes beside the pins, the board's table that most test firmwares
 # have, and the seeds of the engine and the drivers.
-set(SMLM_CHIP_DRIVERS pwm.c analog.c color_led.c board_kb2040.c)
+set(SMLM_CHIP_DRIVERS pwm.c analog.c temperature.c color_led.c board_kb2040.c)
 set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
     exchange_probed exchange_unmasked)

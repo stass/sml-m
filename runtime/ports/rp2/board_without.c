@@ -51,6 +51,19 @@
 #define	SMLM_ANALOG_ENTRY(id, printed, input)
 #endif
 
+/*
+ * The sensor's driver calls the converter's, so a table without analog inputs leaves the
+ * sensor out too, and what the analog inputs take has the sensor's bytes in it.
+ */
+#if defined(SMLM_WITHOUT_TEMPERATURE) || defined(SMLM_WITHOUT_ANALOG)
+#undef SMLM_RP2_TEMPERATURE_NUMBER
+#undef SMLM_RP2_TEMPERATURE_UNIT
+#undef SMLM_RP2_TEMPERATURE_ENTRY
+#define	SMLM_RP2_TEMPERATURE_NUMBER
+#define	SMLM_RP2_TEMPERATURE_UNIT
+#define	SMLM_RP2_TEMPERATURE_ENTRY
+#endif
+
 #ifdef SMLM_WITHOUT_COLOR_LEDS
 #undef SMLM_RP2_STRIP_GENERATOR
 #undef SMLM_RP2_STRIP_NUMBER

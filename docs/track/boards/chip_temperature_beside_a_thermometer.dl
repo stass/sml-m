@@ -8,5 +8,11 @@ item(id: :chip_temperature_beside_a_thermometer, title: "Temperature.sensor has 
     the reading of the board case temperature, settles it. The nRF52840 Dongle has the same entry
     by the same code, and said 25.25 and 25.5 degrees by examples/beacon, with nobody at the board
     (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9).
+
+    A Pico W said 22 degrees and a Pico 2 16, minutes apart at one laptop, with nobody there
+    (records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069).
+    The datasheets bound neither: a hundredth of the board's 3.3 V is over four degrees, and that
+    voltage was not measured. Their page promises a change and no room's temperature, so a
+    thermometer, and a voltmeter at 3V3, would say how far off these two boards are and no more.
     """).
 }

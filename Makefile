@@ -690,7 +690,7 @@ app-images: image-tools
 	    '$(abspath $(BUILD))/bin/smlmc' build "$$name.toml" \
 	    "$(READY_APPS)/$$program.sml" "$$name.img"; done
 	mkdir -p '$(dir $(APP_IMAGES))pico'
-	set -e; for program in fade knob ready/rainbow; do \
+	set -e; for program in fade knob ready/rainbow warm; do \
 	    name="pico/$$(basename "$$program")"; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/$$name.toml" \
 	    "runtime/test/device_apps/$$program.sml" '$(dir $(APP_IMAGES))'"$$name.img"; done

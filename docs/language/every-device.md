@@ -595,7 +595,8 @@ process of its own that runs `Grid.scan`:
 - It is the temperature of the chip, not of the room, and the chip warms itself.
 - It cannot fail. A sensor that does not answer gives ~2147483648, the smallest `int`.
 - There is nothing to watch. `end` has the word `"release"` alone.
-- **Boards:** the micro:bit V2, the Dongle and the nRF54L15-PDK. The Pico and Pico W, the Pico 2, the KB2040, the
+- On a Pico, a Pico W and a Pico 2 it shows a change and is no room thermometer: it can be many degrees off.
+- **Boards:** the Pico and Pico W, the Pico 2, the micro:bit V2, the Dongle and the nRF54L15-PDK. The KB2040, the
   Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.
 
 **Lesson:** [Reading the chip's temperature](temperature.md).

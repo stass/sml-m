@@ -5,11 +5,11 @@
  */
 
 /*
- * Three programs of a light that dims, a knob and a strip of color LEDs, each built
- * from a project file with the Raspberry Pi Pico's lines (device_apps/pico), over the
- * table of the board that this test is built with.  Every line finds its pad, whose
- * waves and frames are written down here, and the waves are ones that the board's chip
- * makes by its own clock.
+ * Four programs, of a light that dims, of a knob, of a strip of color LEDs and of a light
+ * that the chip's temperature puts on, each built from a project file with the Raspberry
+ * Pi Pico's lines (device_apps/pico), over the table of the board that this test is built
+ * with.  Every line finds its pad, whose waves and frames are written down here, and the
+ * waves are ones that the board's chip makes by its own clock.
  */
 
 #include <stdint.h>
@@ -20,6 +20,7 @@
 #include "board.h"
 #include "color_led_script.h"
 #include "defs.h"
+#include "pin.h"
 #include "pwm.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
@@ -38,6 +39,9 @@ enum {
 	RAINBOW_FRAMES = SECOND_US / RAINBOW_US + 1,
 	/* Past the half of 3.3 V, and short of it from a reference of 3.0 V. */
 	TURNED = 2250,
+	/* 27 degrees and 3 below zero, each a count of the converter; and no conversion. */
+	WARM = 876, COLD = 940, NO_COUNT = UINT16_MAX,
+	READINGS = 6,
 };
 
 static const uint8_t fade[] = {
@@ -48,6 +52,9 @@ static const uint8_t knob[] = {
 };
 static const uint8_t rainbow[] = {
 #embed "rainbow.img"
+};
+static const uint8_t warm[] = {
+#embed "warm.img"
 };
 
 /* ---- the port ---- */
@@ -112,6 +119,35 @@ uint32_t
 smlm_analog_count(uint32_t input)
 {
 	return (input == claimed ? TURNED : 0);
+}
+
+/* The sensor's conversions, one after the other, and the light at each. */
+static const uint32_t readings[READINGS] = { WARM, COLD, WARM, NO_COUNT, WARM,
+	COLD };
+static bool lit[READINGS];
+static uint32_t read_count;
+static bool converter_on;
+
+void
+smlm_rp2_converter_on(void)
+{
+	converter_on = true;
+}
+
+bool
+smlm_rp2_converted(uint32_t input, uint32_t *count)
+{
+	uint32_t reading;
+
+	if (input != SMLM_CHIP_SENSOR_INPUT || !converter_on ||
+	    read_count == READINGS)
+		abort();
+	lit[read_count] = smlm_posix_pin_high(LED);
+	reading = readings[read_count++];
+	if (reading == NO_COUNT)
+		return (false);
+	*count = reading;
+	return (true);
 }
 
 /* ---- the programs ---- */
@@ -228,10 +264,21 @@ test_rainbow(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, strip->forbidden, 0);
 }
 
+/* The light follows each reading, and a sensor without an answer is cold. */
+static void
+test_warm(smlm_unit_t *unit)
+{
+	run(unit, warm, sizeof(warm));
+	SMLM_CHECK_EQ(unit, read_count, READINGS);
+	for (uint32_t i = 1; i < READINGS; i++)
+		SMLM_CHECK_EQ(unit, lit[i], readings[i - 1] == WARM);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_fade),
 	SMLM_UNIT_CASE(test_knob),
 	SMLM_UNIT_CASE(test_rainbow),
+	SMLM_UNIT_CASE(test_warm),
 };
 
 int

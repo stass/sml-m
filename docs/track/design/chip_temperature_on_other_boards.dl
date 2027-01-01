@@ -1,10 +1,12 @@
-item(id: :chip_temperature_on_other_boards, title: "Temperature.sensor is served on Nordic's chips under Zephyr alone", severity: :low) {
+item(id: :chip_temperature_on_other_boards, title: "The Alif boards, the nRF54L15 without Zephyr and three boards of the RP2040 and the RP2350 list no TEMPERATURE", severity: :low) {
   tag(name: :design).
   body(text: """
     Design 29 has the kind for every board whose port serves the chip's own sensor, and the
-    nRF54L15-PDK and the nRF52840 Dongle have it under Zephyr. The RP2040 (the converter's fifth input with the
-    datasheet's formula), the Alif boards (an input of a converter) and the nRF54L15's bare-metal
-    port have no row, so there a program that names TEMPERATURE is refused at load with the line of
-    every missing name. Each is a driver and a row of its board's table, with design 29's cases.
+    boards with Nordic's chips have it under Zephyr, and the Pico, the Pico W and the Pico 2. The
+    Alif boards (an input of a converter) and the nRF54L15's bare-metal port have no row, so there
+    a program that names TEMPERATURE is refused at load with the line of every missing name. Each
+    is a driver and a row of its board's table, with design 29's cases. The KB2040, the Feather
+    RP2040 DVI and the Interstate 75 W have the driver in their port and want the row alone, which
+    0.1 does not give them.
     """).
 }
