@@ -1,0 +1,30 @@
+item(id: :store_wear_by_starts, title: "A board that starts again and again spends one erase of the store's range at each start that saves", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    Design 42, "The range" and "When a save begins": the first save of a start erases a unit
+    and writes there, so that no slot which a start found is ever written. Powered time bounds
+    every other erase, and nothing bounds these; design 42 states the exception with the bound.
+
+    What it comes to. The range has sixteen units on every chip, so it lasts through 1,600,000
+    starts that save on a flash good for 100,000 erases, 160,000 on the nRF52 parts and 80,000
+    on the nRF54L15, where a save writes each line twice. A count of runs that is kept at each
+    of twenty starts a day uses that up in 219, 22 and 11 years. A start that changes no kept
+    value costs nothing: setting a value to what it is owes no save.
+
+    A program that hangs is not a case of it on a ready-made firmware. The start that its
+    watchdog brings runs no program: it waits in the loader, or on the ESP32-S3 starts without
+    the program (design 28, "Decisions every reader needs"; design 30, "After a hang the
+    watchdog resets the board"; design 33, "The watchdogs"). So a hang costs one erase. A
+    firmware that is built with its program starts it again; none of 0.1 is one.
+
+    What is left is a supply that fails again and again, as a motor that pulls it down at each
+    start, under a program that changes a kept value at each start. At one start a second the
+    nRF54L15's range is used up in a day, the nRF52's in two and a Pico's in 18. What fails then
+    is saving, and nothing of the firmware or the program.
+
+    Wanted if a board shows it: a first save that waits until the start has lasted some
+    seconds. One comparison in the store's step; rejected for now in design 42 ("Alternatives
+    considered"), since a person who sets a value just after plugging in and unplugs would lose
+    it.
+  """).
+}

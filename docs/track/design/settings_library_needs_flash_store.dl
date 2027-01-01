@@ -2,45 +2,16 @@ item(id: :settings_library_needs_flash_store, title: "A lamp cannot keep its col
   tag(name: :design).
   body(text: """
     Design 37's lamp over Bluetooth keeps its color while the phone is away and loses it with the
-    power. Design 42 designs the store: a record is a device that keeps a few bytes, a program
-    reads and writes RAM, and two snapshots written in turn on the board's flash, between two
-    runs of the engine and no faster than a pace, leave the old values or the new ones at a
-    power cut. The lamp gains two lines in its project file, Store.read at its start and
-    Store.write at a change. The library settings waits.
+    power. The owner decided on 27 December 2026 that the store follows 0.1, and on 1 January
+    2027 that it is part of 0.1 (design 20; plan, "The first release", item 15).
 
-    The owner decided on 27 December 2026 that the whole store follows 0.1, its host part too
-    (option 0 below). In 0.1 a lamp forgets its color without power, and the guide says so.
+    Design 42 gives the lamp one line of the table [store], a field of the kind Store.bytes,
+    Store.read at its start and Store.write at a change ("What a program writes"). What a board
+    costs is the plan's: rows V1.0a to V1.10, the lamp's own board in V1.4b.
 
-    What comes first, on hosts (plan V1.0a to V1.0d): the model, the spec, the kind, the
-    store's portable code and its tests, on POSIX hosts over a file. By the plan the boards
-    follow 0.1 (plan 7, item 3).
-
-    What bringing a board in costs, beyond that:
-      first    design 42 settles what its second review left open
-               (store_promise_before_code).
-      V1.1 (S) the data sheets of the flash parts, fetched and pinned; each chip's pace and
-               the store's place in the specs.
-      V1.2 (S) design 14's loan changed first, for a chip whose flash cannot be read during
-               an operation; needed for the RP2040 and the RP2350, not for the Nordic chips.
-      V1.4 (M) the nRF54L15 under Zephyr: design 30 changed first, the driver's coordination
-               with the radio turned on, and the checkpoint: the lamp through power cuts, a
-               thousand saves with the range read several times at each start, a whole save
-               beside a connection, a request to load and the watchdog.
-      V1.3 (M) the RP2040, V1.5 (M) the nRF52840 Dongle and the micro:bit, V1.6 (S) the
-               RP2350, each with its own design change and checkpoint.
-
-    Options.
-    (0) All of it after 0.1, V1.0 too: 0.1 promises no kept value anywhere. Recommended since
-        the second review (store_promise_before_code): what is open is the promise itself, a
-        program on a computer has files, and hobbyists gain nothing from the host part alone.
-    (1) After 0.1, as the plan has it: 0.1's lamp forgets its color, and the guide says so.
-        Three contracts are open (design 42, "Three contracts to settle before
-        any board"), what a power cut leaves on each part is unmeasured, and design 20 names
-        the store's interface as the first thing to cut if 0.1 slips.
-    (2) Beside 0.1 and no part of it, as E1, P1 and J1 run: V1.1 and V1.4 start once V1.0
-        has landed, no row of 0.1 waits for them and M10 names none. The nRF54L15 first: no
-        erase command, the shortest stop, and the lamp's own board.
-    (3) V1.1 to V1.4 inside 0.1, as a promise of the release: two design sections and the
-        loan change, and two board checkpoints gain a case with power cuts.
+    The library settings that design 37 named beside it was two functions over the store. With
+    Store.get and Store.set in the Basis it has nothing left to add; whether it is dropped is
+    part of the question of the words (store_surface_words).
   """).
+  closed(as: :superseded, note: "The lamp's case is design 42's and plan rows V1; the library settings is a part of store_surface_words.").
 }

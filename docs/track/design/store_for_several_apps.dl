@@ -1,0 +1,20 @@
+item(id: :store_for_several_apps, title: "Kept values of two apps in one firmware", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 42 gives the firmware's kept values to one app in 0.1: the unit's check refuses a
+    kept value of a second app at the load. The ready-made firmware runs one program, so no
+    program of 0.1 meets the refusal.
+
+    The snapshot needs nothing more for two apps: a key holds the app's name, and their entries
+    stand in one snapshot one behind another, under one check. What is not decided is what one app
+    may cost another, which design 42 would have to bound and declare: an app that changes its
+    values without rest holds the other's saves to the pace, since the allowance is the
+    range's; the room of the snapshot is one, so the check must hold the values of all admitted
+    apps to it together; and a save writes every app's values as they stand, so one app's
+    values that do not rest delay the other's.
+
+    Wanted when a product or connected apps (plan C1) ask: an allowance for each app, or the
+    shared one with its bound stated; the check over all admitted apps; a case with two apps on
+    a desk.
+  """).
+}

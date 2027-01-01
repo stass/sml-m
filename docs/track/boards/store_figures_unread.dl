@@ -1,36 +1,88 @@
 item(id: :store_figures_unread, title: "The store's pace and pauses rest on figures of the flash parts that are read only in part, and on what a cut leaves, which nobody has measured", severity: :medium) {
+  serves(criterion: "0.1: values kept without power").
   tag(name: :hypothesis).
   idea(name: :pace_of_seconds, claim: "A pace of a few seconds and a handful of units hold a loop that never pauses to ten years on a part good for 100,000 erases, and need ten times the units or the pace on one good for 10,000; each part's data sheet and a count on the board settle it",
        verdict: :refuted, evidence: "Arithmetic on design 42's two places, with one erase for each save: at a pace of 4 seconds two places good for 100,000 erases last 9.3 days of a loop and one place 4.6 days; at 10,000 erases, which the nRF52840's and the nRF52833's specifications and the nRF54L15's data sheet state (H88 4.3.10.1, H87 4.3.11.1, H26 11.16.1), 22 and 11 hours. Ten years of a loop need a pace of 53 minutes at 100,000 erases and of 8.8 hours at 10,000").
   idea(name: :pace_that_lengthens, claim: "A pace that doubles while saves follow one another, up to about an hour, and falls back after a quiet one holds a loop to a year on a part good for 10,000 erases and still puts a value that changes seldom on flash within seconds; the counting test in logical time with a loop, a slider and a lamp settles it",
+       verdict: :inconclusive, evidence: "Not run. Design 42 bounds the wear by an allowance of saves that powered time earns, which the review of the store advised (records:reviews/2026-12-27-design-42-store-astra-2.md@d3034ac, section 4): a pace that lengthens can be defeated by bursts with quiet between them, and the allowance saves a lamp's second change at once").
+  idea(name: :allowance_holds_the_life, claim: "Design 42's allowance, a unit's sixteen slots at a start and at the most, one earned for each pace, with the pace derived from ten years of power and each part's erases, holds every program to that life, but for one erase at each start that saves, and still saves a value a quarter of a second after it rests; the counting test of plan row V1.0f in logical time, with a lamp, a color dragged and a value set in every frame for a day, and the arithmetic of spec/store for each part settle it",
        verdict: :untested, evidence: "").
-  idea(name: :cut_leaves_settled_bits, claim: "On each part an erase or a write that loses power leaves bits that read the same at every later start, each as it was or as the operation would have left it; power cut by the hub's switch at random instants, with the store's range read several times at each start, settles it for a part",
+  idea(name: :cut_leaves_settled_bits, claim: "On each part a write that loses power keeps the three rules of design 42 (confined, settled, not forged), and an erase that loses power the first and the last: a slot behind a cut write reads the same at every later start, and no cut leaves a whole snapshot but the one that stood in a slot or the one being written; power cut by the hub's switch at random instants, with the store's range read several times at each start and held against an account of each operation that is kept off the board, settles it for a part on a desk, and says nothing of another temperature, supply, age or part",
        verdict: :untested, evidence: "").
-  idea(name: :no_fill_on_the_nrf54l15, claim: "On the nRF54L15 a snapshot written over the other place with no write of the erased value first halves the wear and loses nothing that the board's cuts can show, since a wordline is written whole with its error-correcting code; the cuts of plan V1.4 settle it",
+  idea(name: :no_fill_on_the_nrf54l15, claim: "On the nRF54L15 a snapshot written into a slot with no fill of its unit by the erased value first halves the wear and loses nothing that the board's cuts can show, since a wordline is written whole with its error-correcting code; the cuts of plan V1.4b settle it",
        verdict: :untested, evidence: "").
+  idea(name: :a_mark_behind_each_snapshot, claim: "A mark written behind a snapshot once it has read back lets the first start behind a cut tell a snapshot whose write completed from one that only reads whole, and save the second again, so that on a memory that is not settled the values of that start stay; wanted only if a board's cuts show a part that is not settled, at the price of a second write for each save",
+       verdict: :untested, evidence: "").
+  idea(name: :a_run_of_cuts_on_unsettled_memory, claim: "On a memory that is confined, marked and not forged but not settled, a program reads the values of the last save that ended, or of one cut since, unless every save that began after it, as many as a unit has slots, was cut; a configuration of spec/tla/Store.tla with unsettled cut writes and a bound on the cuts in a row settles it (plan V1.0a), and nothing is promised of it before",
+       verdict: :refuted, evidence: "By a trace of the design, with no run. The first save of a start goes to the first slot of a unit that the start erased, and the last save that ended lies in the unit behind it. One cut write there that reads whole at the next start makes that start's first save erase the unit behind it; cut in turn, it leaves nothing once the first slot reads broken: two cuts, and no unit's worth. The second outside review found the like for a writer that appends (records:reviews/2027-01-01-design-42-store-astra-round-2.md@4fab4d7, section 3): writes that fail without a cut spend the slots that the claim counts on. Design 42 promises nothing on such a memory, and the model keeps the broken memory that shows why").
   body(text: """
     Design 42 states for each chip what an operation on its memory stops and what is known of
-    the part, and its promise at a power cut rests on a memory that is confined, settled and
-    one way ("The memory that the promise needs").
+    the part, derives the pace of its allowance from the erases that the part's sheet states,
+    and rests its promise at a power cut on a memory that keeps three rules: confined, settled
+    and not forged ("The memory that the promise needs"). No sheet that was read states
+    any of them, so each board's cuts decide whether the board is offered with kept values: a
+    reading that breaks a rule ends the offer until the design has an answer for the part, and
+    no breach is evidence and no proof. The model's broken memories are a cut that spreads, a
+    cut write that reads whole at one start and not at a later one, under which the last save
+    that ended is erased, and a cut that forges.
 
-    Read, from pinned sources: the nRF52840 and the nRF52833 erase a page in at most 85 ms and
-    87.5 ms and write a word in 41 and 42.5 microseconds, halt the processor where it runs from
-    flash, take two writes of a word between erases and 10,000 erases of a page, and call the
-    bits of a page undefined when its erase was not completed (H88 4.3.7 and 4.3.10.1; H87
-    4.3.8 and 4.3.11.1). The nRF54L15 writes a word of 32 bits in 65 microseconds with no
-    longest time given, writes a wordline of 128 bits whole with its error-correcting code,
-    takes 10,000 writes of a wordline, and can refuse or abandon a write when its power-fail
-    comparator warns (H26 4.2.6.2, 4.2.6.6 and 11.16.1). Zephyr's limit on a flash operation
-    that waits for the radio is made for an erase of every page (design 42, "The radio").
+    What a board's cuts cannot show is whether a slot that reads erased still takes its one
+    write: a write that succeeds says nothing of what the slot spent before. So the writer
+    asks it of no slot that a start found: it writes only behind an erase of its own start
+    that the driver answered as done, and relies there on what a sheet states of an erase
+    that completed. The test holds each reading against an account of each operation kept off
+    the board, by the model's rules for that operation: the same bytes at every reading are
+    asked of every slot but those of a unit whose erase was cut.
 
-    Unread, and to fetch and pin before plan V1.1 puts figures into spec/store: a data sheet
-    of each flash part fitted to the RP2040 and RP2350 boards (the W25Q64JV of the KB2040,
-    whose longest erase of 4 KiB is said to be 400 ms and whose longest page write 3 ms, and
-    the parts of the Pico, the Pico 2 and the Interstate 75 W, the last not identified), with
-    the times, the endurance and what the sheet says of an operation that loses power.
+    Read, from pinned sources. The Pico's and Pico W's flash, the W25Q16JV (revision G, SHA-256
+    6d23cdf5...4d82, design reference N7): a page program time of 0.4 ms typically and 3 ms at
+    the longest, a sector erase time of 45 ms and 400 ms, at least 100,000 cycles for a sector;
+    the sheet's word on an operation that loses power was not looked for. The ESP32-S3's flash
+    by Espressif's table (H10, table 5-11): 0.8 and 5 ms, 70 and 500 ms, 100,000 cycles. The
+    nRF52840 and the nRF52833 erase a page in at most 85 ms and 87.5 ms and write a word in 41
+    and 42.5 microseconds, halt the processor where it runs from flash, take two writes of a
+    word between erases and 10,000 erases of a page, and call the bits of a page undefined when
+    its erase was not completed (H88 4.3.7 and 4.3.10.1; H87 4.3.8 and 4.3.11.1). The nRF54L15
+    writes a word of 32 bits in 65 microseconds with no longest time given, writes a wordline
+    of 128 bits whole with its error-correcting code, takes 10,000 writes of a wordline, and
+    can refuse or abandon a write when its power-fail comparator warns (H26 4.2.6.2, 4.2.6.6
+    and 11.16.1). Zephyr's limit on a flash operation that waits for the radio is 34 seconds
+    on the nRF52 parts and 24 on the nRF54L15, by the review of the store.
 
-    Unmeasured, at each board's row: the pause of an erase and of a write as the engine, USB,
-    a bus, a strip's frame, a panel and a connection see it; and what a cut leaves, which the
-    ideas above name.
+    Unread, and to fetch and pin with plan V1.1: the sheet of the Pico 2's flash, the W25Q32RV,
+    of which the maker's flyer gives 0.25 ms and 30 ms and does not say typical or longest; the
+    part that the T-Deck's module is fitted with; what any sheet says of an operation that loses
+    power. The KB2040's W25Q64JV and the Interstate 75 W's part wait with their boards, which
+    are experimental.
+
+    Unmeasured, at each board's row: the pause of a write and of an erase as the engine, USB,
+    a bus, a strip's frame, a panel, a connection and a sound see it; whether the nRF54L15's
+    engine thread is held while the port's thread writes; the size of the store's code in each
+    firmware; and what a cut leaves, which the ideas above name. Each chip's section says of
+    each kind of unit whether its work runs on through an operation or the unit is refused
+    beside a kept value; a unit that can do neither would need a gate that holds it quiet for
+    the operation, which design 42 does not have.
+
+    What each operation stops, by the sources. The RP2040 and the RP2350 read nothing from flash
+    during one, by either core or a handler (pico-sdk 2.3.1, H18,
+    src/rp2_common/hardware_flash/include/hardware/flash.h lines 17 to 31), and the RP2350's
+    return to reading in place is its own. Zephyr's driver on the nRF52 parts does its work in a
+    callback of the radio's controller, divides an erase into parts of 3 ms where told to, and
+    has the limits above on its caller's wait (N1, drivers/flash/Kconfig.nrf lines 55 to 86);
+    an undivided erase lasts thirty of the micro:bit's rows of 3 ms, so there it is divided. On
+    the nRF54L15 an erase is a fill of the unit with the erased value: through Zephyr's driver
+    with the controller open, a write of 384 bytes took at most 16 ms and a fill 135 ms
+    (records:measurements/2026-12-25-serial-loader-on-the-nrf54l15.md@7bceb90, corrected in
+    records:measurements/2026-12-25-serial-loader-on-the-nrf54l15-corrections.md@ef5202f), and a
+    save writes each wordline twice, by the fill and by the write, where the driver writes each
+    wordline once for each. On the ESP32-S3, by the ESP-IDF's account, the other core waits,
+    the caches are off, and only code and data in RAM are reached.
+
+    Read since, in the pinned specifications: a write of a slot of 64 words takes at most
+    2.62 ms on the nRF52840 and 2.72 ms on the nRF52833; a part of a divided erase of 3 ms
+    lasts up to 3.15 ms and 3.27 ms by the stated accuracy of 1.05 and 1.09, so a part
+    outlasts a row of the micro:bit's lights; the nRF54L15 blocks a write that begins under a
+    warning of failing power and signals a bus error (H26 4.2.6.6), which the port takes as a
+    failed write.
   """).
 }

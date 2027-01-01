@@ -1,12 +1,13 @@
 item(id: :store_worn_memory_unreported, title: "A store whose memory no longer takes a write says so nowhere", severity: :low) {
   tag(name: :residual).
   body(text: """
-    Design 42, "Failure": where an erase or a write fails, or what was written does not read
-    back, the store gives the save up and tries again a pace later, in the same place, for as
-    long as the board runs; the program reads its values from RAM, and at the next start the
-    values of the last save that ended. Nothing tells the program or the person: the surface
-    has no answer for it, and the firmware's report (design 28) has no line for a store that
-    cannot save. Wanted with the first board row: a count of failed operations in the report,
-    or a word there, and a case with a fake memory that refuses every write.
+    A store whose erase or write fails gives the save up and tries again, and the program reads
+    its values from RAM; nothing told the program or the person.
+
+    Design 42, "Failure", and design 28, "What the firmware says": a save that fails ends saving
+    until the next start, the store's line of the report states it, and smlm run says from it
+    that the board could not confirm the save. The program is not told: it can do nothing about
+    it. The case with a memory that refuses every write is design 42's ("Verification").
   """).
+  closed(as: :done, note: "Design 42 (\"Failure\") and design 28 (the store's line of the report) state it; built by plan rows V1.0c and V1.8.").
 }

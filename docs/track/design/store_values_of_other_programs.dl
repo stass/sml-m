@@ -1,0 +1,54 @@
+item(id: :store_values_of_other_programs, title: "What stays of kept values when another program is loaded, and when the firmware is installed", severity: :medium) {
+  serves(criterion: "0.1: values kept without power").
+  tag(name: :design).
+  body(text: """
+    Design 42, "The snapshot" and "Where the range lies, and what a command does to it".
+
+    Another program. Somebody with one Pico calibrates a robot, loads a game for an evening and
+    loads the robot again. With one program to a range the calibration is gone at the game's
+    first best score. As designed, the board keeps one sequence of entries, a name and a value
+    each, and writes all of it at every save: the running program's values in front, the
+    others behind them in their order, cut where the slot ends. A slot of 256 bytes takes some
+    eighteen numbers, so a robot's ends, a game's score and a lamp's color stay together for as
+    long as anybody loads them. The price: none in operations, since a save writes its whole
+    slot in any case; the entries in the firmware's RAM, at most one slot.
+
+    What a person can lose. When the room runs out, the values whose programs saved longest
+    ago go, one at a time and for good, and nothing says so. A program that comes back after
+    others may find some of its values kept and the others at their first values. So values
+    that are right only together are one value of bytes, as the calibration's two ends are in
+    design 42's example. A program that declares values as large as a whole snapshot leaves
+    the board with its own alone.
+
+    Options.
+    (1) As many values as one slot takes, each dropped by itself. Recommended.
+    (2) A program's values in a group that is dropped whole. Meant to keep them together, and
+        the second outside review showed that it does not
+        (records:reviews/2027-01-01-design-42-store-astra-round-2.md@4fab4d7, M1 and M2): an
+        edit that removes a line, or a second project of the name, leaves a program's values
+        in two groups, and one small value of a new program can push a whole large group out
+        of a slot that stays nearly empty. More format for a promise that does not hold.
+    (3) One program has the range, as MakeCode clears its settings at another program's name.
+        The simplest snapshot; a calibration is lost whenever another program that keeps
+        anything is tried.
+    (4) A bound on the programs kept, as four, below what the slot takes: nothing is gained by
+        it here, since keeping the others costs no operation.
+
+    The firmware. As designed no installer is told of the range, so values outlive an
+    installation on the Pico, the Pico 2, the T-Deck and the Dongle, and with a tool that erases
+    only what it writes on the nRF54L15; the micro:bit's drive erases the whole flash, and all
+    is gone there. 0.1 promises nothing of values across two releases: under a firmware with
+    another format, range or size of slot, values kept before can be gone, and can return with
+    the former firmware.
+
+    Options.
+    (a) Left alone. Recommended: a calibration outlives a new firmware of the same format, and
+        nothing has to be built.
+    (b) Every installation clears the range, as it clears the slot: every board behaves as the
+        micro:bit does, and a person who updates loses what was kept.
+
+    No part of the question: kept values of two apps in one firmware, which 0.1 refuses at the
+    load (store_for_several_apps).
+  """).
+  closed(as: :done, note: "As recommended. Decided by the coordinator after two outside reviews; the owner was told of it on 1 January 2027 and was not asked.").
+}

@@ -42,7 +42,8 @@ item(id: :host_os_facts_unverified, title: "Operating-system facts the POSIX por
     - whether a single call resolves a whole relative path beneath a directory with no link
       followed, which would replace the per-component resolution (design section 21, Costs);
     - what makes a store record durable (a flush of the file and of its directory, and whether
-      the plain flush reaches the medium on each platform) for the store's host backend;
+      the plain flush reaches the medium on each platform, and what a flush of the directory
+      that fails leaves behind a rename that succeeded) for the store's host backend;
     - the default floating-point environment of a new thread, which the engine threads need at
       IEEE defaults (design section 14).
     The POSIX port of M2.5a (runtime/ports/posix/port.c) relies on four of these. The clock

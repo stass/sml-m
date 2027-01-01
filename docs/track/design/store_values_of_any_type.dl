@@ -1,0 +1,17 @@
+item(id: :store_values_of_any_type, title: "A kept value of any sendable type, under the two words of a kept number", severity: :low) {
+  tag(name: :design).
+  idea(name: :a_kept_value_is_a_message_to_the_next_start, claim: "The message codec gives a kept value of any sendable type its bytes and its check with no new format: a record, a text or a datatype is kept as 'a Store.value with Store.get and Store.set, Store.number being its case for int; the canonical form of the type joins the key, so a changed type reads as the first value. It needs two steps that encode to a device and decode from one, a kind whose type has a parameter, and a text judged when it is read; a design with a record of a network's name and password, and the count of the steps, settles it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 42 keeps a number and bytes. A program that keeps a record writes a pattern of bits
+    and its builder, and text goes through String.toBytes and String.fromBytes. The codec of
+    design 12 already gives every sendable type one form in bytes, and its decoder is safe on
+    any bytes (runtime/src/message_decode.h), so the same two words could keep any such type.
+
+    What it costs: a new family of steps, with its spec facts, verifier rules and fixtures; a
+    kind whose devices differ by a type, which design 13 does not have; a first value of any
+    type, in the project file or in the program; and text, which the decoder does not judge.
+    Nothing that a program of 0.1 writes would change. Follows 0.1, when a case asks: the first
+    is likely a network's name and password on a board with Wi-Fi.
+  """).
+}

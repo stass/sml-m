@@ -8,7 +8,8 @@ item(id: :sound_room_in_flash, title: "Seconds of sound that fit: 16 on a Pico a
     somewhat under a megabyte, since the slot begins at the middle of its 2 MB. It takes a new
     firmware on each board, makes a start with a full slot longer, since the image is read whole (by
     how much is not measured), and a minute of sound takes some 30,000 bytes of the arena, for the
-    map of the image's constants. The micro:bit has no room for it.
+    map of the image's constants. The micro:bit has no room for it:
+    its slot gives 65,536 bytes to kept values (design 42, plan V1.5b), which leaves 5.8 seconds.
     Four bits a sample instead would double the seconds on each board, at a decoder in the driver
     and a coarser sound.
     Recommended: leave both until a program needs more than 16 seconds, then the slot (plan L5.9).

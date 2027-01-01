@@ -1,0 +1,52 @@
+item(id: :store_careless_program, title: "A program that saves too often is slowed and told, the memory is held to ten years of power, and a failed save ends saving until the next start", severity: :medium) {
+  serves(criterion: "0.1: values kept without power").
+  tag(name: :design).
+  body(text: """
+    Design 42, "When a save begins" and "A memory that fails". A save begins when the values
+    have rested for a quarter of a second, and at the latest five seconds after a change, if an
+    allowance holds a write. The allowance is full at a start, with the sixteen writes of the
+    unit that the first save erases, and powered time earns one for each pace. The pace follows
+    from a life of ten years of power and the erases that the part's sheet states, with sixteen
+    units of sixteen slots: 13 seconds on a Pico's flash (100,000 erases), 124 seconds on the
+    nRF52 parts (10,000), 247 seconds on the nRF54L15. The figures are rounded up; spec/store
+    derives the exact ones.
+
+    What a person meets. A lamp, a best score and a calibration are on flash a quarter of a
+    second after they change. The first save after each start erases a unit first: on a Pico
+    everything stops for 45 ms typically and 400 ms at the longest, once, and each later save
+    of that start for a write of 0.4 ms and 3 ms. A program that changes a value in every frame
+    is saved every five seconds for a minute or two and then once for each pace; a power cut
+    loses what came since. smlm run says once that the program changes what it keeps faster
+    than the board's memory should be written, with the pace.
+
+    What the ten years do not cover: each start of the board that saves adds one erase
+    (store_wear_by_starts).
+
+    A memory that fails. An erase or a write that fails, or a start that cannot read the range,
+    ends saving until the board starts again; smlm run says that the board could not confirm
+    the save, or that it could not read what it keeps and starts from the first values. So
+    nothing is worn by attempts. The price: a failure that would have passed costs the saves of
+    the rest of that start (store_one_bad_unit_ends_saving).
+
+    Options.
+    (1) Slowed and told; a failing memory left alone until the next start. Recommended: a lamp
+        that saves late is better than a lamp that stops, and the sentence teaches where the
+        person looks.
+    (2) Stopped with a message, as MakeCode stops a program with panic 921 (pxt-common-packages
+        at f5af667c, libs/settings/RAFFS.cpp lines 411 to 418). It teaches at once. A board
+        with no computer attached just stops.
+    (3) A shorter life, as three years of power: every pace about a third as long. The careless
+        program alone notices either figure.
+    (4) No rest: a save begins a fixed second after a change. Sixteen seconds of dragging a
+        color on a phone then spend the allowance, and its last value waits for a pace, four
+        minutes on the lamp's board.
+    (5) A failed save tried again after the time in which one unit may be erased once, 53
+        minutes on a Pico's flash and 8.8 hours on Nordic's parts, in place of the next start.
+        A lamp that is never unplugged then saves again by itself after a failure that passed;
+        one more timer in the store's step.
+
+    The figures are named bounds of spec/store, and the pace is derived, so each of them
+    changes in one place.
+  """).
+  closed(as: :done, note: "As recommended. Decided by the coordinator after two outside reviews; the owner was told of it on 1 January 2027 and was not asked.").
+}

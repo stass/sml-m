@@ -1,20 +1,20 @@
-item(id: :store_values_across_an_edit, title: "A kept value does not outlive an edit of its program", severity: :low) {
+item(id: :store_values_across_an_edit, title: "A kept value does not outlive an edit of its program", severity: :high) {
   serves(criterion: "0.1: values kept without power").
   tag(name: :design).
   body(text: """
-    Design 42, "Whose values, and what a load does": a snapshot states its owner, and the
-    ready-made firmware states the digest of the image in the slot. So no program reads what
-    another program kept, with no exception and no rule for a writer of the slot. The price:
-    an edit makes another image, and a robot's trim or a count of hours is gone after every
-    smlm run of a changed source. Design 42 says so beside its example.
+    With the image's digest as the owner, an edit made another image, and a robot's trim or a
+    best score was gone after every smlm run of a changed source. The study of other platforms
+    (records:research/2027-01-01-how-others-keep-values-and-files.md@2de5595, sections 2 and 8)
+    found no other value store that does this: MakeCode ties values to the program's name, and
+    PICO-8's manual warns against data tied to one version of a game.
 
-    Decided for the first version, by the design and its review alike: the digest. Wanted
-    when a case asks for values that outlive edits: a line keeps = "name" in the project
-    file, which the firmware takes as the owner in place of the digest. Values then outlive
-    edits, as on Arduino, CircuitPython and the ESP32, and a program made as a copy of
-    another reads the other's values under the same record names, the known mistake of those
-    systems. The change is the owner's source and one key; the two snapshots and their proof
-    are the same. A name taken from the project's directory by default would be the same
-    mistake without a line that someone wrote.
+    Design 42, "Whose values": the build makes a value's key from the project's name and the
+    value's name, and an entry states its kind. A value outlives every edit that leaves these
+    alone, an edit of its first value among them; under another name or kind a program starts from the first
+    value, and an entry is handed out only as the kind and within the length that the line
+    states. A copy of a project under the same name is the same program to the store. Whether
+    the two names with no line written are the identity is the owner's to say
+    (store_owner_is_the_project_name).
   """).
+  closed(as: :done, note: "Design 42, \"Whose values\": the key is made from the project's name and the value's name, and the entry states the kind, so a value outlives an edit and is the first value under any other name or kind. Built by plan row V1.0b.").
 }

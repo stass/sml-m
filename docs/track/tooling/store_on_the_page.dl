@@ -1,0 +1,13 @@
+item(id: :store_on_the_page, title: "What the board of the landing page does with a kept value", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 51's page draws a board and runs programs on it, the games of design 50 among them,
+    which keep a best score once design 42 is built. The page's board has no entry STORE, so
+    such a program is refused there as on a board without one.
+
+    Wanted, with the page's rows or behind them: the entry over the portable store and a memory
+    of the page's own, which lasts for the visit or in what the browser keeps for a page; design
+    51 says which, and that nothing kept leaves the browser. Until then the page's examples are
+    the games without their line of [store], or the page says that it keeps nothing.
+  """).
+}

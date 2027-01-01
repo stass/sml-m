@@ -1,0 +1,25 @@
+item(id: :store_one_bad_unit_ends_saving, title: "A store's operation that fails ends saving for the rest of the start, also where the next slot or a later try would have served", severity: :low) {
+  tag(name: :residual).
+  idea(name: :failures_that_pass_are_rare, claim: "On each board an operation of the store that fails does not pass: none fails in a thousand saves beside a connection's traffic under Zephyr, so ending saving for the start loses nothing that a second try would keep; the counts of plan rows V1.4a and V1.4b settle it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 42, "A memory that fails": an erase, a write or a read that fails ends saving until
+    the board starts again. Two cases lose saves that another rule would keep.
+
+    One place of the range that is worn out or damaged stops saving at every start that reaches
+    it, and where it is the first slot of a unit, or the unit, every start reaches it. The
+    writer uses the units in turn, so they wear evenly and one that fails alone is rare.
+
+    A failure that passes, as a flash driver that found no room among the radio's events or a
+    write that the nRF54L15 refused under a sagging supply, costs the saves of the rest of that
+    start: a lamp that is never unplugged keeps the color from before it.
+
+    Left so on purpose: the rule replaces those for spent slots, for a unit left without a
+    snapshot and for the charge of a second erase. smlm run says that the board could not
+    confirm the save.
+
+    Wanted if boards show it: the next save of the start takes the next slot at the allowance's
+    cost, and a unit that is spent without a snapshot ends saving; or the writer passes on to
+    the next unit, at most once round the range in one start and never into the newest's.
+  """).
+}

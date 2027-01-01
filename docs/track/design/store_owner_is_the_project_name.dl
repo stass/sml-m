@@ -1,0 +1,49 @@
+item(id: :store_owner_is_the_project_name, title: "A value is kept under its project's name and its own, with no line written", severity: :medium) {
+  serves(criterion: "0.1: values kept without power").
+  tag(name: :design).
+  body(text: """
+    Design 42, "What a program writes" and "Whose values". The build makes each value's key
+    from the project's name and the value's name, and the board keeps one snapshot of
+    all its values, for every program. So gaps.toml keeps its best score through every edit of
+    gaps.sml, and snake does not read it. MakeCode tells programs apart by their names too
+    (records:research/2027-01-01-how-others-keep-values-and-files.md@2de5595, section 2).
+
+    The worst case. A robot's project is lamp.toml and keeps its calibration as
+    saved = { bytes = 4 }. An example from the guide is lamp.toml too and keeps a color as
+    saved = { bytes = 3 }. The example is tried on the robot's board. It is handed nothing,
+    since four bytes are too long for its line, and as long as it only runs the calibration
+    stays. The first color that it is given takes the calibration's place. The robot, loaded
+    again, reads three bytes that are no pair of ends and goes back to the ends of a knob that
+    nobody measured. Nothing said so at any step. Had both lines stated four bytes, the robot
+    would read the other program's bytes as its calibration.
+
+    What else a person meets.
+      Two games that are both snake.toml and both keep best show each other's best score.
+      A project and its copy under the same file name are one program to the board: loaded in
+      turn, each reads and replaces what the other kept. Somebody who copies a calibration
+      example into a second project expects two calibrations and has one on that board.
+      Two projects of one file name whose values have other names, as a robot's lamp.toml with
+      trim and an example's with color, each keep their own, and neither takes the other's.
+      A project whose directory is moved keeps its values. One whose file is renamed starts
+      from its first values, and the old name's values stay on the board, for nobody, until
+      their room is needed. A value renamed and named back has its old value again.
+
+    Options.
+    (1) The two names, unasked. Recommended: nothing to write, every edit keeps the values, and
+        the accident that is left needs the same file name and the same value's name on one
+        board. The guide's page says what a file's name shares (plan V1.10).
+    (2) An identity that smlm new draws by chance into the project file, as id = "k3j9x2".
+        A project then keeps its values when its file is renamed, and two projects made with
+        smlm new never share a value. But it is a line that a beginner cannot judge; a project
+        typed by hand, or copied from a page of the guide, has none and needs a second rule,
+        the name or a refusal; and a copied directory shares the line, so a copy still reads
+        and replaces the values.
+    (3) Option (1), and a line that may state another name, for a project that is renamed and
+        wants its values, or for two programs that share values on purpose. One more key; wanted
+        when a case asks, and it can be added later without changing a program.
+    (4) The name of the directory with the name of the file. Two projects of one file name in
+        two directories are then apart, and moving or copying a directory starts its values
+        over, which nobody expects of a move.
+  """).
+  closed(as: :done, note: "The owner said ok on 1 January 2027 to values that start over when a project is renamed, kept under the project file's name and their own. They were told that two projects of one file name can affect each other's values, and the page warns of it beside its first example.").
+}
