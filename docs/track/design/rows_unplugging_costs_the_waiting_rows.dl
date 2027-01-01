@@ -1,6 +1,5 @@
 item(id: :rows_unplugging_costs_the_waiting_rows, title: "An unplugging always costs the rows that wait in RAM, sixteen at the most", severity: :medium) {
   serves(criterion: "0.1: rows kept on a Pico").
-  asks(question: "Design 52 writes a page of rows once: when it holds sixteen rows, when it holds more rows than its start added before it, or when its oldest row has waited sixteen minutes. So every unplugging costs the rows that wait: sixteen at the most, and about half of a start's first rows; at one row a minute an unplugging after 2, 10 and 60 minutes keeps 1, 7 and 47 rows. You were told that a cut may cost a page. Is the certain small loss right (1), or are rows written into the open page as they come (2), so that an unplugging costs nothing except in the instant of a write? Recommended: 1.").
   tag(name: :design).
   tag(name: :question).
   body(text: """
@@ -40,4 +39,5 @@ item(id: :rows_unplugging_costs_the_waiting_rows, title: "An unplugging always c
     logger-readings.csv, or logger-readings-2.csv where that exists, and replaces none. A table
     whose columns changed has a file for each list of columns.
   """).
+  closed(as: :done, note: "Choice 1, within the owner's choice of grouped rows, whose price was said to be up to the last sixteen rows (1 January 2027). The small first pages answer the short trial.").
 }
