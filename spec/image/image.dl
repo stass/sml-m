@@ -29,7 +29,7 @@ constant(name: :max_sections, value: 32).   # at most 32 sections
 constant(name: :magic, value: 0x4D4C4D53).
 constant(name: :major_version, value: 1).
 constant(name: :minor_version, value: n) if instruction_set(minor: n).
-constant(name: :cost_profile, value: 3).   # the only one; a trace holds it too
+constant(name: :cost_profile, value: n) if cost_profile(number: n). # the only one; a trace holds it too
 constant(name: :import_abi, value: 1).     # the only one
 
 # The range of an app's message limit, the most bytes one of its messages
@@ -86,6 +86,16 @@ constant(name: :first_generation, value: 0).
 # stand on one line, where such an edit shows.
 relation instruction_set(minor: 0..255, table: string) one.
 instruction_set(minor: 39, table: "00639dcfe5819affbfb01ff48ef6bc36b8b514935d3b435c179f529a8b00a832").
+
+# The cost profile's number, with the SHA-256 of what its charges follow from, as
+# test_image.rb writes it out: the instruction table and the prices and step
+# sizes of engine work in spec/sched (ENGINE_PRICES). It is held to them as the
+# minor version is to the table. A trace holds this number and no minor version,
+# so a trace of other prices is refused at its first record. A charge that
+# changes behind the same rows raises the number by hand. The units that a
+# device's driver states are the board's, and no part of this.
+relation cost_profile(number: 1..65535, prices: string) one.
+cost_profile(number: 3, prices: "c2a8665833394aba0193e620b32855becab5bc5710f8de48a6f58e09ac268b25").
 
 # A fixed-size record layout: the header and the directory record.
 relation layout(name: symbol, bytes: integer) lone per name.

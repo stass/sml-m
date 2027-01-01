@@ -168,8 +168,7 @@ module Gen
       text ? Strata.program(files:, text:, name: path) : Strata.program(files:)
     end
 
-    private
-
+    # The text of that section in the tree at root.
     def section_text(root)
       File.read(File.join(root, path))[/^# @section #{section}\n.*?^# @end #{section}\n/m] or
         raise Error, "#{path} has no section #{section}"

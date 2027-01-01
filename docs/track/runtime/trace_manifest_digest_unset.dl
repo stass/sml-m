@@ -12,6 +12,8 @@ item(id: :trace_manifest_digest_unset, title: "The trace writer records a zero m
     (smlm_unit_t) with its pins: a replay under a table whose halves name another whole is
     refused before any call, and a digest without the whole is the seeded fault.
     It covers every range that an entry admits of a parameter, and how many each has
-    (smlm_device_t, admits and range_counts), not the first range alone.
+    (smlm_device_t, admits and range_counts), not the first range alone. It covers the units
+    that a driver states for each operation (smlm_operation_t): they are charged, and the cost
+    profile's number does not name them.
     """).
 }

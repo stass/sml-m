@@ -93,15 +93,35 @@ class TestImage < Minitest::Test
     [source.constants, *generated, :branch_test, :bound].freeze
   end
 
-  def row_text(relation, row) = "#{relation} #{row.to_h.map { |column, value| "#{column}=#{value}" }.join(" ")}\n"
+  ISA = Gen::SOURCES.find { _1.spec == :isa }
+  SCHED = Gen::SOURCES.find { _1.spec == :sched }
+  # The prices and step sizes of engine work: all that the runtime's tables of
+  # spec/sched are made from.
+  ENGINE_PRICES = [SCHED.constants, *SCHED.enums.map(&:relation)].freeze
+  ROOT = File.expand_path("../..", DIR)
 
-  # The SHA-256 of those rows, with text read in place of isa.dl when given.
-  # The rows of a relation are sorted, so the order of the facts does not count.
-  def instruction_table_digest(text = File.read(IsaSamples::RULES))
-    program = Strata.program(files: [IsaSamples::CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::FUEL, IsaSamples::OBJECT], text:, name: "isa.dl")
-    model = program.database.check!
-    lines = INSTRUCTION_TABLE.flat_map { |relation| model.rows(relation).map { row_text(relation, _1) }.sort }
-    Digest::SHA256.hexdigest(lines.join)
+  # The rows of relations as lines. Those of a relation are sorted, so the
+  # order of the facts does not count.
+  def row_lines(model, relations)
+    relations.flat_map do |relation|
+      model.rows(relation).map { |row| "#{relation} #{row.to_h.map { |column, value| "#{column}=#{value}" }.join(" ")}\n" }.sort
+    end
+  end
+
+  # The lines of the instruction table, with isa in place of isa.dl when given.
+  def instruction_lines(isa) = row_lines(ISA.program(ROOT, text: isa).database.check!, INSTRUCTION_TABLE)
+
+  # The SHA-256 of the instruction table.
+  def instruction_table_digest(isa = nil) = Digest::SHA256.hexdigest(instruction_lines(isa).join)
+
+  # The SHA-256 of what a cost profile's number names, with sched in place of
+  # the figures of sched.dl when given. The whole instruction table is in it: a
+  # price follows from a row's operands and shapes as well as from its cost, and
+  # a change of the table that moves no price refuses the images of the old
+  # traces by the minor version in any case.
+  def cost_profile_digest(isa: nil, sched: nil)
+    engine = row_lines(SCHED.program(ROOT, text: sched).database.check!, ENGINE_PRICES)
+    Digest::SHA256.hexdigest((instruction_lines(isa) + engine).join)
   end
 
   def test_minor_version_is_the_instruction_tables
@@ -115,19 +135,39 @@ class TestImage < Minitest::Test
     WHY
   end
 
-  # What a cost profile's number says of where polls and turns end. A trace
-  # holds the number and no minor version, so a figure changed under the old
-  # number would let a trace of the other figures be replayed. A price is
-  # not checked here: a changed one takes the next number by hand.
-  PROFILE_FIGURES = { 3 => { maxstep: 16, poll: 32, turn_size: 512 } }.freeze
-
-  def test_cost_profile_names_the_figures_of_turns
-    number = db.check!.rows(:constant, name: :cost_profile).first.value
-    figures = IsaSamples.program.database.check!.rows(:constant).to_h { [_1.name, _1.value] }.slice(:maxstep, :poll, :turn_size)
-    assert_equal PROFILE_FIGURES[number], figures, <<~WHY
-      Cost profile #{number} names other figures than spec/isa states. State the next number in
-      spec/image/image.dl and its figures here.
+  def test_cost_profile_is_the_prices
+    stated = db.check!.rows(:cost_profile).first
+    digest = cost_profile_digest
+    assert_equal digest, stated.prices, <<~WHY
+      The instruction table and the engine's prices are not those that cost profile #{stated.number} names, so a
+      trace recorded under the others would be replayed. State the next number in spec/image/image.dl:
+        cost_profile(number: #{stated.number + 1}, prices: "#{digest}").
+      and raise it where docs/howto.md says that a fixture holds it.
     WHY
+  end
+
+  # Each edit alone is another profile: an instruction's price, the second price
+  # of a receive, POLL, a price of engine work and one of its step sizes. A
+  # comment is none.
+  def test_a_changed_price_needs_a_number
+    isa = File.read(IsaSamples::RULES)
+    sched = SCHED.section_text(ROOT)
+    edited = lambda do |text, from, to|
+      raise "#{text.scan(from).size} of #{from.inspect}" unless text.scan(from).size == 1
+
+      text.sub(from, to)
+    end
+    figures = "constant(name: k, value: n) if fuel_figure(name: k, value: n)."
+    others = {
+      price: { isa: edited.(isa, /^(opcode\(number: 0x\h+, mnemonic: "ADDOI",.*)cost: 1/, '\1cost: 2') },
+      second_price: { isa: edited.(isa, "name: :receive_wait, value: 1", "name: :receive_wait, value: 2") },
+      poll: { isa: edited.(isa, figures, "#{figures.chop}, k != :poll.\nconstant(name: :poll, value: 64).") },
+      engine_price: { sched: edited.(sched, "phase: :mark, units: 3, fuel: 16", "phase: :mark, units: 3, fuel: 15") },
+      engine_step: { sched: edited.(sched, "name: :clearing_words, value: 32", "name: :clearing_words, value: 16") }
+    }
+    of_the_tree = cost_profile_digest
+    assert_equal [], others.select { |_, texts| cost_profile_digest(**texts) == of_the_tree }.keys
+    assert_equal of_the_tree, cost_profile_digest(isa: "# A comment.\n#{isa}", sched: "# A comment.\n#{sched}")
   end
 
   # Each edit alone is another instruction table: a price, a role, a row more,

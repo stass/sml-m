@@ -3271,11 +3271,13 @@ each test's comment names its seed).
   `spec/bytes/empty_image.hex`, `schemas_every.hex`, `devices_every.hex` (byte 5 + CRC). A layout
   a load reads changed -> next minor version by hand, same digest. Step meaning changed behind
   the same columns: raise by hand.
-  MAXSTEP, `poll`, `turn_size` (spec/isa/fuel.dl, loaded before isa.dl,
-  sched.dl + budget.dl) or a price (isa.dl, sched.dl; no check for a
-  price: tracker `cost_profile_number_and_prices`) changed -> also the next `cost_profile` in
-  image.dl (a trace holds it + no minor version), its figures in
-  test_image.rb's `PROFILE_FIGURES`, bytes 22-23 of the hex, `cost_profile=`
+  Any such change of the tables (MAXSTEP, `poll`, `turn_size` in
+  spec/isa/fuel.dl too, loaded before isa.dl, sched.dl + budget.dl), or a price
+  or step size of engine work (sched.dl, section `figures`) ->
+  spec/image's test also fails + prints the `cost_profile` fact to state
+  (next number + digest; a trace holds it + no minor version) in image.dl; a
+  charge changed behind the same rows (a walk's units in C, `cleanup_units`):
+  raise by hand; then bytes 22-23 of the hex + CRC, `cost_profile=`
   in `runtime/ports/scripted/schedules/*.sched`, the literals
   of `test_isa` + `test_budget`. Tests that mean the shipped turn read
   `SMLM_ISA_TURN_SIZE`; spec/sched cases, `test_sched`, `test_schedules`, the

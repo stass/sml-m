@@ -1,5 +1,6 @@
 item(id: :cost_profile_number_and_prices, title: "A changed price does not force a new cost profile number", severity: :medium) {
   tag(name: :spec).
+  closed(as: :done, note: "spec/image states the number beside a digest of the instruction table and of the engine's prices in spec/sched, and its test refuses another price under the same number. A trace needs this number only, since it holds its images' digests; the image holds the minor version too, since a change of the engine's prices leaves that as it is").
   body(text: """
     The cost profile's number identifies every charge (design 11, "The cost profile"). spec/image's
     test ties the number to MAXSTEP, POLL and the turn size only. A changed price in spec/isa
