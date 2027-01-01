@@ -665,6 +665,35 @@ end
 # The same of a game's play from its start to the print behind it, by the looks at its first button.
 def dear_play(acts, **most) = dear(acts.calls(0, 0).size, taken(acts, 1), **most)
 
+# A stick that rests off its middle on both contacts, is pushed to the right a little and then all
+# the way, and then up; pressed in there, and let go.  0 across, 1 down, 2 oled, 3 press.
+STICK = { 0 => [*[36_000] * 3, *[46_868] * 5, *[65_535] * 20, 36_000], 1 => [*[29_000] * 28, *[0] * 9, 29_000],
+          3 => [40, 1, 9999] }.freeze
+PUSHED = [*[[0, 0]] * 3, *[[25, 0]] * 5, *[[100, 0]] * 20, *[[0, -100]] * 9, *[[0, 0]] * 5].freeze
+
+# Where a square of 4 by 4 dots is, if nothing else is lit.
+def square_on(glass)
+  lit = glass.dots.each_with_index.flat_map { |row, y| row.each_char.with_index.filter_map { |dot, x| [x, y] if dot == "1" } }
+  lit.first if lit.any? && lit == [*0..3].product([*0..3]).map { |down, across| [lit[0][0] + across, lit[0][1] + down] }
+end
+
+goes_with_the_stick = lambda do |acts|
+  way = [62 * 25, 30 * 25]
+  expected = PUSHED.each_with_index.map do |pushes, picture|
+    way = [62 * 25, 30 * 25] if picture == 40
+    way = way.zip(pushes, [124, 60]).map { |place, push, most| (place + push).clamp(0, most * 25) }
+    way.map { |place| place / 25 }
+  end
+  expected = expected.chunk_while(&:==).map(&:first)
+  places = seen(acts, 2).map { |glass| square_on(glass) }.chunk_while(&:==).map(&:first).first(expected.size)
+  "the dot goes over #{places}, and not #{expected}" if places != expected
+end
+desk.holds("joystick", hands: STICK, &goes_with_the_stick)
+{ "a push that counts twice" => ["left + x", "left + x + x"], "a press not looked at" => ["if Button.down press", "if false"],
+  "an edge not stopped at" => ["Int.min (124 * 25, left + x)", "left + x"] }.each do |what, (from, to)|
+  desk.caught(what, "joystick", program: { from => to }, hands: STICK, &goes_with_the_stick)
+end
+
 # The games are run by the runner that counts.  Of catch and snake: 0 left, 1 oled, 2 right; of
 # gaps: 0 button, 1 oled, 2 speaker.
 counting = { smlmc:, runner: File.join(File.dirname(runner), "app_runner_counts"), work: }

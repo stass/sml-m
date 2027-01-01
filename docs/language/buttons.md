@@ -107,6 +107,12 @@ So there are two ways, and what the program does decides:
 | does something as long as the button is held, or follows a switch | `Process.watch`, and `Pin.read` at each message. It uses no time while nothing happens |
 | does something once for each press | `Button.step`, at each turn of a loop that sleeps for 10 ms. The same loop can read a knob or a second button |
 
+## The switch of a joystick
+
+A thumb joystick has a switch that closes when you press the stick. It is a button like any other: its pin `SW` goes
+to a pin of the board with `pull = "up"`, and its `GND` to ground. [A thumb joystick](analog.md#a-thumb-joystick) has the
+wiring, and a program that reads the stick and its switch.
+
 ## Which boards
 
 | Board | Pins a program can read |

@@ -335,6 +335,9 @@ straight up comes down on the same place, so move the bat to send it elsewhere.
 +      else if isHit then 5 * (x + 2 - batX) div batWidth - 2 else dx
 ```
 
+**A thumb joystick** can take the place of the buttons: [how to wire one, and how far it is
+pushed](analog.md#a-thumb-joystick).
+
 **A beep at each hit.** Put a passive piezo buzzer between `GP16`, pin 21, the bottom one of the right
 side, and `GND`. Read [what to wire](tones.md#what-to-wire) first: another small black buzzer has a coil
 inside, and must not go straight on a pin. In the project file:

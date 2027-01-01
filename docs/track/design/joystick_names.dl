@@ -1,0 +1,14 @@
+item(id: :joystick_names, title: "The name and the numbers of the library of a thumb joystick", severity: :low) {
+  body(text: """
+    One function, which a game adds to a position:
+      val {x, y} = Joystick.read (across, down)
+      val left = Int.max (0, Int.min (124 * 25, left + x))
+    Each number is a percent of the way, ~100 to 100, and 0 in the first 26 hundredths of the
+    way to each side, where a stick that is let go may rest. Left out, since a program does each in a
+    word: an axis the other way round (left - x), the two exchanged (the two pins in the project
+    file), and up, down, left and right by name (x > 50). The press is the library button.
+    The same word read answers a result for a sensor, which can fail; two voltages cannot.
+    Recommended: as it is.
+  """).
+  asks(question: "Is Joystick.read (across, down), which answers {x, y} from ~100 to 100, the surface you want?").
+}

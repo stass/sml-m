@@ -226,11 +226,7 @@ pin_set(void *state, uint32_t on, uint32_t b, uint32_t c)
 	return (0);
 }
 
-/*
- * A button that joins its pin to ground, pulled up.  Where no hand is stated
- * for it, it is pressed behind the first read, let go behind the second, and so
- * on for five changes.
- */
+/* The hands on the inputs, as runner_hands() is told them. */
 static const char	*hands = "";
 
 bool
@@ -254,9 +250,9 @@ runner_hands(const char *text)
 	}
 }
 
-/* The counts of the hand on this button, by its place in its process. */
+/* What the hand on this device does, by its place in its process, or NULL. */
 static const char *
-counts_of(const runner_device_state_t *device)
+hand_on(const runner_device_state_t *device)
 {
 	const char *hand;
 	char *counts;
@@ -267,7 +263,20 @@ counts_of(const runner_device_state_t *device)
 		    *counts == ':')
 			return (counts + 1);
 	}
-	return ("1,1,1,1,1");
+	return (NULL);
+}
+
+/*
+ * The counts of the hand on a button that joins its pin to ground, pulled up.  Where
+ * no hand is stated for it, it is pressed behind the first read, let go behind the
+ * second, and so on for five changes.
+ */
+static const char *
+counts_of(const runner_device_state_t *device)
+{
+	const char *counts = hand_on(device);
+
+	return (counts != NULL ? counts : "1,1,1,1,1");
 }
 
 /* Whether the button is held at a look, the first being number 0. */
@@ -305,16 +314,38 @@ input_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 }
 
 /*
- * A knob on a supply of 3.3 V, from one end of its way to the other in six steps
- * and back to the start, each place being held for two conversions.
+ * A hand's reading of this number, the first being 0, or its last.  One past the
+ * supply reads as the supply.
+ */
+static uint32_t
+reading_of(const char *readings, uint32_t number)
+{
+	char *end;
+	unsigned long reading = strtoul(readings, &end, 10);
+
+	for (; number > 0 && *end == ','; number--)
+		reading = strtoul(end + 1, &end, 10);
+	return (reading < UINT16_MAX ? (uint32_t)reading : UINT16_MAX);
+}
+
+/*
+ * A potentiometer on a supply of 3.3 V, which stands where its hand has it at each
+ * conversion.  Where no hand is stated for it, it goes from one end of its way to the
+ * other in six steps and back to the start, each place being held for two conversions.
  */
 static uint64_t
 analog_answer(void *state, uint32_t operation, uint32_t full)
 {
 	runner_device_state_t *device = state;
-	const uint32_t place = device->serial++ / 2 % 7;
-	const uint32_t answer = (uint32_t)((uint64_t)full * place / 6);
+	const uint32_t number = device->serial++;
+	const char *readings = hand_on(device);
+	uint32_t answer;
 
+	if (readings != NULL)
+		answer = (uint32_t)((uint64_t)full *
+		    reading_of(readings, number) / UINT16_MAX);
+	else
+		answer = (uint32_t)((uint64_t)full * (number / 2 % 7) / 6);
 	print_call(state, operation);
 	printf(" = %" PRIu32 "\n", answer);
 	return (answer);

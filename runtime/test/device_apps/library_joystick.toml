@@ -1,0 +1,9 @@
+libraries = ["joystick"]
+
+[devices]
+across = "A0"
+down = "A1"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

@@ -1,0 +1,15 @@
+# On a Raspberry Pi Pico:
+#   a screen of 128 by 64 dots with the chip SSD1306: its VCC to 3V3, GND to GND, SDA to
+#   GP4 and SCL to GP5.  Read the words beside its pins first: on some of these screens
+#   GND and VCC are the other way round.
+#   a thumb joystick: its GND to GND, VRx to GP26, VRy to GP27 and SW to GP22.  Its supply
+#   pin goes to 3V3, also where "+5V" is printed beside it.
+# Never the supply of either to VBUS or VSYS: a part fed 5 V can put them on a pin, which
+# can destroy the board.
+libraries = ["button", "joystick", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+across = "GP26"
+down = "GP27"
+press = { at = "GP22", pull = "up" }  # held high until a press joins it to ground

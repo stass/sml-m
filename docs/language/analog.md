@@ -69,6 +69,89 @@ A program that switches something at a level, such as a fan at half a turn, swit
 back and forth while the knob stands there. Give it the mean too, and let it switch on
 at one level and off at one that is two hundredths lower.
 
+## A thumb joystick
+
+A thumb joystick, as many kits have it, is two knobs under one stick: one for left and right, one for up
+and down. Press the stick, and a small switch closes too.
+
+A board starts whatever program it already holds, which may drive these pins. So load the program below with
+`smlm run` while nothing is joined. Then unplug the USB cable, join the wires, and plug it in again.
+
+| Joystick | Raspberry Pi Pico |
+|---|---|
+| `GND` | `GND`, pin 28: right side, the eighth from the bottom |
+| `+5V` or `VCC` | `3V3`, pin 36: right side, the fifth from the top |
+| `VRx` | `GP26`, pin 31: right side, the tenth from the top |
+| `VRy` | `GP27`, pin 32: right side, the ninth from the top |
+| `SW` | `GP22`, pin 29: right side, the twelfth from the top |
+
+The top is the end with the USB socket. The screen's supply wire goes to pin 36 too: on a breadboard put
+both into the row of that pin. The pin beside it, `3V3_EN`, is no supply.
+
+**Its supply comes from `3V3`, also where `+5V` is printed beside the pin.** The stick hands on the voltage that
+it is given, and 5 V from `VBUS` or `VSYS` on `GP26` can destroy the Pico.
+
+`Joystick.read` of the library `joystick` says how far the stick is pushed. This program,
+[`examples/joystick`](../../examples/joystick/joystick.sml), moves a dot over [a small
+screen](games.md#the-wiring), and a press of the stick brings the dot back to the middle:
+
+```toml
+libraries = ["button", "joystick", "screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+across = "GP26"
+down = "GP27"
+press = { at = "GP22", pull = "up" }  # held high until a press joins it to ground
+```
+
+```sml
+(* A dot that a thumb joystick moves, the faster the further the stick is pushed.  A
+   press of the stick brings it back to the middle. *)
+
+val dot = Screen.box (4, 4, Color.rgb (255, 255, 255))
+
+(* The dot's place counts in parts of which 25 are one dot of the screen, so that a
+   small push moves it slowly. *)
+val middle = (62 * 25, 30 * 25)
+
+(* One picture, and then the next. *)
+fun move (screen, across, down, press, (left, top)) =
+  let
+    val (left, top) = if Button.down press then middle else (left, top)
+    val {x, y} = Joystick.read (across, down)
+    (* The dot is 4 wide and 4 high, and stops at the edges. *)
+    val left = Int.max (0, Int.min (124 * 25, left + x))
+    val top = Int.max (0, Int.min (60 * 25, top + y))
+  in
+    Screen.frame (screen, [(left div 25, top div 25, dot)]);
+    move (screen, across, down, press, (left, top))
+  end
+
+fun main {oled : I2c.device, across : Analog.input, down : Analog.input, press : Pin.input} =
+  move (Screen.create oled, across, down, press, middle)
+```
+
+- **`x` and `y` go from `~100` to `100`**, in percent of the way. Both are 0 while nobody touches the stick.
+- **Add them to a place, and the push is a speed.** A screen counts its dots from the left and from the top, so a
+  larger `x` is further right and a larger `y` further down. All the way, 100 in each picture is 4 dots here.
+- **The press is a button**, one that joins `SW` to ground, so [all that is said of buttons](buttons.md) holds for it.
+  Here the program asks only whether it is held. To do something once for each press, use `Button.step`.
+
+**The dot goes the wrong way?** That depends on how you hold the stick, and nothing is broken. If it goes left
+where you push right, write `left - x` in the place of `left + x`; for up and down, `top - y`. If it goes up and down
+where you push to the side, exchange `"GP26"` and `"GP27"` in the project file.
+
+**Why a part of the way counts as 0.** A spring brings the stick back, but not to the same place each time. The maker of
+one such stick promises it to 5 degrees, of the 23 that it goes to each side, so it may rest more than a fifth of the
+way off, and [one reading](#one-reading-may-be-off-by-two-hundredths) adds a little to that. Without a wide middle the
+dot would creep with nobody at the stick. So a little over a quarter of the way to each side is 0, and from
+there the number grows from 1 to 100. It is 100 a little before the end, since not every stick reaches it.
+Pushed into a corner, a round stick may give less than 100 on both.
+
+The library cannot tell a stick that is not there. A wire that came off gives any number, often one that
+stays at one side. Neither the library nor the example has met a real joystick yet.
+
 ## A broken converter reads as 0 V
 
 The part of the chip that measures can fail. If it does not answer in its time,

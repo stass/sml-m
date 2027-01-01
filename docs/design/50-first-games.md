@@ -58,7 +58,7 @@ The first seven need nothing that sections 44 and 46 do not have. The racer and 
 
 ## The six
 
-This section is the list of the games: each program that moves things on a screen is named here, and each that is named here is in `examples/` and on the guide's page, by the same name and with a picture ("Verification", "The list").
+This section is the list of the games: each example that moves things on a screen and leaves something to chance is named here, and each that is named here is in `examples/` and on the guide's page, by the same name and with a picture ("Verification", "The list").
 
 | Game | Its example | Part and keys | How it plays | What it needs beyond sections 44 and 46 |
 |---|---|---|---|---|
@@ -220,7 +220,7 @@ Each game's proof has two halves: a scripted play over the runner's stand-in chi
 | A row of pitches | Over the runner's PWM output: the pitches of a row are set in order, one for each call, and silence follows the last; a row replaced in its midst goes on with the new one | A last pitch that is not followed by silence |
 | Images | A program of section 44's or 46's examples has the same image, byte for byte, with the additions in the library and without them. A program that names `Screen.lines` grows by no more than the figure of "Costs" | A case for lines in `put`; a font that a program of lines carries |
 | Each of the six, scripted | The example is built and run on the desk with its presses. After stated frames the glass, or the 25 LEDs, or the panel's colors, is a committed picture; the score that the play must reach is on it; the pitches that the play must sound were set | One change of the program that a player would notice, a different one for each game: a gap that does not move, a snake that does not grow, a ball that passes through a brick, a rock that does not break, a road that does not bend, a marble that rolls uphill |
-| The list | Each example named in "The six" is in `examples/`; each example that calls `Screen.frame` is named there; the guide's page lists the same ones by the same names, each with the committed picture of its scripted play, drawn as the build draws it | An example that the list lacks; a name in the list that has no example; a dot of a picture that the game does not draw |
+| The list | Each example named in "The six" is in `examples/`; each example that calls `Screen.frame` and `Random` is named there, and one that only moves a thing, as a dot by a stick, is no game; the guide's page lists the same ones by the same names, each with the committed picture of its scripted play, drawn as the build draws it | An example that the list lacks; a name in the list that has no example; a dot of a picture that the game does not draw |
 | Each of the six, counted | The steps, bytes and exchanges of a frame of the scripted play stay under the game's figure of "Costs" | The list of things turned round at each frame |
 | Each of the six, by hand | A person plays for a minute on the real part and says that it answers the keys; the time of a frame is taken on the board and goes to the records repository and to "Costs" | None: a person plays |
 

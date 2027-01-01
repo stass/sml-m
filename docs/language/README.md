@@ -35,6 +35,7 @@ real board has run.
 | You want to | Page |
 |---|---|
 | Know when a button is pressed | [Reading a button](buttons.md) |
+| Know how far a thumb joystick is pushed | [A thumb joystick](analog.md#a-thumb-joystick) |
 | Read a knob, or another part that gives a voltage | [Reading a voltage](analog.md) |
 | Measure temperature, humidity or the pressure of the air | [Measuring temperature and humidity](climate.md) |
 | Measure how far away something is | [Measuring a distance](distance.md) |

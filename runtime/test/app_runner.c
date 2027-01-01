@@ -17,7 +17,7 @@
  * waits for, the clock moves to it.  From the clock value STOP on, if it is
  * there and no hyphen, the host stops the app before the next run.  Behind each
  * run whose number TAKES divides the host takes all that the app's text queue
- * holds, and never where TAKES is 0 or absent.  HANDS are the hands on the buttons
+ * holds, and never where TAKES is 0 or absent.  HANDS are the hands on the inputs
  * (runner_devices.h) and TILTS how a hand tilts the sensor of motion
  * (runner_motion.h), each empty where none is stated.
  *

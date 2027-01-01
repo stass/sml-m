@@ -1,0 +1,12 @@
+item(id: :joystick_untried, title: "The library joystick has met no real stick", severity: :low) {
+  serves(criterion: "0.1: each part of the kit").
+  body(text: """
+    The kit's joystick on a Pico as docs/language/analog.md wires it, its supply on 3V3, with
+    examples/joystick and the kit's screen. By hand: the dot stands still with the stick let go
+    after a push to each side; it goes right, left, up and down as pushed, held with its pins to
+    the left and as the kit's book draws it, or which of the page's corrections it took; all the
+    way gives 100 on each side; a press brings the dot back. With a program that says
+    Analog.read: where the stick rests after ten pushes, for which the band of 8500 of 32768 is
+    taken from a maker's sheet of another stick, and what each end reads.
+  """).
+}

@@ -2,13 +2,14 @@
 
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
-# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280, veml7700
-# and ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
-# (runtime/test/app_runner.c), which print each wave that an output is given, the end
-# that it goes to, and what a part is sent:
+# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, the one of a
+# joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280,
+# veml7700 and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
+# the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
+# given, the end that it goes to, and what a part is sent:
 #
 #   - the servo and the robot of EXAMPLES follow the knob and the sensor;
+#   - a joystick on two scripted inputs stands where its library's bounds say;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
 #     states, of a motor's two the one that goes low first;
 #   - an output that refuses a wave ends the process at the library's line, and each
@@ -201,6 +202,30 @@ class ShippedLibraries
         "a servo's period halved" => ["val period = 20000000", "val period = 10000000"] }.each do |what, change|
         caught("#{what}, in #{name}", acts_of(source, libraries: { "servo" => [change] }), &follows)
       end
+    end
+  end
+
+  # What the library says of a stick, by the reading of one of its contacts: the middle with
+  # all that counts as it, both sides of each bound, and the ends.
+  PUSHES = { 32_768 => 0, 0 => -100, 1_880 => -100, 1_881 => -99, 20_000 => -19, 24_155 => -1, 24_156 => 0,
+             24_268 => 0, 41_268 => 0, 41_380 => 0, 41_381 => 1, 45_536 => 19, 63_655 => 99, 63_656 => 100,
+             65_535 => 100 }.freeze
+
+  # The two contacts go over the same readings, one forward and the other back, so that no look
+  # but the one in the middle finds the same on both.
+  def a_joystick_is_read
+    source = File.join(@programs, "library_joystick")
+    hands = [PUSHES.keys, PUSHES.keys.reverse].each_with_index.map { |readings, place| "#{place}:#{readings.join(",")}" }.join("/")
+    says = lambda do |acts|
+      ways = PUSHES.values.zip(PUSHES.values.reverse).map { |pushes| pushes.join(" ").tr("-", "~") }
+      acts.said == ways && acts.ending == ["returned"]
+    end
+    holds("a joystick's ways", acts_of(source, hands:), &says)
+    { "the two axes exchanged" => ["fun read (x, y) =", "fun read (y, x) ="],
+      "a stick without a middle" => ["val rest = 8500", "val rest = 0"],
+      "a way that stops short of its end" => ["val step = 225 ", "val step = 325 "],
+      "both ways made one" => ["if away < 0 then ~part else part", "part"] }.each do |what, change|
+      caught(what, acts_of(source, hands:, libraries: { "joystick" => [change] }), &says)
     end
   end
 
@@ -1412,13 +1437,13 @@ class ShippedLibraries
 
   # What the program does whose two files are SOURCE.toml and SOURCE.sml, in a
   # project with copies of the libraries that change.
-  def acts_of(source, runner: File.join(@runners, "app_runner_switch"), lines: LINES, pace: 0, **changes)
+  def acts_of(source, runner: File.join(@runners, "app_runner_switch"), lines: LINES, pace: 0, hands: "", **changes)
     said = said_of_a_build(source, **changes)
     raise "#{source}: #{said}" unless said.empty?
 
     toml, listing, image = %w[toml txt img].map { File.join(@work, "program.#{_1}") }
     fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].to_s.scan(/^(\w+) =/).flatten.sort
-    LibraryActs.new(run(runner, image, lines, pace), File.read(listing), fields)
+    LibraryActs.new(run(runner, image, lines, pace, hands), File.read(listing), fields)
   end
 
   # The image of that program, as a person builds it, and the bytes that it has.
@@ -1450,9 +1475,9 @@ class ShippedLibraries
   end
 
   # The first COUNT lines of a run, or all, where it ends as a run does.  The clock moves on by
-  # PACE at each reading, or with 0 only once every process waits.
-  def run(runner, image, count, pace)
-    output = IO.popen([runner, image, "1000000", "0", pace.to_s], in: File::NULL)
+  # PACE at each reading, or with 0 only once every process waits.  HANDS are those on its inputs.
+  def run(runner, image, count, pace, hands)
+    output = IO.popen([runner, image, "1000000", "0", pace.to_s, "-", "0", hands], in: File::NULL)
     lines = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(count) }
     output.close
     return lines if lines.size == count || ($?.success? && lines.last == "quiet")
@@ -1469,6 +1494,7 @@ smlmc, runners, libraries, examples, programs, work = ARGV
 abort "usage: libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK" if work.nil?
 checked = ShippedLibraries.new(smlmc:, runners:, libraries:, examples:, programs:, work:)
 checked.a_servo_follows_its_knob
+checked.a_joystick_is_read
 checked.a_robot_follows_its_eye
 checked.a_motor_is_set
 checked.a_robot_goes_each_way

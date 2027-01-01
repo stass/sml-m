@@ -150,6 +150,7 @@ AHEAD, TURNED, STOPPED = [50, 50], [50, -50], [0, 0]
 HEART = %w[0110110 1111111 1111111 0111110 0011100 0001000].freeze
 
 PLAYS = {
+  "analog.md" => [example("joystick")],
   # 0 button, 1 led.
   "buttons.md" => [
     does do |acts|

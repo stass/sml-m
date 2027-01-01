@@ -7,8 +7,8 @@
 # Holds the games to one list, that of the design DESIGN: the programs which its section "The
 # six" names as examples/NAME.
 #
-# - Each is a directory of EXAMPLES, and each example that calls Screen.frame, the function for
-#   moving things, is on the list.
+# - Each is a directory of EXAMPLES, and each example that is a game is on the list: it calls
+#   Screen.frame, the function for moving things, and leaves something to chance by Random.
 # - The list of PAGE has a row for each, and for no other.  The row calls the game by its
 #   directory's name, up to a _, so that it has one name everywhere.
 # - The row shows the picture that the desk's play of the game leaves (pictures.rb, desk.rb), as
@@ -30,6 +30,7 @@ Encoding.default_external = Encoding::UTF_8
 SECTION = /^## The six\n.*?(?=^## )/m
 LIST = /^\| \| Game \|.*?(?=\n\n)/m
 MOVES = /\bScreen\.frame\b/
+BY_CHANCE = /\bRandom\./
 
 # What is held: the list of the design, the examples with the text of each, the rows of the
 # page's list, and by their names the kept pictures, as drawn, and the files beside the page.
@@ -47,10 +48,10 @@ def row_of(line) = Row.new(line[WORD, 1], line[EXAMPLE, 1], line[PICTURE, 1])
 # What is wrong, each a line.
 def wrong(held)
   shown = held.rows.map(&:example)
-  moving = held.examples.select { |_, program| program.match?(MOVES) }.keys
+  games = held.examples.select { |_, program| program.match?(MOVES) && program.match?(BY_CHANCE) }.keys
   [
     *(held.listed - held.examples.keys).map { "the design lists #{_1}, and there is no such example" },
-    *(moving - held.listed).map { "the example #{_1} moves things, and the design does not list it" },
+    *(games - held.listed).map { "the example #{_1} is a game, and the design does not list it" },
     *(held.listed - shown).map { "the page does not list #{_1}" },
     *(shown - held.listed).map { "the page lists #{_1.inspect}, and the design does not" },
     *shown.tally.select { |_, times| times > 1 }.keys.map { "the page lists #{_1.inspect} twice" },
@@ -75,10 +76,13 @@ def wrong_picture(name, kept, file)
   "the page's picture of #{name} is not what the desk's play leaves" if file != kept
 end
 
-# Two games as they have to be, of which each seed changes one thing.
+# The words by which an example is a game.
+GAME = "Screen.frame (screen, things (Random.below 6))"
+
+# Two games as they have to be, beside a program that only moves a thing, of which each seed changes one thing.
 RIGHT = Held.new(
   listed: %w[gaps wall],
-  examples: { "blink" => "Pin.set (led, true)", "gaps" => "Screen.frame (screen, things)", "wall" => "Screen.frame (screen, things)" },
+  examples: { "blink" => "Pin.set (led, true)", "dot" => "Screen.frame (screen, things)", "gaps" => GAME, "wall" => GAME },
   rows: [Row.new("Gaps", "gaps", "gaps"), Row.new("Wall", "wall", "wall")],
   kept: { "gaps" => "a picture", "wall" => "another" },
   files: { "gaps" => "a picture", "wall" => "another" }
@@ -86,8 +90,8 @@ RIGHT = Held.new(
 GAPS, WALL = RIGHT.rows
 SEEDS = {
   "an example that the list lacks" =>
-    [{ examples: { **RIGHT.examples, "hop" => "Screen.frame (screen, things)" } },
-     "the example hop moves things, and the design does not list it"],
+    [{ examples: { **RIGHT.examples, "hop" => GAME } },
+     "the example hop is a game, and the design does not list it"],
   "a name in the list that has no example" =>
     [{ examples: RIGHT.examples.except("gaps") }, "the design lists gaps, and there is no such example"],
   "a game that the page leaves out" => [{ rows: [WALL] }, "the page does not list gaps"],

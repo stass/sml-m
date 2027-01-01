@@ -18,6 +18,7 @@ page. It is for looking things up. Two others are for reading:
 | `ds3231` | A clock with a battery | [The date and the time](clock.md) |
 | `grid` | The 25 LEDs of a micro:bit | [LEDs in rows and columns](every-device.md#leds-in-rows-and-columns) |
 | `hcsr04` | A sensor of distance | [Measuring a distance](distance.md) |
+| `joystick` | A thumb joystick, how far it is pushed | [Reading a voltage](analog.md#a-thumb-joystick) |
 | `keyboard` | The keyboard of a T-Deck | [Reading a keyboard](keyboard.md) |
 | `lsm303agr` | The motion sensor in a micro:bit | [A marble that rolls](../microbit.md#a-marble-that-rolls), and [below](#two-sensors-of-motion) |
 | `motor`, `robot`, `servo` | Things that move | [Servos, motors and a robot](motors.md), and [below](#the-pulse-of-a-servo) |

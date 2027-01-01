@@ -305,6 +305,9 @@ handed its pin.
   turned. With `robot`, [examples/robot](examples/robot/robot.sml) drives two motors
   while something moves. Neither library was tried on a board.
   [Servos, motors and a robot](docs/language/motors.md) has the wiring.
+- **A thumb joystick.** With `libraries = ["joystick"]`, `Joystick.read` says how far the stick is pushed, and
+  [examples/joystick](examples/joystick/joystick.sml) moves a dot over a small screen with it
+  ([how](docs/language/analog.md#a-thumb-joystick)). It has not been tried with a real joystick.
 - **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
   do what [examples/tune](examples/tune/tune.sml),
   [examples/rainbow](examples/rainbow/rainbow.sml) and

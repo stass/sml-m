@@ -39,6 +39,7 @@
    %{workspace_root}/libraries/ds3231/ds3231.toml
    %{workspace_root}/libraries/grid/grid.sml
    %{workspace_root}/libraries/hcsr04/hcsr04.sml
+   %{workspace_root}/libraries/joystick/joystick.sml
    %{workspace_root}/libraries/keyboard/keyboard.sml
    %{workspace_root}/libraries/keyboard/keyboard.toml
    %{workspace_root}/libraries/lsm303agr/lsm303agr.sml

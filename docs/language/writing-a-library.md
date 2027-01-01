@@ -120,7 +120,7 @@ too:
 |---|---|---|
 | The part, as `main` takes it | `type sensor`, or what it is, such as `clock` | `Mpu6050.sensor`, `Ds3231.clock` |
 | Getting a part ready that has to be asked or told something first | `start`, which gives a value of the type `started` | `Mpu6050.start` |
-| One try at a measurement, with all that it gives | `read`, which gives `Ok` or `Err` | `Bme280.read` |
+| One try at a measurement, with all that it gives | `read`, which gives `Ok` or `Err`, or the numbers alone where nothing can fail | `Bme280.read`, `Joystick.read` |
 | A plain number, for a program that has nothing else to do | Its unit if it is a whole number of it, else what is measured | `Dht22.celsius`, `Mpu6050.acceleration` |
 | Telling a part what to be | `set (part, value)` | `Servo.set`, `Ds3231.set` |
 | What goes on for a while, or is done to many things | What it does | `Tone.melody`, `Strip.fill` |
@@ -154,6 +154,7 @@ the units of the libraries of SML/M that measure or move something:
 | Distance | Millimeters | `19`, `4001` | `Hcsr04` |
 | Angle | Degrees | `0`, `180` | `Servo.set` |
 | Drive of a motor | Percent, below 0 for back | `~100`, `100` | `Motor.set`, `Robot.drive` |
+| Push of a stick | Percent, below 0 for the side of the lower voltage | `~100`, `100` | `Joystick.read` |
 | Pitch | Hertz. 0 and less is silence | `20`, `20000` | `Tone.set`, `Tone.melody`, `Tone.next` |
 | Length of a note | Thousandths of a second | | `Tone.melody` |
 | Part of a color | None | `0`, `255` | `Color.rgb` |
@@ -182,6 +183,7 @@ take. For most of those of SML/M, but for [the screen](screens.md):
 | `Strip.fill`, `Strip.draw` | The colors are on their way. An LED does not say that it has them | Until the picture before is sent |
 | `Grid.show` | The picture is with the process that lights the LEDs | No time |
 | `Grid.scroll` | The text has gone by | 0.15 seconds for each column of LEDs |
+| `Joystick.read` | This is where the stick stands | No time |
 | `Registers.read`, `Registers.write` | The part has answered, or the call says why not | 1 to 4 thousandths of a second. Longer where the two wires are stuck, on some boards for as long as they are |
 | `Mpu6050.start` | The sensor has said who it is, and measures | 0.2 seconds |
 | `Lsm303agr.start` | The same | 0.02 seconds |
