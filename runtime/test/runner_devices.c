@@ -502,20 +502,37 @@ reset(void *state, uint32_t end)
 	device->out = false;
 }
 
-/* Of an output of waves, whose end is the one that its line states. */
+/* A pin that is driven and an output of waves have the same ends. */
+static_assert((int)SMLM_KINDS_END_Pin_output_high ==
+    (int)SMLM_KINDS_END_Pwm_output_high);
+static_assert((int)SMLM_KINDS_END_Pin_output_hold ==
+    (int)SMLM_KINDS_END_Pwm_output_hold);
+static_assert((int)SMLM_KINDS_END_Pin_output_low ==
+    (int)SMLM_KINDS_END_Pwm_output_low);
+static_assert((int)SMLM_KINDS_END_Pin_output_release ==
+    (int)SMLM_KINDS_END_Pwm_output_release);
+
+static bool
+is_output(uint32_t kind)
+{
+	return (kind == PIN_OUTPUT || kind == PWM_OUTPUT);
+}
+
+/* Of an output, whose end is the one that its line states. */
 static void
-pwm_reset(void *state, uint32_t end)
+output_reset(void *state, uint32_t end)
 {
 	static const char *const names[] = {
-		[SMLM_KINDS_END_Pwm_output_high] = "high",
-		[SMLM_KINDS_END_Pwm_output_hold] = "hold",
-		[SMLM_KINDS_END_Pwm_output_low] = "low",
-		[SMLM_KINDS_END_Pwm_output_release] = "release",
+		[SMLM_KINDS_END_Pin_output_high] = "high",
+		[SMLM_KINDS_END_Pin_output_hold] = "hold",
+		[SMLM_KINDS_END_Pin_output_low] = "low",
+		[SMLM_KINDS_END_Pin_output_release] = "release",
 	};
-	const runner_device_state_t *device = state;
+	runner_device_state_t *device = state;
 
 	printf("%" PRIu32 " 0 left %" PRIu32 " %s\n", device->slot,
 	    device->place, names[end]);
+	device->out = false;
 }
 
 static void
@@ -534,13 +551,13 @@ configure(void *state, smlm_ready_t *ready, void *storage,
 }
 
 /*
- * What an entry here admits: the first end policy of its kind, and of an output of
- * waves every one.
+ * What an entry here admits: the first end policy of its kind, and of an output every
+ * one.
  */
 static const uint8_t first_end[] = { 1 };
-static const uint8_t wave_ends[SMLM_KINDS_ENDS_Pwm_output] = {
-	SMLM_KINDS_END_Pwm_output_high, SMLM_KINDS_END_Pwm_output_hold,
-	SMLM_KINDS_END_Pwm_output_low, SMLM_KINDS_END_Pwm_output_release,
+static const uint8_t output_ends[SMLM_KINDS_ENDS_Pin_output] = {
+	SMLM_KINDS_END_Pin_output_high, SMLM_KINDS_END_Pin_output_hold,
+	SMLM_KINDS_END_Pin_output_low, SMLM_KINDS_END_Pin_output_release,
 };
 
 /* The radio's lines are judged together, as a board judges them. */
@@ -680,13 +697,13 @@ static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[STREAM_READER] = runner_reader_scopes,
 	[STREAM_WRITER] = runner_writer_scopes, [TAG] = runner_tag_scopes };
 
-/* The end policy that the need's line states, for an output of waves, or the first. */
+/* The end policy that the need's line states, for an output, or the first. */
 static uint32_t
 end_of(const smlm_need_t *need, uint32_t kind)
 {
 	smlm_request_t request;
 
-	return (kind == PWM_OUTPUT && smlm_request_of(need, &request) ?
+	return (is_output(kind) && smlm_request_of(need, &request) ?
 	    request.end_policy : 1);
 }
 
@@ -935,14 +952,14 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
 			    .scopes = runner_scopes[of],
-			    .reset = of == PWM_OUTPUT ? pwm_reset : reset,
+			    .reset = is_output(of) ? output_reset : reset,
 			    .configure = configure,
 			    .state = &d->states[at], .ready = &d->ready[at],
 			    .name = d->names[at],
 			    .admits = runner_parameters[of].admits,
-			    .ends = of == PWM_OUTPUT ? wave_ends : first_end,
-			    .end_count = of == PWM_OUTPUT ?
-			    SMLM_KINDS_ENDS_Pwm_output : 1,
+			    .ends = is_output(of) ? output_ends : first_end,
+			    .end_count = is_output(of) ?
+			    SMLM_KINDS_ENDS_Pin_output : 1,
 			    .places = 1 };
 			(void)snprintf(d->names[at], sizeof(d->names[at]),
 			    "D%" PRIu32, at);

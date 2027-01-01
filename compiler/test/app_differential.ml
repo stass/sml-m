@@ -655,6 +655,11 @@ let outputs =
    [devices]\nd2 = \"D2\"\nd4 = \"D4\"\nd6 = \"D6\"\nd8 = \"D8\"\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\nregistrations = 32\n"
 
+let a_stepper =
+  "libraries = [\"stepper\"]\n\
+   [devices]\nin1 = \"D2\"\nin2 = \"D4\"\nin3 = \"D6\"\nin4 = \"D8\"\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
+
 (* The process that the pictures go to here sleeps until all are sent and ends at the
    first: what Grid.scan does would be counted with the calls. *)
 let screen =
@@ -749,6 +754,13 @@ let calling_a_library call times =
     \  end\n"
     call times
 
+let calling_a_stepper call times =
+  Printf.sprintf
+    "fun go (_, 0) = ()\n\
+    \  | go (motor, left) = (%s; go (motor, left - 1))\n\
+     fun main (wires : Stepper.wires, _ : unit Process.mailbox) = go (Stepper.create wires, %d)\n"
+    call times
+
 let calling_the_grid call times =
   Printf.sprintf
     "val picture = Grid.picture [\"01010\", \"11111\", \"11111\", \"01110\", \"00100\"]\n\
@@ -814,6 +826,10 @@ let bluetooth_costs =
 let library_costs =
   [ ("Servo.set (servo, left * 9)", nothing); ("Motor.set (motor, left * 11 - 110)", nothing);
     ("Robot.drive (robot, left * 11 - 110, 100 - left)", nothing); ("Robot.stop robot", nothing) ]
+
+(* Nor does a move allocate, however many steps it has. *)
+let stepper_costs =
+  [ ("Stepper.turn (motor, 3 - left)", nothing) ]
 
 (* A picture shown is one message; an I that moves through is one for each of its three
    columns and of the five that make the screen dark again. *)
@@ -1519,6 +1535,7 @@ let costs_that_are_stated ~runners ~work_dir =
   let bluetooth = calling_bluetooth and library = calling_a_library in
   costs_hold ~runners ~work_dir ~project:peer ~program:bluetooth bluetooth_costs;
   costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
+  costs_hold ~runners ~work_dir ~project:a_stepper ~program:calling_a_stepper stepper_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in
   let hold ?builds program costs fate =

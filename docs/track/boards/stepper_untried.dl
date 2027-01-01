@@ -1,0 +1,13 @@
+item(id: :stepper_untried, title: "The library stepper has turned no real motor", severity: :low) {
+  body(text: """
+    It follows the sheets and ran against stand-ins for the pins. With the 28BYJ-48 and the
+    ULN2003 board of the kit on a Pico, wired as examples/second_hand says, by hand and eye: the
+    hand goes on each second; which way it goes for degrees above 0, which the page leaves open;
+    ten turns, Stepper.turn (hand, 3600), which end at the mark with gears of 63.68 to 1 and 18
+    degrees before it with 64 to 1; 360 and ~360, which end where they began; that the motor
+    follows at 2 ms a step from rest; how long a turn takes, which the page gives as 8 to 9
+    seconds; and that the four lights of the board are dark between two moves, behind a fault in
+    the middle of one, and after the reset button was pressed in one.
+  """).
+  idea(name: :stepper_gears_by_a_word, claim: "most motors that people own have the gears of 64 to 1, so that the library should take the gears from the program and not from a copy; settled by the turns of the kit's motor and of a second one", verdict: :untested, evidence: "").
+}

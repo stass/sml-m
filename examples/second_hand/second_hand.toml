@@ -1,0 +1,14 @@
+# On a Raspberry Pi Pico, a motor 28BYJ-48 and its board with the chip ULN2003:
+#   the motor's plug in the socket of its board;
+#   GP10 to IN1, GP11 to IN2, GP12 to IN3 and GP13 to IN4;
+#   the board's plus, which may be printed 5-12V, to VBUS, which has the 5 V of USB;
+#   the board's minus to GND.
+# Never the motor itself to a pin: a pin cannot feed a motor, and that can destroy the
+# board.
+libraries = ["stepper"]
+
+[devices]
+in1 = { at = "GP10", end = "low" }
+in2 = { at = "GP11", end = "low" }
+in3 = { at = "GP12", end = "low" }
+in4 = { at = "GP13", end = "low" }

@@ -24,6 +24,7 @@ page. It is for looking things up. Two others are for reading:
 | `lsm303agr` | The motion sensor in a micro:bit | [A marble that rolls](../microbit.md#a-marble-that-rolls), and [below](#two-sensors-of-motion) |
 | `motor`, `robot`, `servo` | Things that move | [Servos, motors and a robot](motors.md), and [below](#the-pulse-of-a-servo) |
 | `mpu6050` | A sensor of motion | [Sensors on two wires](i2c.md#a-sensor-of-motion), and [below](#two-sensors-of-motion) |
+| `stepper` | A stepper motor, by degrees | [Servos, motors and a robot](motors.md#a-stepper-motor) |
 | `screen` | Text and pictures on a small screen | [Small screens](screens.md), and [below](#the-dots-of-a-picture) |
 | `strip` | A strip or a panel of color LEDs | [A strip of color LEDs](color-leds.md) |
 | `tone` | A tune on a small speaker | [Playing a tune](tones.md) |

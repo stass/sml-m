@@ -1,0 +1,17 @@
+item(id: :stepper_names, title: "The names of the library of a stepper motor", severity: :low) {
+  body(text: """
+    The library is built with these names, and a hand of a clock is its example:
+      fun run (hand, inbox) =
+        case Process.receive inbox of
+          Second => (Stepper.turn (hand, 6); run (hand, inbox))
+      fun main (wires : Stepper.wires, inbox) =
+        ( Process.sendEvery (inbox, Time.fromSeconds 1, Second)
+        ; run (Stepper.create wires, inbox) )
+    The unit is degrees, as for a servo, since a count of steps depends on the gears of the motor.
+    create is the word that Screen.create has, and is there because the motor's value remembers
+    what a small move leaves over: 6 degrees are 67.9 steps. turn comes back when the move has
+    ended. The project file names the four pins in1 to in4, as the motor's board prints them.
+    Recommended: as they are.
+  """).
+  asks(question: "Are Stepper.create wires, Stepper.turn (hand, 90) in degrees, and the lines in1 to in4 the names that you want?").
+}

@@ -186,6 +186,23 @@ end
 desk.holds("dial", &knob_dims)
 desk.caught("the second bit not looked at", "dial", program: { "0:u1" => "_:u1" }, &knob_dims)
 
+# The hand goes on at each second, by so many half steps that it is at the one that is nearest
+# to 6 degrees for each: of 4075.77 in a turn.  0 is the pin of the motor's first coil, which is
+# set at each half step and once behind the move.
+SECONDS_SEEN = 20
+goes_on_each_second = lambda do |acts|
+  moves = acts.timed_calls(0, 0).chunk_while { |(from, _), (to, _)| to - from < 100 }.first(SECONDS_SEEN)
+  times, steps = moves.map { |move| [move.first.first, move.size - 1] }.transpose
+  paces = times.each_cons(2).map { |from, to| to - from }.uniq
+  expected = (0..SECONDS_SEEN).map { |seconds| (seconds * 4075.77 / 60).round }.each_cons(2).map { |from, to| to - from }
+  if steps != expected then "the hand goes on by #{steps} half steps"
+  elsif paces != [1000] then "it goes on at a pace of #{paces}"
+  end
+end
+desk.holds("second_hand", lines: 20_000, &goes_on_each_second)
+desk.caught("what a move leaves over dropped", "second_hand", lines: 20_000,
+            library: { "stepper" => { "over := sum mod inOneHalfStep" => "over := inOneHalfStep div 2" } }, &goes_on_each_second)
+
 # The distances of the runners' part on a line of pulses (runner_pulse.c), which the
 # program says about twice a second.
 says_distances = lambda do |acts|

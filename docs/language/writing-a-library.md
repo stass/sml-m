@@ -153,6 +153,7 @@ the units of the libraries of SML/M that measure or move something:
 | Light | Lux | `0`, `140000` | `Veml7700` |
 | Distance | Millimeters | `19`, `4001` | `Hcsr04` |
 | Angle | Degrees | `0`, `180` | `Servo.set` |
+| | Below 0 for back | any | `Stepper.turn` |
 | Drive of a motor | Percent, below 0 for back | `~100`, `100` | `Motor.set`, `Robot.drive` |
 | Push of a stick | Percent, below 0 for the side of the lower voltage | `~100`, `100` | `Joystick.read` |
 | Pitch | Hertz. 0 and less is silence | `20`, `20000` | `Tone.set`, `Tone.melody`, `Tone.next` |
@@ -178,6 +179,7 @@ take. For most of those of SML/M, but for [the screen](screens.md):
 |---|---|---|
 | `Servo.set` | The pin sends the new pulse. The servo is not there yet, and nothing tells when it is | No time |
 | `Motor.set`, `Robot.drive` | The pins are set, and stay so. Nothing tells whether the motor turns | No time |
+| `Stepper.turn` | The move is over, and no coil is on. Nothing tells whether the shaft followed | 8 to 9 seconds for a whole turn |
 | `Tone.set`, `Tone.next` | The pitch sounds, until the next call | No time |
 | `Tone.melody` | All notes have sounded, and it is silent | All notes together |
 | `Strip.fill`, `Strip.draw` | The colors are on their way. An LED does not say that it has them | Until the picture before is sent |

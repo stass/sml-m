@@ -6,4 +6,5 @@ item(id: :kit_parts_without_a_library, title: "One part of the kit KR-0006 has n
     or driver. The part by part account, and what only the owner's box answers:
     records:research/2027-01-01-the-parts-of-the-kit-kr-0006.md@4bb4ca5.
     """).
+  closed(as: :done, note: "lcd, joystick and stepper are libraries, and docs/language/relay-and-detectors.md is the page of the other three.").
 }

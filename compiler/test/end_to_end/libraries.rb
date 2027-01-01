@@ -2,7 +2,7 @@
 
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
-# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, the one of a
+# The libraries that ship and set outputs, servo, motor, robot and stepper of LIBRARIES, the one of a
 # joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280,
 # veml7700, lcd and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
 # the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
@@ -12,6 +12,9 @@
 #   - a joystick on two scripted inputs stands where its library's bounds say;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
 #     states, of a motor's two the one that goes low first;
+#   - a stepper motor's coils have their current in the order of its steps, each for its time,
+#     as many steps as the sum of its turns asks for, and none has any once a turn is over or
+#     its process has ended;
 #   - an output that refuses a wave ends the process at the library's line, and each
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
@@ -76,6 +79,19 @@ class LibraryActs
   def waves
     found(/\A0 0 called (\d+) 0 (\d+) (\d+) = 0\z/).map do |output, period, high|
       [@fields[output.to_i], period.to_i, high.to_i]
+    end
+  end
+
+  # What the four outputs of a stepper motor were set to, each time anew: which coils have a
+  # current, from 0, with the clock's last reading before it.
+  def coils
+    clock = 0
+    @lines.each_with_object([]) do |line, patterns|
+      clock = $1.to_i if line =~ /\Aclock (\d+)\z/
+      next unless line =~ /\A0 0 called ([0-3]) 0 ([01]) =\z/
+
+      patterns << [clock, []] if $1 == "0"
+      patterns.last[1] << $1.to_i if $2 == "1"
     end
   end
 
@@ -150,7 +166,7 @@ class LibraryActs
   end
 
   # How the process ended, and the end policy that each output went to.
-  def ending = found(/\A0 0 (returned|faulted \w+)\z/).flatten
+  def ending = found(/\A0 0 (returned|halted|faulted \w+)\z/).flatten
   def ends = found(/\A0 0 left (\d+) (\w+)\z/).to_h { |output, policy| [@fields[output.to_i], policy] }
 
   # The lines of a library's source that the image has code of.
@@ -263,6 +279,38 @@ class ShippedLibraries
     holds("a robot's waves", acts_of(source), &set)
     turned = [["fun left robot = drive (robot, ~100, 100)", "fun left robot = drive (robot, 100, ~100)"]]
     caught("left made right", acts_of(source, libraries: { "robot" => turned }), &set)
+  end
+
+  # Each fault gives another order of steps, another number of them, or another time.
+  def a_stepper_goes_step_by_step
+    source = File.join(@programs, "library_stepper")
+    wanted = coils_of([90, -90, 1, -2, 1, -1, 2, 0, -7, 7] + [6] * 60)
+    turned = lambda do |acts|
+      acts.coils.map(&:last) == wanted && paced?(acts.coils) && acts.ending == ["returned"] && all_low?(acts)
+    end
+    holds("a stepper motor's coils", acts_of(source, lines: SHOWN_LINES), &turned)
+    { "a step left out" => ["3 => set (wires, false, true,  true,  false)", "3 => ()"],
+      "two coils exchanged" => ["Pin.set (in2, b); Pin.set (in3, c)", "Pin.set (in3, b); Pin.set (in2, c)"],
+      "what a turn leaves over dropped" => ["over := sum mod inOneHalfStep", "over := inOneHalfStep div 2"],
+      "the gears that shops print" => ["32 * 22 * 26 * 31", "64 * 9 * 11 * 9 * 10"],
+      "a turn cut off, not rounded" => ["ref (inOneHalfStep div 2)", "ref 0"],
+      "the coils of the last step left on" => ["= set (wires, false, false, false, false)", "= ()"],
+      "a step that is too short" => ["fromMilliseconds 2", "fromMilliseconds 1"] }.each do |what, change|
+      caught("#{what}, of a stepper motor", acts_of(source, libraries: { "stepper" => [change] }, lines: SHOWN_LINES), &turned)
+    end
+  end
+
+  # The process stops at the third step, or the returns of another one end the program.
+  def a_stepper_has_no_current_behind_its_end
+    fault = ["Process.sleep pace;", "if !step = 3 then General.unreachable () else Process.sleep pace;"]
+    { "library_stepper" => ["faulted unreachable", { "stepper" => [fault] }],
+      "library_stepper_stopped" => ["halted", {}] }.each do |name, (ending, libraries)|
+      source = File.join(@programs, name)
+      let_go = ->(acts) { acts.ending == [ending] && acts.coils.last.last.any? && all_low?(acts) }
+      holds("a stepper motor that is #{ending}", acts_of(source, libraries:), &let_go)
+      held = [['in2 = { at = "D4", end = "low" }', 'in2 = { at = "D4", end = "hold" }']]
+      caught("another end of a coil that is #{ending}", acts_of(source, project: held, libraries:), &let_go)
+    end
   end
 
   # In a copy whose waves are too short to be made.
@@ -1384,6 +1432,31 @@ class ShippedLibraries
 
   def side(name, percent) = motor("#{name}_forward", "#{name}_back", percent)
 
+  # The teeth of a stepper motor's gears, and its half steps in one turn of the shaft.
+  HALF_STEPS = 64 * Rational(32 * 22 * 26 * 31, 9 * 11 * 9 * 10)
+
+  # Which coils have a current at each half step of these turns, and that none has behind each
+  # turn.  A turn ends at the half step that is nearest to the sum of the degrees.
+  def coils_of(turns)
+    sum = 0
+    step = 0
+    turns.flat_map do |degrees|
+      sum += degrees
+      from, step = step, (sum * HALF_STEPS / 360).round
+      way = step <=> from
+      (1..(step - from).abs).map { |count| coils_at(from + way * count) } << []
+    end
+  end
+
+  # The coils lie two half steps apart, and each has its current for one before it and one behind.
+  def coils_at(step) = (0..3).select { |coil| [0, 1, 7].include?((step - 2 * coil) % 8) }
+
+  # Whether each step has its 2 ms.  By the runner's clock of whole ones a pause is never short,
+  # so it takes one more at each of its two readings.
+  def paced?(coils) = coils.each_cons(2).all? { |(from, on), (to, _)| on.empty? || to - from == 4 }
+
+  def all_low?(acts) = acts.ends == %w[in1 in2 in3 in4].to_h { [_1, "low"] }
+
   # Whether the waves are those wanted, of which a run that is read no further may
   # lack the last ALL_BUT.
   def begins_with(waves, wanted, all_but:)
@@ -1544,6 +1617,8 @@ checked.a_joystick_is_read
 checked.a_robot_follows_its_eye
 checked.a_motor_is_set
 checked.a_robot_goes_each_way
+checked.a_stepper_goes_step_by_step
+checked.a_stepper_has_no_current_behind_its_end
 checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 checked.registers_are_read_and_written

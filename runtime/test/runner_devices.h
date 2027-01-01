@@ -20,8 +20,8 @@
  * for the device in that place among those of the process in slot S, of
  * generation G, with a number for each argument and for each part of the
  * answer, a number of a signed type with its sign; the devices that lend memory
- * have lines of their own (runner_streams.h).  An output of waves that goes to its
- * end is the line
+ * have lines of their own (runner_streams.h).  An output, of a level or of waves, that
+ * goes to its end is the line
  *
  *	S 0 left DEVICE END
  *

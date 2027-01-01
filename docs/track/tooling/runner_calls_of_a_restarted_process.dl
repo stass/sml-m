@@ -1,0 +1,10 @@
+item(id: :runner_calls_of_a_restarted_process, title: "The app runner says that a restarted process's device calls are of its first life", severity: :low) {
+  body(text: """
+    The devices of the runners (runtime/test/runner_devices.c) print each call as that of
+    generation 0 of its slot, since a driver is told no generation. So a program whose process
+    takes a device and is started again cannot be compared by app_differential: the evaluator says
+    of its second life's first call that the process has ended or never was. It was met with a
+    stepper motor in an app that restarts; that test ends its app for good instead. The runner could
+    count the configurations of each device and print that.
+  """).
+}

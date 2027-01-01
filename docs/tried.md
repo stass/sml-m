@@ -69,6 +69,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `rocks` | not tried | | |
 | `roll` | not tried | | |
 | `screen` | Raspberry Pi Pico W | The temperature on a kit's SSD1306, by eye, from its DHT11 | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
+| `second_hand` | not tried | | |
 | `snake` | not tried | | |
 | `snake_leds` | not tried | | |
 | `sonar` | Raspberry Pi Pico W | A kit's sensor: 297 mm in 46 of 51 lines, else up to 311; nobody measured the distance | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
@@ -106,6 +107,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `screen` | LilyGO T-Deck | An earlier form: pictures, text and `Screen.frame` on its color screen, of which a person looked at one picture | `records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630`, `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `servo` | not tried | | |
 | `spleen` | LilyGO T-Deck | The letters of `screen`, readable in all four sizes | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
+| `stepper` | not tried | | |
 | `strip` | Adafruit Feather RP2040 DVI | `rainbow` on the board's own LED, one pixel, by eye. | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `strip` | Raspberry Pi Pico W | `rainbow` on a kit's ring of 16 color LEDs, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
 | `tone` | not tried | | |

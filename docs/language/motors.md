@@ -1,11 +1,12 @@
 # Servos, motors and a robot
 
-Three libraries that ship with SML/M move things. `servo` turns a hobby servo to an
+Four libraries that ship with SML/M move things. `servo` turns a hobby servo to an
 angle. `motor` drives a motor both ways through a DRV8833, a small chip that people use for
-this. `robot` drives two such motors. You name a library in the first line of your project
+this. `robot` drives two such motors. `stepper` turns [a stepper motor](#a-stepper-motor) by so
+many degrees. You name a library in the first line of your project
 file, and there is nothing to download.
 
-Nobody has run `servo`, `motor` or `robot` on a board yet. They were tested against a
+Nobody has run `servo`, `motor`, `robot` or `stepper` on a board yet. They were tested against a
 stand-in for the pins on a computer. Try yours with the wheels off the ground.
 
 The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico
@@ -166,13 +167,96 @@ exchange the names of its two pins in the project file, or its two wires at the 
 Your program names `robot` alone. If it also calls `Motor.set` itself, write
 `libraries = ["robot", "motor"]`.
 
+## A stepper motor
+
+A stepper motor goes on by small steps, and a program that counts them knows how far it has turned. The
+library `stepper` is for one of them: the 28BYJ-48, a small motor with gears, which is sold together
+with a board that has the chip ULN2003. In [examples/second_hand](../../examples/second_hand/second_hand.sml)
+it turns the second hand of a clock:
+
+```toml
+libraries = ["stepper"]
+
+[devices]
+in1 = { at = "GP10", end = "low" }
+in2 = { at = "GP11", end = "low" }
+in3 = { at = "GP12", end = "low" }
+in4 = { at = "GP13", end = "low" }
+```
+
+```sml
+(* The second hand of a clock: each second it goes on by 6 degrees, a sixtieth of a turn. *)
+datatype message = Second
+
+fun run (hand, inbox) =
+  case Process.receive inbox of
+    Second => (Stepper.turn (hand, 6); run (hand, inbox))
+
+fun main (wires : Stepper.wires, inbox) =
+  ( Process.sendEvery (inbox, Time.fromSeconds 1, Second)
+  ; run (Stepper.create wires, inbox) )
+```
+
+| The motor's board | Goes to |
+|---|---|
+| `IN1`, `IN2`, `IN3`, `IN4` | the pins of the lines `in1` to `in4`, on a Pico `GP10` to `GP13` |
+| its plus, which may be printed `5-12V` or `VCC` | 5 V, and no more for this motor. A Pico has those of its USB cable at `VBUS` |
+| its minus, or `GND` | `GND` of the Pico, and of the 5 V if they come from somewhere else |
+| its white socket | the motor's plug |
+
+- **The motor never goes to a pin.** The pins only tell the chip on its board what to do, and the chip switches the
+  motor's own 5 V. Somebody who measured it found about 0.3 A, which is far too much for a pin, and too much for `3V3`.
+- There is a pin for each of the motor's four **coils**, and any pin will do. Most of these boards have four small
+  lights that show which coil is on.
+
+`Stepper.create wires` makes a motor of the four pins, once, in `main`. `Stepper.turn (hand, 90)` turns
+it by 90 degrees, and `Stepper.turn (hand, ~90)` back. If it goes the other way round than you want, write the minus
+where there is none, or exchange the pins of `in1` and `in3` in the project file.
+
+- **The call comes back when the move is over.** The motor is slow: a whole turn takes between 8 and 9 seconds, and 6
+  degrees take a seventh of a second. It is no fault of yours. Other processes run meanwhile, and a message waits until
+  the move is over. Where they keep the board busy the motor turns slower, and loses no step by that.
+- **Small moves add up.** The motor has about 11 steps for a degree, and no whole number of them. What one move leaves
+  over the next makes up for, so 60 moves of 6 degrees are one turn.
+- **Nothing tells whether the hand followed.** One that is too heavy, or held, is left behind, and the program does not
+  learn of it. Nor does it know where the hand stands when it starts, so put it at 12 first.
+
+### No coil stays on
+
+A coil that stays on warms the motor and uses the supply, also while nothing moves. So `Stepper.turn` turns all four
+off before it comes back, and `end = "low"` in the four lines does it when your program ends or makes a mistake in the
+middle of a move. When the board starts again its pins are let go, and the chip takes that for off.
+
+If the firmware itself fails in the middle of a move, or you load new firmware then, a coil can stay on until the board
+is reset ([what a pin does when your app ends](when-your-app-ends.md)). If the motor gets warm while it stands, take its
+5 V away.
+
+With the coils off only the gears hold the hand. A weight on it may turn it.
+
+### If a turn is not quite a turn
+
+Shops say that the gears of this motor are 64 to 1, which makes 4096 steps in a turn. People who opened theirs found
+63.68 to 1 in some, which makes 4076 steps, and 64 to 1 in others. The library is made for 63.68. To see which yours is,
+mark where the hand stands and have it make ten turns, `Stepper.turn (hand, 3600)`. If it stops 18 degrees before the
+mark, it has 64 to 1. Then make a directory `stepper` beside your project file, copy
+`libraries/stepper/stepper.sml` of SML/M into it, and write 64 for `driven` and 1 for `driving`. A motor that makes
+about four turns for one is a third sort, with gears of 16 to 1: write 16 and 1.
+
+### If it hums and does not turn
+
+- Look at the four wires first: with two neighbors exchanged, such as `IN1` and `IN2`, the motor trembles where it
+  stands. In some of these motors two wires lie the other way round in the plug, so try that exchange too.
+- Take the load off. This motor is weak, and weaker the faster it goes. For a heavier hand, copy the library as above
+  and make `pace`, the time of one step, 4 thousandths of a second or more.
+
 ## Which pins
 
-Each of these lines needs a part of the chip that makes pulses, and two neighboring pins
-often share one. On the KB2040 `D2` and `D3` are such a pair, and so are `D4` and `D5`, `D6`
-and `D7`, `D8` and `D9`. That is why the robot is on `D2`, `D4`, `D6` and `D8`. If you take
-two pins of a pair, the board refuses the program when you load it and says that the two
-"share a part of the chip".
+A stepper motor takes any four pins. Each line of a servo, a motor or a robot needs a part
+of the chip that makes pulses, and two neighboring pins often share one. On the KB2040
+`D2` and `D3` are such a pair, and so are `D4` and `D5`, `D6` and `D7`, `D8` and `D9`.
+That is why the robot is on `D2`, `D4`, `D6` and `D8`. If you take two pins of a pair, the
+board refuses the program when you load it and says that the two "share a part of the
+chip".
 
 ## If a program stops in `servo.sml` or `motor.sml`
 

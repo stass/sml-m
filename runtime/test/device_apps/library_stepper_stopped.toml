@@ -1,0 +1,16 @@
+libraries = ["stepper"]
+
+[devices]
+in1 = { at = "D2", end = "low" }
+in2 = { at = "D4", end = "low" }
+in3 = { at = "D6", end = "low" }
+in4 = { at = "D8", end = "low" }
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "short"
+on_exit = "restart"
+restart_limit = 1
+restart_window_ms = 60000

@@ -303,7 +303,8 @@ handed its pin.
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
   turned. With `robot`, [examples/robot](examples/robot/robot.sml) drives two motors
-  while something moves. Neither library was tried on a board.
+  while something moves. With `stepper`, [examples/second_hand](examples/second_hand/second_hand.sml)
+  turns a hand by 6 degrees each second. None of the three was tried on a board.
   [Servos, motors and a robot](docs/language/motors.md) has the wiring.
 - **A thumb joystick.** With `libraries = ["joystick"]`, `Joystick.read` says how far the stick is pushed, and
   [examples/joystick](examples/joystick/joystick.sml) moves a dot over a small screen with it

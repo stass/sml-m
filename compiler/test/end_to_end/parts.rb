@@ -236,7 +236,8 @@ PLAYS = {
       if forward != [[0, 25_000], [2, 0], [4, 0]] then "forward is #{forward}"
       elsif back != [[0, 0], [2, 25_000], [4, 0]] then "back is #{back}"
       end
-    end
+    end,
+    example("second_hand")
   ],
   "relay-and-detectors.md" => [
     says("somebody moves", "nobody", "somebody moves", "nobody"),

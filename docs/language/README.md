@@ -26,7 +26,7 @@ real board has run.
 | Light a strip or a panel of color LEDs | [Lighting a strip of color LEDs](color-leds.md) |
 | Put its colors right, when red comes out green | [When a light shows the wrong colors](color-lights.md) |
 | Play a tune | [Playing a tune](tones.md) |
-| Turn a servo, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
+| Turn a servo or a stepper motor, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
 | Show text and pictures | [Text and pictures on a small screen](screens.md) |
 | Show letters on a display of two lines, as many kits have | [Letters on a character display](lcd.md) |
 | Choose a game, or make one | [A small game on a small screen](games.md) |

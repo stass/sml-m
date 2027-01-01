@@ -39,6 +39,8 @@ M0 in progress (repo + skeletons). Today:
   every value = a line of `library_waves.sml`, run on each port's arithmetic
   (`runtime/ports/PORT/runner_waves.h` -> `app_runner_waves_PORT`); its cost =
   `library_costs` in `app_differential.ml`; its page `docs/language/motors.md`.
+  Four pins in an order (`stepper`) = `library_stepper.sml`, the coils against the rule in `libraries.rb` (`coils_of`); an
+  output's end, of a pin too = the runner's line `left`; an app ended in a move = `library_stepper_stopped.toml`.
   Its example on the fakes = `desk.rb` (`desk.holds`; a seed = `library: {NAME => {from
   => to}}`, a changed copy in the project; the fake strip has 4 pixels + refuses once a frame);
   a part on I2C = `registers` + the runners' part at address 0x68 (`runtime/test/runner_sensor.{h,c}`: registers of an
