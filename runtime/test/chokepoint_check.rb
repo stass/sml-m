@@ -90,6 +90,13 @@
 # sees that the one statement stays empty.  The plain word asm counts only
 # where a statement can follow it, since comments use it too.
 #
+# image_storage: only the hosts that its test names load an image, each from storage
+# that nothing writes while the engine lives: the ready-made firmwares, from the slot;
+# smlm, from its own copy of a file; the page's board, from its own room; and the
+# Zephyr application, from an image that its firmware links.  A new one says first
+# what could write its storage.  Tests, whose files begin with test_, load what
+# they like: none ships.
+#
 # What the check sees is names: a source that reads a field at a literal
 # offset, includes a source that defines the macro (#include "object.c"), or
 # defines it through a variable or a shell or Ruby harness passes it, and
@@ -106,8 +113,9 @@
 # otherwise.  A rule that states how many times the ALLOWED sources match
 # fails too when they match more or fewer times.
 module ChokepointCheck
-  Rule = Data.define(:files, :pattern, :verb, :guards, :times) do
-    def initialize(times: nil, **) = super
+  # spares is the files of the set that the rule is not for, where it has such.
+  Rule = Data.define(:files, :pattern, :verb, :guards, :times, :spares) do
+    def initialize(times: nil, spares: nil, **) = super
   end
 
   # The files that can open a private header: sources and build files.
@@ -191,7 +199,7 @@ module ChokepointCheck
     ),
     "zephyr_slot" => Rule.new(
       files: "**/*.{c,h,inc,def}",
-      pattern: /\b(?<name>smlm_zephyr_slot_(?:erase|write)|smlm_zephyr_mark)(?=[ \t]*\()/,
+      pattern: /\b(?<name>smlm_zephyr_slot_(?:erase|write)|smlm_zephyr_mark)\b(?!\(\))/,
       verb: "names",
       guards: "write a loaded program's slot or the mark of a load"
     ),
@@ -246,12 +254,20 @@ module ChokepointCheck
       verb: "names",
       guards: "name the stop flag",
       times: 3
+    ),
+    "image_storage" => Rule.new(
+      files: "**/*.{c,h,inc,def}",
+      # A comment names the function with empty parentheses.
+      pattern: /\b(?<name>smlm_(?:ready_)?load)\b(?!\(\))/,
+      verb: "names",
+      guards: "load an image",
+      spares: %r{(?:\A|/)test_[^/]*\z}
     )
   }.freeze
 
   def self.offenders(rule, root, allowed, exempt)
     Dir.glob(rule.files, base: root).sort
-       .reject { allowed.include?(_1) }
+       .reject { allowed.include?(_1) || rule.spares&.match?(_1) }
        .reject { |path| exempt.any? { path.start_with?("#{_1}/") } }
        .filter_map do |path|
          found = File.read(File.join(root, path)).match(rule.pattern)

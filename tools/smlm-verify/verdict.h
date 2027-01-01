@@ -7,7 +7,7 @@
 /*
  * The verdict on an image as the host tools give it: the runtime's judging of a whole
  * image (judge.h) in memory from the C library.  smlm-verify prints the verdict
- * (verdict_words.h); smlm refuses an image by it before smlm_load.
+ * (verdict_words.h); smlm refuses an image by it before smlm_load().
  */
 
 #ifndef SMLM_VERDICT_H

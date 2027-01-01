@@ -55,7 +55,7 @@ A fully supported board has a ready-made firmware file in the download, takes a 
 - *A host's files* (H1.1 to H1.1d): `smlm` grants no directory and no file before those rows, so no program reaches a file of the computer.
 - *Health, the boot's recovery start and an engine's own failure* (M9c.3, M9c.5): a ready-made firmware that hangs or faults is brought back by its watchdog, which each supported board proves (items 5 and 7 and the hang cases of each board's suite). No product firmware is promised that would need more.
 - *The secure crossing and a closed debug port* (gate G8b; `nrf54l15_debug_open_at_boot`): a ready-made firmware is one image with its debug access open, as a development board is delivered, and its page says so. The owner confirmed it for the nRF54L15 on 30 December 2026.
-- *An image bound to its storage* (`load_writable_image_storage`): a ready-made firmware reads its one image from the slot, whose range the firmware itself states. What 0.1 owes of the commitment is the owner's to confirm (item 4).
+- *An image bound to its storage* (`load_writable_image_storage`): nothing listed exposes it. A ready-made firmware reads its one image from the slot, whose place its build states, `smlm` from its own copy of a file, and the page's board from a room that it gives away only once the program has ended; none takes an image's place from an input, and nothing writes those bytes while an engine lives (design §14, "Who owns the memory"). A build check refuses a further way in. Whether the loader's own refusal of a range that no catalog designates may therefore follow 0.1, with the catalog (M8.3f), is the owner's to confirm (item 4).
 - *Readers in what ships*: a trace, a schedule, a snapshot or an image that a shipped program reads is untrusted input, whether or not a page names the option, and item 12 fuzzes each.
 
 **Order.** Items 2, 4, 6, 8 on a host, 9 up to its board rows and to what waits for the owner's answers, Y1.1 and the measurements of 12 start at once and beside each other. The boards' rows of items 3, 5, 7 and 8 share the desk and run one board at a time. The longest chain is: the owner's answer on the download, the archive (1), the guide (2), the newcomer's trial (11), the fixes that it asks for, then the candidate build with its hardening, measurements and package (12), and the tag.
@@ -1469,7 +1469,7 @@ Decided by the project owner on 30 December 2026: a landing page with a board em
 | The owner's T-Deck, plugged in | E1.9a, then E1.9b |
 | The Developer ID certificate and notarization credentials for the macOS download (`macos_download_refused`) | F1.9b, item 1 of the first release |
 | A newcomer for the trial; the owner tries it until there is one (`stranger_tries_the_archive`) | F1.9c, item 11 |
-| What binds an image to its storage in 0.1 (`load_writable_image_storage`) | Item 4 |
+| Whether the loader's refusal of a range that no catalog designates follows 0.1 (`load_writable_image_storage`) | Item 4 |
 | A Matrix Portal S3, a HUB75 panel of 64 by 32 LEDs that shows two rows at a time, and a 5 V supply for it; nobody has one | E1.11, E1.13 |
 | Evidence for the bandwidth of the signal that the T-Deck's radio would send, and a second board with such a radio (`lora_send_us915`) | T1.7 |
 | Whether a board of the RP2350 has two firmware files, the M33's leading (`rp2350_two_firmware_files`) | P1.14 |

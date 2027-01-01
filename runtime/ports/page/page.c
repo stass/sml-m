@@ -11,7 +11,8 @@
  * SMLM_PAGE_SEED_UNJUDGED loads without the verdict; SMLM_PAGE_SEED_ANY_SIZE gives
  * room for an image of any size; SMLM_PAGE_SEED_WHOLE_RUN runs past the caller's grant
  * by nine more; SMLM_PAGE_SEED_CLOCK_BACK lets the clock decrease; and
- * SMLM_PAGE_SEED_TURN_LEFT leaves a turn of the recorder under way behind a program.
+ * SMLM_PAGE_SEED_TURN_LEFT leaves a turn of the recorder under way behind a program;
+ * SMLM_PAGE_SEED_ROOM_LENT gives away the room of a program that runs.
  */
 
 #include <stddef.h>
@@ -204,7 +205,10 @@ smlm_page_stop(void)
 uint8_t *
 smlm_page_room_for(uint32_t bytes)
 {
+#ifndef SMLM_PAGE_SEED_ROOM_LENT
+	/* The engine holds the room until it ends. */
 	smlm_page_stop();
+#endif
 #ifndef SMLM_PAGE_SEED_ANY_SIZE
 	if (bytes > IMAGE_BYTES)
 		return (NULL);

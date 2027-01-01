@@ -3925,7 +3925,10 @@ each test's comment names its seed).
   `.c`/`.h`/`.inc`/`.def` of the tree outside `runtime/test/`, other than
   `src/container.c` (must exist), naming
   `SMLM_IMAGE_HEADER_*` or `SMLM_IMAGE_DIRECTORY_RECORD_*`; tests exempt:
-  they write images; `object_access_chokepoint`: any C source or build
+  they write images; `image_storage_chokepoint`: any source but the hosts
+  named there calling `smlm_load`/`smlm_ready_load`, files `test_*` exempt: a
+  new host says first in design 14 what could write its image's storage;
+  `object_access_chokepoint`: any C source or build
   file but object.c + interp.c defining `SMLM_OBJECT_ACCESS`/
   `SMLM_INTERPRETER` (`#define`, `-D`, CMake definitions), tests
   included; `shape_table_chokepoint`: same for `SMLM_ADMISSION` but
@@ -5568,7 +5571,8 @@ Run from repo root.
   Bluetooth needs the settings, `CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE` (2 KB is enough here).
   A missed deadline = fault reason 3 (kernel oops). Case that measures w/o the radio first:
   `SMLM_ZEPHYR_TEST_STARTS_RADIO`. Flash: firmware's range = `slot0_partition` of `firmware/boards/`'s
-  overlay, `glue/flash.c` = the ranges are apart, `zephyr-nrf54l15-flash` = its seeds, rule
+  overlay, `glue/flash.c` = the ranges are apart, `zephyr-nrf54l15-flash` = its seeds,
+  `zephyr/slot_writer.rb ELF` = a ready-made firmware's one writer of flash (seed `zephyr-nrf54l15-writers`), rule
   `zephyr_flash` = no source of the port names the flash interface. Figures: `radio_stop`
   (stops, lengthening; limits at its top), `radio_masked`; `zephyr-nrf54l15-programs` also makes
   `radio_programs` (cycles before and beside the radio), `zephyr-nrf54l15-hours` an hour of sleeps

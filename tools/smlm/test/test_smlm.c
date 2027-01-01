@@ -367,6 +367,38 @@ smlm_refuses_unreadable(smlm_unit_t *unit)
 }
 
 /*
+ * The reader of an image's file gives a copy, which smlm judges and lends to the engine:
+ * a file that is written over once it was read changes none of it.
+ */
+static void
+smlm_keeps_a_read_image(smlm_unit_t *unit)
+{
+	uint8_t image[SMLM_SAMPLE_MAX];
+	section_file_t read = { .bytes = NULL };
+	char path[128];
+	uint8_t *other;
+	size_t size;
+
+	dir_open(unit);
+	size = yield_image(true, 0, NULL, image);
+	write_file(unit, "good", image, size);
+	path_of(path, "good");
+	SMLM_CHECK(unit, section_read("test_smlm", untrusted_string(path),
+	    size + 1, &read));
+	SMLM_CHECK(unit, read.size == size);
+
+	other = calloc(1, size);
+	SMLM_CHECK(unit, other != NULL);
+	if (other != NULL)
+		write_file(unit, "good", other, size);
+	SMLM_CHECK(unit, read.size == size &&
+	    memcmp(read.bytes, image, size) == 0);
+	free(other);
+	free(read.bytes);
+	dir_close(files, 6);
+}
+
+/*
  * A file one byte longer than the bound on an image: smlm refuses it for its
  * size, reading no more than the bound and one byte, before the verifier
  * sees it.  The file is sparse, so it costs no disk.
@@ -1354,6 +1386,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(smlm_refuses_container),
 	SMLM_UNIT_CASE(smlm_refuses_at_load),
 	SMLM_UNIT_CASE(smlm_refuses_unreadable),
+	SMLM_UNIT_CASE(smlm_keeps_a_read_image),
 	SMLM_UNIT_CASE(smlm_refuses_large),
 	SMLM_UNIT_CASE(smlm_usage),
 	SMLM_UNIT_CASE(smlm_board_refusals),

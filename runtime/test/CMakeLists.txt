@@ -4386,6 +4386,19 @@ set_tests_properties(container_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION
     "src/reads_header.c: names SMLM_IMAGE_HEADER_MAGIC_OFFSET")
 
+# Only these hosts load an image, each from storage that nothing writes while the
+# engine lives.
+add_test(NAME image_storage_chokepoint COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb image_storage ${smlm_root}
+    runtime/ports/readymade/start.c,runtime/ports/readymade/start.h,runtime/ports/rp2/ready.c,runtime/ports/zephyr/serve.c,runtime/ports/zephyr/app.c,runtime/ports/page/page.c,tools/smlm/smlm.c
+    runtime/include runtime/src runtime/test)
+add_test(NAME image_storage_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb image_storage
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_seeds/storage host.c)
+set_tests_properties(image_storage_chokepoint_seed_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "third/loads_elsewhere.c: names smlm_load")
+
 # Only the trace writer names the functions that build a trace record, so
 # every record is written through the one macro that asks for a reader first.
 add_test(NAME trace_record_chokepoint COMMAND ${SMLM_RUBY}

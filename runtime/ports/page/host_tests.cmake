@@ -14,7 +14,7 @@ smlm_page_board(smlm_page pico)
 foreach(seed IN ITEMS inverted unjudged any_size clock_back whole_run
     whole_period pulled half_turn no_library red_first no_latch one_short
     column_right any_address bit_exchanged no_sign turn_left row_shifted red_for_blue
-    led_right any_time)
+    led_right any_time room_lent)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_seed_${seed} pico SMLM_PAGE_SEED_${fault})
@@ -84,6 +84,7 @@ foreach(seed_case IN ITEMS
     "inverted|test_page|test_blinks|smlm_page_level.PIN. is"
     "unjudged|test_page|test_forbidden|smlm_page_start.CHANCE, 0. is 0, expected 2"
     "any_size|test_page|test_room|smlm_page_room_for.most . 1. == NULL"
+    "room_lent|test_page|test_room_of_a_program|smlm_page_run.GRANT. is"
     "clock_back|test_page|test_clock|smlm_page_level.PIN. is 2"
     "whole_period|test_parts|test_wave|smlm_page_light_share.&light, 10100. == 0.25"
     "pulled|test_parts|test_level_of_a_button|.smlm_page_button_level.true, true."

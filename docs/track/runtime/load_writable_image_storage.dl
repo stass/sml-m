@@ -8,8 +8,8 @@ item(id: :load_writable_image_storage, title: "Bind admitted images to host-desi
     from the range the trusted catalog designates for it, the catalog entry supplying the range,
     and refuses any other range before reading an image byte; the host guarantees the designated
     bytes stay readable and unchanged until the engine ends; the runtime copies no image bytes.
-    runtime/src/loader.c takes a bare pointer and size today: there is no catalog yet (G8a), so
-    nothing binds an image to its designated storage. Until G8a the bring-up path (host tests,
+    runtime/src/loader.c takes a bare pointer and size today: there is no catalog yet (M8.3f), so
+    nothing binds an image to its designated storage. Until then the bring-up path (host tests,
     smlm, QEMU at M2.7, a board at B1) designates its fixture storage explicitly. Evidence before
     closing (records:reviews/2026-12-17-image-storage-consult.md): an identical image at an
     undesignated address refused even though its digest matches; an overlapping or shortened range
@@ -17,16 +17,30 @@ item(id: :load_writable_image_storage, title: "Bind admitted images to host-desi
     source is changed; the counting test that smlm_load copies no image byte kept; each shipped
     device integration qualified against its memory map and writers (m55_image_storage_protection).
     A host test's own heap buffer is legitimate when the test owns and designates it: physical
-    writability is not the criterion. Blocks release.
+    writability is not the criterion.
 
-    Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
-    up item 4, as a security residual. Read in the code: G8a is closed, and smlm_load still
-    takes an image as bytes and a size alone (runtime/include/smlmicro.h, struct smlm_image), so
-    nothing binds an image to a range that a catalog designates. What 0.1 lists reaches the
-    loader in two ways: a ready-made firmware reads its one image from the slot, whose place its
-    chip's row of spec/slot states, and smlm reads a file into memory of its own. For the owner,
-    after a consult: whether 0.1 owes the qualification of each shipped firmware's slot against
-    whatever writes it while an engine lives, with the range's refusal following 0.1 beside the
-    catalog as a promise (recommended), or the range's refusal itself.
+    Read for the first release (31 December 2026; plan, "The first release", item 4): nothing that
+    0.1 lists exposes it. Each way in takes the image's place from its own build or allocation, never
+    from an input, and nothing writes the bytes after admission (design 14, "Who owns the memory"):
+    - the Pico, Pico W and Pico 2: the slot in flash, in place; the link check no_flash_routine
+      refuses a firmware with a flash routine (runtime/ports/rp2/firmware_check.rb);
+    - the nRF54L15-PDK, the nRF52840 Dongle and the micro:bit: the slot in flash, in place. ready.c
+      alone calls its writer, in the load mode and after an installation, and a start that wrote
+      makes no engine. The checks zephyr_flash and zephyr_slot hold our sources to that, and
+      runtime/ports/zephyr/slot_writer.rb the linked firmware, Zephyr's code included;
+    - the T-Deck: the slot in flash, mapped once before the kernel's threads. The vendor's start
+      runs flash code, before there is an engine; esp32s3_code.rb refuses any that its list does not
+      name. The ROM's loader writes after a reset alone;
+    - smlm: a copy of a regular file, as the test smlm_keeps_a_read_image shows;
+    - the page's board: one room, which the page's script writes before the start; the test
+      test_room_of_a_program asks for it while a program runs, which has ended by the answer.
+    The check image_storage_chokepoint refuses any further source that loads an image, tests aside.
+    Left is smlm_load's own refusal of a range that no catalog designates, with the evidence named
+    above. It guards a host that gets its ranges from elsewhere, and 0.1 lists none.
+    (1) It follows 0.1, with the catalog (M8.3f), as several apps in one firmware do; the
+    commitment stays in the design as it is (recommended). A security residual blocks a release by
+    the working agreement, so this is an exception that is the owner's to make. (2) 0.1 waits for it: M8.3f's selection
+    in the loader and its callers, for hosts that each have one image.
     """).
+  asks(question: "May the loader's own check that an image lies where the firmware's list of apps says follow 0.1, together with that list? Nothing in 0.1 exposes its absence: each firmware, smlm and the browser page fix the image's place themselves, and nothing writes it while a program runs. A security residual otherwise blocks a release, so a yes is an exception. Recommended: yes. Otherwise 0.1 waits for plan row M8.3f.").
 }

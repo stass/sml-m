@@ -73,7 +73,7 @@ comma = ,
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-writers zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -1583,7 +1583,8 @@ zephyr-app:
 # for each case, as $(BUILD)/zephyr/zephyr_<case>.elf for the board's runner:
 # the archives of the bare-metal port's build, linked by Zephyr's.
 zephyr-nrf54l15: $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused \
-    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash zephyr-nrf54l15-bluetooth \
+    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash zephyr-nrf54l15-writers \
+    zephyr-nrf54l15-bluetooth \
     zephyr-nrf54l15-ready
 
 zephyr-nrf54l15-archives: configure-nrf54l15
@@ -1741,6 +1742,7 @@ $(READY_TURNED:%=zephyr-ready-turned-%): zephyr-ready-turned-%: zephyr-nrf54l15-
 $(NRF54L15_READY:%=zephyr-%): zephyr-%: zephyr-nrf54l15-ready-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
 	$(call nrf54l15_ready_build,$*) $(if $(filter $(NRF54L15_FAILS),$*),$(call ready_seed,$*))
+	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/$*.elf'
 	$(RUBY) tools/zephyr/empty_slot.rb NRF54L15 '$(BUILD)/runtime/nrf54l15/gen/c/smlm_slot.h' \
 	    '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*/installs.hex'
 	$(RUBY) tools/zephyr/hex_range.rb 0 0xC3000 '$(BUILD)/zephyr/$*/installs.hex'
@@ -1758,6 +1760,11 @@ zephyr-nrf54l15-flash: zephyr-nrf54l15-archives
 	if $(call zephyr_firmware,fault,overlap) \
 	    -DEXTRA_DTC_OVERLAY_FILE=seed_overlap.overlay > /dev/null 2>&1; then exit 1; fi; \
 	    grep 'SML/M: a loaded program.*range shares flash with the storage' '$(BUILD)/zephyr/zephyr_overlap.log'
+
+# The seed of the one writer of flash: a firmware in which Zephyr stores settings.
+zephyr-nrf54l15-writers: zephyr-nrf54l15-radio_app
+	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/zephyr_radio_app.elf' 2>&1 | \
+	    grep 'settings_backend_init refers to flash_area_open'
 
 # The seed of the stack's bound: without the line that names a function of the
 # port among its caller's targets, no bound is given.
@@ -1909,6 +1916,7 @@ zephyr-dongle-ready: zephyr-dongle-archives
 	rm -f '$(BUILD)/zephyr/dongle_ready.hex'
 	$(call dongle_ready_build,dongle_ready)
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/dongle_ready.elf'
+	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/dongle_ready.elf'
 	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
 	$(call memory_figures,$(BUILD)/zephyr/dongle_ready,dongle,cortex-m4f)
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex'
@@ -1952,6 +1960,7 @@ endef
 $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
 	$(call microbit_ready_build,$*,$*)
+	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/$*.elf'
 	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
 	$(call memory_figures,$(BUILD)/zephyr/$*,microbit,cortex-m4f)
 	$(call microbit_ready_file,$*)

@@ -470,6 +470,26 @@ test_room(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_page_start(CHANCE, 0), SMLM_PAGE_START_NO_PROGRAM);
 }
 
+/*
+ * Whoever asks for room writes there, and the engine reads its image there: so the
+ * program has ended by then, whether there is room or none.
+ */
+static void
+test_room_of_a_program(smlm_unit_t *unit)
+{
+	static const uint32_t asked[] = { 1, SMLM_SLOT_RP2040_CAPACITY,
+	    SMLM_SLOT_RP2040_CAPACITY + 1, 0 };
+	image_t image;
+
+	blinker(unit, "GP15", 512, &image);
+	for (size_t i = 0; i < sizeof(asked) / sizeof(asked[0]); i++) {
+		SMLM_CHECK_EQ(unit, start(&image), SMLM_PAGE_START_STARTED);
+		SMLM_CHECK_EQ(unit, run_out(), SMLM_RUN_IDLE);
+		(void)smlm_page_room_for(asked[i]);
+		SMLM_CHECK_EQ(unit, smlm_page_run(GRANT), 0);
+	}
+}
+
 /* Words in memory, of which the last byte stays zero. */
 typedef struct words {
 	char	text[256];
@@ -1011,6 +1031,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_takes),
 		SMLM_UNIT_CASE(test_never_waits),
 		SMLM_UNIT_CASE(test_room),
+		SMLM_UNIT_CASE(test_room_of_a_program),
 		SMLM_UNIT_CASE(test_forbidden),
 		SMLM_UNIT_CASE(test_damaged),
 		SMLM_UNIT_CASE(test_not_on_board),
