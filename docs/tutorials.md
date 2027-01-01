@@ -26,6 +26,8 @@ Run. You need no board to begin.
 
 - [A button and a light](tutorials/a-button-and-a-light.md) on a Raspberry Pi Pico, in three steps.
 - [A room thermometer](tutorials/room-thermometer.md): a DHT11 and a small OLED screen, in five steps.
+- [An Asteroids-style game](tutorials/an-asteroids-style-game.md) on a panel of 64 by 32 color LEDs, in six steps, each
+  of which you can play.
 
 ## Games
 

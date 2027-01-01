@@ -366,7 +366,7 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 | All that a visitor of the first board can load: the compiler's module, that board's other examples and the notices too | 1 MB | 910 KB |
 | What the choice of another board adds, for each: its module and its examples' images | 110 KB | 90 KB, the Interstate 75 W; 109 KB, the micro:bit V2, a fifth of it the image of its game |
 
-A page of the guide is a visit of its own: with the styles, the letters and its pictures it takes at most 100 KB. It adds nothing to what the landing page loads. A tutorial whose first step runs on its board takes at most 300 KB, as the first screen does, and now 226 KB. Each further step adds its image, 1 to 2 KB for a few lines, and its picture, 4 KB; the compiler comes with the first change.
+A page of the guide is a visit of its own: with the styles, the letters and its pictures it takes at most 100 KB. It adds nothing to what the landing page loads. A tutorial whose first step runs on its board takes at most 300 KB, as the first screen does, and now 227 KB at the most. Each further step adds its image, 1 to 2 KB for a few lines and 8 KB for a game of 150, and its picture, 1 to 4 KB; the compiler comes with the first change.
 
 The site without the guide is 1,109 KB, all of which only a visitor of every board loads. Which files are another board's follows from the list of boards that the site is built from. `make check-web` holds each bound, and that the files of a board are not asked for before a program for it is chosen.
 

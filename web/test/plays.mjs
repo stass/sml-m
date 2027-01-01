@@ -3,15 +3,26 @@
 // How each step of a tutorial is played, by its program's name: what a hand does and what the
 // parts then show, in the order of time, each row with its thousandths of a second since the
 // start.  A device is called as the step's project file calls it.  A light shows the share
-// of its brightness, from 0 to 1.
+// of its brightness, from 0 to 1, and a panel the colors of some of its LEDs, each by its
+// place from the left and from the top: { "35 16": WHITE }.
 //
 //	[MS, does, DEVICE, WHAT, VALUE]     WHAT as spec/page has it
 //	[MS, sees, { DEVICE: READING }]
+//	[MS, says, TEXT]                    the last line that the program has said by then
 //	[MS, pictured]                      the picture of the step is the board of this moment
 
 export const does = "does";
 export const sees = "sees";
+export const says = "says";
 export const pictured = "pictured";
+
+// The colors of the game on a panel: the ship, its flame, a rock, a shot, the score.
+const WHITE = [140, 140, 140];
+const ORANGE = [160, 50, 0];
+const BROWN = [100, 60, 25];
+const YELLOW = [160, 130, 0];
+const GREEN = [0, 110, 0];
+const DARK = [0, 0, 0];
 
 export const plays = {
   "tutorials/a-button-and-a-light/1/light": [
@@ -128,5 +139,73 @@ export const plays = {
   ],
   "tutorials/parts/ssd1306/2/hello": [
     [500, pictured],
+  ],
+  "tutorials/asteroids-style-game/1/game": [
+    [200, sees, { panel: { "32 13": WHITE, "32 19": DARK } }],
+    [300, does, "turn", "pressed", 1],
+    [700, sees, { panel: { "34 18": WHITE, "32 13": DARK } }],
+    [700, pictured],
+    [800, does, "turn", "pressed", 0],
+    [1000, sees, { panel: { "33 19": WHITE } }],
+    [1400, sees, { panel: { "33 19": WHITE } }],
+  ],
+  // It drifts on when the button is let go, and comes back at the lower edge.
+  "tutorials/asteroids-style-game/2/game": [
+    [300, does, "turn", "pressed", 1],
+    [430, does, "turn", "pressed", 0],
+    [600, does, "push", "pressed", 1],
+    [900, sees, { panel: { "34 13": WHITE, "31 16": ORANGE } }],
+    [900, pictured],
+    [1000, does, "push", "pressed", 0],
+    [3000, sees, { panel: { "52 27": WHITE, "31 16": DARK } }],
+    [4200, sees, { panel: { "62 17": WHITE } }],
+  ],
+  // One rock flies over the lower edge.
+  "tutorials/asteroids-style-game/3/game": [
+    [200, sees, { panel: { "10 2": BROWN, "51 19": BROWN } }],
+    [300, does, "turn", "pressed", 1],
+    [430, does, "turn", "pressed", 0],
+    [900, does, "push", "pressed", 1],
+    [1250, does, "push", "pressed", 0],
+    [1700, sees, { panel: { "14 4": BROWN, "48 24": BROWN, "48 2": BROWN, "38 9": WHITE } }],
+    [1700, pictured],
+    [8000, sees, { panel: { "32 24": BROWN } }],
+  ],
+  // The first shot went up from 32 6, and is gone after twelve frames.
+  "tutorials/asteroids-style-game/4/game": [
+    [200, sees, { panel: { "32 6": YELLOW } }],
+    [300, does, "turn", "pressed", 1],
+    [430, does, "turn", "pressed", 0],
+    [900, does, "push", "pressed", 1],
+    [1225, sees, { panel: { "39 8": YELLOW, "32 15": ORANGE } }],
+    [1225, pictured],
+    [1250, does, "push", "pressed", 0],
+    [2600, sees, { panel: { "49 30": YELLOW, "32 26": DARK } }],
+  ],
+  // A rock of each size is there, and when the last one is hit the two of the start come again.
+  "tutorials/asteroids-style-game/5/game": [
+    [200, sees, { panel: { "0 0": DARK } }],
+    [2900, does, "turn", "pressed", 1],
+    [3400, does, "turn", "pressed", 0],
+    [5000, sees, { panel: { "2 0": GREEN, "3 0": DARK, "24 10": BROWN, "46 10": BROWN, "35 9": BROWN } }],
+    [5000, pictured],
+    [7400, does, "turn", "pressed", 1],
+    [9300, does, "turn", "pressed", 0],
+    [24000, sees, { panel: { "13 0": GREEN, "14 0": DARK, "14 4": BROWN, "48 24": BROWN } }],
+    [25000, does, "turn", "pressed", 1],
+    [25800, does, "turn", "pressed", 0],
+    // A program that measures no way over an edge has not hit this one.
+    [27000, sees, { panel: { "14 0": GREEN, "15 0": DARK } }],
+  ],
+  // The second wave has three rocks.  One hits the ship, and the next game begins.
+  "tutorials/asteroids-style-game/6/game": [
+    [200, sees, { panel: { "32 13": WHITE } }],
+    [2300, does, "turn", "pressed", 1],
+    [5300, does, "turn", "pressed", 0],
+    [29000, sees, { panel: { "13 0": GREEN, "14 0": DARK, "4 2": BROWN, "56 9": BROWN, "7 22": BROWN } }],
+    [34400, sees, { panel: { "20 0": GREEN, "32 16": DARK } }],
+    [34400, pictured],
+    [37000, sees, { panel: { "32 13": WHITE, "0 0": DARK } }],
+    [37000, says, "score 21"],
   ],
 };

@@ -1,0 +1,12 @@
+item(id: :page_pin_click_lost_once_in_firefox, title: "Once in Firefox a pin that was clicked on the Pico's page did not show its card", severity: :low) {
+  serves(criterion: "0.1: a guide on the website").
+  tag(name: :tooling).
+  body(text: """
+    web/test/browsers.mjs, "a pin that is pressed shows its card", firefox, 1440 wide: once in a run of
+    make check-web the address had no pin's name 20 seconds after the click. The whole file
+    passed when it was run again on the same site. The test did not say so itself: what until() adds to its
+    message (visitor.mjs, text()) is the text of an element that a page without a player has not, so it ended
+    with "document.getElementById(...) is null". First that message, which then names the pin; then
+    whether a click that comes before the page stands still is lost. See page_run_lost_once_in_firefox.
+  """).
+}

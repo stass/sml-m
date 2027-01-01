@@ -22,10 +22,10 @@ import { madeCompiler } from "./compiler.mjs";
 import { drawnAlone, drawnPanel } from "./drawn.mjs";
 import { elementOf, Stand } from "./elements.mjs";
 import { meeting } from "./meeting.mjs";
-import { does, pictured, plays, sees } from "./plays.mjs";
+import { does, pictured, plays, says, sees } from "./plays.mjs";
 
 const { SITE, SMLMC, WORK } = process.env;
-const { library, takes } = await import(pathToFileURL(join(SITE, "page_tables.js")));
+const { constants, library, takes } = await import(pathToFileURL(join(SITE, "page_tables.js")));
 const { madePico } = await import(pathToFileURL(join(SITE, "pico.js")));
 const { madeInterstate75w } = await import(pathToFileURL(join(SITE, "interstate75w.js")));
 const { madeMicrobit } = await import(pathToFileURL(join(SITE, "microbit.js")));
@@ -57,6 +57,20 @@ function pictureIn(at, board) {
   return BOARDS[board](elementOf(drawn), { buttons: [new Stand(), new Stand()], potentiometer: new Stand() });
 }
 
+// Holds what a device shows to what a play has of it: a number, or the colors of some LEDs of a
+// panel.
+function holds(reading, expected, place) {
+  if (typeof expected === "number") {
+    // A frame sees some periods of a wave and a part of one.
+    return assert.ok(Math.abs((reading ?? 0) - expected) < 0.01, `${place} shows ${reading ?? 0}, not ${expected}`);
+  }
+  for (const [led, color] of Object.entries(expected)) {
+    const [column, row] = led.split(" ").map(Number);
+    const first = 3 * (constants.panelColumns * row + column);
+    assert.deepEqual([...reading.subarray(first, first + 3)], color, `${place}, the LED ${led}`);
+  }
+}
+
 // Plays the program of a step: holds it to what is to be seen, and to no mistake that the
 // board tells of, and gives its picture.
 async function played(step, program) {
@@ -68,6 +82,7 @@ async function played(step, program) {
   let placed = false;
   let drawn;
   function passTo(ms) {
+    assert.ok(ms >= from, `the play of ${step.name} goes back in time, from ${from} ms to ${ms}`);
     it.pass((ms - from) * 1000);
     from = ms;
     if (!placed) picture.place(it.bench());
@@ -83,6 +98,7 @@ async function played(step, program) {
     assert.ok(device >= 0, `${step.name} has no device ${name}`);
     return device;
   };
+  const saidBy = (who) => it.lines.filter(({ by }) => by === who).map(({ text }) => Buffer.from(text).toString());
   for (const [ms, act, ...what] of plays[step.name]) {
     passTo(ms);
     if (act === does) {
@@ -92,18 +108,17 @@ async function played(step, program) {
       if (how === "pressed") picture.press(buttons().indexOf(device), value === 1);
       if (how === "turn") picture.turn(value / takes.turn.high);
     } else if (act === sees) {
-      for (const [name, reading] of Object.entries(what[0])) {
+      for (const [name, expected] of Object.entries(what[0])) {
         deviceOf(name);
-        const shows = shown.get(name) ?? 0;
-        // A frame sees some periods of a wave and a part of one.
-        const isSo = Math.abs(shows - reading) < 0.01;
-        assert.ok(isSo, `${step.name} at ${ms} ms: ${name} shows ${shows}, not ${reading}`);
+        holds(shown.get(name), expected, `${step.name} at ${ms} ms: ${name}`);
       }
+    } else if (act === says) {
+      assert.equal(saidBy("program").at(-1), what[0], `${step.name} at ${ms} ms`);
     } else if (act === pictured) {
       drawn = fileNow();
     }
   }
-  const told = it.lines.filter(({ by }) => by === "board").map(({ text }) => Buffer.from(text).toString());
+  const told = saidBy("board");
   assert.deepEqual([...told, ...it.words], [], `${step.name}: the board tells of a mistake`);
   assert.ok(drawn !== undefined, `the play of ${step.name} names no moment for its picture`);
   return drawn;

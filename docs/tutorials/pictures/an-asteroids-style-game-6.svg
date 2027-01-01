@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="276" viewBox="0 -176 336 276">
+<style>
+:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; }
+svg { fill: var(--ink); }
+svg:root { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 62%; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.usb { fill: var(--pale); }
+.pad, .silk { fill: var(--sun); }
+.usb { stroke: var(--ink); stroke-width: 1.6; }
+.cable { stroke: var(--ink); stroke-width: 13; fill: none; }
+.chip { fill: none; stroke: var(--sun); stroke-width: 1.1; }
+.silk.name { font: 900 13px Shoulders, Impact, sans-serif; }
+.ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
+.lines { stroke: var(--ink); stroke-width: .8; }
+[data-part=button] .cap { fill: var(--red); }
+</style>
+<rect x="0" y="-176" width="336" height="276" fill="var(--sun)"/>
+<rect y="-176" width="336" height="176" fill="var(--ink)"/>
+<g transform="translate(8 -168) scale(0.3125)" stroke-width="13.2" stroke-linecap="round">
+<rect width="1024" height="512" fill="#14110C"/>
+<path stroke="rgb(36 31 23)" stroke-dasharray="0 16" d="M8 8H1017M8 24H1017M8 40H1017M8 56H1017M8 72H1017M8 88H1017M8 104H1017M8 120H1017M8 136H1017M8 152H1017M8 168H1017M8 184H1017M8 200H1017M8 216H1017M8 232H1017M8 248H1017M8 264H1017M8 280H1017M8 296H1017M8 312H1017M8 328H1017M8 344H1017M8 360H1017M8 376H1017M8 392H1017M8 408H1017M8 424H1017M8 440H1017M8 456H1017M8 472H1017M8 488H1017M8 504H1017"/>
+<path stroke="rgb(36 175 23)" d="M8 8h0M24 8h0M40 8h0M56 8h0M72 8h0M88 8h0M104 8h0M120 8h0M136 8h0M152 8h0M168 8h0M184 8h0M200 8h0M216 8h0M232 8h0M248 8h0M264 8h0M280 8h0M296 8h0M312 8h0M328 8h0"/>
+<path stroke="rgb(168 133 88)" d="M696 8h0M728 8h0M72 24h0M104 24h0M696 24h0M712 24h0M728 24h0M72 40h0M88 40h0M104 40h0M360 120h0M376 120h0M392 120h0M360 136h0M392 136h0M360 152h0M376 152h0M392 152h0M600 200h0M664 216h0M680 248h0M680 280h0M680 312h0M648 344h0M664 344h0M600 360h0M632 360h0M584 392h0M584 424h0M504 440h0M568 440h0M520 456h0M536 456h0M552 456h0M568 472h0M584 472h0M600 472h0M568 488h0M600 488h0M568 504h0M584 504h0M600 504h0M696 504h0M712 504h0M728 504h0"/>
+<path stroke="rgb(208 122 23)" d="M488 104h0M520 104h0M552 104h0M456 120h0M488 120h0M520 120h0M552 120h0M584 120h0M424 136h0M472 136h0M488 136h0M520 136h0M552 136h0M568 136h0M616 136h0M408 152h0M440 152h0M456 152h0M472 152h0M504 152h0M520 152h0M536 152h0M568 152h0M584 152h0M600 152h0M632 152h0M392 168h0M424 168h0M456 168h0M472 168h0M568 168h0M584 168h0M616 168h0M648 168h0M408 184h0M440 184h0M600 184h0M632 184h0M376 200h0M408 200h0M424 200h0M616 200h0M632 200h0M664 200h0M392 216h0M408 216h0M424 216h0M616 216h0M632 216h0M648 216h0M360 232h0M376 232h0M392 232h0M648 232h0M664 232h0M680 232h0M408 248h0M632 248h0M360 264h0M376 264h0M392 264h0M408 264h0M632 264h0M648 264h0M664 264h0M680 264h0M408 280h0M632 280h0M360 296h0M376 296h0M392 296h0M648 296h0M664 296h0M680 296h0M392 312h0M408 312h0M424 312h0M616 312h0M632 312h0M648 312h0M376 328h0M408 328h0M424 328h0M616 328h0M632 328h0M664 328h0M408 344h0M440 344h0M600 344h0M632 344h0M392 360h0M424 360h0M456 360h0M472 360h0M568 360h0M584 360h0M616 360h0M648 360h0M408 376h0M440 376h0M456 376h0M472 376h0M504 376h0M520 376h0M536 376h0M568 376h0M584 376h0M600 376h0M632 376h0M424 392h0M472 392h0M488 392h0M520 392h0M552 392h0M568 392h0M616 392h0M456 408h0M488 408h0M520 408h0M552 408h0M584 408h0M488 424h0M520 424h0M552 424h0"/>
+<path stroke="rgb(208 189 23)" d="M168 264h0"/>
+</g>
+<path class="cable" d="M286 57h900"></path>
+<rect class="plug" x="274" y="47" width="18" height="20"></rect>
+<rect class="pcb" x="70" y="14" width="196" height="81"></rect>
+<g data-part="panel"><rect class="ribbon" x="128" y="-1" width="80" height="27"></rect><path class="lines" d="M133 -1v27M138 -1v27M143 -1v27M148 -1v27M153 -1v27M158 -1v27M163 -1v27M168 -1v27M173 -1v27M178 -1v27M183 -1v27M188 -1v27M193 -1v27M198 -1v27M203 -1v27"></path><rect class="pad" x="124" y="22" width="88" height="15"></rect><rect class="bore" x="131" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="141" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="151" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="161" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="171" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="181" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="191" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="201" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="131" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="141" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="151" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="161" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="171" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="181" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="191" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="201" y="30.5" width="3.4" height="3.4"></rect><text class="silk" x="226" y="30" font-size="6">HUB75</text></g>
+<rect class="usb" x="252" y="43" width="24" height="28"></rect>
+<rect class="usb" x="62" y="44" width="14" height="26"></rect>
+<g class="silk"><text class="silk" x="97" y="51" font-size="6">SDA</text><rect class="pad" x="77" y="49.6" width="9" height="2.8"></rect></g>
+<g class="silk"><text class="silk" x="97" y="63" font-size="6">SCL</text><rect class="pad" x="77" y="61.6" width="9" height="2.8"></rect></g>
+<rect class="chip" x="116" y="44" width="22" height="20"></rect>
+<text class="silk" x="127" y="54" font-size="5.2">RP2350</text>
+<text class="silk name" x="195" y="54" font-size="13">Interstate 75 W</text>
+<g data-part="button" class=""><circle class="body" cx="94" cy="81" r="7"></circle><circle class="cap" cx="94" cy="81" r="5"></circle><text class="silk" x="105" y="81" font-size="6">A</text></g>
+<g data-part="button"><circle class="body" cx="122" cy="81" r="7"></circle><circle class="cap" cx="122" cy="81" r="5"></circle><text class="silk" x="133" y="81" font-size="6">B</text></g>
+<g data-part="button"><circle class="body" cx="150" cy="81" r="7"></circle><circle class="cap" cx="150" cy="81" r="5"></circle><text class="silk" x="166" y="81" font-size="6">BOOT</text></g>
+<g><rect class="pad" x="200" y="76" width="10" height="10"></rect><circle class="lens" cx="205" cy="81" r="3.6" fill="#000"></circle><text class="silk" x="219" y="81" font-size="6">LED</text></g>
+</svg>

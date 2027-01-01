@@ -200,6 +200,11 @@ const tutorials: readonly Page[] = [
     description: "What to make with a Raspberry Pi Pico and a kit: a room thermometer, a rainbow, a servo on a knob, small games. Each says what you need and whether it was seen on a board, and many run in your browser.",
   },
   {
+    file: "docs/tutorials/an-asteroids-style-game.md", at: "tutorials/asteroids-style-game/", board: "interstate75w",
+    title: "An Asteroids-style game on a 64x32 RGB LED matrix, in your browser",
+    description: "Make a game on an RGB LED matrix in six steps: a ship that turns and drifts, rocks that break, shots and a score. You play and change each step in the page.",
+  },
+  {
     file: "docs/language/games.md", at: "tutorials/small-games/",
     title: "Make a small game on an OLED screen, step by step",
     description: "Build a game with a ball and a bat in four steps, then a snake, a ship among rocks, a road race and more, on a Raspberry Pi Pico, a micro:bit or a T-Deck.",

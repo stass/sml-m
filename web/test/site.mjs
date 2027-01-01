@@ -165,7 +165,7 @@ test("the site is within its budget of bytes, and a module without its optimizat
   assert.ok(tutorials.length > 0);
   assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board", ...tutorials]);
   assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
-  assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds"]);
+  assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds", "tutorials/asteroids-style-game/index.html with its board"]);
   assert.deepEqual(over("microbit.wasm"), ["what microbit adds"]);
 });
 

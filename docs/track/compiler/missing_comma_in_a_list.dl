@@ -1,0 +1,9 @@
+item(id: :missing_comma_in_a_list, title: "A forgotten comma between two elements of a list is read as a call, and the message does not name the comma", severity: :low) {
+  body(text: """
+    [({x = 0}, 5) ({x = 1}, 5)] is answered with "what stands here is no function but a value of type
+    {x : int} * int, and what follows it at 1:27 is read as its argument: a ; or an operator is missing
+    between the two". Seen by a reader of the tutorial of the game on a panel who added a third rock:
+    there it is a comma that is missing. Directly inside of brackets, and inside of parentheses that
+    hold a tuple, the message could name the comma first. See missing_comma_marked_at_a_later_use.
+  """).
+}
