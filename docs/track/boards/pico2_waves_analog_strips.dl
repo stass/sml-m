@@ -1,0 +1,40 @@
+item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no Analog.input and no ColorLed.strip, which the Pico has", severity: :medium) {
+  serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
+  tag(name: :portability).
+  tag(name: :hypothesis).
+  body(text: """
+    The owner's answer of 31 December 2026 to "May I add dimming, analog inputs and LED strips on
+    the Pico 2 to the 0.1 scope and start on them?": yes. Design 35, "Waves, analog inputs and
+    color LEDs", has the decision, and plan rows P1.18 to P1.25 build it; it is item 13 of the
+    plan's section "The first release".
+
+    The RP2040's drivers serve both chips (runtime/ports/rp2: pwm.c, analog.c, color_led.c), and
+    the Pico 2's table takes the Pico's lists of contacts (pico_contacts.h), so a line of a
+    project file is the same on both boards. The chip's header already has the counter of a pad,
+    the first analog pad and the line of the PWM block's interrupt, and the strip's generator is
+    in the chip's build for the Interstate 75 W's color LED. One thing in shared code holds the
+    slices' driver to the RP2040: a wave's counts are computed from a cycle of 8 ns
+    (pwm_wave.h), and a static assertion in pwm_block.h refuses the RP2350's 150 MHz, whose
+    cycle is 6 2/3 ns. Plan row P1.18 changes that arithmetic for both chips.
+
+    Read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip, and shown by
+    no run; each is an idea below with the row that settles it. Computed, from the drivers'
+    objects of the RP2040's build and the Interstate 75 W's: under 3 KiB of SRAM for the three
+    kinds and the sensor, and about 1.8 KiB of the engine's tables for the 66 entries.
+
+    Owed by hand, and no part of the item's proof: a strip, a knob and a servo wired to a Pico 2.
+    A page says "not tried" of each until a person has tried it.
+    """).
+  idea(name: :stopped_slice_takes_wrap_at_once,
+       claim: "A stopped slice of the RP2350 goes by a new wrap at once and by a new level only when it wraps, as the RP2040's does, which section 23's load of a period rests on and neither chip's datasheet states; settled by plan row P1.21, which holds every low time between two waves on a Pico 2 to that of a load, in each mode",
+       verdict: :untested, evidence: "").
+  idea(name: :analog_pad_does_not_leak_on_a2,
+       claim: "With its input buffer off, an analog pad of a chip of revision A2 does not leak (erratum E9), so the converter reads the lower rail under the pad's own pull-down; settled by plan row P1.22 on the Pico 2, whose chip is of that revision, with the input left on as the seed",
+       verdict: :untested, evidence: "").
+  idea(name: :no_pad_held_through_a_reset,
+       claim: "A pad that a wave drives high is pulled low at once by a watchdog's reset and stays so in the ROM's loader, since our firmware leaves no pad isolated (datasheet 9.3 and 9.7); the start is written for the other reading, that the pad holds until the next start. Settled by plan row P1.24: the converter reads the pad before the next firmware's start writes a pad",
+       verdict: :untested, evidence: "").
+  idea(name: :arena_floor_holds_with_three_kinds,
+       claim: "With the three kinds and the sensor in the Pico 2's table the least arena of the chip is near 428 KiB, in the RISC-V mode, and the floor of 424 KiB holds; settled by the links of plan row P1.20 in both modes",
+       verdict: :untested, evidence: "").
+}
