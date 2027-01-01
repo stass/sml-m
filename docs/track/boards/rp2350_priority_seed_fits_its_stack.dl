@@ -13,4 +13,5 @@ item(id: :rp2350_priority_seed_fits_its_stack, title: "The RISC-V firmware's see
     gets a stack of the shipped one's bound, computed and not written down, or the seed states
     the bound that it must reach.
     """).
+  closed(as: :done, note: "The firmware with the seed has a stack of the bound of the same firmware without it, which the build reads from that one's stack report, and the seed gives the inputs' line a number that no other line has, so the bound always grows by a handler at least. The same on the RP2040 and on both kinds of the RP2350's cores, and for the seed of a large interrupt entry. What moved the bound is the loader's pass over a table of messages, whose frame is 16 bytes smaller.").
 }

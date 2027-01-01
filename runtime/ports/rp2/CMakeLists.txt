@@ -248,7 +248,8 @@ endforeach()
 # definitions.  Its build identifier is the first word of the SHA-256 of its
 # name, as the other boards' firmware's, written beside the ELF as ELF.build
 # for the runner.  Its stack is 4 KB unless its SMLM_STACK_BYTES property
-# says otherwise.  Its link leaves the engine's arena at least 128 KiB, or
+# says otherwise, or its SMLM_STACK_FILE property names a file that holds the link's
+# argument for it.  Its link leaves the engine's arena at least 128 KiB, or
 # what its SMLM_ARENA_BYTES property says.  What runs once stays in flash, as the
 # list names it that its SMLM_ONCE_LIST property says, the chip's SMLM_CHIP_ONCE_LIST
 # by default, unless its SMLM_ALL_IN_RAM property is set; the board's table does in
@@ -265,6 +266,9 @@ function(smlm_rp2_link_unchecked name source port deadline_us)
 	string(SHA256 build ${name})
 	string(SUBSTRING ${build} 0 8 build)
 	set(once ${smlm_rp2_once}/$<TARGET_PROPERTY:${name},SMLM_ONCE_LIST>)
+	set(stack_file $<TARGET_PROPERTY:${name},SMLM_STACK_FILE>)
+	set(stack_bytes $<TARGET_PROPERTY:${name},SMLM_STACK_BYTES>)
+	set(stack_bytes $<IF:$<BOOL:${stack_bytes}>,${stack_bytes},4096>)
 	add_executable(${name} ${source})
 	smlm_chip_image(${name})
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
@@ -279,7 +283,7 @@ function(smlm_rp2_link_unchecked name source port deadline_us)
 	    -Wl,--gc-sections
 	    -Wl,--orphan-handling=error
 	    -Wl,-Map,$<TARGET_FILE:${name}>.map
-	    -Wl,--defsym=SMLM_RP2_STACK_BYTES=$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_STACK_BYTES>>,$<TARGET_PROPERTY:${name},SMLM_STACK_BYTES>,4096>
+	    -Wl,$<IF:$<BOOL:${stack_file}>,@${stack_file},--defsym=SMLM_RP2_STACK_BYTES=${stack_bytes}>
 	    -Wl,--defsym=SMLM_RP2_ARENA_BYTES=$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ARENA_BYTES>>,$<TARGET_PROPERTY:${name},SMLM_ARENA_BYTES>,131072>)
 	set_target_properties(${name} PROPERTIES SUFFIX .elf
 	    SMLM_ONCE_LIST ${SMLM_CHIP_ONCE_LIST}
@@ -336,7 +340,7 @@ function(smlm_rp2_bound name)
 	endif()
 	smlm_stack_bound(${name} ${bound} SEED)
 	smlm_building_test(${name}_stack ${name}_stack
-	    "stack bound: ${ARGV1}")
+	    "${name}[.]elf: stack bound: ${ARGV1}")
 endfunction()
 
 # The decisions and words of the ready-made firmware, which a test firmware that
@@ -473,9 +477,23 @@ function(smlm_rp2_ready_taking_drivers name file tables board)
 	smlm_rp2_lies_in_row(${firmware} ${name})
 endfunction()
 
-# A seed: one whose stack its bound must refuse as too small.
-function(smlm_rp2_ready_overfull name engine tables board)
+# A seed that takes more of the stack than sound, the firmware that differs from it by the
+# seed alone: its stack is the bound of sound, read from that one's report and rounded up
+# to the 8 bytes that a stack is aligned to, fewer than any handler's frame.  So its own
+# bound must refuse it, whatever the chip's ready-made firmwares have.
+function(smlm_rp2_ready_overfull name sound engine tables board)
 	smlm_rp2_ready_for_check(${name} ${engine} "${tables}" "${board}" ${ARGN})
+	set(report ${CMAKE_CURRENT_BINARY_DIR}/${sound}.stack)
+	set(file ${CMAKE_CURRENT_BINARY_DIR}/${name}.stack_bytes)
+	add_custom_command(OUTPUT ${file}
+	    COMMAND sed -n
+	        "s/^main stack: bound \\([0-9]*\\) bytes,.*/--defsym=SMLM_RP2_STACK_BYTES=(\\1+7)\\&~7/p"
+	        ${report} > ${file}
+	    DEPENDS ${report} VERBATIM)
+	# The link depends on the file; the target makes CMake write its rule.
+	add_custom_target(${name}_stack_bytes DEPENDS ${file})
+	set_target_properties(${name} PROPERTIES SMLM_STACK_FILE ${file})
+	set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS ${file})
 	smlm_rp2_bound(${name} "stack_below_bound: the main stack")
 endfunction()
 
@@ -514,11 +532,13 @@ endfunction()
 # The seeds of the checks of what an interrupt may do, on a board of the chip.  One
 # whose input pins' handler has a priority of its own, so that it may interrupt USB's:
 # the stack that holds one of the two is too small.  And one where it reads the table
-# of kinds, which lies in flash.
+# of kinds, which lies in flash.  The ready_unseeded firmware is the same without a seed.
 function(smlm_rp2_handler_seeds tables board)
-	set(name ${SMLM_CHIP}_ready_seed_priority_apart)
-	smlm_rp2_ready_overfull(${name} engine "${tables};priorities.c" "${board}"
-	    SMLM_RP2_SEED_PRIORITY_APART)
+	set(sound ${SMLM_CHIP}_ready_unseeded)
+	smlm_rp2_ready_for_check(${sound} engine "${tables}" "${board}")
+	smlm_rp2_bound(${sound})
+	smlm_rp2_ready_overfull(${SMLM_CHIP}_ready_seed_priority_apart ${sound} engine
+	    "${tables};priorities.c" "${board}" SMLM_RP2_SEED_PRIORITY_APART)
 	smlm_rp2_ready(ready_seed_kinds_in_handler ${tables} "${board}"
 	    SMLM_RP2_SEED_KINDS_IN_HANDLER)
 	set(name ${SMLM_CHIP}_ready_seed_kinds_in_handler)

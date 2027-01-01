@@ -5939,6 +5939,8 @@ Run from repo root.
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
   `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line
   left out of `priorities.c` has the engine alarm's, and the bound may not show it.
+  A seed that must go deeper (`smlm_rp2_ready_overfull`) gets as its stack the bound of its
+  unseeded twin, `CHIP_ready_unseeded.stack`, never `SMLM_CHIP_READY_STACK`.
 * The RP2040's ready-made firmwares copy only their program's drivers (`rp2/drivers.h`: one row at
   the arena's end, `.drivers` in `rp2040.ld`). What lies in which kind's part is derived
   (`rp2/driver_code.rb`) for each board from links `rp2040_BOARD_to_KIND` (`BOARD` = `ready`,

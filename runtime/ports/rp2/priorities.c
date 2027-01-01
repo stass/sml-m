@@ -43,8 +43,12 @@ const uint8_t smlm_rp2_priorities[SMLM_CORE_LINES] = {
 #ifndef SMLM_RP2_SEED_PRIORITY_APART
 	[IO_IRQ_BANK0] = LAST,
 #else
-	/* Seeded fault: an input's handler that interrupts USB's. */
-	[IO_IRQ_BANK0] = WAKE,
+	/*
+	 * Seeded fault: an input's handler that interrupts USB's.  No other line has its
+	 * number, so the bound counts one handler more, whatever each of them takes.  A
+	 * core that reads the two highest bits alone takes it for WAKE, before USB's too.
+	 */
+	[IO_IRQ_BANK0] = (WAKE + LAST) / 2,
 #endif
 	[I2C0_IRQ] = LAST,
 	[I2C1_IRQ] = LAST,

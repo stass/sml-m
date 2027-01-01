@@ -241,7 +241,7 @@ if(NOT SMLM_CORE STREQUAL "hazard3")
 endif()
 smlm_rp2_handler_seeds(rp2350/board_pico2.c
     "Raspberry Pi Pico 2${smlm_rp2350_mode}")
-set_target_properties(rp2350_ready_seed_priority_apart
+set_target_properties(rp2350_ready_unseeded rp2350_ready_seed_priority_apart
     rp2350_ready_seed_kinds_in_handler PROPERTIES SMLM_ONCE_LIST ready_pico2)
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
@@ -278,16 +278,15 @@ foreach(seed_finding IN ITEMS "links_elsewhere|the block links to 0x"
 	    PASS_REGULAR_EXPRESSION "${finding}")
 endforeach()
 
-# An interrupts' entry that takes more of the stack than the ready-made firmware has
-# above its bound.
+# An interrupts' entry that takes more of the stack than the one that ships.
 if(SMLM_CORE STREQUAL "hazard3")
 	smlm_rp2_start(large_entry SMLM_HAZARD3_SEED_LARGE_ENTRY)
 	add_library(smlm_rp2_large_entry_engine INTERFACE)
 	target_link_libraries(smlm_rp2_large_entry_engine INTERFACE
 	    smlm_rp2_large_entry smlm_rp2_engine)
 	set(name rp2350_ready_seed_large_entry)
-	smlm_rp2_ready_overfull(${name} large_entry_engine rp2350/board_pico2.c
-	    "Raspberry Pi Pico 2${smlm_rp2350_mode}")
+	smlm_rp2_ready_overfull(${name} rp2350_ready_unseeded large_entry_engine
+	    rp2350/board_pico2.c "Raspberry Pi Pico 2${smlm_rp2350_mode}")
 	set_target_properties(${name} PROPERTIES SMLM_ONCE_LIST ready_pico2)
 	return()
 endif()
