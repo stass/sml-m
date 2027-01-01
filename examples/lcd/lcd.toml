@@ -1,0 +1,9 @@
+# On a Raspberry Pi Pico:
+#   a display of 16 or 20 characters in a line with a small board of four pins at its back:
+#   its VCC to 3V3, GND to GND, SDA to GP4 and SCL to GP5.
+# Never VCC to VBUS: its board would put 5 V on two pins, which can destroy the Pico.
+libraries = ["lcd"]
+
+[devices]
+lcd = { at = "I2C", address = 0x27 }
+chip = "TEMPERATURE"

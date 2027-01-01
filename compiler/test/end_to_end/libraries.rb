@@ -4,7 +4,7 @@
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, the one of a
 # joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280,
-# veml7700 and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
+# veml7700, lcd and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
 # the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
 # given, the end that it goes to, and what a part is sent:
 #
@@ -30,6 +30,8 @@
 #     command for characters, some fifty times a second at the most;
 #   - the programs of PROGRAMS that measure the air and the light and that set and read a
 #     clock return, and the weather, the lamp and the clock of EXAMPLES do what they say;
+#   - the program of PROGRAMS that prints on a display of characters returns, and a print
+#     leaves the display the times that its maker states;
 #   - the program of PROGRAMS that waits for the next key returns, each call that had to wait
 #     for the keyboard said one line, and one that never answers is asked again and
 #     again, as is one that nobody types on, in the memory of one look;
@@ -113,11 +115,11 @@ class LibraryActs
   def sent(part = 0) = found(/\A0 0 closed #{part} 1 sent (\S+)\z/).flatten
 
   # The same, each with the clock's last reading before it.
-  def timed_sent
+  def timed_sent(part = 0)
     clock = 0
     @lines.filter_map do |line|
       clock = $1.to_i if line =~ /\Aclock (\d+)\z/
-      [clock, $1] if line =~ /\A0 0 closed 0 1 sent (\S+)\z/
+      [clock, $1] if line =~ /\A0 0 closed #{part} 1 sent (\S+)\z/
     end
   end
 
@@ -1284,6 +1286,50 @@ class ShippedLibraries
     end
   end
 
+  def letters_are_printed
+    source = File.join(@programs, "library_lcd")
+    lines = ["no display answers: look at its four wires, then at its address, mostly 0x27 or 0x3F",
+             "the display's wires fail: one is loose or touches another",
+             "the part that answers is no such display: another part has this address"]
+    returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines }
+    holds("the letters", acts_of(source, lines: SHOWN_LINES), &returns)
+    { "the halves of a letter exchanged" => ["[half (kind, U8.andb (byte, 0wxF0)), half (kind, U8.shiftLeft (byte, 0w4))]",
+                                             "[half (kind, U8.shiftLeft (byte, 0w4)), half (kind, U8.andb (byte, 0wxF0))]"],
+      "a letter whose kind comes with its first half" => ["Bytes.buildHeap <<(rest letter):u8>>\n               :: ", ""],
+      "a command whose kind comes with its first half" => ["(resting :: command (U8.orb", "(command (U8.orb"],
+      "a half of an earlier program kept" => ["[eightWires, eightWires, half", "[eightWires, half"],
+      "one line" => ["command 0wx28", "command 0wx20"],
+      "letters that go as an earlier program had them" => [" command 0wx06,", ""],
+      "a glass that an earlier program moved" => [", command 0wx02]", "]"],
+      "a light that is off" => ["val light = 0wx08", "val light = 0wx00"],
+      "a cursor" => ["command 0wx0C", "command 0wx0F"],
+      "a display that stays dark" => ["command 0wx0C, resting]", "resting]"],
+      "the third line in the place of the second" => ["0wx40, 0wx14", "0wx14, 0wx40"],
+      "a line of 16" => ["val columns = 20", "val columns = 16"],
+      "a box for each byte" => ["U8.andb (byteAt i, 0wxC0) = 0wx80 orelse", ""],
+      "no sign for degree" => ["(0wxC2, 0wxB0) => 0wxDF\n    | ", ""],
+      "an arrow for a minus" => ["(0wx7E, _) => 0wx2D\n    | ", ""],
+      "a yen for a backslash" => ["(0wx5C, _) => box\n    | ", ""],
+      "any part taken for the display" => ["if U8.orb (wires, light) = light then", "if true then"] }.each do |what, change|
+      caught("#{what}, of letters", acts_of(source, libraries: { "lcd" => [change] }, lines: SHOWN_LINES), &returns)
+    end
+    # A print is 15 exchanges, and the times of the display's sheet are before the first three.
+    shows = lambda do |acts|
+      prints = acts.timed_sent(1).each_slice(15).first(3)
+      prints.each_with_index.all? do |sent, i|
+        before = i.zero? ? 0 : prints[i - 1].last.first
+        character_lines(sent.map { |_, bytes| [bytes].pack("H*").bytes }) == ["The chip has", "#{i - 2} \xDFC".b, "", ""] &&
+          [before, *sent.map(&:first)].each_cons(2).first(3).zip([41, 5, 3]).all? { |(from, to), least| to - from >= least }
+      end
+    end
+    example = File.join(@examples, "lcd/lcd")
+    holds("the warmth of the chip", acts_of(example), &shows)
+    { "no time for its power" => "wait 50 ", "no time for its first command" => "wait 5\n",
+      "no time for its way back" => "wait 3\n" }.each do |what, pause|
+      caught(what, acts_of(example, libraries: { "lcd" => [[pause, pause.sub(/\d+/, "0")]] }), &shows)
+    end
+  end
+
   def a_clock_is_set_and_read
     source = File.join(@programs, "library_ds3231")
     # The time in one exchange, and what says that the clock goes behind it.
@@ -1535,6 +1581,7 @@ checked.a_program_without_frames_pays_little
 checked.a_color_screen_comes_back
 checked.the_air_is_measured
 checked.the_light_is_measured
+checked.letters_are_printed
 checked.a_clock_is_set_and_read
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read

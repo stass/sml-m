@@ -28,6 +28,7 @@ real board has run.
 | Play a tune | [Playing a tune](tones.md) |
 | Turn a servo, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
 | Show text and pictures | [Text and pictures on a small screen](screens.md) |
+| Show letters on a display of two lines, as many kits have | [Letters on a character display](lcd.md) |
 | Choose a game, or make one | [A small game on a small screen](games.md) |
 
 ## Know what goes on around the board

@@ -52,6 +52,8 @@ M0 in progress (repo + skeletons). Today:
   `bme280` = the part at 0x76 (`runtime/test/runner_air.{h,c}`; counts + trimming values made up, wanted numbers = the sheet's formula in doubles);
   `joystick` = two analog inputs of the runner w/ stated readings (`runner_hands`; `hands:` of `libraries.rb` + `Desk#run`);
   `veml7700` = the part at 0x10 (`runtime/test/runner_light.{h,c}`);
+  `lcd` = the part at 0x27 (`runtime/test/runner_lcd.{h,c}`: expander + display; the glass, a line = 0xF1 + its number; time
+  between exchanges = `timed_sent` in `libraries.rb`; lines from the bytes sent = `character_lines` in `acts.rb`);
   `lsm303agr` (a micro:bit's motion sensor; `start` drops one pull) = the part at 0x19 (`runtime/test/runner_motion.{h,c}`), for `examples/marble`
   on the desk too (`desk.rb`, the dot's places); a board's axes = design 36 "How the sensor lies";
   a said line of a library <= 100 bytes, else cut;

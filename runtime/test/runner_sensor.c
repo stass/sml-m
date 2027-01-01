@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "runner_air.h"
+#include "runner_lcd.h"
 #include "runner_light.h"
 #include "runner_motion.h"
 #include "runner_screen.h"
@@ -64,10 +65,10 @@ typedef struct {
 } sensor_t;
 
 /*
- * The screens, and behind them the sensors of motion, of the air and of light, and the
- * micro:bit's of motion.
+ * The screens, and behind them the sensors of motion, of the air and of light, the
+ * micro:bit's of motion, and the display of characters.
  */
-static sensor_t	sensors[RUNNER_SCREENS + 4];
+static sensor_t	sensors[RUNNER_SCREENS + 5];
 
 static bool
 is_screen(uint32_t address)
@@ -82,7 +83,7 @@ runner_is_sensor(uint32_t address)
 	return (is_screen(address) || address == RUNNER_SENSOR_ADDRESS ||
 	    address == RUNNER_AIR_ADDRESS ||
 	    address == RUNNER_LIGHT_ADDRESS ||
-	    address == RUNNER_MOTION_ADDRESS);
+	    address == RUNNER_MOTION_ADDRESS || address == RUNNER_LCD_ADDRESS);
 }
 
 static void
@@ -106,6 +107,8 @@ power_on(sensor_t *s)
 		runner_light_power_on();
 	else if (s->address == RUNNER_MOTION_ADDRESS)
 		runner_motion_power_on();
+	else if (s->address == RUNNER_LCD_ADDRESS)
+		runner_lcd_power_on();
 	else
 		reset_registers(s);
 }
@@ -118,6 +121,7 @@ runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 	    address == RUNNER_AIR_ADDRESS ? RUNNER_SCREENS + 1 :
 	    address == RUNNER_LIGHT_ADDRESS ? RUNNER_SCREENS + 2 :
 	    address == RUNNER_MOTION_ADDRESS ? RUNNER_SCREENS + 3 :
+	    address == RUNNER_LCD_ADDRESS ? RUNNER_SCREENS + 4 :
 	    RUNNER_SCREENS];
 
 	*s = (sensor_t){ .device = *held, .address = address };
@@ -274,6 +278,8 @@ exchange_close(void *state, uint32_t count)
 	if (s->outcome != 0 && is_screen(s->address) && count > 0)
 		runner_screen_exchange(s->address - RUNNER_SCREEN_ADDRESS, sent,
 		    count - 1, s->device.held, 0);
+	if (s->outcome != 0 && s->address == RUNNER_LCD_ADDRESS)
+		runner_lcd_exchange_cut(sent, count);
 	if (s->outcome == 0 && !tells_fates) {
 		if (is_screen(s->address))
 			runner_screen_exchange(s->address - RUNNER_SCREEN_ADDRESS,
@@ -285,6 +291,8 @@ exchange_close(void *state, uint32_t count)
 		else if (s->address == RUNNER_MOTION_ADDRESS)
 			runner_motion_exchange(sent, count, s->device.held,
 			    s->wanted);
+		else if (s->address == RUNNER_LCD_ADDRESS)
+			runner_lcd_exchange(sent, count, s->device.held, s->wanted);
 		else
 			exchange_registers(s, sent, count);
 		if (fate == FATE_ONES)

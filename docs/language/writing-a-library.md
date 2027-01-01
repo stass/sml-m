@@ -190,6 +190,7 @@ take. For most of those of SML/M, but for [the screen](screens.md):
 | `Mpu6050.read`, `Lsm303agr.read` | These are the numbers that it measured last | As `Registers.read`, once or twice |
 | `Bme280.read` | It has measured, just now | 0.02 seconds |
 | `Veml7700.read` | It has measured, just now | 0.25 seconds |
+| `Lcd.print` | The display has the text | 0.1 seconds. **Without end** where no part answers |
 | `Ds3231.read`, `Ds3231.set` | The clock has said the time, or has it | As `Registers.read` |
 | `Hcsr04.millimeters` | The echo is back, or none came | 0.06 to 0.13 seconds |
 | `Dht22.read`, `Dht11.read` | The sensor has said what it measured before the call | Up to 0.07 seconds |

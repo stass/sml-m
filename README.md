@@ -328,6 +328,8 @@ handed its pin.
   shows the room's temperature and humidity on the small one (the parts were tried, this program not yet), and the library draws bars
   and small pictures too. The same functions draw on the micro:bit's 25 LEDs and on a panel of
   color LEDs ([LEDs as a screen](docs/language/screens.md#leds-as-a-screen)), which no board has shown yet.
+- **Letters on a character display.** `Lcd.print (lcd, "21 C\n28 %")` writes on the display of two lines that
+  many kits have ([how](docs/language/lcd.md)). It has not been tried with a real part.
 - **Small games.** `Screen.frame` shows moving things thirty times a second, and
   [a page](docs/language/games.md) builds a game with a ball and a bat step by step.
   [examples/catch](examples/catch/catch.sml) is that game.

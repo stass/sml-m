@@ -319,6 +319,14 @@ class ColorGlass
   end
 end
 
+# The lines of 20 that a display of characters was sent, one print behind another: each letter in
+# two halves, with the wire for a letter and the one that the display reads at high.
+def character_lines(sent)
+  halves = sent.flatten.select { |wires| wires & 0x05 == 0x05 }.map { |wires| wires >> 4 }
+  codes = halves.each_slice(2).map { |upper, lower| upper << 4 | lower.to_i }
+  codes.each_slice(20).map { |line| line.pack("C*").rstrip }
+end
+
 # What a person sees on the screen at each question that ends a show, a print or a frame,
 # from what the part was sent; the question is whether the screen is lit.  A page sent before
 # any start shows nothing, and the question of a start, behind the word that lights the

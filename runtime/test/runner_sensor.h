@@ -11,6 +11,7 @@
  * At RUNNER_AIR_ADDRESS it is a sensor of the air (runner_air.h).
  * At RUNNER_LIGHT_ADDRESS it is a sensor of light (runner_light.h).
  * At RUNNER_MOTION_ADDRESS it is the motion sensor of a micro:bit (runner_motion.h).
+ * At RUNNER_LCD_ADDRESS it is a display of characters (runner_lcd.h).
  * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent
  * to it is the number of a register, those behind it go into the registers from there
@@ -28,7 +29,7 @@
  * A write from register RUNNER_FATES on, which no library writes to, says what
  * becomes of the exchanges behind it, a byte for each, and the last one for all that
  * follow.  Such a write always succeeds itself, once the bus takes it.  Of an exchange
- * that fails the sensor takes nothing, and the screen all but the last byte.
+ * that fails a sensor takes nothing, and a screen or a display all but the last byte.
  *
  * It prints the lines of the devices that lend (runner_streams.h) and signals
  * wherever a further attempt can come to something.  A reset of the device drops its

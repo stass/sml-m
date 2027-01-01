@@ -42,6 +42,8 @@
    %{workspace_root}/libraries/joystick/joystick.sml
    %{workspace_root}/libraries/keyboard/keyboard.sml
    %{workspace_root}/libraries/keyboard/keyboard.toml
+   %{workspace_root}/libraries/lcd/lcd.sml
+   %{workspace_root}/libraries/lcd/lcd.toml
    %{workspace_root}/libraries/lsm303agr/lsm303agr.sml
    %{workspace_root}/libraries/lsm303agr/lsm303agr.toml
    %{workspace_root}/libraries/motor/motor.sml

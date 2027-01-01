@@ -1503,6 +1503,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/page/dht.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_screen.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_air.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_lcd.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c

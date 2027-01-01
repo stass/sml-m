@@ -1,0 +1,15 @@
+item(id: :lcd_names, title: "The names of the library of a character display, and that it cuts a long line", severity: :low) {
+  asks(question: "Are these right for the kit's character display: Lcd.display in main, Lcd.print for the plain call and Lcd.show for one try, with no create, no size and a long line cut at the display's end?").
+  body(text: """
+      fun main {lcd : Lcd.display} = Lcd.print (lcd, "21 C\\n28 %")
+
+    One program serves a display of 2 by 16 and one of 4 by 20, since each print sends all 80
+    places and the smaller one has the rest out of sight. The price: a line of 17 letters is cut
+    on the smaller one, where Screen.print goes on in the next line, and a print takes some 20
+    thousandths of a second more there than it has to.
+    The other way: Lcd.create (lcd, 16, 2), a line more in each program, whose prints go on in the
+    next line as those of Screen do.
+    The light is always on: a call for it would be a second thing to know, and was not asked for.
+    Recommended: as it is.
+  """).
+}

@@ -57,6 +57,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `keyboard` | not tried | An earlier form said a line that was typed on a T-Deck Plus; this one waits by `Keyboard.key`, which has run on no board | |
 | `knob` | not tried | | |
 | `lamp` | Nordic nRF54L15-PDK | It ran and said that it advertises; nothing has connected to it | `records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04` |
+| `lcd` | not tried | | |
 | `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `melody` | not tried | | |
 | `rainbow` | Adafruit Feather RP2040 DVI | On the board's own LED, one pixel, by eye. A strip was not tried | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
@@ -94,6 +95,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `hcsr04` | Raspberry Pi Pico W | In `sonar`; and an earlier form, with which a kit's sensor followed a hand from 11 to 35 cm | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `joystick` | not tried | | |
 | `keyboard` | LilyGO T-Deck | An earlier form: its calls `start` and `read`, and not `Keyboard.key` | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
+| `lcd` | not tried | | |
 | `lsm303agr` | BBC micro:bit V2 | In `marble`, and in a program that says its numbers: as the board lay they made up 1.01 of the earth's pull | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `motor` | not tried | | |
 | `mpu6050` | Raspberry Pi Pico W | A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |

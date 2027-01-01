@@ -129,6 +129,14 @@ def shows(*pages, device: 0)
   end
 end
 
+# The first two lines of a display of characters.
+def prints(*lines, device: 0)
+  does do |acts|
+    shown = character_lines(acts.sent(device)).first(2)
+    "it prints #{shown}" if shown != lines
+  end
+end
+
 # The lines that a program says, without their times.
 def words_of(acts) = acts.said.map(&:last)
 
@@ -206,6 +214,11 @@ PLAYS = {
     all(example("keyboard"),
         says("type something, then press Enter", "", "", **with_key(0x0D, "( Log.line"))),
     all(RUNS, says("1", "2", "3", every: 1000, **with_key(0, "case Keyboard.start")))
+  ],
+  "lcd.md" => [
+    prints("21 C", "28 %"),
+    all(example("lcd"), prints("The chip has", "-2 \xDFC".b, device: 1)),
+    all(says("it is there"), prints("Hello!", ""))
   ],
   "light.md" => [says("109 lx"), says("109 lx")],
   "log.md" => [

@@ -20,6 +20,7 @@ page. It is for looking things up. Two others are for reading:
 | `hcsr04` | A sensor of distance | [Measuring a distance](distance.md) |
 | `joystick` | A thumb joystick, how far it is pushed | [Reading a voltage](analog.md#a-thumb-joystick) |
 | `keyboard` | The keyboard of a T-Deck | [Reading a keyboard](keyboard.md) |
+| `lcd` | Letters on a display of two or four lines | [Letters on a character display](lcd.md) |
 | `lsm303agr` | The motion sensor in a micro:bit | [A marble that rolls](../microbit.md#a-marble-that-rolls), and [below](#two-sensors-of-motion) |
 | `motor`, `robot`, `servo` | Things that move | [Servos, motors and a robot](motors.md), and [below](#the-pulse-of-a-servo) |
 | `mpu6050` | A sensor of motion | [Sensors on two wires](i2c.md#a-sensor-of-motion), and [below](#two-sensors-of-motion) |

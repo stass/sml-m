@@ -41,7 +41,7 @@ thousandths of the earth's pull. One that lies flat on the table says something 
 The other libraries for parts on this bus: an
 [LSM303AGR](../microbit.md#a-marble-that-rolls), the motion sensor inside a micro:bit V2, a
 [BME280](climate.md#a-bme280-the-pressure-of-the-air-too) for the air, a [VEML7700](light.md) for light, a
-[DS3231](clock.md) for the date and the time. A part that no library knows takes
+[DS3231](clock.md) for the date and the time, a [character display](lcd.md). A part that no library knows takes
 [a few lines more](#a-parts-registers-in-one-call).
 
 Read so far: the motion sensor inside a micro:bit V2, the keyboard of a

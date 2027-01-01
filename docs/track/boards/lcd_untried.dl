@@ -1,0 +1,18 @@
+item(id: :lcd_untried, title: "The library lcd has met no real display", severity: :medium) {
+  serves(criterion: "0.1: each part of the kit").
+  body(text: """
+    It follows the makers' sheets and ran against a display that a test plays. By a hand and an eye,
+    with the kit's display on 3V3, GP4 and GP5 of the Pico WH, and never on VBUS:
+
+    - whether its letters can be read at 3.3 V at any turn of the screw (plan L7.1), and then
+      what docs/language/lcd.md says of the supply and of a level shifter;
+    - its address, 0x27 or 0x3F, and the name on its chip;
+    - examples/lcd: both lines, the sign for degree, and the place of each letter;
+    - the address written wrong, one line of the log; a wire pulled and put back, and the
+      supply pulled and put back, while the example runs: the text is there again.
+
+    Then its rows in docs/tried.md and the sentence of the page.
+  """).
+  idea(name: :a_print_is_not_seen, claim: "the start at each print, which has the display at one line for about half a thousandth of a second, is not seen as a flicker; if it is, a print starts only a display that it did not leave at rest", verdict: :untested, evidence: "").
+  idea(name: :the_light_pulls_its_wire_low, claim: "the expander's answer has the bit of the light low although it was set high, since that wire feeds a transistor; the library leaves that bit out", verdict: :untested, evidence: "").
+}
