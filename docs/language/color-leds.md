@@ -76,6 +76,7 @@ tick again; one that draws only when something happens uses the library or
 |---|---|---|---|
 | KB2040 | each pad of its edge | 512 LEDs | `NEOPIXEL`, also `LED` |
 | Raspberry Pi Pico and Pico W | each contact of its edge that is a pin of the chip | 512 LEDs | none |
+| Raspberry Pi Pico 2, not tried yet | the same contacts | 512 LEDs | none |
 | Feather RP2040 DVI | each pad of its edge | 512 LEDs | `NEOPIXEL` |
 
 * One strip at a time, beside the board's own color LED. For a second one, wire it

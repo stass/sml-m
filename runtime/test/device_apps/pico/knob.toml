@@ -1,0 +1,5 @@
+# On a Raspberry Pi Pico or a Pico 2: a potentiometer between 3V3 and GND, its wiper on A0,
+# and the board's own LED.
+[devices]
+knob = "A0"
+led = "LED"

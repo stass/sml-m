@@ -1,0 +1,3 @@
+# On a Raspberry Pi Pico or a Pico 2: the data line of a strip of 30 color LEDs on GP15.
+[devices]
+led = { at = "GP15", pixels = 30 }

@@ -6,19 +6,20 @@
 
 /*
  * The kinds of a pad beside the output pin, over BOARD, the table of a board of
- * the RP2040: what each driver asks of its port, which this file scripts, and which
- * two entries an app may have at once.  Of the board:
+ * the RP2040 or the RP2350: what each driver asks of its port, which this file
+ * scripts, and which two entries an app may have at once.  Of the board:
  *
  *  - FIRST and SECOND are two pads of one counter, and OTHER a pad of another;
  *  - INPUTS and STRIPS count the entries of input pins and those of a strip on
  *    the user's pad;
  *  - LED_PIN is the pin of the entry LED if a level lights it, and BUTTON_PIN a
- *    button's, 30 for none;
+ *    button's, 30 for none; BESIDE_LED is a pad of that LED's counter, or "";
  *  - OWN names its own color LED, or is "";
  *  - BUS_DATA and BUS_CLOCK are the pads that its entry I2C has.
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -450,6 +451,8 @@ test_two_at_once(smlm_unit_t *unit)
 	/* A pad is an input or an output; two inputs share no more than a call. */
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, analog, "A0", pin, "A0", line,
 	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"A0\": A0 is in use by this "
+	    "app itself (red)") == 0);
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, analog, "A0", analog, "A1", line,
 	    sizeof(line)), SMLM_OK);
 	/* One strip on a pad at a time, beside the board's own color LED. */
@@ -463,6 +466,49 @@ test_two_at_once(smlm_unit_t *unit)
 	if (OWN[0] != 0)
 		SMLM_CHECK_EQ(unit, smlm_load_two(unit, strip, FIRST, strip,
 		    OWN, line, sizeof(line)), SMLM_OK);
+}
+
+/* The LED's brightness and a wave on a pad of its counter, and the two as pins. */
+static void
+test_led_beside_a_pad(smlm_unit_t *unit)
+{
+	const uint32_t pwm = SMLM_KINDS_KIND_Pwm_output;
+	char line[256];
+
+	if (BESIDE_LED[0] == 0)
+		return;
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, BESIDE_LED, pwm, "LED", line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"LED\": LED shares a part of "
+	    "the chip with " BESIDE_LED ", which this app itself uses (red)") == 0);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, "LED", pwm, BESIDE_LED, line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, "LED",
+	    SMLM_KINDS_KIND_Pin_output, BESIDE_LED, line, sizeof(line)), SMLM_OK);
+}
+
+/* A strip as long as a pad's may be, and one of a pixel more. */
+static void
+test_longest_strip(smlm_unit_t *unit)
+{
+	const uint32_t strip = SMLM_KINDS_KIND_ColorLed_strip;
+	int64_t values[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 512 };
+	smlm_sample_need_t need = { .field = "strip", .asked = FIRST,
+	    .values = values };
+	char line[256], wanted[256];
+
+	SMLM_CHECK_EQ(unit, smlm_load_needs(unit, &need, &strip, 1, line,
+	    sizeof(line)), SMLM_OK);
+	values[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels]++;
+	SMLM_CHECK_EQ(unit, smlm_load_needs(unit, &need, &strip, 1, line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	(void)snprintf(wanted, sizeof(wanted), "lamp: strip = \"" FIRST "\": the "
+	    "value of parameter %d is not one that " FIRST " admits",
+	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels + 1);
+	SMLM_CHECK(unit, strcmp(line, wanted) == 0);
 }
 
 /* An entry of the I2C bus beside one of another kind, whichever comes first. */
@@ -568,6 +614,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_analog_scales),
 	SMLM_UNIT_CASE(test_analog_scaled_widest),
 	SMLM_UNIT_CASE(test_two_at_once),
+	SMLM_UNIT_CASE(test_led_beside_a_pad),
+	SMLM_UNIT_CASE(test_longest_strip),
 	SMLM_UNIT_CASE(test_i2c_bus),
 	SMLM_UNIT_CASE(test_pulse_line),
 };

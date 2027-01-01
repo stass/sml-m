@@ -8,7 +8,7 @@
 analog           0  board_*.c:smlm_analog_full_scale
 analog           0  analog.c
 analog           0  analog_driver.c
-color_leds      44  board_interstate75w.c:led_generator*
+color_leds      44  board_*.c:*_generator*
 color_leds       8  color_led.c
 i2c            116  i2c.c
 i2c              0  i2c_driver.c

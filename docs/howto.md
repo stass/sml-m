@@ -4492,8 +4492,8 @@ Run from repo root.
   outputs only w/ `CONFIG_PWM` (`firmware/table.conf`, w/ `CONFIG_SMLMICRO_PINS` for the plain pins), which brings the kernel's
   `sysworkq` thread. Traps: Zephyr's driver spins on a start after a stop until
   the old period ends, for good in a handler that keeps the unit's own interrupt out;
-  a pulse of the period or more leaves the unit's period as it is. Two apps on one
-  entry: `runtime/test/load_two.h`.
+  a pulse of the period or more leaves the unit's period as it is. Two entries at once, or
+  one line w/ its values, against a table: `runtime/test/load_two.h` (`smlm_load_two`, `smlm_load_needs`).
   `Analog.input`: `ports/pins/analog_driver.c` (both scales = one function,
   `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` +
   `smlm_analog_greatest`; a board's file has its reference,
@@ -4610,7 +4610,8 @@ Run from repo root.
   RP2040: rows shared by its boards (strips, own color LED, a BOOT button on a GPIO)
   = `rp2/board.h` (+ the chip's name, `SMLM_RP2_BOARD_ON`); the table's row in `smlm_pad_kinds_test` too. The Pico's and the
   Pico W's tables are one (`board_pico.c`, the LED's entries last), chosen at the
-  start by `which_pico.c`; a test takes the W's by `smlm_board=smlm_board_pico_w`.
+  start by `which_pico.c`; a test takes the W's by `smlm_board=smlm_board_pico_w`. The Pico 2's
+  (`rp2350/board_pico2.c`) is made from the same lists, `rp2/pico_contacts.h`, but for the serial lines'.
   Tests: `arm-m/test_blink.c` (images `runtime/test/blink_images.c`, written by
   `make app-images`), `arm-m/test_pins.c` (each entry high alone, nothing may be
   wired) -> firmware `{nrf54l15,alif_hp,rp2040}_{blink,pins}`,
@@ -4956,7 +4957,9 @@ Run from repo root.
   app-images`: `arm-m/blink_asked.rb` builds `device_apps/blink.sml` once per
   pin of `PINS` x end policy + entry of `ENDS`, D77 = a pin of no board; run by
   `test_blink.c` on the boards and at once on the host as `test_blink_asked`,
-  so every check with `app-images` goes from the project file to the pin;
+  so every check with `app-images` goes from the project file to the pin; likewise
+  `test_pico_programs_{pico,pico2}` (`runtime/test/pico_programs.c`): a fade, a knob + a strip with
+  the lines of `device_apps/pico/`, over both boards' tables + each chip's arithmetic of waves;
   the other host builds of that test have none). A new `blink` board: its pin
   in `PINS`. A new policy or way of ending: `ENDS` + `test_asked_images`.
 * **smlm-verify and kinds**: `--kinds FILE`, FILE = `smlm_kinds.table` that
@@ -5971,7 +5974,8 @@ Run from repo root.
   `ports/rp2/CHIP/driver_data.txt` or `ports/zephyr/driver_data/BOARD.txt`. A kind left
   out: `rp2040_ready_without_KIND` (`rp2/board_without.c`; a new kind: its rows there + its
   name in `smlm_rp2_figures_without`; a constant of a `board_*.c` that its driver reads: a line
-  `board_*.c:NAME` of its kind). Seed `rp2040_ready_seed_static_room`. By hand:
+  `board_*.c:NAME` of its kind). The Pico 2 alike: `rp2350_ready_without_KIND`. Seeds
+  `{rp2040,rp2350}_ready_seed_static_room`. By hand:
   `ninja rp2040_ready_memory`. The code column is not held. `above its floor` = how much the
   firmware may still grow before "leave the arena less than its floor".
 * KB2040 runner (`tools/board/rp2040.rb`, one run; macOS): `make board

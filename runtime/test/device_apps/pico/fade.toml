@@ -1,0 +1,3 @@
+# On a Raspberry Pi Pico or a Pico 2: the board's own LED.
+[devices]
+led = "LED"

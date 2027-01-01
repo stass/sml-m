@@ -37,14 +37,14 @@ set(SMLM_CHIP_ENGINE_SEEDS)
 # frame that lies there for nothing; and the memory that a program may count on, which is
 # 6 KiB at least under what the firmwares of both kinds of cores leave: room for three more
 # drivers as large as the largest.
-set(SMLM_CHIP_READY_STACK 2952)
+set(SMLM_CHIP_READY_STACK 2944)
 if(SMLM_CORE STREQUAL "hazard3")
 	set(SMLM_CHIP_READY_STACK 2368)
 endif()
 include(${CMAKE_CURRENT_LIST_DIR}/ready_arena.cmake)
 # The list of what runs once for a firmware that names no other, a test's: that of the
-# firmware with the most drivers.  The stack bound refuses one that runs a function of
-# the list while an engine runs.
+# firmware with the panel, which no other has.  The stack bound refuses one that runs a
+# function of the list while an engine runs.
 set(SMLM_CHIP_ONCE_LIST ready_interstate75w_panel_test)
 
 # What the port asks of pico-sdk for this chip alone, the last for the panel's block.

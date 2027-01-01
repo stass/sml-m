@@ -1,4 +1,4 @@
-item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no Analog.input and no ColorLed.strip, which the Pico has", severity: :medium) {
+item(id: :pico2_waves_analog_strips, title: "No board has shown the waves, analog inputs and strips that the Pico 2 lists", severity: :medium) {
   serves(criterion: "0.1: waves, analog inputs and strips on the Pico 2").
   tag(name: :portability).
   tag(name: :hypothesis).
@@ -10,18 +10,18 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no An
 
     The RP2040's drivers serve both chips (runtime/ports/rp2: pwm.c, analog.c, color_led.c), and
     the Pico 2's table takes the Pico's lists of contacts (pico_contacts.h), so a line of a
-    project file is the same on both boards. All three are in the chip's build, for both kinds of
-    cores; no table names a wave or an analog input before plan row P1.20, so no firmware links
-    those two, and the lines of pwm.c and analog.c in rp2350/driver_data.txt are held to nothing
-    until then. The load of a wave is followed on QEMU's Cortex-M33, by both readings of what a
-    stopped slice does with a level (rp2350/test_pwm_block.c). A wave's counts are computed from the
-    chip's clock (pwm_wave.h), which the chip's header states.
+    project file is the same on both boards, which test_pico_programs_pico and _pico2 hold for a
+    light that fades, a knob and a strip. Both of the board's firmwares link all three. The load
+    of a wave is followed on QEMU's Cortex-M33, by both readings of what a stopped slice does
+    with a level (rp2350/test_pwm_block.c). A wave's counts are computed from the chip's clock
+    (pwm_wave.h), which the chip's header states.
 
     Read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip, and shown by
-    no run; each is an idea below with the row that settles it. Computed, from the drivers'
-    objects of the RP2040's build and the Interstate 75 W's: about 2.6 KiB of SRAM for the
-    three kinds. The arena pays nothing for the table's 65 new entries, since no table of the
-    engine is sized by a board's (runtime/test/test_requests.c, test_tables_of_any_board).
+    no run; each is an idea below with the row that settles it. The three kinds take 2.4 KiB of
+    SRAM under the M33 and 2.1 under Hazard3
+    (records:measurements/2026-12-31-three-kinds-in-the-pico-2s-firmware.md@a3ba0ea). The arena
+    pays nothing for the table's 65 new entries, since no table of the engine is sized by a
+    board's (runtime/test/test_requests.c, test_tables_of_any_board).
 
     Two things are recorded on the board with nothing resting on them: what a stopped slice
     does with a written level, since the load writes it with the counter at the wrap, and
@@ -51,7 +51,7 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no An
        verdict: :untested, evidence: "").
   idea(name: :arena_floor_holds_with_three_kinds,
        claim: "With the three kinds in the Pico 2's table the least arena of the chip is near 428 KiB, in the RISC-V mode, and the floor of 424 KiB holds; settled by the links of plan row P1.20 in both modes. The sensor's bytes are plan row P1.26's",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "The RISC-V firmware of the Pico 2 is the least and leaves 430.5 KiB, 2.1 less than without the three: records:measurements/2026-12-31-three-kinds-in-the-pico-2s-firmware.md@a3ba0ea").
   idea(name: :rest_in_the_start_before_the_decision,
        claim: "Giving every pad its rest state in the start that a hang led to, before it asks the ROM for the loader, ends a hold within that start and not with the loader's stay. The start does so, which QEMU shows over registers that are memory; settled by P1.24b's reading of an isolated pad behind such a start: low confirms this",
        verdict: :untested, evidence: "").

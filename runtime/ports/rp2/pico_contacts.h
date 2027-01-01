@@ -5,14 +5,15 @@
  */
 
 /*
- * What the Raspberry Pi Pico and the Pico W take to a contact at the board's edge,
- * and the Pico's LED: the lists that every table of the board is made from, the
- * port's own for the board on a desk and the page's for the one that it draws.
+ * What the Raspberry Pi Pico, the Pico W and the Pico 2 take to a contact at the
+ * board's edge, and the LED of the Pico and the Pico 2: the lists that every table of
+ * these boards is made from, the port's own for a board on a desk and the page's for
+ * the one that it draws.
  *
- * Each GPIO that their pinouts (RP-008309-DS-1 of the Pico) take to the edge is
- * there, the same on both, under the name that the board prints; a contact printed
- * with two names at once, as GP26_A0, under each of the two.  The LED is lit while
- * GPIO 25 is high.
+ * Each GPIO that their pinouts (RP-008309-DS-1 of the Pico, RP-008299-DS-3 of
+ * the Pico 2) take to the edge is there, the same on all three, under the name that
+ * the board prints; a contact printed with two names at once, as GP26_A0, under each
+ * of the two.  The LED is lit while GPIO 25 is high.
  *
  * A row is ROW(id, printed, number): a name for the compiler, the printed name, and
  * the number that the list says.
@@ -89,7 +90,10 @@
 	ROW(GP26_GP27, "GP26/GP27", 26)	\
 	ROW(A0_A1, "A0/A1", 26)
 
-/* The contacts that send for a serial line, and those that receive. */
+/*
+ * The contacts that send for a serial line, and those that receive, on the Pico and
+ * the Pico W: the Pico 2's chip has them on every pad.
+ */
 #define	SMLM_PICO_SERIAL_WRITERS(ROW)	\
 	ROW(GP0, "GP0", 0)	\
 	ROW(GP4, "GP4", 4)	\

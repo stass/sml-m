@@ -17,7 +17,7 @@
 
 #include "color_led.h"
 
-#define	SMLM_COLOR_LED_SCRIPT_PIXELS	8
+#define	SMLM_COLOR_LED_SCRIPT_PIXELS	30
 
 typedef struct smlm_color_led_script {
 	/* The frame, and what the last start sent of it. */

@@ -5,8 +5,9 @@
  */
 
 /*
- * An app that asks a board's table for two entries at once, for its tests: BOARD,
- * which is smlm_board unless a test that has several names another.
+ * Loads an app that asks a board's table for entries, for the table's tests: any that
+ * are stated (smlm_load_needs), or two at once (smlm_load_two).  The table is BOARD,
+ * smlm_board unless a test that has several names another.
  */
 
 #ifndef SMLM_LOAD_TWO_H
@@ -41,12 +42,13 @@ alarm_at(void *ctx SMLM_UNUSED, uint64_t at SMLM_UNUSED)
 }
 
 /*
- * Loads an app that asks for two entries, on an engine of its own, and says what it
- * answers; line has the refusal, if there is one.
+ * Loads an app that asks for what the count of needs state, each of the kind of its
+ * number, on an engine of its own, and says what it answers; line has the refusal, if
+ * there is one.
  */
 static smlm_err
-smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t other,
-    const char *second, char line[], size_t size)
+smlm_load_needs(smlm_unit_t *unit, smlm_sample_need_t needs[],
+    const uint32_t kinds[], uint32_t count, char line[], size_t size)
 {
 	/* One function at 0, of the last slot 15. */
 	static const uint8_t table[] = { 0, 0, 0, 15 };
@@ -57,25 +59,9 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
 	    .board = &BOARD };
 	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
-	    SMLM_STARTS(1), .needs = 2 };
+	    SMLM_STARTS(1), .needs = count };
 	const smlm_refusal_words_t words = { .kinds = smlm_kinds_table,
 	    .board = &BOARD, .app = "lamp" };
-	/* The last end of each kind in the order of names, release but for a bus. */
-	smlm_sample_need_t needs[] = {
-		{ .field = "red",
-		    .asked = first,
-		    .end = (uint8_t)smlm_kinds_table[kind].end_count },
-		{ .field = "blue", .asked = second,
-		    .end = (uint8_t)smlm_kinds_table[other].end_count } };
-	/* The kinds of these with parameters: an input, a part of a bus, a strip. */
-	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
-	static const int64_t parts[][SMLM_KINDS_PARAMETERS_I2c_device] = {
-		{ 0x48, SMLM_KINDS_DEFAULT_I2c_device_speed },
-		{ 0x68, SMLM_KINDS_DEFAULT_I2c_device_speed } };
-	static const int64_t strip[] = {
-		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
-		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
-		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1 };
 	uint8_t image[SMLM_SAMPLE_MAX];
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 	smlm_asm_t code = { .size = 0 };
@@ -85,18 +71,15 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	smlm_err err;
 
 	line[0] = 0;
-	for (uint32_t i = 0; i < sizeof(needs) / sizeof(needs[0]); i++) {
-		const uint32_t of = i == 0 ? kind : other;
+	for (uint32_t i = 0; i < count; i++) {
+		const smlm_kind_t *const kind = &smlm_kinds_table[kinds[i]];
 
-		needs[i].values = of == SMLM_KINDS_KIND_ColorLed_strip ?
-		    strip : of == SMLM_KINDS_KIND_I2c_device ? parts[i] :
-		    pull;
-		needs[i].value_count = smlm_kinds_table[of].parameter_count;
+		memcpy(needs[i].kind, kind->identification,
+		    sizeof(needs[i].kind));
+		/* The last in the order of names, release but for a bus. */
+		needs[i].end = (uint8_t)kind->end_count;
+		needs[i].value_count = kind->parameter_count;
 	}
-	memcpy(needs[0].kind, smlm_kinds_table[kind].identification,
-	    sizeof(needs[0].kind));
-	memcpy(needs[1].kind, smlm_kinds_table[other].identification,
-	    sizeof(needs[1].kind));
 	smlm_op_ret(&code, 0, 0);
 	bytes = smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code), table,
 	    sizeof(table), &class, 1, needs, image);
@@ -115,6 +98,32 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	}
 	free(arena.base);
 	return (err);
+}
+
+/* An app that asks for two entries; a strip of it has one pixel. */
+static smlm_err
+smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t other,
+    const char *second, char line[], size_t size)
+{
+	/* The kinds of these with parameters: an input, a part of a bus, a strip. */
+	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
+	static const int64_t parts[][SMLM_KINDS_PARAMETERS_I2c_device] = {
+		{ 0x48, SMLM_KINDS_DEFAULT_I2c_device_speed },
+		{ 0x68, SMLM_KINDS_DEFAULT_I2c_device_speed } };
+	static const int64_t strip[] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1 };
+	const uint32_t kinds[] = { kind, other };
+	smlm_sample_need_t needs[] = {
+		{ .field = "red", .asked = first },
+		{ .field = "blue", .asked = second } };
+
+	for (uint32_t i = 0; i < sizeof(needs) / sizeof(needs[0]); i++)
+		needs[i].values = kinds[i] == SMLM_KINDS_KIND_ColorLed_strip ?
+		    strip : kinds[i] == SMLM_KINDS_KIND_I2c_device ? parts[i] :
+		    pull;
+	return (smlm_load_needs(unit, needs, kinds, 2, line, size));
 }
 
 #endif /* !SMLM_LOAD_TWO_H */

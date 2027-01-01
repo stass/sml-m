@@ -679,6 +679,15 @@ app-images: image-tools
 	set -e; for program in $(READY_PROGRAMS); do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "$(READY_APPS)/$$program.toml" \
 	    "$(READY_APPS)/$$program.sml" '$(dir $(APP_IMAGES))'"$$program.img"; done
+	mkdir -p '$(dir $(APP_IMAGES))pico'
+	set -e; for program in fade knob ready/rainbow; do \
+	    name="pico/$$(basename "$$program")"; \
+	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/$$name.toml" \
+	    "runtime/test/device_apps/$$program.sml" '$(dir $(APP_IMAGES))'"$$name.img"; done
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target test_pico_programs_pico \
+	    test_pico_programs_pico2
+	'$(BUILD)/runtime/plain/test/test_pico_programs_pico'
+	'$(BUILD)/runtime/plain/test/test_pico_programs_pico2'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/serial/echo.toml \
 	    runtime/test/device_apps/serial/echo.sml '$(dir $(APP_IMAGES))serial_echo.img'
 	set -e; for program in tick_every1 tick_every20; do \

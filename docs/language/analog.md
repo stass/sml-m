@@ -8,6 +8,7 @@ more than the board's supply on such a pin.
 |---|---|---|---|
 | KB2040 | `A0` to `A3` | 3.3 V | 3.3 V |
 | Raspberry Pi Pico and Pico W | `A0` to `A2` | 3.3 V | 3.3 V |
+| Raspberry Pi Pico 2, not tried yet | `A0` to `A2` | 3.3 V | 3.3 V |
 | Feather RP2040 DVI | `A0` to `A3` | 3.3 V | 3.3 V |
 | nRF54L15-PDK, firmware built with Zephyr | `P1.12` | 1.8 V as delivered | 1.8 V |
 
@@ -30,7 +31,7 @@ Two functions read it, and each measures once:
   [`examples/dimmer`](../../examples/dimmer/dimmer.sml) makes an LED as bright as one is turned. It is not
   tried on a board; a kit's potentiometer was, on a Pico W.
 - `Analog.microvolts knob` answers millionths of a volt: 1650000 is 1.65 V. On the
-  KB2040 and the Pico it is as true as the 3.3 V supply, whose real voltage the board
+  KB2040, the Pico and the Pico 2 it is as true as the 3.3 V supply, whose real voltage the board
   does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths.
 
 ## One reading may be off by two hundredths

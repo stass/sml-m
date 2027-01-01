@@ -234,10 +234,19 @@ smlm_rp2_figures(rp2350_ready_interstate75w_panel_test)
 smlm_rp2_figures(rp2350_ready_interstate75w WITHOUT panel)
 smlm_rp2_figures(rp2350_ready_pico2)
 if(NOT SMLM_CORE STREQUAL "hazard3")
-	set(kinds pins inputs i2c serial spi pulses)
+	set(kinds pins inputs pwm analog color_leds i2c serial spi pulses)
 	smlm_rp2_figures_without(rp2350/board_pico2.c "Raspberry Pi Pico 2" ${kinds})
 	list(TRANSFORM kinds PREPEND rp2350_ready_without_ OUTPUT_VARIABLE names)
 	set_target_properties(${names} PROPERTIES SMLM_ONCE_LIST ready_pico2)
+	# The slices' driver with a room of its own, which the figures refuse though the
+	# arena keeps its floor.
+	set(name rp2350_ready_seed_static_room)
+	smlm_rp2_ready_for_check(${name} engine "rp2350/board_pico2.c;pwm.c"
+	    "Raspberry Pi Pico 2" SMLM_RP2_SEED_STATIC_ROOM)
+	set_target_properties(${name} PROPERTIES SMLM_ONCE_LIST ready_pico2)
+	smlm_rp2_figures(${name} SEED)
+	smlm_building_test(${name}_memory ${name}_memory
+	    "driver_data: pwm[.]c keeps 304 bytes of data in RAM for every program, and its line of pwm states 48")
 endif()
 smlm_rp2_handler_seeds(rp2350/board_pico2.c
     "Raspberry Pi Pico 2${smlm_rp2350_mode}")

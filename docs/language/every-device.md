@@ -174,14 +174,15 @@ blink](../guide/1-first-blink.md).
 | `Ok ()` | The wave begins when the old one's period is over |
 | `Err Pwm.Set.Range` | The board cannot make this wave. The old one goes on |
 
-- The boards make periods from 1000 nanoseconds up to 133 thousandths of a second on a Pico, a KB2040 and a Feather, and
-  up to 262 on the Dongle and the nRF54L15-PDK. A `high` so near to 0 or to the period that the board would have to
-  round it there gives `Range` too.
+- The boards make periods from 1000 nanoseconds up to 133 thousandths of a second on a Pico, a KB2040 and a Feather, up
+  to 111 on a Pico 2, and up to 262 on the Dongle and the nRF54L15-PDK. A `high` so near to 0 or to the period that the
+  board would have to round it there gives `Range` too.
 - Until the first `Pwm.set` the pin is not driven. The words for `end` are those of an output pin.
 - A watch gives its first message and no other.
 - **Boards:** the Pico and Pico W, the KB2040 and the Feather RP2040 DVI on their pins, and the Pico and the Feather on
   their `LED`; the Dongle on its color light, `LD2R`, `LD2G` and `LD2B`; the nRF54L15-PDK on `LED1` and `LED3`. The Pico
-  2, the Interstate 75 W, the micro:bit V2 and the T-Deck have none.
+  2 has them where the Pico has, not tried on a board yet. The Interstate 75 W, the micro:bit V2 and the T-Deck have
+  none.
 
 **Lessons:** [Playing a tune](tones.md), [Servos, motors and a robot](motors.md).
 
@@ -217,8 +218,8 @@ fun main {knob : Analog.input} =
 - Neither can fail. A converter that is broken reads as 0.
 - There is nothing to watch: measure at the ticks of a timer.
 - `end` has the word `"release"` alone.
-- **Boards:** the Pico and Pico W, the KB2040, the Feather RP2040 DVI, and the nRF54L15-PDK on `P1.12`. The Pico 2, the
-  Interstate 75 W, the micro:bit V2, the Dongle and the T-Deck have none.
+- **Boards:** the Pico and Pico W, the KB2040, the Feather RP2040 DVI, and the nRF54L15-PDK on `P1.12`. The Pico 2
+  has the Pico's, not tried on a board yet. The Interstate 75 W, the micro:bit V2, the Dongle and the T-Deck have none.
 
 **Lesson:** [Reading a voltage](analog.md).
 
@@ -545,8 +546,8 @@ And `ColorLed.show`:
 - When the process ends the strip goes dark (`"off"`), or keeps its picture (`"hold"`).
 - **Boards:** the Pico and Pico W, the KB2040 and the Feather RP2040 DVI on their pins, and the last two also have an
   LED of their own, `NEOPIXEL`. The Interstate 75 W has its own, `LED`, alone, and its panel with a test firmware only.
-  The Pico 2, the micro:bit V2, the Dongle, the nRF54L15-PDK and the T-Deck have none. The Dongle's color light is made
-  of three [waves](#waves).
+  The Pico 2 takes a strip where the Pico does, not tried on a board yet. The micro:bit V2, the Dongle, the
+  nRF54L15-PDK and the T-Deck have none. The Dongle's color light is made of three [waves](#waves).
 
 **Lessons:** [Lighting a strip of color LEDs](color-leds.md), with a library that draws in one call and waits by itself;
 [When a light shows the wrong colors](color-lights.md); [When a device has something to say](watching.md).
