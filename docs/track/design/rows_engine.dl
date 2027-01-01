@@ -17,5 +17,12 @@ item(id: :rows_engine, title: "The engine under rows: a log of our own beside th
     slow row may pause the program as an erase does; whether the loop can hand littlefs one
     operation at a time on a port without threads; a fuzz run of littlefs in smlm over
     untrusted bytes; and whether writable files have a user soon. Plan row Q1.0 closes this.
+
+    What a cut of the supply may cost is decided (the owner, 1 January 2027): rows are grouped,
+    sixteen to a page of 256 bytes, so a cut may cost the open page, sixteen rows or sixteen
+    minutes at one a minute, and a Pico has room for some four weeks; a page for each row was
+    the other choice, with room for some two days. The first outside review
+    (records:reviews/2027-01-01-design-52-rows-astra-round-1.md@3bb0267) found four critical and
+    seven high faults of the engine and the example, which the next revision answers.
   """).
 }
