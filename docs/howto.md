@@ -4113,6 +4113,8 @@ each test's comment names its seed).
   device model"; new execution = script + `.cfg` + `run.sh` row);
   `Loader.tla` load over a serial port; `Store.tla` values kept without
   power: range, cuts, whose entries stay (README "The store model");
+  `Rows.tla` log of rows: writer, reader, cut clears (README "The rows
+  model"); `Memory.tla` flash under both, its three rules as constants;
   `export_trace.rb` writes exported traces (build outputs,
   `$(BUILD)/tla-traces/<config>.trace`, format in README "Exported traces";
   the engine's tests read them).

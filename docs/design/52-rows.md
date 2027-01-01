@@ -4,7 +4,7 @@
 
 - **A table is a device with a name**, which a line of the project file's `[rows]` states with its columns. `Rows.add` hands it a row of whole numbers, and no call waits for the memory.
 - **A page is written once**, whole: when it holds sixteen rows, more rows than its start added before it, or a row that has waited sixteen minutes. So a written page stays, and a cut costs the rows that wait in RAM: sixteen at the most, and about half of a start's first rows.
-- **A start writes only into a unit that it has erased itself**, behind every page that it found, as the store does (section 42), and a clear erases from the range's end. So rows stand in the order of their adding, whatever a cut or a cut clear left.
+- **A start writes only into a unit that it has erased itself**, behind every page that it found, as the store does (section 42), and a clear erases from the range's end. So rows stand in the order of their adding, whatever a cut left, and behind a clear that was cut too; two such clears can mix them until one ends.
 - **Each unit says whose rows it holds**: its first page names the project, the table and the columns, so `smlm fetch` needs no program.
 - **A full board stops, and only a person clears it**: neither the firmware nor `smlm run` erases a page of rows.
 - **The engine is a small log of our own**, over the store's three operations of the port; `smlm` reads and erases it through the board's loader [H20, `main.cpp`, 1061 to 1071].
@@ -17,7 +17,7 @@ Required:
 
 - One command gives a file that a spreadsheet opens, from a board that holds any program or none.
 - Unplugging ends logging: its cost is small and plainly said, and a logger tried for ten minutes leaves rows.
-- Rows of several starts stay in order, and a restart shows.
+- Rows of several starts stay in order, but for what two clears leave that were both cut, and a restart shows.
 - A program without a table spends no RAM and no time.
 
 The owner chose sixteen rows to a page: a Pico then holds four weeks of one row a minute, where a page for each row holds two days. The shape is the micro:bit data logger's [Z1] [Z2] (appendix B, with the engines [Z3] to [Z6]).
@@ -100,14 +100,14 @@ The rows' **range** is whole erase units behind the store's (`spec/slot`), each 
 
 The start behind a cut begins with its own erase: of the same unit where the cut left no whole page, of the next where it left one. No two starts have one number, since none begins where a page stands.
 
-**The clear** erases unit by unit from the range's end, a request to the loader for each: the loader's own erase of a range begins at its first unit [H24, `bootrom/async_task.c`, lines 77 to 85 and 155 to 163]. Cut short, it has left the oldest rows, and a start writes behind them, so no mark need tell one log from the next.
+**The clear** erases unit by unit from the range's end, a request to the loader for each: the loader's own erase of a range begins at its first unit [H24, `bootrom/async_task.c`, lines 77 to 85 and 155 to 163]. It goes on to the next unit only when one has read back erased, so a refused erase ends it as a cut does. Cut short, it has left the oldest rows, and a start writes behind them, so no mark need tell one log from the next. One unit may then read either way. A second cut clear, behind rows that were added in between, can leave two: a start that finds both without a page writes into the first, and the older rows of the other may be fetched behind its own. Then the order waits for a clear that ends. The same holds of one cut clear over bytes that another system left, and, without a clear, where that system's own erase was cut.
 
-**The memory that the promise needs.** Of the store's three rules rows need two: a cut changes nothing outside the page being written or the unit being erased, and leaves no whole page there but one that stood in it or the one being written. What a cut left need not read alike at every start: that decides only which unit the next start takes, and whether a fetch shows old rows of a unit whose erase was cut.
+**The memory that the promise needs.** Of the store's three rules rows rest on two: a cut changes nothing outside the page being written or the unit being erased, and leaves no whole page there but one that stood in it or the one being written. The third, that a page whose write was cut reads alike at every start, they need for one thing: without it one cut clear is enough to lose the order, since a head that was cut may be the other unit. A unit whose erase was cut need not read alike: that decides only which unit the next start takes, and whether a fetch shows old rows of it.
 
 **The reader** is one function of the firmware's pass and `smlm fetch`, and judges each unit by itself:
 
 - A rows page is read under its own unit's whole head, if each row has as many numbers as the head has columns. Any other page is passed over and counted.
-- A unit goes on with the start of the unit before it only if both heads are whole and state one number.
+- A unit goes on with the start of the unit before it only if both heads are whole and state one number, and that is not the unit's own place: there a start begins, whatever bytes of another system state before it.
 - A jump in the count of rows added shows rows missing inside a start.
 
 ### When a page is written
@@ -154,14 +154,14 @@ A column with a decimal point; dates; `Rows.full`; several tables; every other b
 | Invariant | Why it holds | What breaks it | Checked by |
 |---|---|---|---|
 | A page whose write ended is fetched until a person clears it | It is written once, into a unit that its start erased; the firmware erases only a unit in which its pass found no whole page | A row added to a written page; a start that goes on in the unit it found | `PagesStay`, `WrittenOnce`; the cut test |
-| Rows are fetched in the order of their adding, each start apart, also behind a cut clear | A start writes behind every whole page and is numbered by its first unit; a clear erases from the end | A clear from the first unit; a number taken from the unit before | `InOrder`; the cut test |
+| Rows are fetched in the order of their adding, each start apart, also behind a cut clear, up to a second one behind rows added since | A start writes behind every whole page and is numbered by its first unit; a clear erases from the end | A clear from the first unit, or one that goes on behind a refused erase; a number taken from the unit before | `InOrder`, `StartsApart`, `NumbersApart`; the cut test |
 | No row gets columns that its own unit's head does not state, and only `Rows.add` adds a row to what the range held at first | Each unit is read alone, each page under its check and its head | A head carried into the next unit; a page that carries rows of the one before | `OwnHead`, `OnlyAdded`; the fuzz target |
 
 ## Failure
 
 - **A failed operation ends writing until the board starts again**, as in the store; a write has succeeded only when its page reads back. **A start that could not read the whole range** writes nothing.
 - **What a board can tell afterwards.** Full shows by place, and rows dropped by the next page's count. A cut and a refused write end a start alike, so `smlm fetch` says when each start's last row was, never that it is complete.
-- **A clear that is cut short** says that it did not end, and is run again; it has ended when every unit read back erased. Until then the board holds the oldest of its rows, all or none, as section 42's clear leaves old values. The unit in which it was cut may show its rows in one fetch and not in the next, and a clear cut inside its first erase may leave the board full. Rows added meanwhile are kept, behind the old ones.
+- **A clear that is cut short** says that it did not end, and is run again; it has ended when every unit read back erased. Until then the board holds the oldest of its rows, all or none, as section 42's clear leaves old values. The unit in which it was cut may show its rows in one fetch and not in the next, and a clear cut inside its first erase may leave the board full. Rows added meanwhile are kept until a clear reaches them, and stand behind the old ones; if the next clear is cut too, later rows may stand before some of them until one ends.
 - **A fetch whose read did not end** writes no file and says that the cable or the loader failed, which is not a damaged page.
 - **A whole page of any layout**, known or not, keeps its unit from an erase.
 
@@ -191,7 +191,7 @@ Plan rows Q1.1 to Q1.16 name each case and seed.
 
 | What is shown | How | Seed that must fail |
 |---|---|---|
-| The order of operations | `spec/tla/Rows.tla` over the memory of `Store.tla`, the two rules assumed: cuts in every operation and in a row, a clear cut in each erase with its unit read either way, failures, a range that begins with any bytes. The C on a host under the same cuts | A broken writer, reader or clear for each property, in the model and in C |
+| The order of operations | `spec/tla/Rows.tla` over the memory that `Store.tla` has too (`Memory.tla`), its rules assumed: cuts in every operation and in a row, a clear cut in each erase with its unit read either way, failures, a range that begins with any bytes. The C on a host under the same cuts | A broken writer, reader or clear for each property, in the model and in C |
 | When a page is written | In logical time: a start's pages of one, two, four, eight and sixteen rows; a slow row's page; a store's erase at a page's deadline and the reverse; a fill left open over a due page | The small pages removed; the store always first |
 | The program | This section's, in the evaluator and compiled, with equal rows; a row of another count, also from an image that is not the Basis's | A count not judged at the close |
 | The reader, the fetch and the clear | A recorded range against its files; half a range, which gives no file; a cut clear, which says so; the reader's fuzz target | A read outside the range; a file replaced; a length used unbounded |
@@ -225,6 +225,6 @@ The owner's:
 
 Open in the design:
 
-- **Whether the Pico's memory keeps the two rules.** A breach in its cuts ends the board's offer of rows.
+- **Whether the Pico's memory keeps the rules.** A breach of the first two in its cuts ends the board's offer of rows.
 - **Fast rows pause for an erase each 2.4 seconds** (tracker `rows_erase_among_fast_rows`).
 - **Starts that cost much** (tracker `rows_figures_unread`): a supply that fails between each start's erase and its head; a program, or a sleep, that restarts often.

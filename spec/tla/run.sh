@@ -464,6 +464,31 @@ Store                 Store_broken_memory_spreads.cfg      VIOLATION:OldOrNew   
 Store                 Store_broken_memory_unsettled.cfg    VIOLATION:OldOrNew                         plain    always
 Store                 Store_broken_memory_unsettled_seen.cfg VIOLATION:LaterSaveStands                  plain    always
 Store                 Store_broken_memory_forges.cfg       VIOLATION:OldOrNew                         plain    always
+Rows                  Rows.cfg                             PASS                                       plain    always
+Rows                  Rows_foreign.cfg                     PASS                                       plain    always
+Rows                  Rows_foreign_cleared.cfg             PASS                                       plain    always
+Rows                  Rows_one_page.cfg                    PASS                                       plain    always
+Rows                  Rows_unsettled.cfg                   PASS                                       plain    always
+Rows                  Rows_deep.cfg                        PASS                                       plain    deep
+Rows                  Rows_broken_found_unit_continued.cfg VIOLATION:WrittenOnce                      plain    always
+Rows                  Rows_broken_page_rewritten.cfg       VIOLATION:WrittenOnce                      plain    always
+Rows                  Rows_broken_full_unit_erased.cfg     VIOLATION:PagesStay                        plain    always
+Rows                  Rows_broken_unread_is_empty.cfg      VIOLATION:PagesStay                        plain    always
+Rows                  Rows_broken_refused_erase_taken.cfg  VIOLATION:WrittenOnce                      plain    always
+Rows                  Rows_broken_rows_carried.cfg         VIOLATION:OnlyAdded                        plain    always
+Rows                  Rows_broken_head_carried.cfg         VIOLATION:OwnHead                          plain    always
+Rows                  Rows_broken_width_unread.cfg         VIOLATION:OwnHead                          plain    always
+Rows                  Rows_broken_joined_by_number_alone.cfg VIOLATION:StartsApart                      plain    always
+Rows                  Rows_broken_number_of_the_unit_before.cfg VIOLATION:StartsApart                      plain    always
+Rows                  Rows_broken_number_of_each_unit.cfg  VIOLATION:StartsApart                      plain    always
+Rows                  Rows_broken_number_alternates.cfg    VIOLATION:NumbersApart                     plain    always
+Rows                  Rows_broken_cleared_from_the_first.cfg VIOLATION:InOrder                          plain    always
+Rows                  Rows_broken_clear_goes_on.cfg        VIOLATION:InOrder                          plain    always
+Rows                  Rows_broken_memory_spreads.cfg       VIOLATION:PagesStay                        plain    always
+Rows                  Rows_broken_memory_forges.cfg        VIOLATION:OnlyAdded                        plain    always
+Rows                  Rows_broken_memory_unsettled.cfg     VIOLATION:InOrder                          plain    always
+Rows                  Rows_broken_foreign_unsettled.cfg    VIOLATION:InOrder                          plain    always
+Rows                  Rows_witness_cut_again.cfg           VIOLATION:Ordered                          plain    always
 EOF
 )
 

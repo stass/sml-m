@@ -10,7 +10,8 @@ its companion for signals; `Spawn.tla` has the spawns of one app in turns; `Devi
 executions and `Execution.tla` the vocabulary they share (see "The device
 model"). `Loader.tla` is the model of the firmware that is loaded over its serial port
 (see "The loader model"), and `Store.tla` of the values that a board keeps without power
-(see "The store model"). The ring model will be added here.
+(see "The store model"). `Rows.tla` is the model of the log of measurements beside them (see
+"The rows model"), and `Memory.tla` the flash under both. The ring model will be added here.
 
 ## Running
 
@@ -793,7 +794,7 @@ keeps of other programs' values.
 **Shape.** A cell is one slot: the set of what a read of it may give, one thing as a
 rule, either of two behind an erase that did not complete. A snapshot is a turn and
 a sequence of entries; an entry is a key, a form (its kind with its length) and a
-value. The turn is bounded, so the runs need no bound of their own on saves, starts,
+value. The memory is `Memory.tla`, whose three rules are constants there. The turn is bounded, so the runs need no bound of their own on saves, starts,
 cuts or failures: the store ends saving at the greatest turn.
 
 | Actions | Who |
@@ -871,3 +872,83 @@ settled in design 42.
   ended.** A second failure or loss of power must come after the next save's erase has
   begun and before that save has ended. But one is enough for a start to show a value
   and the next start the one before it (`memory_unsettled_seen`).
+
+## The rows model
+
+`Rows.tla` checks what design section 52 promises of measurements that a board keeps:
+that a written page stays, and that rows are fetched in order, each start apart,
+under columns of their own, whatever cuts and cut clears left.
+
+**Shape.** A slot of `Memory.tla` is a page: a head with its number and its table, a page
+of rows, a page of another layout, or nothing whole. A row is its place in the order of
+all adding, so order is a comparison; the first rows of a range of foreign bytes lie
+before it. The rows that are added are bounded, and with them the runs; starts, cuts,
+failures and clears are not. Every property speaks of each reading that the range may
+give in any state, so a fetch is no action. A page is due at any step at which a row
+waits.
+
+| Actions | Who |
+|---|---|
+| `Start`, `StartUnread` | A start of a program with any table, whose pass reads the range; one whose read was refused |
+| `Add` | The program adds a row, while an erase or the write of a head is out too |
+| `BeginErase`, `BeginWrite`, `EraseEnds`, `WriteEnds` | The writer: an operation begins, and completes |
+| `Fails`, `PowerLost` | An operation that is refused or does not read back; a loss of power at any step, inside an operation too |
+| `Clear`, `ClearCut` | `smlm forget --rows`, and one that was cut or refused in any unit, from the range's end |
+
+| Property | Says | Broken by |
+|---|---|---|
+| `PagesStay` | A page whose write ended is fetched until a clear reaches its unit, and so are the whole pages that the range began with | `full_unit_erased`; `unread_is_empty`: a unit that could not be read taken for one without a page; `memory_spreads` |
+| `InOrder` | Rows are fetched in the order of their adding, until a clear is cut while an earlier unit is in doubt | `cleared_from_the_first`; `clear_goes_on`: behind a refused erase; `memory_unsettled`, beside a cut clear; `foreign_unsettled`: another system's erase was cut |
+| `StartsApart` | Each start is fetched apart and in one piece | `number_of_the_unit_before`; `number_of_each_unit`; `joined_by_number_alone`: a start joined to foreign bytes that state its number |
+| `WrittenOnce` | A write goes to a page behind a completed erase, as its first | `found_unit_continued`: a start goes on in the unit it found; `page_rewritten`; `refused_erase_taken` |
+| `OwnHead` | A row has the columns that its own unit's head states | `head_carried`; `width_unread`: rows of another count of numbers |
+| `OnlyAdded` | Every row that is fetched was added or there at first, and comes once | `rows_carried`: a page carries the rows of the one before; `memory_forges` |
+| `NumbersApart` | No two starts in the range have one number | `number_alternates` |
+
+A broken configuration lists the properties that its fault leaves standing over its whole
+space and the one that it must fail; each that it leaves out fails as well.
+`Rows_witness_cut_again` shows that what `InOrder` leaves out does happen.
+
+**What it leaves out.** Time: when a page is due, its deadline and the turns with the
+store. A page's count of the rows before it, and rows dropped while a full page waits. The
+bytes of a page and its check. One table for a program, and a start without one, which
+does nothing. A clear between its erases, which is no more than one cut in the next.
+A unit of foreign bytes that a clear was cut in, and that states the number of a start
+before it, is fetched as that start's: its rows keep their own columns. Two to four units of one or two pages of rows stand for 173 of fifteen.
+
+| Configuration | Distinct states | Time |
+|---|---|---|
+| `Rows` (three units of two pages of rows, two tables, four rows; clearings) | 240,446 | 27 s |
+| `Rows_foreign` (three units of one page; any bytes) | 858,048 | 54 s |
+| `Rows_foreign_cleared` (two units of two pages; any bytes, clearings) | 646,671 | 51 s |
+| `Rows_one_page` (four units of one page of one row; clearings) | 52,270 | 26 s |
+| `Rows_unsettled` (as `Rows`, a cut write unsettled) | 270,888 | 40 s |
+| `Rows_deep` (four units of two pages, five rows; clearings) | 4,543,840 | 440 s |
+
+The times are of the store model's host, which did other work too, four checks at a time.
+`Rows_deep` is a deep row because of its time.
+
+### Findings of the rows model
+
+The order of operations stands. Five traces spoke against the text of design 52, or
+past it, and it says now what each asked for.
+
+- **Two clears that were each cut can mix the order** (`Rows_witness_cut_again`). The first
+  leaves a unit that reads either way; a start that finds its page writes behind it; the
+  second cut leaves that unit in doubt too. A start that then finds both without a page
+  writes into the first, and a later fetch shows the other's older rows behind the new
+  ones. The pages themselves stay, and the starts apart. Foreign bytes may hold a unit
+  without a page before one with pages, so there one cut clear is enough.
+- **What another system left must be settled**, as for the store (`foreign_unsettled`):
+  where its erase was cut, the order waits for a clear that ends.
+- **A clear must stop at an erase that is refused** (`clear_goes_on`): if it goes on, the
+  unit that it left in doubt stands behind erased ones, as in a clear from the first unit.
+- **The order behind one cut clear needs the third rule of the memory**
+  (`memory_unsettled`): a head whose write was cut may be the first unit in doubt. All
+  else holds without that rule (`Rows_unsettled`).
+- **Foreign bytes can state the number of a start that comes behind them**
+  (`joined_by_number_alone`), and the reader joined the two. A unit that states its own
+  place begins a start.
+
+The reader asks less of the numbers than they give: that neighbors differ is enough
+(`number_alternates` leaves `StartsApart` standing).

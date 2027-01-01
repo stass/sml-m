@@ -6,9 +6,7 @@
 (* an operation too, and any number of times; an operation or a start's    *)
 (* read may be refused; other programs run between; a command may clear    *)
 (* everything and be cut in that; and the range may begin with any bytes.  *)
-(*                                                                         *)
-(* A cell of the range is the set of what a read of it may give: one thing *)
-(* as a rule, several behind an erase that did not complete.               *)
+(* The memory is that of `Memory.tla'.                                     *)
 (***************************************************************************)
 EXTENDS Integers, Sequences, FiniteSets, TLC
 
@@ -72,21 +70,16 @@ ASSUME \A p \in Programs :
     Size([i \in DOMAIN Lines(p) |-> Longest(Lines(p)[i])]) <= Room
 
 (***************************************************************************)
-(* The range. Its cells lie one behind the other, unit after unit. A cell  *)
-(* of turn 0 holds no whole snapshot. It may read erased all the same: no  *)
-(* read tells Torn from Clean, which alone may be written.                 *)
+(* The range. A cell of turn 0 holds no whole snapshot.                    *)
 (***************************************************************************)
-Cells == 1..(Units * Slots)
-Cell(u, s) == (u - 1) * Slots + s
-UnitOf(c) == (c - 1) \div Slots + 1
-SlotOf(c) == ((c - 1) % Slots) + 1
-CellsOf(u) == {c \in Cells : UnitOf(c) = u}
-UnitAfter(u) == (u % Units) + 1
-
 Snapshot(turn, entries) == [turn |-> turn, entries |-> entries]
 Torn == Snapshot(0, <<>>)
 Clean == Snapshot(0, <<Unkept>>)
-Whole(x) == x.turn > 0
+Forged == Snapshot(MaxTurn, <<Entry("color", "short", 0)>>)
+
+Confined == Fault # "memory_spreads"
+Settled == Fault # "memory_unsettled"
+Unforged == Fault # "memory_forges"
 
 VARIABLES
     range,          \* each cell: the set of what a read of it may give
@@ -113,9 +106,9 @@ history == <<ended, unended, seen, doubt, cleared>>
 watch == <<paid, changed, asked, unread>>
 vars == <<range, board, history, watch>>
 
-NoOp == [do |-> "none", place |-> 0, holds |-> Torn]
-Erase(u) == [do |-> "erase", place |-> u, holds |-> Torn]
-Write(c, x) == [do |-> "write", place |-> c, holds |-> x]
+INSTANCE Memory
+
+UnitAfter(u) == (u % Units) + 1
 
 (***************************************************************************)
 (* The reader. What was read is a function from the cells.                 *)
@@ -131,12 +124,6 @@ Newer(read, c, d) ==
 Newest(read) ==
     {c \in Cells : Whole(read[c]) /\
         \A d \in Cells \ {c} : Whole(read[d]) => ~Newer(read, d, c)}
-
-(* What the range may read as, from one start to the next. *)
-RECURSIVE ReadingsFrom(_)
-ReadingsFrom(c) == IF c \notin Cells THEN {<<>>}
-                   ELSE {<<x>> \o rest : x \in range[c], rest \in ReadingsFrom(c + 1)}
-Readings == ReadingsFrom(1)
 
 Answers(read) == IF Newest(read) = {} THEN {<<>>}
                  ELSE {read[c].entries : c \in Newest(read)}
@@ -279,13 +266,13 @@ Opened == at' = [unit |-> op.place, next |-> 1, turn |-> NextTurn]
 
 EraseEnds ==
     /\ op.do = "erase"
-    /\ range' = [c \in Cells |-> IF UnitOf(c) = op.place THEN {Clean} ELSE range[c]]
+    /\ range' = Completed
     /\ Opened /\ op' = NoOp /\ paid' = 0
     /\ UNCHANGED <<run, values, sequence, owed, saving, changed, asked, unread, history>>
 
 WriteEnds ==
     /\ op.do = "write"
-    /\ range' = [range EXCEPT ![op.place] = {op.holds}]
+    /\ range' = Completed
     /\ at' = [at EXCEPT !.next = @ + 1] /\ op' = NoOp
     /\ sequence' = IF Fault = "dropped_returns"
                    THEN op.holds.entries \o
@@ -295,30 +282,6 @@ WriteEnds ==
     /\ IF cleared THEN ended' = op.holds.entries /\ unended' = {}
        ELSE UNCHANGED <<ended, unended>>
     /\ UNCHANGED <<run, values, owed, saving, cleared, watch>>
-
-(***************************************************************************)
-(* The memory. An operation that did not complete, cut or refused, leaves  *)
-(* of its target one of these. Each cell of an erase may from then on read *)
-(* either way at each start; a write leaves its slot settled. Nothing else *)
-(* changes, and no snapshot comes to stand that did not stand in the cell  *)
-(* and was not being written.                                              *)
-(***************************************************************************)
-Unerased(c) == {x \in range[c] : Whole(x)} \cup {Torn}
-
-Forged == Snapshot(MaxTurn, <<Entry("color", "short", 0)>>)
-
-Partly(r) ==
-    \/ /\ op.do = "erase"
-       /\ r = [c \in Cells |-> IF UnitOf(c) = op.place THEN Unerased(c) ELSE range[c]]
-    \/ /\ op.do = "write"
-       /\ \E left \in IF Fault = "memory_unsettled" THEN {{op.holds, Torn}}
-                      ELSE {{op.holds}, {Torn}} :
-            r = [range EXCEPT ![op.place] = left]
-    \/ /\ Fault = "memory_spreads" /\ op # NoOp
-       /\ \E c \in Cells : r = [range EXCEPT ![c] = {Torn}]
-    \/ /\ Fault = "memory_forges" /\ op # NoOp
-       /\ \E c \in IF op.do = "erase" THEN CellsOf(op.place) ELSE {op.place} :
-            r = [range EXCEPT ![c] = {Forged}]
 
 (* What the save that did not end may have left to be read. One that left  *)
 (* nothing is forgotten, since no start can read it.                       *)
