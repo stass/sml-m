@@ -135,6 +135,34 @@ test_pwm_counters(void)
 	must(SMLM_CHIP_PWM_COUNTER_OF(4) == SMLM_CHIP_PWM_COUNTER_OF(5) &&
 	    SMLM_CHIP_PWM_COUNTER_OF(4) != SMLM_CHIP_PWM_COUNTER_OF(6),
 	    "the pads of one counter");
+	must(SMLM_CHIP_PWM_COUNTER_OF(25) == 4, "the counter of pad 25");
+}
+
+/*
+ * Two pads have one output of a counter where the counter and the half are the same:
+ * they lie sixteen pads apart, and eight from pad 32 on.
+ */
+static void
+test_pwm_outputs(void)
+{
+	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
+		for (uint32_t other = pad + 1; other < SMLM_CHIP_PADS; other++) {
+			const bool one = pad % 2 == other % 2 &&
+			    SMLM_CHIP_PWM_COUNTER_OF(pad) ==
+			    SMLM_CHIP_PWM_COUNTER_OF(other);
+			const uint32_t apart = pad < 32 ? 16 : 8;
+
+			must(one == (other - pad == apart &&
+			    (pad >= 32 || other < 32)), "the pads of one output");
+		}
+}
+
+/* Each pad from the first analog one on has an input, and the sensor the next one. */
+static void
+test_converter(void)
+{
+	must(SMLM_CHIP_FIRST_ANALOG + SMLM_CHIP_SENSOR_INPUT == SMLM_CHIP_PADS,
+	    "the sensor's input");
 }
 
 /* A pad's bit in the word of its bank, and in the levels of all. */
@@ -196,6 +224,8 @@ smlm_qualify_reset(void)
 	test_lines();
 	test_arming();
 	test_pwm_counters();
+	test_pwm_outputs();
+	test_converter();
 	test_pads();
 	smlm_semihost_finish(0);
 }

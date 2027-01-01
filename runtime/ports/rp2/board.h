@@ -75,6 +75,13 @@ static_assert(offsetof(smlm_rp2_output_t, place) == 0, "what begins a place");
 	    .pins = (const uint16_t[]){ SMLM_CHIP_FIRST_ANALOG + (input) }, \
 	    .pin_count = 1 },
 
+/*
+ * What the port has of the converter beside an analog input's functions (analog.h): the
+ * pull-up of a claimed input's pad, and the converter off again.
+ */
+void		smlm_rp2_analog_pull_up(uint32_t input);
+void		smlm_rp2_analog_off(void);
+
 /* Names the chip of a board, on whose definitions alone its file compiles. */
 #define	SMLM_RP2_BOARD_ON(chip)						\
 	static_assert(SMLM_CHIP_IS_##chip, "the board's chip")

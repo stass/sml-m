@@ -5,6 +5,9 @@
 # driver it is, or firmware for what is no kind's; the bytes; and the source.  A driver
 # that comes to keep more or less changes its line here.
 
+analog           0  board_*.c:smlm_analog_full_scale
+analog           0  analog.c
+analog           0  analog_driver.c
 color_leds      44  board_interstate75w.c:led_generator*
 color_leds       8  color_led.c
 i2c            116  i2c.c
@@ -18,6 +21,8 @@ panel            0  hub75_block.c
 pins             0  pin_driver.c
 pulses          32  recorder.c
 pulses           0  pulse_driver.c
+pwm             48  pwm.c
+pwm              0  pwm_driver.c
 serial           0  serial.c
 serial          96  uart.c
 spi             44  spi.c

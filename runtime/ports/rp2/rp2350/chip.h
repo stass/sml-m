@@ -19,15 +19,18 @@ enum { SMLM_CHIP_IS_RP2350 = 1 };
 
 enum {
 	/*
-	 * The pads that a program can reach, each the GPIO of its number, and
-	 * the converter's input 0; input n is n pads above it.
+	 * The pads that a program can reach, each the GPIO of its number; the
+	 * converter's input 0, where input n is n pads above it; and the input
+	 * behind the last pad's, the temperature sensor's.
 	 */
 #ifndef SMLM_RP2350B
 	SMLM_CHIP_PADS = 30,
 	SMLM_CHIP_FIRST_ANALOG = 26,
+	SMLM_CHIP_SENSOR_INPUT = 4,
 #else
 	SMLM_CHIP_PADS = 48,
 	SMLM_CHIP_FIRST_ANALOG = 40,
+	SMLM_CHIP_SENSOR_INPUT = 8,
 #endif
 	/* The UARTs, each with a half that sends and one that receives. */
 	SMLM_CHIP_UARTS = 2,

@@ -7,12 +7,10 @@ item(id: :kinds_in_places_first_run, title: "The board cases of pins, PWM output
     (records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9); what a thread leaves of its
     stack was not looked at. Owed, each by its board's runner:
 
-    - The RP2040 (rp2040_suite): the pins, the analog inputs and the PWM outputs (rp2040_pins,
-      rp2040_analog, rp2040_pwm). The last has a new case, an engine given up while a slice still
-      has to load, whose memory stays as it was overwritten while an output on another slice
-      makes its wave, and a new seed, rp2040_seed_load_left_due, a quiesce that leaves the load
-      due, which must end at "the memory of an engine that was given up". No test off the board
-      sees that seed: the port's quiesce is not compiled in the host's test of the outputs.
+    - The RP2040 (rp2040_suite): the pins and the analog inputs (rp2040_pins, rp2040_analog). The PWM
+      outputs, an engine given up with a load due among them, ran on a Pico WH with their seed
+      (records:measurements/2026-12-31-a-waves-load-with-the-counter-first.md@673fac1).
+      There the analog case fails by the board: pico_reads_its_own_rail_low.
     - The Zephyr boards: that the kernel runs a thread whose record and stack lie in an arena, at
       the first load of a program that names TEMPERATURE. On the nRF54L15-PDK the cases
       temperature and radio_temperature: the bytes that the thread leaves of its stack; a place

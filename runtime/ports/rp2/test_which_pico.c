@@ -80,7 +80,7 @@ smlm_analog_claim(uint32_t input)
 }
 
 void
-smlm_rp2040_analog_pull_up(uint32_t input)
+smlm_rp2_analog_pull_up(uint32_t input)
 {
 	need(input == SENSE - 26, "another input is pulled up");
 	pulled_up = true;
@@ -88,7 +88,7 @@ smlm_rp2040_analog_pull_up(uint32_t input)
 }
 
 void
-smlm_rp2040_analog_off(void)
+smlm_rp2_analog_off(void)
 {
 	converter_on = false;
 }

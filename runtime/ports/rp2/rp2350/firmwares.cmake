@@ -301,7 +301,12 @@ endif()
 # a strip of color LEDs (test_strip_block.c), with a clearing by the longest strip that the
 # generator takes and a quiesce that turns off the line of a frame that is out or of a
 # turn of timed pulses; and the pads of a serial line (test_uart_block.c), with one that
-# is pulled down behind the UART; and the pads at each reset that the firmware makes
+# is pulled down behind the UART; and the PWM outputs (test_pwm_block.c), for both
+# packages, with a load that writes the level before the counter, one that does not stop
+# the slice, a word followed whose load nobody waits for, a quiesce that leaves a load due,
+# and a slice left on the pad that the engine before held; and the analog inputs
+# (test_analog_block.c), for both packages, with a wait for the converter's flag, which
+# meets the test's deadline; and the pads at each reset that the firmware makes
 # (test_forced_reset.c), for both packages and a board with a panel, with a reset that
 # leaves the pads as they were and one that lets a handler in behind their rest.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
@@ -318,6 +323,14 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "strip_block_seed_turn_cut|strip_block|quiet while a driver has the arena|SMLM_RP2_SEED_TURN_CUT"
     "uart_block|uart_block||"
     "uart_block_seed_pad_falls|uart_block|falls behind the UART|SMLM_RP2_SEED_PAD_FALLS"
+    "pwm_block|pwm_block||" "pwm_block_larger|pwm_block||SMLM_RP2350B"
+    "pwm_block_seed_level_first|pwm_block|a write of a load raises the pad|SMLM_RP2_SEED_LEVEL_FIRST"
+    "pwm_block_seed_slice_runs_on|pwm_block|a load writes to a slice that runs|SMLM_RP2_SEED_SLICE_RUNS_ON"
+    "pwm_block_seed_every_word_followed|pwm_block|leads into a given-up arena was followed|SMLM_RP2_SEED_EVERY_WORD_FOLLOWED"
+    "pwm_block_seed_load_left_due|pwm_block|asked for its wrap behind the quiesce|SMLM_RP2_SEED_LOAD_LEFT_DUE"
+    "pwm_block_seed_slice_left_on_pad|pwm_block|has the slice behind the next one's configuration|SMLM_RP2_SEED_SLICE_LEFT_ON_PAD"
+    "analog_block|analog_block||" "analog_block_larger|analog_block||SMLM_RP2350B"
+    "analog_block_seed_wait_unbounded|analog_block|a conversion whose flag never comes|SMLM_RP2_SEED_WAIT_UNBOUNDED"
     "forced_reset|forced_reset||" "forced_reset_larger|forced_reset||SMLM_RP2350B"
     "forced_reset_panel|forced_reset||SMLM_RP2350_PANEL"
     "forced_reset_seed_pads_left|forced_reset|a pad is not at rest|SMLM_RP2_SEED_PADS_LEFT"
@@ -342,6 +355,15 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 		if(source STREQUAL "hub75_block")
 			target_sources(${name} PRIVATE
 			    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
+		elseif(source STREQUAL "pwm_block")
+			# The pins' driver is held to the package's count of pads.
+			set(pads 30)
+			if("SMLM_RP2350B" IN_LIST test)
+				set(pads 48)
+			endif()
+			target_sources(${name} PRIVATE
+			    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c)
+			target_compile_definitions(${name} PRIVATE SMLM_PINS=${pads})
 		endif()
 		target_sources(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
@@ -355,6 +377,12 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 		target_include_directories(${name} SYSTEM PRIVATE ${SMLM_TINYUSB}/src
 		    ${SMLM_PICO_SDK}/src/common/pico_usb_reset_interface_headers/include)
 	endif()
+	set(end --timeout 60)
+	if(name STREQUAL "rp2350_test_analog_block_seed_wait_unbounded")
+		# It gets as far as the finding, and the runner ends it.
+		set(end --timeout 10 --expect-status 124 --expect-text "${finding}")
+		set(finding)
+	endif()
 	list(JOIN scripts ",-T," flags)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-T,${flags} -Wl,--gc-sections)
@@ -362,7 +390,7 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 	    LINK_DEPENDS "${scripts}")
 	add_test(NAME qemu_${name} COMMAND ${SMLM_RUBY}
 	    ${PROJECT_SOURCE_DIR}/ports/an547/qemu_run.rb
-	    --qemu ${SMLM_QEMU} --machine mps2-an505 --timeout 60
+	    --qemu ${SMLM_QEMU} --machine mps2-an505 ${end}
 	    --log ${CMAKE_CURRENT_BINARY_DIR}/${name}.log
 	    $<TARGET_FILE:${name}>)
 	if(finding)

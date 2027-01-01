@@ -42,7 +42,7 @@ pwm_block_given(uint32_t pad)
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PWM_A_0);
 }
 
-/* The level of the pad's output, which the slice takes when it wraps. */
+/* The level of the pad's output, which a slice that runs takes when it wraps. */
 static inline void
 pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)
 {
@@ -51,21 +51,36 @@ pwm_block_level(uint32_t number, uint32_t pad, uint32_t level)
 }
 
 /*
- * The wave from the next count on.  The slice's level is 0, or no pad has it.  A
- * slice that is stopped goes by a new last count at once, and by a new level only
- * from the next wrap on: the board shows both, and the datasheet says neither.
+ * The wave from the next count on.  The slice's level is 0, or no pad has it.
+ *
+ * A stopped slice goes by a new last count at once: the RP2040's board shows it, and
+ * the datasheet does not say it.  A new level it takes when that is written, by what
+ * pico-sdk says, and when it wraps, by what that board shows.  The load is right by
+ * either: the level is written with the counter at the last count, which a full level
+ * alone is above, so the output stays low until the slice runs.  A full level has no
+ * pulse, and may come some cycles early.
+ *
+ * Each write names its register from the block on, since a test that follows a load
+ * looks at the registers there, between one write and the next.
  */
 static inline void
 pwm_block_load(uint32_t number, uint32_t pad, const smlm_rp2_wave_t *wave)
 {
-	pwm_slice_hw_t *const slice = &pwm_hw->slice[number];
-
-	slice->csr = 0;
-	slice->div = (uint32_t)wave->divider << PWM_CH0_DIV_INT_LSB;
-	slice->top = wave->counts - 1u;
+#ifndef SMLM_RP2_SEED_SLICE_RUNS_ON
+	/* Left out by a seeded fault: a new last count waits for the old wrap. */
+	pwm_hw->slice[number].csr = 0;
+#endif
+	pwm_hw->slice[number].div = (uint32_t)wave->divider << PWM_CH0_DIV_INT_LSB;
+	pwm_hw->slice[number].top = wave->counts - 1u;
+#ifdef SMLM_RP2_SEED_LEVEL_FIRST
+	/* Seeded fault: a slice that takes the level at once makes a pulse of it. */
 	pwm_block_level(number, pad, wave->level);
-	slice->ctr = wave->counts - 1u;
-	slice->csr = PWM_CH0_CSR_EN_BITS;
+#endif
+	pwm_hw->slice[number].ctr = wave->counts - 1u;
+#ifndef SMLM_RP2_SEED_LEVEL_FIRST
+	pwm_block_level(number, pad, wave->level);
+#endif
+	pwm_hw->slice[number].csr = PWM_CH0_CSR_EN_BITS;
 }
 
 /* The slices whose interrupt is asked for and has come, a bit for each. */

@@ -8,13 +8,13 @@
  * The chip's PWM outputs (pwm.h): a pad's counter is its slice, of which no other
  * output of an engine is meanwhile.
  *
- * The datasheet gives the slice (4.5.2).  It takes the level and the last count
- * of a period from their registers at the instant it wraps, and its divider when
- * that is written.  So a level alone is changed by one write.  Everything else
- * is loaded only while the slice gives a level of 0: the call writes that level
- * and asks for the interrupt of the next wrap, and the handler, with the pad low
- * for a whole period, loads the rest and moves the counter to its last value, so
- * that the new wave begins at the next count.
+ * The datasheet gives the slice (the RP2040's 4.5.2, the RP2350's 12.5.2).  It takes
+ * the level and the last count of a period from their registers at the instant it
+ * wraps, and its divider when that is written.  So a level alone is changed by one
+ * write.  Everything else is loaded only while the slice gives a level of 0: the call
+ * writes that level and asks for the interrupt of the next wrap, and the handler, with
+ * the pad low for a whole period, loads the rest and moves the counter to its last
+ * value, so that the new wave begins at the next count.
  *
  * What the driver keeps of an output is in the output's place, and a slice has a word
  * that leads there.  A call and the handler share the place and the slice's bit of

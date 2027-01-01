@@ -4466,7 +4466,9 @@ Run from repo root.
   `rp2040_pwm_wave_*`, `rp2350_pwm_wave_*`); an output's state = its place
   (`smlm_rp2_output_t`, `rp2/board.h`), host test `rp2040_pwm_places_*`
   (`test_pwm_places.c` over `pwm_model.h`: guards, an engine given up w/ loads due, two engines in turn on one slice's pads;
-  also `rp2350_*`, `rp2350b_*` = the chip's two packages).
+  also `rp2350_*`, `rp2350b_*` = the chip's two packages). Order of a load's writes
+  (`pwm_block_load`) + quiesce, over registers as memory, on QEMU: `rp2350/test_pwm_block.c`; each
+  write there needs its own `pwm_hw->`, which the test hooks.
   Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
   machine + DMA hand over the length of every high + low time of a pad, 2 cycles
   a step, nothing wired; another slice cannot count the pad: a GPIO reaches its
@@ -4493,7 +4495,8 @@ Run from repo root.
   `Analog.input`: `ports/pins/analog_driver.c` (both scales = one function,
   `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` +
   `smlm_analog_greatest`; a board's file has its reference,
-  `smlm_analog_full_scale`. RP2040: `rp2/analog.c`, a counted wait, one look.
+  `smlm_analog_full_scale`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look; its
+  registers on QEMU: `rp2350/test_analog_block.c`.
   Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails.
   Zephyr: `zephyr/analog.c` over `glue/analog.c` (`adc_read_async`, a counted
   `k_busy_wait`, one look; never the plain `adc_read`: it sleeps w/o a bound); channels

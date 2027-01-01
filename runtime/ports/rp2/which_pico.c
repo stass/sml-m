@@ -49,13 +49,13 @@ smlm_rp2040_is_pico_w(void)
 	smlm_analog_claim(SUPPLY_INPUT);
 #ifndef SMLM_RP2_SEED_NO_PULL_UP
 	/* Seeded fault: without this, a Pico without a supply is a Pico W. */
-	smlm_rp2040_analog_pull_up(SUPPLY_INPUT);
+	smlm_rp2_analog_pull_up(SUPPLY_INPUT);
 #endif
 	from = smlm_rp2_now_us();
 	while (smlm_rp2_now_us() < from + SETTLE_US)
 		continue;
 	is_pico_w = smlm_analog_count(SUPPLY_INPUT) < BETWEEN;
-	smlm_rp2040_analog_off();
+	smlm_rp2_analog_off();
 	smlm_pin_release(SMLM_CHIP_FIRST_ANALOG + SUPPLY_INPUT);
 	smlm_pin_release(LED_OR_SELECT);
 	if (is_pico_w) {

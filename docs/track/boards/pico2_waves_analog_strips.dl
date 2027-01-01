@@ -10,9 +10,11 @@ item(id: :pico2_waves_analog_strips, title: "The Pico 2 has no Pwm.output, no An
 
     The RP2040's drivers serve both chips (runtime/ports/rp2: pwm.c, analog.c, color_led.c), and
     the Pico 2's table takes the Pico's lists of contacts (pico_contacts.h), so a line of a
-    project file is the same on both boards. The chip's header already has the counter of a pad,
-    the first analog pad and the line of the PWM block's interrupt, and the strip's generator is
-    in the chip's build for the Interstate 75 W's color LED. A wave's counts are computed from the
+    project file is the same on both boards. All three are in the chip's build, for both kinds of
+    cores; no table names a wave or an analog input before plan row P1.20, so no firmware links
+    those two, and the lines of pwm.c and analog.c in rp2350/driver_data.txt are held to nothing
+    until then. The load of a wave is followed on QEMU's Cortex-M33, by both readings of what a
+    stopped slice does with a level (rp2350/test_pwm_block.c). A wave's counts are computed from the
     chip's clock (pwm_wave.h), which the chip's header states.
 
     Read from the RP2350's datasheet and pico-sdk 2.3.1's definitions of the chip, and shown by

@@ -23,6 +23,8 @@ enum {
 	SMLM_CHIP_PADS = 30,
 	/* The converter's input 0; input n is n pads above it. */
 	SMLM_CHIP_FIRST_ANALOG = 26,
+	/* The converter's input behind the last pad's, the temperature sensor's. */
+	SMLM_CHIP_SENSOR_INPUT = 4,
 	/* The UARTs, each with a half that sends and one that receives. */
 	SMLM_CHIP_UARTS = 2,
 	/* The PWM counters, each of which serves some pairs of pads. */
