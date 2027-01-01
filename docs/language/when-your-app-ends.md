@@ -34,7 +34,8 @@ relay = { at = "D5", end = "high" }
 | `"hold"` | stays as the program last set it |
 
 Choose by what you wired. Many relay boards switch **on** when their input is low:
-for one of those, `"high"` is off. `"hold"` keeps whatever a program that made a
+for one of those, `"high"` is off. Such a board that runs at 5 V
+can put 5 V on the pin, which is too much: [look at it first](relay-and-detectors.md#a-relay). `"hold"` keeps whatever a program that made a
 mistake left behind, so it is right only where both levels are harmless.
 
 Any other word is refused when you build the app, and the message lists the words

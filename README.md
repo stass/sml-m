@@ -343,6 +343,8 @@ handed its pin.
   have each been tried with a kit's sensor.
 - **Air pressure.** The library `bme280` reads [a BME280](docs/language/climate.md#a-bme280-the-pressure-of-the-air-too). It has not been tried with a real part.
 - **Light.** The library `veml7700` reads [a VEML7700](docs/language/light.md). It has not been tried with a real part.
+- **Somebody comes, or rain.** A motion detector, a relay and a rain plate need no library ([how](docs/language/relay-and-detectors.md)):
+  [examples/visitor](examples/visitor/visitor.sml) switches a lamp on when somebody comes. None of the three was tried with a real part.
 - **Numbers by chance**, for a die or a game: [`Random.below 6`](docs/language/chance.md). Each run draws others, on a computer and on a board (tried on the nRF54L15-PDK, the Dongle and a T-Deck Plus).
 - **The date and the time.** The library `ds3231` sets and reads [a DS3231](docs/language/clock.md). It has not been tried with a real part.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and

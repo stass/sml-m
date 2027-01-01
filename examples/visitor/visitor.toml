@@ -1,0 +1,11 @@
+# On a Raspberry Pi Pico:
+#   a motion detector HC-SR501: its VCC to VBUS, GND to GND, OUT to GP14.
+#   a relay board for 5 V, its jumper at H: its VCC or DC+ to VBUS, GND or DC- to GND, IN to GP15.
+#   the lamp: 3V3 to the relay's COM, its NO through a resistor of about 330 ohms to the long
+#   leg of an LED, whose short leg goes to GND.
+# Never a detector whose OUT gives more than 3.3 V, and never a relay board for "low level
+# trigger" alone: its IN can have 5 V.  Either can destroy the board.  Never a wall socket: this
+# is for low voltage alone.
+[devices]
+motion = { at = "GP14", pull = "none" }
+relay = { at = "GP15", end = "low" }

@@ -224,6 +224,17 @@ PLAYS = {
       end
     end
   ],
+  "relay-and-detectors.md" => [
+    says("somebody moves", "nobody", "somebody moves", "nobody"),
+    example("visitor"),
+    # 0 rain.
+    does do |acts|
+      readings = acts.calls(0, 1).map { |_, (reading)| reading }.first(7)
+      expected = readings.map { |reading| "#{reading}: #{reading < 45_000 ? "take the washing in" : "dry"}" }
+      times, said = acts.said.first(7).transpose
+      said == expected && readings.uniq.size > 2 ? off_pace(times, 2000) : "of #{readings} it says #{said}"
+    end
+  ],
   "screens.md" => [
     shows("Hello!"),
     shows("0", "1", "2"),
@@ -330,6 +341,11 @@ SEEDS = {
   "log.md" => {
     "what is not refused" => ["val said = Log.line", "fun said () = Log.line", "2: it is not refused"],
     "a program that nobody plays" => ["## What `smlm run` shows\n", "```sml\nfun main () = ()\n```\n", "it prints 4 programs, where 3 are played"]
+  },
+  "relay-and-detectors.md" => {
+    "a detector read the wrong way round" => ["if Pin.read motion then", "if not (Pin.read motion) then", "1: it says [\"nobody\""],
+    "a relay whose end is not said" => ["15\", end = \"low\" }\n```\n\n```sml", "15\" }\n```\n\n```sml", "2: its project file is not that of examples/visitor"],
+    "a wet plate taken for a dry one" => ["reading < wet", "reading > wet", "3: of [0, "]
   },
   "screens.md" => { "a color of a program" => ["Color.rgb (255, 255, 0)", "Color.rgb (255, 0, 255)", "10: the counts are"] },
   "programs-with-libraries.md" => {

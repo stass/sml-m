@@ -344,6 +344,27 @@ desk.caught("each contact a press", "switch", library: an_edge, &switches)
 desk.caught("the level turned", "switch",
             library: { "button" => { "not (Pin.read button)" => "Pin.read button" } }, &switches)
 
+# A detector of motion whose looks find, from the end of its first minute on: nobody twice,
+# somebody, nobody, somebody for two looks, and then nobody any more.  A look that finds what the
+# last one found comes when nothing has changed for half a minute.  The lamp is off before all
+# else, goes on with the first somebody, stays on over the gap, which takes no time here, and goes
+# off half a minute after the last, by the time in seconds.
+# 0 motion, 1 relay.
+COMES = { 0 => [0, 2, 1, 1, 2, 9999] }.freeze
+lights_for_visitors = lambda do |acts|
+  lit = acts.timed_calls(1, 0).map { |clock, (on), _| [clock / 1000, on] }
+  changes = lit.chunk_while { |(_, one), (_, other)| one == other }.map(&:first)
+  "the lamp is #{changes}" if changes != [[0, 0], [60, 1], [120, 0]]
+end
+visited = { hands: COMES, stop: 200_000 }
+desk.holds("visitor", **visited, &lights_for_visitors)
+{ "a lamp that goes off at once" => ["if moves then Pin.set (relay, true) else ()", "Pin.set (relay, moves)"],
+  "a lamp that goes off beside somebody" => ["NONE => Pin.set (relay, moves)", "NONE => Pin.set (relay, false)"],
+  "a lamp that nobody puts out at the start" => ["Pin.set (relay, false)\n  ;", "()\n  ;"],
+  "a detector believed in its first minute" => ["Process.sleep (Time.fromSeconds 60)", "()"] }.each do |what, (from, to)|
+  desk.caught(what, "visitor", program: { from => to }, **visited, &lights_for_visitors)
+end
+
 # The one press draws one picture: 0 button, 1 led.
 lights_up = lambda do |acts|
   frames = acts.frames(1)

@@ -6237,7 +6237,8 @@ Run from repo root.
   project of each program of the page, and one that `libraries/` has must equal it: change a library shown
   in `writing-a-library.md` (`mpu6050`, `registers`) -> copy its file there. `Desk` (`on_a_desk.rb`) = builds + runs, shared w/ `desk.rb`. Not checked:
   a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
-  (tracker `passages_of_part_pages`).
+  (tracker `passages_of_part_pages`). A detector of motion on the desk (`examples/visitor`) = `COMES` in `desk.rb`, hands of `app_runner`
+  whose first count is 0, so that the pin is low at the first look.
 * What a page offers to a Pico 2 (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/pico2_pages.rb SMLMC
   .../test/board_takes_pico2 examples WORK PAGE...`, 2 s): each program that `docs/rp2350.md`, `every-device.md` +
   `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind

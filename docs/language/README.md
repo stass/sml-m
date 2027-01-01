@@ -39,6 +39,7 @@ real board has run.
 | Measure temperature, humidity or the pressure of the air | [Measuring temperature and humidity](climate.md) |
 | Measure how far away something is | [Measuring a distance](distance.md) |
 | Measure light | [Measuring light](light.md) |
+| Notice that somebody comes, notice rain, or switch something with a relay | [A motion detector, a relay and a rain plate](relay-and-detectors.md) |
 | Know the date and the time | [The date and the time](clock.md) |
 | Read what somebody types on a T-Deck | [Reading a keyboard](keyboard.md) |
 | Let a phone read or set a value, by Bluetooth | [Bluetooth](every-device.md#every-function-of-bluetooth) |

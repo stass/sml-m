@@ -45,7 +45,7 @@ each time the pin has changed.
 |---|---|
 | `"up"` | a button or switch between the pin and ground |
 | `"down"` | a button or switch between the pin and the supply  |
-| `"none"` | a part that drives the pin both high and low, as a motion sensor does |
+| `"none"` | a part that drives the pin both high and low, as a [motion detector](relay-and-detectors.md#a-motion-detector) does |
 
 The line has to say which. With `"none"` and a button, nothing holds the pin while the
 button is open, and it reads as anything.

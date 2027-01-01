@@ -76,6 +76,7 @@ Each of these pages shows how to join one part, and a program for it. Each says 
 | A knob, or another part that gives a voltage | [Reading a voltage](../language/analog.md) |
 | A servo or a motor | [Servos, motors and a robot](../language/motors.md) |
 | A piezo buzzer | [Playing a tune](../language/tones.md) |
+| A motion detector, a relay or a rain plate | [A motion detector, a relay and a rain plate](../language/relay-and-detectors.md) |
 | The motion sensor MPU6050 | [Sensors on two wires](../language/i2c.md) |
 | The motion sensor inside a micro:bit V2 | [A marble that rolls](../microbit.md#a-marble-that-rolls) |
 | Pictures, bars and graphs on the screen | [Text and pictures on a small screen](../language/screens.md) |

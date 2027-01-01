@@ -75,6 +75,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `tilt` | not tried | | |
 | `trackball` | LilyGO T-Deck | Each way of the ball and its press, by hand | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `tune` | not tried | | |
+| `visitor` | not tried | | |
 | `wall` | not tried | | |
 | `weather` | not tried | | |
 
@@ -126,3 +127,4 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | An LED on a pin | not tried | | |
 | An MCP3008, on SPI | not tried | | |
 | A GPS module, on a serial line | not tried | | |
+| A motion detector, a relay and a rain plate | not tried | | |

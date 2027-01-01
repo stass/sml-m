@@ -1149,7 +1149,7 @@ Design §50. The rows that need nothing new stand apart from the others. Part of
 | L7.2 | Library `lcd`, for the HD44780 behind the I2C expander of such a display, over the kind that `screen` uses: its run against a fake that plays the expander and the display, an example, a page. Seed: a nibble pair sent in the other order shows other letters on the fake. | S |
 | L7.3 | Library `joystick`, over two analog inputs and the library `button` for its switch: a run over scripted readings, an example, its part of the pages of knobs and buttons. Seed: the two axes exchanged. | S |
 | L7.4 | Library `stepper`, for a 28BYJ-48 on a ULN2003 over four pins: no coil is left on when a move has ended or its process has; a run that reads the order of the coils, an example, its part of the page of motors. Seed: a step left out of the order. | S |
-| L7.5 | A page and one example for the parts that are a pin or a voltage: the motion detector, the relay, the rain plate. It wires low voltage alone. | S |
+| L7.5 | A page and one example for the parts that are a pin or a voltage: the motion detector, the relay, the rain plate. It wires low voltage alone. `examples/visitor` is scripted on the desk, and the page's programs are run by `parts.rb`. Seed: a lamp that goes off at once. Still owed, in L7.6: each part with its program, by hand. | S |
 | L7.6 | After L7.1 to L7.5, by hand and eye: every part of the kit with its program on the Pico WH; the record, then the rows of `docs/tried.md`. | S |
 
 ### W1 · SPI
