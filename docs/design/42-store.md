@@ -160,7 +160,7 @@ A save is **owed** when a value has changed or has become kept since the last on
 - **The allowance** is a count of writes. A start has sixteen, as many as the unit that its first save erases; powered time earns one for each **pace**, up to sixteen; each write spends one before it begins.
 - **The pace** is derived: ten years of power, over the writes that the range takes in its life, which are its slots times the erases that the part's sheet states for a unit, rounded up to a whole second.
 
-So powered time takes no more erases than ten years allow, and each start that saves adds one at the most. Sixteen units last through 1,600,000 such starts on a flash good for 100,000 erases, 160,000 on the nRF52 parts and 80,000 on the nRF54L15: at twenty starts a day, eleven years on the least of them. A ready-made firmware that hangs does not add to them: the start that its watchdog brings runs no program (section 28).
+So powered time takes no more erases than ten years allow. Each start that saves adds one, and a second where it saves more often than a unit has slots, since it can leave the unit that it began last unfilled. Sixteen units last through 1,600,000 starts of up to sixteen saves each on a flash good for 100,000 erases, 160,000 on the nRF52 parts and 80,000 on the nRF54L15: at twenty such starts a day, eleven years on the least of them, and half of that where every start goes on past its sixteenth save. A ready-made firmware that hangs does not add to them: the start that its watchdog brings runs no program (section 28).
 
 A program that changes values faster is saved at its chip's pace, and `smlm run` says so once (section 28).
 

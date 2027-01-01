@@ -8,7 +8,9 @@ item(id: :store_wear_by_starts, title: "A board that starts again and again spen
     What it comes to. The range has sixteen units on every chip, so it lasts through 1,600,000
     starts that save on a flash good for 100,000 erases, 160,000 on the nRF52 parts and 80,000
     on the nRF54L15, where a save writes each line twice. A count of runs that is kept at each
-    of twenty starts a day uses that up in 219, 22 and 11 years. A start that changes no kept
+    of twenty starts a day uses that up in 219, 22 and 11 years. A start that saves more than
+    sixteen times can leave a second unit partly filled, which halves these years if every
+    start does. A start that changes no kept
     value costs nothing: setting a value to what it is owes no save.
 
     A program that hangs is not a case of it on a ready-made firmware. The start that its
