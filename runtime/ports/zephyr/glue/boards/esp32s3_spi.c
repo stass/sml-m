@@ -24,6 +24,8 @@
  * and over, which are made zero for each reply: no text says that nothing else writes them.
  */
 
+#include <stdatomic.h>
+
 #include <hal/dma_types.h>
 #include <hal/gdma_channel.h>
 #include <hal/gdma_ll.h>
@@ -35,7 +37,6 @@
 #include <zephyr/init.h>
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
-#include <zephyr/sys/barrier.h>
 
 #include "board.h"
 #include "smlm_zephyr.h"
@@ -235,7 +236,7 @@ piece_of(const uint8_t *bytes, uint32_t count, bool filled)
 		.suc_eof = filled, .owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA },
 		.buffer = (void *)(uintptr_t)bytes };
 	/* The DMA reads the piece as soon as it is started. */
-	barrier_dmem_fence_full();
+	atomic_thread_fence(memory_order_seq_cst);
 	return ((uint32_t)(uintptr_t)&bus.piece);
 }
 
@@ -325,7 +326,7 @@ arrived(void)
 		gdma_ll_rx_reset_channel(dma, CHANNEL);
 		return (0);
 	}
-	barrier_dmem_fence_full();
+	atomic_thread_fence(memory_order_seq_cst);
 #endif
 #if defined(SMLM_ESP32S3_SEED_WIRE_IS_MEMORY) || defined(SMLM_ESP32S3_SEED_LENGTH_UNREAD)
 	/* Seeded faults: the end of the wire, or of the DMA's work, taken for every byte. */

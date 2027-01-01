@@ -1,0 +1,3 @@
+# The T-Deck's own loudspeaker, behind the amplifier inside the board.  Nothing is wired.
+[devices]
+speaker = "SPEAKER"

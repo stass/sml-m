@@ -4749,6 +4749,15 @@ Run from repo root.
   `host/fake_esp32s3_spi.h` (`SMLM_FAKE_ESP32S3_SPI`), tests `zephyr_spi_bus_esp32s3`, `zephyr_esp32s3_spi_*`. Trap: the
   end of the wire is not the last bytes in memory: the DMA tells of those (seed `WIRE_IS_MEMORY`). That chip's GPIO
   driver enables an output before its level: `glue/pins.c` sets the level first (`zephyr_pins_esp32s3`).
+* **The T-Deck's speaker** (`SPEAKER`; design 41 "The speaker", 33 "The I2S transmitter"): `ports/zephyr/speaker.{h,c}` =
+  port of the sound driver, holds each level to the board's `SMLM_ZEPHYR_SPEAKER_MOST`, a quarter of full scale
+  (`tdeck/board.h`: pads, zeros too); glue `glue/boards/esp32s3_i2s.c` = unit I2S0 (`speaker = <&i2s0>`, `reserved`) + channel 1 out of
+  the DMA, which the SPI glue starts (Kconfig `SMLMICRO_SPEAKER` needs `SMLMICRO_SPI`); archive `smlm_zephyr_with_speaker`.
+  Ring of 3 runs, 2 pieces each, the body's owner mark = the run's, given + taken back by the processor; a missing mark = halt = silence. Trap: the DMA
+  may fetch a descriptor while the one before it is sent, so a mark is looked at early: hence the short tail. Trap: Zephyr's
+  `barrier_dmem_fence_full` compiles to nothing on this chip: `atomic_thread_fence` (`memw`) in what a DMA reads. Model
+  `host/esp32s3_i2s_model.{h,c}` behind `host/fake_esp32s3_i2s.h` (`SMLM_FAKE_ESP32S3_I2S`), tests `zephyr_speaker`, seeds
+  `host/speaker_seeds.rb`; a program over the table = `host/test_tdeck_speaker.c` on `device_apps/tdeck/tone.sml`, by `make app-images`.
 * **Timed pulses on Nordic's chips** (design 43; tracker `pulse_recorder_beside_a_radio`): `ports/zephyr/recorder.{h,c}` = a turn (asked,
   sampled, reported; `smlm_zephyr_recorder_{quiet,stands,check}`), glue `glue/boards/nrf_recorder.c` = PWM unit + SPI controller of the
   board's `zephyr,user` properties `pulse-player`, `pulse-sampler`; Kconfig `SMLMICRO_PULSES`; archive `smlm_zephyr_with_pulses`
@@ -4914,7 +4923,7 @@ Run from repo root.
 * **Sound** (`Samples.output`, `basis/kinds/samples.toml`, design 49): the one driver
   `ports/pins/samples.{h,c}`; `samples.h` = a port's contract (`smlm_samples_port_t`: `silent_runs`,
   `open`, `stopped`, `start`, `stop`, `lock`, `unlock`; one `smlm_samples_ended (output)` per start), a board's
-  row = `SMLM_SAMPLES_ENTRY`. No board has it yet (plan L5.7). App runner: `runtime/test/runner_sound.{h,c}` = this driver over hardware that plays by the runner's clock (one a image; time passes at clock readings only; a wait for its watch alone never ends). Everything is in the place,
+  row = `SMLM_SAMPLES_ENTRY`. The T-Deck has it (next entry). App runner: `runtime/test/runner_sound.{h,c}` = this driver over hardware that plays by the runner's clock (one a image; time passes at clock readings only; a wait for its watch alone never ends). Everything is in the place,
   `smlm_samples_output_t`: 8 blocks of 512, 2 runs of 128 levels that `start` rewrites as I2S frames in
   place. A run is made + handed over at once, by the close that begins a sound or by the report, so
   `playing > 0` = not at rest. Rest = level 0: a PWM port needs a level of rest first (L5.5). Loudness =
@@ -6269,6 +6278,8 @@ Run from repo root.
   contact of each. Left out: a `##` part whose heading names the Interstate, programs w/ `[bluetooth]`. `rule N` =
   `SMLM_RULE_*` of `smlmicro.h`. Another board: one
   `smlm_pico_program` in `runtime/test/CMakeLists.txt` for the RP2040's + RP2350's.
+* Trap: `smlm run` on a board shows the program's first lines and ends, which is no stall: later lines = `cat` of the port
+  (`/dev/cu.usbmodem*`).
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +

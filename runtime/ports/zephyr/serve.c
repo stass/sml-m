@@ -62,11 +62,17 @@ smlm_ready_fail(void)
 	smlm_zephyr_wait_for_good();
 }
 
-/* The console holds the firmware's lines alone, and the watchdog follows. */
+/*
+ * The console holds the firmware's lines alone, and the watchdog follows.  Nobody gives the
+ * speaker its next run any more, so it is stopped here, with its pads low.
+ */
 void
 smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 {
 	(void)fault;
+#ifdef SMLM_ZEPHYR_SPEAKER
+	smlm_zephyr_i2s_stop();
+#endif
 }
 
 #ifdef HEARS_REQUEST
@@ -132,7 +138,7 @@ feed(const smlm_restart_t *restart)
 {
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 	return (smlm_ready_hand_pass(restart));
-#if defined(SMLM_ZEPHYR_SPI) || defined(SMLM_ZEPHYR_PULSES)
+#if defined(SMLM_ZEPHYR_SPI) || defined(SMLM_ZEPHYR_PULSES) || defined(SMLM_ZEPHYR_SPEAKER)
 #error "the loop of a slot in RAM does not look for an exchange that does not end"
 #endif
 #else
@@ -140,6 +146,10 @@ feed(const smlm_restart_t *restart)
 #ifdef SMLM_ZEPHYR_SPI
 	/* An exchange that does not end is this firmware's failure, which a reset ends. */
 	if (smlm_zephyr_spi_stands())
+		return (SMLM_NEVER);
+#endif
+#ifdef SMLM_ZEPHYR_SPEAKER
+	if (smlm_zephyr_speaker_stands())
 		return (SMLM_NEVER);
 #endif
 #ifdef SMLM_ZEPHYR_PULSES

@@ -245,7 +245,8 @@ to its end. A watch tells when to ask again.
 - **A program that is late is heard as silence**, never as a buzz. The sound goes on with the next block.
 - **Nothing clicks.** The device goes from silence to your first sample and back in small steps of its own.
 - When the process ends, what was sent is still played (`"finish"`), or dropped with `end = "cut"`.
-- **Boards:** none yet.
+- **Boards:** the T-Deck, whose own loudspeaker is `SPEAKER`. To spare it, no level goes beyond a quarter of the highest:
+  160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound.
 
 **Lesson:** [Sounds from a T-Deck's speaker](sounds.md), with a library that makes the samples.
 

@@ -24,6 +24,8 @@
  * command line, which holds its level behind a program for the exchange that is still on the
  * wire, and BACKLIGHT its light, which goes dark behind one.
  *
+ * SPEAKER is the loudspeaker behind its amplifier, which takes samples (speaker.h).
+ *
  * One unit has the pads that are the firmware's: the parts' supply, the card's select and
  * the USB port's.  No entry can take one of them.
  *
@@ -38,6 +40,7 @@
 #include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
+#include "speaker.h"
 #include "spi_bus.h"
 
 #define	SENSORS(ROW)	\
@@ -128,6 +131,7 @@ enum {
 	SMLM_PIN_UNIT_SCREEN_DC,
 	SMLM_PIN_UNIT_BACKLIGHT,
 	SPI_BUS,
+	SPEAKER,
 	FIRMWARE
 };
 
@@ -142,6 +146,7 @@ static const smlm_device_t	devices[] = {
 	SMLM_PIN_ENTRY_ENDING(SMLM_PIN_UNIT_BACKLIGHT, "BACKLIGHT", SMLM_TDECK_BACKLIGHT,
 	    light_end, 1)
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
+	SMLM_ZEPHYR_SPEAKER_ENTRY(SPEAKER)
 };
 
 static const smlm_unit_t	units[] = {
@@ -154,6 +159,7 @@ static const smlm_unit_t	units[] = {
 	SMLM_PIN_UNIT(SCREEN_DC, "SCREEN_DC", SMLM_TDECK_SCREEN_COMMAND)
 	SMLM_PIN_UNIT(BACKLIGHT, "BACKLIGHT", SMLM_TDECK_BACKLIGHT)
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
+	[SPEAKER] = SMLM_ZEPHYR_SPEAKER_UNIT,
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

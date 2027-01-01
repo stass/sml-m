@@ -769,6 +769,13 @@ app-images: image-tools
 	$(call tdeck_screen_seed,left,taken before every select is high)
 	$(call tdeck_screen_seed,pulled,the radio is held off)
 	$(call tdeck_screen_seed,driven,!= SMLM_OK)
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/tdeck/tone.toml \
+	    runtime/test/device_apps/tdeck/tone.sml '$(dir $(APP_IMAGES))tdeck/tone.img'
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_tdeck_speaker \
+	    zephyr_tdeck_speaker_seed_speaker_forgotten
+	'$(BUILD)/runtime/plain/zephyr_tdeck_speaker' '$(dir $(APP_IMAGES))tdeck/tone.img'
+	'$(BUILD)/runtime/plain/zephyr_tdeck_speaker_seed_speaker_forgotten' \
+	    '$(dir $(APP_IMAGES))tdeck/tone.img' 2>&1 | grep '!smlm_zephyr_quiet'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \

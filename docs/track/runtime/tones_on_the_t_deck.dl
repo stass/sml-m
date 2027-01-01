@@ -1,17 +1,38 @@
-item(id: :tones_on_the_t_deck, title: "The T-Deck's speaker plays nothing", severity: :medium) {
+item(id: :tones_on_the_t_deck, title: "The T-Deck's speaker beeps, and how well is not said", severity: :medium) {
   serves(criterion: "0.1: tones from the T-Deck's speaker").
+  idea(name: :one_piece_ahead_is_the_most, claim: "The chip's DMA reads at most one descriptor ahead of the one that it sends, so a run of two pieces is in time (design 33, The I2S transmitter). If it reads two ahead, every beginning halts at once, the handler never ends and the watchdog restarts the board at the first sound: then a run needs a third piece. Settled by the first tone of tone.sml.",
+       verdict: :confirmed, evidence: "1 January 2027, a T-Deck Plus: tone.sml plays its three tones to their ends with no restart.").
+  idea(name: :a_halt_is_told_as_the_mark_is_looked_at, claim: "The DMA halts when it finds a mark missing and not when it comes to that piece. If it tells of it only then, a sound that is sent within the last 3 frames of the one before loses its first 16 ms. Settled by short sounds sent at swept times behind the end of another.",
+       verdict: :untested, evidence: "").
+  idea(name: :an_empty_unit_stops_both_clocks, claim: "With I2S_TX_STOP_EN the bit clock and the word clock stop together where the queue is empty, and no frame is sent again. Settled by a logic analyzer at pads 7, 5 and 6 over a handler that is held for 20 ms: a gap with no clock, then a run of zeros, then the sound.",
+       verdict: :untested, evidence: "").
+  idea(name: :open_pads_do_not_wake_the_amplifier, claim: "The amplifier stays asleep while the three pads are let go, between a reset and a program's first sound. Settled by an ear at the loudspeaker in a program that names it and plays nothing, and in one that does not name it. If it ticks, the board's start drives the three low once the parts have supply.",
+       verdict: :untested, evidence: "").
+  idea(name: :a_quarter_spares_the_loudspeaker, claim: "A quarter of the full scale, 1.8 V, is loud enough and harms nothing. Settled by the loudspeaker's marking and by tone.sml, whose third tone is at that bound.",
+       verdict: :untested, evidence: "").
   body(text: """
-    Plan L5.7, by design 49: I2S on the T-Deck, behind the driver in ports/pins/samples.h. The
-    library sound with its effects, examples/piano and the page sounds.md are there, run beside a
-    speaker that a test plays. An ear has to say: whether an eighth of full scale is loud enough and
-    clean; whether a beep of 40 ms is heard whole; whether a sweep glides or climbs in steps, at
-    2,000 to 4,000 hertz above all, where a half wave is 2 to 4 samples; whether a key that cuts a
-    note clicks; whether a rest of 20 ms parts two notes; and whether the piano follows the keys.
-    The pages t-deck.md, sounds.md and games.md speak of the speaker as there, which is true once
-    the board has its entry, and every-device.md then names the board.
-    Then the page and the list stop saying that nobody heard it.
-    A program that names Samples and not the library can send full scale, 1.7 W or more by the
-    amplifier's sheet, to a loudspeaker of unknown rating: L5.7 reads its marking, and says whether
-    the port must hold it lower.
+    Built: SPEAKER over the chip's I2S unit and DMA, tested over a model of them (plan L5.7), and
+    the library sound with its effects, examples/piano and the page sounds.md. The port holds
+    every level to a quarter of the full scale, SMLM_ZEPHYR_SPEAKER_MOST of
+    runtime/ports/zephyr/tdeck/board.h, since a program that names Samples and not the library can
+    send any, and the loudspeaker's rating is unknown: its marking was not read.
+
+    Seen on a T-Deck Plus on 1 January 2027: runtime/test/device_apps/tdeck/tone.sml says all its
+    lines and ends, so each of its three tones was reported to its end, and a further program of
+    one tone ran on behind it with no restart. Its owner says: "i can hear beeps". How loud, how
+    clean and how many was not said. The beeps were of a build before the last changes to the
+    transmitter's file (its fences, and one mark for each run), the lines of a build with them.
+
+    An ear has to say: whether an eighth of full scale is loud enough and clean; whether the
+    beginning and the end of a tone click; whether anything hisses or ticks between; whether a beep
+    of 40 ms is heard whole; whether a sweep glides or climbs in steps, at 2,000 to 4,000 hertz
+    above all, where a half wave is 2 to 4 samples; whether a key that cuts a note clicks; whether a
+    rest of 20 ms parts two notes; whether the piano follows the keys; and whether a sound stays
+    whole beside a program that draws on the screen, whose transfers go through the same DMA
+    controller. Then the pages t-deck.md and sounds.md stop saying what was not heard.
+
+    The pads were not seen: a firmware whose table also read them back gave 0 for all three
+    within a tone too, for a reason that is not known, so it shows nothing of the pads behind a
+    sound. A logic analyzer does.
     """).
 }

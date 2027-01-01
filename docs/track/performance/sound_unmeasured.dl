@@ -10,7 +10,8 @@ item(id: :sound_unmeasured, title: "Recorded sound was computed and never heard"
     compiled loop. Also unheard: how loud an effect at an eighth of full scale is on the T-Deck,
     whose loudspeaker's marking nobody read; whether one run of zeros, 8 ms for an amplifier that
     takes up to 7.5, is enough for a short beep; how long the fade from rest must be; the carrier of
-    62.5 kHz through a cheap amplifier; the T-Deck's loudness at full scale; and what a save of the
+    62.5 kHz through a cheap amplifier; the T-Deck's loudness at the quarter of full scale that its port
+    allows; and what a save of the
     store does to a sound that plays.
   """).
 }

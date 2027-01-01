@@ -27,6 +27,9 @@
 #ifdef SMLM_ZEPHYR_SERIAL
 #include "serial_pads.h"
 #endif
+#ifdef SMLM_ZEPHYR_SPEAKER
+#include "speaker.h"
+#endif
 #ifdef SMLM_ZEPHYR_SPI
 #include "spi_bus.h"
 #endif
@@ -135,6 +138,11 @@ smlm_zephyr_quiet(void)
 #endif
 #ifdef SMLM_ZEPHYR_SPI
 	if (!smlm_zephyr_spi_quiet())
+		return (false);
+#endif
+#if defined(SMLM_ZEPHYR_SPEAKER) && !defined(SMLM_ZEPHYR_SEED_SPEAKER_FORGOTTEN)
+	/* Left out by a seeded fault: the DMA that still reads an arena. */
+	if (!smlm_zephyr_speaker_quiet())
 		return (false);
 #endif
 #if defined(SMLM_ZEPHYR_PULSES) && !defined(SMLM_ZEPHYR_SEED_RECORDER_FORGOTTEN)

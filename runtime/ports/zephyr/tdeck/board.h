@@ -5,8 +5,8 @@
  */
 
 /*
- * The LilyGO T-Deck: the pads of the trackball, of the screen and of the two buses, which
- * a program uses, and those that the firmware uses itself.
+ * The LilyGO T-Deck: the pads of the trackball, of the screen, of the speaker and of the two
+ * buses, which a program uses, and those that the firmware uses itself.
  */
 
 #ifndef SMLM_ZEPHYR_TDECK_BOARD_H
@@ -99,6 +99,23 @@ enum {
 	SMLM_ZEPHYR_SPI_IN = 38,
 	SMLM_ZEPHYR_SPI_SLOWEST = 125000,
 	SMLM_ZEPHYR_SPI_FASTEST = 40000000,
+};
+
+/*
+ * The speaker: the clock of the bits, that of the words and the data of its amplifier, a
+ * MAX98357A, which needs up to 7.5 ms of clocks before it plays, and a run is 8.
+ *
+ * The greatest level that the loudspeaker is given is a quarter of the full scale.  The
+ * amplifier's gain is wired, and the loudspeaker's power is stated nowhere: at this level a
+ * square wave, or a level that stands, is 1.8 V, 0.4 W at 8 ohms and 0.8 W at 4, and at
+ * full scale it would be all that the supply has, at least four times as much.
+ */
+enum {
+	SMLM_ZEPHYR_SPEAKER_CLOCK = 7,
+	SMLM_ZEPHYR_SPEAKER_WORD = 5,
+	SMLM_ZEPHYR_SPEAKER_DATA = 6,
+	SMLM_ZEPHYR_SPEAKER_SILENT_RUNS = 1,
+	SMLM_ZEPHYR_SPEAKER_MOST = 32768 / 4,
 };
 
 #endif /* !SMLM_ZEPHYR_TDECK_BOARD_H */

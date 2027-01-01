@@ -21,6 +21,8 @@
 #include "unit.h"
 
 enum { SUPPLY = 10, SCREEN = 12, CARD = 39, RADIO = 9, LIGHT = 42, PADS = 49 };
+/* The amplifier's: the clock of the bits, that of the words, and the data. */
+static const uint16_t amplifier[] = { 7, 5, 6 };
 /* Of the supply alone, before the first part is driven. */
 enum { SETTLED_MS = 100, TICKS_IN_MS = 10 };
 
@@ -257,12 +259,40 @@ test_internal(smlm_unit_t *unit)
 	SMLM_CHECK(unit, bus->storage.fixed + MEMORY < sizeof(smlm_bus_client_t) + UPDATE_BYTES);
 }
 
+/* The amplifier's three pads are the speaker's, and nothing else's. */
+static void
+test_speaker(smlm_unit_t *unit)
+{
+	enum { PINS = sizeof(amplifier) / sizeof(amplifier[0]) };
+	uint32_t found = 0;
+
+	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
+		const smlm_device_t *const entry = &smlm_board.devices[i];
+		const smlm_unit_t *const of = &smlm_board.units[entry->unit];
+		uint32_t same = 0;
+
+		for (uint32_t j = 0; j < of->pin_count; j++)
+			for (size_t k = 0; k < PINS; k++)
+				same += of->pins[j] == amplifier[k];
+		if (same == 0)
+			continue;
+		found++;
+		SMLM_CHECK(unit, strcmp(entry->name, "SPEAKER") == 0);
+		SMLM_CHECK(unit, entry->kind ==
+		    &smlm_kinds_table[SMLM_KINDS_KIND_Samples_output]);
+		SMLM_CHECK_EQ(unit, of->pin_count, PINS);
+		SMLM_CHECK(unit, memcmp(of->pins, amplifier, sizeof(amplifier)) == 0);
+	}
+	SMLM_CHECK_EQ(unit, found, 1);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_start),
 	SMLM_UNIT_CASE(test_table),
 	SMLM_UNIT_CASE(test_trackball),
 	SMLM_UNIT_CASE(test_screen),
 	SMLM_UNIT_CASE(test_internal),
+	SMLM_UNIT_CASE(test_speaker),
 };
 
 int

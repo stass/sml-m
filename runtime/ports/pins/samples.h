@@ -25,7 +25,8 @@
  * as many runs of zeros as its port states, in which an amplifier wakes that slept without
  * its clocks.  A whole run of zeros goes behind the last sound, so that hardware which
  * stops then cuts nothing but zeros.  Every other level is a sample's, as the law has it:
- * no driver and no port makes a sound louder or softer.
+ * no driver and no port makes a sound louder or softer.  Only a port whose loudspeaker is
+ * part of the board holds each level to the most that this loudspeaker may have.
  */
 
 #ifndef SMLM_SAMPLES_H

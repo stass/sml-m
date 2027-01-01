@@ -42,7 +42,6 @@ int		esp_intr_alloc(int source, int flags, void (*handler)(void *), void *arg,
 uint32_t	irq_lock(void);
 void		irq_unlock(uint32_t before);
 void		k_busy_wait(uint32_t us);
-void		barrier_dmem_fence_full(void);
 
 /* ---- the controller ---- */
 

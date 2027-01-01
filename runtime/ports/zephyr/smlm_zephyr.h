@@ -200,6 +200,33 @@ uint32_t	smlm_zephyr_spi_lock(void);
 void		smlm_zephyr_spi_unlock(uint32_t before);
 
 /*
+ * The I2S transmitter of the speaker, a unit that the firmware's devicetree names, and the DMA
+ * that brings it runs of memory: each of frames of two channels of 16 bits, of which 16,000
+ * go out in a second.
+ *
+ * open states its three pads and lets them go.  send gives it a run, of which it has at
+ * most SMLM_ZEPHYR_I2S_RUNS, and which goes out behind the one before it with nothing between
+ * them; the first takes the pads and begins the clocks.  The run is the DMA's, which reads it
+ * and writes nothing, until smlm_zephyr_i2s_sent tells of it from the handler.  What the
+ * unit's queues hold then is less than a run.  A unit without a run goes still and repeats
+ * nothing; stopped answers that, and that a send would begin anew: what a queue still has is lost
+ * then, and every run that was given before is told of as the run that is sent ends, if not
+ * sooner.
+ *
+ * stop ends the clocks and takes every run from the DMA at once, with the pads low, or as they
+ * are where none was sent since the open.  It can be called in a firmware that has failed.
+ * stopped, send and stop are called under the lock, which keeps out the handler and every
+ * other that the kernel's own masking does, and nests.
+ */
+enum { SMLM_ZEPHYR_I2S_RUNS = 2, SMLM_ZEPHYR_I2S_RUN_BYTES = 512 };
+void		smlm_zephyr_i2s_open(uint32_t clock, uint32_t word, uint32_t data);
+bool		smlm_zephyr_i2s_stopped(void);
+void		smlm_zephyr_i2s_send(const uint32_t frames[]);
+void		smlm_zephyr_i2s_stop(void);
+uint32_t	smlm_zephyr_i2s_lock(void);
+void		smlm_zephyr_i2s_unlock(uint32_t before);
+
+/*
  * The recorder of timed pulses: a PWM unit that plays one pulse on a pad, and an SPI
  * controller whose data in takes a sample of a pad each SMLM_ZEPHYR_SAMPLE_US into
  * memory by itself, the earliest in the highest bit of the lowest byte.  The firmware's
@@ -500,6 +527,15 @@ void	smlm_zephyr_spi_event(void);
  * ends is: a failure of the firmware, for which its loop feeds the watchdog no more.
  */
 bool	smlm_zephyr_spi_stands(void);
+
+/* The handler of the I2S transmitter's DMA, once for each run that it reads no more. */
+void	smlm_zephyr_i2s_sent(void);
+
+/*
+ * Whether the speaker's hardware has had a run for a second with no word of it, where a run
+ * lasts 8 ms: a failure of the firmware, as of the SPI bus's.
+ */
+bool	smlm_zephyr_speaker_stands(void);
 
 /* The handler of the recorder's controller, for the end of a turn or for a pend. */
 void	smlm_zephyr_recorder_event(void);

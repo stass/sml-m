@@ -24,6 +24,7 @@
 		ports = <&gpio0 &gpio1>;
 		buses = <&i2c0>;
 		spi-bus = <&spi2>;
+		speaker = <&i2s0>;
 	};
 };
 
@@ -64,6 +65,11 @@
 };
 
 &spi2 {
+	status = "reserved";
+};
+
+/* What the speaker's amplifier listens to, for programs as well. */
+&i2s0 {
 	status = "reserved";
 };
 

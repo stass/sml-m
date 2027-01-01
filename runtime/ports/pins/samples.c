@@ -12,8 +12,6 @@
  * the output is not at rest, and no other word says so.
  */
 
-#include <string.h>
-
 #include "samples.h"
 
 enum {
@@ -99,7 +97,7 @@ rest(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN], uint32_t made)
 	if (made == SMLM_SAMPLES_RUN)
 		return;
 	o->level = 0;
-	memset(levels + made, 0,
+	__builtin_memset(levels + made, 0,
 	    (SMLM_SAMPLES_RUN - made) * sizeof(levels[0]));
 }
 
@@ -143,7 +141,7 @@ play(smlm_samples_output_t *o)
 	if (o->silent > 0) {
 		o->silent--;
 		o->owes_zeros = false;
-		memset(run, 0, sizeof(*run));
+		__builtin_memset(run, 0, sizeof(*run));
 	} else {
 		o->owes_zeros = o->accepted > 0 || o->level != 0;
 		make(o, run->levels);

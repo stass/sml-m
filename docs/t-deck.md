@@ -34,7 +34,7 @@ keyboard gives for each key. It keeps one key: one that is typed before the last
 place. A program that uses [`I2c`](language/i2c.md) itself has room for 8 bytes each way there.
 
 **The speaker** is `speaker = "SPEAKER"` in a project file, and the library `sound` plays notes and effects on it:
-[Sounds from a T-Deck's speaker](language/sounds.md). Nobody has heard it yet.
+[Sounds from a T-Deck's speaker](language/sounds.md). So far only the beeps of a test were heard from it.
 
 ## Which T-Deck
 

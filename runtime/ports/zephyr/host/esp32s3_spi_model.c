@@ -217,11 +217,6 @@ k_panic(void)
 	abort();
 }
 
-void
-barrier_dmem_fence_full(void)
-{
-}
-
 /* ---- the controller ---- */
 
 /* Each setting waits for the next update, and none is made under a transfer. */

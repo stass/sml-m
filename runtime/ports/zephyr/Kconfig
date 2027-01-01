@@ -170,7 +170,17 @@ config SMLMICRO_SPI
 	  The glue of the board's table's SPI bus, over the controller that the
 	  property spi-bus of the devicetree's node zephyr,user names.  It has the
 	  status reserved there: Zephyr's own driver leaves it alone.  On the
-	  ESP32-S3 the chip's DMA controller is this glue's too.
+	  ESP32-S3 this glue starts the chip's DMA controller and has its first
+	  pair of channels.
+
+config SMLMICRO_SPEAKER
+	bool "A speaker for programs"
+	depends on SOC_ESP32S3 && SMLMICRO_SPI
+	help
+	  The glue of the board's table's speaker, over the I2S unit that the
+	  property speaker of the devicetree's node zephyr,user names, which has
+	  the status reserved there, and the second channel out of the DMA
+	  controller, which the glue of the SPI bus starts.
 
 config SMLMICRO_PULSES
 	bool "Timed pulses for programs"

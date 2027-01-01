@@ -10,3 +10,11 @@ serve: serial_esp32_usb_irq_update serial_esp32_usb_irq_tx_ready serial_esp32_us
 smlm_units_fit: refuse_output
 # The start of chance, from the entropy driver.
 smlm_zephyr_chance: entropy_esp32_get_entropy
+# The port of sound that the speaker has, for what the driver of sound asks of it.
+top_up: speaker_stopped speaker_start
+smlm_samples_configure: speaker_open
+smlm_samples_reset: smlm_zephyr_i2s_lock speaker_stop smlm_zephyr_i2s_unlock
+output_cut: smlm_zephyr_i2s_lock speaker_stop smlm_zephyr_i2s_unlock
+output_over: smlm_zephyr_i2s_lock smlm_zephyr_i2s_unlock
+open_send: smlm_zephyr_i2s_lock smlm_zephyr_i2s_unlock
+close_send: smlm_zephyr_i2s_lock smlm_zephyr_i2s_unlock

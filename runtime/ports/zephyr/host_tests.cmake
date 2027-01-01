@@ -134,9 +134,11 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	    ${CMAKE_CURRENT_LIST_DIR}/host/no_buses.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${CMAKE_CURRENT_LIST_DIR}/speaker.c ${CMAKE_CURRENT_LIST_DIR}/host/no_i2s.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER
-	    SMLM_ZEPHYR_I2C)
+	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_SPEAKER)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 	    ${CMAKE_CURRENT_LIST_DIR}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/test)
@@ -571,6 +573,79 @@ foreach(seed IN ITEMS "" _seed_select_left _seed_select_pulled _seed_select_driv
 	    smlm_slot)
 	if(seed)
 		string(TOUPPER "SMLM_TDECK${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+	endif()
+endforeach()
+
+# The speaker, from its entry's state to the T-Deck's pads, over a model of the ESP32-S3's
+# I2S unit and its DMA.  The seeds, by speaker_seeds.rb: a fault planted in the glue or in the
+# speaker's driver, which the named case must fail over, in its own check or in the model's.
+function(smlm_zephyr_speaker_test name glue speaker)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_speaker.c
+	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${glue} ${speaker}
+	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_I2S SMLM_ZEPHYR_SPEAKER)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+endfunction()
+set(smlm_speaker_glue ${smlm_zephyr_dir}/glue/boards/esp32s3_i2s.c)
+set(smlm_speaker_driver ${smlm_zephyr_dir}/speaker.c)
+smlm_zephyr_speaker_test(zephyr_speaker ${smlm_speaker_glue} ${smlm_speaker_driver})
+add_test(NAME zephyr_speaker COMMAND zephyr_speaker)
+foreach(seed_case IN ITEMS "glue|marks_stand|test_late" "glue|no_spare|test_late"
+    "glue|long_tail|test_sound" "glue|halt_unheard|test_late" "glue|all_sent|test_sound"
+    "glue|before_forgotten|test_sent_behind_a_halt" "glue|reads_on|test_failure"
+    "glue|data_left|test_sound" "glue|word_first|test_sound" "glue|never_still|test_hang"
+    "glue|stale_queue|test_late" "driver|loud|test_loudest" "driver|loud_below|test_loudest"
+    "driver|quiet_at_once|test_end" "driver|stands_unseen|test_hang"
+    "driver|no_doorbell|test_sound")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 part)
+	list(GET seed_case 1 seed)
+	list(GET seed_case 2 case)
+	set(name zephyr_speaker_seed_${seed})
+	set(glue ${smlm_speaker_glue})
+	set(driver ${smlm_speaker_driver})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/speaker_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/speaker_seeds.rb
+	        ${${part}} ${seeded} ${seed}
+	    DEPENDS ${${part}} ${smlm_zephyr_dir}/host/speaker_seeds.rb
+	        ${PROJECT_SOURCE_DIR}/test/seeded_source.rb VERBATIM)
+	set(${part} ${seeded})
+	smlm_zephyr_speaker_test(${name} ${glue} ${driver})
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL (the hardware|${case}:)")
+endforeach()
+
+# A tone of a program's over the T-Deck's table and the same model.  Its image is the
+# compiler's, so make app-images runs it.  The seed: a port that forgets to ask the speaker
+# whether it is quiet.
+foreach(seed IN ITEMS "" _seed_speaker_forgotten)
+	set(name zephyr_tdeck_speaker${seed})
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_tdeck_speaker.c
+	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${smlm_zephyr_dir}/host/no_channels.c
+	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/tdeck/board.c
+	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/port.c ${smlm_zephyr_dir}/pins.c
+	    ${smlm_speaker_glue} ${smlm_speaker_driver}
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/host
+	    ${smlm_zephyr_dir}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_I2S SMLM_ZEPHYR_SPEAKER
+	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_ROM_LOADER)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds smlm_bus
+	    smlm_slot)
+	smlm_zephyr_without_spi(${name})
+	if(seed)
+		string(TOUPPER "SMLM_ZEPHYR${seed}" seed)
 		target_compile_definitions(${name} PRIVATE ${seed})
 	endif()
 endforeach()
@@ -1186,7 +1261,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
