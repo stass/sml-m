@@ -9,4 +9,5 @@ item(id: :games_check_refuses_chapter_pictures, title: "The check of the games' 
     only after pictures that the page of the games names. The first keeps the check as strict as
     it is.
     """).
+  closed(as: :done, note: "The games' pictures are in docs/language/pictures/games/, and the check reads that directory alone, as strictly as before. games.rb passes.").
 }

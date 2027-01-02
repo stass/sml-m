@@ -12,7 +12,7 @@
 # - The list of PAGE has a row for each, and for no other.  The row calls the game by its
 #   directory's name, up to a _, so that it has one name everywhere.
 # - The row shows the picture that the desk's play of the game leaves (pictures.rb, desk.rb), as
-#   drawn.rb draws it, in the file pictures/NAME.svg beside PAGE.  Where that file is another
+#   drawn.rb draws it, in the file pictures/games/NAME.svg beside PAGE.  Where that file is another
 #   one, WORK gets the right one, for whoever has looked at it and keeps it.
 #
 # A seeded fault is one change of two games that are right, which must be found, by the words
@@ -41,7 +41,7 @@ Row = Data.define(:word, :example, :picture)
 
 WORD = /\*\*(.+?)\*\*/
 EXAMPLE = %r{\]\([./]*examples/(\w+)/\1\.sml\)}
-PICTURE = %r{!\[[^\]]+\]\(pictures/(\w+)\.svg\)}
+PICTURE = %r{!\[[^\]]+\]\(pictures/games/(\w+)\.svg\)}
 
 def row_of(line) = Row.new(line[WORD, 1], line[EXAMPLE, 1], line[PICTURE, 1])
 
@@ -110,7 +110,7 @@ SEEDS = {
 
 abort "usage: games.rb EXAMPLES DESIGN PAGE WORK" unless ARGV.size == 4
 examples, design, page, work = ARGV
-pictures = File.join(File.dirname(page), "pictures")
+pictures = File.join(File.dirname(page), "pictures", "games")
 section = File.read(design)[SECTION] or abort "games.rb: #{design} has no section \"The six\""
 list = File.read(page)[LIST] or abort "games.rb: #{page} has no list of the games"
 listed = section.scan(%r{`examples/(\w+)`}).flatten.uniq

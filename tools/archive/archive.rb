@@ -52,7 +52,7 @@ class Archive
   # on locality is about the rules and not for a person who writes programs.
   TREE = %w[LICENSE basis/*.sml libraries/**/*.{sml,toml} examples/**/*.{sml,toml}
             docs/guide/*.md docs/{boards,pico,pico2,interstate75w,microbit,t-deck,dongle,nrf54l15}.md
-            docs/{download,tried,smlm}.md docs/language/*.md docs/pictures/*.svg docs/language/pictures/*.svg].freeze
+            docs/{download,tried,smlm}.md docs/language/*.md docs/pictures/*.svg docs/language/pictures/{,games/}*.svg].freeze
   LEFT_OUT = %w[docs/language/locality.md].freeze
   LIST = "SHA256SUMS"
   MAPS = "MAPS"

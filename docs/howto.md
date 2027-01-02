@@ -4947,7 +4947,7 @@ Run from repo root.
   `Acts#led_pictures` (25 LEDs over `Grid.scan`; the first column's + row's device numbers) or `Acts#panel_pictures`
   (a panel at `HUB75`: as many pixels as its line states, a draw w/o a wait behind `show` is found out; any other
   strip of the runner has 4 pixels). New or changed picture: the failure prints the file's text; look at it, then store it.
-  A game's one picture = its glass at a stated frame (`pictured` in `desk.rb`), which the page's list shows as `docs/language/pictures/NAME.svg`
+  A game's one picture = its glass at a stated frame (`pictured` in `desk.rb`), which the page's list shows as `docs/language/pictures/games/NAME.svg`
   (`drawn.rb` makes the text). `end_to_end/games.rb` (in `make check-end-to-end`; alone: `ruby compiler/test/end_to_end/games.rb examples
   docs/design/50-first-games.md docs/language/games.md WORK`, 1 s) holds the list of design 50 ("The six"), `examples/` (a game = a call of `Screen.frame`),
   the page's list + the SVG files to one another. New game = a name in the design, a row on the page, a picture in `desk.rb`; changed picture: the
