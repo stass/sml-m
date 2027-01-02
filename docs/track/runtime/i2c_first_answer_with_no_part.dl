@@ -1,0 +1,11 @@
+item(id: :i2c_first_answer_with_no_part, title: "On a Pico W whose I2C wires reach no part that answers, the first exchange of a program is an answer", severity: :medium) {
+  tag(name: :hypothesis).
+  body(text: """
+    A program makes three exchanges of one written byte, 0.2 s apart, with one address of GP4 and
+    GP5. For each of 0x27, 0x3C, 0x3F and 0x68 the first is Ok and the two behind it are no
+    answer, with the ready-made firmware before and after the store's step alike. No part has all
+    four addresses, so the first Ok is wrong: a program that looks for a part takes it as found.
+  """).
+  idea(name: :low_line, claim: "SDA is low at the first exchange, as a line that nothing pulls up is just after its pin is configured, or one that a part holds: read both lines before the first start and refuse a low one as a bus error", verdict: :untested,
+    evidence: "Seen on one Pico W, whose kit parts had been rewired by hand since their displays last worked; what the two lines do was not measured").
+}
