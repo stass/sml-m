@@ -80,11 +80,13 @@ with a `[[process]]` table for `main` and one for `music`. A sound that another 
 | Function | What it promises |
 |---|---|
 | `Sound.play : speaker * sound -> unit` | Stops what sounds, plays this and returns when its last sample has left the chip and the output is at rest |
-| `Sound.start : speaker * sound -> unit` | Stops what sounds and begins this. It returns once the device has accepted the whole sound. The device has room for a quarter of a second, so a sound no longer than that is not waited for, but for what an earlier process of the same slot left to finish; a longer one is waited for until its last part finds room, in rests of 32 ms for each block that it still needs and 128 at the most |
+| `Sound.start : speaker * sound -> unit` | Stops what sounds and begins this. It returns once the device has accepted the whole sound. The device has room for a quarter of a second of tones and of about as much speech, so a sound no longer than that is not waited for, but for what an earlier process of the same slot left to finish; a longer one is waited for until its last part finds room, in rests of 32 ms for each block that it still needs and 128 at the most |
 | `Sound.stop : speaker -> unit` | Stops what sounds. The output goes to rest behind what its hardware has already |
 | `Sound.tone : int * int -> sound` | A pitch in hertz for so many thousandths of a second. 0 is a rest |
 | `Sound.sweep : int * int * int -> sound` | From one pitch to another in that time |
 | `Sound.row : sound list -> sound` | One after the other, with no gap. Of none it is over at once |
+| `Sound.ofBlocks : bytes list -> sound` | For other libraries: recorded speech, of blocks as `Samples.take` lends them. What is no block is silent and takes no time |
+| `Sound.blocks : sound -> bytes list` | For other libraries: the recorded blocks of a sound in their order, without what else is in it |
 
 `play` waits by sleeping, so an entry with no mailbox can call it, and a message that comes meanwhile stays in the mailbox. None of the three answers anything: a device of this kind has no failure that it can tell. An unplugged speaker is silence.
 
@@ -104,17 +106,18 @@ The board decodes no music file and has no file system: a sound is loaded with i
 
 ### The device
 
-`Samples.output` is a kind whose three operations are:
+`Samples.output` is a kind whose four operations are:
 
 | Operation | Form | What it does |
 |---|---|---|
 | `send` | fill | Lends the free room of a block of samples. `Busy` while no block is free |
+| `sendRecorded` | fill | Lends the room for one block of recorded speech, in the form that a microphone makes them in (section 53). `Busy` as `send` |
 | `cut` | call | Drops every accepted sample that the hardware does not have yet |
 | `over` | call | `Ok` when all that was accepted has left the chip and the output is at rest, and `Busy` until then |
 
-Each answers `Busy` from the end of a holder until its end policy is carried out, so a new holder neither cuts nor counts what the last one left to finish. The device signals its watch then, and when a block becomes free or the output comes to rest after a `Busy`.
+A recorded block takes one of the eight places, among the blocks of `send` and in the order of their sending, and becomes levels at its close, in that place, so the handler has no more to do for it than for a block of samples. What is no block of the form is accepted as nothing, since a program may have it from a stranger. Each operation answers `Busy` from the end of a holder until its end policy is carried out, so a new holder neither cuts nor counts what the last one left to finish. The device signals its watch then, and when a block becomes free or the output comes to rest after a `Busy`.
 
-The room is eight blocks of 512 samples, 256 ms. The library fills each block but a sound's last, so a sound of a quarter of a second fits an empty room. The kind has no parameter: the rate and the form of a sample are the kind's own, and a port that cannot make the rate within one part in a thousand has no entry of it.
+The room is eight blocks of 512 samples, 256 ms. The library fills each block but the last of a tone or a sweep, so one of a quarter of a second fits an empty room. A recorded block lasts as long as it does, 30 ms at the most, so of a recording the room holds as much only if all its blocks are full, and a row of many short sounds is waited for sooner. The kind has no parameter: the rate and the form of a sample are the kind's own, and a port that cannot make the rate within one part in a thousand has no entry of it.
 
 **One kind for both outputs.** What differs is behind the room: a port takes a run of samples, writes it in the form its block sends, starts it and reports its end. That is the division of section 29's strips. A program cannot tell the two apart, and one project line moves it between them. Where the two outputs differ for the driver is the level of rest, zero on I2S and the lowest on a PWM pad, and that is the port's word.
 
@@ -132,7 +135,7 @@ The room is eight blocks of 512 samples, 256 ms. The library fills each block bu
 
 **Clicks.** A PWM output rests at low and plays around its middle, and a recording may begin and end at any level. So between rest and a sound, and after an empty room or a cut, the driver plays samples of its own, a **fade**, from the level where the output stands to the one that comes. No sample of the program is changed or lost for it. Its step is at most 1/128 of the full scale, whatever the sound, so the longest fade takes 8 ms to a rest in the middle, as I2S has it, and 16 ms to one at the lowest level, as of a pad; within a sound the steps are the sound's. On I2S rest is zero, and the driver sends a whole run of zeros before it stops the clocks, which also covers what a block still holds in its queue when it reports a run; the amplifier goes to standby when its bit clock stops, and wants its two clocks stopped together [Q8]. It takes up to 7.5 ms to turn on [Q8], so the zeros before a sound are at least that long, or a short beep loses its beginning. That is one run, which the T-Deck's port states, and it goes before every sound that finds the clocks still; a sound that comes while the last zeros play needs none.
 
-**How loud a sound is, is decided in one place, the library.** The driver and the ports play each sample at its own level, so a sound is the same on every board and a fade's step is the same share of it. A port whose loudspeaker is part of the board only holds a level to the most that this loudspeaker may have, where there is such a level, as on the T-Deck (section 41, "The speaker") and not on the micro:bit (section 36): that protects a part and sets no volume. A square wave at full scale is more than the T-Deck's amplifier can give without distortion, and far more than so small a loudspeaker should have (`records:research/2027-01-01-sound-on-the-t-deck.md@b18469e`), so the library makes an effect at an eighth of full scale. A recording has the level that its file has. Whether one needs a volume is asked when recordings are built, and the volume is then a word of the device's line ("Stages").
+**How loud a sound is, is decided in one place, the library.** The driver and the ports play each sample at its own level, so a sound is the same on every board and a fade's step is the same share of it. Recorded speech is near full scale already when it is made (section 53), so the library plays it as it is. A port whose loudspeaker is part of the board only holds a level to the most that this loudspeaker may have, where there is such a level, as on the T-Deck (section 41, "The speaker") and not on the micro:bit (section 36): that protects a part and sets no volume. A square wave at full scale is more than the T-Deck's amplifier can give without distortion, and far more than so small a loudspeaker should have (`records:research/2027-01-01-sound-on-the-t-deck.md@b18469e`), so the library makes an effect at an eighth of full scale. A recording has the level that its file has. Whether one needs a volume is asked when recordings are built, and the volume is then a word of the device's line ("Stages").
 
 **The ports.**
 

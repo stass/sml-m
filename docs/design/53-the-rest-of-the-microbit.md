@@ -147,9 +147,10 @@ These six and the voice messages below were type-checked and built over stand-in
 
 | Operation | Form | What it does |
 |---|---|---|
-| `listen` | call | Says what the device does from now on: rest, measure or record. At rest the microphone has no supply and the LED is dark |
+| `listen` | call | Says what the device does from now on: rest or measure. At rest the microphone has no supply and the LED is dark |
+| `record` | call | Records so many thousandths of a second, and rests behind them by itself |
 | `loudness` | call | The loudest moment since the last such call, in decibels, or `Empty` while nothing was measured |
-| `take` | take | Lends the oldest recorded block, or answers `Empty`, or `Lost` with the number of samples that found no room |
+| `take` | take | Lends the oldest recorded block, or answers `Empty`, `Lost` with the number of samples that are missing there, or `Over` behind the last one |
 
 A device rests until its holder asks, and again when its holder ends. Its one end policy is `drop` (section 13, "An input of samples").
 
@@ -160,7 +161,7 @@ A device rests until its holder asks, and again when its holder ends. Its one en
 | `Microphone.loudness : microphone -> int` | The loudest moment since the last call, in decibels. The first call waits until there is one |
 | `Microphone.waitFor : microphone * int -> unit` | Returns once it was louder than so many decibels, after a look at which it was quieter. It knows levels and no claps: an echo that comes back loud is a second one, for which the lamp's program rests a moment |
 | `Microphone.record : microphone * int -> sound` | Listens for so many thousandths of a second and answers what it heard. The microphone rests behind it |
-| `Microphone.recordWhile : microphone * int * (unit -> bool) -> sound` | The same, ended sooner by a function that says no, as a button that is let go |
+| `Microphone.recordWhile : microphone * int * (unit -> bool) -> sound` | The same, ended sooner by a function that says no, as a button that is let go. It is asked some thirty times a second, and what was heard since the last whole block is left out, less than 30 ms. It may ask for the loudness |
 | `Microphone.rest : microphone -> unit` | Takes the supply, and with it the LED's light |
 
 **Loudness has a unit, decibels of sound pressure.** It is the strength of one run of 8 ms around the run's own middle, so the level at which the divider rests is no part of it, and the lowest notes weigh less. A number that means something on every board is worth more than the makers' 0 to 255: about 60 is a person who speaks beside the board, and a clap is above 80. MicroPython has such a figure too. The port knows its microphone's sensitivity and the converter's scale, and nothing else. The figure is good to a few decibels, by the part's own spread, and it is no instrument. What the quietest figure is, where the converter's own noise begins, the board has to say (tracker `microbit_microphone_unheard`). The loudest moment since the last call, and not the one now, is what lets a program look fifty times a second and miss no clap.
@@ -168,7 +169,8 @@ A device rests until its holder asks, and again when its holder ends. Its one en
 **How it is sampled.** The converter runs by itself at a rate of its own timer, which it can do for one channel [H87, 6.21.2.2], and writes runs of 8 ms by DMA. It goes from one run into the next without the processor, by a wire inside the chip from the end of a run to the start of the next, so no handler's delay leaves a gap. A handler that is late for longer than a run finds it out, since the run behind the one that it was called for is full too, and begins anew: what came meanwhile is lost, and no run is handed on that is half old and half new. It measures against a quarter of the supply, with its greatest gain, four. So full scale is a sixteenth of the supply, and the divider, which the same supply feeds, rests at 47 % of it on a cable and on a battery. The makers do the same [A1] [A2]. Three things follow for the port:
 
 - *The microphone hears far above what 16,000 samples a second can hold*, and nothing filters before the converter. So it is sampled at four times that rate and averaged, which the converter does itself before it writes a result [H87, 6.21.2.4]: a run takes the memory of its averages alone, and the mean of four keeps two bits that one conversion does not have. Averaging weakens most of what would come back as a tone and does not take it away: what lies near 64,000 itself is heard as a low tone. Whether a room has such a source is for the board to say.
-- *A voice is small there.* At 65 decibels it is some 0.45 mV of 200, by the stated sensitivity. So the port amplifies a recording by a fixed factor, held at the ends of the scale. A factor that follows the voice is left out until somebody has heard the fixed one.
+- *A voice is small there.* At 65 decibels it is some 0.45 mV of 200, by the stated sensitivity. So a recording is amplified, and nobody can say of a microphone that was never heard by how much. **The factor is the port's figure, its greatest, and less where a voice is loud**: with it the loudest level of the last moments stays at three quarters of the scale at the most. It falls at once, within a run of 8 ms, and comes back in about a quarter of a second. So a person at half a meter and one who holds the board before the mouth are both near full scale, where the small loudspeaker needs them, and a pause is never louder than the greatest factor makes it. What is above the scale is held at its ends. That is the whole rule. It is the driver's, for every port alike. On this board the greatest factor is 128, which makes some 18,000 of 32,768 of the loudest moments of a voice at 65 decibels: computed, and for an ear to change.
+- *The level at which the divider rests is not the voice's*, and neither is a breath or a hand on the board. So the driver takes off what changes more slowly than some 80 times a second, before it amplifies. The loudspeaker gives nothing of that.
 - *The first milliseconds* after the supply comes are the capacitor's, and are thrown away: four runs, until the board has said how many it takes.
 
 **The converter is the microphone's alone while a program has it.** The contacts that measure a voltage (section 36) use the same one, and it cannot make a second kind of conversion while it runs by itself [H87, 6.21.2.2]. So the table states each of the converter's inputs as a pin, a thing that one unit at a time can have (section 13, "The board's side"): a contact that measures a voltage has its own input, so several go together, and the microphone has all eight. A program that names both is refused at its load, with both names. To read a voltage in the middle of a run was the first thought. It stops the run, its time beside a radio's interrupt has no figure yet, and a program may ask for voltages without a pause, so neither a recording nor a voltage could promise anything. A sound meter with a knob is what this costs; it comes when a board has shown what one reading takes from a run (tracker `microbit_microphone_unheard`).
@@ -179,7 +181,7 @@ A device rests until its holder asks, and again when its holder ends. Its one en
 
 ### Where the bytes live
 
-**A recording is a list of blocks in the heap of the process that made it**, behind the library's hidden type. The way of a sample is: the converter's run, by DMA; the driver's codec, which writes a block in the microphone's place; one copy of the block, whole, into the heap. Back it is one copy into the speaker's room, where the driver's codec makes samples of it. So each block is copied once each way, and no sample is ever a value of the program.
+**A recording is a list of blocks in the heap of the process that made it**, behind the library's hidden type. The way of a sample is: the converter's run, by DMA; the driver's codec, which writes a block in the microphone's place; one copy of the block, whole, into the heap. Back it is one copy into the speaker's room, where the driver's codec makes levels of it at once, in the same room. So each block is copied once each way, and no sample is ever a value of the program.
 
 **What keeps a collection from being heard** is the room, and what makes the collection short is the form:
 
@@ -195,7 +197,7 @@ That no sample is lost beside forced collections is measured and not derived ("V
 
 ### How long
 
-The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 54,000, and 52,000 beside the radio's place for voices, for which the table's second column is. A second process that states no heap halves both. A block takes 28 bytes more in the heap than it has: 8 of its own, and 20 of the list that holds it. Computed, the last row for the blocks that are used, of 124 bytes, and the others for blocks of 244:
+The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 54,000, and 52,000 beside the radio's place for voices, for which the table's second column is. A second process that states no heap halves both. A block takes 20 bytes more in the heap than it has: 8 of its own, and 12 of the list that holds it. Computed, the last row for the blocks that are used, of 124 bytes, and the others for blocks of 244 and 28 bytes more:
 
 | Form | Bytes a second | Without Bluetooth | With it and messages | What it keeps of a voice |
 |---|---|---|---|---|
@@ -204,11 +206,11 @@ The figures are for the one process that records, in a program that states no me
 | 8 bits at 16,000, as section 49 | 16,000 | 4.4 s | 2.9 s | All that the loudspeaker can give, and more |
 | 4 bits at 8,000 | 4,058 | 17.4 s | 11.5 s | As the first, with a hiss behind loud words |
 | 4 bits at 16,000 | 8,116 | 8.7 s | 5.7 s | As the third, with that hiss |
-| **4 bits at 8,000, in blocks of 30 ms** | 4,116 | **15.6 s** | **10.3 s** | As the first, with that hiss |
+| **4 bits at 8,000, in blocks of 30 ms** | 4,116 | **16.5 s** | **10.9 s** | As the first, with that hiss |
 
 **The rate is 8,000, half of every other sound's** (section 49). It is a telephone's, which carries speech, and it doubles the seconds: ten are twice what MakeCode gives. The rate is the codec's own figure and no word of a program. The ports keep to 16,000, so the driver goes between the two: on the way in it gives the codec the mean of each two samples, and on the way out it puts between each two samples the one halfway. What that leaves above 4,000 is weak and is above a voice. A second rate beside it, for sound and not speech, would be a question in the program; it waits until somebody asks. How the form sounds from this loudspeaker, which its maker tunes to 2,700 Hz [A8], is for an ear.
 
-**How a person is told how long.** The codec states one figure, its most bytes a second. The build knows it and the heap that the recording process states or has as its share, so for a program that names a microphone it prints about how many seconds that heap could hold if nothing else were in it, and `smlm run` says it again where the board gave less. That is an estimate. What a program has alive beside the recording is its own, an older recording above all, and no one can promise at the call that a length will fit: a recording grows block by block, and one that finds no room ends the process with the fault `HeapLimit`, as everything does that does.
+**How a person is told how long.** The codec states how long a block is and how many bytes it has. `smlm run` knows that and the heap that a process was given on the board, so for a process that holds a microphone and whose program has the library `sound` it prints about how many seconds that heap could hold if nothing else were in it. The build says it where the process states its heap, and where it does not it knows no board and says nothing. That is an estimate. What a program has alive beside the recording is its own, an older recording above all, and no one can promise at the call that a length will fit: a recording grows block by block, and one that finds no room ends the process with the fault `HeapLimit`, as everything does that does.
 
 ### What a recording asks of a codec
 
@@ -464,7 +466,7 @@ Where nothing is lost it is 1.3 s. The times are those of a sender with nothing 
 
 One call is held up for that length at the most. The program is not freed by that from a stranger who begins message after message: between two calls it looks at its buttons once, so a button that is held is seen within four seconds, or eight behind a message that it plays, and a short tap is missed. In the use that it is made for it is three seconds and the length of what is said. These are the sender's and the player's own times, and the turns of other processes come on top. A program that must do more than that puts the radio into a process of its own. Who copies the number of a message that is on its way can put sounds of their own into it, in the place of any block that has not come yet. Nobody can be kept from saying something rude to every board of a group: a voice has no sender's name here, as a text has none, and everybody in range can listen to it, record it and say it again later. The program plays what comes with no question, so a stranger can keep its loudspeaker busy; the page says this before the first voice is sent.
 
-**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 20,200 bytes of the 52,000 that the firmware with Bluetooth then has for speech ("How long"). Two of five seconds just fit, with nothing beside them.
+**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 19,200 bytes of the 52,000 that the firmware with Bluetooth then has for speech ("How long"). Two of five seconds just fit, with nothing beside them.
 
 ### Why no connection
 
@@ -604,11 +606,11 @@ Computed from this design; nothing was measured. The codec's own figures are not
 
 | What | Cost |
 |---|---|
-| Arena, for a program with a microphone | About 600 bytes: two runs of 128 samples, and the driver's words. With recording about 3,100: a room of eight blocks and the samples of one beside them |
-| Arena, for one with a speaker for sounds | Section 49's 5,180 bytes |
+| Arena, for a program with a microphone | About 600 bytes: two runs of 128 samples, and the driver's words. With recording about 2,100 in all: a room of eight blocks and the samples of one beside them |
+| Arena, for one with a speaker for sounds | Section 49's 5,180 bytes, and some bytes more: a recorded block becomes levels where it lies |
 | Arena, for messages, and as much again for voices | About 1,500 bytes: eight in, two out, the numbers that were heard |
 | The firmware, for both, on this board | 3.4 KB of RAM and 9 KB of flash more than before, with what section 36 leaves out for it; without that 8.2 and 28 |
-| A voice message of four seconds | 133 blocks, each sent twice; 20,200 bytes of heap on each board; 0.5 s on the air in 2.7 s |
+| A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board; 0.5 s on the air in 2.7 s |
 | Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers |
 | A message | Of ours, one copy into the room and one into Zephyr for each of the six; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |
@@ -654,6 +656,6 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 2. **What the air takes.** How many packets are lost on a desk, in a room and in a class, and whether twice is enough (tracker `voice_messages_unheard`).
 3. **What a report of the radio costs the processor**, by which the bound of a flood stands or falls (tracker `bluetooth_report_cost`). The controller's check of its own turn-around runs for a scanner too (tracker `radio_turnaround_on_nrf52`).
 4. **Whether ten seconds are enough**, and a telephone's width clear enough from this loudspeaker. A denser standard is measured for that (tracker `codec_denser_standard`).
-5. **How loud a voice is** behind a fixed factor, from half a meter and from a hand's width.
+5. **How loud a voice is** behind the greatest factor, from half a meter and from a hand's width, and how loud the pauses are between its words.
 6. **The loudspeaker** gives little below a kilohertz. A voice may be thin.
 7. **The words of a program** are the owner's to accept: those of the six libraries, the entries `MICROPHONE`, `RADIO`, `LOGO` and `TOUCH0` to `TOUCH2`, `Touch.down`, and decibels (tracker `microbit_words_of_the_parts`).
