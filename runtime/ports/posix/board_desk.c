@@ -65,6 +65,7 @@ smlm_characteristic_t *smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_P
 smlm_ready_t smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_advertisement_t smlm_desk_advertisement;
 smlm_store_devices_t smlm_desk_store;
+static smlm_store_devices_t *desk_store = &smlm_desk_store;
 
 /* The program, the phone and the radio that a test plays share one thread. */
 void
@@ -178,7 +179,7 @@ static const smlm_device_t devices[] = {
 		.ends = smlm_advertisement_ends, .end_count = 1,
 		.unit = RADIO, .places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES
 	},
-	SMLM_STORE_NUMBER_ENTRY(&smlm_desk_store, KEPT)
+	SMLM_STORE_NUMBER_ENTRY(&desk_store, KEPT)
 };
 
 const smlm_board_t smlm_board = {

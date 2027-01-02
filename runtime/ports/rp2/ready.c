@@ -107,16 +107,22 @@ find_board(void)
 /*
  * The arena for the one image that is loaded, of null bytes for none.  With
  * SMLM_READY_TAKES_DRIVERS it has the SRAM of the drivers' code that the image has no
- * use for, and the code that it has a use for is there from now on.
+ * use for, and the code that it has a use for is there from now on; and where the firmware
+ * keeps values, the room for those is there too if the image names one.
  */
 static smlm_arena_t
 arena_for([[maybe_unused]] const smlm_image_t *image)
 {
 #ifdef SMLM_READY_TAKES_DRIVERS
 	static_assert(SMLM_KINDS_COUNT <= SMLM_IMAGE_KINDS_MAX);
+	const uint32_t named = smlm_image_kinds(image, smlm_kinds_table,
+	    SMLM_KINDS_COUNT);
 
-	return (smlm_rp2_take_drivers(smlm_image_kinds(image,
-	    smlm_kinds_table, SMLM_KINDS_COUNT)));
+#ifdef SMLM_READY_KEEPS
+	return (smlm_rp2_keep_take(named));
+#else
+	return (smlm_rp2_take_drivers(named));
+#endif
 #else
 	return (smlm_rp2_arena());
 #endif
@@ -202,10 +208,10 @@ static uint64_t
 run(smlm_engine_t *engine)
 {
 #ifdef SMLM_READY_KEEPS
-	return (smlm_rp2_keep_run(&smlm_rp2_kept, engine, GRANT).wake);
-#else
-	return (smlm_run(engine, GRANT, SMLM_NEVER).wake);
+	if (smlm_rp2_kept != NULL)
+		return (smlm_rp2_keep_run(smlm_rp2_kept, engine, GRANT).wake);
 #endif
+	return (smlm_run(engine, GRANT, SMLM_NEVER).wake);
 }
 
 /* One pass: what the program has to do, if one runs, and what there is to say. */
@@ -230,6 +236,23 @@ pass(smlm_engine_t *engine)
 	say(now);
 	later = smlm_ready_report_wake(&report, now);
 	smlm_rp2_idle_until(later < wake ? later : wake);
+}
+
+/*
+ * If the program has a value to keep: what the board kept is the value's before the first
+ * run, where err says that the program runs, and the report says how the board saves.
+ */
+static void
+begin_kept([[maybe_unused]] smlm_err err)
+{
+#ifdef SMLM_READY_KEEPS
+	if (smlm_rp2_kept == NULL)
+		return;
+	if (err == SMLM_OK)
+		smlm_rp2_keep_start(smlm_rp2_kept);
+	smlm_ready_report_store(&report, &smlm_rp2_kept->store,
+	    SMLM_STORE_RP2040_PACE_MS);
+#endif
 }
 
 /*
@@ -264,22 +287,11 @@ begin(void)
 #endif
 	if (start.image.bytes != NULL) {
 		engine = engine_of(&arena, &config);
-#ifdef SMLM_READY_KEEPS
-		smlm_store_devices_open(&smlm_rp2_kept, SMLM_RP2_TICK_HZ,
-		    SMLM_STORE_RP2040_PACE_MS);
-#endif
 		err = smlm_ready_load(engine, &start.image);
-#ifdef SMLM_READY_KEEPS
-		if (err == SMLM_OK)
-			smlm_rp2_keep_start(&smlm_rp2_kept);
-#endif
 	}
 	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,
 	    engine, err);
-#ifdef SMLM_READY_KEEPS
-	smlm_ready_report_store(&report, &smlm_rp2_kept.store,
-	    SMLM_STORE_RP2040_PACE_MS);
-#endif
+	begin_kept(err);
 	return (err == SMLM_OK ? engine : NULL);
 }
 

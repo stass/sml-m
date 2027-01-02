@@ -41,6 +41,7 @@ const uint64_t smlm_rp2_run_deadline_us = SMLM_RP2_RUN_DEADLINE_US;
 
 extern uint8_t smlm_rp2_stack_limit[];
 
+static smlm_store_devices_t kept;
 static uint8_t bytes[SMLM_STORE_NUMBER_BYTES];
 static smlm_store_value_t value;
 
@@ -83,9 +84,9 @@ start(void)
 	    .kind = SMLM_STORE_VALUE_KIND_NUMBER,
 	    .most = SMLM_STORE_NUMBER_BYTES,
 	    .length = SMLM_STORE_NUMBER_BYTES };
-	smlm_store_begin(&smlm_rp2_kept.store, &value, 1, SMLM_RP2_TICK_HZ,
+	smlm_store_begin(&kept.store, &value, 1, SMLM_RP2_TICK_HZ,
 	    SMLM_STORE_RP2040_PACE_MS);
-	smlm_rp2_keep_start(&smlm_rp2_kept);
+	smlm_rp2_keep_start(&kept);
 	return ((uint32_t)(smlm_rp2_now_us() - from));
 }
 
@@ -101,7 +102,7 @@ pass(smlm_engine_t *engine)
 
 	smlm_rp2_feed();
 	smlm_rp2_doorbell_clear();
-	result = smlm_rp2_keep_run(&smlm_rp2_kept, engine, GRANT);
+	result = smlm_rp2_keep_run(&kept, engine, GRANT);
 	spent += result.spent;
 	held_us = (uint32_t)(smlm_rp2_held_us - held);
 	smlm_rp2_idle_until(result.wake);
@@ -118,15 +119,15 @@ save(smlm_engine_t *engine, bool erases)
 	    (uint8_t)(bytes[0] + 1) };
 	uint32_t held_us[2], count = 0;
 
-	smlm_store_change(&smlm_rp2_kept.store, 0, number, sizeof(number),
+	smlm_store_change(&kept.store, 0, number, sizeof(number),
 	    smlm_rp2_now_us());
-	while (smlm_store_wake(&smlm_rp2_kept.store) != SMLM_NEVER) {
+	while (smlm_store_wake(&kept.store) != SMLM_NEVER) {
 		const uint32_t us = pass(engine);
 
 		if (us != 0 && count++ < operations)
 			held_us[count - 1] = us;
 	}
-	if (count != operations || smlm_rp2_kept.store.state != SMLM_STORE_SAVING)
+	if (count != operations || kept.store.state != SMLM_STORE_SAVING)
 		return (false);
 	longest_write = greater(longest_write, held_us[count - 1]);
 	if (erases)

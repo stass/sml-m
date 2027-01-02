@@ -7,7 +7,8 @@
 /*
  * A board's entry STORE: the values that its programs keep without power, over the store
  * (store_range.h).  The port has one smlm_store_devices_t and carries the store's
- * operations out.  Of every start, in this order:
+ * operations out.  It is some 1,000 bytes, so the entry names a pointer to it, and the port
+ * may choose its place at a start, outside the arena.  Of every start, in this order:
  *
  *	smlm_store_devices_open(), before smlm_start(), which then states the program's
  *	values, one for each that an app holds;
@@ -78,7 +79,10 @@ extern const uint8_t	smlm_store_number_ends[SMLM_KINDS_ENDS_Store_number];
 smlm_device_configure_t	smlm_store_number_configure;
 smlm_device_reset_t	smlm_store_number_reset;
 
-/* The entry's row in a board's table; its unit has the check of store_check.h. */
+/*
+ * The entry's row in a board's table, where all is the address of the port's pointer; its
+ * unit has the check of store_check.h.
+ */
 #define	SMLM_STORE_NUMBER_ENTRY(all, of_unit) {				\
 	.kind = &smlm_kinds_table[SMLM_KINDS_KIND_Store_number],	\
 	.calls = smlm_store_number_calls,				\

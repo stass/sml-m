@@ -98,11 +98,11 @@ void		smlm_rp2_analog_off(void);
 
 /*
  * What the board keeps without power: a unit without a pin, whose devices are judged
- * together, and its entry.  The store is the firmware's, which carries its operations out
- * (keep.h); a firmware that does not hands out first values and keeps nothing.  A board's
- * file that names one of these includes keep.h and store_check.h.
+ * together, and its entry.  The firmware makes the room of the store before an engine
+ * loads a program with a kept value, and carries the store's operations out (keep.h).  A
+ * board's file that names one of these includes keep.h and store_check.h.
  */
-#define	SMLM_RP2_STORE	smlm_store_devices_t smlm_rp2_kept
+#define	SMLM_RP2_STORE	smlm_store_devices_t *smlm_rp2_kept
 #define	SMLM_RP2_STORE_NUMBER	SMLM_RP2_UNIT_STORE,
 #define	SMLM_RP2_STORE_UNIT						\
 	[SMLM_RP2_UNIT_STORE] = { .check = smlm_store_check },

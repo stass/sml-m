@@ -26,7 +26,7 @@ serial          96  uart.c
 spi              0  board_*.c:smlm_rp2_spi_pads
 spi             44  spi.c
 spi              0  spi_driver.c
-store         1080  board_pico.c:smlm_rp2_kept
+store            4  board_pico.c:smlm_rp2_kept
 store            0  store_check.c
 store            0  store_devices.c
 temperature      0  temperature.c

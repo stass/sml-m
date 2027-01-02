@@ -105,8 +105,9 @@ endforeach()
 # the store's range to the rows' bound, feed no watchdog, keep what the cache held, go on
 # without the way back to reading in place, compare nothing behind a write, and begin beside
 # a transfer of the DMA that reads the flash; and the store's operations in the passes of a
-# loop (keep.c), with a seed that takes a write that reads back otherwise for done; and the
-# log's beside them (keep_rows.c), with seeds that take two operations in a pass and carry
+# loop (keep.c) and its room (keep_arena.c), with seeds that take a write that reads back
+# otherwise for done, and that leave the room in the engine's arena; and the log's beside
+# them (keep_rows.c), with seeds that take two operations in a pass and carry
 # out the log's on the store's range.
 foreach(seed_case IN ITEMS "flash_range" "keep" "keep_rows"
     "flash_range|SEED_FLASH_UNMASKED|an interrupt is on in the span"
@@ -118,6 +119,7 @@ foreach(seed_case IN ITEMS "flash_range" "keep" "keep_rows"
     "flash_range|SEED_FLASH_NOT_COMPARED|a write that the flash did not take passes for done"
     "flash_range|SEED_FLASH_BESIDE_DMA|the DMA reads a flash that does not answer"
     "keep|SEED_KEEP_DIFFERENT|a write that reads back otherwise passes for done"
+    "keep|SEED_KEEP_IN_ARENA|the arena lies over what a program keeps"
     "keep_rows|SEED_ROWS_TWICE|a pass takes two"
     "keep_rows|SEED_ROWS_ONE_RANGE|an erased range is not read")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
@@ -130,7 +132,10 @@ foreach(seed_case IN ITEMS "flash_range" "keep" "keep_rows"
 	    ${CMAKE_CURRENT_LIST_DIR}/flash.c ${CMAKE_CURRENT_LIST_DIR}/flash_model.c
 	    ${CMAKE_CURRENT_LIST_DIR}/held.c)
 	if(test MATCHES "^keep")
-		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c)
+		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c
+		    ${CMAKE_CURRENT_LIST_DIR}/keep_arena.c)
+		target_include_directories(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/ports/pins)
 		target_link_libraries(${name} PRIVATE smlm_store_devices)
 	endif()
 	if(test STREQUAL "keep_rows")

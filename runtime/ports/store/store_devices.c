@@ -68,13 +68,16 @@ void
 smlm_store_number_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_store_devices_t *all = state;
+	smlm_store_devices_t *all = *(smlm_store_devices_t **)state;
 	smlm_store_number_t *number = storage;
 
 	(void)ready;
 	(void)end;
-	/* More than an engine binds: the port opened nothing before this start. */
-	if (all->count == SMLM_STORE_PLACES)
+	/*
+	 * No room, or more values than an engine binds: the port opened nothing before
+	 * this start.
+	 */
+	if (all == NULL || all->count == SMLM_STORE_PLACES)
 		__builtin_trap();
 	*number = (smlm_store_number_t){ .all = all, .index = all->count };
 	put_number(number->bytes,

@@ -34,10 +34,11 @@ enum {
 /* ---- a board ---- */
 
 static smlm_store_devices_t kept;
+static smlm_store_devices_t *kept_at = &kept;
 static uint8_t memory[SMLM_STORE_UNITS][SMLM_STORE_SLOTS][SMLM_STORE_SLOT_BYTES];
 static uint32_t reads, changes;	/* of the memory */
 
-static const smlm_device_t devices[] = { SMLM_STORE_NUMBER_ENTRY(&kept, 0) };
+static const smlm_device_t devices[] = { SMLM_STORE_NUMBER_ENTRY(&kept_at, 0) };
 static const smlm_unit_t units[] = { { .check = smlm_store_check } };
 static const smlm_board_t board = { .devices = devices, .units = units,
     .device_count = 1, .unit_count = 1 };

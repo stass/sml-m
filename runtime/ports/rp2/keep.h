@@ -22,8 +22,19 @@
 #include "store_devices.h"
 #include "store_range.h"
 
-/* What the one program of a ready-made firmware keeps: the board's (board.h). */
-extern smlm_store_devices_t	smlm_rp2_kept;
+/*
+ * What the one program of a ready-made firmware keeps, which the board's entry finds here
+ * (board.h): null until there is room, and for good where the program keeps nothing.
+ */
+extern smlm_store_devices_t	*smlm_rp2_kept;
+
+/*
+ * smlm_rp2_take_drivers() for a firmware that keeps values: the arena for a program that
+ * names no kind but those in named.  One that names a kept value has the room of
+ * smlm_rp2_kept taken from the arena's front and opened (smlm_store_devices_open()), and
+ * every other program has the whole.
+ */
+smlm_arena_t	smlm_rp2_keep_take(uint32_t named);
 
 /*
  * Reads what was kept into the values of a store that has begun, in front of the program's

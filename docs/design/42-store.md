@@ -265,7 +265,7 @@ An operation has succeeded when the port answers so, and a write only when its s
 | `get`, `set`, `read`, `write` | One copy of the value, and the allocation of what `read` answers. No operation on the memory |
 | A start, where an app has a kept value | One pass over the range. The two snapshots of RAM take turns, so none is copied |
 | A save, other programs' values included | One write of one slot and its reading back. One erase before it at a start's first save and once in sixteen behind it |
-| A program that keeps nothing | Nothing. The firmware has the store's code, the range, two snapshots of RAM, and a stack where a thread does the work |
+| A program that keeps nothing | Nothing. The firmware has the store's code, the range, two snapshots of RAM, and a stack where a thread does the work; a firmware that knows its one program before it makes the engine gives such a program the snapshots' room (section 23) |
 
 The pace is 13 seconds on a flash good for 100,000 erases of a unit, the Pico's [N7] and the T-Deck's by Espressif's table [H10, table 5-11]; 124 seconds on the nRF52 parts, good for 10,000 [H88, 4.3.10.1; H87, 4.3.11.1]; and 247 seconds on the nRF54L15, where a save writes each line of the memory twice [H26, 11.16.1].
 

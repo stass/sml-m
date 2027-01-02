@@ -5964,7 +5964,8 @@ Run from repo root.
   slot, the keys' units + what the firmware leaves alone of the store's range to what they were); host test `rows_board_check`.
 * Kept values on a Pico: `runtime/ports/rp2/keep.{h,c}` carries out what `store_range.h` names;
   `ready.c` runs the engine through its `smlm_rp2_keep_run`, if built w/ `SMLM_READY_KEEPS` (the Pico's
-  firmware; `smlm_rp2_may_keep` links it all). Host test `rp2_keep` (`test_keep.c`), board firmware
+  firmware; `smlm_rp2_may_keep` links it all). Its room, over 1 KB = `smlm_rp2_kept`, a pointer: `keep_arena.c` takes it
+  from the arena for an image w/ a kept value (null for any other). Host test `rp2_keep` (`test_keep.c`), board firmware
   `rp2040_keep` (`test_keep_board.c`: nothing wired, overwrites the range, 20 s, says spans + stack).
   Rows beside values: `keep_rows.{h,c}` (`smlm_rp2_keep_rows_begin` / `_next` / `_run`) in `keep.h`'s place, each
   op on its writer's range; host test `rp2_keep_rows`, board firmware `rp2040_rows` (`test_rows_board.c`: fills

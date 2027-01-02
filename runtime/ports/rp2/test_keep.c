@@ -15,9 +15,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "drivers.h"
 #include "flash.h"
 #include "keep.h"
+#include "pins.h"
 #include "rp2.h"
+#include "smlm_kinds.h"
 #include "smlmicro.h"
 #include "unit_turn.h"
 
@@ -101,6 +104,56 @@ save(board_t *board, uint8_t number)
 		passes++;
 	}
 	return (passes);
+}
+
+/* The arena that the drivers leave, in this test, and a board that lists a number. */
+static uint64_t memory[1024];
+smlm_store_devices_t *smlm_rp2_kept;
+static const smlm_device_t number_entry[] = {
+	SMLM_STORE_NUMBER_ENTRY(&smlm_rp2_kept, 0) };
+const smlm_board_t smlm_board = { .devices = number_entry, .device_count = 1 };
+
+smlm_arena_t
+smlm_rp2_take_drivers(uint32_t)
+{
+	return ((smlm_arena_t){ .base = memory, .bytes = sizeof(memory) });
+}
+
+/* A program without a kept value has the whole arena, and another what the room leaves. */
+static void
+check_the_arena(void)
+{
+	const uint32_t number = 1u << SMLM_KINDS_KIND_Store_number;
+	smlm_arena_t arena;
+
+	/* What the SRAM holds before a start is anything. */
+	memset(memory, 0xA5, sizeof(memory));
+	arena = smlm_rp2_keep_take(~number);
+	need(smlm_rp2_kept == NULL && arena.base == memory &&
+	    arena.bytes == sizeof(memory),
+	    "a program that keeps nothing pays for the store");
+	arena = smlm_rp2_keep_take(number);
+	need((void *)smlm_rp2_kept == memory &&
+	    arena.base == smlm_rp2_kept + 1 && (uint8_t *)arena.base +
+	    arena.bytes == (uint8_t *)memory + sizeof(memory),
+	    "the arena lies over what a program keeps");
+}
+
+/* The room as the start leaves it takes a value, and a start of an empty range its first. */
+static void
+check_the_room(void)
+{
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_Store_number] = {
+		[SMLM_KINDS_PARAMETER_Store_number_first] = -3,
+		[SMLM_KINDS_PARAMETER_Store_number_key] = SMLM_STORE_KEY_BYTES };
+	smlm_store_number_t place;
+
+	number_entry->configure(number_entry->state, NULL, &place, parameters,
+	    (const uint8_t *)"a key it", SMLM_KINDS_END_Store_number_keep);
+	smlm_rp2_keep_start(smlm_rp2_kept);
+	need(smlm_rp2_kept->store.state == SMLM_STORE_SAVING &&
+	    (int32_t)number_entry->calls[SMLM_KINDS_OPERATION_Store_number_get](
+	    &place, 0, 0, 0) == -3, "a value in the room is not its first");
 }
 
 static void
@@ -196,6 +249,9 @@ main(void)
 		    SMLM_RP2_FLASH_DONE && smlm_rp2_flash_read(
 		    SMLM_RP2_FLASH_STORE, i, 0, unit, SMLM_RP2_FLASH_PAGES),
 		    "an erase did not end");
+	flash_model.sent = flash_model.reads = 0;
+	check_the_arena();
+	check_the_room();
 	flash_model.sent = flash_model.reads = 0;
 	check_a_start(&board);
 	check_saves(&board);

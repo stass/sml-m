@@ -22,6 +22,7 @@ enum {
 
 /* One engine runs at a time. */
 static smlm_store_devices_t kept;
+static smlm_store_devices_t *kept_at = &kept;
 static runner_device_state_t holders[SMLM_STORE_PLACES];
 static uint8_t range[SMLM_STORE_UNITS][SMLM_STORE_SLOTS][SMLM_STORE_SLOT_BYTES];
 static const char *file;
@@ -144,7 +145,7 @@ static smlm_kinds_calls_Store_number_t calls = { [GET] = get, [SET] = set };
 const smlm_device_t runner_store = {
 	.kind = &smlm_kinds_table[SMLM_KINDS_KIND_Store_number],
 	.calls = calls, .reset = smlm_store_number_reset,
-	.configure = smlm_store_number_configure, .state = &kept,
+	.configure = smlm_store_number_configure, .state = &kept_at,
 	.name = "STORE", .admits = smlm_store_number_admits,
 	.ends = smlm_store_number_ends,
 	.end_count = SMLM_KINDS_ENDS_Store_number,
