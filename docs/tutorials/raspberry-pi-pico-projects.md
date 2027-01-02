@@ -19,7 +19,7 @@ to a small thermometer.
 For each project you need the Pico, with pins soldered on, its USB cable, a breadboard and some wires. The tables name the
 rest. Their last two columns say:
 
-- **In the browser:** "On its page" means that the program runs beside the text, on a drawn Pico whose button you press.
+- **In the browser:** "On its page" means that the program runs in the text, on a drawn Pico whose button you press.
   A word such as "Knob" is a program on the website's first page: press the name SML/M at the top, and then that word.
 - **Seen on a board:** where the program ran on a real board. "Not yet" does not mean that it fails: nobody has tried. If you
   do, please tell us.

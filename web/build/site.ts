@@ -26,7 +26,7 @@ import { foreignIn, tagsOf } from "./origins.ts";
 import { barFor, filled, guideOf, type Guide, type Tutorial } from "./pages.ts";
 import { escaped, painted } from "./paint.ts";
 import { figuresOf } from "./pinout.ts";
-import { playerOf, sheetForLink, type Choice, type Drawn } from "./player.ts";
+import { playerOf, sheetForLink, stageOf, type Choice, type Drawn } from "./player.ts";
 import { Refusal, refuse } from "./refusal.ts";
 import { ADDRESS, releaseOf, withoutGuideLinks, withoutLinks } from "./release.ts";
 import { filesOf, stepsOf } from "./steps.ts";
@@ -235,7 +235,7 @@ function written(): void {
   const chosen = (programs: readonly { readonly name: string }[]): readonly Choice[] => programs.map(({ name }) => choices.get(name)!);
   const drawn: readonly Drawn[] = [...pictures].map(([{ name }, picture]) => ({ board: name, picture }));
   const tutorials = new Map([...steps].map(([file, steps]): [string, Tutorial] =>
-    [file, { steps, player: playerOf(chosen(steps), drawn.filter(({ board }) => board === steps[0]!.board), "step's program") }]));
+    [file, { steps, choices: chosen(steps), stage: stageOf(chosen(steps), drawn.filter(({ board }) => board === steps[0]!.board)) }]));
   const release = releaseOf(version) ?? refuse(`${version} is no version`);
   const next = join(work, "site");
   copied(next);

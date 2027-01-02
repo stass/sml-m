@@ -5,8 +5,8 @@ says where that is. In this chapter one light blinks, and then two take turns.
 
 This is the first of four chapters for whoever can program already. [SML/M for programmers](for-programmers.md) comes
 before it and has the signs that you need. You need no board: on [the
-website](https://sml-m.org/language/a-program-and-its-board/) a drawn one stands beside the text. On it all programs of
-these chapters ran. With real lights nobody has tried them yet.
+website](https://sml-m.org/language/a-program-and-its-board/) a drawn one stands below each program, which you can
+change and run. On it all programs of these chapters ran. With real lights nobody has tried them yet.
 
 ## In Python
 

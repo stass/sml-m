@@ -17,7 +17,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { examples } from "../build/examples.ts";
 import { pages } from "../build/guide.ts";
-import { stepsOf } from "../build/steps.ts";
+import { pictureOf, stepsOf } from "../build/steps.ts";
 import { madeCompiler } from "./compiler.mjs";
 import { drawnAlone, drawnPanel } from "./drawn.mjs";
 import { elementOf, Stand } from "./elements.mjs";
@@ -138,10 +138,8 @@ async function builtOf({ name, program, project }) {
   return built;
 }
 
-// The name of a step's picture, which its page shows in the step.
-const pictureOf = ({ page, number }) => `${basename(page.file, ".md")}-${number}.svg`;
-
-const keptOf = (step) => join(dirname(step.page.file), "pictures", pictureOf(step));
+const nameOf = ({ page, number }) => pictureOf(page.file, number);
+const keptOf = (step) => join(dirname(step.page.file), "pictures", nameOf(step));
 const isKept = (step, drawn) => existsSync(keptOf(step)) && readFileSync(keptOf(step), "utf8") === drawn;
 
 test("each step has a play, and each play a step", () => {
@@ -152,13 +150,13 @@ for (const step of allSteps) {
   test(`${step.name} does what its play says, and its page shows the picture of it`, async () => {
     const drawn = await played(step, shippedOf(step));
     if (!isKept(step, drawn)) {
-      const right = join(WORK, pictureOf(step));
+      const right = join(WORK, nameOf(step));
       writeFileSync(right, drawn);
       assert.fail(`${keptOf(step)} is not the picture of the step's run, which is ${right}`);
     }
     const html = readFileSync(join(SITE, step.page.at, "index.html"), "utf8");
-    const [, section] = html.split(`<h2 id="${step.heading.anchor}">`);
-    assert.ok(section.split("<h2 ")[0].includes(`pictures/${pictureOf(step)}"`), "the step does not show its picture");
+    const [, place] = html.split(`data-of="${step.name}" data-libraries`)[1].split('<div class="place">');
+    assert.match(place, new RegExp(`^<img src="[./]*pictures/${nameOf(step)}"`), "the step does not show its picture");
   });
 }
 

@@ -12,7 +12,9 @@ const tabs = [...byId("tabs").querySelectorAll<HTMLButtonElement>("button")];
 const tabOf = (name: string): HTMLButtonElement => tabs.find(({ dataset }) => dataset["example"] === name)!;
 
 // What was said of a link is of no use once the texts are others.
-const player = madePlayer({ compiler: "behind_first_program", changed: () => sharing.forget() });
+const player = madePlayer({
+  begins: "when_chosen", info: byId("info"), honest: byId("honest"), changed: () => sharing.forget(),
+});
 
 const sharing = madeSharing({
   button: byId("share"), field: byId("link") as HTMLInputElement, told: byId("told"),
@@ -20,6 +22,7 @@ const sharing = madeSharing({
 });
 
 function choose(name: string): void {
+  for (const each of document.querySelectorAll<HTMLElement>("[data-of]")) each.hidden = each.dataset["of"] !== name;
   player.choose(name);
   for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab === tabOf(name)));
 }

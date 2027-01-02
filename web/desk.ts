@@ -1,6 +1,7 @@
-// desk: the texts of a page's programs in their editors, one program shown at a time: as
-// it ships, or as the visitor left it.  A program that came in a link has a place of its own
-// beside them, so it takes the place of no text of the visitor's.
+// desk: the texts of a page's programs in their editors, each as it ships or as the visitor
+// left it.  One program is shown, or is the one that was run last where all are in sight.  A
+// program that came in a link has a place of its own beside them, so it takes the place of no
+// text of the visitor's.
 
 import { madeEditor, type Editor } from "./editor.ts";
 import { isLink } from "./link.ts";
@@ -21,26 +22,28 @@ type Example = {
 };
 
 export type Page = {
-  // The sheet in the page that has the two texts of an example as they ship.
-  sheet(name: string): Element;
-  // Puts the program back as it came, or the visitor's text again.  Its words at first are
-  // those for a program of the site.
-  back: HTMLElement;
+  // The place of an example's program or project file in the page, which has the text that ships.
+  place(name: string, kind: "program" | "project"): HTMLElement;
+  // Puts the program back as it came, or the visitor's text again: one button for all examples,
+  // which is the shown one's, or one for each.  Its words at first are those for a program of
+  // the site.
+  back(name: string): HTMLElement;
   storage: Storage | undefined;
-  // The visitor changed a text, which the browser keeps, or not.
-  changed(isKept: boolean): void;
-  // Another text of the same example is there, by the button.
-  replaced(): void;
-  // A key asks for Run.
-  run(): void;
+  // The visitor changed a text of the example, which the browser keeps, or not.
+  changed(name: string, isKept: boolean): void;
+  // Another text of the example is there, by its button, and the browser keeps that, or not.
+  replaced(name: string, isKept: boolean): void;
+  // A key in a text of the example asks for Run.
+  run(name: string): void;
 };
 
 export type Desk = {
-  // The example shown, its texts, and whether these are the ones that ship, or the ones
-  // that a link brought.
+  // The example shown.
   name(): string;
-  texts(): Texts;
-  isShipped(): boolean;
+  // The texts of an example, and whether they are the ones that ship; and whether the ones shown
+  // are as a link brought them.
+  texts(name: string): Texts;
+  isShipped(name: string): boolean;
   isOfLink(): boolean;
   // The link of the program shown, if it came in one, and the link whose program the
   // visitor changed last.
@@ -50,11 +53,7 @@ export type Desk = {
   // Puts what a link holds in the place for it, or what the visitor made of the same
   // link's program.
   hold(link: string, texts: Texts): void;
-  // What puts the visitor's text of the program shown in the place of this one's too; nothing
-  // where the one shown stands as it came, where a text of the visitor's is kept for this one,
-  // in another tab too, or where no text can be changed.
-  carry(name: string): (() => void) | undefined;
-  // Marks these places, in place of others.
+  // Marks these places of the texts shown, in place of others.
   mark(places: readonly Mark[]): void;
   // Lights the line of the project file that gives a value to the key.
   light(key: string | undefined): void;
@@ -72,7 +71,7 @@ const same = (one: Texts, other: Texts): boolean => one.program === other.progra
 // The program of the names that was changed last is shown at first, or the first.
 export function madeDesk(names: readonly string[], page: Page): Desk {
   const kept = madeKept(page.storage);
-  const putBack = page.back.textContent;
+  const putBack = page.back(names[0]!).textContent;
   const textsOf = ({ program, project }: Example): Texts => ({ program: program.text(), project: project.text() });
 
   function put({ program, project }: Example, texts: Texts): void {
@@ -81,9 +80,10 @@ export function madeDesk(names: readonly string[], page: Page): Desk {
   }
 
   function madeExample(name: string): Example {
-    const place = (kind: string): HTMLElement => page.sheet(name).querySelector<HTMLElement>(`.${kind} .pair`)!;
-    const program = madeEditor(place("program"), `The program, ${fileOf(name)}.sml`, paintedProgram, changed, page.run);
-    const project = madeEditor(place("project"), `The project file, ${fileOf(name)}.toml`, paintedProject, changed, page.run);
+    const changes = (): void => changed(example);
+    const runs = (): void => page.run(name);
+    const program = madeEditor(page.place(name, "program"), `The program, ${fileOf(name)}.sml`, paintedProgram, changes, runs);
+    const project = madeEditor(page.place(name, "project"), `The project file, ${fileOf(name)}.toml`, paintedProject, changes, runs);
     const example: Example = { name, key: name, first: { program: program.text(), project: project.text() }, program, project, aside: undefined };
     takeKept(example);
     return example;
@@ -98,57 +98,65 @@ export function madeDesk(names: readonly string[], page: Page): Desk {
   const examples = names.map(madeExample);
   let shown = examples.find(({ name }) => name === kept.last((last) => names.includes(last))) ?? examples[0]!;
 
-  let isReadOnly = false;
-  const isFirst = (): boolean => same(textsOf(shown), shown.first);
-  const isShared = (): boolean => shown.name === SHARED;
+  const exampleOf = (name: string): Example => examples.find((example) => example.name === name)!;
+  const isFirst = (example: Example): boolean => same(textsOf(example), example.first);
+  const isShared = ({ name }: Example): boolean => name === SHARED;
 
-  function keep(): boolean {
-    if (!isFirst()) return kept.keep(shown.key, { ...textsOf(shown), isAside: false });
-    if (shown.aside !== undefined) return kept.keep(shown.key, { ...shown.aside, isAside: true });
-    kept.forget(shown.key);
+  function keep(example: Example): boolean {
+    const { key, aside } = example;
+    if (!isFirst(example)) return kept.keep(key, { ...textsOf(example), isAside: false });
+    if (aside !== undefined) return kept.keep(key, { ...aside, isAside: true });
+    kept.forget(key);
     return true;
   }
 
-  function offerBack(): void {
-    page.back.hidden = isFirst() && shown.aside === undefined;
-    page.back.textContent = isFirst() ? "Take my text again" : isShared() ? "Put the link's program back" : putBack;
+  function offerBack(example: Example): void {
+    const back = page.back(example.name);
+    back.hidden = isFirst(example) && example.aside === undefined;
+    back.textContent = isFirst(example) ? "Take my text again" : isShared(example) ? "Put the link's program back" : putBack;
   }
 
-  function changed(): void {
-    mark([]);
-    offerBack();
-    page.changed(keep());
-  }
-
-  function mark(places: readonly Mark[]): void {
+  function mark(example: Example, places: readonly Mark[]): void {
     for (const source of ["program", "project"] as const) {
-      shown[source].mark(places.filter((place) => place.source === source));
+      example[source].mark(places.filter((place) => place.source === source));
     }
   }
 
-  page.back.addEventListener("click", () => {
-    const texts = isFirst() ? shown.aside : shown.first;
+  function changed(example: Example): void {
+    mark(example, []);
+    offerBack(example);
+    page.changed(example.name, keep(example));
+  }
+
+  const ofButton = (back: HTMLElement): Example =>
+    (page.back(shown.name) === back ? shown : examples.find(({ name }) => page.back(name) === back)!);
+  function exchange(example: Example): void {
+    const texts = isFirst(example) ? example.aside : example.first;
     if (texts === undefined) return;
-    shown.aside = isFirst() ? undefined : textsOf(shown);
-    put(shown, texts);
-    keep();
-    offerBack();
-    page.replaced();
-  });
+    example.aside = isFirst(example) ? undefined : textsOf(example);
+    put(example, texts);
+    const isKept = keep(example);
+    offerBack(example);
+    page.replaced(example.name, isKept);
+  }
+  for (const back of new Set(names.map(page.back))) {
+    offerBack(ofButton(back));
+    back.addEventListener("click", () => exchange(ofButton(back)));
+  }
 
   return {
     name: () => shown.name,
-    texts: () => textsOf(shown),
-    isShipped: () => !isShared() && isFirst(),
-    isOfLink: () => isShared() && isFirst(),
-    link: () => (isShared() ? shown.key : undefined),
+    texts: (name) => textsOf(exampleOf(name)),
+    isShipped: (name) => !isShared(exampleOf(name)) && isFirst(exampleOf(name)),
+    isOfLink: () => isShared(shown) && isFirst(shown),
+    link: () => (isShared(shown) ? shown.key : undefined),
     lastLink: () => kept.last(isLink),
     choose(name) {
-      shown = examples.find((example) => example.name === name) ?? shown;
-      offerBack();
+      shown = exampleOf(name);
+      offerBack(shown);
     },
     hold(link, texts) {
-      const ofLink = examples.find(({ name }) => name === SHARED)!;
+      const ofLink = exampleOf(SHARED);
       // First, so that nothing is ever kept under another link than its own.
       ofLink.key = link;
       // As an editor has them, which knows one end of a line.
@@ -156,21 +164,11 @@ export function madeDesk(names: readonly string[], page: Page): Desk {
       put(ofLink, ofLink.first);
       takeKept(ofLink);
     },
-    carry(name) {
-      const to = examples.find((example) => example.name === name)!;
-      if (isReadOnly || isFirst() || kept.of(to.key) !== undefined) return undefined;
-      const texts = textsOf(shown);
-      return () => {
-        put(to, texts);
-        kept.keep(to.key, { ...texts, isAside: false });
-      };
-    },
-    mark,
+    mark: (places) => mark(shown, places),
     light: (key) => shown.project.light((line) => key !== undefined && keyOf(line) === key),
     keyAt: (y) => keyOf(shown.project.lineAt(y) ?? ""),
     keyAtCaret: () => keyOf(shown.project.lineOfCaret() ?? ""),
     readOnly() {
-      isReadOnly = true;
       for (const { program, project } of examples) for (const editor of [program, project]) editor.readOnly();
     },
   };

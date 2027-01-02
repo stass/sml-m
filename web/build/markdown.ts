@@ -14,13 +14,17 @@ export type Read = { readonly html: string; readonly headings: readonly Heading[
 // the last heading before it of the first two ranks, and line where the block begins.
 export type Written = { readonly name: string; readonly text: string; readonly section: Heading | undefined; readonly line: number };
 
+// A picture that is a paragraph alone, with the words for who does not see it, its section and
+// its line as those of a block.
+export type Pictured = { readonly from: string; readonly shown: string; readonly section: Heading | undefined; readonly line: number };
+
 // What the page is read for: the address of what a link names and that of a picture; what
-// stands in the place of a picture that is a paragraph alone, where the site has more; and
-// what becomes of a block with the whole of a file, whose markup is given.
+// stands in the place of a picture that is a paragraph alone, where the site has something
+// else there; and what becomes of a block with the whole of a file, whose markup is given.
 export type Around = {
   readonly linked: (to: string) => string;
   readonly pictured: (from: string) => string;
-  readonly drawn?: (from: string) => string | undefined;
+  readonly drawn?: (picture: Pictured) => string | undefined;
   readonly written?: (file: Written, markup: string) => string;
 };
 
@@ -150,13 +154,14 @@ export function readMarkdown(file: string, markdown: string, { linked, pictured,
     return `<${kind}${start}>\n${entries.map((entry) => `<li>${blocks(entry, true)}</li>`).join("\n")}\n</${kind}>`;
   }
 
+  const section = (): Heading | undefined => headings.findLast(({ level }) => level <= 2);
+
   function code(lines: readonly Line[]): string {
     const [language, name, ...more] = FENCE.exec(lines[0]!.text)![1]!.split(" ");
     const text = lines.slice(1, -1).map((line) => line.text).join("\n");
     const markup = `<pre${language === BEFORE ? ` class="before"` : ""}>${(COLORED[language!] ?? escaped)(text)}</pre>`;
     if (name === undefined || more.length > 0 || !FILE.test(name)) return markup;
-    const section = headings.findLast(({ level }) => level <= 2);
-    return written({ name, text: `${text}\n`, section, line: lines[0]!.number }, markup);
+    return written({ name, text: `${text}\n`, section: section(), line: lines[0]!.number }, markup);
   }
 
   // How many lines from the first on are one block: up to its end, or to the first line
@@ -208,7 +213,8 @@ export function readMarkdown(file: string, markdown: string, { linked, pictured,
         const broken = paragraph.find(({ number }) => sources[number - 1]!.endsWith("  "));
         if (broken !== undefined) wrong("a line that ends by two spaces", broken);
         const text = paragraph.map(({ text }) => text.trim()).join("\n");
-        const figure = drawn?.(/^!\[[^\]]*\]\(([^()\s]+)\)$/.exec(text)?.[1] ?? "");
+        const [, shown, from] = /^!\[([^\]]*)\]\(([^()\s]+)\)$/.exec(text) ?? [];
+        const figure = from === undefined ? undefined : drawn?.({ from, shown: shown!, section: section(), line: line.number });
         const words = figure ?? inline(text, line);
         html.push(figure !== undefined || (isEntry && html.length === 0) ? words : `<p>${words}</p>`);
       }

@@ -84,12 +84,12 @@ nav { display: flex; gap: 20px; font-weight: 700; margin-bottom: 14px; }
 .act #told { min-height: 0; margin-top: 6px; font-weight: 700; font-size: 14px; }
 .act { display: grid; grid-template-columns: 132px 1fr; gap: 18px; margin-top: 16px; align-items: start; }
 .act p { max-width: 22em; font-size: 15px; line-height: 1.38; min-height: 4.2em; }
-#go { background: var(--red); font: 900 38px/1 Shoulders, Impact, sans-serif; padding: 9px 0 13px; }
-#go.on { background: var(--ink); color: var(--sun); }
+.go { background: var(--red); font: 900 38px/1 Shoulders, Impact, sans-serif; padding: 9px 0 13px; }
+.go.on { background: var(--ink); color: var(--sun); }
 /* A finger that is gone leaves its hover behind, and a Run in black looks like Stop. */
-@media (hover: hover) { #go:not([aria-disabled=true]):hover { background: var(--ink); color: var(--sun); } }
-#go:not([aria-disabled=true]):active { transform: translateY(2px); }
-#go[aria-disabled=true] { cursor: default; }
+@media (hover: hover) { .go:not([aria-disabled=true]):hover { background: var(--ink); color: var(--sun); } }
+.go:not([aria-disabled=true]):active { transform: translateY(2px); }
+.go[aria-disabled=true] { cursor: default; }
 
 .keys { font-size: 13px; line-height: 1.4; margin-top: 10px; }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
@@ -105,10 +105,10 @@ pre, .program, .scroll { scrollbar-width: auto; }
 .below input { width: 130px; }
 /* Two sliders, one under the other, and their numbers. */
 .below .dial { display: grid; grid-template-columns: 5.8em 130px 4.2em; }
-#out { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; max-height: 340px; overflow: auto; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 10px; font-size: 12.5px; line-height: 18px; }
-#out span { display: block; }
-#out .board { font-weight: 700; }
-#out .board::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 7px; }
+.out { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; max-height: 340px; overflow: auto; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 10px; font-size: 12.5px; line-height: 18px; }
+.out span { display: block; }
+.out .board { font-weight: 700; }
+.out .board::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 7px; }
 .honest { font-size: 13px; line-height: 1.4; margin-top: 10px; }
 
 /* The board, whose own look is in board.css. */
@@ -261,5 +261,5 @@ footer h2 { margin-bottom: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  #go:not([aria-disabled=true]):active { transform: none; }
+  .go:not([aria-disabled=true]):active { transform: none; }
 }

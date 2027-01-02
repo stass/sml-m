@@ -16,6 +16,7 @@ import { pages, sections } from "../build/guide.ts";
 import { readMarkdown } from "../build/markdown.ts";
 import { guideOf } from "../build/pages.ts";
 import { ADDRESS, releaseOf } from "../build/release.ts";
+import { stageOf } from "../build/player.ts";
 import { stepsOf } from "../build/steps.ts";
 
 const { SITE, WORK } = process.env;
@@ -80,7 +81,7 @@ const TEXTS = {
   "docs/guide/two.md": "# Two\n\n## A part\n\n[above](#a-part), [elsewhere](https://other.example/a?b&c)",
   "examples/a/a.sml": "",
 };
-const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}{{allowed}}{{head}}{{kind}}{{player}}\n{{text}}";
+const TEMPLATE = "{{title}}|{{description}}|{{address}}|{{top}}|{{letters}}{{wordmark}}{{sections}}{{contents}}{{learn}}{{source}}{{beginning}}{{allowed}}{{head}}{{kind}}\n{{text}}";
 const LANDING = '<a href="docs/README.md">';
 
 function built({ list = LIST, texts = {}, landing = LANDING, parts } = {}) {
@@ -153,9 +154,9 @@ function stepsIn(text) {
 }
 
 test("a step is a section with a whole program, and has the last project file before it", () => {
-  assert.deepEqual(stepsIn(STEPS).map(({ name, heading, program, project, line }) => [name, heading.anchor, program, project, line]), [
-    ["tutorials/a/1/a", "one", "fun main () = ()\n", "[devices]\n", 9],
-    ["tutorials/a/2/a", "two", "val b = 1\n", "[devices]\n", 19],
+  assert.deepEqual(stepsIn(STEPS).map(({ name, heading, program, project, line, projectLine }) => [name, heading.anchor, program, project, line, projectLine]), [
+    ["tutorials/a/1/a", "one", "fun main () = ()\n", "[devices]\n", 9, 5],
+    ["tutorials/a/2/a", "two", "val b = 1\n", "[devices]\n", 19, 5],
   ]);
   assert.deepEqual(stepsOf({ file: "gone.md", at: "tutorials/a/" }), []);
   const faults = [
@@ -169,12 +170,43 @@ test("a step is a section with a whole program, and has the last project file be
   for (const [text, said] of faults) assert.throws(() => stepsIn(text), said);
 });
 
-test("a heading of a tutorial that is called as a part of its player is refused", () => {
-  const player = { sheets: "", run: '<button id="go">', back: "", keys: "", stage: "" };
-  const tutorials = new Map([["docs/guide/two.md", { steps: [], player }]]);
-  const withHeading = (heading) => () => built({ parts: { tutorials }, texts: { "docs/guide/two.md": `# Two\n\n## A part\n\n## ${heading}\n` } });
-  assert.match(withHeading("Gone")().texts.get("tutorials/two/index.html"), /id="gone"/);
-  for (const name of ["Go", "Player", "Absent"]) assert.throws(withHeading(name), new RegExp(`two\\.md has a heading .*: ${name.toLowerCase()}$`), name);
+// The page with the two steps and a picture for each, the first of which stands once more behind
+// them, as the site has it.
+function steppedPage(text) {
+  const file = "docs/guide/two.md";
+  const picture = (size, part) => `<svg viewBox="0 -9 ${size}"><g data-part="${part}"/></svg>`;
+  const texts = {
+    [file]: text, "docs/guide/pictures/two-1.svg": picture("336 208", "potentiometer"), "docs/guide/pictures/two-2.svg": picture("336 386", "dht11"),
+  };
+  built({ texts });
+  const here = process.cwd();
+  process.chdir(WORK);
+  const steps = stepsOf({ file, at: "tutorials/two/", board: "pico" });
+  process.chdir(here);
+  const choices = steps.map(({ name, board, program, project }) => ({ name, board, libraries: [], program, project }));
+  const stage = stageOf(choices, [{ board: "pico", picture: "" }]);
+  return built({ texts, parts: { tutorials: new Map([[file, { steps, choices, stage }]]) } }).texts.get("tutorials/two/index.html");
+}
+const shown = (number) => `![step ${number}](pictures/two-${number}.svg)\n\n`;
+const STEPPED = `${STEPS.replace("# A\n", "# A\n\n## A part\n").replace("```toml", `${shown(1)}$&`)}\n${shown(2)}## After\n\n${shown(1)}`;
+
+test("a step is its program, its board's place with its picture, and what it says", () => {
+  const page = steppedPage(STEPPED);
+  const order = [...page.matchAll(/<h2 id="(?<heading>[^"]*)"|class="(?<part>program|project|act|place|out|try[^"]*)"|<img src="[^"]*(?<image>two-\d)\.svg"/g)]
+    .map(({ groups: { heading, part, image } }) => heading ?? part ?? image);
+  assert.deepEqual(order, [
+    "a-part", "one", "project", "try one-slider", "program", "act", "place", "two-1", "out",
+    "two", "try high two-sliders", "program", "project", "act", "place", "two-2", "out", "after", "two-1",
+  ]);
+  // The project file that the text has is not there again, and the other is folded.
+  assert.equal(page.match(/<details class="project"/g).length, 1);
+  assert.match(page, /role="group" aria-labelledby="two">[^]*id="run-2" type="button" aria-labelledby="run-2 two"/);
+});
+
+test("a heading of a tutorial that is called as another part of the page is refused", () => {
+  const withHeading = (heading) => () => steppedPage(STEPPED.replace("## After", `## ${heading}`));
+  assert.match(withHeading("Gone")(), /id="gone"/);
+  for (const name of ["Stage", "Run-1", "Absent"]) assert.throws(withHeading(name), new RegExp(`two\\.md has a heading .*: ${name.toLowerCase()}$`), name);
 });
 
 const pageAt = (at) => readFileSync(join(SITE, at, "index.html"), "utf8");
@@ -198,14 +230,12 @@ test("each page of the site has its own title and address, the bar, and no scrip
   }
 });
 
-test("a tutorial says what is missing where scripts are off, and what its script alone shows is hidden", () => {
+test("a tutorial says what is missing where scripts are off, and has each of its steps", () => {
   for (const page of pages.filter(({ board }) => board !== undefined)) {
     const html = pageAt(page.at);
     assert.match(html, /<noscript><p class="absent">[^<]*scripts on\.<\/p><\/noscript>/);
-    assert.match(html, /<aside id="player"[^>]* hidden>/);
     const text = html.slice(html.indexOf("<article>"), html.indexOf("</article>"));
-    assert.equal(text.match(/<button/g).length, 2 * text.match(/<p class="ways" hidden>/g).length);
-    assert.equal(text.match(/<div class="try"/g).length, stepsOf(page).length);
+    assert.equal(text.match(/<div class="try[" ]/g).length, stepsOf(page).length);
   }
 });
 

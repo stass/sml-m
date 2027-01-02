@@ -160,7 +160,7 @@ function visitorOf(hands) {
       const end = performance.now() + MOST_MS;
       while (!(await ask(work, ...given))) {
         if (performance.now() > end) {
-          throw new Error(`never comes: ${what}; the page says: ${await visitor.text("out")}`);
+          throw new Error(`never comes: ${what}; the page says: ${await ask(() => [...document.querySelectorAll(".out")].map((out) => out.textContent).join(" | "))}`);
         }
         await sleep(40);
       }

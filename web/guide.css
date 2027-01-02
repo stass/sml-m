@@ -21,9 +21,9 @@ nav [aria-current]::before { content: ""; display: inline-block; width: 15px; he
 .contents a { display: block; padding: 5px 0 6px; text-decoration: none; }
 /* Beside the text the headings are always there, and nothing opens or closes them. */
 @media (min-width: 1101px) { @supports selector(::details-content) {
-  .guide:not(.tutorial) .contents::before { content: "On this page"; font-weight: 700; }
-  .guide:not(.tutorial) .contents summary { display: none; }
-  .guide:not(.tutorial) .contents ::details-content { content-visibility: visible; display: block; height: auto; }
+  .guide .contents::before { content: "On this page"; font-weight: 700; }
+  .guide .contents summary { display: none; }
+  .guide .contents ::details-content { content-visibility: visible; display: block; height: auto; }
 } }
 
 article { grid-column: 2 / -1; min-width: 0; padding-bottom: 40px; font-size: 17px; line-height: 1.55; }
@@ -41,12 +41,12 @@ article ol > li::marker { font-weight: 700; }
 /* Code in a line of text, and a program.  What is wider than the page goes sideways in its
    own box. */
 article :not(pre) > code { background: var(--pale); padding: 1px 4px; font-size: .84em; line-height: inherit; overflow-wrap: anywhere; }
-article pre:where(:not(#player *)) { overflow: auto; background: var(--pale); border-top: 4px solid var(--ink); padding: 12px 16px 14px; max-width: 748px; font-size: 13.5px; line-height: 20px; tab-size: 2; }
+article pre:where(:not(.try *, .sheet *)) { overflow: auto; background: var(--pale); border-top: 4px solid var(--ink); padding: 12px 16px 14px; max-width: 748px; font-size: 13.5px; line-height: 20px; tab-size: 2; }
 /* What the reader knows and the same in SML/M, side by side where the text has the whole width. */
 @media (min-width: 1240px) {
-  :not(.tutorial) > main pre.before:has(+ pre) { float: left; width: calc(50% - 10px); margin-bottom: 16px; }
-  :not(.tutorial) > main pre.before + pre { margin-left: calc(50% + 10px); max-width: none; }
-  :not(.tutorial) > main pre.before + pre + * { clear: both; }
+  pre.before:has(+ pre) { float: left; width: calc(50% - 10px); margin-bottom: 16px; }
+  pre.before + pre { margin-left: calc(50% + 10px); max-width: none; }
+  pre.before + pre + * { clear: both; }
 }
 article :is(h1, h2):not(pre) > code { background: none; padding: 0; font: inherit; }
 article a code { text-decoration: inherit; }
@@ -68,45 +68,51 @@ article img { display: block; width: 176px; height: auto; }
   .contents { grid-column: 1 / span 3; }
   article { grid-column: 4 / -1; }
 }
-/* A page with a board in it.  A step's program in the text has a red edge while it is the one
-   on the board, and its picture is the board of a moment of its run. */
+/* A page whose steps run in it.  A step is its program, which is the editor, with Run below
+   it, then its board and what the program says.  Until the page's script is there nothing can
+   be pressed, and the step is its program and its picture. */
 .tutorial article img { width: 336px; max-width: 100%; }
-.try.shown > pre { border-top-color: var(--red); }
-.try .ways { margin-top: 10px; align-items: center; }
-.try .ways .do { margin: 0; padding: 8px 16px 9px; text-decoration: none; }
-.to-board { position: fixed; right: 0; bottom: 18px; z-index: 2; background: var(--ink); color: var(--sun); padding: 12px 18px; font-weight: 700; text-decoration: none; }
-/* The board with Run beside it, what it says, and the two texts. */
-#player { display: grid; grid-template: "which which" auto "act board" auto "below below" auto "out out" auto "sheet sheet" minmax(0, 1fr) "honest honest" auto "keys keys" auto / minmax(0, 1fr) auto; gap: 0 20px; min-width: 0; outline: 0; }
-#player > :is(.stage, .tools) { display: contents; }
-#player .which { grid-area: which; font-weight: 700; padding-bottom: 10px; }
-/* As wide as leaves room for the texts below it.  The cable goes out at the right. */
-#player #board { grid-area: board; width: 55vh; max-width: 100%; }
-#player .act { grid-area: act; display: block; margin: 0; }
-#player #go { width: 100%; }
-#player .below { grid-area: below; margin-top: 6px; }
-#player #out { grid-area: out; height: 66px; min-height: 0; margin-top: 2px; }
-#player .sheet { grid-area: sheet; height: auto; min-height: 0; max-width: none; }
-#player .honest { grid-area: honest; }
-#player .keys { grid-area: keys; margin-top: 2px; }
+.try { display: flex; flex-direction: column; margin-bottom: 34px; }
+.tutorial .sheet { order: 0; height: auto; max-width: 748px; --letters: 13.5px; }
+/* It has the red edge while it runs. */
+.try:has(.go.on) .sheet { border-top-color: var(--red); }
+.tutorial .program { flex: none; max-height: none; }
+.tutorial .project { display: block; border: 0; padding: 0; --pad: 14px; overflow: auto; }
+.tutorial details.project { border-top: 2px solid var(--ink); }
+.project summary { padding: 7px 14px 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.project summary:hover { background: var(--ink); color: var(--sun); }
+.tutorial .scroll { max-height: none; --pad: 6px 14px 14px; }
+.tutorial .scroll .bad { margin: 0 -14px; padding: 0 14px; }
+.tutorial:not(.runs) .try > :is(.act, .out), .tutorial:not(.runs) .sheet details { display: none; }
+/* Run is at the foot of the window while its program is in sight above it, and on it stands
+   why it ran nothing.  A caret, a key's focus or a marked line that the browser brings into
+   view comes clear of both; the words themselves have their own place. */
+html:has(.try) { --run: 61px; --covered: 80px; scroll-padding-bottom: var(--covered); }
+html:has(.refused) { --covered: calc(30vh + 80px); }
+.try .act { order: 1; position: sticky; bottom: 0; z-index: 2; background: var(--sun); display: flex; gap: 20px; align-items: center; margin: 4px 0 0; padding: 8px 0; min-height: var(--run); }
+.try .go { font-size: 30px; padding: 6px 26px 9px; }
+.try .act :is(.keys, .ways, .ways button) { margin: 0; }
+.try .act .keys { max-width: none; min-height: 0; font-size: 13px; }
+.try .ways:has([hidden]) { display: none; }
+/* The board, and before it runs the step's picture, which is the same drawing in the same
+   size.  A step says how many sliders its parts have, which have their room from the start.
+   No board is higher than the window. */
+.try .place { order: 2; width: min(100%, 560px, 110vh); margin-top: 12px; scroll-margin: 12px 0; --room: 0px; }
+.high .place { width: min(100%, 420px, 66vh); }
+[data-board=interstate75w] > .place { width: min(100%, 92vh); }
+.one-slider .place { --room: 38px; }
+.two-sliders .place { --room: 66px; }
+.tutorial .place img { width: 100%; margin-bottom: var(--room); }
+.place:has(#stage) > img, #stage { display: none; }
+.place > #stage { display: block; }
+#stage #board { margin-top: 0; }
+#stage #board svg { overflow: hidden; }
+#stage .below { min-height: var(--room); margin-top: 0; padding-top: 10px; }
+#stage .below:not(:has(label:not([hidden]))) { padding-top: 0; }
+.try .out { order: 3; max-width: 748px; min-height: 68px; margin-top: 12px; scroll-margin-bottom: calc(-1 * var(--covered)); }
+.refused .out { order: 0; position: sticky; bottom: var(--run); z-index: 2; background: var(--sun); max-height: 30vh; min-height: 0; padding-bottom: 6px; }
+.tutorial .sheet .bad { scroll-margin-top: 24px; }
 .absent { border: 4px solid var(--red); padding: 10px 14px; font-weight: 700; margin-bottom: 16px; }
-@media (min-width: 901px) and (min-height: 640px) {
-  .tutorial > main.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--gap); }
-  .tutorial .contents { grid-column: 1 / -1; position: static; max-height: none; margin-bottom: 26px; }
-  .tutorial article { grid-column: 1; }
-  #player { grid-column: 2; align-self: start; position: sticky; top: 0; height: 100vh; padding: 16px 0 12px; }
-  #player .scroll { max-height: 104px; }
-  /* A picture with a screen on it is higher than it is wide, and what is moved and said stands
-     beside it, so that the texts keep their room.  The row of what is said takes the rest of the
-     picture's height, by its .001fr, and nothing that the texts want; and it is not made higher
-     by a long complaint, which scrolls. */
-  #player:has([data-part="screen"]:not(.away)) { grid-template: "which which" auto "act board" auto "below board" auto "out board" minmax(min-content, .001fr) "sheet sheet" minmax(0, 1fr) "honest honest" auto "keys keys" auto / minmax(0, 1fr) min(40vh, 50%); }
-  #player:has([data-part="screen"]:not(.away)) #board { width: 100%; }
-  #player:has([data-part="screen"]:not(.away)) .below { min-height: auto; align-content: start; }
-  #player:has([data-part="screen"]:not(.away)) .below .dial { grid-template-columns: 5.8em minmax(0, 1fr) 4.2em; width: 100%; max-width: 300px; }
-  #player:has([data-part="screen"]:not(.away)) .below input { width: auto; min-width: 0; }
-  #player:has([data-part="screen"]:not(.away)) #out { height: auto; min-height: 66px; contain: size; }
-  .to-board { display: none; }
-}
 /* No room beside the text: the headings stand before it, closed. */
 @media (max-width: 1100px) {
   .guide > .row { display: block; }
@@ -122,30 +128,16 @@ article img { display: block; width: 176px; height: auto; }
   article h2 { font-size: 34px; margin-top: 40px; }
   article { font-size: 16px; }
   article img { width: 104px; }
-  article pre:where(:not(#player *)) { font-size: 13px; padding: 10px 12px 12px; }
+  article pre:where(:not(.try *, .sheet *)) { font-size: 13px; padding: 10px 12px 12px; }
+  .tutorial .sheet { --letters: 16px; }
+  .one-slider .place { --room: 58px; }
+  .two-sliders .place { --room: 102px; }
+  #stage .below { padding-top: 14px; }
+  html:has(.try) { --run: 64px; }
+  .try .act .keys { display: none; }
+  .try .go { flex: 1; min-height: 48px; }
+  .project summary { padding: 11px 14px 12px; }
 }
-/* The player stands in its step, in the place of the program there.  The board stays at the
-   top and Run at the bottom for as long as the texts are in sight.  So too in a low window,
-   which has no room for all of it at once. */
-@media (max-width: 900px), (max-height: 639px) {
-  .try.shown > pre { display: none; }
-  #player { display: flex; flex-direction: column; border-top: 4px solid var(--red); border-bottom: 4px solid var(--ink); padding: 10px 0 0; }
-  #player #board { position: sticky; top: 0; z-index: 1; background: var(--sun); width: min(100%, 420px, 80vh); max-width: none; margin: 0; }
-  #player:has([data-part="screen"]:not(.away)) #board { width: 100%; padding-right: calc(100% - min(100%, 36vh)); }
-  #player .below { order: 1; }
-  #player #out { order: 2; flex: none; }
-  #player .sheet { order: 3; height: auto; }
-  /* Clear of the board, when a key or the page brings it into view. */
-  #player :is(#out, .sheet, .sheet *) { scroll-margin-top: 240px; }
-  #player:has([data-part="screen"]:not(.away)) :is(#out, .sheet, .sheet *) { scroll-margin-top: 43vh; }
-  #player .honest { order: 4; margin: 10px 0; }
-  #player .keys { order: 4; margin: 0 0 10px; }
-  #player .act { order: 5; position: sticky; bottom: 0; z-index: 1; background: var(--sun); display: flex; gap: 0; align-items: center; padding: 8px 0; }
-  #player #go { position: static; margin: 0; flex: 1; }
-  #player .ways button { min-height: 44px; margin: 0 0 0 18px; }
-  .try .ways button { min-height: 44px; }
-}
-
 /* The pins of a board: its picture, and beside it the card of the pin that was pressed.  A
    press is a link to the card, so it needs no script, and the address keeps the pin. */
 

@@ -14,7 +14,8 @@ export type Editor = {
   // Puts the text there as if nobody had written.
   put(text: string): void;
   readOnly(): void;
-  // Marks these places, in place of others, and brings the first into view.
+  // Marks these places, in place of others.  A folded text is opened, and one that scrolls is
+  // brought to the first of them.
   mark(marks: readonly Mark[]): void;
   // Lights the lines, counted from 0, that are asked for.
   light(isLit: (line: string) => boolean): void;
@@ -118,6 +119,8 @@ export function madeEditor(place: HTMLElement, name: string, paint: (text: strin
       const line = ink.children[(now[0]?.line ?? 0) - 1];
       const scrolls = place.parentElement!;
       if (!(line instanceof HTMLElement)) return;
+      const folded = place.closest("details");
+      if (folded !== null) folded.open = true;
       const at = line.querySelector<HTMLElement>(".at");
       const above = line.offsetTop - scrolls.scrollTop;
       if (above < 0 || above + line.offsetHeight > scrolls.clientHeight) {

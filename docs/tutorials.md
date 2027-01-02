@@ -21,7 +21,7 @@ before it built:
 
 ## With a board in the page
 
-On the website these run where you read them: a drawn board, its program beside the text, and you change it and press
+On the website these run where you read them: a program, a drawn board below it, and you change the program and press
 Run. You need no board to begin.
 
 - [A button and a light](tutorials/a-button-and-a-light.md) on a Raspberry Pi Pico, in three steps.

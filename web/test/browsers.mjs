@@ -399,145 +399,217 @@ async function linkOfAnotherBoard(visitor, internet, another) {
   assert.ok(!internet.files.includes("pico.wasm"), "the first board is asked for too");
 }
 
-// A tutorial, whose steps are each a program of the page's one player.
+// A tutorial, each of whose steps has its program, its Run and the place of its board.
 const TUTORIAL = pages.find(({ at }) => at === "tutorials/a-button-and-a-light/");
-const [HELD, SWITCHED, MEANWHILE] = stepsOf(TUTORIAL);
-const inStep = ({ name }, chosen) => `[data-step="${name}"] ${chosen}`;
-const textOf = (visitor) => visitor.ask((field) => document.querySelector(field).value, FIELD);
+const [HELD, SWITCHED] = stepsOf(TUTORIAL);
+const inStep = ({ name }, chosen) => `[data-of="${name}"] ${chosen}`;
+const fieldOf = (step, kind = "program") => inStep(step, `.${kind} textarea`);
+const textIn = (visitor, step) => visitor.ask((field) => document.querySelector(field).value, fieldOf(step));
+const saidIn = (visitor, step) => visitor.ask((out) => document.querySelector(out).textContent, inStep(step, ".out"));
 
-// Whether the whole of the board is in the window, when the reader has gone to this place, or
-// where the page is.
-const isBoardInSight = (visitor, selector) => visitor.ask((selector) => {
-  if (selector !== undefined) document.querySelector(selector).scrollIntoView({ block: "start", behavior: "instant" });
-  const { top, bottom } = document.getElementById("board").getBoundingClientRect();
-  return top >= 0 && bottom <= innerHeight;
-}, ...(selector === undefined ? [] : [selector]));
-// On a phone the player stands in the step that was chosen.
-const isPlayerIn = (visitor, step) => visitor.ask((place) => document.querySelector(place) !== null, inStep(step, "#player"));
+const saysIn = (visitor, step, words) =>
+  visitor.until(words, (out, words) => document.querySelector(out).textContent.includes(words), inStep(step, ".out"), words);
+const runsIn = (visitor, step, part) => visitor.until(`a step that runs with ${part}`, (go, out, part) => {
+  const said = document.querySelector(out).textContent;
+  return document.querySelector(go).textContent === "Stop" && said.startsWith("Running") && said.includes(part);
+}, inStep(step, ".go"), inStep(step, ".out"), part);
 
-const isOnPhone = (visitor) => visitor.ask(() => innerWidth < 900);
+// Opens a tutorial, until its programs can be changed and run.
+async function openSteps(visitor, { at }) {
+  await visitor.open(PAGE + at);
+  await visitor.until("steps that run", () => document.body.classList.contains("runs"));
+}
 
-// On a phone the board is asked for when the reader comes to it, and elsewhere at once.
-async function beginsInSight(visitor, internet) {
-  const isNarrow = await isOnPhone(visitor);
-  if (isNarrow) {
-    await sleep(500);
-    assert.deepEqual(internet.files.filter((name) => name.endsWith(".wasm")), [], "the board is asked for before it is in sight");
-    await visitor.click("#to-board");
-  }
-  await runs(visitor, "a button");
-  // The board stays where the texts are read, and beside each step where there is room.
-  assert.ok(await isBoardInSight(visitor, "#player .sheet:not([hidden])"), "the board is out of sight of its texts");
-  if (!isNarrow) assert.ok(await isBoardInSight(visitor, inStep(MEANWHILE, "pre")), "the board is out of sight of a step");
+// The step's place has the board or else its picture, and never both.
+async function hasBoard(visitor, step, isThere) {
+  const [board, picture] = await visitor.ask((place) => {
+    const shown = (chosen) => document.querySelector(`${place} ${chosen}`)?.checkVisibility() ?? false;
+    return [shown("#board"), shown("img")];
+  }, inStep(step, ".place"));
+  assert.deepEqual([board, picture], [isThere, !isThere], `the board is not where its step is: ${step.name}`);
+}
+const heightOf = (visitor, step) => visitor.ask((place) => document.querySelector(place).getBoundingClientRect().height, inStep(step, ".place"));
+// Runs the step, whose board comes alive in the room of its picture.
+async function runInPlace(visitor, step, part) {
+  const before = await heightOf(visitor, step);
+  await visitor.click(inStep(step, ".go"));
+  await runsIn(visitor, step, part);
+  assert.ok(Math.abs(await heightOf(visitor, step) - before) <= 1, "the text moves when the board comes alive");
+  await hasBoard(visitor, step, true);
+  await visitor.until("the whole board in the window", () => {
+    const { top, bottom } = document.getElementById("board").getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  });
 }
 
 async function stepsInTurn(visitor, internet) {
-  const address = PAGE + TUTORIAL.at;
-  await visitor.open(address);
-  await beginsInSight(visitor, internet);
+  await openSteps(visitor, TUTORIAL);
+  await sleep(500);
+  assert.deepEqual(internet.files.filter((name) => /\.(?:img|wasm)$|_worker\.js$/.test(name)), [], "the board is asked for before Run");
+  await hasBoard(visitor, HELD, false);
+  await runInPlace(visitor, HELD, "a button");
   await visitor.down("#key");
   await lightComes(visitor, 1, 1);
   await visitor.up();
   await lightComes(visitor, 0, 0);
 
-  await visitor.click(inStep(SWITCHED, ".do"));
-  await runs(visitor, "a button");
-  assert.equal(await textOf(visitor), SWITCHED.program.trimEnd());
-  assert.ok(await isBoardInSight(visitor), "the board is not where its step is");
-  assert.equal(await isPlayerIn(visitor, SWITCHED), await isOnPhone(visitor), "the player is not where its step is");
+  // Another step takes the board, and the first one has its picture again.
+  await runInPlace(visitor, SWITCHED, "a button");
+  await hasBoard(visitor, HELD, false);
+  assert.deepEqual([await saidIn(visitor, HELD), await visitor.ask((go) => document.querySelector(go).textContent, inStep(HELD, ".go"))], ["Stopped.", "Run"]);
   await visitor.click("#key");
   await lightComes(visitor, 1, 1);
   assert.deepEqual(internet.files.filter((name) => /compile/.test(name) || /\.(?:img|wasm)$/.test(name)).sort(),
     [`${TUTORIAL.board}.wasm`, `${HELD.name}.img`, `${SWITCHED.name}.img`].sort(), "asked for before a change");
-  assert.ok(!await visitor.ask((carry) => document.querySelector(carry).checkVisibility(), inStep(MEANWHILE, ".carry")), "nothing is there to carry on");
 
-  // The light is on at the start, and the reader goes on with that program.
-  await change(visitor, FIELD, "false)", "true)");
+  // A change of the first ends nothing of the second, and one of the second does.
+  await change(visitor, fieldOf(HELD), "10)", "20)");
+  await saysIn(visitor, HELD, "Changed. Press Run.");
   await isAsked(internet, /^compiler_worker\.js$/);
-  assert.match(await visitor.text("out"), /^Changed\. Press Run\./);
-  const own = await textOf(visitor);
-  await visitor.click(inStep(MEANWHILE, ".carry"));
-  await says(visitor, "This is your own text. Press Run.");
-  assert.equal(await textOf(visitor), own, "another text than the reader's goes along");
-  await visitor.click("#go");
-  await isSteady(visitor);
-  // A mistake is said of the file by the name that it has in the text.
-  await change(visitor, FIELD, "true)", "1)");
-  await visitor.click("#go");
-  await says(visitor, "light.sml:");
-  assert.match(await visitor.text("out"), /(?:^|[^/\w])light\.sml:\d+[:.]/);
-  await visitor.click("#back");
-  await runs(visitor, "a light on LED");
-  assert.equal(await textOf(visitor), MEANWHILE.program.trimEnd());
+  await runsIn(visitor, SWITCHED, "a button");
+  await change(visitor, fieldOf(SWITCHED), "false)", "true)");
+  await saysIn(visitor, SWITCHED, "Changed. Press Run.");
+  // The key runs the step in which one types, and the voice says which that is.
+  await visitor.press("Control+Enter");
+  await runsIn(visitor, SWITCHED, "a button");
+  await lightComes(visitor, 1, 1);
+  assert.match(await visitor.text("voice"), /^2\. Each press switches the light/);
+  const own = await Promise.all([HELD, SWITCHED].map((step) => textIn(visitor, step)));
+  await mistakesInStep(visitor, SWITCHED);
 
-  // Each step has kept its own, also when the page is opened again, and apart from other pages.
-  await visitor.click(inStep(HELD, ".do"));
-  await runs(visitor, "a button");
+  // Both are there when the page is opened again, apart from each other and from other pages.
   await visitor.open(PAGE);
   await blinks(visitor);
   assert.ok(await visitor.ask(() => document.querySelector('[data-example="shared"]').hidden), "a text of another page is taken for a link's");
-  await visitor.open(address);
-  if (await isOnPhone(visitor)) await visitor.click("#to-board");
-  await says(visitor, "This is your own text. Press Run.");
-  assert.equal(await textOf(visitor), own);
+  await openSteps(visitor, TUTORIAL);
+  await saysIn(visitor, SWITCHED, "This is your own text. Press Run.");
+  assert.deepEqual(await Promise.all([HELD, SWITCHED].map((step) => textIn(visitor, step))), own);
+  await visitor.click(inStep(HELD, ".back"));
+  assert.equal(await textIn(visitor, HELD), HELD.program.trimEnd());
+  await visitor.click(inStep(SWITCHED, ".go"));
+  await runsIn(visitor, SWITCHED, "a button");
+  await lightComes(visitor, 1, 1);
 }
 
-// A picture with a screen on it is high, and leaves room for the texts: on a small laptop some
-// lines of the program, and on a phone more than half of the window.
+// The marked line of a step, what is said of it and Run are in the window at once, one below
+// another, once the page has gone there.
+const showsMistake = (visitor, step) => visitor.until("the marked line above its words and Run", (...chosen) => {
+  const [line, out, bar] = chosen.map((each) => document.querySelector(each)?.getBoundingClientRect());
+  return line !== undefined && line.top >= 0 && line.bottom <= out.top && out.bottom <= bar.top && bar.bottom <= innerHeight;
+}, ...[".bad", ".out", ".act"].map((part) => inStep(step, part)));
+
+// A mistake is said of the file by the name that the text has.  One in the project file, which
+// the step has folded, opens that.  Each is taken back.
+async function mistakesInStep(visitor, step) {
+  await change(visitor, fieldOf(step), "true)", "1)");
+  await visitor.press("Control+Enter");
+  await saysIn(visitor, step, "light.sml:");
+  assert.match(await saidIn(visitor, step), /(?:^|[^/\w])light\.sml:\d+[:.]/);
+  await showsMistake(visitor, step);
+  await change(visitor, fieldOf(step), "1)", "true)");
+
+  const folded = inStep(step, "summary");
+  await visitor.click(folded);
+  await change(visitor, fieldOf(step, "project"), "GP15", "GP99");
+  await visitor.click(folded);
+  await visitor.click(inStep(step, ".go"));
+  await saysIn(visitor, step, "light.toml:");
+  const isMarked = await visitor.ask((line) => document.querySelector(line)?.checkVisibility() ?? false, inStep(step, ".project .bad"));
+  assert.ok(isMarked, "the mark of the mistake is folded away");
+  await change(visitor, fieldOf(step, "project"), "GP99", "GP15");
+}
+
+// A board with a screen is high, and its thermometer has two sliders, which have their room
+// from the start; all of it is in a low window too.
 const THERMOMETER = pages.find(({ at }) => at === "tutorials/room-thermometer/");
-async function roomBesideScreen(visitor) {
-  const isNarrow = await isOnPhone(visitor);
-  if (!isNarrow) await visitor.resize(1000, 680);
-  await visitor.open(PAGE + THERMOMETER.at);
-  if (!isNarrow) await runs(visitor, "a screen");
-  const both = stepsOf(THERMOMETER).findLast(({ project }) => project.includes("dht11"));
-  await visitor.click(inStep(both, ".do"));
-  await runs(visitor, "a thermometer");
-  assert.ok(await isBoardInSight(visitor, "#player"), "the board is out of sight");
-  // A long complaint takes none of it.
-  await change(visitor, FIELD, "val white", "val whitish");
-  await visitor.click("#go");
-  await says(visitor, "room.sml:");
-  const { board, moved, program } = await visitor.ask(() => {
-    const [board, moved, program] = ["#board", ".below", ".sheet:not([hidden]) .program"].map((chosen) => document.querySelector(chosen).getBoundingClientRect());
-    return { board: board.height / innerHeight, moved: moved.right <= board.left || moved.top >= board.bottom, program: program.height };
-  });
-  assert.ok(isNarrow || moved, "the sliders lie over the board");
-  assert.ok(isNarrow ? board < 0.45 : program >= 120, `no room for the program: ${program} beside a board of ${board}`);
+async function highBoard(visitor) {
+  if (await visitor.ask(() => innerWidth > 900)) await visitor.resize(1000, 680);
+  await openSteps(visitor, THERMOMETER);
+  const step = stepsOf(THERMOMETER).find(({ project }) => project.includes("dht11"));
+  await runInPlace(visitor, step, "a thermometer");
+  const dots = () => document.querySelector(".dots").getAttribute("d");
+  await visitor.until("words on the screen", dots);
+  const before = await visitor.ask(dots);
+  await visitor.click("#temperature", 0.9);
+  await visitor.until("another picture", (before) => document.querySelector(".dots").getAttribute("d") !== before, before);
 }
 
-// A tablet is turned while the reader types, and the player finds its other place.
-async function turnedWhileTyping(visitor, internet) {
-  await visitor.open(PAGE + TUTORIAL.at);
-  await beginsInSight(visitor, internet);
-  await change(visitor, FIELD, "10)", "2");
-  for (const [width, height, isBeside] of [[1180, 820, true], [1180, 500, false], [1180, 820, true], [820, 1180, false]]) {
-    await visitor.resize(width, height);
-    await visitor.until(`the player at its place in ${width} by ${height}`, (player, isBeside) =>
-      (document.querySelector(player) === null) === isBeside, inStep(HELD, "#player"), isBeside);
-    assert.equal(await visitor.ask(FOCUS), "program", "the reader's text has lost the focus");
-  }
-  await visitor.type("0)");
-  assert.ok((await textOf(visitor)).includes("Time.fromMilliseconds 20)"));
+// A program of some 150 lines is higher than any window: Run is in sight at its first line, and
+// so is why it ran nothing; the wide board comes into view, and so does a mistake at the other
+// end of the text, from either end; and the line that one types in is never under Run.
+const GAME = pages.find(({ at }) => at === "tutorials/asteroids-style-game/");
+async function longProgram(visitor) {
+  if (await visitor.ask(() => innerWidth > 900)) await visitor.resize(1000, 680);
+  await openSteps(visitor, GAME);
+  const step = stepsOf(GAME).at(-1);
+  const goTo = (part, block) => visitor.ask((part, block) => document.querySelector(part).scrollIntoView({ block, behavior: "instant" }), inStep(step, part), block);
+  const isInSight = (part) => visitor.ask((part) => {
+    const { top, bottom } = document.querySelector(part).getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  }, inStep(step, part));
+  await goTo(".sheet", "start");
+  assert.ok(await isInSight(".go"), "Run is out of sight of its program");
+  await visitor.ask(() => {
+    const whole = fetch;
+    globalThis.fetch = async () => {
+      globalThis.fetch = whole;
+      throw new Error("the line is down");
+    };
+  });
+  await visitor.click(inStep(step, ".go"));
+  await saysIn(visitor, step, "The program did not come.");
+  assert.ok(await isInSight(".out"), "why nothing runs is out of sight");
+  await runInPlace(visitor, step, "a panel");
+  await change(visitor, fieldOf(step), "heading mod 32)", "heading mod true)");
+  await goTo("summary", "center");
+  await visitor.click(inStep(step, ".go"));
+  await saysIn(visitor, step, "game.sml:");
+  await showsMistake(visitor, step);
+  await change(visitor, fieldOf(step), "heading mod true)", "heading mod 32)");
+
+  for (let i = 0; i < 40; i++) await visitor.press("ArrowDown");
+  await visitor.until("the line that one types in, clear of Run", (field, bar) => {
+    const text = document.querySelector(field);
+    const { paddingTop, lineHeight } = getComputedStyle(text);
+    const lines = text.value.slice(0, text.selectionStart).split("\n").length;
+    const end = text.getBoundingClientRect().top + parseFloat(paddingTop) + lines * parseFloat(lineHeight);
+    return end <= document.querySelector(bar).getBoundingClientRect().top;
+  }, fieldOf(step), inStep(step, ".act"));
+
+  await change(visitor, fieldOf(step), "Time.fromSeconds 2", "Time.fromSeconds true");
+  await goTo(".sheet", "start");
+  await visitor.click(inStep(step, ".go"));
+  await saysIn(visitor, step, "game.sml:");
+  await showsMistake(visitor, step);
 }
 
 // A browser that cannot run the compiler is found out at the first change, which is then said
-// to be built nowhere here; and the step's own program runs all the same.
+// to be built nowhere here; and the steps' own programs run all the same.
 async function changeWithoutCompiler(visitor, internet) {
   internet.change("compiler_worker.js", () => 'onmessage = () => postMessage({ message: "unable", build: 1 });');
-  await visitor.open(PAGE + TUTORIAL.at);
-  await beginsInSight(visitor, internet);
-  await change(visitor, FIELD, "10)", "20)");
-  await says(visitor, "This browser cannot run the compiler");
-  assert.ok(await visitor.ask((field) => document.querySelector(field).readOnly, FIELD));
-  // The reader's own text, come back to, waits for no Run either, and is carried nowhere.
-  await visitor.click(inStep(SWITCHED, ".do"));
-  await runs(visitor, "a button");
-  await visitor.click(inStep(HELD, ".do"));
-  await says(visitor, "This browser cannot run the compiler");
-  assert.ok(!await visitor.ask((carry) => document.querySelector(carry).checkVisibility(), inStep(MEANWHILE, ".carry")));
-  await visitor.click("#back");
-  await runs(visitor, "a button");
+  await openSteps(visitor, TUTORIAL);
+  await runInPlace(visitor, HELD, "a button");
+  await change(visitor, fieldOf(HELD), "10)", "20)");
+  await saysIn(visitor, HELD, "This browser cannot run the compiler");
+  // No step can be changed any more, and each says why.
+  assert.ok(await visitor.ask((field) => document.querySelector(field).readOnly, fieldOf(SWITCHED)));
+  await saysIn(visitor, SWITCHED, "This browser cannot run the compiler");
+  await runInPlace(visitor, SWITCHED, "a button");
+  // The reader's own text, which Run is pressed for, says it again.
+  await visitor.click(inStep(HELD, ".go"));
+  await saysIn(visitor, SWITCHED, "This browser cannot run the compiler");
+  await saysIn(visitor, HELD, "This browser cannot run the compiler");
+  await visitor.click(inStep(HELD, ".back"));
+  await runInPlace(visitor, HELD, "a button");
+}
+
+// A board that no browser makes is said in every step, whichever was run.
+async function boardThatNeverRuns(visitor, internet) {
+  internet.change("board_worker.js", () => 'throw new Error("no board");');
+  await openSteps(visitor, TUTORIAL);
+  await visitor.click(inStep(HELD, ".go"));
+  for (const step of [HELD, SWITCHED]) await saysIn(visitor, step, "The board does not run here.");
+  await visitor.ask(() => { wrongs.length = 0; });
 }
 
 // Code of a tutorial that does not come is said above its text.
@@ -556,11 +628,11 @@ async function textAlone(visitor, internet) {
   await visitor.begin(PAGE + TUTORIAL.at);
   await visitor.until("the foot of the page", () => document.querySelector("footer") !== null);
   const { controls, text } = await visitor.ask(() => ({
-    controls: [...document.querySelectorAll("button, input, textarea, #player, .to-board")].filter((element) => element.checkVisibility()).map(({ outerHTML }) => outerHTML.slice(0, 80)),
-    text: document.querySelector("article").innerText,
+    controls: [...document.querySelectorAll("article :is(button, input, textarea, summary, .out)")].filter((element) => element.checkVisibility()).map(({ outerHTML }) => outerHTML.slice(0, 80)),
+    text: document.querySelector("article").textContent,
   }));
   assert.deepEqual(controls, []);
-  for (const { program } of [HELD, SWITCHED, MEANWHILE]) assert.ok(text.includes(program.trimEnd()), "a program is not in the text");
+  for (const { program } of stepsOf(TUTORIAL)) assert.ok(text.includes(program.trimEnd()), "a program is not in the text");
   comes();
 }
 
@@ -694,10 +766,11 @@ const DRIVES = {
   "the three things to try do what the page says": threeToTry,
   "a link is made, and opened runs nothing before Run": linkMadeAndOpened,
   "a link for another board runs on that one": linkOfAnotherBoard,
-  "the steps of a tutorial run beside its text, and each keeps the reader's": stepsInTurn,
-  "a tutorial's player changes its place under who types in it": turnedWhileTyping,
-  "a board with a screen leaves room for the program": roomBesideScreen,
+  "two steps of a tutorial run in turn, each on the board in its place, and each keeps the reader's text": stepsInTurn,
+  "a high board with two sliders has its room in a step": highBoard,
+  "a long program has its Run, its wide board and its mistakes in sight": longProgram,
   "a tutorial in a browser without the compiler says so at the first change": changeWithoutCompiler,
+  "a board that does not run is said in every step": boardThatNeverRuns,
   "a tutorial without its script is its text": textAlone,
   "code of a tutorial that never comes is said": tutorialsCodeNeverComes,
   "the keys alone do all of it": keysAlone,
@@ -745,7 +818,7 @@ const SEEDS = {
     only: "webkit", drive: linkMadeAndOpened, faults: { "sharing.js": changed("MAKING_MS = 50", "MAKING_MS = 6000") }, said: /the link is not copied/,
   },
   "a link's program that runs at once": {
-    drive: linkMadeAndOpened, faults: { "player.js": changed("if (desk.isShipped())", "if (desk.isShipped() || desk.isOfLink())") },
+    drive: linkMadeAndOpened, faults: { "player.js": changed("if (desk.isShipped(name))", "if (desk.isShipped(name) || desk.isOfLink())") },
     // It is built or it runs, as fast as the machine is.
     said: /'(Running, with a light on GP15\.|The compiler is loading, and then it builds this\.)'/,
   },
@@ -762,37 +835,50 @@ const SEEDS = {
     drive: everyExample, faults: { "page.js": (text) => `${text}\nfetch("interstate75w.wasm");` }, said: /asked for with no program for its board/,
   },
   "a compiler that comes before a change": {
-    drive: stepsInTurn, faults: { "player.js": changed("when === page.compiler", "true") }, said: /asked for before a change/,
+    drive: stepsInTurn, faults: { "player.js": changed("when === page.begins", "true") }, said: /asked for before a change/,
   },
-  "a tutorial's board that comes before it is in sight": {
-    viewport: NARROW, drive: stepsInTurn, faults: { "tutorial.js": changed("!isSeen || isBegun", "isBegun") }, said: /before it is in sight/,
+  "a tutorial's board that comes before Run": {
+    drive: stepsInTurn, faults: { "tutorial.js": (text) => `${text}\nfetch(new URL("pico.wasm", import.meta.url));` }, said: /asked for before Run/,
   },
-  "a player that stays where it was when a step is chosen": {
-    viewport: NARROW, drive: stepsInTurn, faults: { "tutorial.js": changed("isShown && aside.parentElement !== place", "isShown && aside.parentElement === beside") }, said: /is not where its step is/,
+  "a board that stays in the step before": {
+    drive: stepsInTurn, faults: { "tutorial.js": changed("stage.parentElement !== place", '!stage.closest(".place")') }, said: /is not where its step is/,
   },
-  "a player that loses the focus with its place": {
-    drive: turnedWhileTyping, faults: { "tutorial.js": changed("if (isInside)", "if (false)") }, said: /lost the focus/,
+  "a board beside its picture": {
+    drive: stepsInTurn, faults: { "guide.css": changed(".place:has(#stage) > img, ", "") }, said: /the text moves/,
   },
-  "a player that goes away with the text": {
-    drive: stepsInTurn, faults: { "guide.css": changed("align-self: start; position: sticky; top: 0; height: 100vh", "align-self: start; height: 100vh") }, said: /the board is out of sight/,
+  "a board that takes more room than its picture had": {
+    drive: highBoard, faults: { "guide.css": changed(".two-sliders .place { --room: 66px; }", "") }, said: /the text moves/,
   },
-  "a board with a screen that is as wide as one without": {
-    drive: roomBesideScreen, faults: { "guide.css": changed('#player:has([data-part="screen"]:not(.away)) { grid-template', ".never { grid-template") }, said: /no room for the program/,
+  "a Run that is at the end of its program alone": {
+    drive: longProgram, faults: { "guide.css": changed("position: sticky; bottom: 0; z-index: 2;", "") }, said: /Run is out of sight/,
   },
-  "a long complaint beside a screen that takes the program's room": {
-    drive: roomBesideScreen, faults: { "guide.css": changed(" contain: size;", "") }, said: /no room for the program/,
+  "a mistake that is marked out of sight": {
+    drive: longProgram, faults: { "player.js": changed('step?.querySelector(".bad") ?? ', "") }, said: /never comes: the marked line/,
   },
-  "a board with a screen that fills a phone": {
-    viewport: NARROW, drive: roomBesideScreen, faults: { "guide.css": changed("calc(100% - min(100%, 36vh))", "0") }, said: /no room for the program/,
+  // Firefox at times scrolls farther than it has to, and then the line is in sight all the same.
+  "a marked line that the words on Run cover": {
+    only: "chromium", drive: longProgram, faults: { "guide.css": changed("--covered: calc(30vh + 80px);", "") }, said: /never comes: the marked line/,
+  },
+  "a reason of the page's own that stands below the board": {
+    drive: longProgram, faults: { "player.js": changed('step?.classList.add("refused");', "") }, said: /never comes: the marked line|out of sight/,
+  },
+  "a change of one step that ends another": {
+    drive: stepsInTurn, faults: { "player.js": changed("const isShown = name === desk.name();", "const isShown = true;") }, said: /never comes: a step that runs/,
+  },
+  "a step that the voice does not name": {
+    drive: stepsInTurn, faults: { "player.js": changed("[...named, ...lines]", "lines") }, said: /2\\\. Each press/,
+  },
+  "a mistake in a folded project file that stays folded": {
+    drive: stepsInTurn, faults: { "editor.js": changed("folded.open = true", "") }, said: /is folded away/,
+  },
+  "a broken board that one step alone tells of": {
+    drive: boardThatNeverRuns, faults: { "player.js": changed("[...names, desk.name()]", "[desk.name()]") }, said: /never comes: The board does not run/,
   },
   "a change that waits for a compiler which never comes": {
-    drive: changeWithoutCompiler, faults: { "player.js": changed(' || (state === "stopped" && !desk.isShipped())', "") }, said: /never comes: This browser cannot run/,
-  },
-  "a step that takes nothing of the reader's along": {
-    drive: stepsInTurn, faults: { "tutorial.js": changed("player.carry(name)?.();", "") }, said: /never comes: This is your own text/,
+    drive: changeWithoutCompiler, faults: { "player.js": changed('state === "stopped" && (', "false && (") }, said: /never comes: This browser cannot run/,
   },
   "a control of a tutorial that is there without its script": {
-    drive: textAlone, faults: { [`${TUTORIAL.at}index.html`]: changed('<p class="ways" hidden>', '<p class="ways">') }, said: /Try this step/,
+    drive: textAlone, faults: { "guide.css": changed(".tutorial:not(.runs) .try > :is(.act, .out), ", "") }, said: /class="go"/,
   },
   "a table of the guide with no box of its own": {
     viewport: NARROW, drive: everyGuidePage, faults: { "guide.css": changed(".table { overflow: auto; }", "") }, said: /is wider than the window/,

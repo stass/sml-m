@@ -272,30 +272,32 @@ test("a shared link holds the texts as they are, and goes when they change", asy
   assert.deepEqual([field.hidden, told.textContent], [true, "too long"]);
 });
 
-// The desk of the site over this storage, with two examples or the programs of another page,
-// and stand-ins for its page.
-function madePage({ madeDesk }, storage, names = ["blink", "switch", "shared"]) {
+// The desk of the site over this storage, with two examples or the steps of a tutorial, each of
+// which has its own way back, and stand-ins for its page.
+function madePage({ madeDesk }, storage, steps) {
+  const names = steps ?? ["blink", "switch", "shared"];
   const back = new Plain("Put the example back");
-  const sheets = new Map();
-  for (const name of names) {
-    const pair = () => {
-      const place = new Plain();
-      place.append(new Plain(name === "shared" ? "" : `${name}\n`));
-      return place;
-    };
-    sheets.set(name, { ".program .pair": pair(), ".project .pair": pair() });
-  }
-  const sheet = (name) => ({ querySelector: (selector) => sheets.get(name)[selector] });
+  const backs = new Map(names.map((name) => [name, steps === undefined ? back : new Plain("Put it back")]));
+  const places = new Map(names.map((name) => [name, Object.fromEntries(["program", "project"].map((kind) => {
+    const place = new Plain();
+    place.append(new Plain(name === "shared" ? "" : `${name}\n`));
+    return [kind, place];
+  }))]));
   globalThis.document = { createElement: () => new Plain() };
-  const desk = madeDesk(names, { sheet, back, storage, changed() {}, replaced() {}, run() {} });
-  const type = (program) => {
-    const field = sheets.get(desk.name())[".program .pair"].children[1];
+  const told = [];
+  const desk = madeDesk(names, {
+    place: (name, kind) => places.get(name)[kind], back: (name) => backs.get(name), storage,
+    changed: (name) => told.push(["changed", name]), replaced: (name) => told.push(["replaced", name]), run: (name) => told.push(["run", name]),
+  });
+  const type = (program, name = desk.name()) => {
+    const field = places.get(name).program.children[1];
     field.value = program;
     field.dispatchEvent(new Event("input"));
   };
-  const press = () => back.dispatchEvent(new Event("click"));
-  const inks = () => ({ program: sheets.get(desk.name())[".program .pair"].children[0] });
-  return { desk, type, press, back, inks };
+  const press = (name = desk.name()) => backs.get(name).dispatchEvent(new Event("click"));
+  const inks = () => ({ program: places.get(desk.name()).program.children[0] });
+  const texts = () => desk.texts(desk.name());
+  return { desk, texts, type, press, back, backs, inks, told };
 }
 function madeStorage() {
   const items = new Map();
@@ -312,53 +314,53 @@ function assertKept(code) {
   const storage = madeStorage();
   const one = { project: "p1", program: "one" };
   const two = { project: "p2", program: "two" };
-  const { desk, type, press, back } = madePage(code, storage);
-  assert.ok(desk.isShipped());
+  const { desk, texts, type, press, back } = madePage(code, storage);
+  assert.ok(desk.isShipped("blink"));
   type("mine");
   open(desk, "tp.one", one);
   // What a link brought is no text of the site's, which alone runs unasked.
-  assert.deepEqual([desk.name(), desk.texts(), desk.isShipped(), desk.isOfLink(), back.hidden], ["shared", one, false, true, true]);
+  assert.deepEqual([desk.name(), texts(), desk.isShipped("shared"), desk.isOfLink(), back.hidden], ["shared", one, false, true, true]);
   assert.deepEqual([desk.link(), desk.lastLink()], ["tp.one", undefined]);
   desk.choose("blink");
-  assert.deepEqual([desk.texts().program, desk.link()], ["mine", undefined]);
+  assert.deepEqual([texts().program, desk.link()], ["mine", undefined]);
   // A change to a link's program goes back to it, and is found again behind it.
   desk.choose("shared");
   type("one of mine");
-  assert.deepEqual([desk.isShipped(), desk.isOfLink(), back.textContent], [false, false, "Put the link's program back"]);
+  assert.deepEqual([desk.isShipped("shared"), desk.isOfLink(), back.textContent], [false, false, "Put the link's program back"]);
   open(desk, "tp.two", two);
-  assert.deepEqual([desk.texts(), back.hidden], [two, true]);
+  assert.deepEqual([texts(), back.hidden], [two, true]);
   type("two of mine");
   open(desk, "tp.one", one);
-  assert.equal(desk.texts().program, "one of mine");
+  assert.equal(texts().program, "one of mine");
   press();
-  assert.deepEqual([desk.texts(), desk.isOfLink(), back.textContent], [one, true, "Take my text again"]);
+  assert.deepEqual([texts(), desk.isOfLink(), back.textContent], [one, true, "Take my text again"]);
   // Every end of a line is one in an editor, and that is no change.
   open(desk, "tp.ends", { project: "a\r\nb", program: "c\rd" });
-  assert.deepEqual([desk.texts(), desk.isOfLink()], [{ project: "a\nb", program: "c\nd" }, true]);
+  assert.deepEqual([texts(), desk.isOfLink()], [{ project: "a\nb", program: "c\nd" }, true]);
   // The page loaded again: at its own address with the visitor's example, and at the
   // link with what was put aside.
   const again = madePage(code, storage);
-  assert.deepEqual([again.desk.name(), again.desk.texts().program, again.desk.lastLink()], ["blink", "mine", "tp.two"]);
+  assert.deepEqual([again.desk.name(), again.texts().program, again.desk.lastLink()], ["blink", "mine", "tp.two"]);
   open(again.desk, "tp.one", one);
-  assert.deepEqual(again.desk.texts(), one);
+  assert.deepEqual(again.texts(), one);
   again.press();
-  assert.equal(again.desk.texts().program, "one of mine");
+  assert.equal(again.texts().program, "one of mine");
   open(again.desk, "tp.two", two);
-  assert.equal(again.desk.texts().program, "two of mine");
+  assert.equal(again.texts().program, "two of mine");
   // What another page of the site keeps, for the same file as here, is no example and no link.
   const step = madePage(code, storage, ["steps/2/blink"]);
-  assert.equal(step.desk.texts().program, "steps/2/blink");
+  assert.equal(step.texts().program, "steps/2/blink");
   step.type("a step of mine");
   assert.equal(step.desk.lastLink(), "tp.one");
   const third = madePage(code, storage);
-  assert.deepEqual([third.desk.name(), third.desk.texts().program, third.desk.lastLink()], ["blink", "mine", "tp.one"]);
+  assert.deepEqual([third.desk.name(), third.texts().program, third.desk.lastLink()], ["blink", "mine", "tp.one"]);
 }
 
 test("a link's program takes the place of no text of the visitor's, and does not run unasked", async () => {
   assertKept(await of(SITE, "desk.js"));
   const files = ["editor.js", "link.js", "page_tables.js", "paint.js", "text.js", "texts.js"];
   const seeds = [
-    ["runs", "!isShared() && isFirst()", "isFirst()"],
+    ["runs", "!isShared(exampleOf(name)) && ", ""],
     ["over", "ofLink.key = link;", ""],
     ["step", "kept.last(isLink)", "kept.last((last) => !names.includes(last))"],
   ];
@@ -368,59 +370,45 @@ test("a link's program takes the place of no text of the visitor's, and does not
   }
 });
 
-// A tutorial's reader takes a text on to the next step, and never over another of theirs.
-function assertCarried(code) {
+// Two steps in one page: each has its own text and its own way back, whichever of them runs.
+function assertApart(code) {
   const storage = madeStorage();
-  const steps = ["a/1/light", "a/2/light", "a/3/light"];
-  const { desk, type, press } = madePage(code, storage, steps);
-  assert.equal(desk.carry("a/2/light"), undefined);
-  type("mine");
-  desk.carry("a/2/light")();
-  assert.deepEqual([desk.name(), desk.carry("a/1/light")], ["a/1/light", undefined]);
-  desk.choose("a/2/light");
-  assert.deepEqual([desk.texts().program, desk.isShipped()], ["mine", false]);
-  // The step's own again, with the reader's text at hand: that is a text of theirs too.
-  press();
-  assert.equal(desk.texts().program, "a/2/light");
-  desk.choose("a/1/light");
-  assert.equal(desk.carry("a/2/light"), undefined, "a text that was put aside would be lost");
-  desk.carry("a/3/light")();
-  const again = madePage(code, storage, steps);
-  assert.deepEqual([again.desk.name(), again.desk.texts().program], ["a/3/light", "mine"]);
-  // Two tabs: what one of them changes is known in the other.
-  const tabs = madeStorage();
-  const [one, other] = [1, 2].map(() => madePage(code, tabs, steps));
-  other.desk.choose("a/2/light");
-  other.type("another tab's");
-  one.type("mine");
-  assert.equal(one.desk.carry("a/2/light"), undefined, "a text of another tab would be lost");
-  assert.ok(one.desk.carry("a/3/light") !== undefined);
-  one.desk.readOnly();
-  assert.equal(one.desk.carry("a/3/light"), undefined, "a text goes along that nothing builds");
-  assert.equal(again.desk.carry("a/1/light"), undefined, "the reader's text of a step would be lost");
+  const [one, two] = ["a/1/light", "a/2/light"];
+  const { desk, type, press, backs, told } = madePage(code, storage, [one, two]);
+  type("mine", two);
+  assert.deepEqual([desk.name(), desk.isShipped(one), desk.isShipped(two)], [one, true, false]);
+  assert.deepEqual([backs.get(one).hidden, backs.get(two).hidden], [true, false]);
+  type("mine too", one);
+  press(two);
+  assert.deepEqual([desk.texts(one).program, desk.texts(two).program], ["mine too", two]);
+  press(two);
+  assert.deepEqual(told, [["changed", two], ["changed", one], ["replaced", two], ["replaced", two]]);
+  // The page loaded again has both, and the way back of both.
+  const again = madePage(code, storage, [one, two]);
+  assert.deepEqual([one, two].map((name) => [again.desk.texts(name).program, again.backs.get(name).hidden]), [["mine too", false], ["mine", false]]);
 }
 
-test("a step's text is carried on to another step, and over no text of the reader's", async () => {
-  assertCarried(await of(SITE, "desk.js"));
+test("a step keeps its own text and its way back, whichever step runs", async () => {
+  assertApart(await of(SITE, "desk.js"));
   const files = ["editor.js", "link.js", "page_tables.js", "paint.js", "text.js", "texts.js"];
   const seeds = [
-    ["over_own", "|| kept.of(to.key) !== undefined", ""],
-    ["over_tab", "kept.of(to.key) !== undefined", "!same(textsOf(to), to.first) || to.aside !== undefined"],
-    ["unkept", "kept.keep(to.key, { ...texts, isAside: false });", ""],
+    ["told_shown", "page.changed(example.name,", "page.changed(shown.name,"],
+    ["back_shown", "page.back(shown.name) === back", "true"],
+    ["not_offered", "offerBack(ofButton(back));", ""],
   ];
   for (const [name, right, wrong] of seeds) {
     const code = await seeded(name, "desk.js", right, wrong, ...files);
-    assert.throws(() => assertCarried(code), assert.AssertionError, name);
+    assert.throws(() => assertApart(code), assert.AssertionError, name);
   }
 });
 
 test("whatever a link's program is made of, it is shown whole", async () => {
-  const { desk, inks } = madePage(await of(SITE, "desk.js"), madeStorage());
+  const { desk, texts: shown, inks } = madePage(await of(SITE, "desk.js"), madeStorage());
   for (const sign of ["\u0001", "\n", "x ", "\u202e\n", "(*"]) {
     const texts = { project: sign.repeat(projectBytes / 4), program: sign.repeat(programBytes / Buffer.byteLength(sign)) };
     desk.hold("tp.many", texts);
     desk.choose("shared");
-    assert.deepEqual(desk.texts(), texts);
+    assert.deepEqual(shown(), texts);
     // Its lines are drawn one below another, with no sign between them.
     assert.equal(inks().program.textContent, texts.program.replaceAll("\n", ""));
   }

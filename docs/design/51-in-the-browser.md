@@ -236,7 +236,7 @@ Before Run the step's picture stands in the place of its board. It is the same d
 
 **One program runs at a time.** Run in another step ends the first, which says so. The page's one board stays where it is until the other program has started, and then goes there, and the first step has its picture again. Were it to stay as it was, each step would need a board of its own, with its drawing and its controls, and would show lights that nobody lights any more; the picture is also what the step is meant to show. So a program that does not build takes no board from anyone. A step's text, its way back and what was said of it stay with it, and a text that is changed while another step runs ends nothing. Nothing of one step is taken into another: each has its own program whole.
 
-A program may be much higher than the window. So Run stays at the lower edge of the window for as long as its program is in sight, and the board comes into view by itself once it runs. Where a program does not build, `smlmc`'s message stands right above Run and stays there with it, and the page goes to the marked line, so the line, its message and Run are seen together. To a screen reader a step is a group under its heading, Run is called by it, and what is said aloud of a step begins with it.
+A program may be much higher than the window. So Run stays at the lower edge of the window for as long as its program is in sight, and the board comes into view by itself once it runs. Why a Run ran nothing stands right above Run and stays there with it, whether `smlmc`, the board or the page says so, and the page goes to the marked line, so the line, its message and Run are seen together. A mistake in a project file that stands earlier in the text is marked there and quoted by the message. To a screen reader a step is a group under its heading, Run is called by it, and what is said aloud of a step begins with it.
 
 The board and the first image are asked for at the first Run, and the compiler at the first change of a text. Without its script the page is its text and its pictures alone, and shows no control that would do nothing; where scripts are off, or its own does not come, it says so above the text. The player finds some elements by their names, so the build refuses a heading whose anchor is one of them. Such a page has the landing page's content policy.
 
@@ -370,11 +370,11 @@ All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Ho
 
 | What a visitor loads | At most | Now |
 |---|---|---|
-| The first screen, running its first example: the page with its editor, the first board's module, the first image | 300 KB | 218 KB |
+| The first screen, running its first example: the page with its editor, the first board's module, the first image | 300 KB | 222 KB |
 | All that a visitor of the first board can load: the compiler's module, that board's other examples and the notices too | 1 MB | 910 KB |
 | What the choice of another board adds, for each: its module and its examples' images | 110 KB | 90 KB, the Interstate 75 W; 109 KB, the micro:bit V2, a fifth of it the image of its game |
 
-A page of the guide is a visit of its own: with the styles, the letters and its pictures it takes at most 100 KB. It adds nothing to what the landing page loads. A tutorial whose first step runs on its board takes at most 300 KB, as the first screen does, and now 227 KB at the most. Each further step adds its image, 1 to 2 KB for a few lines and 8 KB for a game of 150, and its picture, 1 to 4 KB; the compiler comes with the first change.
+A page of the guide is a visit of its own: with the styles, the letters and its pictures it takes at most 100 KB. It adds nothing to what the landing page loads. A tutorial whose first step runs on its board takes at most 300 KB, as the first screen does, and now 226 KB, or 251 KB where a screen is on it. Each further step adds its image, 1 to 2 KB for a few lines and 8 KB for a game of 150, and its picture, 1 to 4 KB; the compiler comes with the first change.
 
 The site without the guide is 1,109 KB, all of which only a visitor of every board loads. Which files are another board's follows from the list of boards that the site is built from. `make check-web` holds each bound, and that the files of a board are not asked for before a program for it is chosen.
 

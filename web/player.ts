@@ -1,11 +1,11 @@
 // player: what runs programs in a page: the editors, Run, the drawn board and what is
-// said below it.  A page holds one.  The programs, each in a sheet of its own, and the boards
-// are in the page's text, where the site's build has put them with every element that is
-// looked for here (build/player.ts).
+// said below it.  A page holds one, and one program runs at a time.  The programs, each in a
+// sheet of its own, and the boards are in the page's text, where the site's build has put them
+// with every element that is looked for here (build/player.ts).
 
 import { benchSaid, nameOf } from "./bench_words.ts";
 import { madeBuilder, type Page as BuildersPage } from "./builder.ts";
-import { madeConsole, saidIn, textOf, type Said } from "./console.ts";
+import { madeConsole, saidIn, textOf, type Console, type Said } from "./console.ts";
 import { madeDesk } from "./desk.ts";
 import { madeHands, type Dial } from "./hands.ts";
 import { madeInterstate75w } from "./interstate75w.ts";
@@ -25,12 +25,21 @@ import { fileOf, SHARED, type Texts } from "./texts.ts";
 import { end, madeWorker } from "./workers.ts";
 
 export type Page = {
-  // When the compiler comes, which is most of what a visitor can load: once the board has
-  // answered to the first program, or once a text is not the one that ships.
-  compiler: "behind_first_program" | "at_first_change";
+  // Whether a program runs once it is chosen, or only by its Run; and with it when the compiler
+  // comes, which is most of what a visitor can load: once the board has answered to the first
+  // program, or once a text is not the one that ships.
+  begins: "when_chosen" | "at_run";
+  // Where the words stand for what a pointer is on, for a page that has the board beside its
+  // texts, which have the element called tools around them.
+  info?: HTMLElement;
+  // The line of the page that says what runs here.  Where there is none, each program says what
+  // a browser lacks.
+  honest?: HTMLElement;
   // Other texts are shown than before, those of another program or changed ones, or none can
   // be changed any more.
-  changed(): void;
+  changed?(): void;
+  // The board has started the program of this name, and the picture is laid for it.
+  started?(name: string): void;
 };
 
 export type Player = {
@@ -40,9 +49,6 @@ export type Player = {
   // Shows the program.  One that ships runs at once.  A text of the visitor's own, and one
   // that came in a link, waits for Run.
   choose(name: string): void;
-  // What puts the visitor's text of the program shown in the place of this one's too, to be
-  // chosen then; nothing where there is none, or where this one has a text of the visitor's.
-  carry(name: string): (() => void) | undefined;
   // The texts shown, with their board, or why they are more than this page takes.
   texts(): Linked | string;
   // Puts a link's program in the place that the page has for one, which is called SHARED,
@@ -72,6 +78,10 @@ const PICTURES: Readonly<Record<Board, (drawn: HTMLElement, over: Over) => Pictu
 };
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
+// A program's own one of the things that a program has, or the one that the page has for all.
+const ofProgram = (name: string, what: "go" | "back" | "out"): HTMLElement =>
+  document.querySelector<HTMLElement>(`[data-of="${name}"] .${what}`) ?? byId(what);
+const goOf = (name: string): HTMLButtonElement => ofProgram(name, "go") as HTMLButtonElement;
 const said = (text: string): Said => ({ text, isOfBoard: false });
 const linesIn = (text: string): string[] => text.split("\n").filter((line) => line !== "");
 
@@ -127,34 +137,49 @@ async function fetched(name: string): Promise<Uint8Array> {
 
 export function madePlayer(page: Page): Player {
   const board = byId("board");
-  const go = byId("go") as HTMLButtonElement;
-  const out = byId("out");
   const over: Over = { buttons: [byId("key"), byId("other-key")], potentiometer: byId("grip") };
   // Each board that the page draws, and each program that it has.
   const drawings = new Map([...board.querySelectorAll<HTMLElement>(".drawn")].map((drawn) => {
     const name = drawn.dataset["board"] as Board;
     return [name, { drawn, picture: PICTURES[name](drawn, over) }] as const;
   }));
-  const sheets = new Map([...document.querySelectorAll<HTMLElement>(".sheet")].map((sheet) => [sheet.dataset["of"]!, sheet] as const));
+  const sections = new Map([...document.querySelectorAll(".program")].map((program) => {
+    const section = program.closest<HTMLElement>("[data-of]")!;
+    return [section.dataset["of"]!, section] as const;
+  }));
+  const names = [...sections.keys()];
+  const gos = new Set(names.map(goOf));
 
   const seen = madeSeenTime();
   const teller = madeTeller({ now: seen.now, speak, list: (text) => show(byId("shows"), text) });
-  const console = madeConsole(out, teller);
+  // Where there are many, what is said aloud of a program begins with its heading.
+  const consoles = new Map<HTMLElement, Console>();
+  for (const [name, section] of sections) {
+    const heading = section.getAttribute("aria-labelledby");
+    const named = heading === null ? [] : [byId(heading).textContent!];
+    consoles.set(ofProgram(name, "out"), madeConsole(ofProgram(name, "out"), { ...teller, say: (lines) => teller.say([...named, ...lines]) }));
+  }
+  const consoleOf = (name: string): Console => consoles.get(ofProgram(name, "out"))!;
+  // That of the program shown.
+  const console: Console = {
+    print: (lines) => consoleOf(desk.name()).print(lines),
+    printAfresh: (lines) => consoleOf(desk.name()).printAfresh(lines),
+  };
 
   const runs = madeRuns({
     send: (message) => seat.worker().postMessage(message),
     atFrame: (work) => void requestAnimationFrame(work),
     started(message) {
       lay(message.bench);
+      page.started?.(desk.name());
       teller.place(bench.map((placed, device) => ({ part: stands[device] && placed.width > 0 ? placed.part : "none", name: nameOf(placed) })));
       console.printAfresh([...ofBuild, ...benchSaid(bench, stands, message.leftOut).map(said)]);
-      loadCompiler("behind_first_program");
+      loadCompiler("when_chosen");
     },
     refused({ why, words, marks }) {
       const lines = linesIn(textOf(words)).map((text) => ({ text, isOfBoard: true }));
-      rests(...(lines.length === 0 ? [said(`The board does not start this program (${why}).`)] : lines));
-      showMistakes(marks);
-      loadCompiler("behind_first_program");
+      refuses(marks, ...(lines.length === 0 ? [said(`The board does not start this program (${why}).`)] : lines));
+      loadCompiler("when_chosen");
     },
     shown(message) {
       for (const { device, reading } of message.changes) {
@@ -180,7 +205,7 @@ export function madePlayer(page: Page): Player {
   // Ends the board, and the next program makes another.
   function renewBoard(why: string): void {
     seat.clear();
-    if (state === "runs") rests(said(why));
+    if (state === "runs") cannotRun(why);
   }
 
   // Where no board ever answered, none has come, or none can run here.
@@ -221,17 +246,21 @@ export function madePlayer(page: Page): Player {
     picture: { press: (button, down) => picture().press(button, down), turn: (share) => picture().turn(share) },
   });
 
-  // What the button says and does follows from this alone.  A board that is broken stays
-  // so until the page is loaded again.
-  let state: "coming" | "builds" | "stopped" | "runs" | "broken" = "coming";
+  // What Run says and does follows from this and the program shown alone.  A board that is
+  // broken stays so until the page is loaded again.
+  let state: "coming" | "builds" | "stopped" | "runs" | "broken" = page.begins === "at_run" ? "stopped" : "coming";
   const isAtWork = (): boolean => state === "runs" || state === "builds";
   function become(next: typeof state): void {
     if (state === "broken") return;
     state = next;
-    // A button that is disabled in earnest loses the focus.
-    go.setAttribute("aria-disabled", String(state === "coming" || state === "broken"));
-    go.textContent = isAtWork() ? "Stop" : "Run";
-    go.classList.toggle("on", isAtWork());
+    document.querySelector(".refused")?.classList.remove("refused");
+    for (const go of gos) {
+      const isShown = go === goOf(desk.name());
+      // A button that is disabled in earnest loses the focus.
+      go.setAttribute("aria-disabled", String((isShown && state === "coming") || state === "broken"));
+      go.textContent = isShown && isAtWork() ? "Stop" : "Run";
+      go.classList.toggle("on", isShown && isAtWork());
+    }
     picture().darken();
     teller.place([]);
   }
@@ -242,39 +271,54 @@ export function madePlayer(page: Page): Player {
     console.printAfresh(lines);
   }
 
-  const desk = madeDesk([...sheets.keys()], {
-    sheet: (name) => sheets.get(name)!,
-    back: byId("back"),
+  const desk = madeDesk(names, {
+    place: (name, kind) => document.querySelector<HTMLElement>(`[data-of="${name}"] .${kind} .pair`)!,
+    back: (name) => ofProgram(name, "back"),
     storage: ownStorage(),
     changed,
-    replaced: () => choose(desk.name()),
-    run: () => {
-      if (state !== "coming") start();
-    },
+    replaced: page.begins === "at_run" ? changed : choose,
+    run: begin,
   });
 
-  // The texts are what runs, so a change ends the program.
-  function changed(isKept: boolean): void {
-    page.changed();
-    if (!callOff()) return;
-    loadCompiler("at_first_change");
+  // The texts are what runs, so a change of those shown ends the program.  Another program
+  // than the one that is changed goes on.
+  function changed(name: string, isKept: boolean): void {
+    page.changed?.();
+    const isShown = name === desk.name();
+    if (isShown ? !callOff() : state === "broken") return;
     const where = !isKept ? " This browser keeps no text for the page, so a reload loses it."
       : desk.link() !== undefined ? " This browser keeps your text with the link that you opened." : "";
-    rests(said(`Changed. Press Run.${where}`), ...unseenSaid(desk.texts()));
+    if (isShown) become("stopped");
+    consoleOf(name).printAfresh([said(`Changed. Press Run.${where}`), ...unseenSaid(desk.texts(name))]);
+    loadCompiler("at_run");
   }
 
-  // Marks what an answer to Run is about, and brings its words into view.
-  function showMistakes(places: readonly Mark[]): void {
+  // Run ran nothing, for what is wrong at the marks or for a reason of the page's own.
+  function refuses(places: readonly Mark[], ...lines: Said[]): void {
+    rests(...lines);
     desk.mark(places);
-    out.scrollIntoView({ block: "nearest" });
+    showRefusal();
+  }
+  function cannotRun(why: string): void {
+    rests(said(why));
+    if (page.begins === "at_run") showRefusal();
+  }
+
+  // Brings into view why Run ran nothing.  In a step the words stay on Run, so there it is the
+  // marked line.
+  function showRefusal(): void {
+    const out = ofProgram(desk.name(), "out");
+    const step = out.closest(".try");
+    step?.classList.add("refused");
+    (step?.querySelector(".bad") ?? out).scrollIntoView({ block: "nearest" });
   }
 
   // The board that each program is for, that of a link's program too once one is held.
-  const boardOf = new Map([...sheets].map(([name, { dataset }]) => [name, (dataset["board"] ?? first) as Board]));
+  const boardOf = new Map([...sections].map(([name, { dataset }]) => [name, (dataset["board"] ?? first) as Board]));
 
   const programs = madePrograms(async (name): Promise<Program> => {
     const [image, places] = await Promise.all(["img", "places"].map((kind) => fetched(`${name}.${kind}`)));
-    const named = sheets.get(name)!.dataset["libraries"]!.split(" ");
+    const named = sections.get(name)!.dataset["libraries"]!.split(" ");
     return { image: image!, places: places!, libraries: (Object.keys(library) as Library[]).filter((name) => named.includes(name)) };
   });
 
@@ -292,20 +336,26 @@ export function madePlayer(page: Page): Player {
       run(program);
     },
     failed({ said: words, marks }) {
-      rests(...linesIn(words).map((text, i) => ({ text, isOfBoard: i === 0 })));
-      showMistakes(marks);
+      refuses(marks, ...linesIn(words).map((text, i) => ({ text, isOfBoard: i === 0 })));
     },
-    gaveUp: (why) => rests(said(GAVE_UP[why])),
+    gaveUp: (why) => cannotRun(GAVE_UP[why]),
     unable() {
       desk.readOnly();
-      page.changed();
-      show(byId("honest"), WITHOUT_COMPILER);
-      // A text that was changed already would wait for a Run that builds nothing.
-      if (state === "builds" || (state === "stopped" && !desk.isShipped())) rests(said(WITHOUT_COMPILER));
+      page.changed?.();
+      if (page.honest !== undefined) show(page.honest, WITHOUT_COMPILER);
+      const isWaited = state === "builds";
+      if (isWaited) become("stopped");
+      // A text that was changed would wait for a Run that builds nothing, and one that is still the
+      // shipped one cannot be changed any more.  A voice says the last of them.
+      const isTold = (name: string): boolean => (name !== desk.name() ? page.honest === undefined
+        : state === "stopped" && (page.honest === undefined || !desk.isShipped(name)));
+      const changedLast = [true, false].flatMap((isShipped) => names.filter((name) => desk.isShipped(name) === isShipped));
+      for (const name of changedLast) if (isTold(name)) consoleOf(name).printAfresh([said(WITHOUT_COMPILER)]);
+      if (isWaited && page.begins === "at_run") showRefusal();
     },
   });
-  function loadCompiler(when: Page["compiler"]): void {
-    if (when === page.compiler) builder.load();
+  function loadCompiler(when: Page["begins"]): void {
+    if (when === page.begins) builder.load();
   }
 
   // Since when the program has waited for nothing; undefined once that is said of it.
@@ -340,7 +390,7 @@ export function madePlayer(page: Page): Player {
 
   // The two texts of what is shown, or that they are too long.
   function wholeTexts(): Texts | string {
-    const { program, project } = desk.texts();
+    const { program, project } = desk.texts(desk.name());
     const texts = { program: whole(program), project: whole(project) };
     return bytesIn(texts.program) <= constants.programBytes && bytesIn(texts.project) <= constants.projectBytes ? texts
       : `This page takes a program of ${constants.programBytes} bytes and a project file of ${constants.projectBytes}, and here is more.`;
@@ -349,7 +399,7 @@ export function madePlayer(page: Page): Player {
   // Builds what the visitor wrote, and runs it.
   function build(): void {
     const texts = wholeTexts();
-    if (typeof texts === "string") return rests(said(texts));
+    if (typeof texts === "string") return cannotRun(texts);
     become("builds");
     console.printAfresh([said(builder.isReady() ? "Building." : "The compiler is loading, and then it builds this.")]);
     builder.build({ name: fileOf(desk.name()), ...texts });
@@ -357,9 +407,10 @@ export function madePlayer(page: Page): Player {
 
   function start(): void {
     if (!callOff()) return;
-    if (!desk.isShipped()) return build();
+    if (!desk.isShipped(desk.name())) return build();
     become("coming");
-    programs.ask(desk.name(), run, () => rests(said("The program did not come. Press Run to ask for it again.")));
+    if (page.begins === "at_run" && !runs.hasAnswered()) console.printAfresh([said("The board is coming.")]);
+    programs.ask(desk.name(), run, () => cannotRun("The program did not come. Press Run to ask for it again."));
   }
 
   function stop(): void {
@@ -370,29 +421,41 @@ export function madePlayer(page: Page): Player {
   function fail(): void {
     callOff();
     become("broken");
-    console.printAfresh([said(DOES_NOT_RUN)]);
+    for (const name of [...names, desk.name()]) consoleOf(name).printAfresh([said(DOES_NOT_RUN)]);
   }
+
+  // Runs the program by its Run, from its beginning.  Another one ends, and says so.  Gives
+  // whether there is a board to run it.
+  function begin(name: string): boolean {
+    if (state === "broken") return false;
+    if (name !== desk.name()) {
+      if (state !== "stopped") stop();
+      desk.choose(name);
+    } else if (state === "coming") return false;
+    start();
+    return true;
+  }
+
+  const ownSaid = (name: string): Said[] => [said("This is your own text. Press Run."), ...unseenSaid(desk.texts(name))];
 
   function choose(name: string): void {
     desk.choose(name);
-    page.changed();
+    page.changed?.();
     draw(boardOf.get(name)!);
     lay([]);
-    for (const each of document.querySelectorAll<HTMLElement>("[data-of]")) {
-      each.hidden = each.dataset["of"] !== name;
-    }
     pointAtNothing();
-    if (desk.isShipped()) return start();
+    if (desk.isShipped(name)) return start();
     // A text of the visitor's own waits for Run, and so does one that came in a link.
     if (!callOff()) return;
-    rests(
-      said(desk.isOfLink() ? "This program came in a link. Read it, then press Run." : "This is your own text. Press Run."),
-      ...unseenSaid(desk.texts()),
-    );
+    rests(...desk.isOfLink() ? [said("This program came in a link. Read it, then press Run."), ...unseenSaid(desk.texts(name))] : ownSaid(name));
     builder.load();
   }
 
-  const pointAtNothing = madePointer({ board, tools: byId("tools"), info: byId("info"), desk, bench: () => bench, picture });
+  const pointAtNothing = page.info === undefined ? () => {}
+    : madePointer({ board, tools: byId("tools"), info: page.info, desk, bench: () => bench, picture });
+  if (page.begins === "at_run") {
+    for (const name of names) if (!desk.isShipped(name)) consoleOf(name).printAfresh(ownSaid(name));
+  }
 
   function hide(): void {
     seen.hide(document.hidden);
@@ -405,10 +468,10 @@ export function madePlayer(page: Page): Player {
     if (!document.hidden) teller.second();
     builder.second();
   }, 1000);
-  go.addEventListener("click", () => {
-    if (isAtWork()) return stop();
-    if (state !== "stopped") return;
-    start();
+  for (const go of gos) go.addEventListener("click", () => {
+    const name = go.closest<HTMLElement>("[data-of]")?.dataset["of"] ?? desk.name();
+    if (isAtWork() && name === desk.name()) return stop();
+    if (!begin(name)) return;
     // Where the button stays in sight it is pressed far below the board too.
     if (getComputedStyle(go).position === "sticky") board.scrollIntoView({ block: "nearest" });
   });
@@ -416,10 +479,9 @@ export function madePlayer(page: Page): Player {
   return {
     name: desk.name,
     choose,
-    carry: desk.carry,
     texts() {
       const texts = wholeTexts();
-      return typeof texts === "string" ? texts : { board: seat.board(), ...desk.texts() };
+      return typeof texts === "string" ? texts : { board: seat.board(), ...desk.texts(desk.name()) };
     },
     hold(link, { board: name, ...texts }) {
       boardOf.set(SHARED, name);

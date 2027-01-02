@@ -6,9 +6,9 @@ import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node
 import { basename, posix, resolve } from "node:path";
 import { entrance, sections, type Page } from "./guide.ts";
 import { letters, wordmark } from "./letters.ts";
-import { readMarkdown, type Heading, type Read } from "./markdown.ts";
+import { readMarkdown, type Heading, type Pictured, type Read, type Written } from "./markdown.ts";
 import { escaped } from "./paint.ts";
-import type { playerOf } from "./player.ts";
+import { projectIn, stepIn, type Choice } from "./player.ts";
 import { refuse } from "./refusal.ts";
 import { ADDRESS, type Release } from "./release.ts";
 import type { Step } from "./steps.ts";
@@ -16,8 +16,8 @@ import type { Step } from "./steps.ts";
 // What the site gets, by its path there: texts, and the files of pictures.
 export type Guide = { readonly texts: ReadonlyMap<string, string>; readonly pictures: ReadonlyMap<string, string> };
 
-// The steps of a page that has a board, and the player with their programs.
-export type Tutorial = { readonly steps: readonly Step[]; readonly player: ReturnType<typeof playerOf> };
+// The steps of a page that has a board, the program of each as the player has it, and the board.
+export type Tutorial = { readonly steps: readonly Step[]; readonly choices: readonly Choice[]; readonly stage: string };
 
 // A text with each {{NAME}} in it replaced by the part of that name; each part has a place.
 export function filled(file: string, text: string, parts: Readonly<Record<string, string>>): string {
@@ -78,34 +78,25 @@ function contentsOf(headings: readonly Heading[]): string {
 
 const withoutLinks = (html: string): string => html.replace(/<\/?a\b[^>]*>/g, "");
 
-// A step's program in the text, with what chooses it.  That is shown by the page's script
-// alone, since without one it does nothing.
-const stepIn = ({ name }: Step, program: string): string =>
-  `<div class="try" data-step="${name}">${program}\n` +
-  `<p class="ways" hidden><button type="button" class="do">Try this step</button><button type="button" class="carry" hidden>Use my program here</button></p></div>`;
-
-// What a page with a board has beside its text: the player, and above it which step it has.
-const asideOf = ({ steps, player: { sheets, run, back, keys, stage } }: Tutorial): string => `
-  <aside id="player" tabindex="-1" aria-label="The board and the program" hidden>
-    ${steps.map(({ name, heading }) => `<p class="which" data-of="${name}" hidden>On the board: <a href="#${escaped(heading.anchor)}">${withoutLinks(heading.html)}</a></p>`).join("\n    ")}
-    <div class="stage">${stage}</div>
-    <div class="tools" id="tools">
-    <div class="act">${run}<div class="ways">${back}</div></div>
-    ${sheets}
-    ${keys}
-    </div>
-  </aside>
-  <a class="to-board" id="to-board" href="#player" hidden>To the board</a>`;
+// What guide.css has to know of a step's board: whether it is higher than it is wide, and how
+// many sliders its parts have.  The step's picture says both, since it is drawn as the board is.
+function kindOf(file: string): string {
+  const picture = readFileSync(file, "utf8");
+  const box = /viewBox="\S+ \S+ (\S+) (\S+)"/.exec(picture) ?? refuse(`${file} does not say how large it is`);
+  const [width, height] = [Number(box[1]), Number(box[2])];
+  const sliders = picture.includes('data-part="potentiometer"') ? " one-slider" : /data-part="dht/.test(picture) ? " two-sliders" : "";
+  return (height > width ? " high" : "") + sliders;
+}
 
 // What the page says above its text where no board comes: without scripts, and by held.js where
 // its own script is not there.
 const ABSENT = `<noscript><p class="absent">The programs of this page run in a browser that has scripts on.</p></noscript>\n<p class="absent" id="absent" hidden></p>\n`;
 
-// The player's code finds its elements by their names, and would find a heading first.
-function refuseNamesOf(player: string, file: string, headings: readonly Heading[]): void {
-  const names = [...player.matchAll(/ id="([^"]*)"/g)].map(([, name]) => name);
+// A tutorial's code finds some elements by their names, and would find a heading first.
+function refuseNamesOf(html: string, file: string, headings: readonly Heading[]): void {
+  const names = [...html.replace(/<h[1-3] id="[^"]*"/g, "").matchAll(/ id="([^"]*)"/g)].map(([, name]) => name);
   const taken = headings.find(({ anchor }) => names.includes(anchor));
-  if (taken !== undefined) refuse(`${file} has a heading whose anchor is the name of a part of the player: ${taken.anchor}`);
+  if (taken !== undefined) refuse(`${file} has a heading whose anchor is the name of another part of the page: ${taken.anchor}`);
 }
 
 // What is allowed to a page with a board beyond what any page is.
@@ -154,27 +145,47 @@ export function guideOf(
     return way(at, place);
   }
 
-  const read = new Map<string, Read>(pages.map(({ file, at }) =>
-    [file, readMarkdown(file, readFileSync(file, "utf8"), {
-      linked: (link) => addressOf(file, at, link),
-      pictured: (link) => pictureOf(file, at, link),
-      drawn: (link) => drawn.get(posix.join(posix.dirname(file), link)),
-      written(block, markup) {
-        const step = tutorials.get(file)?.steps.find(({ line }) => line === block.line);
-        return step === undefined ? markup : stepIn(step, markup);
-      },
-    })]));
+  // What stands in a tutorial's text in the place of a block with a file: the step's program with
+  // all that belongs to it, and its project file.  The block of that is the first step's that has
+  // it, and a later one has the file again beside its program.
+  function blockIn({ steps, choices }: Tutorial, { file, at }: Page, block: Written, markup: string): string {
+    const projects = steps.findIndex(({ projectLine }) => projectLine === block.line);
+    if (projects >= 0) return projectIn(choices[projects]!);
+    const index = steps.findIndex(({ line }) => line === block.line);
+    if (index < 0) return markup;
+    const { heading, picture, projectLine } = steps[index]!;
+    return stepIn(choices[index]!, {
+      number: index + 1, heading: heading.anchor,
+      hasProject: steps.findIndex((step) => step.projectLine === projectLine) === index,
+      picture: picture === undefined ? "" : `<img src="${escaped(pictureOf(file, at, picture.from))}" alt="${escaped(picture.shown)}">`,
+      kind: picture === undefined ? "" : kindOf(posix.join(posix.dirname(file), picture.from)),
+    });
+  }
+
+  // A step's picture stands below its program, in the place of its board, wherever the text has it.
+  const placeTaken = (tutorial: Tutorial | undefined, { line }: Pictured): boolean =>
+    tutorial !== undefined && tutorial.steps.some(({ picture }) => picture?.line === line);
+
+  const read = new Map<string, Read>(pages.map((page) => {
+      const { file, at } = page;
+      const tutorial = tutorials.get(file);
+      return [file, readMarkdown(file, readFileSync(file, "utf8"), {
+        linked: (link) => addressOf(file, at, link),
+        pictured: (link) => pictureOf(file, at, link),
+        drawn: (picture) => (placeTaken(tutorial, picture) ? "" : drawn.get(posix.join(posix.dirname(file), picture.from))),
+        written: (block, markup) => (tutorial === undefined ? markup : blockIn(tutorial, page, block, markup)),
+      })];
+    }));
 
   const texts = new Map(pages.map(({ file, at, title, description }) => {
     const { html, headings } = read.get(file)!;
     const tutorial = tutorials.get(file);
     const top = way(at, "");
-    const player = tutorial === undefined ? "" : asideOf(tutorial);
-    if (tutorial !== undefined) refuseNamesOf(ABSENT + player, file, headings);
+    const text = tutorial === undefined ? html : `${ABSENT}${html}\n${tutorial.stage}`;
+    refuseNamesOf(text, file, headings);
     return [`${at}index.html`, filled("guide.html", template, {
       title: escaped(title), description: escaped(description), address: ADDRESS + at, top,
-      letters, wordmark, sections: barFor(at), contents: contentsOf(headings), player,
-      text: tutorial === undefined ? html : ABSENT + html,
+      letters, wordmark, sections: barFor(at), contents: contentsOf(headings), text,
       beginning: escaped(headings[0]!.anchor),
       learn: way(at, entrance.at), source,
       ...(tutorial === undefined ? { allowed: "", head: "", kind: "" }

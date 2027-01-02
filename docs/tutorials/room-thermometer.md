@@ -106,7 +106,7 @@ fun run (climate, screen) =
 fun main {climate : Dht11.sensor, oled : I2c.device} = run (climate, Screen.create oled)
 ```
 
-- In the page, move the two sliders beside the board: two seconds later the screen follows.
+- In the page, move the two sliders below the board: two seconds later the screen follows.
 - The sensor wants two seconds of rest before each question, so the program sleeps first.
 - The numbers are thousandths: 21400 is 21.4 °C. `whole` makes the nearest whole number of one.
 - **The program cannot use a temperature that is not there.** Leave the line with `Err` out, and the compiler tells you.
