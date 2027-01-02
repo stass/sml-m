@@ -90,7 +90,7 @@ export type Edge<C extends Contact = Contact> = {
 
 // The kinds of which a pin's card, or the page of every board, tells by itself.
 const TOLD = ["Pin.output", "Pin.input", "Pwm.output", "ColorLed.strip", "Analog.input", "I2c.device", "Spi.device",
-  "Stream.reader", "Stream.writer", "Pulse.line", "Store.number", "Temperature.sensor"];
+  "Stream.reader", "Stream.writer", "Pulse.line", "Store.bytes", "Store.number", "Temperature.sensor"];
 const PAIR = ["SDA", "SCL"];
 const SPI = ["clock", "data out", "data in"];
 

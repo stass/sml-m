@@ -120,7 +120,7 @@ The store holds one **sequence** of entries in RAM: all that the board keeps. A 
 
 A save makes the sequence anew. In front stand the running program's kept values; behind them the other entries, in their order, without those whose keys stand in front. The sequence is cut before the first entry that does not fit, and what is cut is gone for good: the store has no other record of it. So an entry leaves only when a value is set under its key or when room runs out, oldest saved first, one at a time. A start, and a program that sets nothing, write nothing.
 
-A snapshot takes seventeen numbers. The build and the load hold a program's values, at their greatest lengths, to the room of one snapshot, so they always fit.
+A snapshot takes seventeen numbers, or one value of 234 bytes. The build and the load hold a program's values, at their greatest lengths, to the room of one snapshot, so they always fit.
 
 ### The range
 
@@ -262,7 +262,7 @@ An operation has succeeded when the port answers so, and a write only when its s
 
 | What | Cost |
 |---|---|
-| `get`, `set`, `read`, `write` | One copy of the value, and the allocation of what `read` answers. No operation on the memory |
+| `get`, `set`, `read`, `write` | One copy of the value, and the allocation of what `read` answers. A `write` has one more copy: its bytes go into the device's room, and into the value once all are there. No operation on the memory |
 | A start, where an app has a kept value | One pass over the range. The two snapshots of RAM take turns, so none is copied |
 | A save, other programs' values included | One write of one slot and its reading back. One erase before it at a start's first save and once in sixteen behind it |
 | A program that keeps nothing | Nothing. The firmware has the store's code, the range, two snapshots of RAM, and a stack where a thread does the work; a firmware that knows its one program before it makes the engine gives such a program the snapshots' room (section 23) |

@@ -8,13 +8,17 @@
 
 #include <stdbool.h>
 
+#include "smlm_kind_Store_bytes.h"
 #include "smlm_kind_Store_number.h"
+#include "smlm_kinds.h"
 #include "smlm_store.h"
 #include "store_check.h"
 
-/* The entry admits keys of this length alone, and a key is the one string of its kind. */
+/* The entries admit keys of this length alone, and a key is the one string of each kind. */
 static_assert(SMLM_KINDS_LEAST_Store_number_key == SMLM_STORE_KEY_BYTES &&
-    SMLM_KINDS_GREATEST_Store_number_key == SMLM_STORE_KEY_BYTES);
+    SMLM_KINDS_GREATEST_Store_number_key == SMLM_STORE_KEY_BYTES &&
+    SMLM_KINDS_LEAST_Store_bytes_key == SMLM_STORE_KEY_BYTES &&
+    SMLM_KINDS_GREATEST_Store_bytes_key == SMLM_STORE_KEY_BYTES);
 
 static smlm_unit_binding_t
 binding_at(const smlm_unit_bindings_t *bindings, uint32_t index)
@@ -40,19 +44,43 @@ has_key_of_earlier(const smlm_unit_bindings_t *bindings, uint32_t index)
 	return (false);
 }
 
+/* What a value takes of a snapshot at its most. */
+static uint32_t
+room_of(const smlm_unit_binding_t *value)
+{
+	const bool is_bytes = value->entry->kind ==
+	    &smlm_kinds_table[SMLM_KINDS_KIND_Store_bytes];
+
+	return (SMLM_STORE_ENTRY_SIZE + (is_bytes ?
+	    (uint32_t)value->parameters[SMLM_KINDS_PARAMETER_Store_bytes_bytes] :
+	    SMLM_STORE_NUMBER_BYTES));
+}
+
+/* Whether the values up to the one at index have no room beside each other. */
+static bool
+is_past_the_room(const smlm_unit_bindings_t *bindings, uint32_t index)
+{
+	uint32_t room = 0;
+
+	for (uint32_t i = 0; i <= index; i++) {
+		const smlm_unit_binding_t value = binding_at(bindings, i);
+
+		room += room_of(&value);
+	}
+	return (room > SMLM_STORE_ENTRIES_BYTES);
+}
+
 /* Whether the value at index, of the app that is judged, breaks the rule. */
 static bool
 breaks(const smlm_unit_bindings_t *bindings, uint32_t index,
     smlm_store_rule_t rule)
 {
-	enum { ENTRY = SMLM_STORE_ENTRY_SIZE + SMLM_STORE_NUMBER_BYTES };
-
 	switch (rule) {
 	case SMLM_STORE_RULE_ONE_APP:
 		return (binding_at(bindings, 0).app !=
 		    binding_at(bindings, index).app);
 	case SMLM_STORE_RULE_ROOM:
-		return (index >= SMLM_STORE_ENTRIES_BYTES / ENTRY);
+		return (is_past_the_room(bindings, index));
 	case SMLM_STORE_RULE_KEY_TWICE:
 		return (has_key_of_earlier(bindings, index));
 	case SMLM_STORE_RULE_NONE:

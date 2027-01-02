@@ -218,7 +218,7 @@ struct smlm_sample_need {
  * The most needs and the most bytes of their names and their requests that
  * smlm_sample_devices_app() lays out.
  */
-#define	SMLM_SAMPLE_NEEDS	18
+#define	SMLM_SAMPLE_NEEDS	24
 #define	SMLM_SAMPLE_NAMES	1024
 
 /*

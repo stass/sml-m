@@ -611,7 +611,11 @@ let expected_types =
       "Bluetooth.count : Bluetooth.characteristic -> int";
       "Bluetooth.read : Bluetooth.characteristic -> bytes";
       "Bluetooth.write : Bluetooth.characteristic * bytes -> (unit, error) result";
-      "Bluetooth.advertise : Bluetooth.advertisement * bytes -> (unit, error) result" ]
+      "Bluetooth.advertise : Bluetooth.advertisement * bytes -> (unit, error) result";
+      "Store.get : Store.number -> int";
+      "Store.set : Store.number * int -> unit";
+      "Store.read : Store.bytes -> bytes";
+      "Store.write : Store.bytes * bytes -> (unit, error) result" ]
 
 let after_dot line =
   let name_end = Option.value (String.index_opt line ' ') ~default:(String.length line) in

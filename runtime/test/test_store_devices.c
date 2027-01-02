@@ -5,7 +5,7 @@
  */
 
 /*
- * A board's entry STORE (ports/store/store_devices.h): which images the check of its unit
+ * A board's entries STORE (ports/store/store_devices.h): which images the check of its unit
  * refuses at a load, each hand-assembled from one that is admitted; whose values a start
  * hands out; and what its calls cost.
  */
@@ -28,8 +28,17 @@ enum {
 	KEY = SMLM_KINDS_PARAMETER_Store_number_key,
 	FIRST = SMLM_KINDS_PARAMETER_Store_number_first,
 	PARAMETERS = SMLM_KINDS_PARAMETERS_Store_number,
+	READ = SMLM_KINDS_OPERATION_Store_bytes_read,
+	WRITE = SMLM_KINDS_OPERATION_Store_bytes_write,
+	MOST = SMLM_KINDS_PARAMETER_Store_bytes_bytes,
+	KEEP = SMLM_KINDS_END_Store_number_keep,
 	HZ = 1000,
 };
+
+/* One list of parameters states either kind: its key, and a first value or the most bytes. */
+static_assert(PARAMETERS == SMLM_KINDS_PARAMETERS_Store_bytes &&
+    KEY == SMLM_KINDS_PARAMETER_Store_bytes_key && FIRST == MOST &&
+    KEEP == SMLM_KINDS_END_Store_bytes_keep);
 
 /* ---- a board ---- */
 
@@ -38,10 +47,13 @@ static smlm_store_devices_t *kept_at = &kept;
 static uint8_t memory[SMLM_STORE_UNITS][SMLM_STORE_SLOTS][SMLM_STORE_SLOT_BYTES];
 static uint32_t reads, changes;	/* of the memory */
 
-static const smlm_device_t devices[] = { SMLM_STORE_NUMBER_ENTRY(&kept_at, 0) };
+enum { NUMBERS, BYTES };	/* the entries */
+static const smlm_device_t devices[] = {
+	[NUMBERS] = SMLM_STORE_NUMBER_ENTRY(&kept_at, 0),
+	[BYTES] = SMLM_STORE_BYTES_ENTRY(&kept_at, 0) };
 static const smlm_unit_t units[] = { { .check = smlm_store_check } };
 static const smlm_board_t board = { .devices = devices, .units = units,
-    .device_count = 1, .unit_count = 1 };
+    .device_count = 2, .unit_count = 1 };
 
 static void
 carry_out(const smlm_range_op_t *op)
@@ -117,18 +129,34 @@ host_open(smlm_unit_t *unit, host_t *h)
 	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
 }
 
-/* A number of an image: the last byte of its key, whose others are 'k', and its first. */
-typedef struct number {
+/*
+ * A value of an image: the last byte of its key, whose others are 'k', and a number's
+ * first value, or the most of a value of bytes.
+ */
+typedef struct value {
 	uint8_t	key;
 	int32_t	first;
-} number_t;
+	uint8_t	most;		/* 0 for a number */
+} value_t;
+
+static uint32_t
+entry_of(const value_t *value)
+{
+	return (value->most == 0 ? NUMBERS : BYTES);
+}
+
+static int64_t
+stated_of(const value_t *value)
+{
+	return (value->most == 0 ? value->first : value->most);
+}
 
 /*
- * Loads an app that has the count numbers, as many as a process may have in its first
+ * Loads an app that has the count values, as many as a process may have in its first
  * process and the rest in a second, which return at once.
  */
 static smlm_err
-load(const host_t *h, const number_t *numbers, uint32_t count)
+load(const host_t *h, const value_t *stated, uint32_t count)
 {
 	static const uint8_t table[] = { 0, 0, 0, 15 };
 	static uint8_t image[SMLM_SAMPLE_MAX];
@@ -148,17 +176,17 @@ load(const host_t *h, const number_t *numbers, uint32_t count)
 
 	for (uint32_t i = 0; i < count; i++) {
 		memset(keys[i], 'k', sizeof(keys[i]));
-		keys[i][SMLM_STORE_KEY_BYTES - 1] = numbers[i].key;
+		keys[i][SMLM_STORE_KEY_BYTES - 1] = stated[i].key;
 		values[i][KEY] = SMLM_SAMPLE_STRING(SMLM_STORE_KEY_BYTES);
-		values[i][FIRST] = numbers[i].first;
+		values[i][FIRST] = stated_of(&stated[i]);
 		names[i][0] = (char)('a' + i);
 		needs[i] = (smlm_sample_need_t){ .field = names[i],
 		    .asked = "STORE", .values = values[i],
 		    .value_count = PARAMETERS,
-		    .end = SMLM_KINDS_END_Store_number_keep,
+		    .end = KEEP,
 		    .strings = keys[i], .strings_bytes = sizeof(keys[i]) };
-		memcpy(needs[i].kind, smlm_kinds_table[
-		    SMLM_KINDS_KIND_Store_number].identification,
+		memcpy(needs[i].kind,
+		    devices[entry_of(&stated[i])].kind->identification,
 		    sizeof(needs[i].kind));
 	}
 	smlm_op_ret(&code, 0, 0);
@@ -185,22 +213,26 @@ refused(const host_t *h, smlm_store_rule_t rule, uint32_t need)
 
 /* SMLM_STORE_NUMBERS numbers and one more, each of a key of its own. */
 static void
-fill(number_t numbers[static SMLM_STORE_NUMBERS + 1])
+fill(value_t numbers[static SMLM_STORE_NUMBERS + 1])
 {
 	for (uint32_t i = 0; i <= SMLM_STORE_NUMBERS; i++)
-		numbers[i] = (number_t){ .key = (uint8_t)i,
+		numbers[i] = (value_t){ .key = (uint8_t)i,
 		    .first = (int32_t)i - 9 };
 }
 
 static void
 test_key_twice(smlm_unit_t *unit)
 {
-	number_t numbers[SMLM_STORE_NUMBERS + 1];
+	value_t numbers[SMLM_STORE_NUMBERS + 1];
 	host_t h;
 
 	fill(numbers);
 	host_open(unit, &h);
 	numbers[5].key = numbers[2].key;
+	SMLM_CHECK_EQ(unit, load(&h, numbers, 6), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, refused(&h, SMLM_STORE_RULE_KEY_TWICE, 5));
+	/* A key is one value's, whatever the kinds. */
+	numbers[5].most = 3;
 	SMLM_CHECK_EQ(unit, load(&h, numbers, 6), SMLM_ERR_CATALOG);
 	SMLM_CHECK(unit, refused(&h, SMLM_STORE_RULE_KEY_TWICE, 5));
 	numbers[5].key = 5;
@@ -211,7 +243,7 @@ test_key_twice(smlm_unit_t *unit)
 static void
 test_past_the_room(smlm_unit_t *unit)
 {
-	number_t numbers[SMLM_STORE_NUMBERS + 1];
+	value_t numbers[SMLM_STORE_NUMBERS + 1];
 	host_t h;
 
 	fill(numbers);
@@ -224,12 +256,38 @@ test_past_the_room(smlm_unit_t *unit)
 	free(h.arena);
 }
 
+/* Bytes count at their most, and as many values as any program can have find places. */
+static void
+test_bytes_past_the_room(smlm_unit_t *unit)
+{
+	value_t stated[] = { { .key = 1, .most = 200 }, { .key = 2 },
+	    { .key = 3, .most = 11 } };
+	value_t shortest[SMLM_STORE_VALUES + 1];
+	host_t h;
+
+	host_open(unit, &h);
+	SMLM_CHECK_EQ(unit, load(&h, stated, 3), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, refused(&h, SMLM_STORE_RULE_ROOM, 2));
+	stated[2].most = 10;
+	SMLM_CHECK_EQ(unit, load(&h, stated, 3), SMLM_OK);
+	free(h.arena);
+
+	for (uint32_t i = 0; i <= SMLM_STORE_VALUES; i++)
+		shortest[i] = (value_t){ .key = (uint8_t)i, .most = 1 };
+	host_open(unit, &h);
+	SMLM_CHECK_EQ(unit, load(&h, shortest, SMLM_STORE_VALUES + 1),
+	    SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, refused(&h, SMLM_STORE_RULE_ROOM, SMLM_STORE_VALUES));
+	SMLM_CHECK_EQ(unit, load(&h, shortest, SMLM_STORE_VALUES), SMLM_OK);
+	free(h.arena);
+}
+
 /* An app without a kept value is admitted beside one that has some. */
 static void
 test_second_app(smlm_unit_t *unit)
 {
-	const number_t first[] = { { .key = 1 }, { .key = 2 } };
-	const number_t other[] = { { .key = 3 } };
+	const value_t first[] = { { .key = 1 }, { .key = 2 } };
+	const value_t other[] = { { .key = 3 } };
 	host_t h;
 
 	host_open(unit, &h);
@@ -244,7 +302,7 @@ test_second_app(smlm_unit_t *unit)
 static void
 test_start_reads(smlm_unit_t *unit)
 {
-	const number_t number = { .key = 1 };
+	const value_t number = { .key = 1 };
 	host_t h;
 
 	for (uint32_t count = 0; count <= 1; count++) {
@@ -263,22 +321,29 @@ test_start_reads(smlm_unit_t *unit)
 
 /* ---- the calls, on places that no engine reserves ---- */
 
-static smlm_store_number_t places[SMLM_STORE_PLACES];
+/* A place of either kind: a number's is no more than a value of bytes has at its most. */
+typedef struct place {
+	alignas(smlm_store_bytes_t) uint8_t all[sizeof(smlm_store_bytes_t) +
+	    2 * SMLM_STORE_GREATEST_BYTES];
+} place_t;
 
-/* A start with the count numbers, which has read the range. */
+static place_t places[SMLM_STORE_VALUES];
+
+/* A start with the count values, which has read the range. */
 static void
-start(const number_t *numbers, uint32_t count)
+start(const value_t *stated, uint32_t count)
 {
 	smlm_store_devices_open(&kept, HZ, SMLM_STORE_RP2040_PACE_MS);
 	for (uint32_t i = 0; i < count; i++) {
 		const int64_t parameters[PARAMETERS] = {
 			[KEY] = SMLM_STORE_KEY_BYTES,
-			[FIRST] = numbers[i].first };
-		const uint8_t key[SMLM_STORE_KEY_BYTES] = { numbers[i].key };
+			[FIRST] = stated_of(&stated[i]) };
+		const uint8_t key[SMLM_STORE_KEY_BYTES] = { stated[i].key };
+		const smlm_device_t *entry = &devices[entry_of(&stated[i])];
 
 		memset(&places[i], 0, sizeof(places[i]));
-		devices[0].configure(devices[0].state, NULL, &places[i],
-		    parameters, key, SMLM_KINDS_END_Store_number_keep);
+		entry->configure(entry->state, NULL, &places[i], parameters,
+		    key, KEEP);
 	}
 	turn(0);
 }
@@ -286,13 +351,54 @@ start(const number_t *numbers, uint32_t count)
 static int32_t
 get(uint32_t place)
 {
-	return ((int32_t)devices[0].calls[GET](&places[place], 0, 0, 0));
+	return ((int32_t)devices[NUMBERS].calls[GET](&places[place], 0, 0, 0));
 }
 
 static void
 set(uint32_t place, int32_t to)
 {
-	(void)devices[0].calls[SET](&places[place], (uint32_t)to, 0, 0);
+	(void)devices[NUMBERS].calls[SET](&places[place], (uint32_t)to, 0, 0);
+}
+
+/* What the read or the write of the bytes at a place lends; false where it refuses. */
+static bool
+lends(uint32_t place, uint32_t operation, smlm_lent_t *lent)
+{
+	return (devices[BYTES].scopes[operation].open(&places[place], 0, 0, 0,
+	    lent) == 0);
+}
+
+/* Writes a text, as the basis does: into what the device lends, and then the end. */
+static void
+write_text(uint32_t place, const char *text)
+{
+	const smlm_scope_t *scope = &devices[BYTES].scopes[WRITE];
+	const uint32_t length = (uint32_t)strlen(text);
+	smlm_lent_t lent;
+
+	if (!lends(place, WRITE, &lent))
+		abort();
+	if (length > lent.length) {
+		memcpy(lent.room, text, lent.length);
+		scope->discard(&places[place]);
+		return;
+	}
+	memcpy(lent.room, text, length);
+	scope->close(&places[place], length);
+}
+
+static bool
+reads_text(uint32_t place, const char *text)
+{
+	smlm_lent_t lent;
+	bool same;
+
+	if (!lends(place, READ, &lent))
+		return (false);
+	same = lent.length == strlen(text) &&
+	    memcmp(lent.bytes, text, lent.length) == 0;
+	devices[BYTES].scopes[READ].close(&places[place], lent.length);
+	return (same);
 }
 
 /*
@@ -303,7 +409,7 @@ set(uint32_t place, int32_t to)
 static void
 test_values_by_key(smlm_unit_t *unit)
 {
-	number_t numbers[SMLM_STORE_NUMBERS + 1], turned[SMLM_STORE_NUMBERS];
+	value_t numbers[SMLM_STORE_NUMBERS + 1], turned[SMLM_STORE_NUMBERS];
 
 	memset(memory, 0xFF, sizeof(memory));
 	fill(numbers);
@@ -341,7 +447,7 @@ has_bytes(smlm_store_value_t *value)
 static void
 test_bytes_under_the_key(smlm_unit_t *unit)
 {
-	const number_t numbers[] = { { .key = 1, .first = 7 }, { .key = 2 } };
+	const value_t numbers[] = { { .key = 1, .first = 7 }, { .key = 2 } };
 	uint8_t bytes[SMLM_STORE_NUMBER_BYTES] = { 9, 9, 9, 9 };
 	smlm_store_value_t value = { .key = 1, .bytes = bytes,
 	    .kind = SMLM_STORE_VALUE_KIND_BYTES, .most = sizeof(bytes),
@@ -373,7 +479,7 @@ test_bytes_under_the_key(smlm_unit_t *unit)
 static void
 test_calls(smlm_unit_t *unit)
 {
-	const number_t number = { .key = 1, .first = 7 };
+	const value_t number = { .key = 1, .first = 7 };
 
 	memset(memory, 0xFF, sizeof(memory));
 	start(&number, 1);
@@ -382,7 +488,7 @@ test_calls(smlm_unit_t *unit)
 	set(0, 8);
 	set(0, -9);
 	SMLM_CHECK_EQ(unit, get(0), -9);
-	devices[0].reset(&places[0], SMLM_KINDS_END_Store_number_keep);
+	devices[NUMBERS].reset(&places[0], KEEP);
 	SMLM_CHECK_EQ(unit, get(0), -9);
 	SMLM_CHECK_EQ(unit, reads + changes, 0);
 	SMLM_CHECK(unit, smlm_store_wake(&kept.store) ==
@@ -396,14 +502,87 @@ test_calls(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, get(0), -9);
 }
 
+/*
+ * Bytes are none until they are written, and then those, whole: what has no room changes
+ * nothing, nor does a span whose holder ended in it.  One span is lent at a time.  A write
+ * touches no memory, and the next start has what was written last.
+ */
+static void
+test_calls_of_bytes(smlm_unit_t *unit)
+{
+	const value_t saved = { .key = 1, .most = 4 };
+	smlm_lent_t lent, other;
+
+	memset(memory, 0xFF, sizeof(memory));
+	start(&saved, 1);
+	reads = changes = 0;
+	SMLM_CHECK(unit, reads_text(0, ""));
+	write_text(0, "five!");
+	SMLM_CHECK(unit, reads_text(0, ""));
+	SMLM_CHECK(unit, smlm_store_wake(&kept.store) == SMLM_NEVER);
+	write_text(0, "four");
+	write_text(0, "five!");
+	SMLM_CHECK(unit, reads_text(0, "four"));
+
+	SMLM_CHECK(unit, lends(0, WRITE, &lent) && lent.length == saved.most);
+	memset(lent.room, 'x', lent.length);
+	SMLM_CHECK(unit, !lends(0, WRITE, &other) && !lends(0, READ, &other));
+	devices[BYTES].reset(&places[0], KEEP);
+	SMLM_CHECK(unit, reads_text(0, "four"));
+	SMLM_CHECK(unit, lends(0, READ, &lent) && !lends(0, WRITE, &other));
+	devices[BYTES].reset(&places[0], KEEP);
+	SMLM_CHECK_EQ(unit, reads + changes, 0);
+	settle();
+	SMLM_CHECK_EQ(unit, changes, 2);	/* an erase, and one write */
+
+	write_text(0, "four");
+	SMLM_CHECK(unit, smlm_store_wake(&kept.store) == SMLM_NEVER);
+	write_text(0, "");
+	settle();
+	start(&saved, 1);
+	SMLM_CHECK(unit, reads_text(0, ""));
+	SMLM_CHECK(unit, kept.values[0].kept);
+}
+
+/*
+ * What a line does not admit stays on the board, while another value is saved, for the
+ * line that admits it again: a line of fewer bytes, and one that is a number's.
+ */
+static void
+test_edits_of_a_line(smlm_unit_t *unit)
+{
+	const value_t other = { .key = 2 };
+	const value_t whole[] = { { .key = 1, .most = 6 }, other };
+	const value_t edited[] = { { .key = 1, .most = 5 }, { .key = 1 } };
+
+	for (uint32_t i = 0; i < 2; i++) {
+		memset(memory, 0xFF, sizeof(memory));
+		start(whole, 2);
+		write_text(0, "longer");
+		settle();
+		start((const value_t[]){ edited[i], other }, 2);
+		if (edited[i].most != 0)
+			SMLM_CHECK(unit, reads_text(0, ""));
+		else
+			SMLM_CHECK_EQ(unit, get(0), 0);
+		set(1, 5);
+		settle();
+		start(whole, 2);
+		SMLM_CHECK(unit, reads_text(0, "longer") && get(1) == 5);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_key_twice),
 	SMLM_UNIT_CASE(test_past_the_room),
+	SMLM_UNIT_CASE(test_bytes_past_the_room),
 	SMLM_UNIT_CASE(test_second_app),
 	SMLM_UNIT_CASE(test_start_reads),
 	SMLM_UNIT_CASE(test_values_by_key),
 	SMLM_UNIT_CASE(test_bytes_under_the_key),
 	SMLM_UNIT_CASE(test_calls),
+	SMLM_UNIT_CASE(test_calls_of_bytes),
+	SMLM_UNIT_CASE(test_edits_of_a_line),
 };
 
 int

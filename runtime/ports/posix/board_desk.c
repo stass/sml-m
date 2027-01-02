@@ -179,6 +179,7 @@ static const smlm_device_t devices[] = {
 		.ends = smlm_advertisement_ends, .end_count = 1,
 		.unit = RADIO, .places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES
 	},
+	SMLM_STORE_BYTES_ENTRY(&desk_store, KEPT),
 	SMLM_STORE_NUMBER_ENTRY(&desk_store, KEPT)
 };
 

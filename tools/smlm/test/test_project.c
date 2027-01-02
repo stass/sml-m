@@ -274,7 +274,7 @@ test_refused_device(smlm_unit_t *unit)
 	    "no speaker SPEAKER. It has none.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal("need 3 Store.number best STORE first=0 key=00\n",
 	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
-	SMLM_CHECK(unit, says("blink.toml:3: best: this board keeps no numbers "
+	SMLM_CHECK(unit, says("blink.toml:3: best: this board keeps nothing "
 	    "without power. Take best out of the program and its line out of the "
 	    "project file, or run the program on a board that keeps them.\n"
 	    NOT_UNTIL));

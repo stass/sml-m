@@ -20,6 +20,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [LEDs in rows and columns](#leds-in-rows-and-columns) | The 25 LEDs of a micro:bit |
 | [The temperature of the chip](#the-temperature-of-the-chip) | `Temperature.sensor` |
 | [A number that stays without power](#a-number-that-stays-without-power) | `Store.number`: a best score, a setting |
+| [Bytes that stay without power](#bytes-that-stay-without-power) | `Store.bytes`: a color, two numbers that belong together |
 | [Every function of `Bluetooth`](#every-function-of-bluetooth) | Values that a phone reads and writes |
 | [What the compiler refuses](#what-the-compiler-refuses) | What to write in its place |
 
@@ -647,6 +648,51 @@ What holds of it:
 - **Once it was set, its line no longer counts.** To start anew, set it.
 - **A program has at most 17 of them**, and one process no more than 12 devices in all.
 - **Boards:** none yet, and a computer keeps nothing between two runs.
+
+## Bytes that stay without power
+
+A `Store.bytes` keeps what no single number says: a color, a short text, two numbers that belong together. Its line says
+how many bytes it has at most: `ends = { bytes = 4 }`. Until your program writes some it has none.
+
+- `Store.read ends` gives the bytes as they are now.
+- `Store.write (ends, bytes)` puts others in their place, all at once. It answers `Ok ()`, or `Err Store.TooLong` where
+  they are more than the line allows; then nothing has changed. `Store.error` is the type of `Store.TooLong`.
+
+```toml
+[store]
+ends = { bytes = 4 }
+```
+
+```sml
+fun say ends =
+  case Store.read ends of
+    <<low:u16, high:u16>> =>
+      Log.line (Int.toString (U16.toInt low) ^ " to " ^ Int.toString (U16.toInt high))
+  | _ => Log.line "nothing kept yet"
+
+fun main {ends : Store.bytes} =
+  ( say ends
+  ; ignore (Store.write (ends, Bytes.buildHeap <<120:u16, 3900:u16>>))
+  ; say ends )
+```
+
+```text
+nothing kept yet
+120 to 3900
+```
+
+The two ends are one value here, so the board never has a new low end beside an old high one. As two `Store.number` they
+could come apart, if the board is unplugged between two calls of `Store.set`.
+
+The board keeps bytes under their name, writes them down a moment later, and does so on the same boards as a number. And
+these hold of them:
+
+- **The case for other bytes is the one for "nothing yet".** `_` takes no bytes, and any that another program of the same
+  name kept there.
+- **A shorter line hides longer bytes.** If you write a smaller number of bytes into the line than were kept, the program
+  finds none. They come back with the longer line, as long as the program has written no others.
+- **All of a program's kept values share 244 bytes.** A number takes 14 of them, and bytes take 10 more than the line
+  allows. The compiler tells you when they do not fit.
 
 ## Every function of `Bluetooth`
 

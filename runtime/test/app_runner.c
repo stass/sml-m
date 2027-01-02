@@ -10,7 +10,7 @@
  * compiled app with the evaluator:
  *
  *	app_runner IMAGE FUEL OPTIONS
- *	    [PACE [STOP [TAKES [HANDS [TILTS [STORE]]]]]]
+ *	    [PACE [STOP [TAKES [HANDS [TILTS [STORE [PHONE]]]]]]]
  *
  * FUEL is the grant of each run and OPTIONS the configuration's option bits,
  * both decimal.  PACE is the count of ticks that the clock moves on by at each
@@ -22,7 +22,8 @@
  * (runner_devices.h) and TILTS how a hand tilts the sensor of motion
  * (runner_motion.h), each empty where none is stated.  STORE is the file in which the
  * values that the app keeps lie between two runs (runner_store.h); without one they are
- * gone with the run.
+ * gone with the run.  PHONE is what a phone writes (runner_bluetooth.h), each where the app
+ * waits for nothing else.
  *
  * A reading that moves the clock is the line "clock" and its value, and a timer
  * that is served the line "fired", its process's slot and generation, its token and
@@ -107,6 +108,7 @@
 #endif
 #include "engine.h"
 #include "engine_start.h"
+#include "runner_bluetooth.h"
 #include "runner_devices.h"
 #include "runner_motion.h"
 #include "runner_sound.h"
@@ -173,7 +175,8 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 				abort();
 		}
 		runner_store_turn(clock->now);
-		more = engine_run_on(started.engine, clock, fuel, &r);
+		more = engine_run_on(started.engine, clock, fuel, &r) ||
+		    runner_phone_writes();
 		spent += r.spent;
 		if (takes != 0 && ++runs % takes == 0)
 			take_texts(started.engine);
@@ -214,9 +217,10 @@ number_of(const char *name, const char *text)
 int
 main(int argc, char *argv[])
 {
-	if (argc > 10) {
+	if (argc > 11) {
 		fputs("usage: app_runner IMAGE FUEL OPTIONS"
-		    " [PACE [STOP [TAKES [HANDS [TILTS [STORE]]]]]]\n", stderr);
+		    " [PACE [STOP [TAKES [HANDS [TILTS [STORE [PHONE]]]]]]]\n",
+		    stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 7 && *argv[7] != '\0' && !runner_hands(argv[7])) {
@@ -229,6 +233,10 @@ main(int argc, char *argv[])
 	}
 	if (argc > 9 && !runner_store_open(argv[9])) {
 		fputs("app_runner: STORE is no range that a runner wrote\n", stderr);
+		return (RUNNER_FAILED);
+	}
+	if (argc > 10 && *argv[10] != '\0' && !runner_phone(argv[10])) {
+		fputs("app_runner: PHONE is not of its form\n", stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 6)

@@ -19,6 +19,7 @@
 #include "smlm_kind_Bluetooth_advertisement.h"
 #include "smlm_kind_Bluetooth_characteristic.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_Store_bytes.h"
 #include "smlm_kind_Store_number.h"
 #include "smlm_kind_Temperature_sensor.h"
 #include "unit.h"
@@ -143,6 +144,7 @@ test_admits(smlm_unit_t *unit)
 	    SMLM_KINDS_PARAMETERS_Bluetooth_characteristic +
 	    SMLM_KINDS_PARAMETERS_Bluetooth_advertisement +
 	    SMLM_KINDS_PARAMETERS_ColorLed_strip +
+	    SMLM_KINDS_PARAMETERS_Store_bytes +
 	    SMLM_KINDS_PARAMETERS_Store_number);
 }
 
@@ -355,9 +357,14 @@ test_kept_number(smlm_unit_t *unit)
 		[SMLM_KINDS_PARAMETER_Store_number_first] = -3,
 		[SMLM_KINDS_PARAMETER_Store_number_key] = 8 };
 	const smlm_device_t *entry = entry_of(SMLM_KINDS_KIND_Store_number);
+	const smlm_device_t *bytes = entry_of(SMLM_KINDS_KIND_Store_bytes);
 	smlm_store_number_t place;
 
 	SMLM_CHECK(unit, strcmp(entry->name, "STORE") == 0);
+	/* Bytes are beside the numbers, and both are judged together. */
+	SMLM_CHECK(unit, bytes != NULL && strcmp(bytes->name, "STORE") == 0);
+	SMLM_CHECK(unit, bytes->state == entry->state &&
+	    bytes->unit == entry->unit);
 	for (uint32_t i = 0; i < 2; i++) {
 		smlm_store_devices_open(&smlm_desk_store, 1000, 0);
 		entry->configure(entry->state, NULL, &place, parameters,

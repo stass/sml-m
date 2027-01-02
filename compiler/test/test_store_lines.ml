@@ -11,6 +11,7 @@ let asked ?(path = "p.toml") devices text =
       Project_needs.requests manifest ~kinds [ devices ])
 
 let value field : Process_entry.device = { field; kind = "Store.number" }
+let bytes field : Process_entry.device = { field; kind = "Store.bytes" }
 let pin field : Process_entry.device = { field; kind = "Pin.output" }
 
 let reason = function
@@ -67,6 +68,11 @@ let requests () =
       ("led", { device = "LED"; values = []; end_policy = 4 }) ]
     [ value "worst"; pin "led"; value "best" ]
     "[store]\nbest = 2147483647\nworst = -2147483648\n[devices]\nled = \"LED\"\n";
+  let of_bytes most key : Container.request = { (request most key) with values = [ Number most; Text key ] } in
+  is "bytes" [ ("saved", of_bytes 3L (key "saved")); ("best", request 0L (key "best")) ]
+    [ bytes "saved"; value "best" ] "[store]\nbest = 0\nsaved = { bytes = 3 }\n";
+  is "bytes under a header of their own" [ ("saved", of_bytes 234L (key "saved")) ]
+    [ bytes "saved" ] "[store.saved]\nbytes = 234\n";
   is "no value" [] [] "[store]\n";
   Alcotest.(check bool) "a name of other letters" true
     (key_in ~path:"j\xc3\xa4ger.toml" "best" <> key_in ~path:"jager.toml" "best")
@@ -80,18 +86,40 @@ let refusals =
       "p.toml:3:1: not TOML: duplicate key 'best' overrides a value of type integer with a value of type integer: \
        remove one of the two" );
     ( "a word for a number", [ value "best" ], "[store]\nbest = \"none\"\n",
-      "p.toml:2:1: [store] best is not a whole number: write the one that it is until the program sets it, as in \
-       best = 0" );
+      "p.toml:2:1: [store] best is neither a whole number nor a number of bytes: write best = 0 for a number that is 0 \
+       until the program sets it, or best = { bytes = 4 } for as many as 4 bytes" );
     ( "a real number", [ value "best" ], "[store]\nbest = 0.5\n",
-      "p.toml:2:1: [store] best is not a whole number: write the one that it is until the program sets it, as in \
-       best = 0" );
+      "p.toml:2:1: [store] best is neither a whole number nor a number of bytes: write best = 0 for a number that is 0 \
+       until the program sets it, or best = { bytes = 4 } for as many as 4 bytes" );
     ( "a number that no int is", [ value "best" ], "[store]\nbest = 2147483648\n",
       "p.toml:2:1: [store] best is not from -2147483648 to 2147483647" );
     ( "no table", [ value "best" ], "store = 0\n",
       "p.toml:1:1: store is not a table: write [store] and under it a line for each value, as in best = 0" );
     ( "a number too many", List.map value many, "[store]\n" ^ lines many,
-      "p.toml:19:1: [store] v17 is one too many: a board keeps 17 numbers for a program, and the file states 18: \
-       leave lines out" );
+      "p.toml:19:1: [store] v17 does not fit: a board keeps 244 bytes for a program, where a number takes 14 and a \
+       value of bytes 10 more than its most, and the lines of the file take 252: leave lines out" );
+    ( "bytes past the room", [ value "best"; bytes "saved"; bytes "seen" ],
+      "[store]\nbest = 0\nsaved = { bytes = 200 }\nseen = { bytes = 11 }\n",
+      "p.toml:4:1: [store] seen does not fit: a board keeps 244 bytes for a program, where a number takes 14 and a \
+       value of bytes 10 more than its most, and the lines of the file take 245: leave lines out, or state fewer bytes" );
+    ( "no bytes at all", [ bytes "saved" ], "[store]\nsaved = { bytes = 0 }\n",
+      "p.toml:2:11: [store] saved bytes is not from 1 to 234" );
+    ( "more bytes than a board keeps", [ bytes "saved" ], "[store]\nsaved = { bytes = 235 }\n",
+      "p.toml:2:11: [store] saved bytes is not from 1 to 234" );
+    ( "a line that states no bytes", [ bytes "saved" ], "[store]\nsaved = {}\n",
+      "p.toml:2:1: [store] saved states no bytes, the most that the value can have: write saved = { bytes = 4 }, or as \
+       many as it needs" );
+    ( "first bytes", [ bytes "saved" ], "[store]\nsaved = { bytes = 3, first = [0] }\n",
+      "p.toml:2:22: [store] saved first: a line of bytes has no such key, only bytes" );
+    ( "a number taken as bytes", [ bytes "saved" ], "[store]\nsaved = 0\n",
+      "p.toml:2:1: [store] saved: the entry of the class main takes saved as a Store.bytes, and the line makes it a \
+       Store.number: write saved = { bytes = 4 }, or take it as a Store.number" );
+    ( "bytes taken as a number", [ value "best" ], "[store]\nbest = { bytes = 4 }\n",
+      "p.toml:2:1: [store] best: the entry of the class main takes best as a Store.number, and the line makes it a \
+       Store.bytes: write best = 0, or take it as a Store.bytes" );
+    ( "bytes without a line", [ bytes "saved" ], "",
+      "p.toml: the entry of the class main takes saved, a Store.bytes, and no line of the project file states it: add \
+       [store] and under it saved = { bytes = 4 }" );
     ( "a value without the table", [ value "best" ], "",
       "p.toml: the entry of the class main takes best, a Store.number, and no line of the project file states it: \
        add [store] and under it best = 0" );
@@ -117,6 +145,13 @@ let most () =
   let text = "[store]\n" ^ String.concat "" (List.map (fun name -> name ^ " = 0\n") names) in
   Alcotest.(check int) "all are asked for" 17 (List.length (accepted (asked (List.map value names) text)))
 
+(* Values of one byte each are the most that a program can have, and one value the longest. *)
+let fullest () =
+  let names = List.init 22 (Printf.sprintf "v%d") in
+  let lines = String.concat "" (List.map (fun name -> name ^ " = { bytes = 1 }\n") names) in
+  Alcotest.(check int) "all are asked for" 22
+    (List.length (accepted (asked (List.map bytes names) ("[store]\n" ^ lines))))
+
 let without_file () =
   Alcotest.(check string) "the line"
     "the entry of the class main takes best, a Store.number, and no line of the project file states it: write a \
@@ -133,6 +168,9 @@ let listed () =
   in
   Alcotest.(check string) "a value"
     "\n[store]\nbest = -3                        # kept as presses/best\n" (listing "[store]\nbest = -3\n");
+  Alcotest.(check string) "bytes"
+    "\n[store]\nsaved = { bytes = 3 }            # kept as lamp/saved\n"
+    (listing ~path:"lamp.toml" "[store]\nsaved = { bytes = 3 }\n");
   Alcotest.(check string) "a name that is escaped"
     "\n[store]\nbest = 0                         # kept as a\\010b/best\n"
     (listing ~path:"a\nb.toml" "[store]\nbest = 0\n");
@@ -141,6 +179,7 @@ let listed () =
 let () =
   Alcotest.run ~argv:[| "test_store_lines" |] "store lines"
     [ ("asked", [ Alcotest.test_case "keys" `Quick keys; Alcotest.test_case "requests" `Quick requests;
-                  Alcotest.test_case "as many as fit" `Quick most ]);
+                  Alcotest.test_case "as many numbers as fit" `Quick most;
+                  Alcotest.test_case "as many values as fit" `Quick fullest ]);
       ("refused", Alcotest.test_case "no project file" `Quick without_file :: List.map refusal refusals);
       ("listing", [ Alcotest.test_case "the lines" `Quick listed ]) ]

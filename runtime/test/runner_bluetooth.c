@@ -8,6 +8,8 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "bluetooth_port.h"
 #include "check.h"
@@ -61,13 +63,60 @@ static const struct {
 	uint8_t	bytes;		/* or MOST, for as many as the line states */
 } steps[] = { { 1, MOST }, { 1, 0 }, { 1, 1 }, { 2, MOST } };
 
+/*
+ * What the phone is told to write instead: bytes in hexadecimal digits, a comma between two
+ * writes; NULL where it is told nothing, and behind the last write.
+ */
+static const char *told, *left;
+static runner_characteristic_t *nearest;	/* the image's first */
+
+bool
+runner_phone(const char *writes)
+{
+	told = writes;
+	if (strcmp(writes, "-") == 0)
+		return (true);
+	left = writes;
+	for (const char *at = writes;; at++) {
+		const size_t digits = strspn(at, "0123456789abcdef");
+
+		at += digits;
+		if (digits % 2 != 0 || digits > 2 * SMLM_BLUETOOTH_VALUE_BYTES ||
+		    (*at != ',' && *at != '\0'))
+			return (false);
+		if (*at == '\0')
+			return (true);
+	}
+}
+
+bool
+runner_phone_writes(void)
+{
+	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES];
+	uint32_t count = 0;
+
+	if (left == NULL || nearest == NULL)
+		return (false);
+	for (; *left != '\0' && *left != ','; left += 2) {
+		const char digits[] = { left[0], left[1], '\0' };
+
+		bytes[count++] = (uint8_t)strtoul(digits, NULL, 16);
+	}
+	left = *left == ',' ? left + 1 : NULL;
+	(void)smlm_characteristic_phone_write(&nearest->kept,
+	    &(smlm_characteristic_write_t){ .bytes = bytes, .count = count,
+	    .asks = true });
+	return (true);
+}
+
 static void
 phone_acts(runner_characteristic_t *c)
 {
 	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES];
 	const uint32_t step = c->device.serial;
 
-	if (!c->kept.phone_writes || step == sizeof(steps) / sizeof(steps[0]))
+	if (told != NULL || !c->kept.phone_writes ||
+	    step == sizeof(steps) / sizeof(steps[0]))
 		return;
 	c->device.serial++;
 	for (uint32_t i = 0; i < steps[step].writes; i++) {
@@ -168,6 +217,8 @@ characteristic_configure(void *state, smlm_ready_t *ready, void *storage,
 
 	(void)state;
 	(void)end;
+	if (ready == written)
+		nearest = c;
 	c->device = runner_characteristics[ready - written];
 	smlm_characteristic_configure(&c->kept, ready, parameters, strings);
 }
@@ -264,22 +315,13 @@ const smlm_device_t runner_bluetooth[RUNNER_BLUETOOTH_ENTRIES] = {
 	    .places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES }
 };
 
-/*
- * The check knows an entry by its kind's row of the release's table, and a runner's
- * table of kinds has a copy of that row: each binding is shown with the entry
- * above, which names the row itself.
- */
 static void
 at_release_entry(const void *of, uint32_t index, smlm_unit_binding_t *out)
 {
 	const smlm_unit_bindings_t *bindings = of;
 
 	bindings->at(bindings->of, index, out);
-	for (uint32_t i = 0; i < RUNNER_BLUETOOTH_ENTRIES; i++)
-		if (runner_bluetooth[i].state == out->entry->state) {
-			out->entry = &runner_bluetooth[i];
-			return;
-		}
+	runner_show_entry(runner_bluetooth, RUNNER_BLUETOOTH_ENTRIES, out);
 }
 
 uint32_t

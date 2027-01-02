@@ -39,8 +39,8 @@ void
 runner_print_act(const runner_device_state_t *device, const char *act,
     uint32_t operation)
 {
-	printf("%" PRIu32 " 0 %s %" PRIu32 " %" PRIu32, device->slot, act,
-	    device->place, operation);
+	printf("%" PRIu32 " %" PRIu32 " %s %" PRIu32 " %" PRIu32, device->slot,
+	    runner_generation(device->slot), act, device->place, operation);
 }
 
 void
@@ -452,3 +452,14 @@ const smlm_scope_t runner_spi_scopes[] = {
 	    .discard = exchange_discard } };
 const smlm_scope_t runner_tag_scopes[] = {
 	{ .open = identify_open, .close = identify_close } };
+
+void
+runner_show_entry(const smlm_device_t entries[], uint32_t count,
+    smlm_unit_binding_t *binding)
+{
+	for (uint32_t i = 0; i < count; i++)
+		if (entries[i].calls == binding->entry->calls) {
+			binding->entry = &entries[i];
+			return;
+		}
+}

@@ -1,14 +1,17 @@
-# The kinds of a value that a board keeps without power.
+# The kinds of a value that a board keeps without power.  The Basis's structure Store
+# stands before them, so no function of a program runs while bytes are lent.
 #
-# A kept number: get answers it and set makes it another, both in RAM, so neither waits.
 # key names the value on the board; the build makes it of the project's name and the
-# value's, and no line states it.  first is what the number is until a program sets it,
-# and again wherever nothing that was kept fits.  A process that starts again finds what
-# the one before it set.  The devices of one board are told apart by their keys, which the
-# board's check of its memory compares across both the kinds that it keeps.
+# value's, and no line states it.  A process that starts again finds what the one before
+# it set.  The devices of one board are told apart by their keys, which the board's check
+# of its memory compares across both the kinds that it keeps.
 
 structure = "Store"
+basis = true
 
+# A kept number: get answers it and set makes it another, both in RAM, so neither waits.
+# first is what the number is until a program sets it, and again wherever nothing that was
+# kept fits.
 [kind.number]
 ends = ["keep"]
 default_end = "keep"
@@ -20,3 +23,18 @@ first = { type = "i32" }
 [kind.number.operations]
 get = { form = "call", results = ["i32"], price = 1 }
 set = { form = "call", arguments = ["i32"], price = 2 }
+
+# Kept bytes: no more than bytes of them, and none until a program writes some.  read lends
+# them as they are and takes nothing away.  write lends room for the most and replaces them
+# whole, in RAM.  Empty and Busy: the device's span is lent already.
+[kind.bytes]
+ends = ["keep"]
+default_end = "keep"
+
+[kind.bytes.parameters]
+key = { type = "bytes", least = 8, greatest = 8 }
+bytes = { type = "u8", least = 1, greatest = 234 }
+
+[kind.bytes.operations]
+read = { form = "take", price = 1, errors = { Empty = [] } }
+write = { form = "fill", price = 1, errors = { Busy = [] } }

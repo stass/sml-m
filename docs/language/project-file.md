@@ -15,7 +15,7 @@ compiler, says of a wrong one.
 | [Starting again after a mistake](#starting-again-after-a-mistake) | `on_fault` and `on_exit` |
 | [Processes that the program starts](#processes-that-the-program-starts) | `start = 0` and `slots` |
 | [Long messages](#long-messages) | `[app]` |
-| [Kept numbers](#kept-numbers) | `[store]` |
+| [Kept values](#kept-values) | `[store]` |
 | [Bluetooth](#bluetooth) | What a phone sees |
 | [What only the board can refuse](#what-only-the-board-can-refuse) | A pin that it has not |
 
@@ -467,32 +467,40 @@ Without the line `writer` says `too long`. Long messages also fill a mailbox soo
 | `max_message_bytes = 1000` | `[app] max_message_bytes is not from 1 to 256` | `max_message_bytes = 256` |
 | `max_message_bytes = 2` | `a value of type string cannot be a message: its smallest value takes 4 bytes, more than the message limit of 2` | `max_message_bytes = 128` |
 
-## Kept numbers
+## Kept values
 
-`[store]` has one line for each number that the program [keeps without
-power](every-device.md#a-number-that-stays-without-power). It says what the number is until the program sets it.
+`[store]` has one line for each value that the program keeps without power. For [a
+number](every-device.md#a-number-that-stays-without-power) the line says what it is until the program sets it. For
+[bytes](every-device.md#bytes-that-stay-without-power) it says how many they are at most, from 1 to 234.
 
 ```toml
 [store]
 best = 3
+name = { bytes = 12 }
 ```
 
 ```sml
-fun main {best : Store.number} =
+fun main {best : Store.number, name : Store.bytes} =
   ( Log.line (Int.toString (Store.get best))
   ; Store.set (best, 12)
-  ; Log.line (Int.toString (Store.get best)) )
+  ; Log.line (Int.toString (Store.get best))
+  ; ignore (Store.write (name, String.toBytes "Ada"))
+  ; Log.line (Int.toString (Bytes.length (Store.read name))) )
 ```
 
 ```text
 3
 12
+3
 ```
 
 | You wrote in this file | The compiler says | Write |
 |---|---|---|
-| `best = "3"` | `[store] best is not a whole number` | `best = 3` |
+| `best = "3"` | `[store] best is neither a whole number nor a number of bytes` | `best = 3` |
 | `best = 3000000000` | `[store] best is not from -2147483648 to 2147483647` | `best = 3` |
+| `name = { bytes = 240 }` | `[store] name bytes is not from 1 to 234` | `name = { bytes = 12 }` |
+| `name = { bytes = 230 }` | `[store] name does not fit: a board keeps 244 bytes for a program` | `name = { bytes = 12 }` |
+| `name = ""` | `[store] name is neither a whole number nor a number of bytes` | `name = { bytes = 12 }` |
 
 ## Bluetooth
 

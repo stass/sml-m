@@ -575,9 +575,12 @@ let evaluated program =
 
 (* Fails unless the evaluator agrees with the whole record and the mailboxes
    had room as it says. *)
-let judged (manifest, app) record =
+(* [faults] says that a process may run out of its memory, which the evaluator does not see:
+   it then agrees as far as the record goes. *)
+let judged ?(faults = false) (manifest, app) record =
   (match App_run.compare app (recording record) with
   | Agrees -> ()
+  | Agrees_as_prefix when faults && record.whole -> ()
   | (Agrees_as_prefix | Differs _ | Undecided _) as verdict ->
       fail "%s" (App_run.describe_verdict verdict));
   mailboxes_hold manifest record.lines
@@ -865,19 +868,32 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
     ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
 
-let a_kept_number =
-  "[store]\nbest = 0\n[[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
+let kept_values =
+  "[store]\nbest = 0\nsaved = { bytes = 3 }\n[[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
 
 let calling_the_store call times =
   Printf.sprintf
     "fun go (_, sum, 0) = Process.sleep (Time.fromMilliseconds sum)\n\
     \  | go (best, sum, left) = go (best, %s, left - 1)\n\
-     fun main ({best : Store.number}, _) = go (best, 0, %d)\n"
+     fun main ({best : Store.number, saved = _ : Store.bytes}, _) = go (best, 0, %d)\n"
     call times
 
 (* A get and a set of a kept number are a call of the board's each. *)
-let store_costs =
+let number_costs =
   [ ("sum + Store.get best", nothing); ("(Store.set (best, left); sum)", nothing) ]
+
+let calling_kept_bytes call times =
+  Printf.sprintf
+    "fun go (_, _, 0) = ()\n\
+    \  | go (saved, bytes, left) = (ignore (%s); go (saved, bytes, left - 1))\n\
+     fun main ({best = _ : Store.number, saved : Store.bytes}, _) =\n\
+    \  go (saved, Bytes.buildHeap <<1:u8, 2:u8, 3:u8>>, %d)\n"
+    call times
+
+(* Kept bytes cost what a characteristic's do; the driver copies what is written once more. *)
+let kept_bytes_costs =
+  [ ("Store.read saved", { nothing with heap = 1; copies = 1 });
+    ("Store.write (saved, bytes)", { nothing with region = 1; copies = 1 }) ]
 
 let calling_a_loudspeaker call times =
   Printf.sprintf
@@ -1578,7 +1594,8 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:a_stepper ~program:calling_a_stepper stepper_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   costs_hold ~runners ~work_dir ~project:a_loudspeaker ~program:calling_a_loudspeaker sound_costs;
-  costs_hold ~runners ~work_dir ~project:a_kept_number ~program:calling_the_store store_costs;
+  costs_hold ~runners ~work_dir ~project:kept_values ~program:calling_the_store number_costs;
+  costs_hold ~runners ~work_dir ~project:kept_values ~program:calling_kept_bytes kept_bytes_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in
   let hold ?builds program costs fate =
     costs_hold ?builds ~runners ~work_dir ~project:a_part ~program:(program fate) costs
@@ -1769,19 +1786,25 @@ let text_faults_are_caught ~runners ~work_dir =
 (* ---- Values that are kept ---- *)
 
 (* A start of a board: the project by its name, its file and its program; the hands on
-   its button; when the host stops it; and the lines that it must say, no more. *)
+   its button; when the host stops it; what its phone writes; and what it must do, in
+   order: of its acts, those that [part] is in, and a part of each. *)
 type start = {
   project : string;
   file : string;
   text : string;
   hands : string;
   stop : int option;
-  lines : string list;
+  phone : string;
+  part : string;
+  expected : string list;
 }
+
+let says_in_order lines = (" says ", List.map (Printf.sprintf "says %S") lines)
 
 (* A program that takes the numbers of [stated], each a name with its first value, says
    what each is, and then sets those of [sets]. *)
 let keeper project stated ?(sets = []) lines =
+  let part, expected = says_in_order lines in
   let names = List.map fst stated in
   let says name = Printf.sprintf "Log.line (\"%s \" ^ Int.toString (Store.get %s))" name name in
   let to_set (name, number) = Printf.sprintf "Store.set (%s, %d)" name number in
@@ -1791,10 +1814,33 @@ let keeper project stated ?(sets = []) lines =
       Printf.sprintf "fun main {%s} = (%s)\n"
         (String.concat ", " (List.map (fun name -> name ^ " : Store.number") names))
         (String.concat "; " (List.map says names @ List.map to_set sets));
-    hands = ""; stop = None; lines }
+    hands = ""; stop = None; phone = ""; part; expected }
+
+(* A program that says the bytes [saved], of at most [most], and the number [other], which it
+   then sets; and that writes the bytes of a text, if one is given. *)
+let bytes_keeper ?(most = 6) ?writes other lines =
+  let part, expected = says_in_order lines in
+  let write text =
+    Printf.sprintf
+      "\n\
+      \  ; case Store.write (saved, String.toBytes \"%s\") of\n\
+      \      Ok () => () | Err Store.TooLong => Log.line (\"too long, \" ^ text saved)"
+      text
+  in
+  { project = "bytes"; file = Printf.sprintf "[store]\nsaved = { bytes = %d }\nother = 0\n" most;
+    text =
+      Printf.sprintf
+        "fun text saved = case String.fromBytes (Store.read saved) of SOME text => text | NONE => \"?\"\n\
+         fun main {saved : Store.bytes, other : Store.number} =\n\
+        \  ( Log.line (\"saved \" ^ text saved)\n\
+        \  ; Log.line (\"other \" ^ Int.toString (Store.get other))\n\
+        \  ; Store.set (other, %d)%s )\n"
+        other (Option.fold ~none:"" ~some:write writes);
+    hands = ""; stop = None; phone = ""; part; expected }
 
 (* The first block of each language in the design, which are the game's. *)
 let game_of design ~first ~hands lines =
+  let part, expected = says_in_order lines in
   let block language =
     let opening = "\n```" ^ language ^ "\n" in
     match Str.search_forward (Str.regexp_string opening) design 0 with
@@ -1805,11 +1851,22 @@ let game_of design ~first ~hands lines =
   in
   { project = "presses";
     file = Str.global_replace (Str.regexp "best = 0") ("best = " ^ string_of_int first) (block "toml");
-    text = block "sml"; hands; stop = Some 7000; lines }
+    text = block "sml"; hands; stop = Some 7000; phone = ""; part; expected }
+
+(* The programs of kept bytes that this test has as files. *)
+let program_file directory name = In_channel.with_open_bin (Filename.concat directory name) In_channel.input_all
+
+(* The lamp that keeps its color: what the phone writes, and the colors of the whole strip,
+   each from its first pixel on. *)
+let lamp ?(alter = fun text -> text) directory ~phone colors =
+  { project = "lamp"; file = program_file directory "lamp.toml";
+    text = alter (program_file directory "lamp.sml"); hands = ""; stop = None; phone;
+    part = "operation 1 of device 2 with (0 ";
+    expected = List.map (Printf.sprintf "with (0 %d)") colors }
 
 (* Each list is one memory.  What a start must say follows from the lines of the starts
    before it. *)
-let kept_over_starts design =
+let kept_over_starts design directory =
   let game = game_of design in
   let edited start = { start with text = "(* Another comment. *)\n" ^ start.text } in
   let trip = keeper "trip" in
@@ -1831,7 +1888,18 @@ let kept_over_starts design =
       [ trip [ ("far", 1); ("both", 0) ] ~sets:[ ("far", 11); ("both", 1) ] [ "far 1"; "both 0" ];
         trip [ ("near", 4); ("both", 0) ] ~sets:[ ("near", 40); ("both", 2) ] [ "near 4"; "both 1" ];
         trip [ ("far", 1); ("both", 0) ] [ "far 11"; "both 2" ];
-        trip [ ("near", 4); ("both", 0) ] [ "near 40"; "both 2" ] ] ) ]
+        trip [ ("near", 4); ("both", 0) ] [ "near 40"; "both 2" ] ] );
+    ( "bytes",
+      [ bytes_keeper ~writes:"longer" 1 [ "saved "; "other 0" ];
+        bytes_keeper ~most:5 2 [ "saved "; "other 1" ];
+        bytes_keeper 3 [ "saved longer"; "other 2" ];
+        keeper "bytes" [ ("saved", 7); ("other", 0) ] ~sets:[ ("other", 4) ] [ "saved 7"; "other 3" ];
+        bytes_keeper ~writes:"too long" 5 [ "saved longer"; "other 4"; "too long, longer" ];
+        bytes_keeper ~writes:"" 6 [ "saved longer"; "other 5" ];
+        bytes_keeper 7 [ "saved "; "other 6" ] ] );
+    ( "the lamp",
+      [ lamp directory ~phone:"ff8000," [ 0xff8000 ]; lamp directory ~phone:"-" [ 0xff8000 ];
+        lamp directory ~phone:"-" [ 0xff8000 ] ] ) ]
 
 let program_of_start { project; file; text; _ } =
   match Manifest.read ~path:(project ^ ".toml") file with
@@ -1840,41 +1908,147 @@ let program_of_start { project; file; text; _ } =
 
 (* The image of a program whose keys are those of its values' names left out. *)
 let without_names { project; _ } (program : App_programs.t) image =
-  let rekeyed image ({ name; _ } : Store_lines.number) =
+  let rekeyed image ({ name; _ } : Store_lines.line) =
     let key = Str.regexp_string (Store_needs.key ~project name) in
     Str.global_substitute key (fun _ -> Store_needs.key ~project "") image
   in
-  let image = List.fold_left rekeyed image program.manifest.store.numbers in
+  let image = List.fold_left rekeyed image program.manifest.store.lines in
   let sum_at = Image.header_crc32.offset in
   let summed = Bytes.of_string image in
   Bytes.set_int32_le summed sum_at 0l;
   Bytes.set_int32_le summed sum_at (Container.crc32 (Bytes.to_string summed));
   Bytes.to_string summed
 
-(* Runs the starts of a list one behind another over one memory. *)
-let keeps ?(altered = fun _ _ image -> image) ~runners ~work_dir run starts =
+(* The acts of a start over [memory], which are what the evaluator does too. *)
+let acts_of_start ?(altered = fun _ _ image -> image) ?(options = Driver.chosen) ?faults ~runners ~work_dir ~memory
+    run start =
+  let program = program_of_start start in
+  match build options program with
+  | Not_built text -> fail "not built: %s" text
+  | Image bytes ->
+      let image = image_file work_dir (altered start program bytes) in
+      let record =
+        recorded ~more:[ start.hands; ""; memory; start.phone ] ~runners ~image program.manifest.classes
+          { run with stop = start.stop }
+      in
+      judged ?faults (evaluated program) record;
+      List.map (fun { event; _ } -> App_run.describe_event event) record.lines
+
+let fresh_memory work_dir =
   let memory = Filename.concat work_dir "kept.range" in
   if Sys.file_exists memory then Sys.remove memory;
+  memory
+
+(* Runs the starts of a list one behind another over one memory. *)
+let keeps ?altered ~runners ~work_dir run starts =
+  let memory = fresh_memory work_dir in
   List.iteri
-    (fun index ({ hands; stop; lines; _ } as start) ->
-      let program = program_of_start start in
-      match build Driver.chosen program with
-      | Not_built text -> fail "start %d: not built: %s" index text
-      | Image bytes ->
-          let image = image_file work_dir (altered start program bytes) in
-          let record =
-            recorded ~more:[ hands; ""; memory ] ~runners ~image program.manifest.classes { run with stop }
-          in
-          judged (evaluated program) record;
-          let acts = List.map (fun { event; _ } -> App_run.describe_event event) record.lines in
-          let found = List.filter (contains ~part:" says ") acts in
-          let expected = List.map (Printf.sprintf "says %S") lines in
-          if not (List.equal (fun act part -> contains ~part act) found expected) then
-            fail "start %d: %s: not %s" index (String.concat "; " found) (String.concat "; " expected))
+    (fun index ({ part; expected; _ } as start) ->
+      let found =
+        try List.filter (contains ~part) @@ acts_of_start ?altered ~runners ~work_dir ~memory run start
+        with Failed text -> fail "start %d: %s" index text
+      in
+      if not (List.equal (fun act part -> contains ~part act) found expected) then
+        fail "start %d: %s: not %s" index (String.concat "; " found) (String.concat "; " expected))
     starts
 
-let values_are_kept ~runners ~work_dir design =
-  let lists = kept_over_starts design in
+(* Whether a write of kept bytes, operation 1 of the device, was begun and not ended. *)
+let is_cut_in_a_write ~device acts =
+  let count act =
+    let part = Printf.sprintf " %s operation 1 of device %d " act device in
+    List.length (List.filter (contains ~part) acts)
+  in
+  count "opens" > count "closes"
+
+(* Two ends that are one value, over the two that an earlier calibration kept: whatever cuts a
+   new one short, each start and each process that begins again reads the two old ends or the
+   two new ones, and some cuts leave each.  The calibration is stopped behind one grant after
+   another around and within its write, as by the host.  A process that reads the ends, writes
+   them and reads them again from deeper calls faults where its stack ends, before the write or
+   behind it, for one size of that after another, and begins again.
+   None of its faults can lie within the write, where nothing of a program runs: that a holder
+   ended there leaves the value is test_store_devices.c's. *)
+let ends_are_of_one_calibration ~runners ~work_dir directory =
+  let calibrated ~stop (low, high) =
+    { project = "calibration"; file = program_file directory "calibration.toml";
+      text = program_file directory "calibration.sml";
+      hands = Printf.sprintf "0:1,3/2:100,%d,%d,%d,500" low low high;
+      stop = Some stop; phone = ""; part = ""; expected = [] }
+  in
+  let saying =
+    "fun say ends =\n\
+    \  case Store.read ends of\n\
+    \    <<low:u16, high:u16>> =>\n\
+    \      Log.line (Int.toString (U16.toInt low) ^ \" to \" ^ Int.toString (U16.toInt high))\n\
+    \  | _ => Log.line \"none\"\n"
+  in
+  let reading =
+    { (calibrated ~stop:0 (0, 0)) with
+      file = "[store]\nends = { bytes = 4 }\n"; hands = ""; stop = None;
+      text = saying ^ "fun main {ends : Store.bytes} = say ends\n" }
+  in
+  let faulting stack_bytes =
+    { reading with
+      file =
+        Printf.sprintf
+          "%s[[process]]\nentry = \"main\"\nstack_bytes = %d\non_fault = \"restart\"\nrestart_limit = 2\n\
+           restart_window_ms = 1000\n"
+          reading.file stack_bytes;
+      text =
+        saying
+        ^ "fun keep ends = ignore (Store.write (ends, Bytes.buildHeap <<200:u16, 900:u16>>))\n\
+           fun deeper (ends, 0) = (say ends; 0)\n\
+          \  | deeper (ends, n) = 1 + deeper (ends, n - 1)\n\
+           fun main {ends : Store.bytes} = (say ends; keep ends; ignore (deeper (ends, 4)))\n" }
+  in
+  let memory = fresh_memory work_dir in
+  let acts ?options ?faults run start = acts_of_start ?options ?faults ~runners ~work_dir ~memory run start in
+  let plain = List.hd runs in
+  ignore (acts plain (calibrated ~stop:150 (400, 800)) : string list);
+  let before = In_channel.with_open_bin memory In_channel.input_all in
+  (* The acts of a start that is cut, and whether the one behind it reads the new ends. *)
+  let cut ?options ?faults run start =
+    Out_channel.with_open_bin memory (fun channel -> Out_channel.output_string channel before);
+    let cut = acts ?options ?faults run start in
+    let is_new line =
+      if contains ~part:"\"400 to 800\"" line then false
+      else if contains ~part:"\"200 to 900\"" line then true
+      else fail "the ends are of no calibration: %s" line
+    in
+    let read acts = List.map is_new (List.filter (contains ~part:" says ") acts) in
+    ignore (read cut : bool list);
+    match read (acts plain reading) with
+    | [ is_new ] -> (cut, is_new)
+    | _ -> fail "the start behind a cut one does not read the ends once"
+  in
+  let hold what cuts =
+    let lies_behind is_new = List.exists (fun (_, read) -> read = is_new) cuts in
+    if not (lies_behind true && lies_behind false) then fail "%s lie all on one side of the write" what
+  in
+  List.iter
+    (fun fuel ->
+      let run = a_run ~pace:1 "app_runner_switch" ~fuel in
+      let stops = List.init 50 (fun more -> cut run (calibrated ~stop:(55 + more) (200, 900))) in
+      let what = Printf.sprintf "the stops under a grant of %d" fuel in
+      hold what stops;
+      if not (List.exists (fun (acts, _) -> is_cut_in_a_write ~device:1 acts) stops) then fail "%s: none came within the write" what)
+    [ 17; 19 ];
+  let run_of_stack more = cut ~options:(List.assoc "kept" builds) ~faults:true plain (faulting (28 + (4 * more))) in
+  let has_faulted (acts, _) = List.exists (contains ~part:"ends with the fault StackLimit") acts in
+  hold "the faults" (List.filter has_faulted (List.init 48 run_of_stack))
+
+(* The lamp that writes each value it reads, shown or not. *)
+let keeping_no_color text =
+  let moved = "\n                          ; ignore (Store.write (saved, value)) )" in
+  let behind = "\n       ; shine" in
+  let replaced what by text =
+    if not (contains ~part:what text) then fail "the lamp has no %S" what;
+    Str.replace_first (Str.regexp_string what) by text
+  in
+  replaced moved " )" text |> replaced behind ("\n       ; ignore (Store.write (saved, value))" ^ behind)
+
+let values_are_kept ~runners ~work_dir design directory =
+  let lists = kept_over_starts design directory in
   List.iter
     (fun (what, starts) ->
       List.iter
@@ -1887,6 +2061,14 @@ let values_are_kept ~runners ~work_dir design =
   (match keeps ~altered:without_names ~runners ~work_dir (List.hd runs) (List.assoc "names" lists) with
    | () -> fail "keys without the values' names are not caught"
    | exception Failed text when contains ~part:"says \"wide 10\": not" text -> ());
+  (* And a lamp whose write stands outside the match: dark after a phone's empty value. *)
+  (let starts =
+     [ lamp directory ~alter:keeping_no_color ~phone:"ff8000," [ 0xff8000 ]; lamp directory ~phone:"-" [ 0xff8000 ] ]
+   in
+   match keeps ~runners ~work_dir (List.hd runs) starts with
+   | () -> fail "a lamp that keeps no color is not caught"
+   | exception Failed text when contains ~part:"start 1: : not" text -> ());
+  ends_are_of_one_calibration ~runners ~work_dir directory;
   Printf.printf "app_differential: what %d programs keep is theirs in the next start\n%!"
     (List.fold_left (fun sum (_, starts) -> sum + List.length starts) 0 lists)
 
@@ -2025,7 +2207,7 @@ let () =
   (try screens_keep_two_words ~runners ~work_dir with Failed text -> failed "screens" text);
   (try sounds_are_read_in_place ~runners ~work_dir with Failed text -> failed "sounds" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
-  (try values_are_kept ~runners ~work_dir (read_file Sys.argv.(11)) with Failed text -> failed "kept values" text);
+  (try values_are_kept ~runners ~work_dir (read_file Sys.argv.(11)) Sys.argv.(12) with Failed text -> failed "kept values" text);
   (try
      texts_are_said ~runners ~work_dir;
      text_faults_are_caught ~runners ~work_dir

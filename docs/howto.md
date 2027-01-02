@@ -1937,11 +1937,16 @@ each test's comment names its seed).
   `App_fixture.kinds` (a changed declaration = new identification bytes there). Bluetooth's =
   `runtime/test/runner_bluetooth.{h,c}`: the image's requests bind them (settings too), over the
   store of `ports/bluetooth/`, w/ a phone that writes a fixed list, a step behind each `read` or
-  `count` (greatest length, none, one byte, two at once); program `device_apps/phone.sml`.
-  Kept values' = `runtime/test/runner_store.{h,c}`: the entry of `ports/store/` over a range that
-  `app_runner`'s last argument, STORE, keeps in a file from run to run; several starts over one
+  `count` (greatest length, none, one byte, two at once); program `device_apps/phone.sml`; or writes what
+  `app_runner`'s last argument, PHONE, says, each where the app waits for nothing else (`-`: nothing).
+  Kept values' = `runtime/test/runner_store.{h,c}`: the entries of `ports/store/` over a range that
+  `app_runner`'s argument STORE keeps in a file from run to run; several starts over one
   file = `kept_over_starts` in `app_differential.ml` (each start: project name, file, program, what
-  it must say), with the game that design 42 prints and the seed `without_names`.
+  it must do), with the game that design 42 prints, the lamp of `compiler/test/kept_values/`, and the
+  seeds `without_names` + `keeping_no_color`; the calibration there, stopped around + within its write,
+  and a process that faults beside one = `ends_are_of_one_calibration`. A unit's check knows an entry by
+  the release's row of its kind, and a runner's table of kinds has copies: `runner_show_entry`. Whose
+  process a device's line names = `runner_generation`, from the slots that the record names.
   What a call of an operation costs: `app_runner_counts` prints `started PC COUNT` for each
   instruction, over all processes and restarts (`counted_interp.c`; an instruction in steps
   counts once, by a record of each process), and `cost_of` in `app_differential.ml` takes the
@@ -6171,12 +6176,13 @@ Run from repo root.
   `Rows`. Pages as bytes for a reader + a writer: `spec/rows/cases/heads.dl`,
   `rows.dl`. Range (derived: store's end to the Bluetooth keys) + what may be
   asked of the loader there (`rows_request`) + report line `rows`: `spec/slot`.
-* Store, the kind: `basis/kinds/store.toml` (`Store.number`); the entry `STORE` of any board =
+* Store, the kinds: `basis/kinds/store.toml` (`Store.number`, `Store.bytes`; the Basis's own, `basis/store.sml`
+  over them); the entries `STORE` of any board =
   `runtime/ports/store/store_devices.{h,c}` (`smlm_store_devices_t`, one a board;
-  `SMLM_STORE_NUMBER_ENTRY` = its row; a port: `_open` before `smlm_start`, `_next` + `smlm_store_ended`
-  until the state leaves READING, then `_next` w/ the time before each `smlm_run`), its unit's check
+  `SMLM_STORE_NUMBER_ENTRY` + `SMLM_STORE_BYTES_ENTRY` = their rows, one unit; a port: `_open` before
+  `smlm_start`, `_next` + `smlm_store_ended` until the state leaves READING, then `_next` w/ the time before each `smlm_run`), its unit's check
   `store_check.{h,c}`. Tests `test_store_devices` (hand-assembled images, seeds
-  `_seed_without_RULE`; values by key; counts). The desk (`posix/board_desk.c`) has it with no memory
+  `_seed_without_RULE`, `_first_bytes`, `_in_place`, `_key_claimed`; values by key; edits of a line; counts). The desk (`posix/board_desk.c`) has it with no memory
   behind it: nothing is kept on the computer. 12 devices a process (`greatest_needs`), so 17 numbers
   need two processes.
 * Store, runtime (library `smlm_store`, freestanding, no effect): `runtime/src/store.c` = one snapshot

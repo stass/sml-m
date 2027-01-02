@@ -40,13 +40,16 @@
 #include <stdint.h>
 
 #include "admission.h"
+#include "peers.h"
 #include "smlmicro.h"
 
 /* Where a project file puts the panel of color LEDs. */
 #define	RUNNER_PANEL	"HUB75"
 
 enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2,
-	RUNNER_REQUESTED_ENTRIES = RUNNER_BLUETOOTH_ENTRIES + 1,
+	RUNNER_STORE_ENTRIES = 2,
+	RUNNER_REQUESTED_ENTRIES = RUNNER_BLUETOOTH_ENTRIES +
+	    RUNNER_STORE_ENTRIES,
 	RUNNER_PADS = 5 };
 
 typedef struct {
@@ -103,5 +106,13 @@ bool	runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
  * is kept.  False where it is not of this form.
  */
 bool	runner_hands(const char *text);
+
+/*
+ * The generation of the process in the slot, for the lines of what it asks the devices: that
+ * of the slots that the record of an app names here at each turn, and 0 in a runner that
+ * names none and runs each process once.
+ */
+uint32_t	runner_generation(uint32_t slot);
+void	runner_name_slots(const smlm_process_slot_t *slots);
 
 #endif /* !SMLM_RUNNER_DEVICES_H */

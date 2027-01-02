@@ -119,23 +119,24 @@ let canonical_form () =
   Alcotest.(check bool) "the Basis's own" true
     (read ("basis = true\n" ^ bus) = { (read bus) with basis = true })
 
+let bounds_of kind =
+  List.filter_map
+    (fun ({ parameter; values; _ } : Kind.parameter) ->
+      match values with
+      | Flag -> None
+      | Integers { least; greatest; _ } -> Some (parameter, (Int64.to_int least, Int64.to_int greatest))
+      | Bytes { least; greatest } -> Some (parameter, (least, greatest))
+      | Words _ | Pad _ -> Alcotest.fail "a word or a pad")
+    (Kind.named (Basis.kinds ()) kind).parameters
+
+let same_bounds = Alcotest.(check (list (pair string (pair int int))))
+
 (* What the board's own check, the driver and the build take from the
    specification of Bluetooth is what the declaration admits.  An advertisement
    that is a setting has data of no bytes and no key. *)
 let bounds_of_bluetooth () =
   let declared kind = Kind.named (Basis.kinds ()) ("Bluetooth." ^ kind) in
-  let bounds kind =
-    List.filter_map
-      (fun ({ parameter; values; _ } : Kind.parameter) ->
-        match values with
-        | Flag -> None
-        | Integers { least; greatest; _ } ->
-          Some (parameter, (Int64.to_int least, Int64.to_int greatest))
-        | Bytes { least; greatest } -> Some (parameter, (least, greatest))
-        | Words _ | Pad _ -> Alcotest.fail "a word or a pad")
-      (declared kind).parameters
-  in
-  let same = Alcotest.(check (list (pair string (pair int int)))) in
+  let bounds kind = bounds_of ("Bluetooth." ^ kind) and same = same_bounds in
   let identifier = Bluetooth.(identifier_bytes, identifier_bytes) in
   same "a characteristic"
     [ ("bytes", (1, Bluetooth.value_bytes)); ("description", (0, Bluetooth.description_bytes));
@@ -152,6 +153,12 @@ let bounds_of_bluetooth () =
   let same = Alcotest.(check (pair (list string) bool)) in
   same "who holds a characteristic" ([ "identifier"; "service" ], false) (held "characteristic");
   same "who holds the advertisement" ([], true) (held "advertisement")
+
+(* And what they take from that of the store. *)
+let bounds_of_the_store () =
+  let key = ("key", (Store.key_bytes, Store.key_bytes)) in
+  same_bounds "a number" [ ("first", (-0x80000000, 0x7fffffff)); key ] (bounds_of "Store.number");
+  same_bounds "bytes" [ ("bytes", (1, Store.greatest_bytes)); key ] (bounds_of "Store.bytes")
 
 let untold =
   [ ("a comment", swapped "[kind.device]\n" "# a bus\n[kind.device] # of parts\n");
@@ -238,7 +245,8 @@ let release () =
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");
       ("Pwm.output", "4c63ee040962afcc"); ("Samples.output", "674fea5b6207aa29");
-      ("Spi.device", "3cdae8134c52cf55"); ("Store.number", "0000838de656102f");
+      ("Spi.device", "3cdae8134c52cf55"); ("Store.bytes", "10026e9963145626");
+      ("Store.number", "0000838de656102f");
       ("Stream.reader", "3764550f262411cc");
       ("Stream.writer", "83ec1d31ecf163f0"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
     (List.concat_map
@@ -579,6 +587,7 @@ let () =
           Alcotest.test_case "what identifies a kind" `Quick what_identifies;
           Alcotest.test_case "the release's kinds" `Quick release;
           Alcotest.test_case "the bounds of Bluetooth" `Quick bounds_of_bluetooth;
+          Alcotest.test_case "the bounds of the store" `Quick bounds_of_the_store;
           Alcotest.test_case "refusals" `Quick refused;
           Alcotest.test_case "hostile names" `Quick hostile_names;
           Alcotest.test_case "the kinds of a build" `Quick of_a_build;

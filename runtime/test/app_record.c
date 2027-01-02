@@ -14,6 +14,7 @@
 #include "app_record.h"
 #include "mailbox.h"
 #include "peers.h"
+#include "runner_devices.h"
 #include "runner_start.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
@@ -588,7 +589,10 @@ recorded_call(const smlm_peers_t *peers, const smlm_process_slot_t *s,
 	static uint32_t *ran;
 	const uint32_t slot = (uint32_t)(s - peers->slots);
 
-	if (fuel.raw == 0 || s->restarts == NULL)
+	if (fuel.raw == 0)
+		return;
+	runner_name_slots(peers->slots);
+	if (s->restarts == NULL)
 		return;
 	if (ran == NULL)
 		ran = calloc(peers->slot_count, sizeof(*ran));

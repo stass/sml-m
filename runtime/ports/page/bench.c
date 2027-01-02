@@ -40,6 +40,8 @@ number_of(smlm_page_kind_t kind)
 		return (SMLM_KINDS_KIND_Samples_output);
 	case SMLM_PAGE_KIND_SPI_DEVICE:
 		return (SMLM_KINDS_KIND_Spi_device);
+	case SMLM_PAGE_KIND_STORE_BYTES:
+		return (SMLM_KINDS_KIND_Store_bytes);
 	case SMLM_PAGE_KIND_STORE_NUMBER:
 		return (SMLM_KINDS_KIND_Store_number);
 	case SMLM_PAGE_KIND_STREAM_READER:

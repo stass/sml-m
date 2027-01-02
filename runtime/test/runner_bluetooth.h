@@ -14,7 +14,8 @@
  * that it may write: a value as long as the line lets it be; one of no bytes; one of
  * one byte; and at last two of the greatest length behind one answer, no two of the
  * same bytes.  So a program that waits for a phone's write gets each in turn, the
- * last two under one message, and what it reads begins with the first value.
+ * last two under one message, and what it reads begins with the first value.  A phone
+ * that is told what to write (runner_phone()) writes that and nothing else.
  *
  * Openings and closes are printed as those of runner_streams.h are, and a count as a
  * call.
@@ -23,6 +24,7 @@
 #ifndef SMLM_RUNNER_BLUETOOTH_H
 #define SMLM_RUNNER_BLUETOOTH_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "bluetooth_devices.h"
@@ -45,6 +47,16 @@ extern runner_advertisement_t	runner_advertisement;
 
 /* The two entries that a board has under the name BLUETOOTH. */
 extern const smlm_device_t	runner_bluetooth[RUNNER_BLUETOOTH_ENTRIES];
+
+/*
+ * Tells the phone its writes, all to the image's first characteristic: bytes in lower
+ * hexadecimal digits, and a comma between two, where nothing stands for no bytes; or a
+ * hyphen for no write.  False for another text.
+ */
+bool	runner_phone(const char *writes);
+
+/* The next of those, for a program that waits for nothing else; false once none is left. */
+bool	runner_phone_writes(void);
 
 /* A board's check of its radio, for the unit of both. */
 smlm_unit_check_t		runner_bluetooth_check;

@@ -1,0 +1,10 @@
+libraries = ["strip"]
+
+[devices]
+strip = "P1.11"
+
+[bluetooth.service.lamp]
+color = { bytes = 3, phone = ["read", "write"] }
+
+[store]
+saved = { bytes = 3 }

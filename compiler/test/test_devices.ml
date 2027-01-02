@@ -344,11 +344,11 @@ let library_over_a_kind () =
      Lamp.light * bool; the first value is a Lamp.light, where a Pin.output belongs"
     "fun main ({lamp} : {lamp : Lamp.light}) = Pin.set (lamp, true)\n"
 
-(* What a program has of Bluetooth: the two types, which are devices that it may
+(* What a program has of Bluetooth, and the same of Store: the two types, which are devices that it may
    watch, [count], and calls that copy whole values.  What the kind lends is no
    program's: a name of it is refused, or is another function, and is the kind's
    where the made structure is handed to the program as any other. *)
-let bluetooth () =
+let the_basis_s_own () =
   let typed kinds text =
     Result.bind
       (Result.map_error Parse.describe (Parse.program ~path:"p.sml" text))
@@ -379,6 +379,12 @@ let bluetooth () =
        "p.sml:1:80: type mismatch in the argument of `Bluetooth.count`: expected \
         Bluetooth.characteristic, found Bluetooth.advertisement")
     "fun main ({data} : {data : Bluetooth.advertisement}) = ignore (Bluetooth.count data)\n";
+  is released "a kept value" (Ok ())
+    "fun again (best : Store.number, saved : Store.bytes) =\n\
+    \  let val value : bytes = Store.read saved in\n\
+    \    Store.set (best, Store.get best + 1);\n\
+    \    case Store.write (saved, value) of Err Store.TooLong => false | Ok () => true\n\
+    \  end\n";
   let made_visible =
     List.map (fun structure -> { structure with Device_kind.basis = false }) released
   in
@@ -387,6 +393,7 @@ let bluetooth () =
       is released text (Error refusal) text;
       is made_visible (text ^ ", unhidden") (Ok ()) text)
     [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: `Bluetooth` has no structure `Read`");
+      ("val e = Store.Write.Busy\n", "p.sml:1:9: `Store` has no structure `Write`");
       ("fun first c = Bluetooth.read (c, fn view => U8.toInt (Bytes.sub (view, 0)))\n",
        "p.sml:1:30: type mismatch in the argument of `Bluetooth.read`: expected \
         Bluetooth.characteristic, found 'a * (bytes -> int); `Bluetooth.read` takes one value, \
@@ -561,5 +568,5 @@ let () =
       ( "a library over a kind",
         [ Alcotest.test_case "what a program has of it" `Quick library_over_a_kind;
           Alcotest.test_case "the made structure" `Quick made_structure_hidden;
-          Alcotest.test_case "Bluetooth's" `Quick bluetooth ] );
+          Alcotest.test_case "Bluetooth's and the store's" `Quick the_basis_s_own ] );
       ("operations", [ Alcotest.test_case "no form carries an address" `Quick no_address ]) ]

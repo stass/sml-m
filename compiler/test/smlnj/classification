@@ -475,6 +475,10 @@ rev pair NJ.List.rev
 round pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.round r)))
 size pair NJ.String.size
 str pair fn x => Oracle.utf8 (NJ.String.str x)
+Store.get added SML/M's devices, which SML lacks
+Store.read added SML/M's devices, which SML lacks
+Store.set added SML/M's devices, which SML lacks
+Store.write added SML/M's devices, which SML lacks
 String.append pair NJ.String.^
 String.collate pair fn cmp => fn p => (case NJ.String.collate (fn q => case cmp q of LESS => NJ.General.LESS | EQUAL => NJ.General.EQUAL | GREATER => NJ.General.GREATER) p of NJ.General.LESS => LESS | NJ.General.EQUAL => EQUAL | NJ.General.GREATER => GREATER)
 String.concat pair NJ.String.concat

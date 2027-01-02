@@ -2812,16 +2812,23 @@ add_executable(fuzz_store_seeds fuzz_store_seeds.c)
 target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
 
 # The check of the unit of kept values without one of its rules, by the rule's number
-# (ports/store/store_check.h).
-foreach(row IN ITEMS "1|test_second_app" "2|test_past_the_room" "3|test_key_twice")
+# (ports/store/store_check.h); bytes that are too long and are kept as far as they have room;
+# a write into the value itself; and a save that leaves out what stands under the key of a line that does not admit it.
+foreach(row IN ITEMS
+    "without_1|test_second_app|SMLM_STORE_CHECK_SEED_WITHOUT=1"
+    "without_2|test_past_the_room|SMLM_STORE_CHECK_SEED_WITHOUT=2"
+    "without_3|test_key_twice|SMLM_STORE_CHECK_SEED_WITHOUT=3"
+    "first_bytes|test_calls_of_bytes|SMLM_STORE_DEVICES_SEED_FIRST_BYTES"
+    "in_place|test_calls_of_bytes|SMLM_STORE_DEVICES_SEED_IN_PLACE"
+    "key_claimed|test_edits_of_a_line|SMLM_STORE_SEED_KEY_CLAIMED")
 	string(REPLACE "|" ";" row "${row}")
-	list(GET row 0 rule)
+	list(GET row 0 seed)
 	list(GET row 1 case)
-	set(name test_store_devices_seed_without_${rule})
-	add_executable(${name} test_store_devices.c)
+	list(GET row 2 definition)
+	set(name test_store_devices_seed_${seed})
+	add_executable(${name} test_store_devices.c ${SMLM_STORE_SOURCES})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-	target_compile_definitions(${name} PRIVATE
-	    SMLM_STORE_CHECK_SEED_WITHOUT=${rule})
+	target_compile_definitions(${name} PRIVATE ${definition})
 	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables
 	    smlm_trace_readers smlm_store_devices smlm_container_samples smlmicro)
 	add_test(NAME ${name} COMMAND ${name} ${case})

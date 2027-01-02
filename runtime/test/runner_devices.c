@@ -34,7 +34,6 @@
 #include "smlm_kind_Stream_reader.h"
 #include "smlm_kind_Stream_writer.h"
 #include "smlm_kinds.h"
-#include "store_check.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	I2C_DEVICE_ID	{ 0x55, 0xfd, 0xb3, 0x2c, 0x05, 0x43, 0x3f, 0xc1 }
@@ -49,8 +48,8 @@
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 	COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
-	PROBE, PULSE_LINE, SAMPLES_OUTPUT, SPI_DEVICE, STORE_NUMBER, STREAM_READER,
-	STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
+	PROBE, PULSE_LINE, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
+	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
 static const smlm_operation_t analog_operations[] = {
@@ -147,13 +146,27 @@ words(uint32_t first, uint32_t second)
 	return ((uint64_t)second << 32 | first);
 }
 
+static const smlm_process_slot_t *named_slots;
+
+void
+runner_name_slots(const smlm_process_slot_t *slots)
+{
+	named_slots = slots;
+}
+
+uint32_t
+runner_generation(uint32_t slot)
+{
+	return (named_slots == NULL ? 0 : named_slots[slot].generation);
+}
+
 static void
 print_call(void *state, uint32_t operation)
 {
 	const runner_device_state_t *device = state;
 
-	printf("%" PRIu32 " 0 called %" PRIu32 " %" PRIu32, device->slot,
-	    device->place, operation);
+	printf("%" PRIu32 " %" PRIu32 " called %" PRIu32 " %" PRIu32,
+	    device->slot, runner_generation(device->slot), device->place, operation);
 }
 
 /*
@@ -570,7 +583,7 @@ enum { PLAIN_UNIT, RADIO_UNIT, SELECT_UNIT, LISTENED_UNIT, TRIGGER_UNIT,
 	SCREEN_SELECT_UNIT, KEPT_UNIT, RUNNER_UNITS };
 static const smlm_unit_t runner_units[RUNNER_UNITS] = {
 	[RADIO_UNIT] = { .check = runner_bluetooth_check },
-	[KEPT_UNIT] = { .check = smlm_store_check } };
+	[KEPT_UNIT] = { .check = runner_store_check } };
 
 /* A chip that warms by 0.625 degrees a reading, from 1.25 below zero on. */
 static uint64_t
@@ -816,7 +829,7 @@ add_requested(runner_devices_t *d, uint32_t at)
 	for (uint32_t i = 0; i < RUNNER_REQUESTED_ENTRIES; i++) {
 		const bool is_radio = i < RUNNER_BLUETOOTH_ENTRIES;
 		const smlm_device_t *entry = is_radio ? &runner_bluetooth[i] :
-		    &runner_store;
+		    &runner_store[i - RUNNER_BLUETOOTH_ENTRIES];
 
 		d->devices[at + i] = *entry;
 		/* An entry's kind is a row of the table that is configured. */
@@ -898,7 +911,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_sections_t judged = *sections;
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
-	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0, numbers = 0;
+	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0, values = 0;
 	bool select_held = false, pulse_held = false;
 	bool screen_held = false, sound_held = false;
 
@@ -912,6 +925,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	add_pulse_line();
 	runner_kinds[SAMPLES_OUTPUT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Samples_output];
+	runner_kinds[STORE_BYTES] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Store_bytes];
 	runner_kinds[STORE_NUMBER] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Store_number];
 	runner_kinds[STREAM_READER] =
@@ -951,10 +966,9 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				runner_advertisement.device = held;
 				continue;
 			}
-			if (of == STORE_NUMBER) {
-				if (numbers == runner_store.places)
+			if (of == STORE_BYTES || of == STORE_NUMBER) {
+				if (!runner_store_hold(values++, &held))
 					return (false);
-				runner_store_hold(numbers++, &held);
 				continue;
 			}
 			is_screen = is_color_screen(&need, of);

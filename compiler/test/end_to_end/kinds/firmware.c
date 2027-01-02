@@ -95,6 +95,7 @@ test_table(void)
 		{ DEVICE(Pwm_output) },
 		{ DEVICE(Samples_output), .scopes = smlm_kinds_fakescopes_Samples_output },
 		{ DEVICE(Spi_device), .scopes = smlm_kinds_fakescopes_Spi_device },
+		{ DEVICE(Store_bytes), .scopes = smlm_kinds_fakescopes_Store_bytes },
 		{ DEVICE(Store_number) },
 		{ DEVICE(Stream_reader),
 		    .scopes = smlm_kinds_fakescopes_Stream_reader },

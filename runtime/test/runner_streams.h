@@ -54,4 +54,12 @@ void	runner_print_bytes(const char *how, const uint8_t *bytes,
 void	runner_print_opening(const runner_device_state_t *device,
 	    uint32_t operation, uint64_t answer, const smlm_lent_t *lent);
 
+/*
+ * A board's check knows an entry by its kind's row of the release's table, and a runner's
+ * table of kinds has a copy of that row: the binding gets the one of the count entries that
+ * its own is a copy of, which names the row itself.
+ */
+void	runner_show_entry(const smlm_device_t entries[], uint32_t count,
+	    smlm_unit_binding_t *binding);
+
 #endif /* !SMLM_RUNNER_STREAMS_H */

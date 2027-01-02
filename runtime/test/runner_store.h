@@ -5,7 +5,7 @@
  */
 
 /*
- * The runners' STORE: a board's own entry of kept values (ports/store/store_devices.h)
+ * The runners' STORE: a board's own entries of kept values (ports/store/store_devices.h)
  * over a range in memory, which a run may take from a file and leave there for the next
  * one, as a board keeps it between two starts.  An erase makes every bit of a unit one
  * and a write makes bits zero, so a write into a slot that no erase came before shows.
@@ -22,8 +22,11 @@
 #include "runner_devices.h"
 #include "smlmicro.h"
 
-/* The entry; its kind is the release's row, and its unit is for the caller to state. */
-extern const smlm_device_t	runner_store;
+/* The entries; their kinds are the release's rows, and their unit is the caller's to state. */
+extern const smlm_device_t	runner_store[RUNNER_STORE_ENTRIES];
+
+/* A board's check of what it keeps, for the unit of both. */
+smlm_unit_check_t		runner_store_check;
 
 /*
  * Takes the range from the file at path, and has it written there by
@@ -35,8 +38,11 @@ bool	runner_store_open(const char *path);
 /* A start: no value, with a clock of hz ticks a second. */
 void	runner_store_begin(uint32_t hz);
 
-/* The holder of the value at a place, in the order of the image's needs. */
-void	runner_store_hold(uint32_t place, const runner_device_state_t *held);
+/*
+ * The holder of the value at a place, in the order of the image's needs.  False where a
+ * board keeps no such number of values.
+ */
+bool	runner_store_hold(uint32_t place, const runner_device_state_t *held);
 
 /* Carries out what the store asks for at the instant now: a start's reads, then saves. */
 void	runner_store_turn(uint64_t now);
