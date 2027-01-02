@@ -1,7 +1,9 @@
 (* The display of characters that the app runners play, by the library that ships: what a
-   person reads behind each print, whatever an earlier program left in the display, and what
-   a print makes of a part that fails or loses its power at each step.  A wrong answer is a
-   fault. *)
+   person reads behind each print, whatever an earlier program set in the display, and that a
+   print goes on until the display has the text.  A wrong answer is a fault.  What an earlier
+   program cut off is library_lcd_halves, and a part that fails or loses its power at each step
+   is library_lcd_unanswered, library_lcd_bus and library_lcd_power: under a small grant the
+   runner says more of all of them together than the test holds of one run. *)
 
 fun holds true = ()
   | holds false = General.unreachable ()
@@ -35,8 +37,6 @@ fun half (part, kind : u8, bits : u8) =
 fun command (part, byte) = (half (part, 0w0, U8.shiftRight (byte, 0w4)); half (part, 0w0, U8.andb (byte, 0wx0F)))
 
 fun shows (part, words) = holds (Result.isOk (Lcd.show (part, words)))
-fun fails (part, wanted : Lcd.error) =
-  holds (case Lcd.show (part, "lost") of Ok _ => false | Err error => error = wanted)
 
 val kit = ["21 C", "28 %", "", ""]
 
@@ -59,12 +59,6 @@ fun texts lcd =
     line (lcd, 0w1, Bytes.fromList (List.tabulate (20, fn _ => 0wxDF)))
   end
 
-(* Each half that an earlier program can have sent last, of a command or of a letter. *)
-fun halves (_, 16) = ()
-  | halves (lcd, bits) =
-      ( List.app (fn kind => (half (lcd, kind, U8.fromInt bits); shows (lcd, "21 C\n28 %"); reads (lcd, kit))) [0w0, 0w1]
-      ; halves (lcd, bits + 1) )
-
 (* The cursor shown, the letters to the left, the glass moved and moving, letters that are
    patterns, and eight wires. *)
 fun leftovers lcd =
@@ -74,26 +68,10 @@ fun leftovers lcd =
 (* The exchanges of one call. *)
 val exchanges = 15
 
-fun failures (lcd, whole) =
-  if whole = exchanges then ()
-  else
-    let
-      fun isRightAgain () = (shows (lcd, "21 C\n28 %"); reads (lcd, kit))
-    in
-      fated (lcd, whole, 0w1); fails (lcd, Registers.NoAnswer); isRightAgain ();
-      fated (lcd, whole, 0w3); fails (lcd, Registers.Bus); isRightAgain ();
-      fated (lcd, whole, 0w7); ignore (Lcd.show (lcd, "lost")); isRightAgain ();
-      failures (lcd, whole + 1)
-    end
-
 fun main {lcd : Lcd.display} =
   let
     val () = texts lcd
-    val () = halves (lcd, 0)
     val () = leftovers lcd
-    val () = failures (lcd, 0)
-    val () = fated (lcd, exchanges - 1, 0w6)
-    val () = fails (lcd, Registers.Unexpected)
 
     (* A print goes on until the display has the text. *)
     val () = fated (lcd, 0, 0w1)

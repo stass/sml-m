@@ -328,15 +328,18 @@ let image_file work_dir image =
   Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel image);
   path
 
+let output_limit = 16_000_000
+
 let output_of ~runners ~image run =
   match
     Spawn.run
       ~program:(Filename.concat runners run.runner)
       ~arguments:(image :: arguments_of run)
-      ~environment:[] ~output_limit:16_000_000 ~seconds:60.
+      ~environment:[] ~output_limit ~seconds:60.
   with
   | Ok { ending = Exited 0; output; truncated = false } -> output
   | Ok { ending = Timed_out; _ } -> fail "the runner did not end"
+  | Ok { truncated = true; _ } -> fail "the runner said more than %d bytes" output_limit
   | Ok { ending = Exited _ | Signaled _; output; _ } ->
       fail "the runner failed: %s" (String.escaped output)
   | Error reason -> fail "the runner cannot start: %s" reason

@@ -1,0 +1,8 @@
+libraries = ["lcd", "registers"]
+
+[devices]
+lcd = { at = "I2C", address = 0x27 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 8192

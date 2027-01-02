@@ -1382,7 +1382,6 @@ class ShippedLibraries
                                              "[half (kind, U8.shiftLeft (byte, 0w4)), half (kind, U8.andb (byte, 0wxF0))]"],
       "a letter whose kind comes with its first half" => ["Bytes.buildHeap <<(rest letter):u8>>\n               :: ", ""],
       "a command whose kind comes with its first half" => ["(resting :: command (U8.orb", "(command (U8.orb"],
-      "a half of an earlier program kept" => ["[eightWires, eightWires, half", "[eightWires, half"],
       "one line" => ["command 0wx28", "command 0wx20"],
       "letters that go as an earlier program had them" => [" command 0wx06,", ""],
       "a glass that an earlier program moved" => [", command 0wx02]", "]"],
@@ -1398,6 +1397,11 @@ class ShippedLibraries
       "any part taken for the display" => ["if U8.orb (wires, light) = light then", "if true then"] }.each do |what, change|
       caught("#{what}, of letters", acts_of(source, libraries: { "lcd" => [change] }, lines: SHOWN_LINES), &returns)
     end
+    halves = ->(**changes) { acts_of("#{source}_halves", lines: SHOWN_LINES, **changes) }
+    right = ->(acts) { acts.ending == ["returned"] }
+    holds("the letters behind a half", halves.(), &right)
+    caught("a half of an earlier program kept, of letters",
+           halves.(libraries: { "lcd" => [["[eightWires, eightWires, half", "[eightWires, half"]] }), &right)
     # A print is 15 exchanges, and the times of the display's sheet are before the first three.
     shows = lambda do |acts|
       prints = acts.timed_sent(1).each_slice(15).first(3)
