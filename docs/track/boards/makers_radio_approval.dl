@@ -3,11 +3,13 @@ item(id: :makers_radio_approval, title: "What the approvals of the micro:bit's r
   tag(name: :question).
   body(text: """
     Design 53 sends the signal that the makers' own software sends, at 0 dBm by default, at most at
-    their highest of 4 dBm, on their channels 0 to 83. No page of the makers that was found has the
+    their highest of 4 dBm, on their channels 0 to 83. Its texts
+    are their packets; its voice messages have the same signal in packets of 250 bytes in the place
+    of 32, a quarter of the air for a second. No page of the makers that was found has the
     board's approvals, so whether these cover every power and channel, and a firmware of ours, was
     not read. Options: as the makers offer them (recommended, since MakeCode and MicroPython offer
     the same to every owner of the board); or the default's 0 dBm and the channels away from the
     band's two ends alone, until the papers were read.
   """).
-  asks(question: "May a program choose the power and the channel of the micro:bit's radio over the same range as in MakeCode and MicroPython, though the board's approvals were not found? Recommended: yes.").
+  asks(question: "May a program choose the power and the channel of the micro:bit's radio over the same range as in MakeCode and MicroPython, voice messages in packets of 250 bytes among what it sends, though the board's approvals were not found? Recommended: yes.").
 }

@@ -2,7 +2,7 @@ item(id: :microbit_words_of_the_parts, title: "The words of a program for the mi
   serves(criterion: "0.1: every part of the micro:bit").
   tag(name: :question).
   body(text: """
-    Design 53 has the six programs whole. Its words, each recommended as it stands:
+    Design 53 has each program whole. Its words, each recommended as it stands:
     1. MICROPHONE, with Microphone.waitFor (microphone, 80) and Microphone.loudness, in decibels.
        The makers have 0 to 255, which means nothing on another board.
     2. Microphone.record (microphone, 4000), in thousandths of a second as Sound.tone has them,
@@ -16,6 +16,9 @@ item(id: :microbit_words_of_the_parts, title: "The words of a program for the mi
     5. Compass.start (motion, magnet) and Compass.heading, which is NONE until the board was
        turned every way.
     6. Grid.scanWithLight in the place of Grid.scan, and Grid.light, SOME of 0 to 255.
+    7. Voice.send (radio, recording) and Voice.heard (radio, 4000), which answers SOME sound once a
+       whole message came and NONE while none begins; the program's field is a Voice.radio, and
+       such a program sends no texts to MakeCode.
   """).
-  asks(question: "Are the words of design 53 yours: MICROPHONE with waitFor, loudness (decibels), record and recordWhile; RADIO with send, sendNumber, sendNamed, sendToPython and heard; LOGO and TOUCH0 to TOUCH2 with Touch.down; Compass.start and heading; Grid.scanWithLight and light? Recommended: yes to all six.").
+  asks(question: "Are the words of design 53 yours: MICROPHONE with waitFor, loudness (decibels), record and recordWhile; RADIO with send, sendNumber, sendNamed, sendToPython and heard; LOGO and TOUCH0 to TOUCH2 with Touch.down; Compass.start and heading; Grid.scanWithLight and light; Voice.send and heard? Recommended: yes to all seven.").
 }

@@ -2,17 +2,17 @@
 
 ## Decisions every reader needs
 
-- **Six parts of the board are still unused, and each becomes one or two words of a library**: the microphone as loudness, the makers' radio, the logo and the rings that feel a finger, the compass, recorded speech, and the brightness of the room. In that order of worth.
+- **Six parts of the board are still unused, and each becomes one or two words of a library**: the microphone as loudness, the makers' radio, the logo and the rings that feel a finger, the compass, recorded speech, and the brightness of the room. In that order of worth. **Together they are one showpiece, a voice message from board to board** ("Voice messages"), by which the design is measured.
 - **The radio speaks the makers' own language.** A text or a number goes to every board of a group, with no pairing. Boards with MakeCode and with MicroPython understand it and are understood. It lives in the firmware without Bluetooth, which the owner is asked to keep for it.
 - **Speech can be recorded, and a recording is a sound like any other.** `Microphone.record` answers a `Sound.sound`, which `Sound.play` plays. It lies in the heap of the process as a row of small blocks, each copied once on its way in and once on its way out. About nine seconds fit in a program that does little else, at 16,000 samples a second and four bits a sample.
 - **The codec is behind one seam and is open.** A program, the library's words and a kept sound do not know it. IMA ADPCM is the assumption of every figure here ("What a recording asks of a codec").
 - **A touched pad is used as a button is.** `Touch.down logo` stands where `Button.down a` stands, and the library `button` tells a press of either.
 - **The light beside the microphone is the board's own wiring.** It is fed by the pad that feeds the microphone, so no program can listen in the dark.
-- **Whatever the air brings is a stranger's bytes**, held to 32 at a time and eight at once. What a flood can cost the board is bounded, at 7 % of the processor, and no message of it is handed to a program that did not ask.
+- **Whatever the air brings is a stranger's bytes**, held to one short packet at a time, eight at once, and a length that the program states. What a flood can cost the board is bounded, at 7 % of the processor, and no message of it is handed to a program that did not ask.
 
 ## Context and requirements
 
-The owner, 1 January 2027: the microphone is for 0.1, everything of this popular board should be supported, and messages between boards are for 0.1. Section 36 has the board, its two firmwares and its memory. The waves, the speaker for tones and the contacts that measure a voltage are section 36's too. Section 49 has recorded sound and its speaker.
+The owner, 1 January 2027: the microphone is for 0.1, everything of this popular board should be supported, and messages between boards are for 0.1. Then, of recorded sound: "let's build a microbit to microbit messaging app that sends audio messages". Section 36 has the board, its two firmwares and its memory. The waves, the speaker for tones and the contacts that measure a voltage are section 36's too. Section 49 has recorded sound and its speaker.
 
 The reader to serve has a board, a cable and a wish of one sentence. What the two common systems give for it (read, not run; sources in Appendix C):
 
@@ -135,7 +135,7 @@ fun run self =
 fun main ((), self : int Process.mailbox) = run self
 ```
 
-All six were type-checked and built over stand-in libraries with these signatures. None has run on a board, and a stand-in does not say that a line of the project file is right.
+These six and the voice messages below were type-checked and built over stand-in libraries with these signatures. None has run on a board, and a stand-in does not say that a line of the project file is right.
 
 ## The microphone
 
@@ -193,15 +193,15 @@ That no sample is lost beside forced collections is measured and not derived ("V
 
 ### How long
 
-The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 58,000. A second process that states no heap halves both. Each block of 256 bytes takes 276 in the heap. Computed:
+The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 58,000. A second process that states no heap halves both. Each block of 244 bytes takes 264 in the heap. Computed:
 
 | Form | Bytes a second | Without Bluetooth | With it | What it keeps of a voice |
 |---|---|---|---|---|
-| 8 bits at 8,000 | 8,000 | 9.2 s | 6.7 s | A telephone's width: s and f are alike |
-| 8 bits at 11,000, as MakeCode | 11,000 | 6.7 s | 4.9 s | A little more |
+| 8 bits at 8,000 | 8,000 | 9.1 s | 6.7 s | A telephone's width: s and f are alike |
+| 8 bits at 11,000, as MakeCode | 11,000 | 6.6 s | 4.9 s | A little more |
 | 8 bits at 16,000, as section 49 | 16,000 | 4.6 s | 3.4 s | All that the loudspeaker can give, and more |
-| 4 bits at 8,000 | 4,055 | 18.1 s | 13.3 s | As the first, with a hiss behind loud words |
-| **4 bits at 16,000** | 8,111 | **9.0 s** | **6.6 s** | As the third, with that hiss |
+| 4 bits at 8,000 | 4,058 | 18.0 s | 13.2 s | As the first, with a hiss behind loud words |
+| **4 bits at 16,000** | 8,116 | **9.0 s** | **6.6 s** | As the third, with that hiss |
 
 **The rate is 16,000, as of every sound** (section 49). Two rates would be two forms of a block, a second filter on each side, and a question in the program. Nine seconds are twice what MakeCode gives. A half rate, for eighteen seconds, is the first thing to add if somebody asks for length, as a word of `record`. How each form sounds from this loudspeaker, which its maker tunes to 2,700 Hz [A8], is for an ear.
 
@@ -216,10 +216,11 @@ The codec is two functions behind the kinds `Samples.input` and `Samples.output`
 - **The last block says how many of its samples count**, by its length or in itself, so that a recording is as long as it was asked for and no piece of silence or noise is put behind it.
 - **Its state has a place**, the microphone's for the one way and the speaker's for the other, so a program that names neither pays nothing (section 13). What it needs to work in is counted with that: the seconds above shrink by it.
 - **Its work for a block fits where it is done.** One that takes some tens of cycles a sample is done in the driver's own handler. One that takes milliseconds a block needs a stack and a turn of its own below the engine, which the firmware then pays for always, and the row that brings it says so.
+- **A block fits one packet of the radio**, 244 bytes at the most ("Voice messages"), and a decoder can begin afresh behind one that is missing.
 - **Any bytes decode to samples.** A program can put any bytes into a block, so the decoder checks what it reads from them, ends, and stays within its memory for every input. It lands with a fuzz target.
 - **Its license lets it into a firmware**, and its code fits beside what the two firmwares have left of their 320 KiB.
 
-**IMA ADPCM is the assumption**: a block of 256 bytes holds 505 samples and needs nothing of the one before, a shorter last one tells its samples by its length, the state is two numbers, and the WAV format has the same block as its form 0x11, so a recording can leave the board as a file. SBC, LC3 and Opus are the others to weigh. The chip helps with none of them: its specification has blocks that carry samples, I2S and PDM, and the word codec does not occur in it [H87]. Which one it is stays open until each was measured for size, memory, instructions and sound (tracker `codec_of_recorded_speech`). A later change is a change of the driver and of the kind's two figures, and no program changes.
+**IMA ADPCM is the assumption**: a block of 244 bytes holds 481 samples, 30 ms, and needs nothing of the one before, a shorter last one tells its samples by its length, the state is two numbers, and the WAV format has such a block as its form 0x11, so a recording can leave the board as a file. SBC, LC3 and Opus are the others to weigh. The chip helps with none of them: its specification has blocks that carry samples, I2S and PDM, and the word codec does not occur in it [H87]. Which one it is stays open until each was measured for size, memory, instructions and sound (tracker `codec_of_recorded_speech`). A later change is a change of the driver and of the kind's two figures, and no program changes.
 
 **The same seam serves section 49.** A sound file could be put into the image in the codec's form, for twice the seconds or more in the same flash. That waits until flash is short.
 
@@ -318,6 +319,82 @@ One micro:bit and one Dongle are on the desk.
 
 What stays unproven: two micro:bits that send to each other at once, a V1, more than two boards, and distance.
 
+## Voice messages
+
+Hold A and speak. Let go, and it is sent. Every other board of the group that is not itself recording, sending or playing shows a mouth and says it. B says the last one again. Who holds A for longer sends four seconds at a time, with a gap of a second while they go out. `radio = "RADIO"` and `speaker = "SPEAKER"`, with the microphone, the two buttons and the LEDs as in the programs above, and the same program on each board:
+
+```sml
+val ear = Grid.picture ["01110", "10001", "00110", "00000", "00100"]
+val mouth = Grid.picture ["00000", "10001", "11111", "01110", "00000"]
+val dark = Grid.picture ["00000", "00000", "00000", "00000", "00000"]
+
+fun show picture = ignore (Grid.show (Services.screen, picture))
+
+fun run (given as {microphone, speaker, radio, a, b}, last) =
+  if Button.down a then
+    let
+      val () = show ear
+      val said = Microphone.recordWhile (microphone, 4000, fn () => Button.down a)
+    in
+      show dark;
+      Voice.send (radio, said);
+      run (given, last)
+    end
+  else if Button.down b then (Sound.play (speaker, last); run (given, last))
+  else
+    case Voice.heard (radio, 4000) of
+      SOME said => (show mouth; Sound.play (speaker, said); show dark; run (given, said))
+    | NONE => (Process.sleep (Time.fromMilliseconds 10); run (given, last))
+
+fun main (given : {microphone : Microphone.microphone, speaker : Sound.speaker,
+                   radio : Voice.radio, a : Pin.input, b : Pin.input}) =
+  run (given, Sound.tone (880, 200))
+```
+
+**What it asks of the parts is that a recording is a value.** What was recorded, what came and what is kept for B are each a `Sound.sound`, and no step copies more than it has to: a block goes from the microphone's place to the heap, from there to the radio's; on the other board from the radio's place to the heap, and from there to the speaker's. It is never joined to its neighbors or taken apart.
+
+**The library is `voice`**, with two functions:
+
+| Function | What it promises |
+|---|---|
+| `Voice.send : radio * sound -> unit` | Sends the recordings of a sound, block by block, and returns when the radio has accepted the last. A tone in it is not sent, since it is no recording |
+| `Voice.heard : radio * int -> sound option` | `NONE` where no message begins, after eight packets at the most. Where one begins, it stays until the message has ended, for no longer than so many thousandths of a second, and answers it, or `NONE` if too much of it was lost |
+
+### On the air
+
+**One block is one packet.** Packets of this size need a kind of their own, `Packet.blocks`, at the same entry `RADIO`: up to 250 bytes, at an address that is ours and not the makers'. The chip can hear long packets or MakeCode's and not both, since the length to which it cuts a packet is part of how MakeCode's are checked ("Who understands whom"). So a program has the one kind or the other, which the type of its field says, and a program of voice messages sends no texts to MakeCode.
+
+Cutting each block into nine of the makers' packets was the other way. Each packet would have to be taken within 4 ms or the next ones are lost, a block would be lost with any one of its nine, and a program in MicroPython that receives one stops with an error, since it takes every packet that is no text for a mistake [A7].
+
+**Boards with MakeCode or MicroPython are not disturbed**: another address is filtered by their radio itself, and no program of theirs is told. They do share the air. While a voice message is on its way, a packet of theirs that falls together with one of it is lost, about one in three for that second. Another channel avoids that.
+
+**Four seconds are 134 packets, a third of a second of air, sent in about one.** A packet of 250 bytes lasts 2.1 ms. The sender leaves 8 ms from one to the next, so the room of eight gives the other board 64 ms to take its turns, and the message is there in a quarter of the time that it was spoken in.
+
+**A packet says for itself where it belongs**: a number that the sender draws by chance for each message, which block it is, and how many there are. There is one hop and no second way, so blocks come in their order or not at all. The receiver keeps to these rules, and they are all:
+
+- *A message begins with its first block.* What comes of a message whose beginning was missed is dropped, and one call drops eight packets at the most before it answers `NONE`. So a sender of such blocks without a pause does not keep the program from its buttons.
+- *While a message comes, another one's blocks are dropped*, by its number. So two who speak at once do not mix; one of them is not heard.
+- *A block is kept once, and only in its place*: later than the last one, and at a place that lies within the length that the program allows. A block that is not full and not the last one counts as lost.
+- *It ends* with the last block, or at the last place that the program allows, or after a fifth of a second without a block of it, or once it has lasted as long on the way as it may sound, and never later.
+- *A message that lost more than a quarter is none*: of the blocks that it says it has, or of those that the program allows if these are fewer.
+- *What has waited in the radio's room for more than a fifth of a second is forgotten*, by the driver. It came while the program did something else, and what came behind it found no room. So a board that was busy misses a message and does not begin with its remains.
+
+**A lost block is a gap of silence of the same length**, 30 ms, so the voice keeps its pace. To ask for it again needs a way back, a receiver that remembers who asked, and a sender that keeps the message and waits; with several who listen it needs that for each. In one room few blocks are lost, and a word with one short gap is understood. If a board shows otherwise, the sender says each message twice before anybody asks for anything (tracker `voice_messages_unheard`).
+
+**What a stranger can make a board do** is bounded by the one number in the program. Its length in blocks is the most that is kept, 134 for four seconds, whatever a packet says of its number, its count or its size: a place has one block or silence. That is the heap of a recording of that length, and no longer is it played. A count in a packet only says when to stop sooner. Any bytes are samples to the decoder, and no louder than the port lets the loudspeaker be.
+
+One call is held up for that length at the most. The program is not freed by that from a stranger who begins message after message: between two calls it looks at its buttons once, so a button that is held is seen within four seconds, or eight behind a message that it plays, and a short tap is missed. In the use that it is made for it is about a second and the length of what is said. A program that must do more than that puts the radio into a process of its own. Nobody can be kept from saying something rude to every board of a group: a voice has no sender's name here, as a text has none, and everybody in range can listen to it.
+
+**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 35,400 bytes of the 79,000 above, less the radio's place. In the firmware with Bluetooth there is no such radio.
+
+### How it is heard with one board
+
+The Dongle is a **parrot**: its test firmware takes a voice message into its own memory and sends it back a second later. So one person with one micro:bit speaks to it and hears the answer: through the microphone and the loudspeaker once, and the radio both ways. It can leave out blocks that it was told to, say a message of a stranger's making, and send without a pause. That two micro:bits do it stays untried until there are two.
+
+### Later: to send while speaking
+
+A voice needs 33 packets a second, a fourteenth of the air, so a board could send each block as it is made, and the other could play it a quarter of a second behind. The length would have no bound and no memory, and B would have nothing to say again. Each part is there. What is new is a function that listens, sends and watches the button in one, and one that plays what is still coming, and what a pause in the air then sounds like. It is worth having, as a walkie-talkie, and it is another program. It waits until this one was heard.
+
 ## Touch
 
 **The logo and the three rings each have a resistor of 10 megohms to the supply** [H80]. Pulled low and let go, such a pad comes up within a fraction of a millisecond, and with a finger on it later, since a finger adds to what has to be filled. The makers measure that time [A4], and so does this.
@@ -363,6 +440,7 @@ The number has no unit, and which one is a room in the evening has to be tried. 
 | The microphone and a voltage on a contact | No, for now: one converter. Refused at the load, with both names |
 | The speaker for sounds and a wave on `P2`, or the speaker for tones | No: one unit of the chip (section 36). Refused at the load, with both names |
 | `RADIO` and `BLUETOOTH` | No: never in one firmware |
+| Texts to MakeCode and voice messages in one program | No: one radio, two kinds of packet |
 | A touch on a ring and anything else on it | No: one pad |
 | Light and the LEDs | Only so: it is the LEDs' process that measures |
 
@@ -376,8 +454,9 @@ None of the six takes a timer of the chip, of which the console, the serial line
 | The microphone has no supply without its light | The board's wiring | An entry for the pad 0.20 | A check of the table: no entry names the pad |
 | At the end of a holder the microphone rests | The kind has no end that goes on | A port that stops the converter and leaves the supply | The kind's conformance cases, a fault in the middle of a recording among them |
 | Every sample between two moments is in a block or in one loss | One writer, one reader, a run encoded once | A room that wraps | The scripted port, late at each point, against a plain count |
-| No more than 32 bytes of a packet are ever written or read | The chip's bound, and the length byte judged before it is used | A length byte believed: it can say 255, and MakeCode's says 35 | A scripted radio with every length, and MakeCode's own packet |
+| No more of a packet is written or read than its kind has: 32 bytes, or 250 of a voice message | The chip's bound, and the length byte judged before it is used | A length byte believed: it can say 255, and MakeCode's says 35 | A scripted radio with every length, and MakeCode's own packet |
 | A full room stops the receiver, and a reset starts it with an empty one | A take and a reset are all that start it | A handler that starts it again; a reset that empties a full room and leaves the receiver off | The flood's test: the handler's count stands still; a holder's end with a full room, behind which the next one hears |
+| A message from the air takes no more heap and no more time than the program's own bound, and without one a call ends after eight packets | A place within the bound is kept once; the time from the first is looked at with each block; what is dropped is counted | A list as long as a packet's count; a bound in samples, which short blocks never reach; a wait that each block begins anew | A parrot in software: every count and number, short blocks, a slow sender, a fast one with no first block, two at once, blocks doubled, left out and out of order |
 | A codec reads and writes its own block alone, for any bytes | Its checks; no count comes from the block | A step index taken as it came | The fuzz target |
 
 ## Failure handling
@@ -385,7 +464,7 @@ None of the six takes a timer of the chip, of which the console, the serial line
 - **No microphone answers**, since none can: silence is the lowest figure. A recording of a dead one is silence.
 - **A process that is late for longer than its free room lasts** loses samples. The recording is shorter by them, `take` says how many, and `record` says it with a line of the log.
 - **A message that is lost** is told to nobody. Whoever needs an answer sends one.
-- **The chip's check of a packet can be wrong.** An erratum of every revision says that a good packet may be reported as a bad one, with the very settings that the makers use [H89, 245]. Whether it happens here is the first thing to count on the board. If it does, the driver computes the check itself for a packet that the chip refused, within the bound above.
+- **The chip's check of a packet can be wrong.** An erratum of every revision says that a good packet may be reported as a bad one, with the very settings that the makers use [H89, 245]. Whether it happens here is the first thing to count on the board. If it does, the driver computes the check itself for a packet of 32 bytes that the chip refused, within the bound above. A packet of a voice message leaves the address out of its check, which the erratum does not touch.
 - **A sensor of the compass that fails** gives `NONE`, and is started again as `lsm303agr` does it.
 
 ## Security
@@ -394,13 +473,13 @@ None of the six takes a timer of the chip, of which the console, the serial line
 
 **The radio has no secret.** Everybody in range hears every message, and can send any, under any group. The group is a house number and no lock. So:
 
-- a message is a stranger's text: it is held to 32 bytes, each form is checked for its length before a byte of it is used, a name or a text that is not UTF-8 is `Other`, no form is taken for a sender's name, and on its way to a terminal it passes the log's escaping as every text does;
+- a message is a stranger's text: it is held to 32 bytes, and a voice to the rules of "On the air", each form is checked for its length before a byte of it is used, a name or a text that is not UTF-8 is `Other`, no form is taken for a sender's name, and on its way to a terminal it passes the log's escaping as every text does;
 - no message is ever acted on by the library: none of the makers' remote events is taken, no program is loaded by it, and nothing is answered by itself;
 - a program must not open a door for a text. The page says it, with an old message that is sent again as the reason why a secret word does not help.
 
 Nothing wireless in 0.1 has a key. A program's Bluetooth is as open: it pairs with nobody and encrypts nothing (section 31, "Security"). What must be safe from a stranger does not hang on either.
 
-**What is sent is what the makers' own software sends**, with the same signal, at its power and no more than its highest, on its channels. What their approvals of the radio cover was not read, since no page of theirs that was found has them (tracker `makers_radio_approval`).
+**What is sent is the makers' own signal**, at 1 Mbit a second, at their default power and no more than their highest, on their channels. A text is their packet too. A voice message is not: its packets are eight times as long, and they take a quarter of the air for a second. What their approvals of the radio cover was not read, since no page of theirs that was found has them (tracker `makers_radio_approval`).
 
 **Recorded blocks** are judged above, as any bytes that a program can make.
 
@@ -415,6 +494,7 @@ Each part on a host by its kind's conformance cases over a scripted port, in the
 | Touch | Each pad by a finger a hundred times, none missed and none added in an hour, on a cable and on a battery, beside Bluetooth | The longest of three looks |
 | Compass | Eight directions against a compass, flat and tilted by 30 degrees | The middle left at 0 |
 | Recording | A sentence is understood by a person who did not say it; as many seconds as the build says, beside the LEDs' process, with a collection forced in each second, lose no sample | A room of one block |
+| Voice messages | Through the parrot: a sentence of four seconds is understood; the same with every tenth block left out; the message is there within 1.5 s; a stranger's endless message ends at its bound | A wait that each block begins anew |
 | Light | A hand over the board, a lamp and a window give three figures in order; the LEDs are seen not to flicker | The columns left low |
 
 ## Costs
@@ -426,8 +506,10 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | Arena, for a program with a microphone | About 4,200 bytes: a room of eight blocks, and two runs of the converter at four times the rate |
 | Arena, for one with a speaker for sounds | Section 49's 5,180 bytes |
 | Arena, for the radio | About 700 bytes: eight packets in, four out, a run of each |
+| Arena, for the radio of voice messages | About 2,700 bytes: eight packets in, two out |
+| A voice message of four seconds | 134 packets, 35,400 bytes of heap on each board, 0.3 s on the air in 1.1 s |
 | Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
-| A second of recording | 32 blocks, 64 copies of a block there and back, 125 handlers |
+| A second of recording | 33 blocks, 66 copies of a block there and back, 125 handlers |
 | A message | One copy by the handler, one into the heap; at most 0.33 ms on the air, and the radio's turn to sending and back |
 | A program that names none of it | 0 bytes of arena. The firmware's flash grows by the drivers' code |
 
@@ -440,11 +522,12 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | 3 | Logo and rings | One row, M | A third button, in every second project |
 | 4 | Compass | One row, S | A library alone |
 | 5 | Recorded speech | Three rows, M each, behind the codec | By far the largest: the loudspeaker's port, the codec both ways, the library |
-| 6 | Light | One row, M | The least certain |
+| 6 | Voice messages | Three rows: M, S, M | The showpiece; needs 1, 2 and 5 and adds two functions, a kind and a page |
+| 7 | Light | One row, M | The least certain |
 
-**Recorded speech is as large as the next two together**, and it is the only one with an open choice. It is last but one so that it holds nothing up, and not because it matters least.
+**Recorded speech is as large as the next two together**, and it is the only one with an open choice. It stands behind the four so that it holds none of them up, and not because it matters less.
 
-What can be cut without a beginner missing it, in this order: the light; the touch of the rings, which leaves the logo; `recordWhile`; `sendNamed`. The radio is not to be cut, by the owner's decision.
+What can be cut without a beginner missing it, in this order: the light; the touch of the rings, which leaves the logo; `sendNamed`; the compass. The radio and the voice messages are not to be cut, by the owner's decision, and with them what they stand on.
 
 ## Alternatives considered
 
@@ -457,6 +540,8 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 | A kind for touch | Its own | *A `Pin.input` that reads low*: one word fewer in a program, and a kind whose promises, that it drives nothing and rests between reads, this pad breaks |
 | A voltage read in the middle of a run | Refused together | See "The microphone" |
 | The messages as the mail of a process | `heard`, and a watch | *A process that receives for the program and sends on*: each message copied twice more, a heap and a stack for it, and a mailbox that fills |
+| A voice in long packets or in the makers' | Long ones, at an address of ours | See "On the air" |
+| A lost block | Silence | *Asked for again*: a way back, and a memory of it on both sides. *The block before it once more*: a buzz where two are lost |
 | ESP-NOW, or Bluetooth's advertisements, as the way between boards | The makers' packet | Nobody's micro:bit speaks the one, and the other is 31 bytes in every second with a radio that is busy |
 | A driver for the LEDs that also measures light | The row's second kind | It is the owner's decision that the base is the pads (section 36) |
 
@@ -466,5 +551,5 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 2. **The codec** (tracker `codec_of_recorded_speech`).
 3. **How loud a voice is** behind a fixed factor, from half a meter and from a hand's width.
 4. **The loudspeaker** gives little below a kilohertz. A voice may be thin.
-5. **The words of a program** are the owner's to accept: those of the five libraries, the entries `MICROPHONE`, `RADIO`, `LOGO` and `TOUCH0` to `TOUCH2`, `Touch.down`, and decibels (tracker `microbit_words_of_the_parts`).
+5. **The words of a program** are the owner's to accept: those of the six libraries, the entries `MICROPHONE`, `RADIO`, `LOGO` and `TOUCH0` to `TOUCH2`, `Touch.down`, and decibels (tracker `microbit_words_of_the_parts`).
 6. **The chip's wrong check of a packet**, above (tracker `makers_radio_check_erratum`).

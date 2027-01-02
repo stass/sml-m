@@ -1,0 +1,12 @@
+item(id: :voice_messages_unheard, title: "How a voice message between micro:bits sounds, and how much of one is lost on the way", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    Design 53 sends a recording as a packet for each block of 30 ms, one each 8 ms, and puts silence
+    where one was lost. To see in plan row I1.14, through the parrot on the nRF52840 Dongle: how many
+    blocks are lost in one room, behind a wall, and beside a busy Wi-Fi; from what share of them on a
+    sentence is not understood; whether 64 ms are enough for a receiver that also lights the LEDs;
+    and how many texts a board with MicroPython on the same channel loses meanwhile. Two micro:bits
+    that speak to each other wait for a second one.
+  """).
+  idea(name: :each_message_twice, claim: "Where more than one block in twenty is lost, to send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Nothing was sent.").
+}
