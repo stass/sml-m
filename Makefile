@@ -472,6 +472,7 @@ stage-smlmc: kinds-c
 # Then every cell of the fonts against its file, and the images of programs that
 # use one (compiler/test/end_to_end/fonts.rb).
 BOARD_PROGRAMS = compiler/test/end_to_end/board_programs
+BOARD_RADIO_PROGRAMS = $(patsubst %,$(BOARD_PROGRAMS)/%.toml,count voice_sends voice_counts parrot)
 # The boards with a radio, each with the seeded fault of its table.
 BOARD_TAKES_RADIO = $(foreach board,microbit nrf52840dongle nrf54l15,board_takes_$(board) \
     board_takes_$(board)_seed_messages_in_radio)
@@ -546,14 +547,14 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
 	    docs/microbit.md docs/language/recording.md docs/language/microphone.md \
-	    $(BOARD_PROGRAMS)/count.toml \
+	    docs/language/voice.md $(BOARD_RADIO_PROGRAMS) \
 	    $(foreach program,battery beacon clap clock hearts lcd roll say_again thermometer weather,examples/$(program)/$(program).toml)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_nrf52840dongle' examples '$(abspath $(BUILD))/dongle-pages' \
-	    docs/dongle.md $(BOARD_PROGRAMS)/count.toml $(BOARD_PROGRAMS)/radio_lamp.toml
+	    docs/dongle.md $(BOARD_RADIO_PROGRAMS) $(BOARD_PROGRAMS)/radio_lamp.toml
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_nrf54l15' examples '$(abspath $(BUILD))/nrf54l15-pages' \
-	    docs/nrf54l15.md $(BOARD_PROGRAMS)/count.toml
+	    docs/nrf54l15.md $(BOARD_RADIO_PROGRAMS)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
 	    docs/t-deck.md

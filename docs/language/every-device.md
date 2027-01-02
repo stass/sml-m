@@ -307,6 +307,27 @@ A message is bytes: its form, and behind it what the form has. The forms are 1, 
 
 **Lesson:** [Messages from board to board](radio.md), with a library that makes the bytes.
 
+## Voices from board to board
+
+A `Packet.voice` sends recorded speech to every board of a group that listens, and hears theirs: a message of up to 255
+blocks, each a packet of its own. Its line states the group as that of messages does, and a program may have one of each:
+`voice = { at = "RADIO", group = 7 }`.
+
+A block is bytes: the number of its message, four bytes with the low one first; the group; which part of the message it is,
+from 0 on; of how many; 4; and behind them the block, up to 124 bytes, as `Samples.take` lends it.
+
+- `Packet.sendBlock (voice, fn room => Buffer.buildInto (room, <<number:u32le, 0:u8, part:u8, parts:u8, 4:u8, block:bytes>>))`
+  sends one, once. It is `Err Packet.SendBlock.Busy` while two are on their way. Draw the number by chance
+  (`Random.below`), another one for each message. The radio puts your group where the 0 is. What is no block is not sent.
+- `Packet.takeBlock (voice, fn block => ...)` lends the oldest block that came to the function, or is
+  `Err Packet.TakeBlock.Empty`. Eight wait at the most, one that is said twice comes twice, and anybody can send anything.
+- `Packet.dropVoice (voice, number)` says that a message is over for you: no more blocks of it come.
+- A watch tells of a block that came, and of room behind a `Busy`.
+- When the process ends, what it sent still goes out, and what came and was not taken is gone (`"drain"`).
+- **Boards:** those of messages, as `RADIO`. Nobody has tried it on a board yet.
+
+**Lesson:** [Your voice on the other board](voice.md), with a library that puts the blocks together.
+
 ## Timed pulses
 
 `Pulse.exchange (sonar, pulse, count)` sends one pulse of so many millionths of a second, and has the board write down

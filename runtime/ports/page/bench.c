@@ -30,6 +30,8 @@ number_of(smlm_page_kind_t kind)
 		return (SMLM_KINDS_KIND_I2c_device);
 	case SMLM_PAGE_KIND_PACKET_MESSAGES:
 		return (SMLM_KINDS_KIND_Packet_messages);
+	case SMLM_PAGE_KIND_PACKET_VOICE:
+		return (SMLM_KINDS_KIND_Packet_voice);
 	case SMLM_PAGE_KIND_PIN_INPUT:
 		return (SMLM_KINDS_KIND_Pin_input);
 	case SMLM_PAGE_KIND_PIN_OUTPUT:

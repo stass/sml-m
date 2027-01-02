@@ -371,6 +371,12 @@ tried it on a board yet.
 - A micro:bit with MakeCode or MicroPython does not hear these messages.
 - Anybody nearby can hear them and send some. Put no secret in one.
 
+## Your voice on somebody else's board
+
+Two micro:bits send each other what you say: hold A, speak, and let go.
+[Your voice on the other board](language/voice.md) has the program, and one that makes a Dongle say it again. Nobody has tried
+it on a board yet.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:

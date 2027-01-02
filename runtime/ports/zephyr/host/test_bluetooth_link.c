@@ -501,21 +501,21 @@ test_sending_waits_long(uint32_t gives_up)
 static void
 test_message_beside_mute_phone(uint32_t unused)
 {
-	static smlm_board_messages_t place;
+	static smlm_messages_device_t place;
 	static smlm_ready_t ready;
 	smlm_lent_t lent;
 
 	(void)unused;
-	smlm_messages_hold(&place, &ready, 0);
+	smlm_messages_hold(&place, &ready, 0, false);
 	meet();
 	CHECK(messages_script.listens);
 	phone_subscribes(0, true);
 	zephyr.sending_waits = zephyr.phone_is_mute = true;
 	writes(0, "a");
 	CHECK(zephyr.held);
-	CHECK(smlm_messages_lend_room(&place.messages, &lent));
+	CHECK(smlm_messages_lend_room(&place, &lent));
 	lent.room[0] = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT;
-	smlm_messages_accept(&place.messages, 1);
+	smlm_messages_accept(&place, 1);
 	for (uint32_t i = 0; i < 30; i++) {
 		pass(CONFIG_SYS_CLOCK_TICKS_PER_SEC / 100);
 		let_driver_run();

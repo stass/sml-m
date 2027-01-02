@@ -1,9 +1,10 @@
 # A message of each form: a text of a few letters, one without any and the longest;
 # a number, and two at the ends of what it can be; a number with a name, without
-# one and with the longest. And what comes
-# near to one: another length than the field's, another type, another
-# identifier, a form that is none, a part behind the last, a text in two parts, a
-# header that is cut, a byte more than the longest, and bytes behind the field.
+# one and with the longest; and blocks of a voice, one alone, the longest, and the last of
+# as many as there can be, without a byte. And what comes near to one: another length than
+# the field's, another type, another identifier, a form that is none, a part behind the
+# last, a text in two parts, a voice of no parts, a header that is cut, a byte more than the
+# longest, and bytes behind the field.
 message(name: :heart, form: :text, group: 7, number: 4027445505, part: 0, parts: 1, content: "6865617274").
 message(name: :empty, form: :text, group: 255, number: 0, part: 0, parts: 1, content: "").
 message(name: :longest, form: :text, group: 0, number: 258, part: 0, parts: 1,
@@ -22,6 +23,14 @@ message(name: :named_longest, form: :named, group: 7, number: 6, part: 0, parts:
 
 expected_message(message: :number, bytes: "1d21f353e9b91920359edc45abd0386c2a55020701000000000115000000").
 expected_message(message: :named, bytes: "2121f353e9b91920359edc45abd0386c2a550307040000000001feffffff74656d70").
+
+message(name: :voice, form: :voice, group: 7, number: 7, part: 0, parts: 1, content: "34120500").
+message(name: :voice_longest, form: :voice, group: 7, number: 8, part: 99, parts: 133,
+        content: "00070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d").
+message(name: :voice_last, form: :voice, group: 7, number: 4294967295, part: 254, parts: 255, content: "").
+
+expected_message(message: :voice, bytes: "1d21f353e9b91920359edc45abd0386c2a55040707000000000134120500").
+expected_message(message: :voice_last, bytes: "1921f353e9b91920359edc45abd0386c2a550407fffffffffeff").
 
 # An empty packet
 no_message(bytes: "").
@@ -51,6 +60,12 @@ no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a550100000000000000686561727
 no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5501000000000001016865617274").
 # A text in two parts
 no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5501000000000000026865617274").
+# A voice of no parts
+no_message(bytes: "1d21f353e9b91920359edc45abd0386c2a55040709000000000034120500").
+# A block behind the last of a voice
+no_message(bytes: "1d21f353e9b91920359edc45abd0386c2a55040709000000858534120500").
+# A block of a byte more than the longest
+no_message(bytes: "9621f353e9b91920359edc45abd0386c2a55040709000000000100070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d00").
 # A header that is cut
 no_message(bytes: "1821f353e9b91920359edc45abd0386c2a5501000000000000").
 # A byte more than the longest

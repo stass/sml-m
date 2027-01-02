@@ -211,6 +211,7 @@ say_kind(sink_t to, const project_need_t *need)
 	    { "Pin.input", "input pin" }, { "I2c.device", "I2C bus" },
 	    { "Spi.device", "SPI bus" },
 	    { "Packet.messages", "radio for messages" },
+	    { "Packet.voice", "radio for voices" },
 	    { "Pulse.line", "pulse recorder" },
 	    { "Samples.input", "microphone" },
 	    { "Samples.output", "speaker" },

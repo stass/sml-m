@@ -80,6 +80,7 @@ kind(name: :bluetooth_characteristic, text: "Bluetooth.characteristic", part: :n
 kind(name: :color_led_strip, text: "ColorLed.strip", part: :strip).
 kind(name: :i2c_device, text: "I2c.device", part: :none).
 kind(name: :packet_messages, text: "Packet.messages", part: :none).
+kind(name: :packet_voice, text: "Packet.voice", part: :none).
 kind(name: :pin_input, text: "Pin.input", part: :button).
 kind(name: :pin_output, text: "Pin.output", part: :light).
 kind(name: :pulse_line, text: "Pulse.line", part: :none).

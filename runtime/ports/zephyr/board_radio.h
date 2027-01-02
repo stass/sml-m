@@ -38,9 +38,11 @@
 #define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)
 #elif defined(SMLM_ZEPHYR_SEED_MESSAGES_IN_RADIO)
 /* Seeded fault: the radio's check has an entry that it is not for, and refuses all. */
-#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)	SMLM_MESSAGES_ENTRY(RADIO),
+#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)				\
+	SMLM_MESSAGES_ENTRY(RADIO), SMLM_VOICE_MESSAGES_ENTRY(RADIO),
 #else
-#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)	SMLM_MESSAGES_ENTRY(unit),
+#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)				\
+	SMLM_MESSAGES_ENTRY(unit), SMLM_VOICE_MESSAGES_ENTRY(unit),
 #endif
 
 #endif /* !SMLM_ZEPHYR_BOARD_RADIO_H */

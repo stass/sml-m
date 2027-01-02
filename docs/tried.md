@@ -119,6 +119,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `strip` | Raspberry Pi Pico W | `rainbow` on a kit's ring of 16 color LEDs, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
 | `tone` | not tried | | |
 | `veml7700` | not tried | | |
+| `voice` | not tried | | |
 
 ## What needs no library
 

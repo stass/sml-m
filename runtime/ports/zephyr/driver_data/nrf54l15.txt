@@ -17,7 +17,7 @@ firmware         -  modules/mbedtls/*
 
 analog          18  analog.c
 bluetooth     2485  bluetooth.c
-messages        82  messages.c
+messages       170  messages.c
 messages        42  time_kept.c
 inputs         300  input_driver.c
 pins            36  pins.c

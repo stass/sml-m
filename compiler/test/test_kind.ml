@@ -241,7 +241,8 @@ let release () =
     [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
       ("Bluetooth.characteristic", "19f7aa76f689300a");
       ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "55fdb32c05433fc1");
-      ("Packet.messages", "67c728eb148aaeea"); ("Pin.input", "94e37cae533467db");
+      ("Packet.messages", "67c728eb148aaeea"); ("Packet.voice", "6bee08162c3063d2");
+      ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");
       ("Pwm.output", "4c63ee040962afcc"); ("Samples.input", "1ab0d77b8593f669");

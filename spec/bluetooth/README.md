@@ -20,7 +20,7 @@ The program is `bluetooth.dl`. A case states one board: its apps in the order of
 | `check_rule`, `breaks`, `verdict` | The rules of the check, the bindings that break each, and the check's one answer | "The board judges the whole" |
 | `row_kind`, `stands_before`, `table_row` | The rows of the table in their order | "Two apps on one board", "Standard services" |
 | `answer`, `answered` | What a phone's read and write are answered | "What a characteristic is" |
-| `header_field`, `message_form`, `message_data` | Messages between boards: the header's places, the forms with the most and the least bytes of each, and the data of the advertisement that is a message | Design 53, "What is sent" |
+| `header_field`, `message_form`, `message_data` | Messages between boards: the header's places, the forms with the most and the least bytes of each and whether it is a voice's, and the data of the advertisement that is a message | Design 53, "What is sent" |
 | `read_message` | What the data of an advertisement is read as, which are a stranger's: one whole message or nothing | Design 53, "What is sent" |
 
 | Rule of the check | What it refuses |

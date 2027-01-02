@@ -22,7 +22,7 @@ enum {
 	GROUP = 7,
 	AIR_MS = 4,
 	PART_MS = SMLM_BLUETOOTH_MESSAGE_SPREAD_MS / SMLM_BLUETOOTH_MESSAGE_TIMES,
-	STARTS_MOST = 64,
+	STARTS_MOST = 2 * UINT8_MAX + 50,
 };
 
 static struct {
@@ -37,18 +37,27 @@ static struct {
 	uint32_t	turn_ms;	/* that an order for listening takes */
 	uint64_t	starts[STARTS_MOST];
 	uint32_t	numbers[STARTS_MOST];	/* the message of each start */
+	uint8_t		parts[STARTS_MOST];	/* and which part of it */
 	uint32_t	start_count;
 	uint32_t	number;			/* of the data that was laid */
+	uint8_t		part;
 	uint16_t	interval, window;
 	uint32_t	chance;
 	int32_t		locks;
 } radio;
 
-static smlm_board_messages_t	place;
+static smlm_messages_device_t	place;
 static smlm_ready_t		ready;
 static const smlm_device_t	entry = SMLM_MESSAGES_ENTRY(0);
 static const int64_t		parameters[] = {
 	[SMLM_KINDS_PARAMETER_Packet_messages_group] = GROUP
+};
+
+static smlm_messages_device_t	voice_place;
+static smlm_ready_t		voice_ready;
+static const smlm_device_t	voice_entry = SMLM_VOICE_MESSAGES_ENTRY(0);
+static const int64_t		voice_parameters[] = {
+	[SMLM_KINDS_PARAMETER_Packet_voice_group] = GROUP
 };
 
 /* ---- the port ---- */
@@ -126,6 +135,7 @@ smlm_zephyr_messages_lay(const uint8_t *data, uint32_t bytes)
 	radio.lays++;
 	(void)smlm_message_read(data, bytes, &header);
 	radio.number = header.number;
+	radio.part = header.part;
 	return (true);
 }
 
@@ -136,6 +146,7 @@ smlm_zephyr_messages_start(void)
 		return (false);
 	note_order();
 	radio.numbers[radio.start_count] = radio.number;
+	radio.parts[radio.start_count] = radio.part;
 	radio.starts[radio.start_count++] = radio.now;
 	radio.ends = radio.now + AIR_MS;
 	return (true);
@@ -216,10 +227,10 @@ send(bool once)
 	static const char said[] = "\1heart";
 	smlm_lent_t lent;
 
-	if (!smlm_messages_lend_room(&place.messages, &lent))
+	if (!smlm_messages_lend_room(&place, &lent))
 		return (false);
 	memcpy(lent.room, said, sizeof(said) - 1);
-	(once ? smlm_messages_accept_once : smlm_messages_accept)(&place.messages,
+	(once ? smlm_messages_accept_once : smlm_messages_accept)(&place,
 	    sizeof(said) - 1);
 	return (true);
 }
@@ -361,7 +372,7 @@ test_holder_ends(smlm_unit_t *unit)
 	begin();
 	SMLM_CHECK(unit, send(false));
 	pass(50);
-	smlm_messages_reset(&place.messages, smlm_messages_ends[0]);
+	smlm_messages_reset(&place, smlm_messages_ends[0]);
 	SMLM_CHECK(unit, send(false));
 	pass(600);
 	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, 2);
@@ -544,10 +555,279 @@ test_heard(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_messages_count().older, 1);
 	SMLM_CHECK(unit, ready.signaled != 0);
 	for (uint32_t i = 0; i < 2; i++) {
-		SMLM_CHECK(unit, smlm_messages_lend_oldest(&place.messages, &lent));
-		smlm_messages_taken(&place.messages, 0);
+		SMLM_CHECK(unit, smlm_messages_lend_oldest(&place, &lent));
+		smlm_messages_taken(&place, 0);
 	}
-	SMLM_CHECK(unit, !smlm_messages_lend_oldest(&place.messages, &lent));
+	SMLM_CHECK(unit, !smlm_messages_lend_oldest(&place, &lent));
+}
+
+/* ---- voices ---- */
+
+/* Texts and voices, each with a place of its own. */
+static void
+begin_both(void)
+{
+	begin();
+	voice_ready.signaled = 0;
+	voice_entry.configure(voice_entry.state, &voice_ready, &voice_place, voice_parameters,
+	    NULL, 0);
+}
+
+static bool
+send_block(uint32_t number, uint8_t part)
+{
+	smlm_message_header_t header = { .number = number, .part = part, .parts = 255,
+	    .form = SMLM_BLUETOOTH_MESSAGE_FORM_VOICE };
+	smlm_lent_t lent;
+
+	if (!smlm_messages_lend_room(&voice_place, &lent))
+		return (false);
+	memcpy(lent.room, &header.number, sizeof(header) - sizeof(header.content_bytes));
+	smlm_messages_accept(&voice_place, lent.length);
+	return (true);
+}
+
+/* A program that hands over so many blocks, each as soon as there is room. */
+static void
+speak(smlm_unit_t *unit, uint32_t number, uint8_t count)
+{
+	for (uint8_t part = 0; part < count; ) {
+		if (send_block(number, part))
+			part++;
+		else
+			pass(0);
+		SMLM_CHECK(unit, radio.now < 100000);
+	}
+}
+
+/* A block in each 10 ms, in its first half, all under one address and with one number. */
+static void
+test_voice_pace(smlm_unit_t *unit)
+{
+	enum { BLOCKS = 40 };
+	uint64_t from;
+
+	begin_both();
+	pass(10);		/* in which the receiver is turned on */
+	from = radio.now;
+	speak(unit, 77, BLOCKS);
+	pass(30);
+	SMLM_CHECK_EQ(unit, radio.start_count, BLOCKS);
+	SMLM_CHECK_EQ(unit, radio.hides, 1);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, BLOCKS);
+	for (uint32_t i = 0; i < BLOCKS; i++) {
+		const uint64_t part = from + i * SMLM_BLUETOOTH_VOICE_PACE_MS;
+
+		SMLM_CHECK_EQ(unit, radio.numbers[i], 77);
+		SMLM_CHECK_EQ(unit, radio.parts[i], i);
+		SMLM_CHECK(unit, radio.starts[i] >= part);
+		SMLM_CHECK(unit, radio.starts[i] < part + SMLM_BLUETOOTH_VOICE_DRAWN_MS + 1);
+	}
+	SMLM_CHECK_EQ(unit, radio.locks, 0);
+}
+
+/* No text comes into a voice, also where the program is late with a block, but behind it. */
+static void
+test_text_behind_voice(smlm_unit_t *unit)
+{
+	enum { BLOCKS = 10 };
+
+	begin_both();
+	speak(unit, 77, BLOCKS / 2);
+	SMLM_CHECK(unit, send(false));
+	pass(SMLM_BLUETOOTH_VOICE_HELD_MS);
+	for (uint8_t part = BLOCKS / 2; part < BLOCKS; part++) {
+		SMLM_CHECK(unit, send_block(77, part));
+		pass(SMLM_BLUETOOTH_VOICE_HELD_MS - 10);
+	}
+	SMLM_CHECK_EQ(unit, radio.start_count, BLOCKS);
+	pass(300);
+	SMLM_CHECK_EQ(unit, radio.start_count, BLOCKS + SMLM_BLUETOOTH_MESSAGE_TIMES);
+	for (uint32_t i = 0; i < radio.start_count; i++)
+		SMLM_CHECK_EQ(unit, radio.numbers[i] == 77, i < BLOCKS);
+	/* The text had an address of its own. */
+	SMLM_CHECK_EQ(unit, radio.hides, 2);
+}
+
+/* Where both wait they take turns, and a voice behind a voice leaves a text its own. */
+static void
+test_turns(smlm_unit_t *unit)
+{
+	enum { TIMES = SMLM_BLUETOOTH_MESSAGE_TIMES };
+	static const uint32_t voices[] = { 1, 1, 0, 2, 2, 0 };
+	uint32_t at = 0;
+
+	begin_both();
+	SMLM_CHECK(unit, send_block(1, 0) && send_block(1, 1));
+	SMLM_CHECK(unit, send(false) && send(false));
+	while (!send_block(2, 0))
+		pass(0);
+	while (!send_block(2, 1))
+		pass(0);
+	pass(800);
+	SMLM_CHECK_EQ(unit, radio.start_count, 4 + 2 * TIMES);
+	for (size_t i = 0; i < COUNT_OF(voices); i++) {
+		if (voices[i] != 0) {
+			SMLM_CHECK_EQ(unit, radio.numbers[at], voices[i]);
+			at++;
+			continue;
+		}
+		SMLM_CHECK(unit, radio.numbers[at] > 2);
+		SMLM_CHECK_EQ(unit, radio.numbers[at], radio.numbers[at + TIMES - 1]);
+		at += TIMES;
+	}
+	/* One address for each of the four, none of which goes out under another's. */
+	SMLM_CHECK_EQ(unit, radio.hides, 4);
+}
+
+/* A voice that the radio refuses for a second is given up whole, and the next one is not. */
+static void
+test_voice_refused(smlm_unit_t *unit)
+{
+	begin_both();
+	radio.refuses_starts = true;
+	speak(unit, 1, 3);
+	SMLM_CHECK(unit, radio.now >= 1000 + SMLM_BLUETOOTH_MESSAGE_REFUSED_MS);
+	SMLM_CHECK(unit, radio.now < 1000 + SMLM_BLUETOOTH_MESSAGE_REFUSED_MS + 20);
+	speak(unit, 1, 200);
+	SMLM_CHECK(unit, radio.now < 1000 + SMLM_BLUETOOTH_MESSAGE_REFUSED_MS + 250);
+	radio.refuses_starts = false;
+	speak(unit, 1, 20);
+	pass(0);
+	SMLM_CHECK_EQ(unit, radio.start_count, 0);
+	speak(unit, 2, 3);
+	pass(50);
+	SMLM_CHECK_EQ(unit, radio.start_count, 3);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 223);
+}
+
+/*
+ * A voice whose number never changes has as many blocks in a turn as a message has in its
+ * two rounds.  Then a text that waits goes out.
+ */
+static void
+test_voice_without_end(smlm_unit_t *unit)
+{
+	enum { TURN = 2 * UINT8_MAX };
+
+	begin_both();
+	speak(unit, 77, 1);
+	SMLM_CHECK(unit, send(false));
+	for (uint32_t i = 1; i < TURN + 10; i++) {
+		while (!send_block(77, 0))
+			pass(0);
+	}
+	pass(400);
+	SMLM_CHECK_EQ(unit, radio.start_count, TURN + 10 + SMLM_BLUETOOTH_MESSAGE_TIMES);
+	for (uint32_t i = 0; i < radio.start_count; i++) {
+		SMLM_CHECK_EQ(unit, radio.numbers[i] != 77,
+		    i >= TURN && i < TURN + SMLM_BLUETOOTH_MESSAGE_TIMES);
+	}
+	SMLM_CHECK_EQ(unit, radio.hides, 3);
+}
+
+/* Zephyr's host starts anew within a voice: the rest of it has an address drawn there. */
+static void
+test_host_again_in_voice(smlm_unit_t *unit)
+{
+	begin_both();
+	pass(10);
+	speak(unit, 77, 6);
+	SMLM_CHECK_EQ(unit, radio.hides, 1);
+	radio.ends = 0;
+	radio.start_count = 0;
+	SMLM_CHECK(unit, smlm_messages_begin());
+	speak(unit, 77, 3);
+	pass(50);
+	SMLM_CHECK(unit, radio.start_count >= 3);
+	SMLM_CHECK_EQ(unit, radio.hides, 2);
+}
+
+/* The process with the texts ends while another one hears a voice and says one. */
+static void
+test_holder_of_texts_ends(smlm_unit_t *unit)
+{
+	smlm_message_t block = {
+		.header = { .number = 5, .form = SMLM_BLUETOOTH_MESSAGE_FORM_VOICE,
+		    .group = GROUP, .parts = 9 },
+	};
+	uint8_t data[SMLM_BLUETOOTH_MESSAGE_BYTES];
+
+	begin_both();
+	speak(unit, 77, 3);
+	smlm_zephyr_messages_heard(data, smlm_message_lay(&block, data));
+	smlm_messages_reset(&place, smlm_messages_ends[0]);
+	block.header.part = 1;
+	smlm_zephyr_messages_heard(data, smlm_message_lay(&block, data));
+	speak(unit, 77, 3);
+	pass(50);
+	SMLM_CHECK_EQ(unit, voice_place.heard.count, 2);
+	SMLM_CHECK_EQ(unit, radio.start_count, 6);
+	SMLM_CHECK_EQ(unit, radio.window, SMLM_BLUETOOTH_LISTEN_INTERVAL);
+}
+
+/* Without Bluetooth nothing stays that waits, whichever kind it is of. */
+static void
+test_no_radio_for_both(smlm_unit_t *unit)
+{
+	begin_both();
+	SMLM_CHECK(unit, send_block(77, 0) && send_block(77, 1) && send(false));
+	smlm_messages_give_up();
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 3);
+	SMLM_CHECK(unit, send(false) && send(false));
+	smlm_messages_give_up();
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 5);
+}
+
+/* What is heard goes to the place that is for it, and to none where nobody has that. */
+static void
+test_voice_heard(smlm_unit_t *unit)
+{
+	smlm_message_t block = {
+		.header = { .number = 5, .form = SMLM_BLUETOOTH_MESSAGE_FORM_VOICE,
+		    .group = GROUP, .parts = 9 },
+	};
+	uint8_t data[SMLM_BLUETOOTH_MESSAGE_BYTES];
+
+	begin();
+	smlm_zephyr_messages_heard(data, smlm_message_lay(&block, data));
+	SMLM_CHECK_EQ(unit, smlm_messages_count().fates[SMLM_MESSAGE_NONE], 1);
+	begin_both();
+	smlm_zephyr_messages_heard(data, smlm_message_lay(&block, data));
+	SMLM_CHECK_EQ(unit, voice_place.heard.count, 1);
+	SMLM_CHECK_EQ(unit, place.heard.count, 0);
+	SMLM_CHECK(unit, voice_ready.signaled != 0 && ready.signaled == 0);
+	hear(6);
+	SMLM_CHECK_EQ(unit, voice_place.heard.count, 1);
+	SMLM_CHECK_EQ(unit, place.heard.count, 1);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().fates[SMLM_MESSAGE_NEW], 2);
+	/* The end of the one holder takes nothing from the other, and listening goes on. */
+	entry.reset(&place, smlm_messages_ends[0]);
+	pass(1);
+	SMLM_CHECK_EQ(unit, voice_place.heard.count, 1);
+	SMLM_CHECK_EQ(unit, radio.window, SMLM_BLUETOOTH_LISTEN_INTERVAL);
+}
+
+/* Voices alone have the radio listen and send, and without Bluetooth they are given up. */
+static void
+test_voice_alone(smlm_unit_t *unit)
+{
+	smlm_messages_forget();
+	memset(&radio, 0, sizeof(radio));
+	voice_entry.configure(voice_entry.state, &voice_ready, &voice_place, voice_parameters,
+	    NULL, 0);
+	SMLM_CHECK(unit, smlm_messages_held());
+	(void)smlm_messages_begin();
+	SMLM_CHECK(unit, send_block(1, 0));
+	pass(20);
+	SMLM_CHECK_EQ(unit, radio.window, SMLM_BLUETOOTH_LISTEN_INTERVAL);
+	SMLM_CHECK_EQ(unit, radio.start_count, 1);
+	SMLM_CHECK(unit, send_block(1, 1) && send_block(1, 2) && !send_block(1, 3));
+	voice_ready.signaled = 0;
+	smlm_messages_give_up();
+	SMLM_CHECK(unit, voice_ready.signaled != 0);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 2);
+	SMLM_CHECK(unit, send_block(1, 3) && send_block(1, 4));
 }
 
 /* Nobody holds messages: the radio is asked for nothing. */
@@ -584,6 +864,16 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_stop_refused),
 	SMLM_UNIT_CASE(test_orders_behind_listening),
 	SMLM_UNIT_CASE(test_heard),
+	SMLM_UNIT_CASE(test_voice_pace),
+	SMLM_UNIT_CASE(test_text_behind_voice),
+	SMLM_UNIT_CASE(test_turns),
+	SMLM_UNIT_CASE(test_voice_refused),
+	SMLM_UNIT_CASE(test_voice_without_end),
+	SMLM_UNIT_CASE(test_host_again_in_voice),
+	SMLM_UNIT_CASE(test_holder_of_texts_ends),
+	SMLM_UNIT_CASE(test_no_radio_for_both),
+	SMLM_UNIT_CASE(test_voice_heard),
+	SMLM_UNIT_CASE(test_voice_alone),
 	SMLM_UNIT_CASE(test_nobody),
 };
 

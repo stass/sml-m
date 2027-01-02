@@ -16,8 +16,8 @@
 
 /*
  * Keeps every other context from running a function of that code until unlock.
- * In between is at most a comparison and a copy of one value or of the data,
- * and no call of the port.  Where all these contexts are threads of one core,
+ * In between is at most a copy of one value or of the data, or a look for a few
+ * numbers among the few that are remembered, and no call of the port.  Where all these contexts are threads of one core,
  * it is enough to keep the scheduler from switching.
  */
 void	smlm_bluetooth_lock(void);

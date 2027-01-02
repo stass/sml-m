@@ -13,8 +13,9 @@
 #include "fuzz_radio_message.h"
 #include "messages_device.h"
 
-/* What was heard as new, in the order of the air. */
+/* What was heard as new, in the order of the air, and the numbers that are no more. */
 typedef struct model {
+	bool		is_voice;
 	struct {
 		uint8_t		data[SMLM_BLUETOOTH_MESSAGE_BYTES];
 		uint32_t	bytes;
@@ -64,29 +65,63 @@ must_lay(const smlm_message_t *message, const uint8_t *data, uint32_t bytes)
 	require(memcmp(again, data, bytes) == 0);
 }
 
+static bool
+is_known(const model_t *model, uint32_t number)
+{
+	for (uint32_t i = 0; i < model->number_count; i++) {
+		if (model->numbers[i] == number)
+			return (true);
+	}
+	return (false);
+}
+
 static smlm_message_fate_t
 expected(const model_t *model, const smlm_message_header_t *header)
 {
+	if ((header->form == SMLM_BLUETOOTH_MESSAGE_FORM_VOICE) != model->is_voice)
+		return (SMLM_MESSAGE_NONE);
 	if (header->group != SMLM_FUZZ_RADIO_MESSAGE_GROUP)
 		return (SMLM_MESSAGE_OTHER_GROUP);
-	for (uint32_t i = 0; i < model->number_count; i++) {
-		if (model->numbers[i] == header->number)
-			return (SMLM_MESSAGE_REPEAT);
-	}
+	if (is_known(model, header->number))
+		return (SMLM_MESSAGE_REPEAT);
 	return (model->count == SMLM_BLUETOOTH_MESSAGES_IN ? SMLM_MESSAGE_NO_ROOM :
 	    SMLM_MESSAGE_NEW);
 }
 
 static void
-note(model_t *model, uint32_t number, const uint8_t *data, uint32_t bytes)
+note_number(model_t *model, uint32_t number)
 {
 	memmove(&model->numbers[1], &model->numbers[0],
 	    sizeof(model->numbers) - sizeof(model->numbers[0]));
 	model->numbers[0] = number;
 	if (model->number_count < SMLM_BLUETOOTH_MESSAGES_REMEMBERED)
 		model->number_count++;
+}
+
+static void
+note(model_t *model, uint32_t number, const uint8_t *data, uint32_t bytes)
+{
+	if (!model->is_voice)
+		note_number(model, number);
 	memcpy(model->waiting[model->count].data, data, bytes);
 	model->waiting[model->count++].bytes = bytes;
+}
+
+static void
+drop_first(model_t *model)
+{
+	model->count--;
+	memmove(&model->waiting[0], &model->waiting[1],
+	    model->count * sizeof(model->waiting[0]));
+}
+
+static uint32_t
+first_number(const model_t *model)
+{
+	smlm_message_header_t header = { 0 };
+
+	require(smlm_message_read(model->waiting[0].data, model->waiting[0].bytes, &header));
+	return (header.number);
 }
 
 static void
@@ -106,35 +141,49 @@ hear(smlm_messages_device_t *messages, model_t *model, const uint8_t *data, uint
 		note(model, message.header.number, data, bytes);
 }
 
+/*
+ * Takes the oldest, and has the voice over whose block has an odd number of bytes.  What a
+ * program is lent is the end of the header, the form last, and the content as it came.
+ */
 static void
 take(smlm_messages_device_t *messages, model_t *model)
 {
+	const uint32_t head_bytes = model->is_voice ? 8 : 1;
+	const uint8_t *data = model->waiting[0].data;
+	uint32_t number;
 	smlm_lent_t lent;
 
+	while (model->is_voice && model->count > 0 && is_known(model, first_number(model)))
+		drop_first(model);
 	require(smlm_messages_lend_oldest(messages, &lent) == (model->count > 0));
 	if (model->count == 0)
 		return;
-	/* What a program is lent is the form and the content, as they came. */
+	number = first_number(model);
 	require(lent.length == model->waiting[0].bytes -
-	    SMLM_BLUETOOTH_MESSAGE_CONTENT_AT + 1);
-	require(lent.bytes[0] ==
-	    model->waiting[0].data[SMLM_BLUETOOTH_MESSAGE_HEADER_AT]);
-	require(memcmp(&lent.bytes[1],
-	    &model->waiting[0].data[SMLM_BLUETOOTH_MESSAGE_CONTENT_AT], lent.length - 1) == 0);
+	    SMLM_BLUETOOTH_MESSAGE_CONTENT_AT + head_bytes);
+	require(lent.bytes[head_bytes - 1] == data[SMLM_BLUETOOTH_MESSAGE_HEADER_AT]);
+	require(memcmp(&lent.bytes[head_bytes], &data[SMLM_BLUETOOTH_MESSAGE_CONTENT_AT],
+	    lent.length - head_bytes) == 0);
+	if (model->is_voice)
+		require(memcmp(&lent.bytes[0], &number, sizeof(number)) == 0);
 	smlm_messages_taken(messages, 0);
-	model->count--;
-	memmove(&model->waiting[0], &model->waiting[1],
-	    model->count * sizeof(model->waiting[0]));
+	drop_first(model);
+	if (model->is_voice && lent.length % 2 == 1) {
+		(void)smlm_voice_messages_calls[SMLM_KINDS_OPERATION_Packet_voice_dropVoice](
+		    messages, number, 0, 0);
+		if (!is_known(model, number))
+			note_number(model, number);
+	}
 }
 
-void
-smlm_fuzz_radio_message(const uint8_t *data, size_t size)
+static void
+play(const uint8_t *data, size_t size, bool is_voice)
 {
 	smlm_ready_t ready = { 0 };
 	smlm_messages_device_t messages;
-	model_t model = { 0 };
+	model_t model = { .is_voice = is_voice };
 
-	smlm_messages_configure(&messages, &ready, SMLM_FUZZ_RADIO_MESSAGE_GROUP);
+	smlm_messages_configure(&messages, &ready, SMLM_FUZZ_RADIO_MESSAGE_GROUP, is_voice);
 	while (size > 0) {
 		size_t bytes = *data++;
 		uint8_t *packet;
@@ -155,6 +204,13 @@ smlm_fuzz_radio_message(const uint8_t *data, size_t size)
 		data += bytes;
 		size -= bytes;
 	}
+}
+
+void
+smlm_fuzz_radio_message(const uint8_t *data, size_t size)
+{
+	play(data, size, false);
+	play(data, size, true);
 }
 
 int	LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);

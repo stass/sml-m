@@ -57,12 +57,20 @@ smlm_message_lay(const smlm_message_t *message, uint8_t data[SMLM_BLUETOOTH_MESS
 }
 
 bool
-smlm_message_form_has(uint8_t form, uint32_t parts, uint32_t content_bytes)
+smlm_message_form_has(uint8_t form, uint32_t part, uint32_t parts, uint32_t content_bytes)
 {
 	smlm_bluetooth_message_form_info_t info;
 
-	return (smlm_bluetooth_message_form_lookup(form, &info) && parts <= info.parts &&
-	    content_bytes >= info.least && content_bytes <= info.most);
+	return (smlm_bluetooth_message_form_lookup(form, &info) && part < parts &&
+	    parts <= info.parts && content_bytes >= info.least && content_bytes <= info.most);
+}
+
+bool
+smlm_message_form_is_voice(uint8_t form)
+{
+	smlm_bluetooth_message_form_info_t info;
+
+	return (smlm_bluetooth_message_form_lookup(form, &info) && info.voice != 0);
 }
 
 bool
@@ -75,8 +83,8 @@ smlm_message_read(const uint8_t *data, uint32_t bytes, smlm_message_header_t *he
 		if (data[at] != start_byte(at))
 			return (false);
 	}
-	if (!smlm_message_form_has(data[FORM_AT], data[PARTS_AT], bytes - CONTENT_AT) ||
-	    data[PART_AT] >= data[PARTS_AT])
+	if (!smlm_message_form_has(data[FORM_AT], data[PART_AT], data[PARTS_AT],
+	    bytes - CONTENT_AT))
 		return (false);
 	*header = (smlm_message_header_t){
 		.form = data[FORM_AT],
@@ -90,7 +98,7 @@ smlm_message_read(const uint8_t *data, uint32_t bytes, smlm_message_header_t *he
 	return (true);
 }
 
-[[maybe_unused]] static bool
+static bool
 is_remembered(const smlm_messages_heard_t *heard, uint32_t number)
 {
 	for (uint32_t i = 0; i < heard->number_count; i++) {
@@ -116,7 +124,8 @@ smlm_messages_hear(smlm_messages_heard_t *heard, uint8_t group, const uint8_t *d
 	smlm_message_header_t header;
 	smlm_message_t *room;
 
-	if (!smlm_message_read(data, bytes, &header))
+	if (!smlm_message_read(data, bytes, &header) ||
+	    smlm_message_form_is_voice(header.form) != heard->is_voice)
 		return (SMLM_MESSAGE_NONE);
 	if (header.group != group)
 		return (SMLM_MESSAGE_OTHER_GROUP);
@@ -136,14 +145,28 @@ smlm_messages_hear(smlm_messages_heard_t *heard, uint8_t group, const uint8_t *d
 	__builtin_memcpy(room->content, &data[CONTENT_AT], header.content_bytes);
 	heard->count++;
 #ifndef SMLM_MESSAGES_SEED_NOTED_BEFORE_ROOM
-	remember(heard, header.number);
+	if (!heard->is_voice)
+		remember(heard, header.number);
 #endif
 	return (SMLM_MESSAGE_NEW);
+}
+
+void
+smlm_messages_end_voice(smlm_messages_heard_t *heard, uint32_t number)
+{
+	if (!is_remembered(heard, number))
+		remember(heard, number);
 }
 
 smlm_message_t *
 smlm_messages_oldest_heard(smlm_messages_heard_t *heard)
 {
+#ifndef SMLM_MESSAGES_SEED_OVER_BUT_WAITS
+	/* Seeded fault: without this, what waits of a voice that is over begins it anew. */
+	while (heard->is_voice && heard->count > 0 &&
+	    is_remembered(heard, heard->waiting[heard->first].header.number))
+		smlm_messages_drop_heard(heard);
+#endif
 	return (heard->count == 0 ? NULL : &heard->waiting[heard->first]);
 }
 

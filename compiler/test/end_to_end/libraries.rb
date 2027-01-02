@@ -55,7 +55,10 @@
 #     block and in time, as long as it was asked for, by either codec, and what it lacks is said;
 #     and a recorded block is said to play for as long as the specification has it.
 #   - the one with a radio hears what the runners' other board says, each message once, and
-#     nothing of what is no message or no text.
+#     nothing of what is no message or no text;
+#   - the one that hears voices plays each as it was sent, with silence where a block was lost,
+#     and no longer and no later than it asked for, whatever a stranger says; and a program to
+#     which one speaks by chance finds the same of each voice that it hears.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -1526,6 +1529,77 @@ class ShippedLibraries
     acts.said == said.map(&:b)
   end
 
+  # A parrot that loses blocks says again what the program sends, and a stranger says what it
+  # asks for (runtime/test/runner_voice.h).
+  def voices_are_sent_and_heard
+    source = File.join(@programs, "library_voice")
+    holds("voices", acts_of(source, lines: SHOWN_LINES)) { voices?(_1) }
+    { "sent once" => ["round (); round ()", "round ()"],
+      "a wait that each block begins anew" => [" orelse Time.reached limit", ""],
+      "a message waited for to its last block" => ["Int.min (U8.toInt parts, most)", "U8.toInt parts"],
+      "a bound in blocks alone" => ["samples, 8 * length)", "samples, 8 * length + 4000)"],
+      "a voice that is over and comes again" => ["Packet.dropVoice (radio, number);", ""],
+      "a block that is counted twice" => ["SOME _ => Again", "SOME _ => Kept 0"],
+      "two voices as one" => ["if its <> number then Other", "if false then Other"],
+      "half a voice" => ["3 * Array.length", "2 * Array.length"],
+      "a silence left out" => ["silence longest ::", ""],
+      "a silent message that is waited for" => ["fromMilliseconds 300", "fromMilliseconds 900"] }.each do |what, change|
+      caught("voices, #{what}", acts_of(source, lines: SHOWN_LINES, libraries: { "voice" => [change] })) { voices?(_1) }
+    end
+  end
+
+  # A stranger by chance, to a program that judges by itself what it hears.
+  def any_voice_is_within_its_bounds
+    source = File.join(@programs, "library_voice_any")
+    holds("any voice", acts_of(source, lines: 2 * SHOWN_LINES)) { within_bounds?(_1) }
+    { "a sound that is not cut" => ["samples, 8 * length)", "samples, 8 * length + 4000)"],
+      "a place for each block" => ["Int.min (U8.toInt parts, most)", "U8.toInt parts"],
+      "a part behind the last place" => ["if part >= Array.length places then Again", "if false then Again"] }.each do |what, change|
+      caught("any voice, #{what}", acts_of(source, lines: 2 * SHOWN_LINES, libraries: { "voice" => [change] })) { within_bounds?(_1) }
+    end
+  end
+
+  def within_bounds?(acts) = acts.said.size == 1 && acts.said.first[/\Aheard (\d+)\z/, 1].to_i > 50
+
+  # What is heard at each word of library_voice, as the speaker gets it, and how long it took
+  # until then, where the word is that of one call.
+  def voices_heard
+    block = ->(part, bytes = 124) { [part] * bytes }
+    gap = wave(0, 0, 30)
+    { "nobody" => [nil, 0..1],
+      "whole" => [[*(0..8).map(&block), block.(9, 20)]],
+      "a gap" => [[*(0..13).map(&block), gap, *(15..19).map(&block)]],
+      "a row" => [[*Array.new(3) { [*(0..2).map { |part| block.(part, 60) }, []] }.flatten(1)[...-1]]],
+      "a tone" => [nil],
+      "a block of no codec" => [[block.(0, 60), [], block.(2, 60)]],
+      "beside a text" => [(0..2).map { |part| block.(part, 60) }],
+      "endless" => [(0..131).map(&block), 1340..1460],
+      "the second time alone" => [(0..9).map(&block)],
+      "two at once" => [(0..11).map(&block)],
+      "another count" => [(0..7).map(&block)],
+      "a quarter lost" => [[gap, *(1..6).map(&block), gap]],
+      "more lost" => [nil],
+      "no blocks of a codec" => [(0..3).map { |part| block.(part, 5) }],
+      "cut" => [(0..5).map(&block)],
+      "cut by gsm" => [(0..11).map { |part| block.(part, 65) }],
+      "a dawdler" => [nil, 1000..1020], "and behind it" => [nil, 0..1], "one block" => [nil, 1000..1020],
+      "and once more" => [nil, 0..1],
+      "ever new" => [nil, 300..320], "the next" => [nil, 0..320], "no time for it" => [nil, 0..1] }
+  end
+
+  def voices?(acts)
+    sounds = acts.sounds(1).map { |blocks| blocks.map(&:last) }
+    words = acts.timed_words.reject { |_, word| word == "text between" }
+    return false if words.size.even?
+
+    heard = words[...-1].each_slice(2).to_h do |(from, word), (to, answer)|
+      [word, [(sounds.shift if answer == "heard"), to - from]]
+    end
+    wanted = voices_heard
+    heard.keys == wanted.keys && acts.said.include?("text between") && words.last.last == "over" &&
+      wanted.all? { |word, (sound, time)| heard[word][0] == sound && (time.nil? || time.cover?(heard[word][1])) }
+  end
+
   def heard?(acts)
     words = acts.timed_words
     claps = words.last(3).map(&:first)
@@ -1953,6 +2027,8 @@ checked.recordings_are_played
 checked.messages_are_sent_and_heard
 checked.twenty_seconds_fit
 checked.blocks_say_how_long
+checked.voices_are_sent_and_heard
+checked.any_voice_is_within_its_bounds
 checked.a_sound_is_waited_for_by_the_next_process
 checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process

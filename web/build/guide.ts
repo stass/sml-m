@@ -348,6 +348,11 @@ const reference: readonly Page[] = [
     description: "Two boards or a whole class of them send each other texts and numbers with no wire and no phone, with the library radio.",
   },
   {
+    file: "docs/language/voice.md", at: "reference/voice/",
+    title: "Send your voice from one micro:bit to another",
+    description: "Hold a button, speak, and the other BBC micro:bit V2 says it, by Bluetooth with no wire and no phone, with the library voice.",
+  },
+  {
     file: "docs/language/motors.md", at: "reference/motors/",
     title: "Servos, stepper motors, DC motors and a robot",
     description: "Turn a hobby servo to an angle, drive a stepper motor or a motor behind a DRV8833, and steer a small robot with two wheels.",

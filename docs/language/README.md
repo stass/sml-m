@@ -40,6 +40,7 @@ real board has run.
 | Hear a clap, or how loud it is | [How loud it is](microphone.md) |
 | Record what you say, and play it | [Record what you say](recording.md) |
 | Send texts and numbers from board to board | [Messages from board to board](radio.md) |
+| Send what you say from board to board | [Your voice on the other board](voice.md) |
 | Turn a servo or a stepper motor, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
 | Show text and pictures | [Text and pictures on a small screen](screens.md) |
 | Show letters on a display of two lines, as many kits have | [Letters on a character display](lcd.md) |

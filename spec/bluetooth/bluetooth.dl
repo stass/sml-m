@@ -700,6 +700,13 @@ constant(name: :message_spread_ms, value: 200).
 constant(name: :message_refused_ms, value: 1000).
 # The pause before a start that the radio refused is tried again.
 constant(name: :message_pause_ms, value: 10).
+# A block of a voice is sent once for each time that it is handed over: one in each
+# such part of the time, at a moment that is drawn by chance within its first part.
+# A voice of which nothing was handed over for so long is over for the sender, and a
+# text has its turn.
+constant(name: :voice_pace_ms, value: 10).
+constant(name: :voice_drawn_ms, value: 5).
+constant(name: :voice_held_ms, value: 50).
 # The numbers of messages by which a repeat is known, and the messages that wait
 # to be taken and to be sent.
 constant(name: :messages_remembered, value: 16).
@@ -717,16 +724,19 @@ constant(name: :kept_shares, value: 5).
 
 text_constant(name: :message_identifier, value: "552a6c38d0ab45dc9e352019b9e953f3").
 
-# What a message is, the most parts that one of the form has, and the least and
-# the most bytes of its content: a text, in UTF-8; a number of 32 bits with its
-# sign; or such a number and behind it its name, in UTF-8. Whether a text or a name
-# is UTF-8 is for whoever takes it to judge.
-relation message_form(name: symbol, code: 0x00..0xFF, parts: 1..255, least: 0..255, most: 0..255)
+# What a message is, whether it is a voice, which a place of its own has, the most
+# parts that one of the form has, and the least and the most bytes of its content: a
+# text, in UTF-8; a number of 32 bits with its sign; such a number and behind it its
+# name, in UTF-8; or a part of a voice, which is a recorded block. Whether a text or a
+# name is UTF-8, and a block one that a codec makes, is for whoever takes it to judge.
+# Between two recordings stands a block of no bytes.
+relation message_form(name: symbol, code: 0x00..0xFF, voice: 0..1, parts: 1..255, least: 0..255, most: 0..255)
   lone per name, lone per code.
 
-message_form(name: :text, code: 1, parts: 1, least: 0, most: 124).
-message_form(name: :number, code: 2, parts: 1, least: 4, most: 4).
-message_form(name: :named, code: 3, parts: 1, least: 4, most: 36).
+message_form(name: :text, code: 1, voice: 0, parts: 1, least: 0, most: 124).
+message_form(name: :number, code: 2, voice: 0, parts: 1, least: 4, most: 4).
+message_form(name: :named, code: 3, voice: 0, parts: 1, least: 4, most: 36).
+message_form(name: :voice, code: 4, voice: 1, parts: 255, least: 0, most: 124).
 
 forbid message_form_has_no_room if message_form(name: f, least: l, most: m), l > m.
 forbid message_form_has_no_room if

@@ -51,7 +51,7 @@
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
-	COLOR_LED_STRIP, I2C_DEVICE, PACKET_MESSAGES, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
+	COLOR_LED_STRIP, I2C_DEVICE, PACKET_MESSAGES, PACKET_VOICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
 	PROBE, PULSE_LINE, SAMPLES_INPUT, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
 	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
 
@@ -113,8 +113,9 @@ static const smlm_parameter_t spi_parameters[SMLM_KINDS_PARAMETERS_Spi_device] =
 static smlm_parameter_t pulse_parameters[SMLM_KINDS_PARAMETERS_Pulse_line];
 
 /*
- * Those of Bluetooth, of a strip, of messages, of a line of pulses, of a microphone, of a
- * loudspeaker, of a kept value and of a stream are the release's own rows, copied when devices are made.
+ * Those of Bluetooth, of a strip, of messages, of voices, of a line of pulses, of a microphone,
+ * of a loudspeaker, of a kept value and of a stream are the release's own rows, copied when
+ * devices are made.
  */
 static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
@@ -680,6 +681,9 @@ static const smlm_range_t pulse_admits[SMLM_KINDS_PARAMETERS_Pulse_line] = {
 static const int64_t messages_values[SMLM_KINDS_PARAMETERS_Packet_messages] = {
 	[SMLM_KINDS_PARAMETER_Packet_messages_group] = RUNNER_RADIO_GROUP
 };
+static const int64_t voice_values[SMLM_KINDS_PARAMETERS_Packet_voice] = {
+	[SMLM_KINDS_PARAMETER_Packet_voice_group] = RUNNER_RADIO_GROUP
+};
 
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
@@ -689,6 +693,7 @@ static const struct {
 	[COLOR_LED_STRIP] = { NULL, strip_admits },
 	[I2C_DEVICE] = { bus_values, bus_admits },
 	[PACKET_MESSAGES] = { messages_values, smlm_messages_admits },
+	[PACKET_VOICE] = { voice_values, smlm_voice_messages_admits },
 	[PIN_INPUT] = { input_values, input_admits },
 	[PULSE_LINE] = { pulse_values, pulse_admits },
 	[SPI_DEVICE] = { spi_values, spi_admits },
@@ -939,7 +944,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0, values = 0;
 	bool select_held = false, pulse_held = false;
 	bool screen_held = false, sound_held = false, microphone_held = false;
-	bool radio_held = false;
+	bool radio_held = false, voice_held = false;
 
 	memset(sensor_values, 0, sizeof(sensor_values));
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
@@ -950,6 +955,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip];
 	runner_kinds[PACKET_MESSAGES] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Packet_messages];
+	runner_kinds[PACKET_VOICE] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Packet_voice];
 	add_pulse_line();
 	runner_kinds[SAMPLES_INPUT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Samples_input];
@@ -1005,6 +1012,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			if ((of == SPI_DEVICE && (is_screen ? screen_held : select_held)) ||
 			    (of == PULSE_LINE && pulse_held) ||
 			    (of == PACKET_MESSAGES && radio_held) ||
+			    (of == PACKET_VOICE && voice_held) ||
 			    (of == SAMPLES_INPUT && microphone_held) ||
 			    (of == SAMPLES_OUTPUT && sound_held))
 				return (false);
@@ -1012,6 +1020,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			select_held = select_held || (of == SPI_DEVICE && !is_screen);
 			pulse_held = pulse_held || of == PULSE_LINE;
 			radio_held = radio_held || of == PACKET_MESSAGES;
+			voice_held = voice_held || of == PACKET_VOICE;
 			microphone_held = microphone_held || of == SAMPLES_INPUT;
 			sound_held = sound_held || of == SAMPLES_OUTPUT;
 			memset(d->fields[at], 0, sizeof(d->fields[at]));
@@ -1040,8 +1049,9 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .device = at, .end = end_of(&need, of) };
 			if (of == COLOR_LED_STRIP)
 				bind_strip(d, at, &need);
-			if (of == PACKET_MESSAGES)
-				runner_radio_of(&held, &d->devices[at]);
+			if (of == PACKET_MESSAGES || of == PACKET_VOICE)
+				runner_radio_of(&held, of == PACKET_VOICE,
+				    &d->devices[at]);
 			if (of == SAMPLES_INPUT) {
 				bind_microphone(d, at, &need);
 				runner_microphone_of(&held, &d->devices[at]);

@@ -29,3 +29,34 @@ group = { type = "u8", least = 0, greatest = 255, default = 0 }
 [kind.messages.operations]
 send = { form = "fill", price = 4, errors = { Busy = [] } }
 take = { form = "take", price = 2, errors = { Empty = [] } }
+
+# Speech between the boards of a group, a message in up to 255 recorded blocks, each a packet
+# of its own that is sent once for each time that it is handed over.  A block crosses, both
+# ways, as the number of its message, a u32 with its low byte first, the group, which part of
+# the message it is, from 0 on, and of how many, and 4, its form, a byte each; and behind them
+# the block, at most 124 bytes, as a microphone's take lends it, or none between two
+# recordings.
+#
+# sendBlock lends the room of one block, and what its callback wrote goes out behind what was
+# sent before it.  The program draws the number by chance, another for each message, and the
+# group that it writes is not read.  What is no block is not sent.  Busy: two are on their way
+# out.  takeBlock lends the oldest block that came, and a block that is said twice comes
+# twice.  Empty: there is none.  The device has room for eight, and what comes while that is
+# full is lost.  dropVoice says that the message with the number is over: no block of it is
+# lent any more, until as much was said of sixteen others.  Whether a block is one of a
+# codec's is for the program to judge.  A watch tells of a block that came, of more behind one
+# that was taken, and of room that a sendBlock was refused for.
+#
+# Under drain what was sent still goes out, before what the next holder sends, and what came
+# and was not taken is dropped.
+[kind.voice]
+ends = ["drain"]
+default_end = "drain"
+
+[kind.voice.parameters]
+group = { type = "u8", least = 0, greatest = 255, default = 0 }
+
+[kind.voice.operations]
+sendBlock = { form = "fill", price = 4, errors = { Busy = [] } }
+takeBlock = { form = "take", price = 2, errors = { Empty = [] } }
+dropVoice = { form = "call", arguments = ["u32"], price = 1 }

@@ -343,6 +343,12 @@ PLAYS = {
       end
     end
   ],
+  # A is down for some tenths of a second, and the runners' other board says it again, of which
+  # nothing is lost that short (0 button, 1 microphone, 2 speaker).
+  "voice.md" => [
+    says_it_again(1, 2, 8, hands: { 0 => [2, 10, 9999] }, lines: 20_000),
+    RUNS
+  ],
   # Four seconds are 132 blocks and a part of one.
   "recording.md" => [
     all(example("say_again"), says_it_again(2, 3, 133, lines: 60_000)),
@@ -406,6 +412,7 @@ SEEDS = {
     "a word of an example" => ["fromMilliseconds 10", "fromMilliseconds 20", "2: it is not the program of examples/switch"],
     "a key of an example" => ["lamp = \"D7\"", "lamp = \"D6\"", "2: its project file is not that of examples/switch"]
   },
+  "voice.md" => { "a voice that is not sent" => ["Voice.send (voice, ", "ignore (", "1: it plays 0 blocks"] },
   "recording.md" => { "a word of an example" => ["val length = 4000", "val length = 3000", "1: it is not the program of examples/say_again"] },
   "clock.md" => { "a word of a program" => ["two hour ^", "two minute ^", "1: it says [\"05:05\"]"] },
   "color-leds.md" => { "a library that is not named" => ["libraries = [\"strip\"]\n", "", "there is no structure `Strip`"] },

@@ -5,19 +5,20 @@
  */
 
 /*
- * The one device of the kind Packet.messages, on every port: the messages that were heard
- * and wait for the program, and those that the program sent and the radio has yet to send.
- * All of it is the device's place, which lies where the engine put it.
+ * The devices of the kinds Packet.messages and Packet.voice, on every port: the messages, or
+ * the blocks of voices, that were heard and wait for the program, and those that the program
+ * sent and the radio has yet to send.  All of it is the device's place, which lies where the
+ * engine put it.  A block of a voice is a message whose number and part are the program's.
  *
  * Three contexts meet here: the engine's thread, in the functions of the operations and the
  * reset; the radio stack's, which hands over what it heard; and the driver's thread, which
  * sends.  What two of them share, the messages heard and the count of those to be sent, is
  * read and written under the port's lock (bluetooth_port.h), and no function waits.
  *
- * A message that a program reads or writes lies in the room itself, as its form with the
- * content behind it.  Such a room is no other context's: of those heard, the oldest stays
- * until the engine's thread drops it, and of those to be sent the next one is the driver's
- * only once it is accepted, which the count says.
+ * A message that a program reads or writes lies in the room itself, as the end of its header
+ * with the content behind it.  Such a room is no other context's: of those heard, the oldest
+ * stays until the engine's thread drops it, and of those to be sent the next one is the
+ * driver's only once it is accepted, which the count says.
  */
 
 #ifndef SMLM_BLUETOOTH_MESSAGES_DEVICE_H
@@ -28,6 +29,7 @@
 
 #include "messages.h"
 #include "smlm_kind_Packet_messages.h"
+#include "smlm_kind_Packet_voice.h"
 #include "smlmicro.h"
 
 /* A message on its way out. */
@@ -50,13 +52,13 @@ typedef struct smlm_messages_device {
 } smlm_messages_device_t;
 
 void	smlm_messages_configure(smlm_messages_device_t *messages, smlm_ready_t *ready,
-	    uint8_t group);
+	    uint8_t group, bool is_voice);
 
 /*
  * The engine's thread.  Both openings answer false and lend nothing where there is nothing
  * to lend, and while a span of the device is lent.  A room's close accepts the message, if its
- * bytes are one of a form, or as one that is sent once and as soon as the radio is free, as the blocks of a voice are.
- * The oldest message's close drops it.
+ * bytes are one of a form of the kind, or as one that is sent once and as soon as the radio is
+ * free.  The oldest message's close drops it.
  *
  * The reset drops what was heard, with the numbers.  What was accepted stays and is sent.
  */
@@ -87,5 +89,9 @@ extern const smlm_range_t	smlm_messages_admits[
 extern const uint8_t		smlm_messages_ends[SMLM_KINDS_ENDS_Packet_messages];
 extern smlm_kinds_calls_Packet_messages_t	smlm_messages_calls;
 extern smlm_kinds_scopes_Packet_messages_t	smlm_messages_scopes;
+extern const smlm_range_t	smlm_voice_messages_admits[SMLM_KINDS_PARAMETERS_Packet_voice];
+extern const uint8_t		smlm_voice_messages_ends[SMLM_KINDS_ENDS_Packet_voice];
+extern smlm_kinds_calls_Packet_voice_t	smlm_voice_messages_calls;
+extern smlm_kinds_scopes_Packet_voice_t	smlm_voice_messages_scopes;
 
 #endif /* !SMLM_BLUETOOTH_MESSAGES_DEVICE_H */

@@ -32,6 +32,7 @@ page. It is for looking things up. Two others are for reading:
 | `strip` | A strip or a panel of color LEDs | [A strip of color LEDs](color-leds.md) |
 | `tone` | A tune on a small speaker | [Playing a tune](tones.md) |
 | `veml7700` | A sensor of light | [Measuring light](light.md) |
+| `voice` | What was recorded, from board to board | [Your voice on the other board](voice.md) |
 | `registers` | A part on two wires that no library knows | [A part's registers](i2c.md#a-parts-registers-in-one-call), and [below](#a-part-that-no-library-knows) |
 | `dht` | What `dht11` and `dht22` share | [Below](#what-dht11-and-dht22-stand-on) |
 | `spleen` | The letters of `screen` | [Below](#the-letters-of-a-screen) |

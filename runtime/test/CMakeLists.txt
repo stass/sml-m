@@ -1556,6 +1556,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_microphone.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_radio.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_voice.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
@@ -3516,7 +3517,8 @@ function(smlm_messages_device_test name)
 endfunction()
 smlm_messages_device_test(test_messages_device)
 foreach(seed_case IN ITEMS "noted_before_room|test_burst" "reset_keeps|test_reset"
-    "repeat_wakes|test_burst")
+    "repeat_wakes|test_burst" "over_but_waits|test_voice_dropped"
+    "voice_as_written|test_blocks_sent")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed case)
 	set(name test_messages_device_seed_${seed})

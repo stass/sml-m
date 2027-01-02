@@ -22,7 +22,10 @@
 #include "smlm_kinds.h"
 #include "smlm_zephyr.h"
 
-/* What the radio did for messages since they were held, each a count that wraps. */
+/*
+ * What the radio did for messages since they were held, each a count that wraps.  Each block
+ * of a voice is a message.
+ */
 typedef struct smlm_messages_counts {
 	uint32_t	sent;		/* messages that had each of their starts */
 	uint32_t	given_up;	/* and those that the radio refused for too long */
@@ -34,19 +37,14 @@ typedef struct smlm_messages_counts {
 	uint32_t	fates[SMLM_MESSAGE_FATES];	/* and of the longer one */
 } smlm_messages_counts_t;
 
-/* The place of the device: its messages, first, and what the radio did for them. */
-typedef struct smlm_board_messages {
-	smlm_messages_device_t	messages;
-	smlm_messages_counts_t	counts;
-} smlm_board_messages_t;
-
 /*
- * Has the radio listen for messages of a group and hand them to the place, and send those
- * that are accepted there, from its start on.  To be called before smlm_bluetooth_start; the
- * port's quiet ends it, and until then the radio's threads have the place.
+ * Has the radio listen for messages of a group, or for voices, and hand them to the place,
+ * and send those that are accepted there, from its start on.  There is one place for each.
+ * To be called before smlm_bluetooth_start; the port's quiet ends it, and until then the
+ * radio's threads have the place.
  */
-void	smlm_messages_hold(smlm_board_messages_t *place, smlm_ready_t *ready,
-	    uint8_t group);
+void	smlm_messages_hold(smlm_messages_device_t *place, smlm_ready_t *ready,
+	    uint8_t group, bool is_voice);
 
 /* The entry of the kind in a board's table, for the radio's unit there. */
 #define	SMLM_MESSAGES_ENTRY(radio)					\
@@ -64,11 +62,30 @@ void	smlm_messages_hold(smlm_board_messages_t *place, smlm_ready_t *ready,
 		.ends = smlm_messages_ends,				\
 		.end_count = SMLM_KINDS_ENDS_Packet_messages,		\
 		.unit = (radio),					\
-		.storage = { .fixed = sizeof(smlm_board_messages_t) },	\
+		.storage = { .fixed = sizeof(smlm_messages_device_t) },	\
+	}
+#define	SMLM_VOICE_MESSAGES_ENTRY(radio)				\
+	{								\
+		.kind = &smlm_kinds_table[				\
+		    SMLM_KINDS_KIND_Packet_voice],			\
+		.calls = smlm_voice_messages_calls,			\
+		.scopes = smlm_voice_messages_scopes,			\
+		.reset = smlm_messages_reset,				\
+		.configure = smlm_board_voice_messages_configure,	\
+		.ready = &smlm_voice_messages_ready,			\
+		.name = "RADIO",					\
+		.places = 1,						\
+		.admits = smlm_voice_messages_admits,			\
+		.ends = smlm_voice_messages_ends,			\
+		.end_count = SMLM_KINDS_ENDS_Packet_voice,		\
+		.unit = (radio),					\
+		.storage = { .fixed = sizeof(smlm_messages_device_t) },	\
 	}
 
 extern smlm_ready_t	smlm_messages_ready;
+extern smlm_ready_t	smlm_voice_messages_ready;
 smlm_device_configure_t	smlm_board_messages_configure;
+smlm_device_configure_t	smlm_board_voice_messages_configure;
 
 /*
  * How long the receiver is on, in units of 625 microseconds: a window of each interval,

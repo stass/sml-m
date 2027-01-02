@@ -1,0 +1,8 @@
+libraries = ["voice", "sound"]
+
+[devices]
+voice = { at = "RADIO", group = 7 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 24576

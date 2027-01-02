@@ -5,9 +5,9 @@
  */
 
 /*
- * The device of the kind Packet.messages (ports/bluetooth/messages_device.h), through the
- * functions that a board's table has of it and its ready flag: the test plays the program,
- * the air and the driver that sends.
+ * The devices of the kinds Packet.messages and Packet.voice (ports/bluetooth/
+ * messages_device.h), through the functions that a board's table has of them and a ready
+ * flag: the test plays the program, the air and the driver that sends.
  */
 
 #include <string.h>
@@ -23,6 +23,8 @@ enum {
 	TEXT = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT,
 	NUMBER = SMLM_BLUETOOTH_MESSAGE_FORM_NUMBER,
 	NAMED = SMLM_BLUETOOTH_MESSAGE_FORM_NAMED,
+	VOICE = SMLM_BLUETOOTH_MESSAGE_FORM_VOICE,
+	HEAD = 8,		/* of a block: number 4, group, part, parts, form */
 	IN = SMLM_BLUETOOTH_MESSAGES_IN,
 	OUT = SMLM_BLUETOOTH_MESSAGES_OUT,
 	TIMES = SMLM_BLUETOOTH_MESSAGE_TIMES
@@ -85,7 +87,7 @@ static void
 begin(void)
 {
 	memset(&device, 0, sizeof(device));
-	smlm_messages_configure(&device.messages, &device.ready, GROUP);
+	smlm_messages_configure(&device.messages, &device.ready, GROUP, false);
 }
 
 /* Whether the program was told to try since this was asked last. */
@@ -442,6 +444,188 @@ test_random(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, device.locks, 0);
 }
 
+/* ---- voices ---- */
+
+static void
+begin_voice(void)
+{
+	memset(&device, 0, sizeof(device));
+	smlm_messages_configure(&device.messages, &device.ready, GROUP, true);
+}
+
+static const smlm_scope_t *
+block_scope(bool takes)
+{
+	return (&smlm_voice_messages_scopes[takes ?
+	    SMLM_KINDS_OPERATION_Packet_voice_takeBlock :
+	    SMLM_KINDS_OPERATION_Packet_voice_sendBlock]);
+}
+
+static void
+drop_voice(uint32_t number)
+{
+	(void)smlm_voice_messages_calls[SMLM_KINDS_OPERATION_Packet_voice_dropVoice](
+	    &device.messages, number, 0, 0);
+}
+
+/* Hands over so many bytes of a block of 1, 2, 3 ... behind a header, if there is room. */
+static bool
+send_block(const uint8_t head[HEAD], uint32_t bytes)
+{
+	smlm_lent_t lent = { 0 };
+
+	if (block_scope(false)->open(&device.messages, 0, 0, 0, &lent) != 0)
+		return (false);
+	for (uint32_t i = 0; i < bytes; i++)
+		lent.room[i] = i < HEAD ? head[i] : (uint8_t)(i - HEAD + 1);
+	block_scope(false)->close(&device.messages, bytes);
+	return (true);
+}
+
+static smlm_message_fate_t
+hear_block(uint32_t number, uint8_t part, uint8_t parts)
+{
+	const smlm_message_t message = {
+		.header = { .number = number, .content_bytes = 4, .group = GROUP,
+		    .part = part, .parts = parts, .form = VOICE },
+		.content = { part, 2, 3, 4 },
+	};
+	uint8_t data[SMLM_BLUETOOTH_MESSAGE_BYTES];
+	const uint32_t bytes = smlm_message_lay(&message, data);
+
+	return (smlm_messages_hear_for(&device.messages, data, bytes));
+}
+
+/* The part of the oldest block, or -1. */
+static int32_t
+take_block(void)
+{
+	smlm_lent_t lent = { 0 };
+	int32_t part;
+
+	if (block_scope(true)->open(&device.messages, 0, 0, 0, &lent) != 0)
+		return (-1);
+	part = lent.bytes[5];
+	block_scope(true)->close(&device.messages, 0);
+	return (part);
+}
+
+/* A block goes out with the program's number and part, in the device's group, or not at all. */
+static void
+test_blocks_sent(smlm_unit_t *unit)
+{
+	static const struct {
+		uint8_t		head[HEAD];
+		uint32_t	bytes;
+		bool		goes;
+	} rows[] = {
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 0, 1, VOICE }, HEAD + 124, true },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 254, 255, VOICE }, HEAD, true },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 1, 1, VOICE }, HEAD + 4, false },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 0, 0, VOICE }, HEAD + 4, false },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 0, 1, TEXT }, HEAD + 4, false },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 0, 1, 0 }, HEAD + 4, false },
+		{ { 0x15, 0xcd, 0x5b, 0x07, 99, 0, 1, VOICE }, HEAD - 1, false },
+		{ { 0 }, 0, false },
+	};
+
+	for (size_t i = 0; i < COUNT_OF(rows); i++) {
+		const smlm_message_going_t *next;
+		const smlm_message_header_t *header;
+
+		begin_voice();
+		SMLM_CHECK(unit, send_block(rows[i].head, rows[i].bytes));
+		next = smlm_messages_next(&device.messages);
+		SMLM_CHECK_EQ(unit, next != NULL, rows[i].goes);
+		SMLM_CHECK_EQ(unit, device.wakes, rows[i].goes ? 1 : 0);
+		if (next == NULL)
+			continue;
+		header = &next->message.header;
+		SMLM_CHECK_EQ(unit, header->number, 123456789);
+		SMLM_CHECK_EQ(unit, header->group, GROUP);
+		SMLM_CHECK_EQ(unit, header->part, rows[i].head[5]);
+		SMLM_CHECK_EQ(unit, header->parts, rows[i].head[6]);
+		SMLM_CHECK_EQ(unit, header->content_bytes, rows[i].bytes - HEAD);
+		SMLM_CHECK(unit, next->once);
+		SMLM_CHECK(unit, header->content_bytes == 0 ||
+		    (next->message.content[0] == 1 &&
+		    next->message.content[header->content_bytes - 1] == header->content_bytes));
+	}
+	begin();
+	SMLM_CHECK(unit, send(VOICE, 124, 1));
+	SMLM_CHECK_EQ(unit, sent(), -1);
+}
+
+/* Each form is for the kind that has it, and what a program is lent is the header behind. */
+static void
+test_blocks_heard(smlm_unit_t *unit)
+{
+	static const uint8_t said[] = { 0x15, 0xcd, 0x5b, 0x07, GROUP, 3, 9, VOICE, 3, 2, 3, 4 };
+	smlm_lent_t lent = { 0 };
+
+	begin();
+	SMLM_CHECK_EQ(unit, hear_block(1, 0, 1), SMLM_MESSAGE_NONE);
+	begin_voice();
+	SMLM_CHECK_EQ(unit, hear(1), SMLM_MESSAGE_NONE);
+	SMLM_CHECK(unit, !told());
+	SMLM_CHECK_EQ(unit, hear_block(123456789, 3, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK(unit, told());
+	SMLM_CHECK(unit, block_scope(true)->open(&device.messages, 0, 0, 0, &lent) == 0);
+	SMLM_CHECK_EQ(unit, lent.length, sizeof(said));
+	SMLM_CHECK_EQ(unit, memcmp(lent.bytes, said, sizeof(said)), 0);
+}
+
+/*
+ * A voice comes as often as it is said until it is over, and then no block of it, also of
+ * those that wait, while another one goes on.
+ */
+static void
+test_voice_dropped(smlm_unit_t *unit)
+{
+	begin_voice();
+	SMLM_CHECK_EQ(unit, hear_block(1, 0, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK_EQ(unit, hear_block(1, 0, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK_EQ(unit, hear_block(2, 1, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK_EQ(unit, hear_block(1, 2, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK_EQ(unit, take_block(), 0);
+	drop_voice(1);
+	SMLM_CHECK_EQ(unit, hear_block(1, 3, 9), SMLM_MESSAGE_REPEAT);
+	SMLM_CHECK_EQ(unit, take_block(), 1);
+	SMLM_CHECK_EQ(unit, take_block(), -1);
+	/* The same number once more takes no other's place, and fifteen others leave it. */
+	for (uint32_t i = 0; i < 20; i++)
+		drop_voice(1);
+	for (uint32_t i = 0; i < SMLM_BLUETOOTH_MESSAGES_REMEMBERED - 1; i++)
+		drop_voice(100 + i);
+	SMLM_CHECK_EQ(unit, hear_block(1, 0, 9), SMLM_MESSAGE_REPEAT);
+	drop_voice(99);
+	SMLM_CHECK_EQ(unit, hear_block(1, 0, 9), SMLM_MESSAGE_NEW);
+	/* The next holder has dropped nothing. */
+	smlm_messages_reset(&device.messages, smlm_voice_messages_ends[0]);
+	SMLM_CHECK_EQ(unit, take_block(), -1);
+	SMLM_CHECK_EQ(unit, hear_block(99, 0, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK_EQ(unit, device.locks, 0);
+}
+
+/* A voice that is dropped while a block of it is lent leaves that one as it is. */
+static void
+test_dropped_while_lent(smlm_unit_t *unit)
+{
+	smlm_lent_t lent = { 0 };
+
+	begin_voice();
+	for (uint8_t part = 0; part < IN; part++)
+		SMLM_CHECK_EQ(unit, hear_block(part < 2 ? 1 : 2, part, 9), SMLM_MESSAGE_NEW);
+	SMLM_CHECK(unit, block_scope(true)->open(&device.messages, 0, 0, 0, &lent) == 0);
+	drop_voice(1);
+	SMLM_CHECK_EQ(unit, hear_block(2, 8, 9), SMLM_MESSAGE_NO_ROOM);
+	SMLM_CHECK_EQ(unit, lent.bytes[5], 0);
+	block_scope(true)->close(&device.messages, 0);
+	for (int32_t part = 2; part < IN; part++)
+		SMLM_CHECK_EQ(unit, take_block(), part);
+	SMLM_CHECK_EQ(unit, take_block(), -1);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_forms),
 	SMLM_UNIT_CASE(test_discarded),
@@ -452,6 +636,10 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_signals),
 	SMLM_UNIT_CASE(test_reset),
 	SMLM_UNIT_CASE(test_random),
+	SMLM_UNIT_CASE(test_blocks_sent),
+	SMLM_UNIT_CASE(test_blocks_heard),
+	SMLM_UNIT_CASE(test_voice_dropped),
+	SMLM_UNIT_CASE(test_dropped_while_lent),
 };
 
 int

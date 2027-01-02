@@ -4813,7 +4813,12 @@ Run from repo root.
   (`basis/kinds/packet.toml`): its one device `ports/bluetooth/messages_device.{h,c}` (rooms both ways in the arena, lent in place;
   ctest `test_messages_device`), library `libraries/radio`, fake = the runners' other board (`runtime/test/runner_radio.{h,c}`: a
   parrot; `strangers`, `burst`), `library_radio.sml`, `messages_are_sent_and_heard` of `libraries.rb`, page
-  `docs/language/radio.md`. A voice = one more place beside `held` in `zephyr/messages.c`, by the form of what was heard. Bound of
+  `docs/language/radio.md`. Kind `Packet.voice` = the same device + driver w/ `is_voice` (forms w/ `voice: 1` in the spec), a second
+  place in `held[]`; a block's number + part = the program's; the sender's turns + pace = `whose_turn`, `next_of_voice`. Library
+  `libraries/voice` (who hears puts a message together: `gather`, `joined`), fake `runtime/test/runner_voice.{h,c}` (a parrot that
+  loses blocks; message 0 = orders for a stranger's packets), `library_voice{,_any}.sml`, `voices_are_sent_and_heard` +
+  `any_voice_is_within_its_bounds` of `libraries.rb`, page `docs/language/voice.md`; for two boards `board_programs/voice_sends` +
+  `voice_counts` (silent), `parrot`. Bound of
   listening = `ports/bluetooth/time_kept.{h,c}` (a debt of time; ctest `test_time_kept`, `zephyr_time_kept`), fed by Zephyr's tracing calls in
   `glue/time_kept.c` (`messages.conf` sets CONFIG_TRACING_USER); its numbers = `spec/bluetooth` `kept_*`. Entry `RADIO` =
   `board_radio.h`, in the firmwares built with `messages.conf` (Makefile `ZEPHYR_MESSAGES_CONF`), stack targets

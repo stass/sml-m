@@ -90,6 +90,8 @@ test_table(void)
 		{ DEVICE(I2c_device), .scopes = smlm_kinds_fakescopes_I2c_device },
 		{ DEVICE(Packet_messages),
 		    .scopes = smlm_kinds_fakescopes_Packet_messages },
+		{ DEVICE(Packet_voice),
+		    .scopes = smlm_kinds_fakescopes_Packet_voice },
 		{ DEVICE(Pin_input) },
 		{ DEVICE(ColorLed_strip) },
 		{ DEVICE(Pin_output) },

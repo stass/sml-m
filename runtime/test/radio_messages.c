@@ -88,7 +88,8 @@ test_each_length(smlm_unit_t *unit)
 {
 	static const struct {
 		uint32_t	least, most;
-	} forms[] = { { 1, 0 }, { 0, 124 }, { 4, 4 }, { 4, 36 }, { 1, 0 } };
+	} forms[] = { { 1, 0 }, { 0, 124 }, { 4, 4 }, { 4, 36 }, { 0, 124 },
+	    { 1, 0 } };
 	uint8_t data[UINT8_MAX + 1] = { 0 };
 	const uint32_t whole = lay_text(data, 1, GROUP);
 	smlm_message_header_t header;

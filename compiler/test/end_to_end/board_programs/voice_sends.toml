@@ -1,0 +1,5 @@
+libraries = ["radio"]
+
+[devices]
+radio = { at = "RADIO", group = 7 }
+voice = { at = "RADIO", group = 7 }

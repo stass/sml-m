@@ -7,10 +7,14 @@ item(id: :voice_messages_unheard, title: "How a voice message between micro:bits
     beside a busy Wi-Fi and among many phones, and whether losses come singly or in rows, which the
     computed table takes for single; from what share of silent blocks on a sentence is not understood;
     whether 80 ms are enough for a receiver that also lights the LEDs; and whether three seconds from
-    the release of A feel long. Two micro:bits that speak to each other wait for a second one, and a
+    the release of A feel long. The kind, the library and the driver are there (docs/language/voice.md)
+    and ran on a host alone; compiler/test/end_to_end/board_programs has voice_sends and
+    voice_counts, which say of ten voices how many blocks came the first time, the second and
+    never, and a parrot. Two micro:bits that speak to each other wait for a second one, and a
     class of ten for ten.
   """).
   idea(name: :each_message_twice, claim: "To send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Design 53 has it: an advertisement has one chance. Computed for losses by chance: of 133 blocks, 13 silent at 10 % once and 1 twice. Nothing was sent.").
   idea(name: :a_quicker_pace, claim: "One block each 6 ms in the place of 10 is sent and heard as well, and brings a voice in 1.6 s and not 2.7; the count of lost blocks at both paces settles it", verdict: :untested, evidence: "A block is 1.8 ms on the air and about 1 ms of preparation by the controller's own figures.").
   idea(name: :a_sum_in_the_second_round, claim: "A second round of sums, each of two blocks far from each other, mends more losses than the same blocks again; the recorded pattern of losses, played to both, settles it", verdict: :untested, evidence: "").
+  idea(name: :a_text_within_a_slow_voice, claim: "A program that pauses for more than a twentieth of a second within a voice lets a text in, whose six starts and one untold end can take as long as the 300 ms of silence at which a listener holds the voice for over; voice_sends with such a pause and voice_counts settle whether that happens, and a longer wait of the listener is the remedy", verdict: :untested, evidence: "By the figures of spec/bluetooth and of the driver alone. Voice.send makes no such pause by itself.").
 }

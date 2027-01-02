@@ -64,7 +64,9 @@
    %{workspace_root}/libraries/strip/strip.sml
    %{workspace_root}/libraries/tone/tone.sml
    %{workspace_root}/libraries/veml7700/veml7700.sml
-   %{workspace_root}/libraries/veml7700/veml7700.toml))
+   %{workspace_root}/libraries/veml7700/veml7700.toml
+   %{workspace_root}/libraries/voice/voice.sml
+   %{workspace_root}/libraries/voice/voice.toml))
  (action
   (with-stdout-to
    %{target}
