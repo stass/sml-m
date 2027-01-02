@@ -1493,7 +1493,7 @@ The reader programs already, in Python, JavaScript or for an Arduino, and may ne
 | O1.2 | The entrance, the section pages, the site map; the landing page leads to them | S |
 | O1.3 | **The Pico's page, pins first**: a board's table written out from its C, the drawing from both sides, the table as text. A plain page: it needs no player | M |
 | O1.4 | **The player as a piece**: `page.ts` parted so that the landing page is one user of it; nothing changes for a visitor | M to L |
-| O1.5 | The player in a page of the docs: steps, kept texts, "Use my program here", in sight while scrolling, the phone, the compiler at the first change | M |
+| O1.5 | The player in a page of the docs: one column, each step with its program as the editor, Run, its board and what it says; kept texts, the phone, the compiler at the first change | M |
 | O1.6 | The gate: each step built twice to the same bytes and played; its picture made from the run; a page read with no script | M |
 | O1.7 | **The simulator's page** | S |
 | O1.8 | Part page SSD1306, and the tutorial of the room's temperature on it | M |
