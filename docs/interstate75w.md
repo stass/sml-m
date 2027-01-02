@@ -5,7 +5,7 @@ download has none. Programs draw on one with a test firmware alone, until SML/M 
 of the board. While SML/M runs, it holds the panel dark. What a program can do is light the board's own color LED, read
 its three buttons, and use the two lines of its connector for sensors.
 
-**Tried on the Pimoroni Interstate 75 W:** `flames` burns on a panel of 64 by 32 LEDs, so far with a test firmware and not with a file of the download.
+**Tried on the Pimoroni Interstate 75 W:** `flames` burns on a panel of 64 by 32 LEDs, and an earlier form of the tutorial's Asteroids-style game ran on it, so far with a test firmware and not with a file of the download.
 
 Nothing else of this page is tried on it; [the list](tried.md) has every board. If something else happens, please
 report it.

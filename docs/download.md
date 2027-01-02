@@ -35,7 +35,7 @@ program that runs on it.
 | Nordic nRF52840 Dongle | `smlmicro-0.1-dev-nrf52840-dongle.hex` | [The Dongle](dongle.md) | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet |
 | Nordic nRF54L15-PDK | `smlmicro-0.1-dev-nrf54l15-pdk.hex` | [The nRF54L15-PDK](nrf54l15.md) | Programs run. `lamp` says that it sends over Bluetooth, but no other device has received it yet |
 | Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2](pico2.md) | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
-| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Interstate 75 W](interstate75w.md) | `flames` burns on a panel of 64 by 32 LEDs, so far with a test firmware and not with a file of the download |
+| Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Interstate 75 W](interstate75w.md) | `flames` burns on a panel of 64 by 32 LEDs, and an earlier form of the tutorial's Asteroids-style game ran on it, so far with a test firmware and not with a file of the download |
 | LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro | `smlmicro-0.1-dev-t-deck.bin` | [The T-Deck](t-deck.md) | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it |
 
 **What the last column leaves out is not tried.** [The whole list](tried.md) has every example, library and

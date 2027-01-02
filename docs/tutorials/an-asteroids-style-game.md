@@ -926,7 +926,7 @@ is a test build that draws on the panel, `make firmware-rp2350-panel-test`. Befo
 firmware, take the panel off: while the board waits for a file, the panel can light up with whatever it holds. [The
 board's page](../interstate75w.md) says more on loading.
 
-An earlier form of the last step's program was played that way on an Interstate 75 W with a panel of 64 by 32 LEDs, on
+An earlier form of the last step's program ran that way on an Interstate 75 W with a panel of 64 by 32 LEDs, on
 1 January 2027. It looked the same, and only the rocks from the second wave on have changed since. That panel needed
 `order = "rbg"` after `pixels = 2048` in the project file. If your rocks are not brown, or the ship's wings are not
 blue, yours has its colors in another order too, as [a page of its own](../language/color-lights.md) explains.
