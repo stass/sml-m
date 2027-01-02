@@ -34,7 +34,7 @@ export const boards: readonly DrawnBoard[] = [
   },
   {
     name: "microbit", header: "runtime/ports/zephyr/microbit/microbit_contacts.h",
-    contacts: ["CONTACTS", "HELD_HIGH", "LED_ROWS", "LED_COLUMNS", "BUTTONS"].map((list) => `SMLM_MICROBIT_${list}`), pairs: [],
+    contacts: ["CONTACTS", "HELD_HIGH", "LIGHT_ROW", "LED_ROWS", "LED_COLUMNS", "BUTTONS"].map((list) => `SMLM_MICROBIT_${list}`), pairs: [],
     picture: drawingMicrobit,
   },
 ];
