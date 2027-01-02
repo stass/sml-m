@@ -14,7 +14,10 @@ item(id: :voice_messages_unheard, title: "How a voice message between micro:bits
     both, or behind a stranger's packets; asks_the_parrot names it each of these ways by a number and
     counts what comes back, without a sound. By ear it answers examples/voice_messages, which has run on a
     host alone. On a desk, both ways: ten of ten voices, and two of 1,330 blocks lost in both
-    rounds, where one round loses 2 to 4 % (records:measurements/2027-01-02-voice-blocks-between-boards.md@86a10a0). Two micro:bits that speak to each other wait for a second one, and a
+    rounds, where one round loses 2 to 4 % (records:measurements/2027-01-02-voice-blocks-between-boards.md@86a10a0).
+    Each gap that the parrot plants arrives where it was planted and no other, and four seconds of a voice are whole
+    on the other board 2 to 3 s behind the first block
+    (records:measurements/2027-01-02-the-parrot-and-the-hangs-of-a-microbit.md@0e4305b). Two micro:bits that speak to each other wait for a second one, and a
     class of ten for ten.
   """).
   idea(name: :each_message_twice, claim: "To send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Design 53 has it: an advertisement has one chance. Computed for losses by chance: of 133 blocks, 13 silent at 10 % once and 1 twice. Nothing was sent.").
