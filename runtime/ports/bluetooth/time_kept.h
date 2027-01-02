@@ -7,8 +7,8 @@
 /*
  * What may be kept from the engine's thread by all that stands above it, before the radio
  * has to stop listening: a debt.  Time that is kept is owed, and all the time that passes
- * pays off its share, a quarter.  The debt is never below nothing, so a quiet hour saves up
- * for no flood.  Once it has grown by the most, the debtor is spent until all of it is paid.
+ * pays off its share, one part in SMLM_BLUETOOTH_KEPT_SHARES.  The debt is never below
+ * nothing, so a quiet hour saves up for no flood.  Once it has grown by the most, the debtor is spent until all of it is paid.
  *
  * To listen again keeps the engine's thread as well, and is owed like the rest.  But what the
  * debt may grow by counts from behind it, or else a start that costs more than the most would

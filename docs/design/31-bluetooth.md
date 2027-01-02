@@ -578,7 +578,7 @@ On the watch of section 40, which no release names and on which its owner builds
 | What the driver keeps for a characteristic | One value of its stated length, one count that stops at its bound, one signal that merges, one debt that merges |
 | The program's turns, allocations and messages | The app's budgets, as for any input: a `read` allocates at most the stated length |
 | Observing a device, delivering its signal, a reset after a fault that valid bytes caused | Section 11's bounds on observation, service and mandatory work, which are the host's and not the app's |
-| Each advertisement in the air, for a program that names `RADIO` | Section 53's promise of "A flood", which a board has to show before the entry is offered |
+| Each advertisement in the air, for a program that names `RADIO` | Section 53's promise of "A flood": a quarter of the processor at the most |
 | Zephyr's controller, host and kernel, and the driver's thread | The firmware's configuration and the load that the board measured (section 30), outside fuel |
 
 **A failed check of the controller stops the board**, and the start behind it has no program (section 28). Zephyr's controller has three sorts of check, and a ready-made firmware leaves out the first two; the build refuses it with either on.

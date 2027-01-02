@@ -1,46 +1,29 @@
-item(id: :bluetooth_report_cost, title: "That listening to Bluetooth takes a bounded share of the processor is promised and has no mechanism that was seen to hold", severity: :high) {
+item(id: :bluetooth_report_cost, title: "The bound of what a flood of Bluetooth packets costs was seen to pass the quarter a little, and its correction has not run on a board", severity: :medium) {
   serves(criterion: "0.1: every part of the micro:bit").
   tag(name: :security).
   body(text: """
-    A board that names RADIO listens, and Zephyr's controller and host work on everything in the air in
-    handlers and threads above the engine, before the driver can drop it, and on damaged, cut and
-    partial advertisements without telling the driver at all (ll_sw/nordic/lll/lll_scan.c lines 709 to
-    738, host/scan.c lines 993 to 1050 of v4.5.0). Design 53, "A flood", promises a quarter of the
-    processor at the most and a millisecond of a row of the LEDs. A count of reports cannot keep that.
-    Plan row I1.3 measures on the micro:bit what the engine loses, in all and in one piece, under a
-    minute each of whole, damaged and partial packets without a pause from the nRF52840 Dongle, and in a
-    room of phones; what stopping and starting to listen costs; and picks between the two ways below.
-    Until it was seen to hold, no firmware with RADIO is released.
-    The mechanism is in the firmware (ports/bluetooth/time_kept.h, zephyr/glue/time_kept.c): Zephyr tells
-    of each interrupt and change of thread, the time kept is a debt of which passing time pays a
-    quarter of itself, and once the debt has grown by 1 ms since the receiver went on, it is off until all
-    is paid. On a host a flood of any kind stays within the quarter, one start of the receiver, that
-    growth, a third of it and one stop. What a start and a stop cost was not measured: three orders and
-    one to the controller, and with them a row of the LEDs can come near the 4 ms. To see on a board, with
-    microbit_messages at the commands e (the bound) and f (none) beside each sort of dongle_flood: lost
-    at 250 thousandths or less, stops counting, a row's most, and that the driver's thread comes to run
-    at all while Zephyr's threads are busy, since it is below them and is the one that stops listening.
-    The two firmwares for it are built (make zephyr-messages-boards), and the floods have not run:
-    microbit_messages says each second and each minute what was kept from the engine's thread, in all,
-    in one piece, in one row of 3 ms and in some 48 ms, with the receiver on always, for half and for
-    a quarter of each 50 ms; dongle_flood sends six sorts of a stranger's advertisements. It sends on
-    one of the three channels, so a listener has it a third of the time: the most in 48 ms shows the
-    worst, and a second's share does not. A listener that stays on one channel, or three Dongles, would
-    show the worst for longer.
-    Without a flood, on 2 January 2027, with a controller that kept all the radio's time for the
-    receiver, so that no start went out beside it (the option is since the other way, and the figures
-    are to be taken anew), the micro:bit V2 and the Dongle half a meter apart and some 65
-    foreign advertisements a second: always on takes 1.5 to 3 % of the thread's time, 0.4 ms at the most
-    in one piece, and in 48 ms at the most 1.7 ms on the micro:bit and 4.7 on the Dongle. A start of a
-    message costs besides, with the receiver off as well: up to 0.63 ms in one piece and 0.96 ms of a
-    row on the micro:bit. So a row in which both fall together has more than a millisecond taken, 1.4
-    at the most while starts were tried in vain; with starts that go out it is not measured.
-    A flood could do worse than slow the board. Zephyr's receiving threads stand above the one that
-    sends the host's commands, and a command that has no answer for 10 s stops the firmware. Whether
-    the air can keep those threads busy for so long while a message is sent is read from the source and
-    not measured.
+    A board that names RADIO listens, and Zephyr's controller and host work on everything in the air
+    above the engine. Design 53, "A flood", promises a quarter of the processor at the most; the
+    mechanism is a debt of time (ports/bluetooth/time_kept.h, zephyr/glue/time_kept.c). On a micro:bit
+    V2 on 2 January 2027, with a debt paid off by a quarter and a Dongle that sent six sorts of packets
+    without a pause on channel 37, no row of the LEDs lost over 2,982 us (4,000 promised) and no
+    second over 27.8 % (records:measurements/2027-01-02-a-flood-of-packets-on-a-micro-bit.md@82d5b12).
+    What is over the quarter is likely what the processor spends on an interrupt or a change of thread
+    outside Zephyr's calls: divided by the packets of a second it is 19 us at 560 and 26 us at 907, by the
+    logs. Since then a fifth is paid off, which leaves 5 % of the time for it. That is computed and held on
+    a host (test_time_kept), and no board ran it.
+
+    One run settles the release: r4e of the record with a microbit_messages that has the fifth. No second
+    over 25 % and no row over 4,000 us, then a firmware with RADIO may go out. Until then none does.
+
+    Behind a release: floods on all three channels, by three Dongles; a row at the radio's start, which
+    was 4,178 us once; and the turn of the channels. Zephyr starts the receiver on channel 37 each time
+    (ull_scan.c line 405 of v4.5.0) and leaves it after 200 ms. Stopped some 20 times a second it never
+    comes to the other two. That is likely why packets of 31 bytes on 37 took 27.5 % and not the 13.1 of
+    a receiver without a bound, and it leaves what others say on 38 and 39 unheard.
   """).
-  idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, counted at each interrupt and change of thread, is seen cheaply enough to stop listening on it before the share is passed; the floods settle it", verdict: :untested, evidence: "Built and held on a host (ctest test_time_kept); no board ran it.").
-  idea(name: :a_start_in_two_rows, claim: "A start is two commands of Zephyr's host, another address and the start itself, and its end an event; with the address set when the last start ended, no row has all three, and a row beside listening stays under a millisecond; the field row of the test firmware at the command 1 settles it", verdict: :untested, evidence: "The driver has one address for a message and gives its orders 4 ms apart; no board ran it.").
+  idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, counted at each interrupt and change of thread, is seen cheaply enough to stop listening on it before the share is passed; the floods settle it", verdict: :inconclusive, evidence: "records:measurements/2027-01-02-a-flood-of-packets-on-a-micro-bit.md@82d5b12: with a quarter paid off 27.8 % at the most, so over the share by an eighth, a longest row of 2,982 us, and the driver's thread came to run in each of the six sorts. With a fifth: not run.").
+  idea(name: :a_start_in_two_rows, claim: "A start is two commands of Zephyr's host, another address and the start itself, and its end an event; with the address set when the last start ended, no row has all three, and a row beside listening stays under a millisecond; the field row of the test firmware at the command 1 settles it", verdict: :refuted, evidence: "The same record: with one address for a message and its orders 4 ms apart the longest row was 1,537 us (r3-m.log), lower than the 1,978 before and not under a millisecond.").
+  idea(name: :shorter_turn_of_a_channel, claim: "With a turn of each channel of some 20 ms in the place of 200 (listen_interval of spec/bluetooth) a receiver that a flood on one channel stops comes to the others between two stops, hears what others say there, and has the flood for less of the time; r4e's second sort and a message a second beside it settle it, and the loss without a flood", verdict: :untested, evidence: "").
   idea(name: :listen_less, claim: "A receiver that is on for a part of each 50 ms bounds the work by the hardware; it loses packets in proportion, which the repeats of a text bear and two rounds of a voice do not without a third; the measured cost settles which part is enough", verdict: :untested, evidence: "").
 }
