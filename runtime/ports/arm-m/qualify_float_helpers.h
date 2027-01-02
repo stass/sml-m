@@ -13,8 +13,9 @@
 #ifndef SMLM_QUALIFY_FLOAT_HELPERS_H
 #define	SMLM_QUALIFY_FLOAT_HELPERS_H
 
-/* Applies every row, reports each helper, and says whether every row matched. */
-bool	smlm_qualify_helpers(void);
+/* The walk of this firmware: applies every row, reports each helper, and says
+ * whether every row matched.  A firmware that measures has its own. */
+bool	smlm_qualify_walk(void);
 
 /* The firmware's: writes a text that ends in a zero byte to the console. */
 void	smlm_qualify_write(const char *text);

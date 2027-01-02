@@ -37,6 +37,32 @@ smlm_qualify_float_helpers(MACHINE mps2-an386
     MEMORY ${CMAKE_CURRENT_SOURCE_DIR}/an386.ld
     MULTILIB armv7m_hard_fpv4_sp_d16_unaligned_size)
 
+# The instructions that a block of recorded speech takes (speech_work.c), counted by a
+# machine whose clock is its instructions, in the firmware of the qualification above.
+set(vectors ${CMAKE_CURRENT_BINARY_DIR}/gen/speech)
+add_custom_command(OUTPUT ${vectors}/smlm_speech_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/speech_vectors.rb ${vectors}
+    DEPENDS ${smlm_tables_inputs} ${smlm_root}/spec/speech/vectors.rb
+        ${smlm_root}/spec/speech/vectors.txt VERBATIM)
+set(arm_m ${PROJECT_SOURCE_DIR}/ports/arm-m)
+set(memory ${CMAKE_CURRENT_SOURCE_DIR}/an386.ld)
+add_executable(speech_work ${arm_m}/speech_work.c ${arm_m}/qualify_m_profile.c
+    ${vectors}/smlm_speech_vectors.h)
+target_compile_options(speech_work PRIVATE ${SMLM_FREESTANDING})
+target_include_directories(speech_work PRIVATE ${vectors})
+target_link_libraries(speech_work PRIVATE smlm_speech
+    ${SMLM_ARM_RUNTIMES}/lib/libc.a
+    ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
+target_link_options(speech_work PRIVATE -nostdlib --ld-path=${SMLM_LLD}
+    -Wl,-T,${memory} -Wl,-T,${arm_m}/qualify_float_helpers.ld -Wl,--gc-sections)
+set_target_properties(speech_work PROPERTIES SUFFIX .elf
+    LINK_DEPENDS "${memory};${arm_m}/qualify_float_helpers.ld")
+add_test(NAME qemu_speech_work COMMAND ${SMLM_RUBY}
+    ${PROJECT_SOURCE_DIR}/ports/an547/qemu_run.rb --qemu ${SMLM_QEMU}
+    --machine mps2-an386 --argument=-icount --argument=shift=0,sleep=off,align=off
+    --timeout 60 --expect-status 0
+    --log ${CMAKE_CURRENT_BINARY_DIR}/speech_work.log $<TARGET_FILE:speech_work>)
+
 set(SMLM_APP_IMAGES "" CACHE FILEPATH
     "The app test's programs, app_images.c as app_images.rb wrote it")
 set(SMLM_ZEPHYR_CORE arm)

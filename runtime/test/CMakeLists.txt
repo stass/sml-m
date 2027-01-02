@@ -341,6 +341,23 @@ add_library(smlm_chance_vectors INTERFACE
 target_include_directories(smlm_chance_vectors INTERFACE
     ${smlm_chance_vectors_dir})
 
+# The blocks of spec/speech (smlm_speech_vectors.h), for test_speech and the seeds of its
+# fuzz target.
+set(smlm_speech_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/speech)
+add_custom_command(
+    OUTPUT ${smlm_speech_vectors_dir}/smlm_speech_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/speech_vectors.rb
+        ${smlm_speech_vectors_dir}
+    DEPENDS ${smlm_tables_inputs} ${smlm_root}/spec/speech/vectors.rb
+        ${smlm_root}/spec/speech/vectors.txt
+    COMMENT "Generating the blocks of spec/speech"
+    VERBATIM)
+add_library(smlm_speech_vectors INTERFACE
+    ${smlm_speech_vectors_dir}/smlm_speech_vectors.h)
+target_include_directories(smlm_speech_vectors INTERFACE
+    ${smlm_speech_vectors_dir})
+target_link_libraries(smlm_speech_vectors INTERFACE smlm_tables)
+
 # The scheduler model's exported traces:
 # spec/tla/run.sh checks the trace rows, each of which writes its trace into
 # this build, and tools/gen/sched_traces.rb turns them into
@@ -3421,6 +3438,45 @@ foreach(seed_case IN ITEMS "run_repeated|test_lengths" "no_fade|test_lengths"
 	endif()
 endforeach()
 
+# The codec of recorded speech against the blocks of others, with the promises of its
+# fuzz target (fuzz_speech.h) and its committed findings; and its seeded faults, each
+# written by speech_seeds.rb, which passes only if the named case fails.
+add_executable(fuzz_speech_seeds fuzz_speech_seeds.c)
+target_link_libraries(fuzz_speech_seeds PRIVATE smlm_speech_vectors)
+# The codec is source in place of the library's where a fault is planted.
+function(smlm_speech_test name source)
+	add_executable(${name} speech_blocks.c fuzz_speech.c ${source})
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_FUZZ_SPEECH_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/speech\"")
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_speech_vectors)
+	add_test(NAME ${name} COMMAND ${name} ${ARGN})
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endfunction()
+set(codec ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+smlm_speech_test(test_speech ${codec})
+foreach(seed_case IN ITEMS "rounded_once|test_played_as_others"
+    "halves_swapped|test_made_as_others" "step_forgotten|test_each_block_alone"
+    "head_step_unread|test_played_as_others" "step_beyond_begins|test_step_beyond"
+    "longer_taken|test_no_block" "count_taken|test_no_count"
+    "group_unfinished|test_lengths" "scale_left|test_played_as_others")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/speech_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/speech_seeds.rb
+	        ${codec} ${seeded} ${seed}
+	    DEPENDS ${codec} speech_seeds.rb seeded_source.rb VERBATIM)
+	smlm_speech_test(test_speech_seed_${seed} ${seeded} ${case})
+	set_tests_properties(test_speech_seed_${seed} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*speech_blocks\\.c:[0-9]+")
+endforeach()
+
 # What an output of sound takes of an arena, and its entry under an engine.
 add_executable(test_samples_load samples_load.c place_load.c ${driver})
 target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
@@ -5150,6 +5206,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_run_line PRIVATE smlm_run_lines)
 	target_link_options(fuzz_run_line PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_speech fuzz_speech.c)
+	target_link_libraries(fuzz_speech PRIVATE smlm_speech)
+	target_link_options(fuzz_speech PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_slot fuzz_slot.c line_checks.c)
 	target_link_libraries(fuzz_slot PRIVATE smlm_slot)
 	target_link_options(fuzz_slot PRIVATE -fsanitize=fuzzer)
@@ -5243,6 +5303,7 @@ if(SMLM_FUZZER)
 	        --fuzz collector:$<TARGET_FILE:fuzz_collector>:$<TARGET_FILE:fuzz_collector_seeds>
 	        --fuzz shapes:$<TARGET_FILE:fuzz_shapes>:$<TARGET_FILE:fuzz_shapes_seeds>
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
+	        --fuzz speech:$<TARGET_FILE:fuzz_speech>:$<TARGET_FILE:fuzz_speech_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
 	        --fuzz store:$<TARGET_FILE:fuzz_store>:$<TARGET_FILE:fuzz_store_seeds>
 	        --fuzz rows:$<TARGET_FILE:fuzz_rows>:$<TARGET_FILE:fuzz_rows_seeds>
@@ -5268,6 +5329,7 @@ if(SMLM_FUZZER)
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_collector fuzz_collector_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
+	    fuzz_speech fuzz_speech_seeds
 	    fuzz_slot fuzz_slot_seeds fuzz_store fuzz_store_seeds fuzz_loader fuzz_loader_seeds fuzz_rows fuzz_rows_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds

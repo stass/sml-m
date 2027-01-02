@@ -21,6 +21,6 @@ smlm_qualify_write(const char *text)
 int
 smlm_virt_main(void)
 {
-	return (smlm_qualify_helpers() ? SMLM_VIRT_EXIT_PASS :
+	return (smlm_qualify_walk() ? SMLM_VIRT_EXIT_PASS :
 	    SMLM_VIRT_EXIT_FAIL);
 }

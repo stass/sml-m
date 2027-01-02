@@ -1,0 +1,164 @@
+# spec/speech: a recording of speech as its bytes: IMA ADPCM, 4 bits a sample, in
+# the blocks that the WAV format calls its form 0x11. The rules of the form are a
+# standard's; the rate and the length of a block are our choice within it.
+
+# ------------------------------------------------------------------ the figures
+
+relation constant(name: symbol, value: 0..65535) lone per name.
+
+constant(name: :a_second, value: 8000).       # samples
+constant(name: :block_samples, value: 241).   # 30 ms
+constant(name: :block_bytes, value: h + (n - 1) * b / 8) if
+  constant(name: :head_bytes, value: h), constant(name: :block_samples, value: n),
+  constant(name: :code_bits, value: b).
+constant(name: :code_bits, value: 4).
+
+# A block's head: the first sample in two bytes, the low one first, the step that the
+# second sample is coded by, and a byte that is zero and that no reader looks at.
+constant(name: :head_bytes, value: 4).
+constant(name: :head_step, value: 2).
+
+# Every block is a whole number of groups, the last one of a recording too. So a
+# recording whose samples end within a group has its last sample again to the group's end.
+constant(name: :group_bytes, value: 4).
+constant(name: :group_samples, value: g * 8 / b) if
+  constant(name: :group_bytes, value: g), constant(name: :code_bits, value: b).
+
+constant(name: :last_step, value: m) if m = max(s) { step_size(step: s) }.
+
+# What one packet between two boards carries of a block.
+relation packet(bytes: 1..255) lone.
+packet(bytes: 244).
+
+forbid block_over_a_packet if
+  constant(name: :block_bytes, value: n), packet(bytes: p), n > p.
+
+forbid block_not_of_whole_groups if
+  constant(name: :block_bytes, value: n), constant(name: :group_bytes, value: g), n mod g != 0.
+
+# ------------------------------------------------------------------- the tables
+
+# How far one step reaches, and by how many steps a code's low three bits move.
+relation step_size(step: 0..88, size: 7..32767) lone per step.
+step_size(step: 0, size: 7).       step_size(step: 1, size: 8).       step_size(step: 2, size: 9).
+step_size(step: 3, size: 10).      step_size(step: 4, size: 11).      step_size(step: 5, size: 12).
+step_size(step: 6, size: 13).      step_size(step: 7, size: 14).      step_size(step: 8, size: 16).
+step_size(step: 9, size: 17).      step_size(step: 10, size: 19).     step_size(step: 11, size: 21).
+step_size(step: 12, size: 23).     step_size(step: 13, size: 25).     step_size(step: 14, size: 28).
+step_size(step: 15, size: 31).     step_size(step: 16, size: 34).     step_size(step: 17, size: 37).
+step_size(step: 18, size: 41).     step_size(step: 19, size: 45).     step_size(step: 20, size: 50).
+step_size(step: 21, size: 55).     step_size(step: 22, size: 60).     step_size(step: 23, size: 66).
+step_size(step: 24, size: 73).     step_size(step: 25, size: 80).     step_size(step: 26, size: 88).
+step_size(step: 27, size: 97).     step_size(step: 28, size: 107).    step_size(step: 29, size: 118).
+step_size(step: 30, size: 130).    step_size(step: 31, size: 143).    step_size(step: 32, size: 157).
+step_size(step: 33, size: 173).    step_size(step: 34, size: 190).    step_size(step: 35, size: 209).
+step_size(step: 36, size: 230).    step_size(step: 37, size: 253).    step_size(step: 38, size: 279).
+step_size(step: 39, size: 307).    step_size(step: 40, size: 337).    step_size(step: 41, size: 371).
+step_size(step: 42, size: 408).    step_size(step: 43, size: 449).    step_size(step: 44, size: 494).
+step_size(step: 45, size: 544).    step_size(step: 46, size: 598).    step_size(step: 47, size: 658).
+step_size(step: 48, size: 724).    step_size(step: 49, size: 796).    step_size(step: 50, size: 876).
+step_size(step: 51, size: 963).    step_size(step: 52, size: 1060).   step_size(step: 53, size: 1166).
+step_size(step: 54, size: 1282).   step_size(step: 55, size: 1411).   step_size(step: 56, size: 1552).
+step_size(step: 57, size: 1707).   step_size(step: 58, size: 1878).   step_size(step: 59, size: 2066).
+step_size(step: 60, size: 2272).   step_size(step: 61, size: 2499).   step_size(step: 62, size: 2749).
+step_size(step: 63, size: 3024).   step_size(step: 64, size: 3327).   step_size(step: 65, size: 3660).
+step_size(step: 66, size: 4026).   step_size(step: 67, size: 4428).   step_size(step: 68, size: 4871).
+step_size(step: 69, size: 5358).   step_size(step: 70, size: 5894).   step_size(step: 71, size: 6484).
+step_size(step: 72, size: 7132).   step_size(step: 73, size: 7845).   step_size(step: 74, size: 8630).
+step_size(step: 75, size: 9493).   step_size(step: 76, size: 10442).  step_size(step: 77, size: 11487).
+step_size(step: 78, size: 12635).  step_size(step: 79, size: 13899).  step_size(step: 80, size: 15289).
+step_size(step: 81, size: 16818).  step_size(step: 82, size: 18500).  step_size(step: 83, size: 20350).
+step_size(step: 84, size: 22385).  step_size(step: 85, size: 24623).  step_size(step: 86, size: 27086).
+step_size(step: 87, size: 29794).  step_size(step: 88, size: 32767).
+
+relation move(low: 0..7, by: -1..8) lone per low.
+move(low: 0, by: -1). move(low: 1, by: -1). move(low: 2, by: -1). move(low: 3, by: -1).
+move(low: 4, by: 2).  move(low: 5, by: 4).  move(low: 6, by: 6).  move(low: 7, by: 8).
+
+forbid move_left_out if
+  n = count { move() }, n != 8.
+
+forbid step_no_wider if
+  step_size(step: s, size: a), r = s + 1, step_size(step: r, size: b), b <= a.
+
+# ---------------------------------------------------------------------- a block
+
+relation block(id: symbol).
+relation byte(block: block, at: 0..255, value: 0..255) lone per (block, at).
+
+relation size(block: block, bytes: 0..256) one per block.
+size(block: b, bytes: n) if block(id: b), n = count { byte(block: b) }.
+
+# Bytes of another length than these are no block, and have no sample.
+relation whole(block: block, samples: 1..65535) lone per block.
+whole(block: b, samples: 1 + (n - h) * 8 / c) if
+  size(block: b, bytes: n), constant(name: :head_bytes, value: h), n >= h,
+  constant(name: :block_bytes, value: m), n <= m,
+  constant(name: :group_bytes, value: g), n mod g = 0, constant(name: :code_bits, value: c).
+
+# The codes lie two in a byte, the earlier one in its low half. Each leads on from
+# the sample at behind to the next one: its high bit is the sign of the way, and the
+# other three say how far.
+relation code(block: block, behind: 0..65535, low: 0..7, sign: 0..1) lone per (block, behind).
+code(block: b, behind: (a - h) * 2, low: band(v, 7), sign: band(shr(v, 3), 1)) if
+  whole(block: b), byte(block: b, at: a, value: v), constant(name: :head_bytes, value: h), a >= h.
+code(block: b, behind: (a - h) * 2 + 1, low: band(shr(v, 4), 7), sign: shr(v, 7)) if
+  whole(block: b), byte(block: b, at: a, value: v), constant(name: :head_bytes, value: h), a >= h.
+
+# How far a code goes from the sample before it. Each part is rounded down by itself.
+relation reach(step: 0..88, low: 0..7, by: 0..65535) lone per (step, low).
+reach(step: s, low: c, by: band(shr(c, 2), 1) * z + band(shr(c, 1), 1) * (z / 2) + band(c, 1) * (z / 4) + z / 8) if
+  step_size(step: s, size: z), move(low: c).
+
+relation head(block: block, sample: -32768..32767, step: 0..88) lone per block.
+head(block: b, sample: (l + 256 * u + 32768) mod 65536 - 32768, step: min(s, m)) if
+  whole(block: b), byte(block: b, at: 0, value: l), byte(block: b, at: 1, value: u),
+  constant(name: :head_step, value: p), byte(block: b, at: p, value: s),
+  constant(name: :last_step, value: m).
+
+# ------------------------------------------------------------- a block is played
+
+# The sample at each place, and the step by which the next one is coded. The step
+# behind the last sample is the head's of the next block that an encoder makes.
+relation played(block: block, at: 0..65535, sample: -32768..32767, step: 0..88) lone per (block, at).
+played(block: b, at: 0, sample: v, step: s) if head(block: b, sample: v, step: s).
+played(block: b, at: a + 1, sample: max(-32768, min(32767, v + (1 - 2 * n) * d)),
+       step: max(0, min(m, s + k))) if
+  played(block: b, at: a, sample: v, step: s), code(block: b, behind: a, low: w, sign: n),
+  reach(step: s, low: w, by: d), move(low: w, by: k), constant(name: :last_step, value: m).
+
+# --------------------------------------------------------------- a block is made
+
+# What an encoder was given for a block.
+relation given(block: block, at: 0..65535, sample: -32768..32767) lone per (block, at).
+
+# How far the sample that comes next is from the one that a player has at behind.
+relation apart(block: block, behind: 0..65535, size: 7..32767, distance: 0..65535, sign: 0..1) lone per (block, behind).
+apart(block: b, behind: a, size: z, distance: max(g - v, v - g), sign: min(1, max(0, v - g))) if
+  given(block: b, at: e, sample: g), e > 0, a = e - 1,
+  played(block: b, at: a, sample: v, step: s), step_size(step: s, size: z).
+
+# The code takes the step, its half and its quarter, each if what is left has it.
+relation chosen(block: block, behind: 0..65535, low: 0..7, sign: 0..1) lone per (block, behind).
+chosen(block: b, behind: a, low: 4 * x + 2 * y + w, sign: n) if
+  apart(block: b, behind: a, size: z, distance: d, sign: n),
+  x = min(1, d / z), r = d - x * z,
+  y = min(1, r / (z / 2)), q = r - y * (z / 2), w = min(1, q / (z / 4)).
+
+# -------------------------------------------------- what programs of others make
+
+# What a decoder of somebody else's gives for the block, sample by sample.
+relation heard(block: block, at: 0..65535, sample: -32768..32767) lone per (block, at).
+
+forbid played_otherwise if
+  heard(block: b, at: a, sample: v), not played(block: b, at: a, sample: v).
+
+forbid played_longer_or_shorter if
+  heard(block: b), n = count { heard(block: b) }, not whole(block: b, samples: n).
+
+# An encoder of somebody else's wrote the block's bytes.
+forbid made_otherwise if
+  chosen(block: b, behind: a, low: w, sign: n), not code(block: b, behind: a, low: w, sign: n).
+
+forbid begun_otherwise if
+  given(block: b, at: 0, sample: v), not head(block: b, sample: v).

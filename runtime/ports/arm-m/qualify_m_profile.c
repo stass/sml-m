@@ -55,7 +55,7 @@ smlm_qualify_reset(void)
 	/* The seed: a fault where a helper runs, which must end with status 2. */
 	__asm__ volatile ("udf #0");
 #endif
-	smlm_semihost_finish(smlm_qualify_helpers() ? 0 : 1);
+	smlm_semihost_finish(smlm_qualify_walk() ? 0 : 1);
 }
 
 /* Any other exception: a fault in a helper or here. */

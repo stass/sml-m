@@ -95,8 +95,10 @@ module Gen
   # sizes to readers; decoders: whether they also read each layout's fields
   # back into the values that an encoder takes. text: the TextKinds of a specification with a text
   # form (spec/trace), by kind code; empty for the others. shapes: the Shapes
-  # of a specification of messages (spec/page).
-  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :decoders, :text, :shapes)
+  # of a specification of messages (spec/page). rows: the Rows of numbers.
+  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :decoders, :text, :shapes, :rows)
+  # The numbers of a table that is looked up by position, from position 0 on.
+  Row = Data.define(:name, :numbers)
   # A field of a line of the text form (spec/trace, text_field): its text
   # name, whether it is the header's (else its kind's payload's), the Field
   # it spells there, the most bytes it carries (nil for a field of fixed
@@ -127,6 +129,8 @@ module Gen
   # (JoinColumn).
   # shapes: whether the tables have the spec's messages and their records, as
   # spec/page states them.
+  # rows: relations of two columns, a position from 0 on and a number, each of
+  # which becomes the initializer of an array; C alone writes them.
   # repeats: whether its members are those of another enumeration and more, as
   # the ends of a process are its faults and two others. Of the two it alone
   # carries a prefix in OCaml.
@@ -155,9 +159,9 @@ module Gen
   # nil for the whole file. languages: the renderers whose output has a
   # consumer; spec/sched has none in OCaml, so it renders no OCaml module.
   Source = Data.define(:spec, :path, :uses, :constants, :texts, :enums, :layouts, :section,
-                       :languages, :encoders, :decoders, :shapes, :sized) do
+                       :languages, :encoders, :decoders, :shapes, :sized, :rows) do
     def initialize(spec:, path:, uses:, constants:, enums:, layouts:, texts: nil, section: nil,
-                   sized: %i[layout field], languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false, shapes: false)
+                   sized: %i[layout field], languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false, shapes: false, rows: [])
       super
     end
 
@@ -437,6 +441,11 @@ module Gen
       constants: :slot_bound, enums: [], layouts: false
     ),
     RAM_SLOT,
+    # The form of a recording of speech, for the driver's codec.
+    Source.new(
+      spec: :speech, path: "spec/speech/speech.dl", uses: [], languages: %w[c],
+      constants: :constant, enums: [], layouts: false, rows: %i[step_size move]
+    ),
     # The values kept without power: the board and the host's file write and read
     # a snapshot, and the build makes keys and holds a program's values to one.
     Source.new(
@@ -480,8 +489,16 @@ module Gen
         enums: source.enums.map { enum(_1, program, model, enum_relations) },
         layouts:, encoders: source.encoders, decoders: source.decoders,
         text: source.layouts == :indexed ? text_kinds(model, layouts) : [],
-        shapes: source.shapes ? shapes(model) : []
+        shapes: source.shapes ? shapes(model) : [], rows: source.rows.map { row(model, _1) }
       )
+    end
+
+    # The relation's second column in the order of its first, which counts from 0.
+    def row(model, relation)
+      pairs = model.rows(relation).map { _1.to_h.values }.sort
+      raise Error, "#{relation} leaves out a position" unless pairs.map(&:first) == [*0...pairs.size]
+
+      Row.new(name: Name.of(relation), numbers: pairs.map(&:last))
     end
 
     # The records, then the messages, each with its fields in their order.

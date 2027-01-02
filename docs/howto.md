@@ -4943,6 +4943,13 @@ Run from repo root.
   against the evaluator: `runtime/test/device_apps/NAME.{sml,toml}`, which must end,
   and the kind in `runtime/test/runner_devices.c`, whose devices print each call
   (`rainbow` for `ColorLed.strip`).
+* **Recorded speech, its codec** (design 53): `ports/pins/speech.h` = all that a driver knows (figures `SMLM_SPEECH_A_SECOND`,
+  `_BLOCK_SAMPLES`, `_BLOCK_BYTES`; `smlm_speech_encode`, `_samples`, `_decode`; a state each way); `speech.c` = IMA ADPCM in the
+  WAV form 0x11; library `smlm_speech` (freestanding; no driver links it yet). Another codec = another `speech.c` + types there. Form + tables = `spec/speech` ->
+  `smlm_speech.h` (arrays: `Source` `rows:` -> `SMLM_SPEECH_<RELATION>_ROW`, C alone). Vectors by programs of others =
+  `spec/speech/vectors.txt` -> `tools/gen/speech_vectors.rb`. Tests: `runtime/test/speech_blocks.c` (`test_speech`), seeds
+  `speech_seeds.rb`, `fuzz_speech` (`make soak`; findings `test/fuzz/speech/`), instructions a block = `ports/arm-m/speech_work.c`
+  (`qemu_speech_work` of `make check-cortex-m4f`: QEMU's clock counts instructions; bounds stated there).
 * **Sound** (`Samples.output`, `basis/kinds/samples.toml`, design 49): the one driver
   `ports/pins/samples.{h,c}`; `samples.h` = a port's contract (`smlm_samples_port_t`: `silent_runs`,
   `open`, `stopped`, `start`, `stop`, `lock`, `unlock`; one `smlm_samples_ended (output)` per start), a board's

@@ -38,6 +38,7 @@ module Gen
        *tables.enums.map { lookup(tables, _1, prefix) },
        *tables.enums.map { list(_1, prefix) },
        *tables.enums.select { byte_keyed?(_1) }.map { by_key(_1, prefix) },
+       *tables.rows.map { row(_1, prefix) },
        *tables.layouts.map { layout(_1, prefix) },
        *(encoders(tables, prefix) if tables.encoders),
        *(decoders(tables, prefix) if tables.decoders),
@@ -189,6 +190,12 @@ module Gen
              "that no member has."
       comment([what]) +
         list_macro("#{type.upper}_BY_#{enum.key.name.upper}(X, NONE)", entries)
+    end
+
+    # A table's numbers as the initializer of an array of them.
+    def row(row, prefix)
+      comment(["The #{row.numbers.size} numbers of #{row.name.snake}, in order."]) +
+        list_macro("#{(prefix + row.name).upper}_ROW", row.numbers.each_slice(8).map { "#{_1.join(', ')}," })
     end
 
     # A macro whose body is one entry per line, continuation backslashes

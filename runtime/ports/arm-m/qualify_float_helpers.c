@@ -227,7 +227,7 @@ matches(const smlm_helper_vector_t *v, result_t r)
 }
 
 bool
-smlm_qualify_helpers(void)
+smlm_qualify_walk(void)
 {
 	size_t rows[COUNT(smlm_helper_names)] = { 0 };
 	size_t failed[COUNT(smlm_helper_names)] = { 0 };

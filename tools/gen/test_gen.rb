@@ -251,7 +251,7 @@ class TestGen < Minitest::Test
       File.utime(Time.at(0), Time.at(0), header)
       File.write(File.join(dir, "stale.h"), "")
       generate("c", dir)
-      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_rows.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_store.h smlm_trace.h],
+      assert_equal %w[.gitignore smlm_bluetooth.h smlm_budget.h smlm_chance.h smlm_codec.h smlm_image.h smlm_isa.h smlm_loop.h smlm_ops.h smlm_page.h smlm_rows.h smlm_run.h smlm_sched.h smlm_slot.h smlm_snapshot.h smlm_speech.h smlm_store.h smlm_trace.h],
                    Dir.children(dir).sort
       assert_equal Gen::OWNED, File.read(File.join(dir, ".gitignore"))
       assert_equal Time.at(0), File.mtime(header),
@@ -800,6 +800,47 @@ class TestGen < Minitest::Test
     program = source.program(ROOT, text: patched)
     error = assert_raises(Gen::Error) { Gen::C.render(Gen::Reader.read(source, program)) }
     assert_equal "line_kind: a member has the name count", error.message
+  end
+
+  # An array initialized from a row has the relation's numbers, each at its
+  # position.
+  def test_rows_initialize_arrays_of_their_numbers
+    rows = specs.flat_map { |spec| spec.source.rows.map { [spec, _1] } }
+    refute_empty rows
+    Dir.mktmpdir do |tmp|
+      generate("c", "#{tmp}/gen")
+      rows.each do |spec, relation|
+        File.write("#{tmp}/row.c", <<~C)
+          #include <stdio.h>
+
+          #include "smlm_#{spec.source.spec}.h"
+
+          int
+          main(void)
+          {
+          \tstatic const int row[] = { SMLM_#{spec.source.spec.upcase}_#{relation.upcase}_ROW };
+
+          \tfor (unsigned i = 0; i < sizeof(row) / sizeof(row[0]); i++)
+          \t\tprintf("%u %d\\n", i, row[i]);
+          \treturn (0);
+          }
+        C
+        run!(CC, *C_FLAGS, "-I", "gen", "-o", "row", "row.c", chdir: tmp)
+        stated = spec.model.rows(relation).map { _1.to_h.values }.sort
+        assert_equal stated, run!("./row", chdir: tmp).lines.map { |line| line.split.map(&:to_i) }
+      end
+    end
+  end
+
+  # Seeded fault: a row with a position left out would put each later number
+  # one place too early.
+  def test_refuses_a_row_with_a_gap
+    source = Gen::SOURCES.find { _1.spec == :speech }
+    stated = File.read(File.join(ROOT, source.path))
+    patched = stated.sub("step_size(step: 5, size: 12).", "")
+    program = source.program(ROOT, text: patched)
+    error = assert_raises(Gen::Error) { Gen::Reader.read(source, program) }
+    assert_equal "step_size leaves out a position", error.message
   end
 
   # Seeded fault: text the generator would copy into a comment or a string
