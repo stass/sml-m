@@ -562,7 +562,7 @@ None of the six takes a timer of the chip, of which the console, the serial line
 - **No microphone answers**, since none can: silence is the lowest figure. A recording of a dead one is silence.
 - **A process that is late for longer than its free room lasts** loses samples. The recording is shorter by them, `take` says how many, and `record` says it with a line of the log.
 - **A message that is lost** is told to nobody. Whoever needs an answer sends one.
-- **The radio does not start, or refuses to send or to listen.** The driver tries again after the pause of section 31, and the report says so. A message that could not be sent for a second is given up, so `send` goes on accepting and nobody is told, as of one that nobody heard. `heard` answers `NONE`.
+- **The radio does not start, or refuses to send or to listen.** The driver tries again after the pause of section 31, and the report says so. A message that could not be sent for a second is given up, so `send` goes on accepting and nobody is told, as of one that nobody heard. `heard` answers `NONE`. Zephyr tells no end of a start whose longer packet gave way to a phone's or to one that was being received, and would hold the sender up for ever: after a tenth of a second the driver stops that start, counts it as spent and goes on with the next.
 - **A sensor of the compass that fails** gives `NONE`, and is started again as `lsm303agr` does it.
 
 ## Security
