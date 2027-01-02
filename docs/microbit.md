@@ -30,23 +30,27 @@ It is for the V2, which has a speaker, a gold logo and notches at its rings. The
 Every contact with a `P` but `P5`, `P11` and `P12` can switch a light, read a button, hear a sensor that answers in pulses, and
 be either end of a serial line. A program has one line that sends and one that receives.
 
+**The rings 0, 1 and 2 can also dim a light or turn a servo**, each at its own pace, and the board's own speaker plays
+notes. Three of these four go at once: ring 2 or the speaker. A program that asks for a wave on both is refused, and ring 2
+still does all the rest beside a tune.
+
 ### The edge, from the left
 
 | Contact | On a bus | What to know |
 |---|---|---|
 | **P3** | | It is the third column of the LEDs too, COL3: leave it free in a program that lights them |
-| **P0**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P0**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo |
 | **P4** | | It is the first column of the LEDs too, COL1: leave it free in a program that lights them |
 | **P5** | | It is the button A too, which joins it to ground: nothing else belongs here |
 | **P6** | | It is the fourth column of the LEDs too, COL4: leave it free in a program that lights them |
 | **P7** | | It is the second column of the LEDs too, COL2: leave it free in a program that lights them |
-| **P1**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P1**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo |
 | **P8** | | Free |
 | **P9** | | Free |
 | **P10** | | It is the fifth column of the LEDs too, COL5: leave it free in a program that lights them |
 | **P11** | | It is the button B too, which joins it to ground: nothing else belongs here |
 | **P12** | | Leave it free: the board's maker keeps it for an aid for people with a disability |
-| **P2**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P2**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo, but not beside SPEAKER |
 | **P13** | SPI, clock | Free while no part is on SPI |
 | **P14** | SPI, data in | Free while no part is on SPI |
 | **P15** | SPI, data out | Free while no part is on SPI |
@@ -66,7 +70,7 @@ be either end of a serial line. A program has one line that sends and one that r
 | **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
 | **logo** | | It can feel a finger, and SML/M does not use it yet |
 | **microphone** | | SML/M does not use it yet |
-| **speaker** | | SML/M makes no sound with it yet, and none at a pin of this board |
+| **speaker** | `speaker = "SPEAKER"` | It plays one note at a time, by the library tone, and nothing has to be wired. Beside it P2 makes no wave |
 
 ## What to write for it
 
@@ -79,6 +83,8 @@ is yours.
 | The button A, and nothing | `button = { at = "A", pull = "up" }` | `Pin.input` | [Buttons](language/buttons.md) |
 | A button of your own | `button = { at = "P1", pull = "up" }` | `Pin.input` | The same page |
 | A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
+| A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
+| Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
@@ -95,6 +101,8 @@ The temperature of the chip itself is `"TEMPERATURE"`, with [a page of its own](
   So no battery and no supply goes there: the battery pack has its own socket, on the back.
 - **Take 190 mA at the most** for all that is at the edge. A motor or a long strip has a supply of its own, and its
   ground joins `GND`.
+- **A servo is fed by a supply of its own**, and its ground joins `GND`. The ring gives the signal alone, and `3V`
+  has too little for it.
 - **No motor, no loudspeaker, no bare relay and no buzzer with a coil straight at a contact.** As it is switched it sends back more
   volts than the chip bears.
 - **A contact that a program drives touches no other.** Joined to `3V`, to `GND` or to another driven contact it can
@@ -136,7 +144,7 @@ HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a 
 program starts whenever the board gets power. `smlm stop` ends it and removes it. The button on the back starts it again
 from the beginning.
 
-**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet.
+**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet, nor heard its speaker.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by eye; which
 way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; and the
@@ -154,6 +162,7 @@ others need besides is said with each below.
 | [`marble`](#a-marble-that-rolls) | A dot rolls as you tilt the board | Nothing |
 | [`roll`](language/games.md#a-game-that-you-tilt-on-the-microbit) | A game that you tilt | Nothing |
 | [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
+| [`tune`](#a-tune-from-the-boards-own-speaker) | The speaker plays a chime | Nothing |
 | [`blink`](#blink-an-led-at-ring-0) | An LED at ring 0 blinks | An LED, a resistor, two clips |
 | [`thermometer`, `beacon`, `battery`](#programs-with-bluetooth) | A phone or a computer hears the board | A phone, and the file for Bluetooth |
 | [`remote`](#programs-with-bluetooth) | A phone switches a light | The same, and an LED at ring 0 |
@@ -255,6 +264,50 @@ games](language/games.md#the-snake-on-a-microbit) tells how it is made. Nobody h
 [Snake on a micro:bit](tutorials/snake-on-a-microbit.md) makes such a game step by step, with the board drawn in the
 page.
 
+## A tune from the board's own speaker
+
+A beep is two files. The project file names the library and the speaker:
+
+```toml
+libraries = ["tone"]
+
+[devices]
+speaker = "SPEAKER"
+```
+
+And the program says the notes, each a pitch in hertz and a length in thousandths of a second:
+
+```sml
+fun main {speaker : Pwm.output} = Tone.melody (speaker, [(880, 200)])
+```
+
+`examples/tune` has more notes. It was written for a buzzer on another board, and one word of it changes:
+
+```sh
+cp -R examples/tune my_tune
+cd my_tune
+```
+
+In `tune.toml` write `SPEAKER` where the pin is, and type `smlm run`:
+
+```toml
+libraries = ["tone"]
+
+[devices]
+speaker = { at = "SPEAKER", end = "low" }
+```
+
+- It plays one note at a time. Two notes at once, a voice and recorded sound are not possible yet.
+- `Tone.melody` returns when the tune is over. The program's other processes go on beside it, the one that lights the LEDs too:
+  the chip makes the sound by itself.
+- `Tone.set (speaker, 440)` starts a note and returns at once, so a game beeps from its loop, with one more line for each
+  picture: `Tone.set (speaker, if isEaten then 880 else 0)`.
+  [A few notes from a loop](language/tones.md#a-few-notes-from-a-loop) has more.
+- A lamp, a servo or a buzzer of your own goes to ring 0 or 1 meanwhile. At ring 2 they want the part of the chip that
+  the speaker has.
+
+[Playing a tune](language/tones.md) has the rest. Nobody has heard the speaker yet.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:
@@ -302,9 +355,10 @@ The file without Bluetooth has room for more processes, but not for any number.
 
 | The board has | A program gets |
 |---|---|
-| Waves (PWM) at three contacts at once | None: a light is on or off, and no servo turns |
+| Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
 | Six contacts that measure a voltage, the rings among them | None: no knob and no light sensor |
-| A speaker and a microphone | Nothing |
+| A speaker | Notes, one at a time, and no recorded sound |
+| A microphone | Nothing |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |
 | A compass, in the chip of the motion sensor | Nothing from our library |

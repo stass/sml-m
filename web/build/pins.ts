@@ -135,13 +135,14 @@ export function factsOf(table: Table, { contacts, lights, every }: Pick<Edge, "c
   const unseen = [...pairs.filter(isUnseen(PAIR)), ...buses.filter(isUnseen(SPI))];
   if (unseen.length > 0) refuse(`the page has no card for the bus ${unseen.map(({ name }) => name).join(", ")}`);
 
-  // The names of the other entries of these kinds that have something behind them in common.
+  // The names of the other entries of these kinds that have something behind them in common: a
+  // contact's, a light's, or that of a part of the board whose pin is nobody else's.
   const among = (entry: Entry): string[] => {
     const behind = entry.pins.filter((pin) => !isPlain.has(pin));
-    const numbers = table.filter(({ kind, name, pins }) => kind === entry.kind && !taken.has(name) && pins.some((pin) => behind.includes(pin)))
-      .map(({ pins }) => pins[0]!);
-    return [...new Set(numbers)].filter((number) => number !== entry.pins[0])
-      .map((number) => byNumber.get(number) ?? lights.find((light) => numberOf(light) === number) ?? refuse(`nothing is called ${number}`));
+    const sharing = table.filter(({ kind, name, pins }) => kind === entry.kind && !(taken.has(name) && isPlain.has(pins[0]!)) && pins.some((pin) => behind.includes(pin)));
+    const parts = new Map(sharing.filter(({ name }) => taken.has(name)).map(({ name, pins }) => [pins[0], name]));
+    return [...new Set(sharing.map(({ pins }) => pins[0]!))].filter((number) => number !== entry.pins[0])
+      .map((number) => byNumber.get(number) ?? lights.find((light) => numberOf(light) === number) ?? parts.get(number) ?? refuse(`nothing is called ${number}`));
   };
 
   return new Map(pins.map((name) => {

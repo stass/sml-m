@@ -22,6 +22,8 @@ serial          12  nrf_uarte.c
 serial          16  serial_line.c
 pulses           8  nrf_recorder.c
 pulses          42  recorder.c
+pwm              6  nrf_waves.c
+pwm             36  waves.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c

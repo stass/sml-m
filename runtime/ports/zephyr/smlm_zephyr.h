@@ -83,6 +83,37 @@ void	smlm_zephyr_pwm_set(uint32_t output, uint32_t period, uint32_t pulse,
 void	smlm_zephyr_pwm_later(uint32_t output, uint64_t at);
 
 /*
+ * The PWM units that waves.c drives by their registers, by their places in the property
+ * wave-units of the firmware's devicetree.  A wave is periods of counts, each of 2 to the
+ * divider steps of the unit's clock, of which the first high are high.
+ */
+typedef struct smlm_zephyr_unit_wave {
+	uint32_t	pad;
+	uint32_t	divider;
+	uint32_t	counts;
+	uint32_t	high;
+} smlm_zephyr_unit_wave_t;
+
+/* Starts a unit that stands still; the pad is the unit's from here on. */
+void		smlm_zephyr_unit_begin(uint32_t unit,
+		    const smlm_zephyr_unit_wave_t *wave);
+/*
+ * Another high for the running wave from its next period on: 0 is low throughout, and the
+ * greatest count or more high throughout.
+ */
+void		smlm_zephyr_unit_high(uint32_t unit, uint32_t high);
+/* Takes the pad from a unit at once: it has the level that the pin is driven at, if it is. */
+void		smlm_zephyr_unit_leave(uint32_t unit);
+/*
+ * Ends the wave behind the running period, from where on the pad has that level too.  Then
+ * smlm_zephyr_unit_stopped is called from a handler, and the unit stands still.
+ */
+void		smlm_zephyr_unit_stop(uint32_t unit);
+/* Keeps that handler out until the unlock, which takes what the lock gave. */
+uint32_t	smlm_zephyr_unit_lock(void);
+void		smlm_zephyr_unit_unlock(uint32_t before);
+
+/*
  * The plain pins, 32 numbers to a port of the firmware's devicetree.  release
  * leaves a pin not driven and with no pull, whatever it was; drive makes it an
  * output whose level is there before; claim makes it an input with one pull or
@@ -498,6 +529,9 @@ void		smlm_zephyr_bluetooth_listens(void *characteristic,
 
 /* The time of smlm_zephyr_pwm_later, in a thread of the kernel's. */
 void	smlm_zephyr_pwm_due(uint32_t output);
+
+/* A unit that was asked to stop stands still: from its handler. */
+void	smlm_zephyr_unit_stopped(uint32_t unit);
 
 /* A pin has the level asked for, which is asked for no more: from a handler. */
 void	smlm_zephyr_pin_changed(uint32_t pin);

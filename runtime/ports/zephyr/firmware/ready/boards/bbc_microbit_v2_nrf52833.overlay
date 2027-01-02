@@ -13,6 +13,8 @@
 		line-timers = <&timer3 &timer4>;
 		/* The edge connector's. */
 		spi-bus = <&spi3>;
+		/* What makes waves: on P0, on P1, and on P2 or the speaker. */
+		wave-units = <&pwm0 &pwm1 &pwm2>;
 		/* What times pulses on two contacts. */
 		pulse-player = <&pwm3>;
 		pulse-sampler = <&spi2>;
@@ -107,16 +109,25 @@ smlm_console: &uart0 {
 	status = "reserved";
 };
 
-/* What this firmware leaves alone: the speaker and the chip's own USB. */
+/* The units of waves, the programs' too.  The board's file has one as its speaker's. */
+&pwm0 {
+	status = "reserved";
+};
+
+&pwm1 {
+	status = "reserved";
+};
+
+&pwm2 {
+	status = "reserved";
+};
+
+/* What this firmware leaves alone: the sensors' drivers and the chip's own USB. */
 &lsm303agr_magn {
 	status = "disabled";
 };
 
 &lsm303agr_accel {
-	status = "disabled";
-};
-
-&pwm1 {
 	status = "disabled";
 };
 

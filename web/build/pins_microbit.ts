@@ -88,8 +88,10 @@ const parts: readonly Part[] = [
     drawn: ([left, top, , height]) => `<circle cx="${left + 10}" cy="${top + height / 2}" r="3" ${DRAWN}/>` + unused(left + 69, top + height / 2, 84, "microphone"),
     is: { kind: "control", says: "SML/M does not use it yet" } },
   { printed: "speaker", id: "speaker", spoken: "The speaker, on the back", place: "On the back of the board, behind the LEDs", at: [turned(SPEAKER_X) - 47, 194, 94, 28],
-    drawn: (room) => unused(...middle(room), 74, "speaker"),
-    is: { kind: "control", says: "SML/M makes no sound with it yet, and none at a pin of this board" } },
+    drawn: (room) => named(...middle(room), "speaker", "part"),
+    is: { kind: "part", says: "It plays one note at a time, by the library tone, and nothing has to be wired. Beside it P2 makes no wave" },
+    ways: [{ what: "Notes and beeps", line: 'speaker = "SPEAKER"', type: "Pwm.output" }],
+    takes: ["SPEAKER"], more: { at: "a-tune-from-the-boards-own-speaker", says: "A tune from the board's own speaker" } },
 ];
 
 const WIDTH = 440;
@@ -159,13 +161,16 @@ function below(): string {
 }
 
 // What the board itself has at a pin, and what to keep away from it.
-function note({ printed }: Spot, { also, pair }: Facts): string | undefined {
+function note({ printed }: Spot, { also, pair, wave }: Facts): string | undefined {
   const column = also?.startsWith("COL") ? Number(also.slice(3)) : undefined;
   if (column !== undefined) return `It is the ${COUNTS[column - 1]} column of the LEDs too, ${also}: leave it free in a program that lights them`;
   if (/^P\d/.test(also ?? "")) return `It reads false while it is pressed. ${also} at the edge is the same pin`;
   if (also !== undefined) return `It is the button ${also} too, which joins it to ground: nothing else belongs here`;
   if (pair !== undefined) return "A resistor of the board holds it high. Keep it for parts on I2C";
-  if (RINGS.includes(printed)) return "A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides";
+  if (RINGS.includes(printed)) {
+    const waves = `It can dim a light or turn a servo${wave!.length === 0 ? "" : `, but not beside ${wave!.join(" or ")}`}`;
+    return `A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. ${waves}`;
+  }
   return undefined;
 }
 

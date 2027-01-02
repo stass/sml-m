@@ -5,8 +5,12 @@ item(id: :microbit_sound_first_run, title: "No tone of the micro:bit V2 has been
     with no click between two, and silence behind the end; a servo on P0 and a dimmed LED on P1 while
     the speaker sounds; a ring as a plain pin behind a program that made a wave on it; P0 joined to
     3V and to GND, as a part of the supply and in microvolts, on the cable and on a battery; and both
-    beside the radio. The model takes two things from the specification: that a pad leaves a running
-    unit as its name is taken from it, and that a stopped unit leaves the pad at its plain level.
+    beside the radio. The model takes three things from the specification: that a pad leaves a running
+    unit as its name is taken from it, also in the middle of a pulse; that a stopped unit leaves the
+    pad at its plain level; and that a stop counts that is asked for before the first period has
+    begun. For the last, two calls with no time between them, Pwm.set (o, 20000000, 1500000) and
+    Pwm.set (o, 2000000, 1000000), on a ring: the second wave has to follow within 20 ms. And the same
+    from a period of 262 ms, for which the unit counts most slowly.
   """).
   tag(name: :portability).
 }

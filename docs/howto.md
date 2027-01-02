@@ -4517,7 +4517,11 @@ Run from repo root.
   that stays on: an edge within 2 us of its enabling, alone, is captured up to two steps early; programs =
   `runtime/test/device_apps/led1/`, project files naming LED1). A firmware has the
   outputs only w/ `CONFIG_PWM` (`firmware/table.conf`, w/ `CONFIG_SMLMICRO_PINS` for the plain pins), which brings the kernel's
-  `sysworkq` thread. Traps: Zephyr's driver spins on a start after a stop until
+  `sysworkq` thread. The micro:bit's waves are another driver, over the registers, w/o `CONFIG_PWM`: `zephyr/waves.c`
+  (state of a unit, a pad plain while no wave is on it) over `glue/boards/nrf_waves.c` (`CONFIG_SMLMICRO_WAVES`, units =
+  `wave-units` of the overlay's `zephyr,user`); rows `SMLM_MICROBIT_WAVES`, unit of a pad `SMLM_ZEPHYR_PWM_OUTPUT_OF` in
+  `microbit/board.h`; host test `zephyr_waves` (`host/test_waves.c`, its model of the unit, `host/fake_waves.h`; a test that
+  only links the table: `host/no_waves.c`). Traps of Zephyr's: its driver spins on a start after a stop until
   the old period ends, for good in a handler that keeps the unit's own interrupt out;
   a pulse of the period or more leaves the unit's period as it is. Two entries at once, or
   one line w/ its values, against a table: `runtime/test/load_two.h` (`smlm_load_two`, `smlm_load_needs`).

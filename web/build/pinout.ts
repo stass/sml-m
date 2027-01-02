@@ -31,7 +31,7 @@ const ways: readonly ((pin: Pin) => Way | false | undefined | readonly Way[])[] 
   ({ name, pulls }) => pulls.includes("up") && { what: "A button", line: `button = { at = "${name}", pull = "up" }`, type: "Pin.input" },
   ({ name, pulls }) => pulls.includes("none") && { what: "A motion detector", line: `motion = { at = "${name}", pull = "none" }`, type: "Pin.input" },
   ({ name, wave }) => wave && { what: "A light that dims, a servo, a buzzer", line: `servo = "${name}"`, type: "Pwm.output",
-    note: `${oneOf([name, ...wave])} at a time` },
+    ...(wave.length > 0 && { note: `${oneOf([name, ...wave])} at a time` }) },
   ({ name, isStrip }) => isStrip && { what: "A strip of color LEDs", line: `strip = { at = "${name}", pixels = 30 }`, type: "ColorLed.strip", note: "One strip in a program" },
   ({ name, hasPulses }) => hasPulses && { what: "A sensor that answers in pulses", line: `sensor = { at = "PULSES", line = "${name}" }`, type: "Pulse.line" },
   ({ name, isAnalog, also }) => isAnalog && { what: "A knob, a joystick", line: `knob = "${name}"`, type: "Analog.input",

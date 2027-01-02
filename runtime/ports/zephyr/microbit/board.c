@@ -19,13 +19,16 @@
  * interface chip's begin at 0x70.  And it runs at the slow clock alone, since the
  * interface chip hears it too and nobody has read what that chip bears.
  *
+ * P0, P1 and P2 make waves too, and so does the pad of the board's own speaker, which is
+ * nothing else here: a level on it moves nothing.
+ *
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
  * PULSES times pulses on any two of the contacts.  Its controller has a pad for its clock,
  * P0.27, that nothing on the board is wired to.
  *
- * Left out: P17 and P18, which are the supply; the logo, the speaker and the microphone;
+ * Left out: P17 and P18, which are the supply; the logo and the microphone;
  * and the two lines to the interface chip, which are the console.
  */
 
@@ -34,6 +37,7 @@
 #include "i2c_buses.h"
 #include "microbit_contacts.h"
 #include "pins.h"
+#include "pwm.h"
 #include "recorder.h"
 #include "serial_pads.h"
 #include "spi_bus.h"
@@ -47,8 +51,14 @@
 	    SMLM_KINDS_LEAST_I2c_device_address,	\
 	    SMLM_KINDS_GREATEST_I2c_device_address, smlm_i2c_both_speeds)
 
+#define	HAS_COUNTER(id, printed, pad)					\
+	static_assert(SMLM_ZEPHYR_PWM_OUTPUT_OF(pad) < SMLM_ZEPHYR_PWM_OUTPUTS, \
+	    printed " has a counter");
+SMLM_MICROBIT_WAVES(HAS_COUNTER)
+
 enum {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_NUMBER)
+	SMLM_MICROBIT_WAVES(SMLM_PWM_NUMBER)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_NUMBER)
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_NUMBER)
@@ -60,6 +70,7 @@ enum {
 
 static const smlm_unit_t units[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_UNIT)
+	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_UNIT)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_UNIT)
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_UNIT)
@@ -71,6 +82,7 @@ static const smlm_unit_t units[] = {
 
 static const smlm_device_t devices[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_ENTRY)
+	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_ENTRY)
 	SMLM_MICROBIT_INPUT_ENTRIES
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_ENTRY)

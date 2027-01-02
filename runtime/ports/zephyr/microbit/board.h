@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The BBC micro:bit V2 under Zephyr: its pads, each a plain pin. */
+/*
+ * The BBC micro:bit V2 under Zephyr: its pads, each a plain pin, but for the time in which
+ * a unit makes a wave on it.
+ */
 
 #ifndef SMLM_ZEPHYR_MICROBIT_BOARD_H
 #define	SMLM_ZEPHYR_MICROBIT_BOARD_H
@@ -12,11 +15,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "pwm_counter.h"
+
 /* A pad is its port's number times 32 and its place in the port. */
 enum { SMLM_ZEPHYR_PADS = 1 * 32 + 10 };
 
-/* The halves of the serial line are pins behind the pads. */
-enum { SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_PADS };
+/*
+ * Behind the pads are the counters of waves, of which that of output n is the pin
+ * SMLM_ZEPHYR_FIRST_COUNTER + n, and behind those the halves of the serial line.
+ */
+enum {
+	SMLM_ZEPHYR_FIRST_COUNTER = SMLM_ZEPHYR_PADS,
+	SMLM_ZEPHYR_PWM_OUTPUTS = 3,
+	SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_FIRST_COUNTER + SMLM_ZEPHYR_PWM_OUTPUTS
+};
+
+/*
+ * The counter of a pad that makes waves: P0's, P1's, or the one that P2 and the speaker
+ * share.  Any other pad has a number that no counter has.
+ */
+#define	SMLM_ZEPHYR_PWM_OUTPUT_OF(pad)	\
+	((pad) == 0 * 32 + 2 ? 0u : (pad) == 0 * 32 + 3 ? 1u :	\
+	(pad) == 0 * 32 + 4 || (pad) == 0 * 32 + 0 ? 2u : SMLM_ZEPHYR_PWM_OUTPUTS)
 
 /*
  * The bus of the board's own sensors, and that of the edge connector, and what an exchange
@@ -63,7 +83,7 @@ enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 /* What the thread that measures takes of the memory of a program that has it. */
 enum { SMLM_ZEPHYR_TEMPERATURE_PLACE = 1024 };
 
-/* No pad is a PWM channel's, and none lights an LED by itself. */
+/* No pad is a PWM channel's for good, and none lights an LED by itself. */
 static inline bool
 smlm_zephyr_has_channel(uint32_t pad)
 {

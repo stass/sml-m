@@ -16,9 +16,9 @@
 #include <stdint.h>
 
 /*
- * The counter's steps, two to 125 ns, are 16 a microsecond, of which Zephyr's
- * driver makes one count of a wave, or two, four and so on to 128, the least
- * whose greatest count holds the period.
+ * The counter's steps, two to 125 ns, are 16 a microsecond.  One count of a wave is
+ * one step, or two, four and so on to 128, the least whose greatest count holds the
+ * period: so Zephyr's driver has it, and waves.c.
  */
 #define	SMLM_ZEPHYR_PWM_COUNTS		32767u
 #define	SMLM_ZEPHYR_PWM_STEPS_A_COUNT	128u

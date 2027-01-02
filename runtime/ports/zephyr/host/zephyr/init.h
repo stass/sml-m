@@ -10,6 +10,8 @@
 #include "../fake_esp32s3_spi.h"
 #elif defined(SMLM_FAKE_RECORDER)
 #include "../fake_recorder.h"
+#elif defined(SMLM_FAKE_WAVES)
+#include "../fake_waves.h"
 #elif defined(SMLM_FAKE_SPIM)
 #include "../fake_spim.h"
 #else

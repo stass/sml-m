@@ -202,6 +202,15 @@ config SMLMICRO_PWM_SECOND_CHANNEL
 	  second channel of it, the one after the output's.  The devicetree
 	  connects that channel to no pad.
 
+config SMLMICRO_WAVES
+	bool "Waves for programs on pads that are plain pins otherwise"
+	depends on SOC_SERIES_NRF52
+	select SMLMICRO_PINS
+	help
+	  The glue of the board's table's PWM outputs, over the registers of the
+	  units that the property wave-units of the devicetree's node
+	  zephyr,user lists, which no driver of Zephyr's may have.
+
 config SMLMICRO_ANALOG
 	bool "Analog inputs for programs"
 	select ADC

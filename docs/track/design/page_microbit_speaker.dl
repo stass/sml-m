@@ -1,0 +1,10 @@
+item(id: :page_microbit_speaker, title: "The micro:bit that the web page draws has no speaker", severity: :low) {
+  body(text: """
+    The board itself plays notes by SPEAKER, and the page refuses a program that asks for it, with
+    what the drawn board has in place of it. So neither a game with a beep nor the library tone can
+    be tried there, and the tutorial's snake stays silent. The page's Pico has the wave of a pin, and
+    its table, page.c and the light that follows a wave are there; what is missing is the entry in
+    board_microbit.c, which would share its counter with P2, a loudspeaker on the board's picture,
+    and a sound that the browser makes of the wave once the visitor allows it.
+  """).
+}

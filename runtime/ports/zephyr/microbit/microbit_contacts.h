@@ -48,6 +48,16 @@
 	ROW(P15, "P15", 0 * 32 + 13)	\
 	ROW(P16, "P16", 1 * 32 + 2)
 
+/*
+ * The pads that make waves.  P2 and the speaker have one unit, and one of them has a wave
+ * at a time.
+ */
+#define	SMLM_MICROBIT_WAVES(ROW)	\
+	ROW(P0, "P0", 0 * 32 + 2)	\
+	ROW(P1, "P1", 0 * 32 + 3)	\
+	ROW(P2, "P2", 0 * 32 + 4)	\
+	ROW(SPEAKER, "SPEAKER", 0 * 32 + 0)
+
 /* The contacts that the board holds high. */
 #define	SMLM_MICROBIT_HELD_HIGH(ROW)	\
 	ROW(P19, "P19", 0 * 32 + 26)	\

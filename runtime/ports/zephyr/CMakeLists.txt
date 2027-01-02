@@ -191,6 +191,9 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_PULSES)
 		zephyr_library_sources(glue/boards/nrf_recorder.c)
 	endif()
+	if(CONFIG_SMLMICRO_WAVES)
+		zephyr_library_sources(glue/boards/nrf_waves.c)
+	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
 		# Its calls are those of Zephyr's one plain advertiser and not of the
 		# extended ones, under the address that the controller reads from the

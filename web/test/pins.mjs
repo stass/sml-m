@@ -56,6 +56,7 @@ test("a table in C that says something else is found", () => {
   const ofMicrobit = {
     columns_exchanged: [ON_THE_MICROBIT, ["COL1\t28", "COL1\t11"], ["COL2\t11", "COL2\t28"]],
     wires_exchanged: [ON_THE_MICROBIT, ["I2c.device\tI2C\t32 26", "I2c.device\tI2C\t26 32"]],
+    speaker_beside_p1: [[ON_THE_MICROBIT[0]], ["Pwm.output\tSPEAKER\t0 44", "Pwm.output\tSPEAKER\t0 43"]],
   };
   for (const [edge, name, [found, ...changes]] of [...Object.entries(seeds).map((seed) => [pico, ...seed]), ...Object.entries(ofMicrobit).map((seed) => [microbit, ...seed])]) {
     const said = foundWith(edge, name, ...changes);
@@ -117,7 +118,8 @@ test("the sentences of the micro:bit's page are true of it", () => {
     const isButton = ["A", "B", "P5", "P11"].includes(name);
     assert.deepEqual([isOutput, pulls.includes("up"), pulls.includes("none"), hasPulses, serial.map(({ is }) => is)],
       isButton ? [false, true, false, false, []] : [true, true, true, true, ["sends", "receives"]], name);
-    assert.deepEqual([wave, isAnalog, isStrip], [undefined, false, false], `${name}: no wave, no voltage and no strip`);
+    assert.deepEqual(wave, { P0: [], P1: [], P2: ["SPEAKER"] }[name], `${name}: the waves of the three rings`);
+    assert.deepEqual([isAnalog, isStrip], [false, false], `${name}: no voltage and no strip`);
   }
   assert.ok(facts.get("P0").serial.every(({ line }) => line === 1), "one serial line");
 });
@@ -165,6 +167,7 @@ const REFUSED = {
     { line: 'light = "P5"', type: "Pin.output" },
     { line: 'motion = { at = "P5", pull = "none" }', type: "Pin.input" },
     { line: 'sensor = { at = "PULSES", line = "P11" }', type: "Pulse.line" },
+    { line: 'servo = "P8"', type: "Pwm.output" },
   ],
   tdeck: [
     { line: 'command = { at = "SCREEN_DC", end = "low" }', type: "Pin.output" },
@@ -182,7 +185,7 @@ function typedOn(edge) {
 }
 
 test("a page's table of lines has lines that the pins have, and the Pico's is for the Pico 2 too", () => {
-  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 9]]) {
+  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 11]]) {
     assert.equal(typed.length, count);
     const lines = new Map(offered(edge).map(({ line, type }) => [line, type]));
     for (const [line, type] of typed) assert.equal(lines.get(line), type, `${edge.name}: ${line}`);

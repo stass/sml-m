@@ -32,8 +32,9 @@ opens them.
 
 - **The small screen** has no speaker, and neither has the Pico. A passive piezo buzzer costs one more pin,
   and it plays one note at a time ([what to wire](tones.md#what-to-wire)).
-- **The micro:bit V2** has a speaker, but programs cannot use it yet, nor play notes on a buzzer
-  there. So Snake and Roll are silent.
+- **The micro:bit V2** lacks nothing: it has [a speaker of its own](../microbit.md#a-tune-from-the-boards-own-speaker), on
+  which the library `tone` plays one note at a time. Snake and Roll leave it silent, to stay short. A beep for each apple
+  is one more device, `speaker = "SPEAKER"`, and one more line in the loop.
 - **The T-Deck** lacks nothing: it has a speaker of its own, and the library [`sound`](sounds.md) plays on it.
 
 ## What you need for the first game

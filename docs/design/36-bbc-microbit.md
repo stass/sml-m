@@ -173,13 +173,13 @@ The chip has four units, each with four channels and one period for all of them 
 - *The rings are plain pins first.* Zephyr's driver takes a unit's pads when the firmware starts and holds them low from then on, and section 30 makes the levels of such a pad by the unit, where a level of less than 2.4 ms may never show. A select of a part, the trigger of a sensor or a serial line on a ring would not bear that. Here a pad is the unit's while it makes a wave and at no other time, and a program that asks for no wave has the pads as if there were no unit.
 - *One unit serves two pads*, of which the other must not move. Zephyr's driver connects all that the devicetree gives it.
 - *The unit tells of its stop*, in an interrupt, which Zephyr's interface does not pass on. So a new period begins some microseconds behind the old one, and not up to an eighth of it, which a row of notes lets one hear.
-- *Memory.* Zephyr's driver, its timers and section 30's state take some 110 bytes for each output on the Dongle. The firmware with the radio has little left ("Memory").
+- *Memory.* Zephyr's driver, its timers and section 30's state take some 110 bytes for each output on the Dongle, and this one 14. The firmware with the radio has little left ("Memory").
 
 **How a wave is given, changed and ended:**
 
 - *From rest*, the pad is an output at low, the unit is given the pad, and is started.
 - *A new high time* is one number in memory, which the unit reads for its next period. A high time of 0 or of the whole period is a number too, so the beat goes on under it. With no wave before it, it is a plain level of the pad, and the unit stays off.
-- *A new period* asks the unit to stop, which it does at the end of its period [H87, 6.16.2]. Its interrupt then starts the new wave, or none if the last call was a level. Of several calls before that the last one counts. Divider and period are written only to a unit that stands still, as the specification asks [H87, Table 26].
+- *A new period* asks the unit to stop, which it does at the end of its period [H87, 6.16.2]. Its interrupt then starts the new wave, or none if the last call was a level. Of several calls before that the last one counts. A call keeps interrupts out while it changes what the handler reads, some hundred instructions. Divider and period are written only to a unit that stands still, as the specification asks [H87, Table 26].
 - *An end*, by any policy but `hold`, takes the pad from the unit at once and may cut a pulse, as section 29 allows. The unit runs out its period with no pad. A wave that is asked for meanwhile waits for that.
 
 A wave that was left under `hold` goes on until the chip starts again. No engine follows another in one start of this board's firmware (section 28), so no later program meets it.
@@ -230,15 +230,15 @@ The kernel counts 32,768 ticks a second, as on the Dongle (section 32, "The cloc
 
 ## Memory
 
-A firmware is linked with a fixed arena for the engine, the most that leaves 1.5 KiB for the board's next drivers (section 30, "Arenas"). What the two have, in KiB:
+A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes. What the two have, in KiB:
 
 | | Without the radio | With it |
 |---|---|---|
 | RAM | 128 | 128 |
-| Zephyr, the port and the console | 15.4 | 40.2 |
+| Zephyr, the port and the console | 15.6 | 40.4 |
 | The engine's arena | 111 | 86 |
-| Nobody's | 1.6 | 1.8 |
-| Flash of the firmware | 172 | 280 |
+| Nobody's | 1.4 | 1.6 |
+| Flash of the firmware | 194 | 301 |
 | A program's image, at most | 164 | 164 |
 
 A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").
@@ -263,7 +263,9 @@ Of the examples in the repository:
 | `blink`, `restart` | In both, with `led = "P0"` and an LED wired there |
 | `remote`, `thermometer`, `beacon`, `battery` | With the radio |
 | `button`, `candle`, `color_lamp` | No: they need a strip of color LEDs, whose driver this port does not have |
-| `lamp`, `rgb_lamp` | No: they need a wave |
+| `tune`, `melody` | In both, with `SPEAKER` as their speaker; `melody` also wants a button and a lamp of its own, which are `A` and a wired LED |
+| `lamp` | With the radio, with `led = "P0"` and an LED wired there |
+| `rgb_lamp` | With the radio, with an LED of three colors at `P0`, `P1` and `P2`, and no tune beside it |
 
 **What the firmware without the radio is for.** The firmware with the radio runs the examples and the programs of a few processes that state nothing, with less heap. It does not run everything that the other runs: a stated heap above about 72 KB and up to about 97, a program of more than about five processes that states nothing, and one whose sizes beside the heap pass what the 86 KiB hold fit the larger arena alone. To a program of one process that states nothing the other adds 12 KB of heap, and it has 108 KiB less flash, which no program sees. It costs a second file to build, test and offer, and a person's choice between two files before the first program. Whether one file, with the radio, is enough for this board is the owner's to decide, with the list of the programs that lose their admission by it, which the check below makes (tracker `microbit_one_firmware`); both are built until then.
 
@@ -310,7 +312,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The LEDs**, on a host: the image of `heart` runs over the board's table, and the test looks at the pads as an eye does. One row is lit at a time and each in its turn, for 3 ms and at most a third more; no column changes while a row is lit; and what the passes show is the heart, while a process computes beside it.
 - **The buses**, on a host: the kind's conformance cases, on each of the two buses, over a model of the controller, its registers, its shortcuts and its interrupts; beside them a line that a part holds before and within an exchange, a stop that comes early, exchanges of one way behind those of the other, and one bus that a part holds while the other works. Seeds: a stop with no bound, an early stop taken for a reply, a free line that is clocked on, and the last exchange's count taken for this one's. In the table: the pads, and the addresses that each entry admits.
 - **The serial line**, on a host: the cases of every driver of a stream and of a line's two halves, over a model of the controller with its timers and wires. Beside them: a flow with no silence, and its interrupts counted; a handler that is late by each number of bytes up to five rings; a damaged byte at each place of the ring, with a chip that counts it and one that does not; the bytes that a stopped receiver held; random runs whose numbered bytes are all taken or lost; the pads and the speeds; and an engine given up, whose memory is written no more once the port is quiet. Seeds: a byte taken as it is counted, a ring read that was written over, an error passed over, what the receiver held left there, a step of the count missed, the word of a stop that nobody asked for believed, a receiver that goes on, and one called quiet before it has stopped. On a board: the firmware `microbit_serial_line` with nothing wired, and `microbit_serial_wire` with a wire from `P1` to `P2`.
-- **The waves**, on a host: every case of section 29's outputs, from the table through the driver, over a model of the unit's registers that stops at the end of a period and tells of it: every wave is whole; a new period follows the old within the handler's time; of several calls the last one's wave comes; each end, from a wave, a level and a start that waits; a pad that makes no wave is never the unit's, and the speaker's wave leaves `P2` alone; `P2` and `SPEAKER` as waves are refused together, and every other pair of the four is not. Seeds: a period written under a wave, a pad left with the unit, a stop that is not waited for. On a board: a tone, a servo and a dimmed light together, heard and seen.
+- **The waves**, on a host: every case of section 29's outputs, from the table through the driver, over a model of the unit's registers that stops at the end of a period and tells of it: every wave is whole; a new period follows the old within the handler's time; of several calls the last one's wave comes; each end, from a wave, a level and a start that waits; a pad that makes no wave is never the unit's, and the speaker's wave leaves `P2` alone; `P2` and `SPEAKER` as waves are refused together, and every other pair of the four is not. Seeds: a period written to a unit that runs, a pad left with the unit, and a handler that comes in the middle of a call. On a board: a tone, a servo and a dimmed light together, heard and seen.
 - **The voltages**, on a host: each input against the pad of the pinout; both scales at their ends; the reference of each; a converter that never ends, which holds no read for longer than the bound; and the pad taken from everything digital. Seeds: one reference for both scales, and a wait with no bound. On a board: a wire from `P0` to `3V` and to `GND`, on the cable and on a battery.
 - **The marble**, on a host: the image of `marble` runs over the board's table and a sensor that answers as the data sheet has it, once deaf to a first question, which the library `lsm303agr` starts and reads. The dot is seen in the middle, then rolling to the corner that is low, and then along the edge.
 - **Whose failure it was**, on a host, over a model of the chip's record: a watchdog's reset and a lockup of this firmware's own, each held back with any bytes in RAM; the same two of another firmware's before an installation, which are not; a start by power; and a command's reset. Seed: a failure counted whatever stands beside it.
@@ -329,4 +331,4 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
 - **The serial line has been seen on a board with nothing wired.** Its receiver hears a pad that its transmitter sends on, no byte of 1,280 was lost at any of the 18 speeds, beside the radio's advertising too, and the chip does not count a damaged byte (`records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61`). What that leaves: two pads with a wire between them, a real part, and a damaged byte beside the radio (tracker `uarte_line_owed_on_boards`). Its failure cases passed: a lap of the ring, holders restarted and engines given up at the steps of a room (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`).
-- **1.7 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
+- **1.6 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.

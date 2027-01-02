@@ -178,14 +178,15 @@ blink](../guide/1-first-blink.md).
 | `Err Pwm.Set.Range` | The board cannot make this wave. The old one goes on |
 
 - The boards make periods from 1000 nanoseconds up to 133 thousandths of a second on a Pico, a KB2040 and a Feather, up
-  to 111 on a Pico 2, and up to 262 on the Dongle and the nRF54L15-PDK. A `high` so near to 0 or to the period that the
+  to 111 on a Pico 2, and up to 262 on the micro:bit V2, the Dongle and the nRF54L15-PDK. A `high` so near to 0 or to the period that the
   board would have to round it there gives `Range` too.
 - Until the first `Pwm.set` the pin is not driven. The words for `end` are those of an output pin.
 - A watch gives its first message and no other.
 - **Boards:** the Pico and Pico W, the KB2040 and the Feather RP2040 DVI on their pins, and the Pico and the Feather on
-  their `LED`; the Dongle on its color light, `LD2R`, `LD2G` and `LD2B`; the nRF54L15-PDK on `LED1` and `LED3`. The Pico
-  2 has them where the Pico has; a test measured them there, and no light, servo or buzzer was tried. The Interstate 75 W,
-  the micro:bit V2 and the T-Deck have none.
+  their `LED`; the Dongle on its color light, `LD2R`, `LD2G` and `LD2B`; the nRF54L15-PDK on `LED1` and `LED3`;
+  the micro:bit V2 on its rings `P0`, `P1` and `P2` and, for notes, on its own `SPEAKER`, where nobody has tried them yet. The Pico
+  2 has them where the Pico has; a test measured them there, and no light, servo or buzzer was tried. The Interstate 75 W
+  and the T-Deck have none.
 - Some pins share one counter, and only one of them has a wave at a time. `smlm run` refuses a second. A Pico and a
   Pico 2 make eight waves at once: [which pins share one](../pico2.md#each-pin).
 

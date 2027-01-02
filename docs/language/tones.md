@@ -5,6 +5,9 @@ A small speaker sounds when a pin goes high and low many times a second. The lib
 run it on a board yet. A T-Deck has a speaker of its own, which is for another library:
 [Sounds from a T-Deck's speaker](sounds.md).
 
+**A micro:bit V2 needs no buzzer**: it has a small speaker, and `speaker = "SPEAKER"` is the line for it. All that is said
+here of notes holds there, and [its page](../microbit.md#a-tune-from-the-boards-own-speaker) begins with a beep.
+
 Take a **passive piezo** buzzer and put it between `D9` and `GND`. Read
 [what to wire](#what-to-wire) first: another small black buzzer has a coil inside, and must
 not go straight on a pin. Then name the library and the pin in the project file:
@@ -115,7 +118,7 @@ start.
 * A coil, in a magnetic buzzer or a loudspeaker, draws more than a pin gives and can damage
   it. Put a small amplifier between the two.
 * On a board with an RP2040 each pin of the edge can make the wave. On the nRF54L15-PDK the
-  pins of `LED1` and `LED3` can. A board that has no such pin says so when it loads the
+  pins of `LED1` and `LED3` can, and on a micro:bit V2 the rings 0, 1 and 2. A board that has no such pin says so when it loads the
   program.
 * On an RP2040, two pins that share a counter cannot have two pitches, and the board
   refuses the second one when it loads the program: `D9` and `D8` of the KB2040, for
