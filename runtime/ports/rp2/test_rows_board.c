@@ -48,6 +48,7 @@ static const smlm_rows_head_t table = {
 	.column_count = 2,
 };
 
+static smlm_store_devices_t kept;
 static smlm_rows_log_t rows;
 static smlm_rp2_keep_rows_t both;
 static smlm_store_value_t value;
@@ -65,12 +66,12 @@ start(void)
 	    .kind = SMLM_STORE_VALUE_KIND_NUMBER,
 	    .most = SMLM_STORE_NUMBER_BYTES,
 	    .length = SMLM_STORE_NUMBER_BYTES };
-	smlm_store_begin(&smlm_rp2_kept.store, &value, 1, SMLM_RP2_TICK_HZ,
+	smlm_store_begin(&kept.store, &value, 1, SMLM_RP2_TICK_HZ,
 	    SMLM_STORE_RP2040_PACE_MS);
-	smlm_rp2_keep_start(&smlm_rp2_kept);
+	smlm_rp2_keep_start(&kept);
 	smlm_rows_log_begin(&rows, &table, SMLM_RP2_FLASH_ROWS_UNITS,
 	    SMLM_RP2_TICK_HZ);
-	smlm_rp2_keep_rows_begin(&both, &smlm_rp2_kept, &rows);
+	smlm_rp2_keep_rows_begin(&both, &kept, &rows);
 }
 
 /* A pass of the loop, which never sleeps; for how long its operation held the handlers off. */
@@ -120,7 +121,7 @@ set_value(void)
 
 	memcpy(number, bytes, sizeof(number));
 	number[0]++;
-	smlm_store_change(&smlm_rp2_kept.store, 0, number, sizeof(number),
+	smlm_store_change(&kept.store, 0, number, sizeof(number),
 	    smlm_rp2_now_us());
 	settings++;
 }
@@ -163,7 +164,7 @@ run(void)
 	say("rows", fill_the_range(engine));
 	if (rows.state != SMLM_ROWS_FULL)
 		return ("an operation of the log has failed");
-	if (smlm_rp2_kept.store.state != SMLM_STORE_SAVING)
+	if (kept.store.state != SMLM_STORE_SAVING)
 		return ("an operation of the store has failed");
 	wrong = fault_of_the_program(engine);
 	if (wrong != NULL)
