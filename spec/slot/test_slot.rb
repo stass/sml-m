@@ -126,7 +126,7 @@ class TestSlot < Minitest::Test
     opening_follows: [[["follow(from: :more, to: :close).", "follow(from: :more, to: :close).\nfollow(from: :none, to: :identity)."]],
                       [[:opening_follows, :none], *%i[identity none].map { [:repeat_unbounded, _1] }]],
     line_after_close: [[["follow(from: :more, to: :close).", "follow(from: :more, to: :close).\nfollow(from: :close, to: :more)."]],
-                       [[:line_after_close, :more], *%i[advertises close connected more outstanding rows silent started].map { [:repeat_unbounded, _1] }]],
+                       [[:line_after_close, :more], *%i[advertises close connected more outstanding rows silent started store].map { [:repeat_unbounded, _1] }]],
     repeat_unbounded: [[["repeated(kind: :name, bound: :report_names).\n", ""]], [[:repeat_unbounded, :name]]],
     repeat_without_bound: [[["bound: :report_names)", "bound: :names)"]], [[:repeat_without_bound, :name]]],
     state_unsaid: [[["state_line(state: :none, kind: :none).\n", ""]],
@@ -145,7 +145,7 @@ class TestSlot < Minitest::Test
     "(o - s) mod e = 0, b mod e = 0, b > 0" => ["b mod e = 0, b > 0", [[:request_differs, :half_units_erased]]],
     "b mod e = 0, b > 0" => ["b > 0", [[:request_differs, :page_read]]],
     "act: :erase), in_rows(request: r, units: 1)" => ["act: :erase), in_rows(request: r)", [[:request_differs, :two_units_erased]]],
-    "of_app(kind: :app)." => ["of_app(kind: :app).\nof_app(kind: :none).", [[:whole_differs, :rows_of_no_app]]],
+    "of_app(kind: :app)." => ["of_app(kind: :app).\nof_app(kind: :none).", %i[rows_of_no_app store_of_no_app].map { [:whole_differs, _1] }],
     "capacity: k), n <= k.\n\nrelation decided" =>
       ["capacity: k), k > 0, n >= 0.\n\nrelation decided",
        [[:state_differs, :cut_write], [:present_past_flash, :cut_write], [:state_differs, :too_large]]],
@@ -195,10 +195,10 @@ class TestSlot < Minitest::Test
     with_line(model, model.rows(:opens_radio).map(&:kind)) { |last| !radio.include?(last) }
   end
 
-  # Each that ends with a line of the app's, with the rows' line.
-  def rows_variants(model)
+  # Each that ends with a line of the app's, with the store's line, and with the rows'.
+  def kept_variants(model)
     app = model.rows(:of_app).map(&:kind)
-    with_line(model, [:rows]) { |last| app.include?(last) }
+    with_line(model, %i[store rows]) { |last| app.include?(last) }
   end
 
   # The whole reports whose last line but one the block takes, each with a line
@@ -215,7 +215,7 @@ class TestSlot < Minitest::Test
 
   # A pair that no whole report holds would be an order that no case shows.
   def test_every_pair_is_used
-    model = [method(:rows_variants), method(:radio_variants)].reduce(cases) { |all, variants| all.with(text: variants.call(all.check!)) }.check!
+    model = [method(:kept_variants), method(:radio_variants)].reduce(cases) { |all, variants| all.with(text: variants.call(all.check!)) }.check!
     whole = model.rows(:report, whole: 1).map(&:id)
     used = whole.flat_map { |id| model.rows(:said, report: id).sort_by(&:at).map(&:kind).each_cons(2).to_a }
     assert_equal model.rows(:follow).map { [_1.from, _1.to] }.sort, used.uniq.sort
@@ -608,11 +608,11 @@ class TestText < Minitest::Test
   # full queue of texts that are all escapes.
   def test_figures
     assert_equal 42, model.fetch(:constant, name: :report_texts).value
-    once = %i[present app bare_count more rows silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
+    once = %i[present app bare_count more store rows silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
     process = %i[process faulted].sum { model.fetch(:longest, kind: _1).bytes } + (4 * model.fetch(:longest, kind: :caller).bytes)
     assert_equal 1 + 132 + once + (64 * process) + (4 * 512), model.rows(:longest_report).first.bytes
-    assert_equal [[:nrf52833, 1238], [:nrf52840, 1238], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
-    assert_equal({ request_byte: 149, request_line_bytes: 25, report_wire_ms: 1238 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
+    assert_equal [[:nrf52833, 1240], [:nrf52840, 1240], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
+    assert_equal({ request_byte: 149, request_line_bytes: 25, report_wire_ms: 1240 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
   end
 end
 

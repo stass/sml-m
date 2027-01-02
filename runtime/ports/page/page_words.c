@@ -130,7 +130,7 @@ say_report(void)
 	if (report->load == SMLM_SLOT_LINE_KIND_REFUSED)
 		board_say_refusal(to, &said.image, project, report);
 	else
-		board_say_faults(to, &said.image, project, &said.was, report);
+		board_say_changes(to, &said.image, project, &said.was, report);
 	said.was = *report;
 }
 

@@ -154,6 +154,25 @@ rule_of(smlm_err err, uint32_t rule)
 	}
 }
 
+/* What the start has met of the values that its app keeps; 0 for an app that keeps none. */
+static smlm_slot_store_state_t
+store_state(const smlm_store_t *store)
+{
+	switch (smlm_store_met(store)) {
+	case SMLM_STORE_MET_NO_VALUES:
+		break;
+	case SMLM_STORE_MET_NOTHING:
+		return (SMLM_SLOT_STORE_STATE_SAVES);
+	case SMLM_STORE_MET_WAIT:
+		return (SMLM_SLOT_STORE_STATE_WAITED);
+	case SMLM_STORE_MET_FAILURE:
+		return (SMLM_SLOT_STORE_STATE_FAILED);
+	case SMLM_STORE_MET_UNREAD:
+		return (SMLM_SLOT_STORE_STATE_UNREAD);
+	}
+	return ((smlm_slot_store_state_t)0);
+}
+
 static smlm_slot_app_state_t
 app_state(uint32_t state)
 {
@@ -632,6 +651,7 @@ line_after(smlm_ready_report_t *r)
 	case SMLM_SLOT_LINE_KIND_TAKES:
 	case SMLM_SLOT_LINE_KIND_ENDED:
 	case SMLM_SLOT_LINE_KIND_MORE:
+	case SMLM_SLOT_LINE_KIND_STORE:
 	case SMLM_SLOT_LINE_KIND_ROWS:
 	case SMLM_SLOT_LINE_KIND_SILENT:
 	case SMLM_SLOT_LINE_KIND_STARTED:
@@ -642,6 +662,22 @@ line_after(smlm_ready_report_t *r)
 		return (false);
 	}
 	return (false);
+}
+
+/* The store's line, behind all that is said of the app's processes; or false for none. */
+static bool
+store_line(smlm_ready_report_t *r)
+{
+	smlm_slot_store_state_info_t info = { .name = "" };
+
+	if (!r->store_due)
+		return (false);
+	r->store_due = false;
+	(void)smlm_slot_store_state_lookup(r->state.store, &info);
+	begin(r, SMLM_SLOT_LINE_KIND_STORE);
+	add_name(r, info.name);
+	add_word(r, r->pace_s);
+	return (true);
 }
 
 /*
@@ -685,21 +721,23 @@ next_line(smlm_ready_report_t *r)
 	if (r->last == SMLM_SLOT_LINE_KIND_CLOSE)
 		return (false);
 	r->sent = r->length = 0;
-	if (!line_after(r) && !radio_line(r))
+	if (!line_after(r) && !store_line(r) && !radio_line(r))
 		plain_line(r, SMLM_SLOT_LINE_KIND_CLOSE);
 	put(r, '\n');
 	return (true);
 }
 
 /*
- * Reads what the radio says now, and the engine of the app, and marks what the program
- * has said so far.
+ * Reads what the radio and the store say now, and the engine of the app, and marks what
+ * the program has said so far.
  */
 static void
 take_state(smlm_ready_report_t *r)
 {
 	if (r->look_at_radio != NULL)
 		r->look_at_radio(&r->state.radio);
+	if (r->store != NULL)
+		r->state.store = store_state(r->store);
 	if (r->engine != NULL) {
 		(void)smlm_health_app(r->engine, the_app, &r->state.app);
 		smlm_text_mark(r->engine, the_app);
@@ -720,6 +758,7 @@ open_report(smlm_ready_report_t *r)
 	r->last = SMLM_SLOT_LINE_KIND_IDENTITY;
 	r->index = r->names = 0;
 	r->reported.counts = 0;
+	r->store_due = r->store != NULL;
 	r->telling = true;
 }
 
@@ -753,15 +792,31 @@ engine_changed(const smlm_ready_report_t *r)
 }
 
 static bool
+store_changed(const smlm_ready_report_t *r)
+{
+	return (r->store != NULL && store_state(r->store) != r->state.store);
+}
+
+static bool
 changed(const smlm_ready_report_t *r)
 {
-	return (engine_changed(r) || radio_changed(r));
+	return (engine_changed(r) || radio_changed(r) || store_changed(r));
 }
 
 void
 smlm_ready_report_radio(smlm_ready_report_t *r, smlm_ready_look_at_radio_t *look)
 {
 	r->look_at_radio = look;
+}
+
+void
+smlm_ready_report_store(smlm_ready_report_t *r, const smlm_store_t *store,
+    uint32_t pace_ms)
+{
+	if (r->engine == NULL || store_state(store) == 0)
+		return;
+	r->store = store;
+	r->pace_s = pace_ms / 1000;
 }
 
 void

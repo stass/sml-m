@@ -169,6 +169,15 @@ yes_or_no(bool holds)
 }
 
 static void
+put_store(writer_t *w, const smlm_slot_store_t *store)
+{
+	smlm_slot_store_state_info_t info;
+
+	if (smlm_slot_store_state_lookup(store->state, &info))
+		put(w, "store %s %08" PRIx32 "\n", info.name, store->pace_s);
+}
+
+static void
 put_rows(writer_t *w, const smlm_slot_rows_t *rows)
 {
 	if (rows->said)
@@ -220,6 +229,7 @@ smlm_fuzz_slot_write(const smlm_slot_report_t *report,
 	/* No line but more says that slots were left out, and never of none. */
 	if (report->left_out != 0)
 		put(&w, "more %08" PRIx32 "\n", report->left_out);
+	put_store(&w, &report->store);
 	put_rows(&w, &report->rows);
 	put_radio(&w, &report->radio);
 	put(&w, "end\n");

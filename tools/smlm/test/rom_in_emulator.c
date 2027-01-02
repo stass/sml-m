@@ -348,7 +348,7 @@ fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
 	(void)context;
-	board_say_faults(file_sink(rig.words), &program->faults,
+	board_say_changes(file_sink(rig.words), &program->faults,
 	    program->project, was, report);
 }
 

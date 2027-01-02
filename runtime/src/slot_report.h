@@ -63,6 +63,18 @@ struct smlm_slot_process {
 };
 
 /*
+ * What a report says of the values that the app keeps: said only of an app with one.
+ * state is the worst that this start has met, or 0 unsaid, and pace_s the seconds in which
+ * powered time earns a save.
+ */
+typedef struct smlm_slot_store smlm_slot_store_t;
+
+struct smlm_slot_store {
+	smlm_slot_store_state_t	state;
+	uint32_t		pace_s;
+};
+
+/*
  * What a report says of the rows that the app's table keeps: said only of an app with
  * one.  room is how many more rows fit, and the rest tells what has come about since the
  * board started: no room is left, rows were dropped, and no row is written any more.
@@ -132,6 +144,7 @@ struct smlm_slot_report {
 	uint32_t		process_count;
 	smlm_slot_process_t	processes[SMLM_SLOT_REPORT_PROCESSES];
 	uint32_t		left_out;
+	smlm_slot_store_t	store;
 	smlm_slot_rows_t	rows;
 	smlm_slot_radio_t	radio;
 };

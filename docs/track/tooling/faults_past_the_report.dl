@@ -3,7 +3,7 @@ item(id: :faults_past_the_report, title: "A fault of a process past the 64 that 
   tag(name: :tooling).
   body(text: """
     A report of the ready-made firmware lists 64 process slots (spec/slot, report_processes)
-    and counts the others in one line. board_say_faults (tools/smlm/program_words.c) says
+    and counts the others in one line. board_say_changes (tools/smlm/program_words.c) says
     nothing of that count, and report.c looks for changes among the listed slots alone. So of a
     program with a class of 64 slots before a class whose process divides by zero, the page's
     board says no word, while smlm on a computer names the process 64. smlm run on a real board

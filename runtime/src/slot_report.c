@@ -111,6 +111,8 @@ read_state(smlm_slot_form_t form, value_t *value)
 		SMLM_SLOT_PROCESS_STATE_LIST(MATCH)
 	} else if (form == SMLM_SLOT_FORM_YES_OR_NO) {
 		SMLM_SLOT_YES_OR_NO_LIST(MATCH)
+	} else if (form == SMLM_SLOT_FORM_STORE_STATE) {
+		SMLM_SLOT_STORE_STATE_LIST(MATCH)
 	}
 #undef MATCH
 	return (false);
@@ -590,6 +592,12 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 		report->left_out = values[SMLM_SLOT_LINE_FIELD_MORE_COUNT].number;
 		return (report->left_out != 0 &&
 		    report->process_count == SMLM_SLOT_REPORT_PROCESSES);
+	case SMLM_SLOT_LINE_KIND_STORE:
+		report->store.state = (smlm_slot_store_state_t)
+		    values[SMLM_SLOT_LINE_FIELD_STORE_STATE].number;
+		report->store.pace_s =
+		    values[SMLM_SLOT_LINE_FIELD_STORE_PACE].number;
+		return (true);
 	case SMLM_SLOT_LINE_KIND_ROWS:
 		report->rows = rows_of(values);
 		/* A full board has room for no row. */

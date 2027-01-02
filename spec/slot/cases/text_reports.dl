@@ -119,3 +119,11 @@ said(report: :texts_and_rows, at: 3, kind: :app).
 said(report: :texts_and_rows, at: 4, kind: :bare_count).
 said(report: :texts_and_rows, at: 5, kind: :rows).
 said(report: :texts_and_rows, at: 6, kind: :close).
+
+report(id: :texts_and_store, whole: 1).
+said(report: :texts_and_store, at: 1, kind: :identity).
+said(report: :texts_and_store, at: 2, kind: :present).
+said(report: :texts_and_store, at: 3, kind: :app).
+said(report: :texts_and_store, at: 4, kind: :bare_count).
+said(report: :texts_and_store, at: 5, kind: :store).
+said(report: :texts_and_store, at: 6, kind: :close).

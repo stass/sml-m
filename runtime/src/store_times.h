@@ -32,6 +32,7 @@ typedef struct smlm_store_times {
 	uint64_t	latest;
 	uint64_t	pace;		/* 0: writes are not counted */
 	bool		owed;
+	bool		waited;		/* a write began that had waited for the allowance */
 } smlm_store_times_t;
 
 /* A start, with a clock of hz ticks a second and pace_ms milliseconds to a write. */

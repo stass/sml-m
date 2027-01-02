@@ -427,3 +427,36 @@ said(report: :rows_twice, at: 3, kind: :app).
 said(report: :rows_twice, at: 4, kind: :rows).
 said(report: :rows_twice, at: 5, kind: :rows).
 said(report: :rows_twice, at: 6, kind: :close).
+
+# An app with a kept value, a table of rows and a radio.
+report(id: :store_rows_and_radio, whole: 1).
+said(report: :store_rows_and_radio, at: 1, kind: :identity).
+said(report: :store_rows_and_radio, at: 2, kind: :present).
+said(report: :store_rows_and_radio, at: 3, kind: :app).
+said(report: :store_rows_and_radio, at: 4, kind: :process).
+said(report: :store_rows_and_radio, at: 5, kind: :store).
+said(report: :store_rows_and_radio, at: 6, kind: :rows).
+said(report: :store_rows_and_radio, at: 7, kind: :silent).
+said(report: :store_rows_and_radio, at: 8, kind: :close).
+
+report(id: :store_of_no_app, whole: 0).
+said(report: :store_of_no_app, at: 1, kind: :identity).
+said(report: :store_of_no_app, at: 2, kind: :none).
+said(report: :store_of_no_app, at: 3, kind: :store).
+said(report: :store_of_no_app, at: 4, kind: :close).
+
+report(id: :store_twice, whole: 0).
+said(report: :store_twice, at: 1, kind: :identity).
+said(report: :store_twice, at: 2, kind: :present).
+said(report: :store_twice, at: 3, kind: :app).
+said(report: :store_twice, at: 4, kind: :store).
+said(report: :store_twice, at: 5, kind: :store).
+said(report: :store_twice, at: 6, kind: :close).
+
+report(id: :store_behind_rows, whole: 0).
+said(report: :store_behind_rows, at: 1, kind: :identity).
+said(report: :store_behind_rows, at: 2, kind: :present).
+said(report: :store_behind_rows, at: 3, kind: :app).
+said(report: :store_behind_rows, at: 4, kind: :rows).
+said(report: :store_behind_rows, at: 5, kind: :store).
+said(report: :store_behind_rows, at: 6, kind: :close).

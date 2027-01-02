@@ -877,7 +877,7 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_faults(file_sink(f), &program->faults, program->project,
+	board_say_changes(file_sink(f), &program->faults, program->project,
 	    was, report);
 	words_close(f, desk.said, sizeof(desk.said));
 }

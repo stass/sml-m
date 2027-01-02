@@ -636,7 +636,8 @@ stands under `[store]` and says what the number is until your program sets it: `
 
 - `Store.get best` is the number.
 - `Store.set (best, 12)` makes it 12. The board writes it down a moment later. A program may set it as often as it
-  likes, but then the board writes less often, and the last few changes may be lost when it is unplugged.
+  likes, but then the board writes less often, and the last few changes may be lost when it is unplugged. `smlm run`
+  says so, once.
 
 What holds of it:
 

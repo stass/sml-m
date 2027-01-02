@@ -1,0 +1,12 @@
+item(id: :last_save_untold, title: "smlm run ends with a program that stopped, before its last kept value is saved", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    A program that sets a kept value and returns is reported as stopped at once, and its save
+    begins a quarter of a second later. smlm run ends with that report, so a save that the
+    memory then refuses is told to nobody until the next start, which reads the earlier value.
+
+    The store's line could say that a save is owed, and smlm run wait for it within a bound, for
+    the longest rest, erase and write; the allowance may hold a save back for a whole pace, and
+    the wait is then not worth it.
+  """).
+}

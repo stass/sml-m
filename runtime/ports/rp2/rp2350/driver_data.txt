@@ -39,7 +39,7 @@ firmware         5  console.c
 firmware       197  dcd_rp2040.c
 firmware         4  idle.c
 firmware         0  pin.c
-firmware       592  ready.c
+firmware       608  ready.c
 firmware         4  shared_alarm.c
 firmware         4  startup.c
 firmware         8  unit_turn.c

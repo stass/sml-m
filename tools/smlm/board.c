@@ -537,8 +537,8 @@ whereabouts(board_t *b)
 		return (BOARD_FELL_BACK);
 	if (there != NULL && there->attachment == b->device.attachment)
 		return (BOARD_RUNS);
-	/* It is off the bus, so its processes' ends are new ones from here on. */
-	b->out->was.process_count = 0;
+	/* It is off the bus, so all that its next start says is new. */
+	b->out->was = (smlm_slot_report_t){ 0 };
 	if (there == NULL || there->product != b->out->chip->running)
 		return (BOARD_UNPLUGGED);
 	b->device = *there;
@@ -580,9 +580,9 @@ take_report(board_t *b)
 	board_outcome_t *const o = b->out;
 
 	o->report = b->stream.reader.report;
-	/* Another start's: the processes' ends are new. */
+	/* Another start's: all of it is new. */
 	if (o->report.number != o->was.number)
-		o->was.process_count = 0;
+		o->was = (smlm_slot_report_t){ 0 };
 	o->end = board_judge(b, &o->report);
 	if (o->end != BOARD_RUNS && o->end != BOARD_NOT_STARTED)
 		return (false);

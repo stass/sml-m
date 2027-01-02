@@ -352,6 +352,7 @@ form(name: :text, alphabet: :printable, least: 1, most: 48).
 form(name: :app_state, alphabet: :state, least: 1, most: 10).
 form(name: :process_state, alphabet: :state, least: 1, most: 10).
 form(name: :yes_or_no, alphabet: :state, least: 2, most: 3).
+form(name: :store_state, alphabet: :state, least: 5, most: 6).
 
 # An app's state; escalated is a stop that an escalation made.
 relation app_state(name: symbol).
@@ -376,11 +377,22 @@ relation yes_or_no(name: symbol).
 yes_or_no(name: :no).
 yes_or_no(name: :yes).
 
+# What this start has met of kept values. It goes to a worse one alone: from
+# saves to waited, and from either to failed. A start that could not read them
+# writes nothing, so unread stands from its beginning.
+relation store_state(name: symbol).
+
+store_state(name: :saves).   # each change so far is saved, or will be when it is due
+store_state(name: :waited).  # a save waited until the allowance held a write
+store_state(name: :failed).  # a save could not be confirmed, and none follows it
+store_state(name: :unread).  # what was kept could not be read
+
 relation state_word(form: form, word: string).
 
 state_word(form: :app_state, word: w) if app_state(name: n), w = string(n).
 state_word(form: :process_state, word: w) if process_state(name: n), w = string(n).
 state_word(form: :yes_or_no, word: w) if yes_or_no(name: n), w = string(n).
+state_word(form: :store_state, word: w) if store_state(name: n), w = string(n).
 
 # A board's name is one that the identity line can carry.
 forbid board_words_long if esp32s3_board(words: w), form(name: :text, most: m), length(w) > m.
@@ -411,6 +423,7 @@ line_kind(name: :faulted, tag: "faulted").    # by a fault, at this code offset,
 line_kind(name: :caller, tag: "caller").      # called from here, as the line before it says of whom,
 line_kind(name: :ended, tag: "ended").        # or from outside
 line_kind(name: :more, tag: "more").          # the process slots that the report leaves out
+line_kind(name: :store, tag: "store").        # of an app with a kept value: the worst that this start has met, and the pace
 line_kind(name: :rows, tag: "rows").          # of an app with a table of rows: how many more rows fit, and whether the board is full, rows were dropped, and writing has ended
 # Of a firmware with a radio, whatever became of the program:
 line_kind(name: :silent, tag: "silent").            # the radio has not started,
@@ -447,6 +460,9 @@ field_of(kind: :faulted, position: 1, name: :fault, form: :name).
 field_of(kind: :faulted, position: 2, name: :offset, form: :word).
 field_of(kind: :caller, position: 1, name: :offset, form: :word).
 field_of(kind: :more, position: 1, name: :count, form: :word).
+# The pace is the seconds in which powered time earns a save, by the board's own part.
+field_of(kind: :store, position: 1, name: :state, form: :store_state).
+field_of(kind: :store, position: 2, name: :pace, form: :word).
 # A board that is full has room for no row: a line that says otherwise is none.
 field_of(kind: :rows, position: 1, name: :room, form: :word).
 field_of(kind: :rows, position: 2, name: :full, form: :yes_or_no).
@@ -610,7 +626,8 @@ follow(from: :ended, to: :more).
 follow(from: :ended, to: :close).
 follow(from: :more, to: :close).
 
-# The rows' line stands behind all that is said of the app's processes.
+# The store's line stands behind all that is said of the app's processes, and the rows'
+# behind both.
 relation of_app(kind: line_kind).
 
 of_app(kind: :app).
@@ -621,6 +638,9 @@ of_app(kind: :caller).
 of_app(kind: :ended).
 of_app(kind: :more).
 
+follow(from: a, to: :store) if of_app(kind: a), follow(from: a, to: :close).
+follow(from: :store, to: :rows).
+follow(from: :store, to: :close).
 follow(from: a, to: :rows) if of_app(kind: a), follow(from: a, to: :close).
 follow(from: :rows, to: :close).
 

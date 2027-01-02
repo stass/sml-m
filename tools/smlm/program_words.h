@@ -5,10 +5,11 @@
  */
 
 /*
- * What smlm says of the faults and the refusal of a program on a board, from the
- * board's report: in the words of the project file that the program was built from, or
- * where project is NULL in the report's own numbers.  image is what the program's image
- * says of its faults.  Freestanding, for a board that a page draws says the same.
+ * What smlm says of the faults of a program on a board, of the values that it keeps there
+ * and of its refusal, from the board's report: in the words of the project file that the
+ * program was built from, or where project is NULL in the report's own numbers.  image is
+ * what the program's image says of its faults.  Freestanding, for a board that a page
+ * draws says the same.
  */
 
 #ifndef SMLM_PROGRAM_WORDS_H
@@ -26,11 +27,12 @@
 	"The board runs no program until this is put right.\n"
 
 /*
- * Says of each process that ended by a fault, but for the ends that was has
- * too.  Of a board that gave the program less than usual for its data only a process that
- * ran out of memory says so: nobody can tell of another whether it ever will.
+ * Says what report has and was, the report before it, has not: each process that ended
+ * by a fault, and what has gone wrong with the values that the program keeps.  Of a board
+ * that gave the program less than usual for its data only a process that ran out of
+ * memory says so: nobody can tell of another whether it ever will.
  */
-void	board_say_faults(sink_t to, const fault_image_t *image,
+void	board_say_changes(sink_t to, const fault_image_t *image,
     const project_t *project, const smlm_slot_report_t *was,
     const smlm_slot_report_t *report);
 

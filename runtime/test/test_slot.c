@@ -372,6 +372,32 @@ test_report_processes(smlm_unit_t *unit)
 	    "end\n"));
 }
 
+/* What is said of an app with a kept value, and of no other. */
+static void
+test_report_store(smlm_unit_t *unit)
+{
+	static smlm_slot_reader_t reader;
+	const smlm_slot_store_t *store = &reader.report.store;
+
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "store waited 0000000d\nrows 0000a230 no yes no\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, store->state, SMLM_SLOT_STORE_STATE_WAITED);
+	SMLM_CHECK_EQ(unit, store->pace_s, 13);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "store unread 000000f7\nend\n"), SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, store->state, SMLM_SLOT_STORE_STATE_UNREAD);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app running 00000000\n"
+	    "end\n"), SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, store->state, 0);
+	SMLM_CHECK(unit, !reads_whole(IDENTITY "none\nstore saves 0000000d\n"
+	    "end\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
+	    "store saves\nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
+	    "store slowed 0000000d\nend\n"));
+}
+
 /* What is said of an app with a table of rows, and of no other. */
 static void
 test_report_rows(smlm_unit_t *unit)
@@ -693,6 +719,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_report_values),
 	SMLM_UNIT_CASE(test_report_refusal),
 	SMLM_UNIT_CASE(test_report_processes),
+	SMLM_UNIT_CASE(test_report_store),
 	SMLM_UNIT_CASE(test_report_rows),
 	SMLM_UNIT_CASE(test_report_radio),
 	SMLM_UNIT_CASE(test_report_order),

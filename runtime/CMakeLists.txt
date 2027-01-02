@@ -735,6 +735,28 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_link_libraries(test_firmware_file PRIVATE smlm_fuzz_firmware_file)
 	target_compile_definitions(test_firmware_file PRIVATE
 	    "SMLM_FUZZ_FIRMWARE_FILE_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/firmware_file\"")
+	# What a person is told of a program that keeps a value, over the store's board and
+	# the firmware's report; and a store that takes back what it had said, whose words
+	# then come twice.
+	foreach(test IN ITEMS test_kept_words test_kept_words_seed_waited_set_back)
+		add_executable(${test} ${smlm_root}/tools/smlm/test/test_kept_words.c
+		    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c)
+		target_include_directories(${test} PRIVATE src test ports/readymade)
+		target_link_libraries(${test} PRIVATE smlm_fuzz_store smlm_board
+		    smlm_unit)
+	endforeach()
+	add_test(NAME test_kept_words COMMAND test_kept_words)
+	set(seeded test_kept_words_seed_waited_set_back)
+	target_sources(${seeded} PRIVATE ${PROJECT_SOURCE_DIR}/src/store_times.c)
+	target_compile_definitions(${seeded} PRIVATE
+	    SMLM_STORE_SEED_WAITED_SET_BACK)
+	add_test(NAME ${seeded} COMMAND ${seeded} test_every_frame)
+	set_tests_properties(${seeded} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL test_every_frame: .*test_kept_words\\.c:[0-9]+: told.w, WAITED")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${seeded} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
 	# What an image asks of the radio, on images laid out here.
 	add_executable(test_bluetooth_words
 	    ${smlm_root}/tools/smlm/test/test_bluetooth_words.c)

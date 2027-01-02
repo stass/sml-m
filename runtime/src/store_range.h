@@ -86,6 +86,34 @@ typedef struct smlm_store {
 void	smlm_store_begin(smlm_store_t *store, smlm_store_value_t *values,
 	    uint32_t count, uint32_t hz, uint32_t pace_ms);
 
+/* The worst that a start has met of its program's values: it turns only to a worse one. */
+typedef enum smlm_store_met {
+	SMLM_STORE_MET_NO_VALUES,	/* the program keeps none */
+	SMLM_STORE_MET_NOTHING,
+	SMLM_STORE_MET_WAIT,		/* a save waited for the allowance */
+	SMLM_STORE_MET_FAILURE,		/* a save failed, and none follows */
+	SMLM_STORE_MET_UNREAD,		/* the start could not read what is kept */
+} smlm_store_met_t;
+
+/* Inline, so that the report of a firmware without a store links none of it. */
+static inline smlm_store_met_t
+smlm_store_met(const smlm_store_t *store)
+{
+	if (store->count == 0)
+		return (SMLM_STORE_MET_NO_VALUES);
+	switch (store->state) {
+	case SMLM_STORE_UNREAD:
+		return (SMLM_STORE_MET_UNREAD);
+	case SMLM_STORE_ENDED:
+		return (SMLM_STORE_MET_FAILURE);
+	case SMLM_STORE_READING:
+	case SMLM_STORE_SAVING:
+		break;
+	}
+	return (store->times.waited ? SMLM_STORE_MET_WAIT :
+	    SMLM_STORE_MET_NOTHING);
+}
+
 /*
  * The next operation, which is then out; SMLM_RANGE_NOTHING while one is, or when nothing
  * is to be done yet.

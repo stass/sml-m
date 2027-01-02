@@ -743,7 +743,7 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_faults(file_sink(f), &program->faults, program->project,
+	board_say_changes(file_sink(f), &program->faults, program->project,
 	    was, report);
 	hear_words(f);
 }
@@ -1720,6 +1720,10 @@ static const project_t	stay_project = { .file_untrusted = "blink.toml",
 	"whenever the board has power.\n"					\
 	"Ctrl-C ends this command and leaves the program running.\n"
 
+#define	STAY_SLOWED	"The program changes what it keeps faster than the board's "	\
+	"memory should be written, so the board now saves the newest values once in "	\
+	"124 seconds.\n"
+
 static bool
 heard(const char *text)
 {
@@ -2015,6 +2019,17 @@ test_reset(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
 	SMLM_CHECK_EQ(unit, model.openings, 2);
 	SMLM_CHECK(unit, heard(STAY_RUNNING STAY_FAULTED STAY_FAULTED));
+
+	/* What the board says of the values that the program keeps is the new start's too. */
+	begin();
+	model.project = &stay_project;
+	model.says = "\n" IDENTITY "present @\napp running 00000000\n"
+	    "store waited 0000007c\nend\n";
+	model.gone_at = 60000;
+	model.is_reset = true;
+	model.interrupt_at = 90000;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING STAY_SLOWED STAY_SLOWED));
 
 	begin();
 	model.project = &stay_project;

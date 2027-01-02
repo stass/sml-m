@@ -89,9 +89,9 @@ board_say_said(FILE *to, const board_program_t *program,
 }
 
 static void
-say_faults(FILE *to, const board_outcome_t *o)
+say_changes(FILE *to, const board_outcome_t *o)
 {
-	board_say_faults(file_sink(to), &o->program.faults, o->program.project,
+	board_say_changes(file_sink(to), &o->program.faults, o->program.project,
 	    &o->was, &o->report);
 }
 
@@ -416,7 +416,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	case BOARD_RUNS:
 		if (!o->told_running)
 			board_say_running(to, &o->program);
-		say_faults(to, o);
+		say_changes(to, o);
 		return;
 	case BOARD_CLEARED:
 		fputs("Stopped. The board has no program and starts none at "
@@ -612,10 +612,10 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	case BOARD_NOT_STARTED:
 		fputs("The board holds the program and has not said that it "
 		    "runs.\n", to);
-		say_faults(to, o);
+		say_changes(to, o);
 		return;
 	case BOARD_PROGRAM_ENDED:
-		say_faults(to, o);
+		say_changes(to, o);
 		fputs(board_has_fault(&o->report) ?
 		    "The program stopped. The board is ready: fix the "
 		    "program and run it again.\n" :

@@ -25,6 +25,7 @@
 #include "smlm_slot.h"
 #include "smlmicro.h"
 #include "start.h"
+#include "store_range.h"
 
 /*
  * What a firmware with a radio says of it: whether it has started, and of a started one
@@ -60,6 +61,7 @@ struct smlm_ready_state {
 	smlm_device_refusal_t	refusal;
 	smlm_app_health_t	app;
 	smlm_ready_radio_t	radio;
+	smlm_slot_store_state_t	store;		/* of an app with a kept value */
 };
 
 /*
@@ -100,10 +102,12 @@ struct smlm_ready_reported {
  * The firmware's side of the console.  identity is the line that opens each
  * report, a string: the identity line, or the line of a command's result in its
  * place.  The tables are the engine's.  engine is null unless its app was admitted.
- * look_at_radio is null for a firmware without a radio.
+ * look_at_radio is null for a firmware without a radio, and store for a start whose app
+ * keeps no value; pace_s is the seconds in which powered time earns the store a save.
  * opening is the opening of the console that is served, 0 while it is closed.
  * withheld says why this start has no program whatever the slot holds.
- * While telling, last is the kind of the report's last line, index how many
+ * While telling, store_due says that the store's line is not said yet, last is the kind
+ * of the report's last line, index how many
  * processes or entries of the board's table are behind it and names how many of
  * those were named; process the last of the processes and callers how many of
  * its callers were said.  line has the bytes, from sent to length, that the
@@ -121,12 +125,15 @@ struct smlm_ready_report {
 	const smlm_board_t	*board;
 	smlm_engine_t		*engine;
 	smlm_ready_look_at_radio_t *look_at_radio;
+	const smlm_store_t	*store;
+	uint32_t		 pace_s;
 	uint64_t		 ended;
 	uint32_t		 pause;
 	uint32_t		 repeat;
 	uint32_t		 opening;
 	smlm_ready_withheld_t	 withheld;
 	bool			 telling;
+	bool			 store_due;
 	smlm_slot_line_kind_t	 last;
 	uint32_t		 index;
 	uint32_t		 names;
@@ -158,6 +165,14 @@ void	smlm_ready_report_withheld(smlm_ready_report_t *r,
 /* Has the reports say of a radio what look answers, before the first of them. */
 void	smlm_ready_report_radio(smlm_ready_report_t *r,
 	    smlm_ready_look_at_radio_t *look);
+
+/*
+ * Has the reports of an app with a kept value say what this start has met of them, as
+ * store tells it, whose pace is pace_ms; behind the start's read of what is kept, and
+ * before the first report.
+ */
+void	smlm_ready_report_store(smlm_ready_report_t *r,
+	    const smlm_store_t *store, uint32_t pace_ms);
 
 /*
  * Has a report go out so many ticks, more than the pause, after the end of the last

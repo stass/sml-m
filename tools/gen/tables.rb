@@ -197,6 +197,7 @@ module Gen
             EnumSource.new(relation: :app_state, name: :name),
             EnumSource.new(relation: :process_state, name: :name),
             EnumSource.new(relation: :yes_or_no, name: :name),
+            EnumSource.new(relation: :store_state, name: :name),
             EnumSource.new(relation: :alphabet, name: :name),
             EnumSource.new(relation: :form, name: :name),
             EnumSource.new(relation: :line_kind, name: :name),

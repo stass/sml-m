@@ -40,16 +40,29 @@ smlm_store_times_changed(smlm_store_times_t *times, uint64_t now)
 	times->owed = true;
 }
 
+/* When what has changed has rested, or has waited for that as long as it may. */
+static uint64_t
+quiet_at(const smlm_store_times_t *times)
+{
+	const uint64_t rested = smlm_instant(times->last_change, times->rest);
+	const uint64_t latest = smlm_instant(times->first_change, times->latest);
+
+	return (rested < latest ? rested : latest);
+}
+
+/* From when on the allowance holds a write: once it lacks one less than all. */
+static uint64_t
+affords_at(const smlm_store_times_t *times)
+{
+	const uint64_t lacking = (SMLM_STORE_ALLOWANCE - 1) * times->pace;
+
+	return (times->full_at > lacking ? times->full_at - lacking : 0);
+}
+
 uint64_t
 smlm_store_times_due(const smlm_store_times_t *times)
 {
-	/* The allowance holds a write once it lacks one less than all. */
-	const uint64_t lacking = (SMLM_STORE_ALLOWANCE - 1) * times->pace;
-	const uint64_t affords = times->full_at > lacking ?
-	    times->full_at - lacking : 0;
-	const uint64_t rested = smlm_instant(times->last_change, times->rest);
-	const uint64_t latest = smlm_instant(times->first_change, times->latest);
-	const uint64_t quiet = rested < latest ? rested : latest;
+	const uint64_t quiet = quiet_at(times), affords = affords_at(times);
 
 	if (!times->owed)
 		return (SMLM_NEVER);
@@ -66,6 +79,12 @@ smlm_store_times_write(smlm_store_times_t *times, uint64_t now)
 	const uint64_t charge = 0;
 #endif
 
+#ifndef SMLM_STORE_SEED_WAITED_SET_BACK
+	times->waited = times->waited || affords_at(times) > quiet_at(times);
+#else
+	/* Seeded fault: a save that did not wait takes back that one did. */
+	times->waited = affords_at(times) > quiet_at(times);
+#endif
 	times->owed = false;
 	times->full_at = smlm_instant(times->full_at > now ? times->full_at :
 	    now, charge);

@@ -6245,6 +6245,10 @@ Run from repo root.
   A firmware's radio: kinds `silent`, `started`, `advertises`, `connected`,
   `outstanding` (`of_radio`), before the closing line; read into
   `smlm_slot_report_t.radio`.
+  Of an app w/ kept values: `store STATE PACE` (saves, waited, failed, unread; seconds), behind the
+  processes. Writer = `smlm_ready_report_store`, by the store's `state` + `times.waited`; reader -> `.store`;
+  sentences = `say_store` in `board_say_changes` (`tools/smlm/program_words.c`), the one way in for all that a
+  report says anew of a program. Store -> report -> words in one test: `tools/smlm/test/test_kept_words.c`.
   What a program says (`Log.line`), on the console: `spec/slot/text.dl` (part of the same
   `smlm_slot.h`): `text CHECK NUMBER SLOT =TEXT` (`+` = cut) and `count CHECK NUMBER`, in a
   report between `app` and the processes and anywhere between two reports; check =

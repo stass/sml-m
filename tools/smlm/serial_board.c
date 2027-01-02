@@ -96,8 +96,8 @@ serial_board_attached(board_t *b)
 
 	if (b->port != -1)
 		return (true);
-	/* The port is gone, so its board's processes end anew from here on. */
-	b->out->was.process_count = 0;
+	/* The port is gone, so all that its board says next is new. */
+	b->out->was = (smlm_slot_report_t){ 0 };
 	if (!b->host->ports(b->host->context, &ports))
 		return (false);
 	for (size_t i = 0; i < ports.count && i < SERIAL_PORTS_KEPT; i++) {

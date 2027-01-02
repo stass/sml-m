@@ -276,6 +276,10 @@ begin(void)
 	}
 	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,
 	    engine, err);
+#ifdef SMLM_READY_KEEPS
+	smlm_ready_report_store(&report, &smlm_rp2_kept.store,
+	    SMLM_STORE_RP2040_PACE_MS);
+#endif
 	return (err == SMLM_OK ? engine : NULL);
 }
 

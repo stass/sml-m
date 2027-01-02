@@ -5,8 +5,9 @@
  */
 
 /*
- * Each fault and each refusal of the program on a board (program_words.h).  Text from
- * a board or from a project goes through the escaping funnel.
+ * Each fault and each refusal of the program on a board, and what became of the values
+ * that it keeps (program_words.h).  Text from a board or from a project goes through the
+ * escaping funnel.
  */
 
 #include "program_words.h"
@@ -119,8 +120,8 @@ counted(const smlm_slot_report_t *was, const smlm_slot_process_t *p)
 	return (0);
 }
 
-void
-board_say_faults(sink_t to, const fault_image_t *image, const project_t *project,
+static void
+say_faults(sink_t to, const fault_image_t *image, const project_t *project,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
 	for (uint32_t i = 0; i < report->process_count; i++) {
@@ -137,6 +138,44 @@ board_say_faults(sink_t to, const fault_image_t *image, const project_t *project
 			say_fault(to, image, project, p,
 			    report->given_heap_bytes);
 	}
+}
+
+/* ---- what it keeps ----------------------------------------------------------- */
+
+/*
+ * What the board has met of the values that the program keeps, in what was seen: a worn
+ * memory and a supply that sagged fail a save alike.
+ */
+static void
+say_store(sink_t to, const smlm_slot_store_t *store)
+{
+	switch (store->state) {
+	case SMLM_SLOT_STORE_STATE_SAVES:
+		return;
+	case SMLM_SLOT_STORE_STATE_WAITED:
+		sink_numbered(to, "The program changes what it keeps faster than the "
+		    "board's memory should be written, so the board now saves the "
+		    "newest values once in ", store->pace_s, " seconds.\n");
+		return;
+	case SMLM_SLOT_STORE_STATE_FAILED:
+		sink_text(to, "The board could not confirm that it saved what the "
+		    "program keeps. The latest values may be lost when its power is "
+		    "removed, and it saves no more until it starts again.\n");
+		return;
+	case SMLM_SLOT_STORE_STATE_UNREAD:
+		sink_text(to, "The board could not read what it keeps, so this run starts "
+		    "from the first values and saves nothing.\n");
+		return;
+	}
+}
+
+void
+board_say_changes(sink_t to, const fault_image_t *image, const project_t *project,
+    const smlm_slot_report_t *was, const smlm_slot_report_t *report)
+{
+	say_faults(to, image, project, was, report);
+	if (report->store.state != was->store.state)
+		say_store(to, &report->store);
 }
 
 bool
