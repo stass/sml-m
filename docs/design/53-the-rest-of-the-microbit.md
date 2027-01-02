@@ -331,7 +331,7 @@ Its kind is `Packet.messages`, with a fill that sends and a take. Its place has 
 
 **Listening is the unit's, and not the holder's.** The receiver is on while anybody holds messages or voices. So a program's process for texts that ends takes nothing from its process for voices, and its reset touches its own room and numbers alone.
 
-**The sender takes one message at a time, whole.** Texts and voices have one sender between them. A text waits behind a voice that was begun for as long as this takes, which is under three seconds for one of four and five at the most, and a voice behind the texts that were accepted before it. Mixed, a voice would have gaps that its listeners take for its end.
+**The sender takes one message at a time, whole.** Texts and voices have one sender between them, and where both wait they take turns. A text waits behind a voice that was begun for as long as this takes, which is under three seconds for one of four and five at the most, and a voice behind one text, a fifth of a second. Mixed, a voice would have gaps that its listeners take for its end. A voice is over for the sender when a block of another one comes, when none has come for a twentieth of a second, or behind 510 blocks, which is the longest message twice: so a program that ends in the middle of one holds up no text, nor does one that gives all its blocks one number, and nobody has to say that a voice is at its end. What the sender does for a voice under one address it does anew, with another, where a turn or the radio's host begins again.
 
 **The library is `radio`:**
 
@@ -468,14 +468,14 @@ fun main (given : {microphone : Microphone.microphone, speaker : Sound.speaker,
 
 | Function | What it promises |
 |---|---|
-| `Voice.send : radio * sound -> unit` | Sends the recordings of a sound, block by block, twice over, and returns when the radio has accepted the last: behind about two thirds of the time that was spoken. A tone in it is not sent, since it is no recording, and nothing behind its first 255 blocks, which are 7.7 seconds. It waits first for what is being sent already |
+| `Voice.send : radio * sound -> unit` | Sends the recordings of a sound, block by block, twice over, and returns when the radio has accepted the last: behind about two thirds of the time that was spoken. A tone in it is not sent, since it is no recording, and nothing behind its first 255 blocks, which are 7.7 seconds. It waits first for a text that is being sent |
 | `Voice.heard : radio * int -> sound option` | `NONE` at once where no message is there. Where one is, it stays until the message is whole or has ended, for no longer than so many thousandths of a second, and answers it, or `NONE` if too much of it was lost |
 
 ### On the air
 
 **One block is one advertisement** of "Messages between boards", with the same identifier and the same eight bytes in front. A voice has a kind of its own, `Packet.voice`, at the same entry `RADIO`, so a program that hears texts has no room for voices and is not woken by them. A program may have both: two lines of its project file, `radio = "RADIO"` and `voice = "RADIO"`, and two fields, of which one is a `Radio.radio` and the other a `Voice.radio`. The driver tells them apart by the form.
 
-**Four seconds are 133 blocks, and one goes out every hundredth of a second.** Each is 0.4 ms on the advertising channels and 1.3 ms on another, which is a sixth of the air for as long as it lasts. The moment of each is drawn within its hundredth, so that two boards that began together do not fall together in every block. All of them are out in 1.3 seconds, and then all of them once more, in 2.7. The room of eight gives the other board 80 ms to take its turns.
+**Four seconds are 133 blocks, and one goes out every hundredth of a second.** Each is 0.4 ms on the advertising channels and 1.3 ms on another, which is a sixth of the air for as long as it lasts. The moment of each is drawn within the first half of its hundredth, so that two boards that began together do not fall together in every block, and two blocks are never asked for closer than the 6 ms that a full packet was measured to need. All blocks of a message go out under one address, drawn for it. All of them are out in 1.3 seconds, and then all of them once more, in 2.7. The room of eight gives the other board 80 ms to take its turns.
 
 **The second time is what makes it understood.** One packet has one chance, and a room with Wi-Fi and phones takes some. Computed for a loss that is spread by chance, which a real one is not:
 
@@ -486,29 +486,31 @@ fun main (given : {microphone : Microphone.microphone, speaker : Sound.speaker,
 | 10 % | 13 | 1 | 2.9 s |
 | 20 % | 26 | 5 | 3.0 s |
 
-Where nothing is lost it is 1.3 s. The times are those of a sender with nothing else to send; whether the radio keeps the pace of a hundredth is for the boards to say, since Zephyr promises none. The listener begins to play once it has every block, or once nothing more comes. So **"let go, and some two to three seconds later the others say it"** is how it feels, for one listener and for nine: all of them hear it at the same moment. What is lost on a desk, across a room and in a class is the first thing that the boards are asked (tracker `voice_messages_unheard`).
+Where nothing is lost it is 1.3 s. The times are those of a sender with nothing else to send. Full packets went out one each 6 ms between two boards a meter apart that both listened, and 2 to 3 of a hundred were lost (`records:measurements/2027-01-02-messages-between-a-micro-bit-and-a-dongle.md@c195db0`), so the pace can be kept; whether a program that fills the sender keeps it is for the boards to say. Two boards that sent at once heard almost nothing of each other. The listener begins to play once it has every block, or once nothing more comes. So **"let go, and some two to three seconds later the others say it"** is how it feels, for one listener and for nine: all of them hear it at the same moment. What is lost on a desk, across a room and in a class is the first thing that the boards are asked (tracker `voice_messages_unheard`).
 
 **The rules of the receiver, and they are all:**
 
-- *A message begins with any of its blocks.* A board that was busy for the first half hears the second time whole. That it begins with the first block is not needed: each block says which it is and decodes by itself.
-- *A block is kept once, and only in its place*: one that lies within the length that the program allows. It may be short at any place, and counts for the samples that it has.
-- *A message is of one codec*, that of its first block that came, by the block's length, and a block of the other is dropped. So the places of a message are all as long as that codec's full block.
+- *A message begins with any of its blocks.* A board that was busy for the first half hears the second time whole. That it begins with the first block is not needed: each block says which it is.
+- *A block is kept once, and only in its place*: one of the places that begin within the length that the program allows, at 30 ms for each, which no codec's full block is shorter than. It may be short at any place, and counts for the samples that it has (`Sound.samplesOf`).
+- *No rule asks which codec made a block.* One of either kind is played by its length, as in any sound, and a gap is as long as the longest block that came. What is no block of either has no samples and is not heard. So a third codec changes nothing here.
 - *While a message comes, another one's blocks are dropped*, by its number. So two who speak at once do not mix; one of them is not heard. How many blocks it has is what its first one said, and a block that says another count is dropped.
 - *It ends* when every block of it is there, or after three tenths of a second without any of it, for which one that is there already counts as well, or once it has lasted as long on the way as it may sound, and never later.
-- *Its number is then told to the driver*, which drops what still comes of it, and of the three before it.
+- *Its number is then told to the driver*, which drops what still comes of it, and of the fifteen before it.
 - *A message that lacks more than a quarter is none*: of the blocks that it says it has, or of those that the program allows if these are fewer.
 
 - *It is no longer than the program allows*, in samples and with its silences, and what is above that is cut off its end. So what is kept for B is no longer either.
 
 **A block that is missing is a gap of silence of 30 ms**, so the voice keeps its pace. Of GSM's it is 40 ms, behind which the voice is wrong for some hundredths of a second ("The denser codec, and how a program asks for it").
 
+**A row of two recordings is sent as it is**, with the block of no bytes between them, so the denser codec begins anew on the other board where it does here.
+
 **By the denser codec** four seconds are 100 blocks of 65 bytes, all of them out in one second and twice over in two, and they take 8,800 bytes of heap on each board in the place of 19,200. The 255 blocks that a message can have are 10.2 seconds, and two messages of that length fit beside each other.
 
-**What a stranger can make a board do** is bounded by the one number in the program. Its length in blocks is the most that is kept, 133 for four seconds, whatever a packet says of its number, its count or its size: a place has one block or silence. That is the heap of a recording of that length, and it is played for no longer than that, to the eighth sample. A count in a packet only says when to stop sooner. Any bytes are samples to the decoder, and no louder than the port lets the loudspeaker be.
+**What a stranger can make a board do** is bounded by the one number in the program. Its length in places is the most that is kept, 134 for four seconds, whatever a packet says of its number, its count or its size: a place has one block or silence. That is the heap of a recording of that length, and it is played for no longer than that. The first block that no longer fits is left out with all behind it: a part of a block would be one more rule of each codec, for a hundredth of a second. A count in a packet only says when to stop sooner. Any bytes are samples to the decoder, and no louder than the port lets the loudspeaker be.
 
 One call is held up for that length at the most. The program is not freed by that from a stranger who begins message after message: between two calls it looks at its buttons once, so a button that is held is seen within four seconds, or eight behind a message that it plays, and a short tap is missed. In the use that it is made for it is three seconds and the length of what is said. These are the sender's and the player's own times, and the turns of other processes come on top. A program that must do more than that puts the radio into a process of its own. Who copies the number of a message that is on its way can put sounds of their own into it, in the place of any block that has not come yet. Nobody can be kept from saying something rude to every board of a group: a voice has no sender's name here, as a text has none, and everybody in range can listen to it, record it and say it again later. The program plays what comes with no question, so a stranger can keep its loudspeaker busy; the page says this before the first voice is sent.
 
-**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 19,200 bytes of the 52,000 that there are for speech ("How long"). Two of five seconds just fit, with nothing beside them.
+**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 19,200 bytes of the 52,000 that there are for speech ("How long"). While a message comes it asks for an eighth more, since its blocks stand in their places and then in a list: counted on a host, a program that hears one of four seconds needs a heap of 22,600 bytes, and one that keeps the last and hears the next 42,800. So two of 4.8 seconds fit, with nothing beside them. One of the 255 blocks that a message can have, 7.7 seconds, asks for 43,000, so a program that keeps none can hear the longest there is, and one that records for the eleven seconds that fit can send only the first 7.7 of them. To send a recording copies nothing in the heap.
 
 ### Why no connection
 
@@ -653,7 +655,8 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | Arena, for one with a speaker for sounds | Section 49's 5,180 bytes, and some bytes more: a recorded block becomes levels where it lies |
 | Arena, for messages, and as much again for voices | About 1,500 bytes: eight in, two out, the numbers that were heard |
 | The firmware, for both, on this board | 3.4 KB of RAM and 9 KB of flash more than before, with what section 36 leaves out for it; without that 8.2 and 28 |
-| A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board; 0.5 s on the air in 2.7 s. By the denser codec 100 blocks, 8,800 bytes, 2 s |
+| A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board, and 21,600 on the one that hears it while it comes; 0.5 s on the air in 2.7 s. By the denser codec 100 blocks, 8,800 bytes, 2 s |
+| A block of a voice | One copy into the room, one into the data of the advertisement and one into Zephyr, each time that it is sent; on the other side one from Zephyr's report into the room, and one into the heap the first time alone |
 | Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
 | The denser codec | 3.3 KB of flash, in every firmware with a microphone or a loudspeaker. Arena: 180 bytes with a microphone and 350 with a speaker, also in a program that does not name it. While a frame is coded some 610 bytes of the handlers' stack, 320 more than by IMA ADPCM; with the radio's two ranks above it, each at its deepest, some 1,630 of that stack's 2,048, by the firmware's machine code and not by a board |
