@@ -1768,6 +1768,7 @@ target_include_directories(smlm_blink_images PUBLIC
 add_library(smlm_rp2_i2c_on_host STATIC
     ${PROJECT_SOURCE_DIR}/ports/rp2/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/rp2/i2c_model.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/held.c
     ${PROJECT_SOURCE_DIR}/ports/rp2/unit_turn.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 target_compile_options(smlm_rp2_i2c_on_host PRIVATE
@@ -1848,7 +1849,7 @@ function(smlm_rp2_on_host name table)
 		    ${PROJECT_SOURCE_DIR}/ports/rp2/${chip})
 		target_link_libraries(${name} PRIVATE smlm_rp2_i2c_on_host
 		    smlm_rp2_uart_on_host smlm_rp2_spi_on_host
-		    smlm_rp2_recorder_on_host)
+		    smlm_rp2_recorder_on_host smlm_store_devices)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
