@@ -109,6 +109,9 @@ yours.
 `"I2C"` is a shorter way to write `"GP4/GP5"`. The temperature of the chip itself is `"TEMPERATURE"`, with
 [a page of its own](language/temperature.md), and needs no pin.
 
+A number that the board still has after it was unplugged, such as a best score, needs no pin either:
+[a line under `[store]`](language/every-device.md#a-number-that-stays-without-power) keeps it.
+
 ## What can break the board
 
 - **A `GP` pin takes 3.3 V at the most.** What counts is what a part sends back, and a part that runs on 5 V may send 5 V.

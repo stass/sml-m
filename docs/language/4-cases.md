@@ -174,7 +174,7 @@ smlmc build: lights.sml:4:10: there is no constructor `Gren` here: did you mean 
              ^^^^
 ```
 
-The compiler calls a kind a *constructor*. A name in a pattern is either that, or a name for any value, as `times` was
+The compiler calls a kind a **constructor**. A name in a pattern is either that, or a name for any value, as `times` was
 in [chapter 2](2-a-name-keeps-its-value.md). A capital is always a kind, and a name for a value
 begins with a small letter. Without that rule `Gren` would fit every light, as `_` does.
 

@@ -43,6 +43,7 @@ static const char *const kind_names[] = {
 	[SMLM_KINDS_KIND_Pwm_output] = "Pwm.output",
 	[SMLM_KINDS_KIND_Samples_output] = "Samples.output",
 	[SMLM_KINDS_KIND_Spi_device] = "Spi.device",
+	[SMLM_KINDS_KIND_Store_number] = "Store.number",
 	[SMLM_KINDS_KIND_Stream_reader] = "Stream.reader",
 	[SMLM_KINDS_KIND_Stream_writer] = "Stream.writer",
 	[SMLM_KINDS_KIND_Temperature_sensor] = "Temperature.sensor",
