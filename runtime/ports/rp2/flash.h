@@ -31,6 +31,7 @@
 #include <stdint.h>
 
 #include "chip.h"
+#include "range_op.h"
 #include "smlm_slot.h"
 
 enum {
@@ -81,5 +82,12 @@ smlm_rp2_flash_done_t	smlm_rp2_flash_write(smlm_rp2_flash_range_t range,
 
 smlm_rp2_flash_done_t	smlm_rp2_flash_erase(smlm_rp2_flash_range_t range,
 			    uint32_t unit);
+
+/*
+ * The one of these three that a writer has named, which is not SMLM_RANGE_NOTHING, with a
+ * page for a slot; whether it succeeded, as the writer is to be told (range_op.h).
+ */
+bool	smlm_rp2_flash_perform(smlm_rp2_flash_range_t range,
+	    const smlm_range_op_t *op);
 
 #endif /* !SMLM_RP2_FLASH_H */

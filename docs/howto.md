@@ -5959,13 +5959,16 @@ Run from repo root.
   span + all it calls in SRAM. Ranges = `store_range`, `rows_range` in `spec/slot`.
 * Rows' range through the loader: `tools/smlm/picotool.c` `picotool_read_rows` / `picotool_erase_rows`,
   both over `rows_range`, the one place w/ its addresses (seed `rows_beyond`). On a board: `make
-  board-rp2040-rows RP2040_CONFIG=F BOARD_LOGS=DIR` = `tools/board/rp2040_rows.rb` (runs a test
-  firmware, then reads + erases w/ the commands of `tools/smlm/test/rows_board.c`, and holds the
-  slot, the keys' units + the store's range to what they were); host test `rows_board_check`.
+  board-rp2040-rows RP2040_CONFIG=F BOARD_LOGS=DIR` = `tools/board/rp2040_rows.rb` (runs each of two
+  test firmwares, then reads + erases w/ the commands of `tools/smlm/test/rows_board.c`, and holds the
+  slot, the keys' units + what the firmware leaves alone of the store's range to what they were); host test `rows_board_check`.
 * Kept values on a Pico: `runtime/ports/rp2/keep.{h,c}` carries out what `store_range.h` names;
   `ready.c` runs the engine through its `smlm_rp2_keep_run`, if built w/ `SMLM_READY_KEEPS` (the Pico's
   firmware; `smlm_rp2_may_keep` links it all). Host test `rp2_keep` (`test_keep.c`), board firmware
   `rp2040_keep` (`test_keep_board.c`: nothing wired, overwrites the range, 20 s, says spans + stack).
+  Rows beside values: `keep_rows.{h,c}` (`smlm_rp2_keep_rows_begin` / `_next` / `_run`) in `keep.h`'s place, each
+  op on its writer's range; host test `rp2_keep_rows`, board firmware `rp2040_rows` (`test_rows_board.c`: fills
+  the rows' range; `board-rp2040-rows` reads it back + judges it). No ready-made firmware has it yet.
   A driver's bound that a handler settles counts no time of a span: take `smlm_rp2_served_us` +
   `smlm_rp2_alarm_for` (`unit_turn.h`) for it, never `smlm_rp2_now_us`.
 * An image unreadable between runs: engine suites `test_*_over_span` (`runtime/test/over_span.c`:

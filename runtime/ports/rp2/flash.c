@@ -193,3 +193,32 @@ smlm_rp2_flash_erase(smlm_rp2_flash_range_t range, uint32_t unit)
 	done.end = SMLM_RP2_FLASH_DONE;
 	return (done);
 }
+
+static bool
+succeeded(smlm_rp2_flash_done_t done)
+{
+#ifndef SMLM_RP2_SEED_KEEP_DIFFERENT
+	return (done.end == SMLM_RP2_FLASH_DONE);
+#else
+	/* Seeded fault: a write that reads back otherwise passes for done. */
+	return (done.end != SMLM_RP2_FLASH_REFUSED);
+#endif
+}
+
+bool
+smlm_rp2_flash_perform(smlm_rp2_flash_range_t range, const smlm_range_op_t *op)
+{
+	switch (op->work) {
+	case SMLM_RANGE_NOTHING:
+		break;
+	case SMLM_RANGE_READ:
+		return (smlm_rp2_flash_read(range, op->unit, op->slot,
+		    (smlm_rp2_page_t *)op->to, 1));
+	case SMLM_RANGE_ERASE:
+		return (succeeded(smlm_rp2_flash_erase(range, op->unit)));
+	case SMLM_RANGE_WRITE:
+		return (succeeded(smlm_rp2_flash_write(range, op->unit,
+		    op->slot, (const smlm_rp2_page_t *)op->from, 1)));
+	}
+	return (false);
+}

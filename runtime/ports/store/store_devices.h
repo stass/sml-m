@@ -68,6 +68,9 @@ void	smlm_store_devices_open(smlm_store_devices_t *all, uint32_t hz,
 /* smlm_store_next(), whose time is that of what the program sets from now on. */
 smlm_range_op_t	smlm_store_devices_next(smlm_store_devices_t *all, uint64_t now);
 
+/* That time alone, for a loop that asks for the store's operations elsewhere (range_turn.h). */
+void	smlm_store_devices_at(smlm_store_devices_t *all, uint64_t now);
+
 extern smlm_kinds_calls_Store_number_t	smlm_store_number_calls;
 extern const smlm_range_t	smlm_store_number_admits[
     SMLM_KINDS_PARAMETERS_Store_number];

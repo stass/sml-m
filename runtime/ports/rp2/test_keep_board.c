@@ -7,10 +7,9 @@
 /*
  * The store's operations between the runs of a program, on a board (keep.h): a start that
  * reads the range, a first save with its erase, the saves that fill the unit, and the one
- * that goes on to the next.  The program is an image in flash that keeps a strip of color
- * LEDs at work, whose frames the DMA carries; its bytes have the same digest behind it
- * all.  The value that is saved is the firmware's own.  Nothing has to be wired, and what
- * the range held before is lost.
+ * that goes on to the next.  The program is the strip of keep_board.h, whose bytes have the
+ * same digest behind it all.  The value that is saved is the firmware's own.  Nothing has
+ * to be wired, and what the range held before is lost.
  *
  * It says how long a start's read takes, for how long an erase and a write kept every
  * handler off, and how deep the stack went below the call of each.
@@ -19,13 +18,11 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "chance.h"
 #include "flash.h"
 #include "keep.h"
+#include "keep_board.h"
 #include "rp2.h"
 #include "sha256.h"
-#include "smlm_kinds.h"
-#include "start.h"
 #include "unit_turn.h"
 
 enum {
@@ -43,34 +40,12 @@ enum {
 const uint64_t smlm_rp2_run_deadline_us = SMLM_RP2_RUN_DEADLINE_US;
 
 extern uint8_t smlm_rp2_stack_limit[];
-extern const smlm_board_t smlm_board;
-
-[[gnu::section(".images"), gnu::aligned(8)]] static const uint8_t program[] = {
-#embed "rainbow.img"
-};
 
 static uint8_t bytes[SMLM_STORE_NUMBER_BYTES];
 static smlm_store_value_t value;
 
 /* The longest that an erase and a write kept every handler off. */
 static uint32_t longest_erase, longest_write;
-
-static void
-say(const char *what, uint32_t number)
-{
-	char line[64], digits[10];
-	size_t at = strlen(what), count = 0;
-
-	memcpy(line, what, at);
-	line[at++] = ' ';
-	do
-		digits[count++] = (char)('0' + number % 10);
-	while ((number /= 10) != 0);
-	while (count > 0)
-		line[at++] = digits[--count];
-	line[at] = '\0';
-	smlm_rp2_run_out(line);
-}
 
 /*
  * How deep the stack goes below the frame of this function in an erase of a unit, or in a
@@ -133,28 +108,6 @@ pass(smlm_engine_t *engine)
 	return (held_us);
 }
 
-static uint32_t
-greater(uint32_t a, uint32_t b)
-{
-	return (a > b ? a : b);
-}
-
-static smlm_engine_t *
-engine_of_the_program(void)
-{
-	const smlm_image_t image = { .bytes = program, .size = sizeof(program) };
-	const smlm_arena_t arena = smlm_rp2_arena();
-	smlm_engine_t *engine;
-	smlm_config_t config;
-
-	if (!smlm_ready_config(arena.bytes, smlm_kinds_table, SMLM_KINDS_COUNT,
-	    &smlm_board, &config) || smlm_rp2_init_in(&engine, &arena, &config,
-	    smlm_rp2_chance()) != SMLM_OK || smlm_ready_load(engine, &image) !=
-	    SMLM_OK)
-		return (NULL);
-	return (engine);
-}
-
 /* One save, which is a write, behind an erase where erases says so. */
 static bool
 save(smlm_engine_t *engine, bool erases)
@@ -184,7 +137,7 @@ save(smlm_engine_t *engine, bool erases)
 static const char *
 saves(smlm_engine_t *engine)
 {
-	smlm_process_health_t health;
+	const char *wrong;
 	uint8_t last;
 
 	for (uint32_t i = 0; i < SAVES; i++) {
@@ -197,9 +150,9 @@ saves(smlm_engine_t *engine)
 			return ("the program stood still");
 		smlm_rp2_run_out("a save has ended");
 	}
-	if (!smlm_health_process(engine, (smlm_app_id_t){ 1 }, 0, &health) ||
-	    health.faults != 0)
-		return ("the program has failed");
+	wrong = fault_of_the_program(engine);
+	if (wrong != NULL)
+		return (wrong);
 	last = bytes[0];
 	start();
 	if (bytes[0] != last)

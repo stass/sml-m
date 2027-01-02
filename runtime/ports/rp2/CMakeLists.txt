@@ -963,6 +963,20 @@ if(SMLM_APP_IMAGES)
 	    ${images}/edge_strip/rainbow.img)
 endif()
 
+# The same with the log of rows beside the store, until its range is full.  At the flash's
+# longest its erases alone take more than two minutes.
+if(SMLM_APP_IMAGES)
+	smlm_rp2_link(rp2040_rows test_rows_board.c engine 300000000)
+	smlm_rp2_writes_flash(rp2040_rows)
+	target_sources(rp2040_rows PRIVATE keep.c keep_rows.c board_pico.c)
+	target_compile_options(rp2040_rows PRIVATE --embed-dir=${images}/edge_strip)
+	target_link_libraries(rp2040_rows PRIVATE smlm_range_turn smlm_readymade)
+	set_target_properties(rp2040_rows PROPERTIES SMLM_ARENA_BYTES 98304)
+	smlm_rp2_bound(rp2040_rows)
+	set_property(SOURCE test_rows_board.c APPEND PROPERTY OBJECT_DEPENDS
+	    ${images}/edge_strip/rainbow.img)
+endif()
+
 # The two boards of the Pico's name, which the firmware tells apart at its start.
 set(smlm_rp2040_picos board_pico.c which_pico.c)
 set(smlm_rp2040_picos_name "Raspberry Pi Pico")

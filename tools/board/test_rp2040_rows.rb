@@ -19,8 +19,8 @@ class TestRp2040Rows < Minitest::Test
     attr_reader :flash, :sent, :logs
     attr_accessor :spoils
 
-    def initialize(check: ->(_) {})
-      super(rows_board: PROGRAM, places: PLACES, check:, elf: "none.elf", logs: Dir.mktmpdir("rows"),
+    def initialize(**rest)
+      super(rows_board: PROGRAM, places: PLACES, check: ->(_) {}, **rest, elf: "none.elf", logs: Dir.mktmpdir("rows"),
             config: Rp2040::Config.new(picotool: "picotool"), tool: method(:picotool))
       @seen = Data.define(:bus, :address).new(bus: 2, address: 7)
       @flash = "\0".b * (Rp2040Rows::FLASH_END - FROM)
@@ -86,10 +86,45 @@ class TestRp2040Rows < Minitest::Test
     assert_equal "the range was not read whole", check
   end
 
+  # What rows_board says of a range whose first units are full.
+  def self.lines_of(units)
+    rows = Array.new(Rp2040Rows.rows_in(units * 15)) { |n| "1,#{n},0,#{n},#{n % 240 == 15 ? 45_000 : 400}" }
+    ["table board pauses number held_us", *rows, "passed over 0"]
+  end
+
+  def test_the_numbered_rows
+    assert_equal [1, 3, 7, 15, 31], (1..5).map { Rp2040Rows.rows_in(_1) }
+    assert_equal 41_471, Rp2040Rows.rows_in(173 * 15)
+    assert_nil Rp2040Rows.numbered_rows(self.class.lines_of(173), 173)
+    assert_equal "41231 rows, not 41471", Rp2040Rows.numbered_rows(self.class.lines_of(172), 173)
+    assert_equal 'row 7 reads [1, 7, 1, 7, 400]', Rp2040Rows.numbered_rows(self.class.lines_of(3).tap { _1[8] = "1,7,1,7,400" }, 3)
+    assert_match(/\Athe range says/, Rp2040Rows.numbered_rows(self.class.lines_of(3).tap { _1[-1] = "passed over 1" }, 3))
+  end
+
+  # The rows of the units that a clear left, each time as many as are not erased.
+  def test_the_rows_behind_a_cut_clear
+    said = []
+    @board.define_singleton_method(:rows_of) do |bytes, name|
+      said << name
+      TestRp2040Rows.lines_of(bytes.scan(/.{4096}/mn).count { _1 != "\xFF".b * 4096 })
+    end
+    wrong = nil
+    text, = capture_io { wrong = Rp2040Rows.rows_check(@board) }
+    assert_nil wrong
+    assert_equal %w[full cleared], said
+    assert_match(/^41471 rows, each in its place$/, text)
+    assert_match(/^173 erases: 45000 us the shortest, 45000 the median, 45000 the longest$/, text)
+  end
+
+  def test_an_empty_range_has_no_rows
+    assert_equal ["passed over 0"], @board.rows_of("\xFF".b * (173 * 4096), "empty")
+    assert_nil @board.rows_of("\xFF".b * 4096, "short")
+  end
+
   # A board whose firmware, and then whose check, changes a byte at those addresses.
-  def beside_behind(firmware: nil, check: nil)
+  def beside_behind(firmware: nil, check: nil, **rest)
     change = ->(board, at) { board.flash.setbyte(at - FROM, 1) if at }
-    board = Board.new(check: ->(run) { change.call(run, check) && nil })
+    board = Board.new(check: ->(run) { change.call(run, check) && nil }, **rest)
     before = board.beside
     change.call(board, firmware)
     board.looked_at(before)
@@ -99,10 +134,11 @@ class TestRp2040Rows < Minitest::Test
 
   def test_the_flash_beside_the_range
     assert_nil beside_behind
-    assert_equal "the firmware has changed the flash at slot", beside_behind(firmware: 0x1010_0000)
+    assert_equal "the firmware has changed the flash at slot", beside_behind(firmware: 0x1010_0000, writes_store: true)
     assert_equal "the firmware has changed the flash at store", beside_behind(firmware: 0x1015_0FFF)
-    assert_equal "the firmware has changed the flash at last", beside_behind(firmware: 0x101F_E000)
-    assert_match(/\Athe loader's commands have changed/, beside_behind(check: 0x1014_1000))
+    assert_nil beside_behind(firmware: 0x1014_1000, writes_store: true)
+    assert_equal "the firmware has changed the flash at last", beside_behind(firmware: 0x101F_E000, writes_store: true)
+    assert_match(/\Athe loader's commands have changed/, beside_behind(check: 0x1014_1000, writes_store: true))
   end
 
   def test_the_header_is_read

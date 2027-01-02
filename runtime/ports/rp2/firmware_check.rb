@@ -74,7 +74,7 @@ module FirmwareCheck
   # The linker's range-extension thunk names its target.
   THUNK = /\A__Thumbv[67]\w*?LongThunk_(.+)\z/i
   FLASH_ROUTINE = /(\A|_)flash_|\Arom_(func|funcs|data|table)_lookup\z/
-  FLASH_OPERATION = /\Asmlm_rp2_flash_(read|write|erase)\z/
+  FLASH_OPERATION = /\Asmlm_rp2_flash_(read|write|erase|perform)\z/
   FLASH_SPAN = "flash_span"
   WRITES_FLASH = "--writes-flash"
   RUNNING_CODE = ".text"

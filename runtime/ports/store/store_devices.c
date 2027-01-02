@@ -47,10 +47,16 @@ smlm_store_devices_open(smlm_store_devices_t *all, uint32_t hz,
 	smlm_store_begin(&all->store, all->values, 0, hz, pace_ms);
 }
 
+void
+smlm_store_devices_at(smlm_store_devices_t *all, uint64_t now)
+{
+	all->now = now;
+}
+
 smlm_range_op_t
 smlm_store_devices_next(smlm_store_devices_t *all, uint64_t now)
 {
-	all->now = now;
+	smlm_store_devices_at(all, now);
 	return (smlm_store_next(&all->store, now));
 }
 

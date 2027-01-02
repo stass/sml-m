@@ -2479,9 +2479,9 @@ board-rp2040-load: build-rp2040 board-host-smlm
 	mkdir -p '$(BOARD_LOGS)'
 	$(call rp2040_load,$(RP2040_BOARD))
 
-# The range in which an RP2040 keeps rows, written by a test's firmware and then read and
-# erased through the chip's loader by the commands that smlm makes: with no wire.  What the
-# range held is lost.
+# The range in which an RP2040 keeps rows, written by each of two test firmwares and then
+# read and erased through the chip's loader by the commands that smlm makes: with no wire.
+# What the range held is lost.
 board-rp2040-rows: build-rp2040 board-host-smlm
 	mkdir -p '$(BOARD_LOGS)'
 	$(CMAKE) --build '$(BUILD)/runtime/board-host' --target rows_board

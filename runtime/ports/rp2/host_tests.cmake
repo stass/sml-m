@@ -105,8 +105,10 @@ endforeach()
 # the store's range to the rows' bound, feed no watchdog, keep what the cache held, go on
 # without the way back to reading in place, compare nothing behind a write, and begin beside
 # a transfer of the DMA that reads the flash; and the store's operations in the passes of a
-# loop (keep.c), with a seed that takes a write that reads back otherwise for done.
-foreach(seed_case IN ITEMS "flash_range" "keep"
+# loop (keep.c), with a seed that takes a write that reads back otherwise for done; and the
+# log's beside them (keep_rows.c), with seeds that take two operations in a pass and carry
+# out the log's on the store's range.
+foreach(seed_case IN ITEMS "flash_range" "keep" "keep_rows"
     "flash_range|SEED_FLASH_UNMASKED|an interrupt is on in the span"
     "flash_range|SEED_FLASH_UNIT_BEYOND|a place outside the ranges"
     "flash_range|SEED_FLASH_OTHER_BOUND|an erase past the range is not refused"
@@ -115,7 +117,9 @@ foreach(seed_case IN ITEMS "flash_range" "keep"
     "flash_range|SEED_FLASH_NO_RETURN|interrupts are on before the flash is read in place"
     "flash_range|SEED_FLASH_NOT_COMPARED|a write that the flash did not take passes for done"
     "flash_range|SEED_FLASH_BESIDE_DMA|the DMA reads a flash that does not answer"
-    "keep|SEED_KEEP_DIFFERENT|a write that reads back otherwise passes for done")
+    "keep|SEED_KEEP_DIFFERENT|a write that reads back otherwise passes for done"
+    "keep_rows|SEED_ROWS_TWICE|a pass takes two"
+    "keep_rows|SEED_ROWS_ONE_RANGE|an erased range is not read")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case test seed)
 	set(name rp2_${test})
@@ -125,9 +129,14 @@ foreach(seed_case IN ITEMS "flash_range" "keep"
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_${test}.c
 	    ${CMAKE_CURRENT_LIST_DIR}/flash.c ${CMAKE_CURRENT_LIST_DIR}/flash_model.c
 	    ${CMAKE_CURRENT_LIST_DIR}/held.c)
-	if(test STREQUAL "keep")
+	if(test MATCHES "^keep")
 		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c)
 		target_link_libraries(${name} PRIVATE smlm_store_devices)
+	endif()
+	if(test STREQUAL "keep_rows")
+		target_sources(${name} PRIVATE
+		    ${CMAKE_CURRENT_LIST_DIR}/keep_rows.c)
+		target_link_libraries(${name} PRIVATE smlm_range_turn)
 	endif()
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/flash_model.h)
