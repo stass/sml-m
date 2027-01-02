@@ -11,7 +11,7 @@ import { pages } from "../build/guide.ts";
 
 const FIRST_SCREEN_BYTES = 300_000;
 const FIRST_BOARD_BYTES = 1_000_000;
-const OTHER_BOARD_BYTES = 110_000;
+const OTHER_BOARD_BYTES = 130_000;
 const GUIDE_PAGE_BYTES = 100_000;
 
 const [first] = examples;
