@@ -61,7 +61,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **The bus inside the board has the name `INTERNAL`** and admits the addresses 0x19 to 0x1F alone. It is the word for such a bus on every board; the T-Deck's keyboard is on one. `I2C` it cannot be: that name is the bus at the edge, on this board as on every other (section 13). The addresses are bounded because the interface chip takes commands there: at 0x72 to erase and write the part of its flash that shows as a file on the drive, and at 0x70 to put the board to sleep [H83]. The range has none of its three, so a program that asks for one is refused at its load, and no exchange of ours is ever addressed to that chip. Its own exchanges are with whoever asks first, so it sends nothing on the bus that we did not ask for.
 
-**The library `lsm303agr`** reads the first (section 37), at 0x19. On a board with the other nobody has that address, so each of its calls says so: `start` answers `NoAnswer`, and `acceleration` says the line of `explain` and goes on asking. No library reads the other. A V2 that has it would not run those of its makers' programs that use the sensor: their runtime looks for the LSM303AGR alone, and stops with an error where such a program asks for one that is not there [H85].
+**The library `lsm303agr`** reads the first (section 37), at 0x19. On a board with the other nobody has that address, so each of its calls says so: `start` answers `NoAnswer`, and `acceleration` says the line of `explain` and goes on asking. No library reads the other. The library `compass` reads the magnetic field at 0x1E beside it (section 53). A V2 that has it would not run those of its makers' programs that use the sensor: their runtime looks for the LSM303AGR alone, and stops with an error where such a program asks for one that is not there [H85].
 
 **How the sensor lies**, by the axes that its sheet draws on it [H85, figure 2] and the turn that the makers' runtime gives them. At rest an axis that points up reads one g [H85, 3.2]:
 
@@ -72,6 +72,8 @@ The project owner has the board and wants it supported after the RP2350 (section
 | Flat, the LEDs up | `z`, below 0 |
 
 So a program that rolls something to the lowest edge moves it right by `x` and down by `~y`. That is read in their code and was not seen on a board (tracker `microbit_i2c_first_run`).
+
+**The magnetic field is counted along the same axes**, above 0 where it goes the way of the axis [H85, figure 2, its lower half], and the makers' code turns both in the same way [H85]. So on the board `x` points to the left edge, `y` to the bottom edge and `z` out of the back, for both. These three are left-handed, in the sheet's figure as on the board. The schematic has the part with both of its addresses and says nothing of how it lies [H80, the V2.2.1 schematic, page 2].
 
 The sensors' line that tells of a new reading, pad 0.25, is shared with the interface chip and is not offered; a program asks by a timer.
 
