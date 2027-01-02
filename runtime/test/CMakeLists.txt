@@ -5256,3 +5256,50 @@ foreach(target IN ITEMS smlm_support smlm_fuzz_admission test_object
 endforeach()
 
 include(link_check.cmake)
+
+# The engine's suites over images that no read reaches between two runs, as on a flash that
+# the host erases or writes there (over_span.c): each is the suite's own program, linked
+# with the engine's functions that may look at an image under other names.  Left out are
+# the suites that call a step of the engine's own between two runs, which no host can.  The
+# seed runs the engine while the memory refuses.
+add_library(smlm_engine_own OBJECT ${PROJECT_SOURCE_DIR}/src/engine.c
+    ${PROJECT_SOURCE_DIR}/src/loader.c ${PROJECT_SOURCE_DIR}/src/snapshot.c)
+target_include_directories(smlm_engine_own PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(smlm_engine_own PRIVATE smlm_tables)
+target_compile_options(smlm_engine_own PRIVATE ${SMLM_FREESTANDING})
+target_compile_definitions(smlm_engine_own PRIVATE smlm_run=smlm_engine_own_run
+    smlm_load=smlm_engine_own_load
+    smlm_health_device=smlm_engine_own_health_device
+    smlm_snapshot=smlm_engine_own_snapshot)
+foreach(seed IN ITEMS "" _seed_run_inside)
+	add_library(smlm_over_span${seed} STATIC over_span.c
+	    $<TARGET_OBJECTS:smlm_engine_own>)
+	target_include_directories(smlm_over_span${seed} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/include)
+endforeach()
+target_compile_definitions(smlm_over_span_seed_run_inside PRIVATE
+    SMLM_OVER_SPAN_SEED_RUN_INSIDE)
+foreach(row IN ITEMS "test_deadlines" "test_devices" "test_engine" "test_messages"
+    "test_monitors" "test_places" "test_processes" "test_replies" "test_restarts"
+    "test_run" "test_scoped_ends" "test_settings" "test_snapshot" "test_spawns"
+    "test_text_queue" "test_timers" "test_run|_seed_run_inside")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row suite seed)
+	set(name ${suite}_over_span${seed})
+	get_target_property(libraries ${suite} LINK_LIBRARIES)
+	list(FILTER libraries EXCLUDE REGEX "^smlmicro$")
+	add_executable(${name} ${suite}.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${name} PRIVATE ${libraries} smlm_over_span${seed}
+	    smlmicro)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "an image was read while an operation was out")
+	endif()
+	if(SMLM_SANITIZE)
+		target_compile_definitions(${name} PRIVATE SMLM_SANITIZED)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()

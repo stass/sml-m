@@ -5950,6 +5950,9 @@ Run from repo root.
   (`test_flash.c`). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
   (`smlm_rp2040_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
   span + all it calls in SRAM. Range = `store_range` in `spec/slot`.
+* An image unreadable between runs: engine suites `test_*_over_span` (`runtime/test/over_span.c`:
+  the engine's functions that may look at an image, each w/ mprotect around it; another that comes to
+  read one is added there + to `smlm_engine_own`, and no host may call it in an operation).
 * Power cut in an operation on a Pico's flash: `runtime/ports/rp2/cut/` (README = wiring, risks,
   what a count means): `cut_pico.c` (RP2040, in flash, serial line only), `cut_board.c` (Pico 2, in
   SRAM, USB + line), hardware in `pico_block.h` / `board_block.h`. Host side `tools/board/cut_power.rb`
