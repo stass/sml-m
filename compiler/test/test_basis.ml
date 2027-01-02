@@ -1919,8 +1919,8 @@ let typing_cases =
        structure has no `fromLarge`, because SML's keeps the low bits: \
        `truncate` does that" );
     ( "val a = fromLarge 1",
-      "refused: test.sml:1:9: there is no name `fromLarge` here; several structures have \
-       one: write the structure's name before it, as in `Int.fromLarge`" );
+      "refused: test.sml:1:9: there is no name `fromLarge` here; there is \
+       `I16.fromLarge`, `I64.fromLarge`, `I8.fromLarge` and `Int.fromLarge`" );
     ( "fun f (x : u64) = U64.fromLarge x",
       "refused: test.sml:1:19: an unsigned \
        structure has no `fromLarge`, because SML's keeps the low bits: \
