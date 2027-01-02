@@ -137,7 +137,7 @@ fun run self =
 fun main ((), self : int Process.mailbox) = run self
 ```
 
-These six and the voice messages below were type-checked and built over stand-in libraries with these signatures. None has run on a board, and a stand-in does not say that a line of the project file is right.
+These six were type-checked and built over stand-in libraries with these signatures. None has run on a board, and a stand-in does not say that a line of the project file is right.
 
 ## The microphone
 
@@ -432,35 +432,9 @@ It comes after 0.1 as a second entry, if somebody wants it, and the reasons are 
 
 ## Voice messages
 
-Hold A and speak. Let go, and it is sent. Every other board of the group that is not itself recording, sending or playing shows a mouth and says it. B says the last one that came again, and again for as long as it is held; before any came it is the tone of the last line. Who holds A for longer sends four seconds at a time, with a gap of three while they go out. `radio = "RADIO"` and `speaker = "SPEAKER"`, with the microphone, the two buttons and the LEDs as in the programs above, and the same program on each board:
+Hold A and speak. Let go, and it is sent. Every other board of the group that is not itself recording, sending or playing says it. B says the last one that came again, and again for as long as it is held; before any came it is a short tone. Who holds A for longer sends four seconds at a time, with a gap of three while they go out.
 
-```sml
-val ear = Grid.picture ["01110", "10001", "00110", "00000", "00100"]
-val mouth = Grid.picture ["00000", "10001", "11111", "01110", "00000"]
-val dark = Grid.picture ["00000", "00000", "00000", "00000", "00000"]
-
-fun show picture = ignore (Grid.show (Services.screen, picture))
-
-fun run (given as {microphone, speaker, radio, a, b}, last) =
-  if Button.down a then
-    let
-      val () = show ear
-      val said = Microphone.recordWhile (microphone, 4000, fn () => Button.down a)
-    in
-      show dark;
-      Voice.send (radio, said);
-      run (given, last)
-    end
-  else if Button.down b then (Sound.play (speaker, last); run (given, last))
-  else
-    case Voice.heard (radio, 4000) of
-      SOME said => (show mouth; Sound.play (speaker, said); show dark; run (given, said))
-    | NONE => (Process.sleep (Time.fromMilliseconds 10); run (given, last))
-
-fun main (given : {microphone : Microphone.microphone, speaker : Sound.speaker,
-                   radio : Voice.radio, a : Pin.input, b : Pin.input}) =
-  run (given, Sound.tone (880, 200))
-```
+**The program is `examples/voice_messages`**, the same on each board. It is one process that does one thing at a time, so what the board is busy with is one picture on its LEDs: an ear while it records, waves while it sends, a mouth while it says something, and nothing while it waits for a button or a voice. That a message is on its way to the board is not shown, since `Voice.heard` has no word for it before it is there.
 
 **What it asks of the parts is that a recording is a value.** What was recorded, what came and what is kept for B are each a `Sound.sound`, and no step copies more than it has to: a block goes from the microphone's place to the heap, from there to the radio's, once for each time that it is sent; on the other board from the radio's place to the heap, and from there to the speaker's. It is never joined to its neighbors or taken apart.
 
@@ -527,7 +501,7 @@ A connection is Bluetooth's way for two: each packet is acknowledged and can be 
 
 ### How it is heard with one board
 
-The Dongle is a **parrot**: its test firmware takes a voice message into its own memory and sends it back a second later. So one person with one micro:bit speaks to it and hears the answer: through the microphone and the loudspeaker once, and the radio both ways. It can leave out blocks that it was told to, in one round or in both, say a message of a stranger's making, and send without a pause. That two micro:bits do it stays untried until there are two.
+The Dongle is a **parrot**: its test firmware takes a voice message into its own memory and sends it back a second after the other board is done with sending. A voice can be whole there when its second round has just begun, and who still sends hears nothing. So one person with one micro:bit speaks to it and hears the answer: through the microphone and the loudspeaker once, and the radio both ways. It leaves out blocks in one of three ways: every tenth in the first round, which the second makes good; every tenth in both, thirteen short silences in four seconds; and ten in a row in both, a hole of 0.3 seconds, of a voice that has at least forty. In a fourth way it is a stranger first, with packets that a program can send and no `Voice.send` does, among them five seconds of a message that never becomes whole, and then says the voice itself, with one packet in it that has its number and another count. Its white button goes from way to way for a person who listens, and a number from another board names one, so that a program can go through them all and count what comes back with nobody there. The pace stays the driver's. That two micro:bits do it stays untried until there are two.
 
 ### Later: to send while speaking
 
