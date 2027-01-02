@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes, messages and time | SML/M</title>
+<meta name="description" content="Every function of SML/M for processes, for messages between them, for waiting and for time, with each answer that it may give.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/processes/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#processes-and-time">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#a-process-and-its-mailbox">A process and its mailbox</a></li>
+<li><a href="#lengths-of-time-and-points-in-time">Lengths of time and points in time</a></li>
+<li><a href="#sending">Sending</a></li>
+<li><a href="#receiving">Receiving</a></li>
+<li><a href="#where-a-message-came-from">Where a message came from</a></li>
+<li><a href="#letting-time-pass">Letting time pass</a></li>
+<li><a href="#starting-a-process">Starting a process</a></li>
+<li><a href="#when-a-process-ends">When a process ends</a></li>
+<li><a href="#watching-a-device">Watching a device</a></li>
+<li><a href="#one-answer-to-one-question">One answer to one question</a></li>
+<li><a href="#finding-a-process-by-its-name">Finding a process by its name</a></li>
+<li><a href="#lines-of-text">Lines of text</a></li>
+<li><a href="#the-figures-of-a-process">The figures of a process</a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li>
+<li><a href="#know-more">Know more</a></li></ul></details></div>
+  <article>
+<h1 id="processes-and-time">Processes and time</h1>
+<p>Every function for processes, for the messages between them, for waiting and for lines of text: what each does, and each
+answer that it may give. This page is for looking things up. How to build a program of several processes is shown in
+<a href="../../tutorials/first-steps/two-things-at-once/">Two things at once</a> and in <a href="../waiting/">Waiting for messages</a>.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#a-process-and-its-mailbox">A process and its mailbox</a></td><td>Two processes, a question and an answer</td></tr>
+<tr><td><a href="#lengths-of-time-and-points-in-time">Lengths of time and points in time</a></td><td><code>Time</code></td></tr>
+<tr><td><a href="#sending">Sending</a></td><td><code>Process.send</code>, <code>Process.self</code>, and what a message can be</td></tr>
+<tr><td><a href="#receiving">Receiving</a></td><td><code>Process.receive</code>, <code>receiveBy</code>, <code>receiveUntil</code>, <code>receiveIn</code></td></tr>
+<tr><td><a href="#where-a-message-came-from">Where a message came from</a></td><td><code>Process.receiveFrom</code> and its <code>origin</code></td></tr>
+<tr><td><a href="#letting-time-pass">Letting time pass</a></td><td><code>Process.sleep</code>, <code>sendAfter</code>, <code>sendEvery</code>, <code>cancel</code></td></tr>
+<tr><td><a href="#starting-a-process">Starting a process</a></td><td><code>Process.spawn</code></td></tr>
+<tr><td><a href="#when-a-process-ends">When a process ends</a></td><td><code>Process.monitor</code>, and starting it again</td></tr>
+<tr><td><a href="#watching-a-device">Watching a device</a></td><td><code>Process.watch</code></td></tr>
+<tr><td><a href="#one-answer-to-one-question">One answer to one question</a></td><td><code>Reply</code></td></tr>
+<tr><td><a href="#finding-a-process-by-its-name">Finding a process by its name</a></td><td><code>Service</code></td></tr>
+<tr><td><a href="#lines-of-text">Lines of text</a></td><td><code>Log</code></td></tr>
+<tr><td><a href="#the-figures-of-a-process">The figures of a process</a></td><td>What the project file sets: messages that may wait, timers, memory</td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type <code>smlm run</code>.
+Where the page shows a project file in front of a program, put that into <code>try.toml</code>. Each line that a program says comes
+behind the name of the process that says it. Here it is always <code>main</code>, which this page leaves out.</p>
+<p>In the rows of the tables <code>self</code> is the mailbox of the process, for messages of the type <code>int</code>. To try one, put it into
+this program, in the place of what stands behind <code>case</code>:</p>
+<pre><b>fun</b> main ((), self : int Process.mailbox) =
+  <b>case</b> Process.send (Process.self self, 5) <b>of</b>
+    Ok () =&gt; Log.line &quot;as expected&quot;
+  | _ =&gt; Log.line &quot;something else&quot;</pre>
+<pre>as expected</pre>
+<h2 id="a-process-and-its-mailbox">A process and its mailbox</h2>
+<p>A <b>process</b> is a program of its own inside your program. It shares no values with the others. They send each other
+<b>messages</b>, and a message is a copy. What is sent to a process waits in its <b>mailbox</b> until the process takes it.</p>
+<p>A process begins with a function, which gets a pair: what the process is handed, <code>()</code> for nothing, and its mailbox. The
+type of the mailbox says which messages it takes. A process that needs none is written <code>fun main () = ...</code>.</p>
+<p>The project file has a <code>[[process]]</code> for each. This program has two:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;kettle&quot;</pre>
+<pre><i>(* Answers each question with the number of degrees. *)</i>
+<b>fun</b> kettle ((), self : int Process.pid Process.mailbox) : unit =
+  <b>let</b> <b>val</b> asker = Process.receive self
+  <b>in</b> Process.send (asker, 80); kettle ((), self) <b>end</b>
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  ( Service.send (Services.kettle, Process.self self)
+  ; Log.line (Int.toString (Process.receive self) ^ &quot; degrees&quot;) )</pre>
+<pre>80 degrees</pre>
+<p>The types on this page:</p>
+<ul>
+<li><code>int Process.mailbox</code> is the mailbox of this process, for messages of the type <code>int</code>. It cannot be sent, so nobody
+else receives from it.</li>
+<li><code>int Process.pid</code> is the address of a process that takes messages of the type <code>int</code>. It can be sent.</li>
+<li><code>int Reply.replyTo</code> is the place for one answer of the type <code>int</code>. It can be sent too.</li>
+<li><code>Process.token</code> names a timer, a watch or a monitor of this process, and <code>Reply.token</code> a question of it.</li>
+<li><code>Process.origin</code>, <code>Process.endKind</code>, <code>Process.sendError</code>, <code>Process.spawnError</code> and <code>Reply.replyError</code> are the types of
+the answers in the tables below.</li>
+</ul>
+<h2 id="lengths-of-time-and-points-in-time">Lengths of time and points in time</h2>
+<p>A <code>Time.duration</code> is a length of time, such as two seconds. A <code>Time.instant</code> is a point in time. The clock behind it
+starts with the board and knows no date.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Process.sleep (Time.fromSeconds 2)</code></td><td><code>()</code></td><td><code>fromSeconds</code> makes a length of time of an <code>int</code></td></tr>
+<tr><td><code>Process.sleep (Time.fromMilliseconds 250)</code></td><td><code>()</code></td><td>Of thousandths of a second</td></tr>
+<tr><td><code>Process.sleep (Time.fromMicroseconds 50)</code></td><td><code>()</code></td><td>Of millionths of a second</td></tr>
+<tr><td><code>Time.reached (Time.deadline (Time.fromSeconds 5))</code></td><td><code>false</code></td><td><code>deadline</code> gives the instant that is so far from now. <code>reached</code> tells whether it has come</td></tr>
+<tr><td><code>Time.reached (Time.deadline (Time.fromSeconds 0))</code></td><td><code>true</code></td><td>This one has</td></tr>
+<tr><td><code>Time.compare (Time.deadline (Time.fromSeconds 1), Time.deadline (Time.fromSeconds 9))</code></td><td><code>LESS</code></td><td>Which of two instants is earlier. <code>LESS</code> is the first one, <code>GREATER</code> the second, <code>EQUAL</code> neither</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Time.fromSeconds ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Time.fromMilliseconds ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Time.fromMicroseconds ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr></tbody></table></div>
+<ul>
+<li>The longest is as many seconds as an <code>int</code> holds, 68 years.</li>
+<li>There is no function that adds two lengths of time or makes a number of one. Do sums with the <code>int</code> first.</li>
+<li>&quot;Now&quot; is when the clock was last read, a little before the call. So a wait until an instant can end early, by as long
+as one turn of a process takes. <code>Process.sleep</code> never ends early.</li>
+</ul>
+<h2 id="sending">Sending</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Process.send (Process.self self, 5)</code></td><td><code>Ok ()</code></td><td>Puts a copy of the 5 into the mailbox of the process with this address</td></tr>
+<tr><td><code>Process.self self = Process.self self</code></td><td><code>true</code></td><td><code>Process.self</code> gives the address of the process itself. Two addresses are equal if they name the same process</td></tr></tbody></table></div>
+<p>A send never waits, and its answer is one of four:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The message is in the mailbox. Whether the process ever takes it, nobody says</td></tr>
+<tr><td><code>Err Process.Full</code></td><td>The mailbox has no room now. The message is lost: send it again later</td></tr>
+<tr><td><code>Err Process.Closed</code></td><td>The process has ended</td></tr>
+<tr><td><code>Err Process.TooLarge</code></td><td>The message is larger than the project file allows. It never fits</td></tr></tbody></table></div>
+<p>Here is each of them. How many messages have room is said in <a href="#the-figures-of-a-process">the figures of a process</a>.</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;short&quot;</pre>
+<pre><b>fun</b> answer result =
+  <b>case</b> result <b>of</b>
+    Ok () =&gt; &quot;Ok&quot;
+  | Err Process.Full =&gt; &quot;Full&quot;
+  | Err Process.Closed =&gt; &quot;Closed&quot;
+  | Err Process.TooLarge =&gt; &quot;TooLarge&quot;
+
+<i>(* Is busy for a second, takes one message and ends. *)</i>
+<b>fun</b> short ((), self : string Process.mailbox) =
+  (Process.sleep (Time.fromSeconds 1); Process.receive self; ())
+
+<b>fun</b> long n = String.concat (List.tabulate (n, <b>fn</b> _ =&gt; &quot;a&quot;))
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>fun</b> say text = Log.line (answer (Service.send (Services.short, text)))
+    <b>fun</b> fill () =
+      <b>case</b> Service.send (Services.short, &quot;warm&quot;) <b>of</b>
+        Ok () =&gt; fill ()
+      | refused =&gt; Log.line (answer refused)
+  <b>in</b>
+    say (long 100);
+    say &quot;warm&quot;;
+    fill ();
+    Process.sleep (Time.fromSeconds 2);
+    say &quot;warm&quot;
+  <b>end</b></pre>
+<pre>TooLarge
+Ok
+Full
+Closed</pre>
+<p>A message can be a number, a text, <code>true</code> or <code>false</code>, a tuple, a record, an <code>option</code>, an address or a <code>Reply.replyTo</code>.
+It can also be a vector of numbers, but not of texts, and a <code>datatype</code> of your own that does not contain itself. It
+cannot hold a list, an array, a function, a <code>ref</code>, a mailbox, a token or a device.</p>
+<p>There is room for nine values of the type <code>int</code> side by side in a tuple or a record. A <code>real</code> and an <code>int option</code> count
+as two. If the compiler says that it takes too many slots, make the whole message one constructor of a <code>datatype</code>, as in
+<code>datatype message = Weather of real * real * real * real * real</code>.</p>
+<h2 id="receiving">Receiving</h2>
+<p>Each of these takes the message that came first, whatever it is. Messages of one process come in the order in which it
+sent them.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>(Process.send (Process.self self, 5); Process.receive self)</code></td><td><code>5</code></td><td>Takes the first message. Waits for one if there is none, for as long as it takes</td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); Process.receiveBy (self, Time.deadline (Time.fromSeconds 1)))</code></td><td><code>SOME 5</code></td><td>Waits until the instant at the most</td></tr>
+<tr><td><code>Process.receiveBy (self, Time.deadline (Time.fromSeconds 1))</code></td><td><code>NONE</code></td><td>None came</td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); Process.receiveBy (self, Time.deadline (Time.fromSeconds 0)))</code></td><td><code>SOME 5</code></td><td>A message that is there is taken even when the time is over</td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); Process.receiveUntil (self, Time.deadline (Time.fromSeconds 1), fn n =&gt; SOME (n + 1)))</code></td><td><code>SOME 6</code></td><td>Hands each message to the function, until that gives a <code>SOME</code>, which is the result</td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); Process.receiveUntil (self, Time.deadline (Time.fromSeconds 1), fn n =&gt; NONE))</code></td><td><code>NONE</code></td><td>The function gave no <code>SOME</code> before the time was over. The 5 is gone</td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); region r limit 256 in Process.receiveIn (r, self) end)</code></td><td><code>5</code></td><td><code>receive</code>, with the message kept in the region <code>r</code> and gone with it</td></tr></tbody></table></div>
+<ul>
+<li><b>Make the instant once, before a loop.</b> With <code>Time.deadline</code> inside the loop the time begins again at each message.</li>
+<li><code>receiveBy</code> gives <code>NONE</code> when nothing came, not when the time is over. A loop that must end in time asks
+<code>Time.reached</code> too, or is written with <code>receiveUntil</code>, which looks at the time itself.</li>
+<li><code>receiveIn</code> needs room in the region for the largest message of the type, whichever comes. With less the program
+stops with <code>RegionLimit</code>. A program that gets by with <code>receive</code> does not need it.</li>
+</ul>
+<h2 id="where-a-message-came-from">Where a message came from</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>(Process.send (Process.self self, 5); #message (Process.receiveFrom self))</code></td><td><code>5</code></td><td><code>receive</code>, and its result is <code>{message, origin}</code></td></tr>
+<tr><td><code>Option.isSome (Process.receiveFromBy (self, Time.deadline (Time.fromSeconds 1)))</code></td><td><code>false</code></td><td><code>receiveBy</code>. Its result is <code>SOME {message, origin}</code> or <code>NONE</code></td></tr>
+<tr><td><code>(Process.send (Process.self self, 5); region r limit 256 in #message (Process.receiveFromIn (r, self)) end)</code></td><td><code>5</code></td><td><code>receiveIn</code>, with the same result as <code>receiveFrom</code></td></tr></tbody></table></div>
+<p>The <code>origin</code> is one of five:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Process.Peer {app}</code></td><td>The message is from a process. <code>app</code> is the number of its app, a <code>u16</code>. Which process it was is not said</td></tr>
+<tr><td><code>Process.Timer {token, missed}</code></td><td>It is from a timer of this process. <code>missed</code> is how many more times the timer was due while this message waited</td></tr>
+<tr><td><code>Process.Reply {token}</code></td><td>It is the <a href="#one-answer-to-one-question">answer to a question</a> of this process</td></tr>
+<tr><td><code>Process.Device {token}</code></td><td>It is from a <a href="#watching-a-device">device that this process watches</a></td></tr>
+<tr><td><code>Process.Monitor {ended, token}</code></td><td>It tells the <a href="#when-a-process-ends">end of a process</a>, and in <code>ended</code> how it ended</td></tr></tbody></table></div>
+<p><code>token</code> is what the function gave that asked for the message. <code>=</code> compares two of them.</p>
+<pre><b>fun</b> source (origin : Process.origin) =
+  <b>case</b> origin <b>of</b>
+    Process.Peer _ =&gt; &quot;a process&quot;
+  | Process.Timer {missed, ...} =&gt; &quot;a timer, and &quot; ^ Int.toString missed ^ &quot; missed&quot;
+  | Process.Reply _ =&gt; &quot;an answer&quot;
+  | Process.Device _ =&gt; &quot;a device&quot;
+  | Process.Monitor _ =&gt; &quot;the end of a process&quot;
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  <b>let</b>
+    <b>val</b> timer = Process.sendEvery (self, Time.fromSeconds 1, 7)
+    <b>fun</b> next () = Log.line (source (#origin (Process.receiveFrom self)))
+  <b>in</b>
+    Process.send (Process.self self, 5);
+    next ();
+    next ();
+    Process.sleep (Time.fromMilliseconds 3500);
+    next ();
+    Process.cancel timer
+  <b>end</b></pre>
+<pre>a process
+a timer, and 0 missed
+a timer, and 2 missed</pre>
+<h2 id="letting-time-pass">Letting time pass</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Process.sleep (Time.fromSeconds 1)</code></td><td><code>()</code></td><td>Waits a second. The other processes go on, and messages stay in the mailbox</td></tr>
+<tr><td><code>(Process.sendAfter (self, Time.fromSeconds 1, 7); Process.receive self)</code></td><td><code>7</code></td><td>Sends the process itself a 7, once, when the time has passed</td></tr>
+<tr><td><code>(Process.sendEvery (self, Time.fromSeconds 1, 7); Process.receive self; Process.receive self)</code></td><td><code>7</code></td><td>Again and again, each a second after the last</td></tr>
+<tr><td><code>let val timer = Process.sendAfter (self, Time.fromSeconds 1, 7) in Process.sleep (Time.fromSeconds 2); Process.cancel timer; Process.receiveBy (self, Time.deadline (Time.fromSeconds 0)) end</code></td><td><code>NONE</code></td><td><code>cancel</code> ends it. Nothing of it comes any more, not even a message that waits already</td></tr>
+<tr><td><code>let val timer = Process.sendAfter (self, Time.fromSeconds 1, 7) in Process.receive self; Process.cancel timer end</code></td><td><code>()</code></td><td>To cancel what is over does nothing</td></tr></tbody></table></div>
+<ul>
+<li><code>sleep</code> never ends early. It ends a little late when the board has other work.</li>
+<li>For an exact rhythm take <code>sendEvery</code>. Between two <code>sleep</code>s the time of the work is added.</li>
+<li>If the process is late, one message of <code>sendEvery</code> waits, not one for each time.</li>
+<li><code>sendAfter</code> and <code>sendEvery</code> give a <code>Process.token</code>. Each timer takes one of the process's
+<a href="#the-figures-of-a-process">registrations</a>, that of <code>sendAfter</code> until its message is taken and that of <code>sendEvery</code>
+until <code>cancel</code>. Without a free one the program stops:</li>
+</ul>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>List.app (fn n =&gt; ignore (Process.sendAfter (self, Time.fromSeconds n, n))) [1, 2, 3, 4, 5]</code></td><td><code>it passed one of its limits (Quota)</code></td></tr></tbody></table></div>
+<p>It stops there too if the message is larger than the project file allows.</p>
+<h2 id="starting-a-process">Starting a process</h2>
+<p>The processes of the project file start with the program. <code>Process.spawn (f, x)</code> starts one more, at the function <code>f</code>,
+which gets the pair of a copy of <code>x</code> and its mailbox. The project file says <code>start = 0</code> for it, and in <code>slots</code> how many
+of them there may be at one time.</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;spark&quot;
+start = 0
+slots = 2</pre>
+<pre><b>fun</b> spark (seconds, self : unit Process.mailbox) = Process.sleep (Time.fromSeconds seconds)
+
+<b>fun</b> start seconds =
+  <b>case</b> Process.spawn (spark, seconds) <b>of</b>
+    Ok _ =&gt; Log.line &quot;it burns&quot;
+  | Err Process.NoSlot =&gt; Log.line &quot;no slot is free&quot;
+  | Err Process.ArgTooLarge =&gt; Log.line &quot;too much to hand over&quot;
+
+<b>fun</b> main () =
+  ( start 1
+  ; start 5
+  ; start 1
+  ; Process.sleep (Time.fromSeconds 2)
+  ; start 1 )</pre>
+<pre>it burns
+it burns
+no slot is free
+it burns</pre>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok pid</code></td><td>It has started, and <code>pid</code> is its address</td></tr>
+<tr><td><code>Err Process.NoSlot</code></td><td>As many as <code>slots</code> says are there already. When one ends, its slot is free again</td></tr>
+<tr><td><code>Err Process.ArgTooLarge</code></td><td><code>x</code> is larger than a message may be</td></tr></tbody></table></div>
+<ul>
+<li><code>f</code> is the plain name of a function of the program, one that the project file lists.</li>
+<li><code>x</code> is whatever a message can be, so the new process cannot be handed a device.</li>
+<li>The two go on without each other. If one ends, the other is not told, unless it asks.</li>
+</ul>
+<h2 id="when-a-process-ends">When a process ends</h2>
+<p>A process ends when its function is done, or when <a href="../../language/piece-by-piece/#what-stops-a-program">something stops it</a>. The others
+go on. <code>Process.monitor (pid, self, message)</code> asks to be told: when the process at that address has ended, the message
+comes into the own mailbox, once. The <code>ended</code> of its origin says how it ended.</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;share&quot;
+start = 0
+slots = 1</pre>
+<pre><b>fun</b> share (n, self : unit Process.mailbox) =
+  <b>if</b> 100 div n &gt; 1 <b>then</b> Process.sleep (Time.fromSeconds 1) <b>else</b> ()
+
+<b>fun</b> how ended =
+  <b>case</b> ended <b>of</b>
+    Process.Returned =&gt; &quot;it was done&quot;
+  | Process.DivideByZero =&gt; &quot;it divided by zero&quot;
+  | Process.AlreadyEnded =&gt; &quot;it had ended before&quot;
+  | _ =&gt; &quot;something else stopped it&quot;
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> told () =
+      <b>case</b> Process.receiveFrom self <b>of</b>
+        {message, origin = Process.Monitor {ended, ...}} =&gt;
+          Log.line (Int.toString message ^ &quot;: &quot; ^ how ended)
+      | _ =&gt; told ()
+
+    <b>fun</b> try n =
+      <b>case</b> Process.spawn (share, n) <b>of</b>
+        Ok pid =&gt; (Process.monitor (pid, self, n); told (); Process.monitor (pid, self, n); told ())
+      | Err _ =&gt; Log.line &quot;it did not start&quot;
+  <b>in</b>
+    try 5;
+    try 0
+  <b>end</b></pre>
+<pre>5: it was done
+5: it had ended before
+0: it divided by zero
+0: it had ended before</pre>
+<p><code>smlm run</code> also says which process was stopped, and why.</p>
+<p>The <code>ended</code> is one of these:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Process.Returned</code></td><td>The function of the process was done</td></tr>
+<tr><td><code>Process.AlreadyEnded</code></td><td>It had ended before the call of <code>monitor</code>. How is not known</td></tr>
+<tr><td><code>Process.Overflow</code></td><td>A number left the range of its type</td></tr>
+<tr><td><code>Process.DivideByZero</code></td><td>It divided by zero</td></tr>
+<tr><td><code>Process.Bounds</code></td><td>It went past the end of something</td></tr>
+<tr><td><code>Process.HeapLimit</code></td><td>It ran out of memory</td></tr>
+<tr><td><code>Process.StackLimit</code></td><td>It ran out of stack</td></tr>
+<tr><td><code>Process.RegionLimit</code></td><td>A region was full</td></tr>
+<tr><td><code>Process.ObjectTooLarge</code></td><td>It made a value that is too large</td></tr>
+<tr><td><code>Process.LoanExpired</code></td><td>It used a buffer after its loan ended</td></tr>
+<tr><td><code>Process.Quota</code></td><td>It passed one of its limits, such as its registrations</td></tr>
+<tr><td><code>Process.Unreachable</code></td><td>It came to a place that it calls unreachable</td></tr>
+<tr><td><code>Process.BadMessage</code></td><td>A message was not of its type</td></tr></tbody></table></div>
+<p>A monitor takes a registration until its message is taken. <code>monitor</code> gives a <code>Process.token</code>, with which
+<code>Process.cancel</code> ends it. A process that asks about itself is told nothing. What the ended process sent before can still
+wait behind the message.</p>
+<p>A process that starts with the program can be started again when it ends. The project file says so with
+<code>on_fault = &quot;restart&quot;</code> for a process that was stopped, and with <code>on_exit = &quot;restart&quot;</code> for one that was done. It begins
+again at its function, with an empty mailbox:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;share&quot;
+on_fault = &quot;restart&quot;
+restart_limit = 3
+restart_window_ms = 60000</pre>
+<pre><b>fun</b> share ((), self : (int * int Process.pid) Process.mailbox) : unit =
+  <b>let</b> <b>val</b> (n, asker) = Process.receive self
+  <b>in</b> Process.send (asker, 100 div n); share ((), self) <b>end</b>
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> ask n =
+      ( Service.send (Services.share, (n, Process.self self))
+      ; <b>case</b> Process.receiveBy (self, Time.deadline (Time.fromSeconds 1)) <b>of</b>
+          SOME part =&gt; Log.line (Int.toString part)
+        | NONE =&gt; Log.line &quot;no answer&quot; )
+  <b>in</b>
+    ask 5;
+    ask 0;
+    ask 4
+  <b>end</b></pre>
+<pre>20
+no answer
+25</pre>
+<h2 id="watching-a-device">Watching a device</h2>
+<p><code>Process.watch (device, self, message)</code> has the message come once at the start, and then whenever the device is worth
+another look. It gives a <code>Process.token</code>, takes a registration, and <code>Process.cancel</code> ends it. A second watch of the same
+device takes the place of the first.</p>
+<pre><b>[devices]</b>
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }</pre>
+<pre><b>fun</b> main ({button : Pin.input}, self : int Process.mailbox) =
+  ( Process.watch (button, self, 7)
+  ; <b>case</b> Process.receiveFrom self <b>of</b>
+      {message, origin = Process.Device _} =&gt; Log.line (&quot;look at button &quot; ^ Int.toString message)
+    | _ =&gt; Log.line &quot;something else&quot; )</pre>
+<pre>look at button 7</pre>
+<p><a href="../watching/">When a device has something to say</a> shows when a program needs that.</p>
+<h2 id="one-answer-to-one-question">One answer to one question</h2>
+<p><code>Reply</code> keeps a place for one answer, so that a late or a second one does not come as something else.
+<a href="../waiting/#a-question-and-its-answer">A question and its answer</a> shows it with two processes. Here one process
+does both, to show what each function gives:</p>
+<pre><b>fun</b> sent result =
+  <b>case</b> result <b>of</b>
+    Ok () =&gt; &quot;the answer is there&quot;
+  | Err Reply.Closed =&gt; &quot;nobody waits for it&quot;
+  | Err Reply.TooLarge =&gt; &quot;it is too large&quot;
+
+<b>fun</b> got result =
+  <b>case</b> result <b>of</b>
+    SOME n =&gt; &quot;got &quot; ^ Int.toString n
+  | NONE =&gt; &quot;no answer&quot;
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> soon () = Time.deadline (Time.fromSeconds 1)
+
+    <b>val</b> {replyTo, token} = Reply.expect self
+    <b>val</b> () = Log.line (sent (Reply.send (replyTo, 21)))
+    <b>val</b> () = Log.line (sent (Reply.send (replyTo, 22)))
+    <b>val</b> () = Log.line (got (Reply.receiveBy (self, token, soon ())))
+
+    <b>val</b> {replyTo, token} = Reply.expect self
+    <b>val</b> () = Log.line (got (Reply.receiveBy (self, token, soon ())))
+    <b>val</b> () = Log.line (sent (Reply.send (replyTo, 23)))
+
+    <b>val</b> {replyTo, token} = Reply.expect self
+    <b>val</b> () = Reply.cancel token
+  <b>in</b>
+    Log.line (sent (Reply.send (replyTo, 24)))
+  <b>end</b></pre>
+<pre>the answer is there
+nobody waits for it
+got 21
+no answer
+nobody waits for it
+nobody waits for it</pre>
+<ul>
+<li><code>Reply.expect self</code> opens the place. It gives <code>{replyTo, token}</code>: <code>replyTo</code> goes to the other process with the
+question, and <code>token</code> stays here. It takes a registration until the answer is taken or the place is closed, and stops
+the program with <code>Quota</code> where none is free.</li>
+<li><code>Reply.send (replyTo, message)</code> answers, with a message of the type that the asking process
+receives. It gives one of the three of <code>sent</code> above. It never gives <code>Full</code>, since the
+answer has its room.</li>
+<li><code>Reply.receiveBy (self, token, instant)</code> is <code>Process.receiveBy</code>, but its <code>NONE</code> closes the place too.</li>
+<li><code>Reply.receiveFromBy (self, token, instant)</code> is the same with the origin, <code>SOME {message, origin}</code> or <code>NONE</code>.</li>
+<li><code>Reply.cancel token</code> closes the place and gives <code>()</code>. An answer that waits already is dropped.</li>
+</ul>
+<p>Both ways to receive take the first message of the mailbox, which need not be the answer. If the process gets other
+messages too, deal with that one and wait again, with the same <code>token</code> and the same instant.</p>
+<h2 id="finding-a-process-by-its-name">Finding a process by its name</h2>
+<p><code>Services</code> has a name for each process of the project file that there is one of, such as <code>Services.kettle</code>. It is the
+word behind <code>entry</code>, or behind <a href="#the-figures-of-a-process"><code>name</code></a> where there is one. The name
+stays when the process is started again. A program without a <code>[[process]]</code> has <code>Services.main</code>.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Service.send (Services.main, 5)</code></td><td><code>Ok ()</code></td><td><code>Process.send</code> to the process with this name, with the same four answers</td></tr>
+<tr><td><code>valOf (Service.whereis Services.main) = Process.self self</code></td><td><code>true</code></td><td><code>whereis</code> gives <code>SOME</code> of the address of the process</td></tr></tbody></table></div>
+<p><code>Service.whereis</code> gives <code>NONE</code> when the process has ended, until it is started again. To send, take the name and not the
+address. The address is that of the one process, and gives <code>Closed</code> once that has ended.</p>
+<p>A process that <code>Process.spawn</code> starts has no such name. <code>spawn</code> gives its address.</p>
+<p>A name reaches the processes of your own program. It cannot reach those of another program on the same board.</p>
+<h2 id="lines-of-text">Lines of text</h2>
+<p><code>Log</code> has one function. <code>Log.line text</code> says one line, for whoever works on the program, and <code>smlm run</code> shows it. It
+takes a text and nothing else, and it gives <code>()</code>.</p>
+<pre><b>fun</b> main () =
+  ( Log.line &quot;warm&quot;
+  ; Log.line (Int.toString 21 ^ &quot; degrees&quot;) )</pre>
+<pre>warm
+21 degrees</pre>
+<p>It never waits and never fails. A line shows 100 bytes at the most, and one that finds no room is left out and counted.
+<a href="../log/">Saying a line of text</a> has the rest.</p>
+<h2 id="the-figures-of-a-process">The figures of a process</h2>
+<p>What a process has room for stands in the project file, in its <code>[[process]]</code>. You need to write none of it. These lines
+hold by themselves:</p>
+<div class="table"><table><thead><tr><th>The line that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>entry = &quot;main&quot;</code></td><td>The function with which it begins</td></tr>
+<tr><td><code>name = &quot;main&quot;</code></td><td>Its name in <code>Services</code> and in front of its lines. When you write none, it is the last word of <code>entry</code>. Two processes that begin with the same function need two names</td></tr>
+<tr><td><code>start = 1</code></td><td>How many of it start with the program. 0 is for one that <code>Process.spawn</code> starts</td></tr>
+<tr><td><code>slots = 1</code></td><td>How many of it there may be at one time. With <code>start = 0</code> you must write it, and otherwise it is what <code>start</code> says</td></tr>
+<tr><td><code>mailbox_bytes = 512</code></td><td>The room for messages that wait. The compiler makes it larger where one message needs more, and leaves it out where the program never uses the mailbox</td></tr>
+<tr><td><code>registrations = 4</code></td><td>How many timers, monitors and open questions the process may have at one time. It is 0 in a program that uses none of these, and one more for each device that the process watches</td></tr>
+<tr><td><code>scratch_bytes = 1024</code></td><td>The memory for its regions</td></tr>
+<tr><td><code>memory = &quot;normal&quot;</code></td><td>Which memory it lies in. <code>&quot;fast&quot;</code> is for boards that have a fast part, and is as <code>&quot;normal&quot;</code> on the others</td></tr>
+<tr><td><code>on_fault = &quot;stop&quot;</code></td><td>What happens when something stops it: <code>&quot;stop&quot;</code>, <code>&quot;restart&quot;</code>, or <code>&quot;restart-app&quot;</code> to start all processes again</td></tr>
+<tr><td><code>on_exit = &quot;stop&quot;</code></td><td>What happens when it is done: <code>&quot;stop&quot;</code> or <code>&quot;restart&quot;</code></td></tr></tbody></table></div>
+<p>The rest has no fixed value:</p>
+<ul>
+<li><code>stack_bytes</code> is the memory for functions that wait for others to be done. Without it, it is what the program needs.
+Where the compiler cannot tell, since a function calls itself and has something left to do afterwards, it is 4096 or
+more.</li>
+<li><code>heap_space_bytes</code> is the memory for the values of the process. Without it, each process gets an equal share of what
+the other figures leave of 90112 bytes, and at least 8192. A board with little memory gives less of it.</li>
+<li><code>restart_limit</code> and <code>restart_window_ms</code> say how often the process may be started again, 1 to 16 times, and within how
+many thousandths of a second of its own running time. Write both where it is started again. Before each start there is
+a wait, a thousandth of a second at first and twice as long each further time, and until then a send to it gives
+<code>Closed</code>. If it ends once more than that, the whole program stops.</li>
+<li>The numbers of a <code>[[process]]</code> that end in <code>_bytes</code> must be multiples of 4.</li>
+<li><code>smlmc build --listing try.txt try.toml try.sml try.img</code> writes the file <code>try.txt</code>, which begins with all these lines
+as they hold for your program.</li>
+</ul>
+<p>A message may have 64 bytes. For larger ones write this, with at most 256:</p>
+<pre><b>[app]</b>
+max_message_bytes = 128</pre>
+<pre><b>fun</b> long n = String.concat (List.tabulate (n, <b>fn</b> _ =&gt; &quot;a&quot;))
+
+<b>fun</b> main ((), self : string Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> try n =
+      <b>case</b> Process.send (Process.self self, long n) <b>of</b>
+        Ok () =&gt; Log.line (Int.toString n ^ &quot; has room&quot;)
+      | Err _ =&gt; Log.line (Int.toString n ^ &quot; has none&quot;)
+  <b>in</b>
+    try 60;
+    try 124;
+    try 125
+  <b>end</b></pre>
+<pre>60 has room
+124 has room
+125 has none</pre>
+<p>A text takes 4 bytes more than it has, so the longest is one of 60 bytes when you write nothing.</p>
+<p>How many messages can wait depends on their size: one with an <code>int</code> takes 16 bytes of the mailbox. This mailbox has room
+for four:</p>
+<pre><b>[[process]]</b>
+mailbox_bytes = 64</pre>
+<pre><b>fun</b> fill (self : int Process.mailbox, n) =
+  <b>case</b> Process.send (Process.self self, n) <b>of</b>
+    Ok () =&gt; fill (self, n + 1)
+  | Err _ =&gt; n
+
+<b>fun</b> main ((), self) = Log.line (Int.toString (fill (self, 0)))</pre>
+<pre>4</pre>
+<p>A mailbox of 512 bytes has room for 32. Each of its <code>registrations</code> takes 4 bytes of it, used or not, so with four of
+them it is 31.</p>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>Process.sleep 5</code></td><td><code>`Time.fromMicroseconds`, `Time.fromMilliseconds` or `Time.fromSeconds` makes a Time.duration of an int</code></td><td><code>Process.sleep (Time.fromSeconds 5)</code></td></tr>
+<tr><td><code>Process.sleep (Time.fromSeconds 0.5)</code></td><td><code>an int is a whole number, written without a point</code></td><td><code>Process.sleep (Time.fromMilliseconds 500)</code></td></tr>
+<tr><td><code>Process.receiveBy (self, Time.fromSeconds 1)</code></td><td><code>`Time.deadline` makes a Time.instant of a Time.duration</code></td><td><code>Process.receiveBy (self, Time.deadline (Time.fromSeconds 1))</code></td></tr>
+<tr><td><code>Time.now ()</code></td><td><code>`Time.now` is not offered, since SML's reads the calendar and `Time` counts on the engine's clock</code></td><td><code>Time.deadline (Time.fromSeconds 0)</code></td></tr>
+<tr><td><code>Process.send (self, 5)</code></td><td><code>the first value is an int mailbox, where a 'a pid belongs</code></td><td><code>Process.send (Process.self self, 5)</code></td></tr>
+<tr><td><code>Process.sendAfter (Process.self self, Time.fromSeconds 1, 5)</code></td><td><code>the first value is an int pid, where a 'a mailbox belongs</code></td><td><code>Process.sendAfter (self, Time.fromSeconds 1, 5)</code></td></tr>
+<tr><td><code>Process.send (Process.self self, &quot;warm&quot;)</code></td><td><code>the second value is a string, where an int belongs</code></td><td><code>Process.send (Process.self self, 5)</code></td></tr>
+<tr><td><code>Reply.send (Process.self self, 5)</code></td><td><code>the first value is an int pid, where a 'a replyTo belongs</code></td><td><code>Reply.send (#replyTo (Reply.expect self), 5)</code></td></tr>
+<tr><td><code>Process.cancel (#token (Reply.expect self))</code></td><td><code>expected token, found Reply.token</code></td><td><code>Reply.cancel (#token (Reply.expect self))</code></td></tr>
+<tr><td><code>fun main ((), self : int list Process.mailbox) = ignore (Process.receive self)</code></td><td><code>a value of type int list cannot be a message: it holds a value of the recursive datatype list</code></td><td><code>fun main ((), self : int vector Process.mailbox) = ignore (Process.receive self)</code></td></tr>
+<tr><td><code>fun main ((), self : string vector Process.mailbox) = ignore (Process.receive self)</code></td><td><code>it holds a vector whose element is an object</code></td><td><code>fun main ((), self : string Process.mailbox) = ignore (Process.receive self)</code></td></tr>
+<tr><td><code>fun main ((), self : (real * real * real * real * real) Process.mailbox) = ignore (Process.receive self)</code></td><td><code>it takes 10 slots and a message at most 9; a datatype that wraps it takes one</code></td><td><code>fun main ((), self : real vector Process.mailbox) = ignore (Process.receive self)</code></td></tr>
+<tr><td><code>fun main ((), self : int ref Process.mailbox) = ignore (Process.receive self)</code></td><td><code>a value of type int ref cannot be a message: it holds a ref; send what the ref holds</code></td><td><code>fun main ((), self : int Process.mailbox) = ignore (Process.receive self)</code></td></tr>
+<tr><td><code>fun main () = ignore (Service.send (Services.main, 5))</code></td><td><code>its entry main takes no mailbox</code></td><td><code>fun main ((), self : int Process.mailbox) = ignore (Service.send (Services.main, 5))</code></td></tr>
+<tr><td><code>Service.send (Services.lamp, 5)</code></td><td><code>`Services` has no `lamp`; it has `main`</code></td><td><code>Service.send (Services.main, 5)</code></td></tr>
+<tr><td><code>Process.spawn (fn n =&gt; n, 5)</code></td><td><code>whose first part is the plain name of the function that the new process starts at</code></td><td><code>Service.send (Services.main, 5)</code></td></tr>
+<tr><td><code>Log.line 5</code></td><td><code>`Int.toString` makes a string of an int</code></td><td><code>Log.line (Int.toString 5)</code></td></tr></tbody></table></div>
+<p>A function that the project file does not list cannot be started. The compiler says what to add:</p>
+<pre><b>fun</b> spark (seconds, self : unit Process.mailbox) = Process.sleep (Time.fromSeconds seconds)
+
+<b>fun</b> main () = ignore (Process.spawn (spark, 5))</pre>
+<pre>smlmc build: try.sml:3:38: spark is not a process that this program can start.  Add it to try.toml:
+  [[process]]
+  entry = &quot;main&quot;
+
+  [[process]]
+  entry = &quot;spark&quot;
+  start = 0
+  slots = 8</pre>
+<p><code>slots</code> is a guess. Write how many you need.</p>
+<h2 id="know-more">Know more</h2>
+<ul>
+<li>Programs of several processes, piece by piece: <a href="../waiting/">Waiting for messages</a>.</li>
+<li>When a device is worth another look: <a href="../watching/">When a device has something to say</a>.</li>
+<li>What stops a program: <a href="../../language/piece-by-piece/#what-stops-a-program">The language, piece by piece</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -12,6 +12,8 @@ export function madeBuilder(page) {
     let isAway = false;
     let seconds = 0;
     function load() {
+        if (worker === "unable")
+            return page.unable();
         if (worker !== "none")
             return;
         worker = "loading";

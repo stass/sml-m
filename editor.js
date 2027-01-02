@@ -97,6 +97,9 @@ export function madeEditor(place, name, paint, changed, run) {
             const scrolls = place.parentElement;
             if (!(line instanceof HTMLElement))
                 return;
+            const folded = place.closest("details");
+            if (folded !== null)
+                folded.open = true;
             const at = line.querySelector(".at");
             const above = line.offsetTop - scrolls.scrollTop;
             if (above < 0 || above + line.offsetHeight > scrolls.clientHeight) {

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play a tune on a piezo buzzer | SML/M</title>
+<meta name="description" content="Make a small piezo buzzer play notes at the pitch and length that you choose, with the library tone.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/tones/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#playing-a-tune">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-few-notes-from-a-loop">A few notes from a loop</a></li>
+<li><a href="#a-tune-while-the-program-does-something-else">A tune while the program does something else</a></li>
+<li><a href="#what-to-wire">What to wire</a></li></ul></details></div>
+  <article>
+<h1 id="playing-a-tune">Playing a tune</h1>
+<p>A small speaker sounds when a pin goes high and low many times a second. The library
+<code>tone</code> makes any pin with a PWM wave do that, at a pitch that you say in hertz. Nobody has
+run it on a board yet. A T-Deck has a speaker of its own, which is for another library:
+<a href="../sounds/">Sounds from a T-Deck's speaker</a>.</p>
+<p>Take a <b>passive piezo</b> buzzer and put it between <code>D9</code> and <code>GND</code>. Read
+<a href="#what-to-wire">what to wire</a> first: another small black buzzer has a coil inside, and must
+not go straight on a pin. Then name the library and the pin in the project file:</p>
+<pre>libraries = [&quot;tone&quot;]
+
+<b>[devices]</b>
+speaker = { at = &quot;D9&quot;, end = &quot;low&quot; }</pre>
+<p>A tune is a list of notes. Each is a pitch and a length in thousandths of a second:</p>
+<pre><b>val</b> tune = [(330, 400), (262, 400), (294, 400), (196, 800), (0, 200),
+            (262, 400), (294, 400), (330, 400), (262, 800)]
+
+<b>fun</b> main {speaker : Pwm.output} = Tone.melody (speaker, tune)</pre>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/tune/tune.sml"><code>examples/tune</code></a>, the chime of a clock at half past.</p>
+<ul>
+<li><code>Tone.melody (speaker, tune)</code> plays the notes in turn and returns when the last is over
+and the speaker is silent. Until then the process does nothing else, and nothing cuts the
+tune short.</li>
+<li>A pitch of 0 is a rest. Two notes of one pitch sound as one long note, so put a short
+rest between them: <code>[(262, 380), (0, 20), (262, 400)]</code>.</li>
+<li>The pin changes its wave at the end of one swing of the old one, 4 thousandths of a second
+at 262 hertz and 50 at 20 hertz. A note or a rest that is shorter than that may not be heard.</li>
+<li><code>Tone.set (speaker, 440)</code> starts a pitch and returns at once. It sounds until the next
+<code>Tone.set</code> or the end of the process, so a program that is to be heard goes on or sleeps.
+<code>Tone.set (speaker, 0)</code> is silence.</li>
+<li>A pitch goes from 20 to 20,000 hertz. One below or above is held to these.</li>
+</ul>
+<h2 id="a-few-notes-from-a-loop">A few notes from a loop</h2>
+<p>A game or a program that looks at a button goes round a loop many times a second. It can play a
+few notes as it goes, and neither waits for them nor needs a process for them. The notes are then
+a list of pitches, one for each turn of the loop:</p>
+<pre>libraries = [&quot;button&quot;, &quot;tone&quot;]
+
+<b>[devices]</b>
+button = { at = &quot;D5&quot;, pull = &quot;up&quot; }       # a button between D5 and GND
+speaker = { at = &quot;D9&quot;, end = &quot;low&quot; }      # a passive piezo buzzer between D9 and GND</pre>
+<pre><i>(* Each press of a button plays three notes that rise. *)</i>
+
+<i>(* A pitch in hertz for each turn of the loop.  A pitch that stands twice sounds</i>
+<i>   twice as long. *)</i>
+<b>val</b> chirp = [523, 523, 659, 659, 784, 784, 784]
+
+<i>(* One turn.  The sound is what is still to play. *)</i>
+<b>fun</b> run (button, speaker, state, sound) =
+  <b>let</b>
+    <b>val</b> state = Button.step (state, Button.down button)
+    <b>val</b> sound = <b>if</b> Button.pressed state <b>then</b> chirp <b>else</b> sound
+    <b>val</b> rest = Tone.next (speaker, sound)
+  <b>in</b>
+    Process.sleep (Time.fromMilliseconds 30);
+    run (button, speaker, state, rest)
+  <b>end</b>
+
+<b>fun</b> main {button : Pin.input, speaker : Pwm.output} =
+  run (button, speaker, Button.released, [])</pre>
+<ul>
+<li><code>Tone.next (speaker, sound)</code> sounds the first pitch of the list, returns at once and gives back
+the rest. Hand the rest to the next turn, or the first pitch sounds on.</li>
+<li>Of an empty list it makes the speaker silent and gives back the empty list. So the notes end by
+themselves, and the loop calls it at each turn, also while there is nothing to play.</li>
+<li>The loop says how long a pitch lasts. Here a turn is 30 thousandths of a second, and in a game
+that shows its picture with <code>Screen.frame</code> it is about 33.</li>
+<li>Another list in the place of the rest starts at once: here a second press begins the notes
+anew.</li>
+<li>A pitch of 0 or less is a rest, as with <code>Tone.set</code>. One below 34 hertz has a swing that is longer
+than a turn here, so it must stand more than once to be heard.</li>
+<li>This loop looks at the button once in 30 thousandths of a second, and a press counts at the
+second look that finds it down. So a tap shorter than about 60 may be missed.</li>
+</ul>
+<h2 id="a-tune-while-the-program-does-something-else">A tune while the program does something else</h2>
+<p>Give the tune a process of its own. <a href="https://github.com/stass/sml-m/blob/master/examples/melody/melody.sml"><code>examples/melody</code></a>
+plays its tune over and over in one process, and in another each press of a button
+switches a lamp, also in the middle of a note. Its project file has a table for each:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;music&quot;</pre>
+<p>A program that writes one such table writes them all: without the first, <code>main</code> would not
+start.</p>
+<h2 id="what-to-wire">What to wire</h2>
+<ul>
+<li>A passive piezo buzzer goes straight between the pin and ground. An active one, which
+beeps by itself at 3.3 V, plays no tune.</li>
+<li>&quot;Passive&quot; alone does not say enough: many a passive buzzer is <b>magnetic</b>, with a coil.
+The shop's page says piezo or magnetic, and a meter that measures resistance reads some
+ohms or tens of ohms at a coil and nothing at a piezo.</li>
+<li>A coil, in a magnetic buzzer or a loudspeaker, draws more than a pin gives and can damage
+it. Put a small amplifier between the two.</li>
+<li>On a board with an RP2040 each pin of the edge can make the wave. On the nRF54L15-PDK the
+pins of <code>LED1</code> and <code>LED3</code> can. A board that has no such pin says so when it loads the
+program.</li>
+<li>On an RP2040, two pins that share a counter cannot have two pitches, and the board
+refuses the second one when it loads the program: <code>D9</code> and <code>D8</code> of the KB2040, for
+example.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

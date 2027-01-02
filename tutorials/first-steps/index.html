@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First steps with a Raspberry Pi Pico, for beginners | SML/M</title>
+<meta name="description" content="Eight short pages from a new Raspberry Pi Pico to a small screen that shows the temperature of your room. You need to know nothing about programming.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-guide">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../" aria-current="true">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#what-you-need">What you need</a></li>
+<li><a href="#what-was-tried">What was tried</a></li>
+<li><a href="#another-board">Another board</a></li></ul></details></div>
+  <article>
+<h1 id="the-guide">The guide</h1>
+<p>Eight short pages take you from a new Raspberry Pi Pico to a small screen that shows the
+temperature of your room. You need to know nothing about programming. Read them in order: each
+uses what the one before it built, and each ends with something that works on your desk.</p>
+<div class="table"><table><thead><tr><th>Page</th><th>At its end</th></tr></thead>
+<tbody><tr><td><a href="first-blink/">1. The first blink</a></td><td>A light goes on and off</td></tr>
+<tr><td><a href="what-the-words-mean/">2. What the words mean</a></td><td>The light flashes as you want it</td></tr>
+<tr><td><a href="a-change-and-a-mistake/">3. A change, and a mistake</a></td><td>The light beats like a heart</td></tr>
+<tr><td><a href="a-button/">4. A button</a></td><td>A button switches the light</td></tr>
+<tr><td><a href="two-things-at-once/">5. Two things at once</a></td><td>The light blinks, and presses are counted meanwhile</td></tr>
+<tr><td><a href="a-sensor/">6. A sensor</a></td><td>The computer shows the temperature</td></tr>
+<tr><td><a href="a-screen/">7. A screen</a></td><td>The Pico shows it by itself</td></tr>
+<tr><td><a href="where-to-go-next/">8. Where to go next</a></td><td>You choose</td></tr></tbody></table></div>
+<p>When something does not work, look at the end of the page first, and then at
+<a href="when-it-does-not-work/">When it does not work</a>.</p>
+<h2 id="what-you-need">What you need</h2>
+<div class="table"><table><thead><tr><th>Part</th><th>For page</th><th>What to look for</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico</td><td>1</td><td>With its pins soldered on: a &quot;Pico H&quot; has them, and a &quot;Pico WH&quot; too. Another board: see <a href="#another-board">below</a></td></tr>
+<tr><td>USB cable</td><td>1</td><td>One that carries data. Some cables only charge</td></tr>
+<tr><td>Breadboard and wires</td><td>1</td><td>Wires with a pin at both ends</td></tr>
+<tr><td>LED and resistor</td><td>1</td><td>The resistor between 220 and 1000 ohms</td></tr>
+<tr><td>Push button</td><td>4</td><td>One that fits into the breadboard</td></tr>
+<tr><td>DHT11</td><td>6</td><td>A sensor of temperature and humidity: a small blue box with a grille</td></tr>
+<tr><td>Screen with the chip SSD1306</td><td>7</td><td>128 by 64 dots, four pins</td></tr></tbody></table></div>
+<p>Many kits for beginners have all of them. You also need a Mac with macOS 14 or later. There is no
+file for Windows or Linux yet.</p>
+<h2 id="what-was-tried">What was tried</h2>
+<p><b>Tried on the Raspberry Pi Pico:</b> Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried.</p>
+<p>Not tried: a Pico without the W, the light, the button, the DHT11 with the words that these pages use for
+it, and the guide as a whole, from its first page to its last. <a href="../../boards/tried/">The list</a> has the rest.
+Each program here is built, and run against parts that a program plays, whenever SML/M changes.</p>
+<h2 id="another-board">Another board</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>What is different</th><th>Tried on a board</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico W, also as Pico WH</td><td>The file and the pins are the same. <code>smlm run</code> calls it &quot;Raspberry Pi Pico W&quot;. Its own small light cannot be used by a program</td><td>Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried</td></tr>
+<tr><td>Raspberry Pi Pico 2</td><td>Its file is <code>smlmicro-0.1-dev-pico2.uf2</code>; the pins have the same names and places. <a href="../../boards/pico-2/">Its page</a></td><td><code>blink</code> runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet</td></tr>
+<tr><td>BBC micro:bit V2</td><td>It has lights and buttons of its own, and its pins have other names. <a href="../../boards/microbit/">Its page</a></td><td>Programs run, and its motion sensor works. Over Bluetooth a laptop read <code>battery</code>, and another board connected to <code>thermometer</code>. Nobody has watched its lights yet</td></tr>
+<tr><td>LilyGO T-Deck</td><td>It has a screen and a keyboard, and no part of your own can be joined to it yet, so this guide is not for it. <a href="../../boards/t-deck/">Its page</a></td><td><code>smlm install</code> works on a T-Deck Plus, its keyboard, trackball and screen work, and the game <code>wall</code> was played on it</td></tr></tbody></table></div>
+<p><a href="../../boards/download/#which-file-is-for-your-board">The files for every board</a> has the rest, some of them
+experimental.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

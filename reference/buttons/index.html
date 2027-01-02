@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read a button: wiring, pull resistors and bounce | SML/M</title>
+<meta name="description" content="Wire a button to a pin, read it, be told when it changes, and count one press once, on a Raspberry Pi Pico and other boards.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/buttons/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#reading-a-button">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#which-pull">Which pull</a></li>
+<li><a href="#one-press-several-changes">One press, several changes</a></li>
+<li><a href="#the-switch-of-a-joystick">The switch of a joystick</a></li>
+<li><a href="#which-boards">Which boards</a></li>
+<li><a href="#a-button-without-wiring">A button without wiring</a></li>
+<li><a href="#when-the-board-says-no">When the board says no</a></li></ul></details></div>
+  <article>
+<h1 id="reading-a-button">Reading a button</h1>
+<p>A pin can tell your program whether something holds it high (at the supply) or low
+(at ground). The simplest thing to connect is a button.</p>
+<p>Put the button between a pin and ground: one leg on <code>D5</code>, the other on <code>GND</code>. No
+resistor is needed. Then name the pin in the project file:</p>
+<pre><b>[devices]</b>
+button = { at = &quot;D5&quot;, pull = &quot;up&quot; }
+led = &quot;D7&quot;</pre>
+<p><code>pull = &quot;up&quot;</code> switches on a weak resistor inside the chip that holds the pin high
+while the button is open. Pressed, the button joins the pin to ground, and the pin is
+low. So <b>a pressed button reads <code>false</code></b>:</p>
+<pre><b>datatype</b> message = Changed
+
+<b>fun</b> run (button, led, inbox) =
+  ( <b>case</b> Process.receive inbox <b>of</b> Changed =&gt; ()
+  ; Pin.set (led, <b>not</b> (Pin.read button))
+  ; run (button, led, inbox) )
+
+<b>fun</b> main ({button : Pin.input, led : Pin.output}, inbox) : unit =
+  ( Process.watch (button, inbox, Changed)
+  ; run (button, led, inbox) )</pre>
+<p>The LED is lit while you hold the button. The program uses no time while nothing
+happens: <code>Process.watch</code> puts <code>Changed</code> into its mailbox once at the start, and then
+each time the pin has changed.</p>
+<ul>
+<li><code>Pin.read button</code> answers <code>true</code> while the pin is high and <code>false</code> while it is low.</li>
+<li>Read the pin at each message. The next message comes only when the pin differs from
+what you read last, so a program that does not read hears nothing more.</li>
+<li>The message says that the pin changed, not what it is now, and not how often it
+changed.</li>
+</ul>
+<h2 id="which-pull">Which pull</h2>
+<div class="table"><table><thead><tr><th><code>pull</code></th><th>Use it for</th></tr></thead>
+<tbody><tr><td><code>&quot;up&quot;</code></td><td>a button or switch between the pin and ground</td></tr>
+<tr><td><code>&quot;down&quot;</code></td><td>a button or switch between the pin and the supply</td></tr>
+<tr><td><code>&quot;none&quot;</code></td><td>a part that drives the pin both high and low, as a <a href="../relay-and-detectors/#a-motion-detector">motion detector</a> does</td></tr></tbody></table></div>
+<p>The line has to say which. With <code>&quot;none&quot;</code> and a button, nothing holds the pin while the
+button is open, and it reads as anything.</p>
+<p>Never put more on a pin than the board's own supply gives, 3.3 V on most boards.</p>
+<h2 id="one-press-several-changes">One press, several changes</h2>
+<p>The metal of a button bounces: for some milliseconds after a press it closes and opens
+again, and once more as you let go. SML/M shows your program what the pin does and
+hides nothing. The LED above is not bothered. A program that does something at <b>each
+press</b> would do it several times.</p>
+<p>The library <code>button</code> knows about it; it has not run on a board yet. Name it above the tables
+of the project file:</p>
+<pre>libraries = [&quot;button&quot;]
+
+<b>[devices]</b>
+button = { at = &quot;D5&quot;, pull = &quot;up&quot; }
+lamp = &quot;D7&quot;</pre>
+<p>In this program, <a href="https://github.com/stass/sml-m/blob/master/examples/switch/switch.sml"><code>examples/switch</code></a>, each press
+switches the lamp once, however the metal bounces and however long you hold the button:</p>
+<pre><b>fun</b> run (button, lamp, state, lit) =
+  <b>let</b>
+    <b>val</b> state = Button.step (state, Button.down button)
+    <b>val</b> lit = <b>if</b> Button.pressed state <b>then</b> <b>not</b> lit <b>else</b> lit
+  <b>in</b>
+    Pin.set (lamp, lit);
+    Process.sleep (Time.fromMilliseconds 10);
+    run (button, lamp, state, lit)
+  <b>end</b>
+
+<b>fun</b> main {button : Pin.input, lamp : Pin.output} =
+  run (button, lamp, Button.released, false)</pre>
+<ul>
+<li>The program looks at the button a hundred times a second. <code>Button.step</code> takes the state
+so far and what this look found, and gives the next state. The first state is
+<code>Button.released</code>.</li>
+<li>The button counts as down once two looks in a row have found it down. In the state of
+that look, and in no other, <code>Button.pressed</code> is <code>true</code>. A press that no two
+looks in a row find is missed: one shorter than about 20 ms, which takes a very quick
+finger, or a longer one where a turn of the loop has more work to do.</li>
+<li>The library keeps nothing: the program hands the state from look to look. Two buttons are
+two states.</li>
+<li><code>Button.down</code> is for a button between its pin and ground. For one to the supply, write
+<code>Pin.read button</code> in its place.</li>
+</ul>
+<p>So there are two ways, and what the program does decides:</p>
+<div class="table"><table><thead><tr><th>The program</th><th>Way</th></tr></thead>
+<tbody><tr><td>does something as long as the button is held, or follows a switch</td><td><code>Process.watch</code>, and <code>Pin.read</code> at each message. It uses no time while nothing happens</td></tr>
+<tr><td>does something once for each press</td><td><code>Button.step</code>, at each turn of a loop that sleeps for 10 ms. The same loop can read a knob or a second button</td></tr></tbody></table></div>
+<h2 id="the-switch-of-a-joystick">The switch of a joystick</h2>
+<p>A thumb joystick has a switch that closes when you press the stick. It is a button like any other: its pin <code>SW</code> goes
+to a pin of the board with <code>pull = &quot;up&quot;</code>, and its <code>GND</code> to ground. <a href="../analog/#a-thumb-joystick">A thumb joystick</a> has the
+wiring, and a program that reads the stick and its switch.</p>
+<h2 id="which-boards">Which boards</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>Pins a program can read</th></tr></thead>
+<tbody><tr><td>KB2040</td><td>each pad of its edge, and its own button <code>BOOT</code></td></tr>
+<tr><td>Raspberry Pi Pico and Pico W</td><td>each contact of its edge that is a pin of the chip</td></tr>
+<tr><td>Feather RP2040 DVI</td><td>each pad of its edge but <code>13</code>, which the red LED pulls down, and its own button <code>BOOT</code></td></tr>
+<tr><td>nRF54L15-PDK</td><td>the contacts of the headers that nothing else uses, <code>P1.11</code> and <code>P1.12</code> among them, and its four buttons, <code>BUTTON0</code> to <code>BUTTON3</code></td></tr>
+<tr><td>Alif Ensemble DevKit</td><td>the contacts of the headers that nothing else uses, <code>P0_0</code> and <code>P0_1</code> among them</td></tr>
+<tr><td>LilyGO T-Deck</td><td>its <a href="../../boards/t-deck/#4-read-the-trackball">trackball</a> alone: <code>TRACKBALL_UP</code>, <code>TRACKBALL_DOWN</code>, <code>TRACKBALL_LEFT</code>, <code>TRACKBALL_RIGHT</code> and <code>TRACKBALL_PRESS</code></td></tr></tbody></table></div>
+<p>On two of them a few pins need care:</p>
+<ul>
+<li><b>nRF54L15-PDK: <code>P2.06</code>, <code>P2.07</code>, <code>P2.08</code>, <code>P2.09</code> and <code>P2.10</code> cannot tell that they
+changed.</b> <code>Pin.read</code> works, but <code>Process.watch</code> sends its first message and never
+another. For a button take a <code>P1</code> pin. If it has to be one of these, read it at the
+ticks of a timer.</li>
+<li><b>Some pins admit only some pulls</b>, because the board itself holds them. On the
+Alif, a button works on the contacts named <code>P13_n</code> and <code>P14_n</code>, <code>n</code> any number, and on <code>P0_0</code> to
+<code>P0_2</code>, <code>P0_4</code>, <code>P0_5</code>, <code>P1_0</code> to <code>P1_3</code>, <code>P1_7</code>, <code>P3_6</code>, <code>P6_3</code>, <code>P6_5</code> and <code>P8_2</code>. The
+contacts named <code>C</code> and <code>CK</code> pass through a part that keeps the last level, so most
+of them take <code>&quot;none&quot;</code> alone. On the PDK, <code>P2.07</code> admits no <code>&quot;up&quot;</code>.</li>
+<li>The pins of these two boards work at 1.8 V as the boards are delivered, not at 3.3 V.</li>
+<li>On the PDK, firmware built with Zephyr has no inputs on <code>P1.10</code> and <code>P1.14</code>, which are its
+dimmable LEDs there.</li>
+</ul>
+<p>The Alif's joystick cannot be read: the chip needs too long to look at its pins.</p>
+<h2 id="a-button-without-wiring">A button without wiring</h2>
+<p>The KB2040's own button, printed <code>BOOT</code>, is one that your program can read, with
+<code>button = { at = &quot;BOOT&quot;, pull = &quot;up&quot; }</code>. The boards allow their buttons no other pull. If you
+hold <code>BOOT</code> down while the board starts, the board waits for new firmware instead of running
+your program. <a href="https://github.com/stass/sml-m/blob/master/examples/button/button.sml"><code>examples/button</code></a> is written for this
+board and needs no wire: each press lights its own color LED or puts it out.</p>
+<p>The Nordic board prints <code>BUTTON 0</code> to <code>BUTTON 3</code> beside its four. In the project file they
+have no space, and the pull is <code>&quot;up&quot;</code> here too:</p>
+<pre><b>[devices]</b>
+button = { at = &quot;BUTTON0&quot;, pull = &quot;up&quot; }
+led = &quot;LED0&quot;</pre>
+<p>Each button's pin is on the header as well: <code>P1.13</code>, <code>P1.09</code>, <code>P1.08</code> and <code>P0.04</code>, in the
+order of the buttons. Under those names a pin takes any pull, for a part of your own; a
+press still joins it to ground, so the board lets no program drive one.</p>
+<h2 id="when-the-board-says-no">When the board says no</h2>
+<ul>
+<li><code>button states no pull</code> when you build: add <code>pull = &quot;up&quot;</code> to the line, or one of the
+other two words.</li>
+<li><code>button has D5 already, on line 2. Give each its own.</code> when you load: one pin is named
+twice, as an output and as an input. A pin has one use at a time.</li>
+<li><code>the value of parameter 1 is not one that C6_2 admits</code>: the board holds this pin itself
+and the pull does nothing there. Take another pin.</li>
+<li><code>this board has no input pin D77</code>: the message lists the names that the board has.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

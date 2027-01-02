@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A room thermometer: DHT11 and OLED on a Raspberry Pi Pico | SML/M</title>
+<meta name="description" content="Wire a DHT11 and an SSD1306 OLED screen to a Raspberry Pi Pico and show the room's temperature and humidity: five short programs, each of which runs in the page.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/room-thermometer/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+<link rel="stylesheet" href="../../board.css">
+<script src="../../held.js"></script>
+<script type="module" src="../../tutorial.js"></script>
+<link rel="modulepreload" href="../../player.js">
+</head>
+<body class="guide tutorial">
+<a class="skip" href="#a-room-thermometer-dht11-and-oled-on-a-raspberry-pi-pico">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../" aria-current="true">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#1-words-on-the-screen">1. Words on the screen</a></li>
+<li><a href="#2-a-number-that-changes">2. A number that changes</a></li>
+<li><a href="#3-the-sensor-and-no-answer-from-it">3. The sensor, and no answer from it</a></li>
+<li><a href="#4-two-things-at-once">4. Two things at once</a></li>
+<li><a href="#5-large-digits-and-a-bar">5. Large digits and a bar</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#on-a-real-pico">On a real Pico</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li>
+<li><a href="#what-next">What next</a></li></ul></details></div>
+  <article>
+<noscript><p class="absent">The programs of this page run in a browser that has scripts on.</p></noscript>
+<p class="absent" id="absent" hidden></p>
+<h1 id="a-room-thermometer-dht11-and-oled-on-a-raspberry-pi-pico">A room thermometer: DHT11 and OLED on a Raspberry Pi Pico</h1>
+<p>A small screen on your desk shows how warm and how damp the air of the room is. It takes a Raspberry Pi Pico, a DHT11
+sensor, a small OLED screen with the chip SSD1306, a breadboard and some wires: <a href="#the-wiring">the wiring</a> is the same
+in every language.</p>
+<p>The program is built here in five steps, each of them whole and a few lines long. It is in SML/M, a small language for
+boards like this one, and not in Python or Arduino's C++. On the website each step runs in this page, on a drawn Pico, and
+two sliders change the air of the room. So you can begin with no board at all.</p>
+<p>You can program already, in Python, JavaScript or for an Arduino. If not, <a href="../first-steps/">First steps</a> builds the
+same thermometer and explains each word.</p>
+<h2 id="1-words-on-the-screen">1. Words on the screen</h2>
+
+<p>A program has two files. The project file, <code>room.toml</code>, says what is joined to the board, and where:</p>
+<div class="sheet" data-of="tutorials/room-thermometer/1/room"><div class="project"><div class="pair"><pre><span>libraries = [&quot;screen&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+</span></pre></div></div></div>
+<p>The screen takes its pictures over two wires, in a way that is called I2C. <code>&quot;I2C&quot;</code> stands for the two pins <code>GP4</code> and
+<code>GP5</code>. Several parts can share these wires, so each has an address, and most screens of this kind have <code>0x3C</code>. <code>speed</code> is
+in bits a second, and is the most that this screen's chip takes.</p>
+<p>The program, <code>room.sml</code>:</p>
+<div class="try high" data-of="tutorials/room-thermometer/1/room" data-libraries="screen" data-board="pico" role="group" aria-labelledby="1-words-on-the-screen">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>fun</b> main {oled : I2c.device} =
+</span><span>  <b>let</b> <b>val</b> screen = Screen.create oled <b>in</b>
+</span><span>    Screen.print (screen, &quot;Hello, room!&quot;)
+</span><span>  <b>end</b>
+</span></pre></div></div></div>
+  <div class="act"><button class="go" id="run-1" type="button" aria-labelledby="run-1 1-words-on-the-screen">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div><p class="keys" id="keys">In the text, Ctrl+Enter runs the step, and Tab leaves the text.</p></div>
+  <div class="place"><img src="../../pictures/room-thermometer-1.svg" alt="The screen says: Hello, room!"></div>
+  <pre class="out" id="said-1" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-1 1-words-on-the-screen">Press Run.</pre>
+</div>
+<ul>
+<li>It begins at <code>main</code>, which is handed what the project file lists. <code>oled : I2c.device</code> is a name from that file and, behind
+the colon, the kind of thing it is.</li>
+<li><code>let val screen = ... in ... end</code> gives the name <code>screen</code> to a value, for the lines between <code>in</code> and <code>end</code>.</li>
+<li><code>Screen.print</code> makes the whole screen the text. There is room for four lines of 16 characters, and <code>\n</code> in a text
+begins a new line.</li>
+<li>The program ends there, and the words stay.</li>
+</ul>
+<p><b>Try it:</b> write <code>&quot;Hello,\nroom!&quot;</code> instead of <code>&quot;Hello, room!&quot;</code>.</p>
+<h2 id="2-a-number-that-changes">2. A number that changes</h2>
+
+<p>Each print takes the place of the one before it. So a number that changes is a loop that prints. The wires stay, and so
+does <code>room.toml</code>.</p>
+<div class="try high" data-of="tutorials/room-thermometer/2/room" data-libraries="screen" data-board="pico" role="group" aria-labelledby="2-a-number-that-changes">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>fun</b> count (screen, seconds) =
+</span><span>  (Screen.print (screen, Int.toString seconds ^ &quot; s&quot;);
+</span><span>   Process.sleep (Time.fromSeconds 1);
+</span><span>   count (screen, seconds + 1))
+</span><span>
+</span><span><b>fun</b> main {oled : I2c.device} = count (Screen.create oled, 0)
+</span></pre></div></div><details class="project"><summary>The project file, room.toml</summary><div class="scroll"><div class="pair"><pre><span>libraries = [&quot;screen&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+</span></pre></div></div></details></div>
+  <div class="act"><button class="go" id="run-2" type="button" aria-labelledby="run-2 2-a-number-that-changes">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/room-thermometer-2.svg" alt="The screen says: 3 s"></div>
+  <pre class="out" id="said-2" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-2 2-a-number-that-changes">Press Run.</pre>
+</div>
+<ul>
+<li><code>count</code> does its work and then calls itself with the next number. That is the loop, and it costs no memory, however
+long it runs.</li>
+<li><code>^</code> joins two texts, and <code>Int.toString</code> makes a text of a number.</li>
+<li>Steps that follow one another stand in parentheses, with a <code>;</code> between them.</li>
+</ul>
+<p><b>Try it:</b> count down from 10. Begin with <code>10</code> instead of <code>0</code> in the last line, and take one away instead of adding one.
+What does it show after <code>0 s</code>? A minus sign is written <code>~</code>.</p>
+<h2 id="3-the-sensor-and-no-answer-from-it">3. The sensor, and no answer from it</h2>
+
+<p>The DHT11 measures the air when it is asked, and answers on one wire with a row of short pulses. The library <code>dht11</code>
+asks and reads the answer. The project file gets the library's name and a line for the sensor. <code>&quot;PULSES&quot;</code> is the part of
+the Pico that times such pulses, and <code>line</code> is the pin that the sensor is on:</p>
+<div class="sheet" data-of="tutorials/room-thermometer/3/room"><div class="project"><div class="pair"><pre><span>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+</span><span>oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+</span></pre></div></div></div>
+<p>A wire can be loose, so a reading is one of two things: <code>Ok</code> with the numbers, or <code>Err</code> with a reason. <code>case</code> looks which
+of the two it is, and has a line for each, with a <code>|</code> between them. The <code>_</code> says that we do not care about the reason.</p>
+<div class="try high two-sliders" data-of="tutorials/room-thermometer/3/room" data-libraries="dht11 screen" data-board="pico" role="group" aria-labelledby="3-the-sensor-and-no-answer-from-it">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>fun</b> whole thousandths = (thousandths + 500) div 1000
+</span><span>
+</span><span><b>fun</b> words reading =
+</span><span>  <b>case</b> reading <b>of</b>
+</span><span>    Ok {temperature, humidity} =&gt;
+</span><span>      Int.toString (whole temperature) ^ &quot; °C\n&quot; ^ Int.toString (whole humidity) ^ &quot; %&quot;
+</span><span>  | Err _ =&gt; &quot;No reading.\nIs each wire in\nits place?&quot;
+</span><span>
+</span><span><b>fun</b> run (climate, screen) =
+</span><span>  (Process.sleep (Time.fromSeconds 2);
+</span><span>   Screen.print (screen, words (Dht11.read climate));
+</span><span>   run (climate, screen))
+</span><span>
+</span><span><b>fun</b> main {climate : Dht11.sensor, oled : I2c.device} = run (climate, Screen.create oled)
+</span></pre></div></div></div>
+  <div class="act"><button class="go" id="run-3" type="button" aria-labelledby="run-3 3-the-sensor-and-no-answer-from-it">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/room-thermometer-3.svg" alt="The screen says: 27 degrees Celsius, 60 percent. The sensor stands beside it, and its wire leads to GP17"></div>
+  <pre class="out" id="said-3" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-3 3-the-sensor-and-no-answer-from-it">Press Run.</pre>
+</div>
+<ul>
+<li>In the page, move the two sliders below the board: two seconds later the screen follows.</li>
+<li>The sensor wants two seconds of rest before each question, so the program sleeps first.</li>
+<li>The numbers are thousandths: 21400 is 21.4 °C. <code>whole</code> makes the nearest whole number of one.</li>
+<li><b>The program cannot use a temperature that is not there.</b> Leave the line with <code>Err</code> out, and the compiler tells you.</li>
+</ul>
+<p><b>Try it:</b> the drawn sensor always answers. To see what a loose wire looks like, write <code>words (Err Dht11.NoAnswer)</code> instead
+of <code>words (Dht11.read climate)</code>.</p>
+<h2 id="4-two-things-at-once">4. Two things at once</h2>
+
+<p>How old is the number that you see? If the sensor stopped answering last night, the screen should tell you. Now the
+program has two things to do: wait for the sensor, which can take long, and count the seconds, which must go on.</p>
+<p>Each gets a process: a small program of its own inside the program. They share no variables. The one with the sensor
+sends its numbers to the one with the screen. The project file names them both:</p>
+<div class="sheet" data-of="tutorials/room-thermometer/4/room"><div class="project"><div class="pair"><pre><span>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+</span><span>oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;sensor&quot;
+</span></pre></div></div></div>
+<div class="try high two-sliders" data-of="tutorials/room-thermometer/4/room" data-libraries="dht11 screen" data-board="pico" role="group" aria-labelledby="4-two-things-at-once">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>fun</b> measure climate =
+</span><span>  (Service.send (Services.screen, (Dht11.celsius climate, Dht11.percent climate));
+</span><span>   measure climate)
+</span><span>
+</span><span><b>fun</b> sensor {climate : Dht11.sensor} = measure climate
+</span><span>
+</span><span><b>fun</b> words ((degrees, percent), age) =
+</span><span>  Int.toString degrees ^ &quot; °C\n&quot; ^ Int.toString percent ^ &quot; %\n\n&quot; ^ Int.toString age ^ &quot; s ago&quot;
+</span><span>
+</span><span><b>fun</b> show (screen, inbox, reading, age) =
+</span><span>  (Screen.print (screen, words (reading, age));
+</span><span>   <b>case</b> Process.receiveBy (inbox, Time.deadline (Time.fromSeconds 1)) <b>of</b>
+</span><span>     SOME newer =&gt; show (screen, inbox, newer, 0)
+</span><span>   | NONE =&gt; show (screen, inbox, reading, age + 1))
+</span><span>
+</span><span><b>fun</b> main ({oled : I2c.device}, inbox : (int * int) Process.mailbox) =
+</span><span>  <b>let</b> <b>val</b> screen = Screen.create oled <b>in</b>
+</span><span>    Screen.print (screen, &quot;Measuring ...&quot;);
+</span><span>    show (screen, inbox, Process.receive inbox, 0)
+</span><span>  <b>end</b>
+</span></pre></div></div></div>
+  <div class="act"><button class="go" id="run-4" type="button" aria-labelledby="run-4 4-two-things-at-once">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/room-thermometer-4.svg" alt="The screen says: 21 degrees Celsius, 45 percent, and below that: 3 s ago"></div>
+  <pre class="out" id="said-4" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-4 4-two-things-at-once">Press Run.</pre>
+</div>
+<ul>
+<li><code>Dht11.celsius</code> gives a whole number and never an <code>Err</code>. If the sensor does not answer, it says so once in your computer's
+terminal and keeps asking until it does. Only the process that asked has to wait for that. The other goes on counting.</li>
+<li><code>Services.screen</code> is the process with <code>name = &quot;screen&quot;</code>. <code>Service.send</code> puts a message into its mailbox.</li>
+<li><b><code>main</code> is now handed two things</b>: its devices, as before, and its mailbox, here called <code>inbox</code>. <code>int * int</code> is a pair of
+whole numbers, so <code>(int * int) Process.mailbox</code> is a mailbox for such pairs: a temperature and a humidity.</li>
+<li><code>Process.receiveBy</code> waits one second for a message. <code>SOME newer</code> is the message, and <code>NONE</code> means that none came.</li>
+<li><code>Dht11.celsius</code> and <code>Dht11.percent</code> take their two seconds each, so a pair comes every four.</li>
+<li>For degrees Fahrenheit write <code>Dht11.fahrenheit</code>, and <code>°F</code> instead of <code>°C</code>.</li>
+</ul>
+<p><b>Try it:</b> make the sensor slow. Let <code>measure</code> begin with <code>(Process.sleep (Time.fromSeconds 20); Service.send ...</code> instead of
+<code>(Service.send ...</code>. The age climbs to 23 seconds, and not one of them is late.</p>
+<h2 id="5-large-digits-and-a-bar">5. Large digits and a bar</h2>
+
+<p>From across the room you cannot read letters 16 dots high. Instead of one text, this step shows several pictures: digits
+twice as high, and a bar that is full at 40 °C. Nothing else changes, and <code>room.toml</code> stays.</p>
+<div class="try high two-sliders" data-of="tutorials/room-thermometer/5/room" data-libraries="dht11 screen" data-board="pico" role="group" aria-labelledby="5-large-digits-and-a-bar">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>fun</b> measure climate =
+</span><span>  (Service.send (Services.screen, (Dht11.celsius climate, Dht11.percent climate));
+</span><span>   measure climate)
+</span><span>
+</span><span><b>fun</b> sensor {climate : Dht11.sensor} = measure climate
+</span><span>
+</span><span><b>val</b> white = Color.rgb (255, 255, 255)
+</span><span><b>val</b> frame = Screen.lines (128, 12, [[(0, 0), (127, 0), (127, 11), (0, 11), (0, 0)]])
+</span><span>
+</span><span><i>(* Three dots for each degree from 0 to 40. *)</i>
+</span><span><b>fun</b> bar degrees = Screen.box (3 * Int.max (0, Int.min (40, degrees)), 6, white)
+</span><span>
+</span><span><b>fun</b> large text = Screen.text (Screen.large, text)
+</span><span>
+</span><span><b>fun</b> face ((degrees, percent), age) =
+</span><span>  [(0, 0, large (Int.toString degrees ^ &quot;°C&quot;)),
+</span><span>   (64, 0, Screen.right (64, large (Int.toString percent ^ &quot;%&quot;))),
+</span><span>   (0, 34, Screen.text (Screen.medium, Int.toString age ^ &quot; s ago&quot;)),
+</span><span>   (0, 52, frame),
+</span><span>   (4, 55, bar degrees)]
+</span><span>
+</span><span><b>fun</b> show (screen, inbox, reading, age) =
+</span><span>  (Screen.frame (screen, face (reading, age));
+</span><span>   <b>case</b> Process.receiveBy (inbox, Time.deadline (Time.fromSeconds 1)) <b>of</b>
+</span><span>     SOME newer =&gt; show (screen, inbox, newer, 0)
+</span><span>   | NONE =&gt; show (screen, inbox, reading, age + 1))
+</span><span>
+</span><span><b>fun</b> main ({oled : I2c.device}, inbox : (int * int) Process.mailbox) =
+</span><span>  <b>let</b> <b>val</b> screen = Screen.create oled <b>in</b>
+</span><span>    Screen.print (screen, &quot;Measuring ...&quot;);
+</span><span>    show (screen, inbox, Process.receive inbox, 0)
+</span><span>  <b>end</b>
+</span></pre></div></div><details class="project"><summary>The project file, room.toml</summary><div class="scroll"><div class="pair"><pre><span>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+</span><span>oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;sensor&quot;
+</span></pre></div></div></details></div>
+  <div class="act"><button class="go" id="run-5" type="button" aria-labelledby="run-5 5-large-digits-and-a-bar">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/room-thermometer-5.svg" alt="Large on the screen: 24 degrees Celsius and 45 percent. Below it the age, and a frame that is filled to somewhat more than half"></div>
+  <pre class="out" id="said-5" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-5 5-large-digits-and-a-bar">Press Run.</pre>
+</div>
+<ul>
+<li>A picture is a value, like a number. <code>face</code> is a list of five, each with its place: so many dots from the left and from
+the top. The screen is 128 dots wide and 64 high.</li>
+<li><code>Screen.frame</code> shows that list and nothing else, and sends only what changed. So you never wipe anything.</li>
+<li><code>Screen.lines</code> draws from point to point: it takes the picture's width and height and then a list of lines, each of them a
+list of points. <code>Screen.box</code> is a filled rectangle.</li>
+<li><code>Screen.right (64, picture)</code> puts a picture at the right side of a field 64 dots wide, so that <code>100%</code> and <code>5%</code> both end at
+the edge of the screen.</li>
+<li>The bar counts in degrees Celsius. In degrees Fahrenheit it is always full, until you give <code>bar</code> another range.</li>
+</ul>
+<p><b>Try it:</b> let the bar begin at 10 °C and be full at 30, with six dots for each degree. That is the range of a room, so
+you see more of each change.</p>
+<h2 id="the-wiring">The wiring</h2>
+<p>Take the USB cable out first, now and each time you move a wire.</p>
+<p><b>Use 3.3 V only: the pin <code>3V3</code>, never <code>VBUS</code> or <code>VSYS</code>.</b> A part that is fed 5 V can send 5 V back, and a pin of the Pico takes
+3.3 V at the most. More can destroy it.</p>
+<p><b>Read the names printed beside each part's pins</b>, and go by them, not by their order. The order differs from one maker
+to another, and a part that gets its power the wrong way round can be ruined.</p>
+<p>Push the Pico into the middle of the breadboard, over the groove. Beside each of its pins there is now a short row of free
+holes. The holes of one row are joined inside, so a wire in any of them reaches that pin.</p>
+<div class="table"><table><thead><tr><th>From</th><th>To the Pico</th><th>Where that is, with the USB socket at the top</th></tr></thead>
+<tbody><tr><td>Screen, <code>GND</code></td><td><code>GND</code>, pin 38</td><td>Right side, the third from the top</td></tr>
+<tr><td>Screen, <code>VCC</code> or <code>VDD</code></td><td><code>3V3</code>, pin 36</td><td>Right side, the fifth from the top</td></tr>
+<tr><td>Screen, <code>SDA</code></td><td><code>GP4</code>, pin 6</td><td>Left side, the sixth from the top</td></tr>
+<tr><td>Screen, <code>SCL</code> or <code>SCK</code></td><td><code>GP5</code>, pin 7</td><td>Left side, the seventh from the top</td></tr>
+<tr><td>Sensor, <code>GND</code> or <code>-</code></td><td><code>GND</code>, pin 23</td><td>Right side, the third from the bottom</td></tr>
+<tr><td>Sensor, <code>VCC</code>, <code>VDD</code> or <code>+</code></td><td><code>3V3</code>, pin 36</td><td>The same pin as the screen's</td></tr>
+<tr><td>Sensor, <code>DATA</code>, <code>OUT</code> or <code>S</code></td><td><code>GP17</code>, pin 22</td><td>Right side, the second from the bottom</td></tr></tbody></table></div>
+<ul>
+<li>Two parts need pin 36. Put both wires into its row.</li>
+<li><b>A bare DHT11</b>, a blue box with four legs and no small board under it, needs a resistor of about 5 kilohms from its
+<code>DATA</code> leg to its <code>VCC</code> leg. <a href="../../reference/climate/#the-wiring">Its page</a> has the order of the legs. On a small board the
+resistor is there already.</li>
+<li>The names on the Pico are printed on its underside. <a href="../../boards/pico/">Its page</a> has every pin from both sides.</li>
+</ul>
+<p><img src="../../pictures/room-thermometer-5.svg" alt="A Pico on its side, the screen above it and the sensor at the left"></p>
+<p><b>The drawing is the same circuit, laid out otherwise.</b> The Pico lies on its side, with the USB socket at the right. One wire
+brings 3.3 V to the long red row at the edge of the breadboard and one brings ground to the long black row, and each part
+takes them from there. So it has more wires than the table, and it uses other <code>GND</code> pins: they are all one ground. The
+drawn DHT11 is a bare one, and its resistor is not drawn. One on a small board has three pins, in an order of its own.</p>
+<h2 id="on-a-real-pico">On a real Pico</h2>
+<ol>
+<li>Get SML/M and put it on the Pico, once: <a href="../first-steps/first-blink/">the first page of the first steps</a> goes through it.</li>
+<li>Type <code>smlm new room</code> and <code>cd room</code>. Copy a step's project file into <code>room.toml</code> and its program into <code>room.sml</code>.</li>
+<li>Type <code>smlm run</code>. The program is on the board, and what it says comes to your terminal.</li>
+</ol>
+<p>Then plug it into a phone charger instead of the computer. It starts again by itself.</p>
+<p><b>What was seen on a real board.</b> A kit's DHT11 and SSD1306, on the same three signal pins of a Raspberry Pi Pico W, showed the
+temperature of the room with <a href="https://github.com/stass/sml-m/blob/master/examples/screen/screen.sml"><code>examples/screen</code></a>, a program much like step 3. At the
+first try the sensor did not answer, and a wire was to blame. The five programs as they stand here ran on the drawn board
+alone.</p>
+<p><b>How exact is it?</b> A DHT11 is a sensor for a room, not for a laboratory: its maker allows it to be off by 2 °C and by 5 %
+of humidity. Keep it away from the Pico's own warmth, from your hand and from the sun.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td>The screen is dark, and the terminal says <code>no screen answers: look at its four wires, then at its address</code></td><td>Look at the four wires: <code>SDA</code> and <code>SCL</code> are easily exchanged. Then try <code>address = 0x3D</code></td></tr>
+<tr><td>Random dots, or a picture that is shifted to one side</td><td>The screen has another chip, often an SH1106. <a href="../parts/ssd1306/#what-goes-wrong">The page of the SSD1306</a> says how to tell</td></tr>
+<tr><td>The screen says <code>No reading.</code>, or <code>Measuring ...</code> for more than ten seconds</td><td>The sensor's wires: compare the printed names with the table. In steps 4 and 5 the terminal says <code>no DHT11 answers: look at its three wires</code></td></tr>
+<tr><td>The terminal says <code>the DHT11's answer is not right</code></td><td>A loose wire, or the sensor is a DHT22, a white box. Then write <code>dht22</code> in the project file and <code>Dht22</code> in the program</td></tr>
+<tr><td>The temperature is too high by some degrees</td><td>The sensor is too near to something warm</td></tr></tbody></table></div>
+<h2 id="what-next">What next</h2>
+<ul>
+<li><a href="../parts/ssd1306/">The SSD1306</a>: what else it can show, and how to find its address.</li>
+<li><a href="../../reference/climate/">Temperature and humidity</a>: the DHT22, which is more exact, and the BME280, which measures the
+pressure of the air too.</li>
+<li><a href="../../reference/screens/#when-the-program-has-other-work"><code>examples/fan</code></a> switches something on when it gets warm.</li>
+<li><a href="../raspberry-pi-pico-projects/">Raspberry Pi Pico projects</a>: what else to make with the parts of a kit.</li>
+</ul>
+<div id="stage">
+    <!-- What a hand takes hold of lies over what is drawn. -->
+    <div id="board"><button class="key" id="key" type="button" data-part="button" aria-label="The button on the board" hidden></button><button class="key" id="other-key" type="button" data-part="button" aria-label="Another button on the board" hidden></button><div id="grip" data-part="potentiometer" hidden></div><div class="drawn" data-board="pico"><svg viewBox="0 0 336 208" role="img" aria-label="A Raspberry Pi Pico on a breadboard"><g class="bread"><rect class="body" x="10" y="12" width="310" height="194"/><rect class="gap" x="10" y="105.5" width="310" height="7"/><rect class="plus" x="18" y="17" width="294" height="0.8"/><rect class="plus" x="18" y="200.2" width="294" height="0.8"/><rect class="minus" x="18" y="40" width="294" height="0.8"/><rect class="minus" x="18" y="177.2" width="294" height="0.8"/><path class="holes" d="M308.3 162.3h3.4v3.4h-3.4zM308.3 152.3h3.4v3.4h-3.4zM308.3 142.3h3.4v3.4h-3.4zM308.3 132.3h3.4v3.4h-3.4zM308.3 122.3h3.4v3.4h-3.4zM308.3 92.3h3.4v3.4h-3.4zM308.3 82.3h3.4v3.4h-3.4zM308.3 72.3h3.4v3.4h-3.4zM308.3 62.3h3.4v3.4h-3.4zM308.3 52.3h3.4v3.4h-3.4zM308.3 192.3h3.4v3.4h-3.4zM308.3 182.3h3.4v3.4h-3.4zM308.3 32.3h3.4v3.4h-3.4zM308.3 22.3h3.4v3.4h-3.4zM298.3 162.3h3.4v3.4h-3.4zM298.3 152.3h3.4v3.4h-3.4zM298.3 142.3h3.4v3.4h-3.4zM298.3 132.3h3.4v3.4h-3.4zM298.3 122.3h3.4v3.4h-3.4zM298.3 92.3h3.4v3.4h-3.4zM298.3 82.3h3.4v3.4h-3.4zM298.3 72.3h3.4v3.4h-3.4zM298.3 62.3h3.4v3.4h-3.4zM298.3 52.3h3.4v3.4h-3.4zM298.3 192.3h3.4v3.4h-3.4zM298.3 182.3h3.4v3.4h-3.4zM298.3 32.3h3.4v3.4h-3.4zM298.3 22.3h3.4v3.4h-3.4zM288.3 162.3h3.4v3.4h-3.4zM288.3 152.3h3.4v3.4h-3.4zM288.3 142.3h3.4v3.4h-3.4zM288.3 132.3h3.4v3.4h-3.4zM288.3 122.3h3.4v3.4h-3.4zM288.3 92.3h3.4v3.4h-3.4zM288.3 82.3h3.4v3.4h-3.4zM288.3 72.3h3.4v3.4h-3.4zM288.3 62.3h3.4v3.4h-3.4zM288.3 52.3h3.4v3.4h-3.4zM288.3 192.3h3.4v3.4h-3.4zM288.3 182.3h3.4v3.4h-3.4zM288.3 32.3h3.4v3.4h-3.4zM288.3 22.3h3.4v3.4h-3.4zM278.3 162.3h3.4v3.4h-3.4zM278.3 152.3h3.4v3.4h-3.4zM278.3 142.3h3.4v3.4h-3.4zM278.3 132.3h3.4v3.4h-3.4zM278.3 122.3h3.4v3.4h-3.4zM278.3 92.3h3.4v3.4h-3.4zM278.3 82.3h3.4v3.4h-3.4zM278.3 72.3h3.4v3.4h-3.4zM278.3 62.3h3.4v3.4h-3.4zM278.3 52.3h3.4v3.4h-3.4zM278.3 192.3h3.4v3.4h-3.4zM278.3 182.3h3.4v3.4h-3.4zM278.3 32.3h3.4v3.4h-3.4zM278.3 22.3h3.4v3.4h-3.4zM268.3 162.3h3.4v3.4h-3.4zM268.3 152.3h3.4v3.4h-3.4zM268.3 142.3h3.4v3.4h-3.4zM268.3 132.3h3.4v3.4h-3.4zM268.3 122.3h3.4v3.4h-3.4zM268.3 92.3h3.4v3.4h-3.4zM268.3 82.3h3.4v3.4h-3.4zM268.3 72.3h3.4v3.4h-3.4zM268.3 62.3h3.4v3.4h-3.4zM268.3 52.3h3.4v3.4h-3.4zM268.3 192.3h3.4v3.4h-3.4zM268.3 182.3h3.4v3.4h-3.4zM268.3 32.3h3.4v3.4h-3.4zM268.3 22.3h3.4v3.4h-3.4zM258.3 162.3h3.4v3.4h-3.4zM258.3 152.3h3.4v3.4h-3.4zM258.3 142.3h3.4v3.4h-3.4zM258.3 132.3h3.4v3.4h-3.4zM258.3 122.3h3.4v3.4h-3.4zM258.3 92.3h3.4v3.4h-3.4zM258.3 82.3h3.4v3.4h-3.4zM258.3 72.3h3.4v3.4h-3.4zM258.3 62.3h3.4v3.4h-3.4zM258.3 52.3h3.4v3.4h-3.4zM248.3 162.3h3.4v3.4h-3.4zM248.3 152.3h3.4v3.4h-3.4zM248.3 142.3h3.4v3.4h-3.4zM248.3 132.3h3.4v3.4h-3.4zM248.3 122.3h3.4v3.4h-3.4zM248.3 92.3h3.4v3.4h-3.4zM248.3 82.3h3.4v3.4h-3.4zM248.3 72.3h3.4v3.4h-3.4zM248.3 62.3h3.4v3.4h-3.4zM248.3 52.3h3.4v3.4h-3.4zM248.3 192.3h3.4v3.4h-3.4zM248.3 182.3h3.4v3.4h-3.4zM248.3 32.3h3.4v3.4h-3.4zM248.3 22.3h3.4v3.4h-3.4zM238.3 162.3h3.4v3.4h-3.4zM238.3 152.3h3.4v3.4h-3.4zM238.3 142.3h3.4v3.4h-3.4zM238.3 132.3h3.4v3.4h-3.4zM238.3 122.3h3.4v3.4h-3.4zM238.3 92.3h3.4v3.4h-3.4zM238.3 82.3h3.4v3.4h-3.4zM238.3 72.3h3.4v3.4h-3.4zM238.3 62.3h3.4v3.4h-3.4zM238.3 52.3h3.4v3.4h-3.4zM238.3 192.3h3.4v3.4h-3.4zM238.3 182.3h3.4v3.4h-3.4zM238.3 32.3h3.4v3.4h-3.4zM238.3 22.3h3.4v3.4h-3.4zM228.3 162.3h3.4v3.4h-3.4zM228.3 152.3h3.4v3.4h-3.4zM228.3 142.3h3.4v3.4h-3.4zM228.3 132.3h3.4v3.4h-3.4zM228.3 122.3h3.4v3.4h-3.4zM228.3 92.3h3.4v3.4h-3.4zM228.3 82.3h3.4v3.4h-3.4zM228.3 72.3h3.4v3.4h-3.4zM228.3 62.3h3.4v3.4h-3.4zM228.3 52.3h3.4v3.4h-3.4zM228.3 192.3h3.4v3.4h-3.4zM228.3 182.3h3.4v3.4h-3.4zM228.3 32.3h3.4v3.4h-3.4zM228.3 22.3h3.4v3.4h-3.4zM218.3 162.3h3.4v3.4h-3.4zM218.3 152.3h3.4v3.4h-3.4zM218.3 142.3h3.4v3.4h-3.4zM218.3 132.3h3.4v3.4h-3.4zM218.3 122.3h3.4v3.4h-3.4zM218.3 92.3h3.4v3.4h-3.4zM218.3 82.3h3.4v3.4h-3.4zM218.3 72.3h3.4v3.4h-3.4zM218.3 62.3h3.4v3.4h-3.4zM218.3 52.3h3.4v3.4h-3.4zM218.3 192.3h3.4v3.4h-3.4zM218.3 182.3h3.4v3.4h-3.4zM218.3 32.3h3.4v3.4h-3.4zM218.3 22.3h3.4v3.4h-3.4zM208.3 162.3h3.4v3.4h-3.4zM208.3 152.3h3.4v3.4h-3.4zM208.3 142.3h3.4v3.4h-3.4zM208.3 132.3h3.4v3.4h-3.4zM208.3 122.3h3.4v3.4h-3.4zM208.3 92.3h3.4v3.4h-3.4zM208.3 82.3h3.4v3.4h-3.4zM208.3 72.3h3.4v3.4h-3.4zM208.3 62.3h3.4v3.4h-3.4zM208.3 52.3h3.4v3.4h-3.4zM208.3 192.3h3.4v3.4h-3.4zM208.3 182.3h3.4v3.4h-3.4zM208.3 32.3h3.4v3.4h-3.4zM208.3 22.3h3.4v3.4h-3.4zM198.3 162.3h3.4v3.4h-3.4zM198.3 152.3h3.4v3.4h-3.4zM198.3 142.3h3.4v3.4h-3.4zM198.3 132.3h3.4v3.4h-3.4zM198.3 122.3h3.4v3.4h-3.4zM198.3 92.3h3.4v3.4h-3.4zM198.3 82.3h3.4v3.4h-3.4zM198.3 72.3h3.4v3.4h-3.4zM198.3 62.3h3.4v3.4h-3.4zM198.3 52.3h3.4v3.4h-3.4zM188.3 162.3h3.4v3.4h-3.4zM188.3 152.3h3.4v3.4h-3.4zM188.3 142.3h3.4v3.4h-3.4zM188.3 132.3h3.4v3.4h-3.4zM188.3 122.3h3.4v3.4h-3.4zM188.3 92.3h3.4v3.4h-3.4zM188.3 82.3h3.4v3.4h-3.4zM188.3 72.3h3.4v3.4h-3.4zM188.3 62.3h3.4v3.4h-3.4zM188.3 52.3h3.4v3.4h-3.4zM188.3 192.3h3.4v3.4h-3.4zM188.3 182.3h3.4v3.4h-3.4zM188.3 32.3h3.4v3.4h-3.4zM188.3 22.3h3.4v3.4h-3.4zM178.3 162.3h3.4v3.4h-3.4zM178.3 152.3h3.4v3.4h-3.4zM178.3 142.3h3.4v3.4h-3.4zM178.3 132.3h3.4v3.4h-3.4zM178.3 122.3h3.4v3.4h-3.4zM178.3 92.3h3.4v3.4h-3.4zM178.3 82.3h3.4v3.4h-3.4zM178.3 72.3h3.4v3.4h-3.4zM178.3 62.3h3.4v3.4h-3.4zM178.3 52.3h3.4v3.4h-3.4zM178.3 192.3h3.4v3.4h-3.4zM178.3 182.3h3.4v3.4h-3.4zM178.3 32.3h3.4v3.4h-3.4zM178.3 22.3h3.4v3.4h-3.4zM168.3 162.3h3.4v3.4h-3.4zM168.3 152.3h3.4v3.4h-3.4zM168.3 142.3h3.4v3.4h-3.4zM168.3 132.3h3.4v3.4h-3.4zM168.3 122.3h3.4v3.4h-3.4zM168.3 92.3h3.4v3.4h-3.4zM168.3 82.3h3.4v3.4h-3.4zM168.3 72.3h3.4v3.4h-3.4zM168.3 62.3h3.4v3.4h-3.4zM168.3 52.3h3.4v3.4h-3.4zM168.3 192.3h3.4v3.4h-3.4zM168.3 182.3h3.4v3.4h-3.4zM168.3 32.3h3.4v3.4h-3.4zM168.3 22.3h3.4v3.4h-3.4zM158.3 162.3h3.4v3.4h-3.4zM158.3 152.3h3.4v3.4h-3.4zM158.3 142.3h3.4v3.4h-3.4zM158.3 132.3h3.4v3.4h-3.4zM158.3 122.3h3.4v3.4h-3.4zM158.3 92.3h3.4v3.4h-3.4zM158.3 82.3h3.4v3.4h-3.4zM158.3 72.3h3.4v3.4h-3.4zM158.3 62.3h3.4v3.4h-3.4zM158.3 52.3h3.4v3.4h-3.4zM158.3 192.3h3.4v3.4h-3.4zM158.3 182.3h3.4v3.4h-3.4zM158.3 32.3h3.4v3.4h-3.4zM158.3 22.3h3.4v3.4h-3.4zM148.3 162.3h3.4v3.4h-3.4zM148.3 152.3h3.4v3.4h-3.4zM148.3 142.3h3.4v3.4h-3.4zM148.3 132.3h3.4v3.4h-3.4zM148.3 122.3h3.4v3.4h-3.4zM148.3 92.3h3.4v3.4h-3.4zM148.3 82.3h3.4v3.4h-3.4zM148.3 72.3h3.4v3.4h-3.4zM148.3 62.3h3.4v3.4h-3.4zM148.3 52.3h3.4v3.4h-3.4zM148.3 192.3h3.4v3.4h-3.4zM148.3 182.3h3.4v3.4h-3.4zM148.3 32.3h3.4v3.4h-3.4zM148.3 22.3h3.4v3.4h-3.4zM138.3 162.3h3.4v3.4h-3.4zM138.3 152.3h3.4v3.4h-3.4zM138.3 142.3h3.4v3.4h-3.4zM138.3 132.3h3.4v3.4h-3.4zM138.3 122.3h3.4v3.4h-3.4zM138.3 92.3h3.4v3.4h-3.4zM138.3 82.3h3.4v3.4h-3.4zM138.3 72.3h3.4v3.4h-3.4zM138.3 62.3h3.4v3.4h-3.4zM138.3 52.3h3.4v3.4h-3.4zM128.3 162.3h3.4v3.4h-3.4zM128.3 152.3h3.4v3.4h-3.4zM128.3 142.3h3.4v3.4h-3.4zM128.3 132.3h3.4v3.4h-3.4zM128.3 122.3h3.4v3.4h-3.4zM128.3 92.3h3.4v3.4h-3.4zM128.3 82.3h3.4v3.4h-3.4zM128.3 72.3h3.4v3.4h-3.4zM128.3 62.3h3.4v3.4h-3.4zM128.3 52.3h3.4v3.4h-3.4zM128.3 192.3h3.4v3.4h-3.4zM128.3 182.3h3.4v3.4h-3.4zM128.3 32.3h3.4v3.4h-3.4zM128.3 22.3h3.4v3.4h-3.4zM118.3 162.3h3.4v3.4h-3.4zM118.3 152.3h3.4v3.4h-3.4zM118.3 142.3h3.4v3.4h-3.4zM118.3 132.3h3.4v3.4h-3.4zM118.3 122.3h3.4v3.4h-3.4zM118.3 92.3h3.4v3.4h-3.4zM118.3 82.3h3.4v3.4h-3.4zM118.3 72.3h3.4v3.4h-3.4zM118.3 62.3h3.4v3.4h-3.4zM118.3 52.3h3.4v3.4h-3.4zM118.3 192.3h3.4v3.4h-3.4zM118.3 182.3h3.4v3.4h-3.4zM118.3 32.3h3.4v3.4h-3.4zM118.3 22.3h3.4v3.4h-3.4zM108.3 162.3h3.4v3.4h-3.4zM108.3 152.3h3.4v3.4h-3.4zM108.3 142.3h3.4v3.4h-3.4zM108.3 132.3h3.4v3.4h-3.4zM108.3 122.3h3.4v3.4h-3.4zM108.3 92.3h3.4v3.4h-3.4zM108.3 82.3h3.4v3.4h-3.4zM108.3 72.3h3.4v3.4h-3.4zM108.3 62.3h3.4v3.4h-3.4zM108.3 52.3h3.4v3.4h-3.4zM108.3 192.3h3.4v3.4h-3.4zM108.3 182.3h3.4v3.4h-3.4zM108.3 32.3h3.4v3.4h-3.4zM108.3 22.3h3.4v3.4h-3.4zM98.3 162.3h3.4v3.4h-3.4zM98.3 152.3h3.4v3.4h-3.4zM98.3 142.3h3.4v3.4h-3.4zM98.3 132.3h3.4v3.4h-3.4zM98.3 122.3h3.4v3.4h-3.4zM98.3 92.3h3.4v3.4h-3.4zM98.3 82.3h3.4v3.4h-3.4zM98.3 72.3h3.4v3.4h-3.4zM98.3 62.3h3.4v3.4h-3.4zM98.3 52.3h3.4v3.4h-3.4zM98.3 192.3h3.4v3.4h-3.4zM98.3 182.3h3.4v3.4h-3.4zM98.3 32.3h3.4v3.4h-3.4zM98.3 22.3h3.4v3.4h-3.4zM88.3 162.3h3.4v3.4h-3.4zM88.3 152.3h3.4v3.4h-3.4zM88.3 142.3h3.4v3.4h-3.4zM88.3 132.3h3.4v3.4h-3.4zM88.3 122.3h3.4v3.4h-3.4zM88.3 92.3h3.4v3.4h-3.4zM88.3 82.3h3.4v3.4h-3.4zM88.3 72.3h3.4v3.4h-3.4zM88.3 62.3h3.4v3.4h-3.4zM88.3 52.3h3.4v3.4h-3.4zM88.3 192.3h3.4v3.4h-3.4zM88.3 182.3h3.4v3.4h-3.4zM88.3 32.3h3.4v3.4h-3.4zM88.3 22.3h3.4v3.4h-3.4zM78.3 162.3h3.4v3.4h-3.4zM78.3 152.3h3.4v3.4h-3.4zM78.3 142.3h3.4v3.4h-3.4zM78.3 132.3h3.4v3.4h-3.4zM78.3 122.3h3.4v3.4h-3.4zM78.3 92.3h3.4v3.4h-3.4zM78.3 82.3h3.4v3.4h-3.4zM78.3 72.3h3.4v3.4h-3.4zM78.3 62.3h3.4v3.4h-3.4zM78.3 52.3h3.4v3.4h-3.4zM68.3 162.3h3.4v3.4h-3.4zM68.3 152.3h3.4v3.4h-3.4zM68.3 142.3h3.4v3.4h-3.4zM68.3 132.3h3.4v3.4h-3.4zM68.3 122.3h3.4v3.4h-3.4zM68.3 92.3h3.4v3.4h-3.4zM68.3 82.3h3.4v3.4h-3.4zM68.3 72.3h3.4v3.4h-3.4zM68.3 62.3h3.4v3.4h-3.4zM68.3 52.3h3.4v3.4h-3.4zM68.3 192.3h3.4v3.4h-3.4zM68.3 182.3h3.4v3.4h-3.4zM68.3 32.3h3.4v3.4h-3.4zM68.3 22.3h3.4v3.4h-3.4zM58.3 162.3h3.4v3.4h-3.4zM58.3 152.3h3.4v3.4h-3.4zM58.3 142.3h3.4v3.4h-3.4zM58.3 132.3h3.4v3.4h-3.4zM58.3 122.3h3.4v3.4h-3.4zM58.3 92.3h3.4v3.4h-3.4zM58.3 82.3h3.4v3.4h-3.4zM58.3 72.3h3.4v3.4h-3.4zM58.3 62.3h3.4v3.4h-3.4zM58.3 52.3h3.4v3.4h-3.4zM58.3 192.3h3.4v3.4h-3.4zM58.3 182.3h3.4v3.4h-3.4zM58.3 32.3h3.4v3.4h-3.4zM58.3 22.3h3.4v3.4h-3.4zM48.3 162.3h3.4v3.4h-3.4zM48.3 152.3h3.4v3.4h-3.4zM48.3 142.3h3.4v3.4h-3.4zM48.3 132.3h3.4v3.4h-3.4zM48.3 122.3h3.4v3.4h-3.4zM48.3 92.3h3.4v3.4h-3.4zM48.3 82.3h3.4v3.4h-3.4zM48.3 72.3h3.4v3.4h-3.4zM48.3 62.3h3.4v3.4h-3.4zM48.3 52.3h3.4v3.4h-3.4zM48.3 192.3h3.4v3.4h-3.4zM48.3 182.3h3.4v3.4h-3.4zM48.3 32.3h3.4v3.4h-3.4zM48.3 22.3h3.4v3.4h-3.4zM38.3 162.3h3.4v3.4h-3.4zM38.3 152.3h3.4v3.4h-3.4zM38.3 142.3h3.4v3.4h-3.4zM38.3 132.3h3.4v3.4h-3.4zM38.3 122.3h3.4v3.4h-3.4zM38.3 92.3h3.4v3.4h-3.4zM38.3 82.3h3.4v3.4h-3.4zM38.3 72.3h3.4v3.4h-3.4zM38.3 62.3h3.4v3.4h-3.4zM38.3 52.3h3.4v3.4h-3.4zM38.3 192.3h3.4v3.4h-3.4zM38.3 182.3h3.4v3.4h-3.4zM38.3 32.3h3.4v3.4h-3.4zM38.3 22.3h3.4v3.4h-3.4zM28.3 162.3h3.4v3.4h-3.4zM28.3 152.3h3.4v3.4h-3.4zM28.3 142.3h3.4v3.4h-3.4zM28.3 132.3h3.4v3.4h-3.4zM28.3 122.3h3.4v3.4h-3.4zM28.3 92.3h3.4v3.4h-3.4zM28.3 82.3h3.4v3.4h-3.4zM28.3 72.3h3.4v3.4h-3.4zM28.3 62.3h3.4v3.4h-3.4zM28.3 52.3h3.4v3.4h-3.4zM28.3 192.3h3.4v3.4h-3.4zM28.3 182.3h3.4v3.4h-3.4zM28.3 32.3h3.4v3.4h-3.4zM28.3 22.3h3.4v3.4h-3.4zM18.3 162.3h3.4v3.4h-3.4zM18.3 152.3h3.4v3.4h-3.4zM18.3 142.3h3.4v3.4h-3.4zM18.3 132.3h3.4v3.4h-3.4zM18.3 122.3h3.4v3.4h-3.4zM18.3 92.3h3.4v3.4h-3.4zM18.3 82.3h3.4v3.4h-3.4zM18.3 72.3h3.4v3.4h-3.4zM18.3 62.3h3.4v3.4h-3.4zM18.3 52.3h3.4v3.4h-3.4z"/></g><g class="pico"><path class="cable" d="M336 109h900"/><rect class="plug" x="322" y="89" width="15" height="40"/><rect class="pcb" x="114.6" y="67.7" width="200.8" height="82.6"/><rect class="pad" x="306.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="310" cy="74" r="3.2"/><circle class="bore" cx="310" cy="74" r="1.8"/><rect class="pad" x="306.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="310" cy="144" r="3.2"/><circle class="bore" cx="310" cy="144" r="1.8"/><rect class="pad" x="296.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="300" cy="74" r="3.2"/><circle class="bore" cx="300" cy="74" r="1.8"/><rect class="pad" x="296.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="300" cy="144" r="3.2"/><circle class="bore" cx="300" cy="144" r="1.8"/><rect class="pad" x="286.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="290" cy="74" r="3.2"/><circle class="bore" cx="290" cy="74" r="1.8"/><rect class="pad" x="286.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="290" cy="144" r="3.2"/><circle class="bore" cx="290" cy="144" r="1.8"/><rect class="pad" x="276.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="280" cy="74" r="3.2"/><circle class="bore" cx="280" cy="74" r="1.8"/><rect class="pad" x="276.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="280" cy="144" r="3.2"/><circle class="bore" cx="280" cy="144" r="1.8"/><rect class="pad" x="266.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="270" cy="74" r="3.2"/><circle class="bore" cx="270" cy="74" r="1.8"/><rect class="pad" x="266.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="270" cy="144" r="3.2"/><circle class="bore" cx="270" cy="144" r="1.8"/><rect class="pad" x="256.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="260" cy="74" r="3.2"/><circle class="bore" cx="260" cy="74" r="1.8"/><rect class="pad" x="256.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="260" cy="144" r="3.2"/><circle class="bore" cx="260" cy="144" r="1.8"/><rect class="pad" x="246.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="250" cy="74" r="3.2"/><circle class="bore" cx="250" cy="74" r="1.8"/><rect class="pad" x="246.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="250" cy="144" r="3.2"/><circle class="bore" cx="250" cy="144" r="1.8"/><rect class="pad" x="236.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="240" cy="74" r="3.2"/><circle class="bore" cx="240" cy="74" r="1.8"/><rect class="pad" x="236.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="240" cy="144" r="3.2"/><circle class="bore" cx="240" cy="144" r="1.8"/><rect class="pad" x="226.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="230" cy="74" r="3.2"/><circle class="bore" cx="230" cy="74" r="1.8"/><rect class="pad" x="226.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="230" cy="144" r="3.2"/><circle class="bore" cx="230" cy="144" r="1.8"/><rect class="pad" x="216.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="220" cy="74" r="3.2"/><circle class="bore" cx="220" cy="74" r="1.8"/><rect class="pad" x="216.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="220" cy="144" r="3.2"/><circle class="bore" cx="220" cy="144" r="1.8"/><rect class="pad" x="206.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="210" cy="74" r="3.2"/><circle class="bore" cx="210" cy="74" r="1.8"/><rect class="pad" x="206.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="210" cy="144" r="3.2"/><circle class="bore" cx="210" cy="144" r="1.8"/><rect class="pad" x="196.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="200" cy="74" r="3.2"/><circle class="bore" cx="200" cy="74" r="1.8"/><rect class="pad" x="196.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="200" cy="144" r="3.2"/><circle class="bore" cx="200" cy="144" r="1.8"/><rect class="pad" x="186.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="190" cy="74" r="3.2"/><circle class="bore" cx="190" cy="74" r="1.8"/><rect class="pad" x="186.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="190" cy="144" r="3.2"/><circle class="bore" cx="190" cy="144" r="1.8"/><rect class="pad" x="176.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="180" cy="74" r="3.2"/><circle class="bore" cx="180" cy="74" r="1.8"/><rect class="pad" x="176.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="180" cy="144" r="3.2"/><circle class="bore" cx="180" cy="144" r="1.8"/><rect class="pad" x="166.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="170" cy="74" r="3.2"/><circle class="bore" cx="170" cy="74" r="1.8"/><rect class="pad" x="166.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="170" cy="144" r="3.2"/><circle class="bore" cx="170" cy="144" r="1.8"/><rect class="pad" x="156.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="160" cy="74" r="3.2"/><circle class="bore" cx="160" cy="74" r="1.8"/><rect class="pad" x="156.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="160" cy="144" r="3.2"/><circle class="bore" cx="160" cy="144" r="1.8"/><rect class="pad" x="146.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="150" cy="74" r="3.2"/><circle class="bore" cx="150" cy="74" r="1.8"/><rect class="pad" x="146.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="150" cy="144" r="3.2"/><circle class="bore" cx="150" cy="144" r="1.8"/><rect class="pad" x="136.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="140" cy="74" r="3.2"/><circle class="bore" cx="140" cy="74" r="1.8"/><rect class="pad" x="136.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="140" cy="144" r="3.2"/><circle class="bore" cx="140" cy="144" r="1.8"/><rect class="pad" x="126.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="130" cy="74" r="3.2"/><circle class="bore" cx="130" cy="74" r="1.8"/><rect class="pad" x="126.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="130" cy="144" r="3.2"/><circle class="bore" cx="130" cy="144" r="1.8"/><rect class="pad" x="116.8" y="67.7" width="6.4" height="6.3"/><circle class="pad" cx="120" cy="74" r="3.2"/><circle class="bore" cx="120" cy="74" r="1.8"/><rect class="pad" x="116.8" y="144" width="6.4" height="6.3"/><circle class="pad" cx="120" cy="144" r="3.2"/><circle class="bore" cx="120" cy="144" r="1.8"/><circle class="ring" cx="307.53" cy="86.6" r="6.69"/><circle class="bore" cx="307.53" cy="86.6" r="4.13"/><circle class="ring" cx="307.53" cy="131.48" r="6.69"/><circle class="bore" cx="307.53" cy="131.48" r="4.13"/><circle class="ring" cx="122.49" cy="86.6" r="6.69"/><circle class="bore" cx="122.49" cy="86.6" r="4.13"/><circle class="ring" cx="122.49" cy="131.48" r="6.69"/><circle class="bore" cx="122.49" cy="131.48" r="4.13"/><rect class="usb" x="293.35" y="93.29" width="27.17" height="31.5"/><g data-contact="LED" data-says="LED, the Pico's own light"><rect class="part" x="291.97" y="83.25" width="4.34" height="6.69"/><g class="glow" opacity="0"><rect class="red" x="291.97" y="83.25" width="4.34" height="6.69"/></g></g><text class="silk" x="286.66" y="86.6" font-size="4.6" transform="rotate(90 286.66 86.6)">LED</text><rect class="part" x="259.49" y="87.58" width="18.11" height="13.78"/><circle class="bore" cx="268.55" cy="94.47" r="5.12"/><text class="silk" x="250.83" y="94.47" font-size="4.6" transform="rotate(90 250.83 94.47)">BOOTSEL</text><rect class="chip" x="267.96" y="115.14" width="11.42" height="9.84"/><rect class="chip" x="268.55" y="127.94" width="10.24" height="7.08"/><rect class="part" x="285.28" y="115.34" width="5.12" height="8.66"/><rect class="part" x="259.3" y="115.34" width="5.12" height="8.66"/><rect class="chip" x="229.18" y="89.35" width="11.81" height="8.66"/><rect class="chip" x="199.65" y="94.87" width="27.56" height="27.55"/><circle class="part" cx="223.27" cy="98.8" r="1.77"/><text class="silk" x="213.43" y="108.64" font-size="5.2">RP2040</text><rect class="part" x="231.34" y="106.77" width="4.34" height="2.17"/><rect class="part" x="231.34" y="110.91" width="4.34" height="2.16"/><rect class="part" x="231.34" y="115.04" width="4.34" height="2.17"/><rect class="part" x="231.34" y="119.18" width="4.34" height="2.16"/><rect class="part" x="231.34" y="123.31" width="4.34" height="2.17"/><rect class="part" x="231.34" y="127.44" width="4.34" height="2.17"/><rect class="part" x="231.34" y="131.58" width="4.34" height="2.16"/><rect class="part" x="174.85" y="93.29" width="8.66" height="12.6"/><text class="silk name" x="152.01" y="109.04" font-size="13">Pico</text><rect class="pad" x="114.61" y="96.24" width="7.09" height="5.91"/><circle class="bore" cx="120.52" cy="99.2" r="1.97"/><rect class="pad" x="114.61" y="106.09" width="7.09" height="5.9"/><circle class="bore" cx="120.52" cy="109.04" r="1.97"/><rect class="pad" x="114.61" y="115.93" width="7.09" height="5.9"/><circle class="bore" cx="120.52" cy="118.88" r="1.97"/></g><g class="card"><rect class="strip" x="115" y="58.8" width="200" height="8"/><rect class="strip" x="115" y="151.2" width="200" height="8"/><g class="pin" data-contact="GP0" data-says="GP0, pin 1"><rect class="over" x="305.2" y="58.8" width="9.6" height="19.2"/><text class="" x="310" y="62.8" font-size="5" transform="rotate(-90 310 62.8)">GP0</text></g><g class="pin" data-contact="GP1" data-says="GP1, pin 2"><rect class="over" x="295.2" y="58.8" width="9.6" height="19.2"/><text class="" x="300" y="62.8" font-size="5" transform="rotate(-90 300 62.8)">GP1</text></g><g class="pin" data-says="GND, pin 3"><rect class="over" x="285.2" y="58.8" width="9.6" height="19.2"/><text class="ground" x="290" y="62.8" font-size="5" transform="rotate(-90 290 62.8)">GND</text></g><g class="pin" data-contact="GP2" data-says="GP2, pin 4"><rect class="over" x="275.2" y="58.8" width="9.6" height="19.2"/><text class="" x="280" y="62.8" font-size="5" transform="rotate(-90 280 62.8)">GP2</text></g><g class="pin" data-contact="GP3" data-says="GP3, pin 5"><rect class="over" x="265.2" y="58.8" width="9.6" height="19.2"/><text class="" x="270" y="62.8" font-size="5" transform="rotate(-90 270 62.8)">GP3</text></g><g class="pin" data-contact="GP4" data-says="GP4, pin 6"><rect class="over" x="255.2" y="58.8" width="9.6" height="19.2"/><text class="" x="260" y="62.8" font-size="5" transform="rotate(-90 260 62.8)">GP4</text></g><g class="pin" data-contact="GP5" data-says="GP5, pin 7"><rect class="over" x="245.2" y="58.8" width="9.6" height="19.2"/><text class="" x="250" y="62.8" font-size="5" transform="rotate(-90 250 62.8)">GP5</text></g><g class="pin" data-says="GND, pin 8"><rect class="over" x="235.2" y="58.8" width="9.6" height="19.2"/><text class="ground" x="240" y="62.8" font-size="5" transform="rotate(-90 240 62.8)">GND</text></g><g class="pin" data-contact="GP6" data-says="GP6, pin 9"><rect class="over" x="225.2" y="58.8" width="9.6" height="19.2"/><text class="" x="230" y="62.8" font-size="5" transform="rotate(-90 230 62.8)">GP6</text></g><g class="pin" data-contact="GP7" data-says="GP7, pin 10"><rect class="over" x="215.2" y="58.8" width="9.6" height="19.2"/><text class="" x="220" y="62.8" font-size="5" transform="rotate(-90 220 62.8)">GP7</text></g><g class="pin" data-contact="GP8" data-says="GP8, pin 11"><rect class="over" x="205.2" y="58.8" width="9.6" height="19.2"/><text class="" x="210" y="62.8" font-size="5" transform="rotate(-90 210 62.8)">GP8</text></g><g class="pin" data-contact="GP9" data-says="GP9, pin 12"><rect class="over" x="195.2" y="58.8" width="9.6" height="19.2"/><text class="" x="200" y="62.8" font-size="5" transform="rotate(-90 200 62.8)">GP9</text></g><g class="pin" data-says="GND, pin 13"><rect class="over" x="185.2" y="58.8" width="9.6" height="19.2"/><text class="ground" x="190" y="62.8" font-size="5" transform="rotate(-90 190 62.8)">GND</text></g><g class="pin" data-contact="GP10" data-says="GP10, pin 14"><rect class="over" x="175.2" y="58.8" width="9.6" height="19.2"/><text class="" x="180" y="62.8" font-size="5" transform="rotate(-90 180 62.8)">GP10</text></g><g class="pin" data-contact="GP11" data-says="GP11, pin 15"><rect class="over" x="165.2" y="58.8" width="9.6" height="19.2"/><text class="" x="170" y="62.8" font-size="5" transform="rotate(-90 170 62.8)">GP11</text></g><g class="pin" data-contact="GP12" data-says="GP12, pin 16"><rect class="over" x="155.2" y="58.8" width="9.6" height="19.2"/><text class="" x="160" y="62.8" font-size="5" transform="rotate(-90 160 62.8)">GP12</text></g><g class="pin" data-contact="GP13" data-says="GP13, pin 17"><rect class="over" x="145.2" y="58.8" width="9.6" height="19.2"/><text class="" x="150" y="62.8" font-size="5" transform="rotate(-90 150 62.8)">GP13</text></g><g class="pin" data-says="GND, pin 18"><rect class="over" x="135.2" y="58.8" width="9.6" height="19.2"/><text class="ground" x="140" y="62.8" font-size="5" transform="rotate(-90 140 62.8)">GND</text></g><g class="pin" data-contact="GP14" data-says="GP14, pin 19"><rect class="over" x="125.2" y="58.8" width="9.6" height="19.2"/><text class="" x="130" y="62.8" font-size="5" transform="rotate(-90 130 62.8)">GP14</text></g><g class="pin" data-contact="GP15" data-says="GP15, pin 20"><rect class="over" x="115.2" y="58.8" width="9.6" height="19.2"/><text class="" x="120" y="62.8" font-size="5" transform="rotate(-90 120 62.8)">GP15</text></g><g class="pin" data-says="VBUS, pin 40"><rect class="over" x="305.2" y="140" width="9.6" height="19.2"/><text class="" x="310" y="155.2" font-size="5" transform="rotate(-90 310 155.2)">VBUS</text></g><g class="pin" data-says="VSYS, pin 39"><rect class="over" x="295.2" y="140" width="9.6" height="19.2"/><text class="" x="300" y="155.2" font-size="5" transform="rotate(-90 300 155.2)">VSYS</text></g><g class="pin" data-says="GND, pin 38"><rect class="over" x="285.2" y="140" width="9.6" height="19.2"/><text class="ground" x="290" y="155.2" font-size="5" transform="rotate(-90 290 155.2)">GND</text></g><g class="pin" data-says="3V3_EN, pin 37"><rect class="over" x="275.2" y="140" width="9.6" height="19.2"/><text class="" x="280" y="155.2" font-size="5" transform="rotate(-90 280 155.2)">EN</text></g><g class="pin" data-says="3V3(OUT), pin 36"><rect class="over" x="265.2" y="140" width="9.6" height="19.2"/><text class="" x="270" y="155.2" font-size="5" transform="rotate(-90 270 155.2)">3V3</text></g><g class="pin" data-says="ADC_VREF, pin 35"><rect class="over" x="255.2" y="140" width="9.6" height="19.2"/><text class="" x="260" y="155.2" font-size="5" transform="rotate(-90 260 155.2)">VREF</text></g><g class="pin" data-contact="GP28" data-says="GP28, pin 34"><rect class="over" x="245.2" y="140" width="9.6" height="19.2"/><text class="" x="250" y="155.2" font-size="5" transform="rotate(-90 250 155.2)">GP28</text></g><g class="pin" data-says="GND, pin 33"><rect class="over" x="235.2" y="140" width="9.6" height="19.2"/><text class="ground" x="240" y="155.2" font-size="5" transform="rotate(-90 240 155.2)">GND</text></g><g class="pin" data-contact="GP27" data-says="GP27, pin 32"><rect class="over" x="225.2" y="140" width="9.6" height="19.2"/><text class="" x="230" y="155.2" font-size="5" transform="rotate(-90 230 155.2)">GP27</text></g><g class="pin" data-contact="GP26" data-says="GP26, pin 31"><rect class="over" x="215.2" y="140" width="9.6" height="19.2"/><text class="" x="220" y="155.2" font-size="5" transform="rotate(-90 220 155.2)">GP26</text></g><g class="pin" data-says="RUN, pin 30"><rect class="over" x="205.2" y="140" width="9.6" height="19.2"/><text class="" x="210" y="155.2" font-size="5" transform="rotate(-90 210 155.2)">RUN</text></g><g class="pin" data-contact="GP22" data-says="GP22, pin 29"><rect class="over" x="195.2" y="140" width="9.6" height="19.2"/><text class="" x="200" y="155.2" font-size="5" transform="rotate(-90 200 155.2)">GP22</text></g><g class="pin" data-says="GND, pin 28"><rect class="over" x="185.2" y="140" width="9.6" height="19.2"/><text class="ground" x="190" y="155.2" font-size="5" transform="rotate(-90 190 155.2)">GND</text></g><g class="pin" data-contact="GP21" data-says="GP21, pin 27"><rect class="over" x="175.2" y="140" width="9.6" height="19.2"/><text class="" x="180" y="155.2" font-size="5" transform="rotate(-90 180 155.2)">GP21</text></g><g class="pin" data-contact="GP20" data-says="GP20, pin 26"><rect class="over" x="165.2" y="140" width="9.6" height="19.2"/><text class="" x="170" y="155.2" font-size="5" transform="rotate(-90 170 155.2)">GP20</text></g><g class="pin" data-contact="GP19" data-says="GP19, pin 25"><rect class="over" x="155.2" y="140" width="9.6" height="19.2"/><text class="" x="160" y="155.2" font-size="5" transform="rotate(-90 160 155.2)">GP19</text></g><g class="pin" data-contact="GP18" data-says="GP18, pin 24"><rect class="over" x="145.2" y="140" width="9.6" height="19.2"/><text class="" x="150" y="155.2" font-size="5" transform="rotate(-90 150 155.2)">GP18</text></g><g class="pin" data-says="GND, pin 23"><rect class="over" x="135.2" y="140" width="9.6" height="19.2"/><text class="ground" x="140" y="155.2" font-size="5" transform="rotate(-90 140 155.2)">GND</text></g><g class="pin" data-contact="GP17" data-says="GP17, pin 22"><rect class="over" x="125.2" y="140" width="9.6" height="19.2"/><text class="" x="130" y="155.2" font-size="5" transform="rotate(-90 130 155.2)">GP17</text></g><g class="pin" data-contact="GP16" data-says="GP16, pin 21"><rect class="over" x="115.2" y="140" width="9.6" height="19.2"/><text class="" x="120" y="155.2" font-size="5" transform="rotate(-90 120 155.2)">GP16</text></g></g><path class="wire" d="M140 54L140 41L150 41L150 34"/><path class="tip" d="M140 54h0M150 34h0"/><g data-part="light"><path class="wire signal" d="M120 54L120 49.5L90 49.5L90 54"/><path class="tip signal" d="M120 54h0M90 54h0"/><path class="wire" d="M50 54L50 34"/><path class="tip" d="M50 54h0M50 34h0"/><path class="lead" d="M90 64L60 64L60 84"/><path class="lead" d="M50 64L50 84"/><rect class="resistor" x="66" y="60.2" width="18" height="7.6"/><rect class="band" x="78.5" y="60.2" width="2" height="7.6"/><rect class="band" x="74.5" y="60.2" width="2" height="7.6"/><rect class="band red" x="70.5" y="60.2" width="2" height="7.6"/><circle class="bulb" cx="55" cy="84" r="10"/><g class="glow" opacity="0"><g transform="translate(55 84) rotate(0)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(30)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(60)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(90)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(120)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(150)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(180)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(210)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(240)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(270)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(300)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><g transform="translate(55 84) rotate(330)"><path class="red" d="M-2.6 -14L0 -29L2.6 -14Z"/></g><circle class="bulb red" cx="55" cy="84" r="10"/></g><path class="shine" d="M50 82.5A5.5 5.5 0 0 1 54.5 78.4"/></g><g data-part="button" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire" d="M20 54L20 41L30 41L30 34"/><path class="tip" d="M20 54h0M30 34h0"/><path class="lead" d="M40 94L40 124"/><path class="lead" d="M20 94L20 124"/><rect class="body" x="17.5" y="96.5" width="25" height="25"/><circle class="cap" cx="30" cy="109" r="8.2"/></g><g data-part="potentiometer" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire" d="M240 164L240 184"/><path class="tip" d="M240 164h0M240 184h0"/><path class="wire hot" d="M270 164L270 194"/><path class="tip hot" d="M270 164h0M270 194h0"/><path class="wire" d="M50 164L50 184"/><path class="tip" d="M50 164h0M50 184h0"/><path class="wire hot" d="M90 164L90 194"/><path class="tip hot" d="M90 164h0M90 194h0"/><path class="lead" d="M90 164L90 154"/><path class="lead" d="M70 164L70 154"/><path class="lead" d="M50 164L50 154"/><rect class="body" x="45" y="137" width="50" height="21.5"/><g transform="translate(70 137) rotate(-135)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(-108)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(-81)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(-54)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(-27)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(0)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(27)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(54)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(81)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(108)"><path class="tick" d="M0 -26.5V-30"/></g><g transform="translate(70 137) rotate(135)"><path class="tick" d="M0 -26.5V-30"/></g><circle class="cap" cx="70" cy="137" r="23.5"/><g transform="translate(70 137)"><path class="hand" d="M0 -5V-19"/></g></g><g data-part="buzzer" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire" d="M240 164L240 184"/><path class="tip" d="M240 164h0M240 184h0"/><path class="wire" d="M60 164L60 184"/><path class="tip" d="M60 164h0M60 184h0"/><path class="lead" d="M90 164L90 144"/><path class="lead" d="M60 164L60 144"/><circle class="body" cx="75" cy="137" r="23"/><circle class="ring" cx="75" cy="137" r="19.5"/><circle class="mouth" cx="75" cy="137" r="3.5"/><g class="glow" opacity="0"><circle class="body" cx="75" cy="137" r="4"/><path class="wave" transform="translate(75 137)" d="M23.38 -13.5A27 27 0 0 1 23.38 13.5M-23.38 -13.5A27 27 0 0 0 -23.38 13.5M27.71 -16A32 32 0 0 1 27.71 16M-27.71 -16A32 32 0 0 0 -27.71 16"/></g><text class="pitch" x="75" y="134.5" font-size="17"></text><text class="hertz" x="75" y="148" font-size="6"></text></g><g data-part="dht11" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire" d="M240 164L240 184"/><path class="tip" d="M240 164h0M240 184h0"/><path class="wire hot" d="M270 164L270 194"/><path class="tip hot" d="M270 164h0M270 194h0"/><path class="wire hot" d="M60 164L60 194"/><path class="tip hot" d="M60 164h0M60 194h0"/><path class="wire" d="M90 164L90 184"/><path class="tip" d="M90 164h0M90 184h0"/><path class="lead" d="M90 164L90 154"/><path class="lead" d="M80 164L80 154"/><path class="lead" d="M70 164L70 154"/><path class="lead" d="M60 164L60 154"/><rect class="body" x="50" y="116.5" width="47" height="41.5"/><rect class="slot" x="53.5" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="67" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="67" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="67" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="139.1" width="9.5" height="3.2"/><rect class="slot" x="67" y="139.1" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="139.1" width="9.5" height="3.2"/><text class="silk" x="73.5" y="150.5" font-size="9">DHT11</text></g><g data-part="dht22" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire" d="M240 164L240 184"/><path class="tip" d="M240 164h0M240 184h0"/><path class="wire hot" d="M270 164L270 194"/><path class="tip hot" d="M270 164h0M270 194h0"/><path class="wire hot" d="M60 164L60 194"/><path class="tip hot" d="M60 164h0M60 194h0"/><path class="wire" d="M90 164L90 184"/><path class="tip" d="M90 164h0M90 184h0"/><path class="lead" d="M90 164L90 154"/><path class="lead" d="M80 164L80 154"/><path class="lead" d="M70 164L70 154"/><path class="lead" d="M60 164L60 154"/><rect class="body" x="50" y="116.5" width="47" height="41.5"/><rect class="slot" x="53.5" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="67" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="120.5" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="67" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="126.7" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="67" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="132.9" width="9.5" height="3.2"/><rect class="slot" x="53.5" y="139.1" width="9.5" height="3.2"/><rect class="slot" x="67" y="139.1" width="9.5" height="3.2"/><rect class="slot" x="80.5" y="139.1" width="9.5" height="3.2"/><text class="silk" x="73.5" y="150.5" font-size="9">DHT22</text></g><g data-part="screen" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire signal"/><path class="tip signal"/><path class="wire hot" d="M270 164L270 194"/><path class="tip hot" d="M270 164h0M270 194h0"/><path class="wire hot" d="M30 194L6 194L6 24L30 24"/><path class="tip hot" d="M30 194h0M30 24h0"/><path class="wire hot" d="M50 24L50 -8"/><path class="tip hot" d="M50 24h0M50 -8h0"/><path class="wire" d="M70 34L70 -8"/><path class="tip" d="M70 34h0M70 -8h0"/><rect class="plate" x="26" y="-176" width="284" height="168"/><rect class="glass" x="33" y="-169" width="270" height="142"/><circle class="pad" cx="50" cy="-8" r="4.2"/><text x="50" y="-19" font-size="7">VCC</text><circle class="pad" cx="70" cy="-8" r="4.2"/><text x="70" y="-19" font-size="7">GND</text><circle class="pad" cx="90" cy="-8" r="4.2"/><text x="90" y="-19" font-size="7">SCL</text><circle class="pad" cx="110" cy="-8" r="4.2"/><text x="110" y="-19" font-size="7">SDA</text><path class="dots" transform="translate(40 -162) scale(2)"/></g><g data-part="strip" class="away"><path class="wire signal"/><path class="tip signal"/><path class="wire hot" d="M310 164L310 223"/><path class="tip hot" d="M310 164h0M310 223h0"/><path class="wire" d="M290 164L290 223"/><path class="tip" d="M290 164h0M290 223h0"/><rect class="tape"/><circle class="pad" cx="310" cy="223" r="4.2"/><circle class="pad" cx="290" cy="223" r="4.2"/><circle class="pad" cx="270" cy="223" r="4.2"/><g class="leds"><g class="led"><rect x="1" y="1" width="8" height="8"/><circle cx="5" cy="5" r="3.2" fill="#000"/></g></g></g></svg></div></div>
+    <section class="heard" aria-label="What the board shows"><p id="shows"></p></section>
+    <div class="below"><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label></div>
+  </div>
+  <div class="heard" id="voice" role="log" aria-label="What is new"></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play sounds on a T-Deck's speaker | SML/M</title>
+<meta name="description" content="Play notes and sounds on the loudspeaker of a LilyGO T-Deck with the library sound.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/sounds/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#sounds-from-a-t-decks-speaker">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#three-ways-to-make-a-sound">Three ways to make a sound</a></li>
+<li><a href="#two-ways-to-play-it-and-one-to-stop-it">Two ways to play it, and one to stop it</a></li>
+<li><a href="#the-keys-as-a-piano">The keys as a piano</a></li>
+<li><a href="#a-sound-that-goes-on-beside-your-program">A sound that goes on beside your program</a></li>
+<li><a href="#what-it-cannot-do">What it cannot do</a></li></ul></details></div>
+  <article>
+<h1 id="sounds-from-a-t-decks-speaker">Sounds from a T-Deck's speaker</h1>
+<p>The LilyGO T-Deck has a small loudspeaker of its own. This plays one note on it, for half a second:</p>
+<pre>libraries = [&quot;sound&quot;]
+
+<b>[devices]</b>
+speaker = &quot;SPEAKER&quot;</pre>
+<pre><b>fun</b> main {speaker : Sound.speaker} = Sound.play (speaker, Sound.tone (440, 500))</pre>
+<p><code>Sound.tone (440, 500)</code> is a sound: a pitch of 440 hertz, for 500 thousandths of a second. <code>Sound.play</code> plays it and
+returns when it is over.</p>
+<p><b>It needs a board with a speaker of its own,</b> and today that is the <a href="../../boards/t-deck/">T-Deck</a>. There is nothing to wire.
+For a buzzer that you put on a pin, on any board, there is another library, <code>tone</code>: <a href="../tones/">Playing a tune</a>.</p>
+<p><b>Tried:</b> the piano below and the sounds of the game <code>wall</code> were heard on a T-Deck. The other programs of this page were run beside a made-up speaker.</p>
+<h2 id="three-ways-to-make-a-sound">Three ways to make a sound</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>You hear</th></tr></thead>
+<tbody><tr><td><code>Sound.tone (880, 40)</code></td><td>A short beep: a pitch in hertz, and a length in thousandths of a second</td></tr>
+<tr><td><code>Sound.sweep (600, 150, 200)</code></td><td>A fall from 600 hertz to 150, in 200 thousandths of a second</td></tr>
+<tr><td><code>Sound.row [Sound.tone (523, 100), Sound.tone (659, 100)]</code></td><td>One sound after another, with no gap</td></tr></tbody></table></div>
+<ul>
+<li>A pitch goes from 20 to 4,000 hertz. One below or above is held to these.</li>
+<li><code>Sound.tone (0, 50)</code> is a rest. Two tones of one pitch in a row sound nearly as one, so put a short rest between them.</li>
+<li>A <code>row</code> is a sound too, so it can stand in another <code>row</code>.</li>
+<li>A sound is a value. Give it a name at the top of your program, and play it as often as you like.</li>
+</ul>
+<h2 id="two-ways-to-play-it-and-one-to-stop-it">Two ways to play it, and one to stop it</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It returns</th></tr></thead>
+<tbody><tr><td><code>Sound.play (speaker, sound)</code></td><td>When the sound is over</td></tr>
+<tr><td><code>Sound.start (speaker, sound)</code></td><td>At once, and the sound goes on by itself</td></tr>
+<tr><td><code>Sound.stop speaker</code></td><td>At once, and the speaker falls silent</td></tr></tbody></table></div>
+<ul>
+<li><b>The speaker plays one sound at a time, and the newest wins.</b> <code>play</code> and <code>start</code> cut off what still sounds.</li>
+<li><code>Sound.start</code> is for a game or another loop that must not stand still, as in
+<a href="../../tutorials/small-games/#a-game-in-color-on-the-t-deck"><code>examples/wall</code></a>. It hands the sound to the speaker, which has
+room for a quarter of a second. With a longer sound it waits until the last part of it has found room.</li>
+<li>A sound that was started is still played to its end when your program ends. To have it cut off there, write
+<code>speaker = { at = &quot;SPEAKER&quot;, end = &quot;cut&quot; }</code>.</li>
+</ul>
+<h2 id="the-keys-as-a-piano">The keys as a piano</h2>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/piano/piano.sml"><code>examples/piano</code></a>. Each key of the T-Deck starts a note, and the space bar an
+alarm that goes up and down. A key that has no note makes it silent.</p>
+<pre>libraries = [&quot;keyboard&quot;, &quot;sound&quot;]
+
+<b>[devices]</b>
+keys = { at = &quot;INTERNAL&quot;, address = 0x55 }
+speaker = &quot;SPEAKER&quot;</pre>
+<pre><i>(* The T-Deck's keys are a piano.  A to K are its white keys from one C to the next, and W,</i>
+<i>   E, T, Y and U the black ones between them.  The space bar is an alarm. *)</i>
+
+<i>(* A pitch in hertz, for a fifth of a second. *)</i>
+<b>fun</b> note pitch = SOME (Sound.tone (pitch, 200))
+
+<b>val</b> alarm = Sound.row [Sound.sweep (500, 1500, 120), Sound.sweep (1500, 500, 120)]
+
+<i>(* The sound of a key, or NONE for a key that has no note. *)</i>
+<b>fun</b> soundOf key =
+  <b>case</b> key <b>of</b>
+    #&quot;a&quot; =&gt; note 262 | #&quot;w&quot; =&gt; note 277 | #&quot;s&quot; =&gt; note 294 | #&quot;e&quot; =&gt; note 311
+  | #&quot;d&quot; =&gt; note 330 | #&quot;f&quot; =&gt; note 349 | #&quot;t&quot; =&gt; note 370 | #&quot;g&quot; =&gt; note 392
+  | #&quot;y&quot; =&gt; note 415 | #&quot;h&quot; =&gt; note 440 | #&quot;u&quot; =&gt; note 466 | #&quot;j&quot; =&gt; note 494
+  | #&quot;k&quot; =&gt; note 523
+  | #&quot; &quot; =&gt; SOME alarm
+  | _ =&gt; NONE
+
+<i>(* Each key stops the sound before it. *)</i>
+<b>fun</b> run (keys, speaker) =
+  ( <b>case</b> soundOf (Keyboard.key keys) <b>of</b>
+      SOME sound =&gt; Sound.start (speaker, sound)
+    | NONE =&gt; Sound.stop speaker
+  ; run (keys, speaker) )
+
+<b>fun</b> main {keys : Keyboard.tdeck, speaker : Sound.speaker} = run (keys, speaker)</pre>
+<p><code>Keyboard.key</code> waits for the next key: <a href="../keyboard/">Reading a keyboard</a>.</p>
+<h2 id="a-sound-that-goes-on-beside-your-program">A sound that goes on beside your program</h2>
+<p>A siren that does not end needs somebody who starts it again. Give it a process of its own, and the rest of the
+program goes on beside it:</p>
+<pre>libraries = [&quot;sound&quot;]
+
+<b>[devices]</b>
+speaker = &quot;SPEAKER&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;siren&quot;</pre>
+<pre><b>val</b> alarm = Sound.row [Sound.sweep (500, 1500, 400), Sound.sweep (1500, 500, 400)]
+
+<b>fun</b> siren {speaker : Sound.speaker} =
+  ( Sound.play (speaker, alarm)
+  ; siren {speaker = speaker} )
+
+<b>fun</b> count n =
+  ( Log.line (Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (n + 1) )
+
+<b>fun</b> main () = count 1</pre>
+<p>It says <code>1</code>, <code>2</code>, <code>3</code> and so on, one in a second, while the siren sounds. A program that writes one <code>[[process]]</code> table
+writes them all. <a href="../waiting/">Waiting for messages</a> tells how two processes talk, as when one is to tell the other which
+sound to play.</p>
+<h2 id="what-it-cannot-do">What it cannot do</h2>
+<ul>
+<li><b>No recordings.</b> A voice or a tune from a file is not in this release.</li>
+<li><b>No two sounds at once,</b> and no word for how loud a sound is. The library keeps every sound well below the loudest
+that the speaker's amplifier can make.</li>
+<li><b>Other processes that compute for long</b> can leave a gap in a sound that is longer than a quarter of a second, when the
+one that plays gets its turn too late.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

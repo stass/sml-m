@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensors on two wires: I2C | SML/M</title>
+<meta name="description" content="Join a sensor or a display by SDA and SCL, find its address, and read and write its registers.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/i2c/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#sensors-on-two-wires-i2c">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-sensor-of-motion">A sensor of motion</a></li>
+<li><a href="#wiring">Wiring</a></li>
+<li><a href="#the-project-file">The project file</a></li>
+<li><a href="#a-faster-bus">A faster bus</a></li>
+<li><a href="#asking-a-part">Asking a part</a></li>
+<li><a href="#a-parts-registers-in-one-call">A part's registers in one call</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="sensors-on-two-wires-i2c">Sensors on two wires: I2C</h1>
+<p>Many small sensors and displays are wired to a board by two wires, one for data and one
+for a clock, beside power and ground. The two wires are a bus: several parts share them,
+and each has a number, its address, that its maker gave it.</p>
+<h2 id="a-sensor-of-motion">A sensor of motion</h2>
+<p>This program reads an MPU6050, a sensor of motion, by the library <code>mpu6050</code>:</p>
+<pre><b>fun</b> main {imu : Mpu6050.sensor} =
+  <b>let</b> <b>val</b> {x, y, z} = Mpu6050.acceleration imu <b>in</b>
+    Log.line (Int.toString x ^ &quot; &quot; ^ Int.toString y ^ &quot; &quot; ^ Int.toString z)
+  <b>end</b></pre>
+<pre>libraries = [&quot;mpu6050&quot;]
+
+<b>[devices]</b>
+imu = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<p><code>smlm run</code> puts it on the board and shows how the sensor is pulled along each of its three axes, in
+thousandths of the earth's pull. One that lies flat on the table says something near
+<code>main: 0 0 1000</code>. A minus sign is written <code>~</code>.</p>
+<ul>
+<li><b>The call waits for the sensor</b>, and the next line of the program does not run before there are
+numbers. Where the sensor does not answer it says one line, such as
+<code>main: no motion sensor answers: look at its four wires, then at its address</code>, and tries again
+each second until it does. Then the program goes on by itself.</li>
+<li>Each call finds and wakes the sensor anew, which takes a fifth of a second.</li>
+<li>That is right for a program that does nothing but this. One that has other work or reads faster
+uses two calls. <code>Mpu6050.start imu</code> finds and wakes the sensor once and gives <code>Ok started</code>, and
+<code>Mpu6050.read started</code> then gives <code>Ok {x, y, z}</code> at once. Each makes one try and gives an <code>Err</code>
+where the sensor does not answer. <a href="https://github.com/stass/sml-m/blob/master/examples/tilt/tilt.sml"><code>examples/tilt</code></a> colors a strip
+of LEDs so, up to 50 times a second, by how the sensor is tilted, and makes the strip red while
+the sensor is away.</li>
+</ul>
+<p>The other libraries for parts on this bus: an
+<a href="../../boards/microbit/#a-marble-that-rolls">LSM303AGR</a>, the motion sensor inside a micro:bit V2, a
+<a href="../climate/#a-bme280-the-pressure-of-the-air-too">BME280</a> for the air, a <a href="../light/">VEML7700</a> for light, a
+<a href="../clock/">DS3231</a> for the date and the time, a <a href="../lcd/">character display</a>. A part that no library knows takes
+<a href="#a-parts-registers-in-one-call">a few lines more</a>.</p>
+<p>Read so far: the motion sensor inside a micro:bit V2, the keyboard of a
+<a href="../../boards/t-deck/">T-Deck Plus</a>, and on a Raspberry Pi Pico W a board from a kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards bear one, and the
+library takes those that tell acceleration as an MPU6050 does. No part has been tried on the
+micro:bit's bus at the edge.</p>
+<p>A small screen is wired in the same way, and the library <code>screen</code> draws on it:
+<a href="../screens/">text and pictures on a small screen</a>.</p>
+<h2 id="wiring">Wiring</h2>
+<p>With an MPU6050 on a small board of its own:</p>
+<div class="table"><table><thead><tr><th>Sensor</th><th>KB2040</th><th>Raspberry Pi Pico</th></tr></thead>
+<tbody><tr><td>VCC</td><td>3V</td><td>3V3</td></tr>
+<tr><td>GND</td><td>GND</td><td>GND</td></tr>
+<tr><td>SDA</td><td>SDA</td><td>GP4</td></tr>
+<tr><td>SCL</td><td>SCL</td><td>GP5</td></tr></tbody></table></div>
+<p>Use 3.3 V, never 5 V: a sensor's board that is fed 5 V may pull the wires up to 5 V, which
+the chip does not bear.</p>
+<p>The two wires need resistors that pull them up. Almost every sensor sold on a board of its
+own has them. A KB2040 and a Pico turn on weak ones inside the chip as well, which do for short wires
+at the usual speed, and not for <a href="#a-faster-bus">the fast one</a>.</p>
+<h2 id="the-project-file">The project file</h2>
+<pre><b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<p><code>I2C</code> is the bus on the pads where the board expects it. The name is the same on every
+board that has a bus, so the file need not change with the board:</p>
+<div class="table"><table><thead><tr><th>Board</th><th>Data</th><th>Clock</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico, Pico W</td><td>GP4</td><td>GP5</td></tr>
+<tr><td>KB2040</td><td>SDA</td><td>SCL</td></tr>
+<tr><td>Feather RP2040 DVI</td><td>SDA</td><td>SCL</td></tr>
+<tr><td>micro:bit V2</td><td>P20</td><td>P19</td></tr></tbody></table></div>
+<p>The micro:bit V2 has a second bus, <code>INTERNAL</code>, inside the board. Its motion sensor is there:
+<code>{ at = &quot;INTERNAL&quot;, address = 0x19 }</code>, and nothing has to be wired.
+<a href="https://github.com/stass/sml-m/blob/master/examples/marble/marble.sml"><code>examples/marble</code></a> reads it, by the library <code>lsm303agr</code>.</p>
+<p>On a Pico, a KB2040 or a Feather, name other pads by the two, the data pad first:
+<code>at = &quot;GP0/GP1&quot;</code>. Not every two pads make
+a bus. A name that the board does not have is refused, with the list of those it has.</p>
+<p>Two parts on one bus are two lines with the same <code>at</code> and two addresses. A bus has
+up to four parts, and runs at 100 kHz unless <a href="#a-faster-bus">all of them ask for more</a>. A program can have one bus, and on the micro:bit V2 two.</p>
+<h2 id="a-faster-bus">A faster bus</h2>
+<p>A bus runs at 100,000 bits a second, which every part bears. A display wants more: a picture for one
+of 128 by 64 dots takes about 95 ms at that speed and 25 ms at four times it. A part whose data
+sheet says 400 kHz, or &quot;fast mode&quot;, may say so in its line:</p>
+<pre>screen = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<ul>
+<li><code>speed</code> is the fastest that the part bears: <code>400000</code>, or <code>100000</code>, which is also what a line
+without it means. There is nothing between the two.</li>
+<li>All parts of a bus run at one speed, the slowest that any of them states. A screen with
+<code>speed = 400000</code> beside a sensor without it runs at 100000. For the fast speed write it on every
+part of the bus.</li>
+<li>A part that is wired to the bus and has no line in the file hears it too. So all that is wired
+has to bear the speed.</li>
+<li>The two wires need resistors for it, of 4.7 kilohms or less from each to 3.3 V. Most parts on a
+board of their own have them, and so has the micro:bit's edge. A bare chip on a Pico or a KB2040
+has none: put two in, or stay at the usual speed. Keep the wires short, a hand's width.</li>
+<li>The micro:bit's own <code>INTERNAL</code> bus runs at 100000 alone, and so does <code>I2C</code> on a Feather RP2040
+DVI: other parts of the board hear them. The Feather's other pairs of pads take both.</li>
+</ul>
+<p>If a part answers at 100000 and fails with <code>NoAnswer</code> or wrong values at 400000, the wires or the
+resistors are the first thing to look at. On a Raspberry Pi Pico W a motion sensor and a
+screen have run at 400000 together; no part has on another board.</p>
+<h2 id="asking-a-part">Asking a part</h2>
+<p>A part takes its time, so a program asks, does something else, and is told when there is an
+answer:</p>
+<ul>
+<li><code>I2c.exchange (sensor, count, write)</code> sends the bytes that <code>write</code> puts together and asks
+for <code>count</code> bytes back, up to 32 each way, and 8 on a <a href="../../boards/t-deck/">T-Deck</a>. <code>Ok ()</code>
+says that the question is on its way.</li>
+<li><code>Process.watch (sensor, inbox, Answered)</code> asks once, at the start, for a message at every
+answer. A first message comes at once, before any answer: <code>I2c.answer</code> is <code>Empty</code> then, and
+the program goes on waiting.</li>
+<li><code>I2c.answer (sensor, read)</code> takes the answer, and <code>read</code> sees its bytes.</li>
+</ul>
+<p>What a part wants to be sent, and what its answer means, is in its maker's data sheet.
+<a href="../bytes/">Bytes</a> shows how to write both down, between <code>&lt;&lt;</code> and <code>&gt;&gt;</code>. This asks an MPU6050 who it is once a second,
+by the number 0x75 of a register that holds 0x68, and
+is free for any other message meanwhile:</p>
+<pre><b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><b>datatype</b> message = Tick | Answered
+
+<b>fun</b> ask sensor =
+  I2c.exchange (sensor, 1, <b>fn</b> w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))
+
+<b>fun</b> answer sensor =
+  I2c.answer (sensor, <b>fn</b> reply =&gt; <b>case</b> reply <b>of</b> &lt;&lt;who:u8&gt;&gt; =&gt; SOME (U8.toInt who) | _ =&gt; NONE)
+
+<b>fun</b> run (sensor, inbox) =
+  ( <b>case</b> Process.receive inbox <b>of</b>
+      Tick =&gt; ignore (ask sensor)          <i>(* one that is refused is asked again *)</i>
+    | Answered =&gt;
+        (<b>case</b> answer sensor <b>of</b>
+           Ok (SOME who) =&gt; Log.line (Int.toString who)
+         | Ok NONE =&gt; ()
+         | Err I2c.Answer.Empty =&gt; ()
+         | Err _ =&gt; Log.line &quot;no answer&quot;)
+  ; run (sensor, inbox) )
+
+<b>fun</b> main ({sensor : I2c.device}, inbox) =
+  ( Process.watch (sensor, inbox, Answered)
+  ; Process.sendEvery (inbox, Time.fromSeconds 1, Tick)
+  ; run (sensor, inbox) )</pre>
+<p>It says <code>main: 104</code>, which is 0x68. A board with a relative of the MPU6050 says another number,
+such as <code>main: 112</code>.</p>
+<h2 id="a-parts-registers-in-one-call">A part's registers in one call</h2>
+<p>Most parts are read and set by numbered bytes, their registers. The library <code>registers</code> does
+it in one call that comes back with the answer, so a program needs no message and no state for
+it. This reads the temperature inside an MPU6050, the two bytes from its register 0x41:</p>
+<pre>libraries = [&quot;registers&quot;]
+
+<b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><i>(* It starts asleep, and measures once register 0x6B is told to.  Until its first</i>
+<i>   measurement it answers zeros, so it is given a tenth of a second. *)</i>
+<b>fun</b> wake sensor =
+  <b>let</b> <b>val</b>* () = Registers.write (sensor, 0wx6B, 0wx01)
+  <b>in</b> Ok (Process.sleep (Time.fromMilliseconds 100)) <b>end</b>
+
+<i>(* Thousandths of a degree Celsius, or what went wrong. *)</i>
+<b>fun</b> temperature sensor =
+  Registers.read (sensor, 0wx41, 2, <b>fn</b> reply =&gt;
+    <b>case</b> reply <b>of</b>
+      &lt;&lt;count:i16be&gt;&gt; =&gt; SOME (I16.toInt count * 1000 div 340 + 36530)
+    | _ =&gt; NONE)</pre>
+<ul>
+<li><code>Registers.read (part, register, count, make)</code> reads <code>count</code> bytes, up to 32, from a
+register on. <code>make</code> sees them and gives <code>SOME</code> value, or <code>NONE</code> where they cannot be this
+part's.</li>
+<li><code>Registers.write (part, register, value)</code> sets one register. <code>Ok ()</code> says that the part has
+acknowledged it.</li>
+<li>Both answer <code>Err Registers.NoAnswer</code> where the part did not acknowledge, <code>Err Registers.Bus</code>
+where the bus failed or did not end in time, and <code>read</code> answers <code>Err Registers.Unexpected</code>
+where <code>make</code> gave <code>NONE</code>. After any of them set the part up again from its start.</li>
+<li>A part that answers is not yet a part that measures. From the moment it has power
+until its first measurement, this one answers zeros, which here would be 36.53 degrees. So wait as its data sheet says, and wake it again
+if it may have lost its power.</li>
+<li>All wait by sleeping. A message that comes meanwhile is there afterwards, and other
+processes run on. An answer of <code>I2c.exchange</code> that the program itself did not take is lost.</li>
+</ul>
+<p>Ask with <code>I2c.exchange</code>, as above, where the process has something else to do until the answer
+comes.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>Answer</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>I2c.Answer.Empty</code></td><td>Nothing: there is no answer yet. The first message of a watch always meets it</td></tr>
+<tr><td><code>I2c.Answer.NoAnswer</code></td><td>Nobody has this address: the part has no power, the two wires are the wrong way round, or the address is another (an MPU6050 whose AD0 is high is 0x69)</td></tr>
+<tr><td><code>I2c.Answer.Timeout</code></td><td>A part held the clock for longer than 50 ms</td></tr>
+<tr><td><code>I2c.Answer.Unavailable</code></td><td>A wire is held low: it touches ground, or a part does not let go of it. A part that a restart of the board cut off in the middle of a byte is not told as this: the board frees it by itself, and the question then goes out</td></tr>
+<tr><td><code>I2c.Exchange.Busy</code></td><td>The last question has no answer yet, or its answer was not taken</td></tr></tbody></table></div>
+<p>The library says <code>NoAnswer</code> for the second row, and <code>Bus</code> for the third and the fourth.</p>
+<p><code>Mpu6050.acceleration</code> says these in words:</p>
+<div class="table"><table><thead><tr><th>Line</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no motion sensor answers: ...</code></td><td>The second row</td></tr>
+<tr><td><code>the motion sensor's wires fail: ...</code></td><td>The third and the fourth</td></tr>
+<tr><td><code>the part that answers is no known motion sensor: ...</code></td><td>The name on the chip: it is no MPU6050 nor one of its relatives. If the line comes now and then, the sensor loses its power: look at <code>VCC</code></td></tr></tbody></table></div>
+<p>After <code>Timeout</code>, <code>NoAnswer</code> or <code>Unavailable</code> nobody knows what the part did, and it may have
+done all that it was asked. So send again only what may be done twice: asking for a register, or
+setting one to a value. A write that steps a motor would step it twice, and a second read of a
+part's queue would lose what the first one took out.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What was tried on a real board | SML/M</title>
+<meta name="description" content="Which boards, examples, libraries and parts have been seen working with SML/M on real hardware, and which nobody has tried yet.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/tried/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#what-was-tried-on-a-real-board">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../" aria-current="true">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#boards">Boards</a></li>
+<li><a href="#examples">Examples</a></li>
+<li><a href="#libraries">Libraries</a></li>
+<li><a href="#what-needs-no-library">What needs no library</a></li></ul></details></div>
+  <article>
+<h1 id="what-was-tried-on-a-real-board">What was tried on a real board</h1>
+<p>SML/M is tested on computers that stand in for the boards, at every change. This page lists what
+was seen on a real one. <b>Whatever is not named here as tried was not tried</b>, and that does not
+mean that it fails: nobody has looked. If you try something, please tell us what you saw.</p>
+<ul>
+<li>An example, a library or a part is tried when a board ran it with every part that it needs joined. A program
+that ran with its sensor missing is not tried.</li>
+<li>&quot;An earlier form&quot; is one that has changed since the run. Where it was written anew, it is not tried.</li>
+<li>A board that says &quot;running&quot; shows that the program runs, and not that a light is lit. Where somebody
+looked, the line says so.</li>
+<li>The last column names the record of the run, for whoever works on SML/M: a file and its commit in the
+repository of records.</li>
+</ul>
+<h2 id="boards">Boards</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>Its files</th><th>Tried on a board</th><th>Record</th></tr></thead>
+<tbody><tr><td><a href="../../tutorials/first-steps/">Raspberry Pi Pico</a> or Pico W</td><td><code>smlmicro-0.1-dev-pico.uf2</code></td><td>Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried</td><td><code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code>, <code>records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac</code>, <code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942</code></td></tr>
+<tr><td><a href="../pico-2/">Raspberry Pi Pico 2</a></td><td><code>smlmicro-0.1-dev-pico2.uf2</code>, <code>smlmicro-0.1-dev-pico2-riscv.uf2</code></td><td><code>blink</code> runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet</td><td><code>records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe</code>, <code>records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031</code>, <code>records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4</code>, <code>records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e</code></td></tr>
+<tr><td><a href="../microbit/">BBC micro:bit V2</a></td><td><code>smlmicro-0.1-dev-microbit.hex</code>, <code>smlmicro-0.1-dev-microbit-bluetooth.hex</code></td><td>Programs run, and its motion sensor works. Over Bluetooth a laptop read <code>battery</code>, and another board connected to <code>thermometer</code>. Nobody has watched its lights yet</td><td><code>records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780</code>, <code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code>, <code>records:measurements/2026-12-27-microbit-i2c-after-a-restart.md@6b895d6</code>, <code>records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef</code></td></tr>
+<tr><td><a href="../t-deck/">LilyGO T-Deck</a></td><td><code>smlmicro-0.1-dev-t-deck.bin</code></td><td><code>smlm install</code> works on a T-Deck Plus, its keyboard, trackball and screen work, and the game <code>wall</code> was played on it</td><td><code>records:measurements/2026-12-31-a-faster-installation-on-a-t-deck.md@9217a3d</code>, <code>records:measurements/2026-12-31-installing-on-a-t-deck.md@7afbb70</code>, <code>records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a</code>, <code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><a href="../nrf54l15-pdk/">Nordic nRF54L15-PDK</a></td><td><code>smlmicro-0.1-dev-nrf54l15-pdk.hex</code></td><td>Programs run. <code>lamp</code> says that it sends over Bluetooth, but no other device has received it yet</td><td><code>records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04</code></td></tr>
+<tr><td><a href="../nrf52840-dongle/">Nordic nRF52840 Dongle</a></td><td><code>smlmicro-0.1-dev-nrf52840-dongle.hex</code></td><td><code>blink</code> runs. Over Bluetooth a laptop read <code>battery</code> and set the color of <code>rgb_lamp</code>, whose light nobody has watched yet</td><td><code>records:measurements/2026-12-25-nrf52840-dongle-usb-and-link/README.md@14c0648</code>, <code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code>, <code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><a href="../download/">Adafruit KB2040</a></td><td><code>smlmicro-0.1-dev-kb2040.uf2</code></td><td>Programs that switch four of its pins run, with a firmware made for measuring</td><td><code>records:measurements/2026-12-24-beside-micropython.md@247dd5a</code></td></tr>
+<tr><td><a href="../download/">Adafruit Feather RP2040 DVI</a></td><td><code>smlmicro-0.1-dev-feather-rp2040-dvi.uf2</code></td><td>Its color LED burns as a candle, shows colored sparks and goes through the rainbow, by eye. A program for its red LED runs; what that LED showed was not written down</td><td><code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code>, <code>records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e</code></td></tr>
+<tr><td><a href="../interstate-75-w/">Pimoroni Interstate 75 W</a></td><td><code>smlmicro-0.1-dev-interstate75w.uf2</code>, <code>smlmicro-0.1-dev-interstate75w-riscv.uf2</code></td><td><code>flames</code> burns on a panel of 64 by 32 LEDs, and an earlier form of the tutorial's Asteroids-style game ran on it, so far with a test firmware and not with a file of the download</td><td><code>records:measurements/2026-12-26-rp2350-on-two-boards.md@6b895d6</code>, <code>records:measurements/2027-01-01-the-asteroids-style-game-on-a-panel.md@e11b92a</code></td></tr>
+<tr><td>Alif DevKit</td><td>none</td><td>SML/M's own tests, with test firmwares</td><td><code>records:measurements/2026-12-21-alif-devkit-port-tests.md@266fb08</code></td></tr></tbody></table></div>
+<h2 id="examples">Examples</h2>
+<div class="table"><table><thead><tr><th>Example</th><th>Board</th><th>Seen</th><th>Record</th></tr></thead>
+<tbody><tr><td><code>battery</code></td><td>BBC micro:bit V2</td><td>A laptop connected and read 100, then 99 and 98</td><td><code>records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780</code></td></tr>
+<tr><td><code>battery</code></td><td>Nordic nRF52840 Dongle</td><td>A laptop connected and read 100, and a minute later 99</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><code>beacon</code></td><td>BBC micro:bit V2</td><td>A laptop heard it by its name, and could not connect, as it should not; the temperature that it sends was not seen</td><td><code>records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780</code></td></tr>
+<tr><td><code>beacon</code></td><td>Nordic nRF52840 Dongle</td><td>A laptop heard 25.25 and 25.5 °C under its name</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><code>bends</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>blink</code></td><td>Nordic nRF52840 Dongle</td><td>It ran</td><td><code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code></td></tr>
+<tr><td><code>blink</code></td><td>Nordic nRF54L15-PDK</td><td>It ran</td><td><code>records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04</code></td></tr>
+<tr><td><code>blink</code></td><td>Raspberry Pi Pico 2</td><td>It ran, with each of the board's two files</td><td><code>records:measurements/2026-12-29-pico-2-with-its-two-files.md@fc66efe</code></td></tr>
+<tr><td><code>button</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>candle</code></td><td>Adafruit Feather RP2040 DVI</td><td>Flickers orange like a flame on the board's own LED, by eye</td><td><code>records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e</code></td></tr>
+<tr><td><code>catch</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>climate</code></td><td>Raspberry Pi Pico W</td><td>Said the temperature that a kit's DHT11 measured</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>clock</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>color_lamp</code></td><td>not tried</td><td>No board's firmware offers a strip beside Bluetooth yet, so it runs on none</td><td></td></tr>
+<tr><td><code>daylight</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>dial</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>dimmer</code></td><td>not tried</td><td>On a Raspberry Pi Pico 2 it ran with no knob and no LED joined, with each of the board's two files</td><td></td></tr>
+<tr><td><code>fan</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>flames</code></td><td>Pimoroni Interstate 75 W</td><td>Smooth, on a panel of 64 by 32 LEDs, by eye; with a test firmware</td><td><code>records:measurements/2026-12-26-rp2350-on-two-boards.md@6b895d6</code></td></tr>
+<tr><td><code>gaps</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>gps</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>heart</code></td><td>BBC micro:bit V2</td><td>It ran</td><td><code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code></td></tr>
+<tr><td><code>joystick</code></td><td>Raspberry Pi Pico W</td><td>A kit's joystick moves the dot on the kit's SSD1306, by hand and eye</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5</code></td></tr>
+<tr><td><code>keyboard</code></td><td>not tried</td><td>An earlier form said a line that was typed on a T-Deck Plus; this one waits by <code>Keyboard.key</code>, which has run on no board</td><td></td></tr>
+<tr><td><code>knob</code></td><td>Raspberry Pi Pico W</td><td>A kit's servo followed the knob, and was still while nobody turned it, by eye. The program was <code>steady.sml</code> of the record, not the example: it takes the mean of 16 readings, turns for more than 2 degrees and stays from 10 to 170. The example, which goes a quarter of the way at each look and from 0 to 180, was not run on a board</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942</code></td></tr>
+<tr><td><code>lamp</code></td><td>Nordic nRF54L15-PDK</td><td>It ran and said that it advertises; nothing has connected to it</td><td><code>records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04</code></td></tr>
+<tr><td><code>lcd</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>marble</code></td><td>BBC micro:bit V2</td><td>It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls</td><td><code>records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780</code></td></tr>
+<tr><td><code>melody</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>piano</code></td><td>LilyGO T-Deck</td><td>Played by a person and heard; its alarm was not asked about. Built before <code>Sound.stop</code>, with the same sounds</td><td><code>records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3</code></td></tr>
+<tr><td><code>rainbow</code></td><td>Adafruit Feather RP2040 DVI</td><td>On the board's own LED, one pixel, by eye.</td><td><code>records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e</code></td></tr>
+<tr><td><code>rainbow</code></td><td>Raspberry Pi Pico W</td><td>On a kit's ring of 16 color LEDs, by eye</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>remote</code></td><td>not tried</td><td>On a BBC micro:bit V2 it ran with no LED joined to <code>P0</code>; a laptop connected and wrote to it three times</td><td></td></tr>
+<tr><td><code>restart</code></td><td>Nordic nRF52840 Dongle</td><td>It ran, with <code>LD1</code> for its LED: one process failed nine times and was started again each time, while the other ran on; nobody looked at its light</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><code>rgb_lamp</code></td><td>Nordic nRF52840 Dongle</td><td>It ran; a laptop connected, set three colors and read each back; nobody looked at the light</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><code>robot</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>rocks</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>roll</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>screen</code></td><td>Raspberry Pi Pico W</td><td>The temperature on a kit's SSD1306, by eye, from its DHT11</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>second_hand</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>snake</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>snake_leds</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>sonar</code></td><td>Raspberry Pi Pico W</td><td>A kit's sensor: 297 mm in 46 of 51 lines, else up to 311; nobody measured the distance</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td><code>sparks</code></td><td>Adafruit Feather RP2040 DVI</td><td>Changing colors on the board's own LED, by eye</td><td><code>records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e</code></td></tr>
+<tr><td><code>switch</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>thermometer</code></td><td>BBC micro:bit V2</td><td>A Dongle with a firmware of its own connected to it, 19 times</td><td><code>records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef</code></td></tr>
+<tr><td><code>tilt</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>trackball</code></td><td>LilyGO T-Deck</td><td>Each way of the ball and its press, by hand</td><td><code>records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a</code></td></tr>
+<tr><td><code>tune</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>visitor</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>wall</code></td><td>LilyGO T-Deck</td><td>Played by a person, with its sounds</td><td><code>records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3</code></td></tr>
+<tr><td><code>weather</code></td><td>not tried</td><td></td><td></td></tr></tbody></table></div>
+<h2 id="libraries">Libraries</h2>
+<div class="table"><table><thead><tr><th>Library</th><th>Board</th><th>Seen</th><th>Record</th></tr></thead>
+<tbody><tr><td><code>bme280</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>button</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>dht</code></td><td>Raspberry Pi Pico W</td><td>Under <code>dht11</code>, in <code>climate</code> and <code>screen</code></td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>dht11</code></td><td>Raspberry Pi Pico W</td><td>A kit's DHT11, in <code>climate</code> and <code>screen</code></td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>dht22</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>ds3231</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>grid</code></td><td>BBC micro:bit V2</td><td>In <code>heart</code>, which ran</td><td><code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code></td></tr>
+<tr><td><code>hcsr04</code></td><td>Raspberry Pi Pico W</td><td>In <code>sonar</code>; and an earlier form, with which a kit's sensor followed a hand from 11 to 35 cm</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code>, <code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code></td></tr>
+<tr><td><code>joystick</code></td><td>Raspberry Pi Pico W</td><td>In its example, with a kit's joystick</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5</code></td></tr>
+<tr><td><code>keyboard</code></td><td>LilyGO T-Deck</td><td>An earlier form: its calls <code>start</code> and <code>read</code>, and not <code>Keyboard.key</code></td><td><code>records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a</code></td></tr>
+<tr><td><code>lcd</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>lsm303agr</code></td><td>BBC micro:bit V2</td><td>In <code>marble</code>, and in a program that says its numbers: as the board lay they made up 1.01 of the earth's pull</td><td><code>records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780</code></td></tr>
+<tr><td><code>motor</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>mpu6050</code></td><td>Raspberry Pi Pico W</td><td>A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code>, <code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code></td></tr>
+<tr><td><code>registers</code></td><td>Raspberry Pi Pico W</td><td>Under <code>mpu6050</code></td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code>, <code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code></td></tr>
+<tr><td><code>robot</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>screen</code></td><td>Raspberry Pi Pico W</td><td><code>Screen.print</code> on a kit's SSD1306, by eye. An earlier form: text and a graph too</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code>, <code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code>, <code>records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac</code></td></tr>
+<tr><td><code>screen</code></td><td>LilyGO T-Deck</td><td>An earlier form: pictures, text and <code>Screen.frame</code> on its color screen, of which a person looked at one picture</td><td><code>records:measurements/2026-12-31-drawing-on-a-t-deck.md@8bf9630</code>, <code>records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a</code></td></tr>
+<tr><td><code>servo</code></td><td>Raspberry Pi Pico W</td><td>A kit's servo of 9 g followed a knob, by eye, with <code>steady.sml</code> of the record, which keeps to angles from 10 to 170</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942</code></td></tr>
+<tr><td><code>sound</code></td><td>LilyGO T-Deck</td><td>In <code>piano</code> and <code>wall</code>, by ear; loudness and pitch were not measured</td><td><code>records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3</code></td></tr>
+<tr><td><code>spleen</code></td><td>LilyGO T-Deck</td><td>The letters of <code>screen</code>, readable in all four sizes</td><td><code>records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a</code></td></tr>
+<tr><td><code>stepper</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>strip</code></td><td>Adafruit Feather RP2040 DVI</td><td><code>rainbow</code> on the board's own LED, one pixel, by eye.</td><td><code>records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e</code></td></tr>
+<tr><td><code>strip</code></td><td>Raspberry Pi Pico W</td><td><code>rainbow</code> on a kit's ring of 16 color LEDs, by eye</td><td><code>records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6</code></td></tr>
+<tr><td><code>tone</code></td><td>not tried</td><td></td><td></td></tr>
+<tr><td><code>veml7700</code></td><td>not tried</td><td></td><td></td></tr></tbody></table></div>
+<h2 id="what-needs-no-library">What needs no library</h2>
+<div class="table"><table><thead><tr><th>What</th><th>Board</th><th>Seen</th><th>Record</th></tr></thead>
+<tbody><tr><td>A potentiometer</td><td>Raspberry Pi Pico W</td><td>The whole turn of its knob</td><td><code>records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b</code></td></tr>
+<tr><td>A panel of color LEDs</td><td>Pimoroni Interstate 75 W</td><td><code>flames</code>, by eye</td><td><code>records:measurements/2026-12-26-rp2350-on-two-boards.md@6b895d6</code></td></tr>
+<tr><td>Random draws</td><td>Nordic nRF54L15-PDK</td><td>Ten starts, ten different first draws</td><td><code>records:measurements/2026-12-31-what-the-nrf54l15-owed.md@42b4e04</code></td></tr>
+<tr><td>Random draws</td><td>Nordic nRF52840 Dongle</td><td>The same</td><td><code>records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0</code></td></tr>
+<tr><td>Random draws</td><td>LilyGO T-Deck</td><td>The same</td><td><code>records:measurements/2026-12-31-loads-resets-and-the-watchdog-on-a-t-deck.md@5561176</code></td></tr>
+<tr><td>The chip's temperature</td><td>Nordic nRF54L15-PDK</td><td>Read, with a test firmware; compared with no thermometer</td><td><code>records:measurements/2026-12-25-chip-temperature-under-zephyr-on-the-nrf54l15.md@3898c9d</code></td></tr>
+<tr><td>The chip's temperature</td><td>Nordic nRF52840 Dongle</td><td>Read by <code>beacon</code>; compared with no thermometer</td><td><code>records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9</code></td></tr>
+<tr><td>The chip's temperature</td><td>Raspberry Pi Pico W</td><td>Read once a second by the program of its page; compared with no thermometer</td><td><code>records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069</code></td></tr>
+<tr><td>The chip's temperature</td><td>Raspberry Pi Pico 2</td><td>The same, under each of its two kinds of cores</td><td><code>records:measurements/2026-12-31-the-temperature-of-a-picos-chip.md@11df069</code></td></tr>
+<tr><td>An analog read</td><td>Nordic nRF54L15-PDK</td><td>A pad's own levels, with a test firmware</td><td><code>records:measurements/2026-12-25-analog-read-under-zephyr-on-the-nrf54l15.md@4c99f9f</code></td></tr>
+<tr><td>An analog read</td><td>Raspberry Pi Pico W</td><td>A pad's own levels, and a knob that nobody turned, with a test firmware</td><td><code>records:measurements/2026-12-31-what-one-analog-read-of-a-pico-may-be-off-by.md@79d0412</code></td></tr>
+<tr><td>An analog read</td><td>Raspberry Pi Pico 2</td><td>A pad's own levels, under each of its two kinds of cores, with a test firmware; no knob was wired</td><td><code>records:measurements/2026-12-31-analog-inputs-of-a-pico-2.md@608c8c4</code></td></tr>
+<tr><td>A wave</td><td>Raspberry Pi Pico 2</td><td>The length of each pulse, measured inside the chip, under each of its two kinds of cores, with a test firmware; no light, servo or buzzer was wired</td><td><code>records:measurements/2026-12-31-waves-on-a-pico-2.md@76d3031</code></td></tr>
+<tr><td>The signal of a color LED strip</td><td>Raspberry Pi Pico 2</td><td>Read back from its own pin, in the same way; no strip was wired</td><td><code>records:measurements/2026-12-31-a-strips-signal-on-the-pico-2.md@7c8a21e</code></td></tr>
+<tr><td>A knob, a servo or a strip of color LEDs, on a Pico 2</td><td>not tried</td><td></td><td></td></tr>
+<tr><td>An LED on a pin</td><td>not tried</td><td></td><td></td></tr>
+<tr><td>An MCP3008, on SPI</td><td>not tried</td><td></td><td></td></tr>
+<tr><td>A GPS module, on a serial line</td><td>not tried</td><td></td><td></td></tr>
+<tr><td>A motion detector, a relay and a rain plate</td><td>not tried</td><td></td><td></td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

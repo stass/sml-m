@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A serial line (UART): GPS modules and other boards | SML/M</title>
+<meta name="description" content="Hear a GPS module or talk with a second board over a serial line.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/serial/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#a-serial-line">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-project-file">The project file</a></li>
+<li><a href="#which-pins-and-which-speeds">Which pins, and which speeds</a></li>
+<li><a href="#when-bytes-are-lost">When bytes are lost</a></li></ul></details></div>
+  <article>
+<h1 id="a-serial-line">A serial line</h1>
+<p>A GPS module, a second board and many older parts talk over a serial line: one wire for what
+the board hears, one for what it says, and ground. Each direction is a device of its own. A
+<code>Stream.reader</code> hears and a <code>Stream.writer</code> says, and a program that only listens names only
+the reader.</p>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/gps/gps.sml"><code>examples/gps</code></a> lights an LED while a GPS module knows its place.</p>
+<h2 id="the-project-file">The project file</h2>
+<pre><b>[devices]</b>
+gps = &quot;P1&quot;
+led = &quot;P0&quot;</pre>
+<p>This is for a micro:bit V2: the module's TX goes to <code>P1</code>, its GND to GND, its supply to 3V, and
+an LED with its resistor to <code>P0</code>. A line has 9600 bits a second, a <b>baud</b> of 9600, where
+nothing else is said. A module that is faster or slower needs its speed there:</p>
+<pre>gps = { at = &quot;P1&quot;, baud = 57600 }</pre>
+<p>For a line in both directions, name both halves, with the same speed:</p>
+<pre>module_in = { at = &quot;P1&quot;, baud = 57600 }
+module_out = { at = &quot;P2&quot;, baud = 57600 }</pre>
+<p>The part's TX goes to the pin of the reader, and its RX to the pin of the writer. <b>Use 3.3 V,
+never 5 V</b>: these boards do not bear a line that rises to 5 V.</p>
+<h2 id="which-pins-and-which-speeds">Which pins, and which speeds</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>Reader</th><th>Writer</th><th>Lines</th><th>Speeds</th></tr></thead>
+<tbody><tr><td>micro:bit V2</td><td>any of <code>P0</code> to <code>P4</code>, <code>P6</code> to <code>P10</code>, <code>P12</code> to <code>P16</code>, <code>P19</code>, <code>P20</code></td><td>the same</td><td>one</td><td>those of the list below</td></tr>
+<tr><td>nRF52840 Dongle</td><td>any pin at its edge</td><td>the same</td><td>one</td><td>those of the list below</td></tr>
+<tr><td>Raspberry Pi Pico</td><td><code>GP5</code> and others</td><td><code>GP4</code> and others</td><td>two</td><td>any from 300 on</td></tr></tbody></table></div>
+<p>Another board with the Pico's chip or the Pico 2's has them under its own names. <code>smlm</code> says so
+where a pin has no such half.</p>
+<p>The chip of the micro:bit V2 and of the Dongle makes these speeds and none between: 1200, 2400,
+4800, 9600, 14400, 19200, 28800, 31250, 38400, 56000, 57600, 76800, 115200, 230400, 250000,
+460800, 921600 and 1000000. A project file with another one is refused before the program
+starts. 921600 is really 941,176 there, 2 percent fast, which not every part follows.</p>
+<h2 id="when-bytes-are-lost">When bytes are lost</h2>
+<p><code>Stream.take</code> answers <code>Err (Stream.Take.Lost n)</code> where about <code>n</code> bytes are missing: the program
+was too slow to take them, or the wire was disturbed. What follows is whole again. On the
+micro:bit V2 and the Dongle a disturbed byte takes up to about 40 good ones around it along, so
+a program has to know a damaged message by a sum over it, as <code>examples/gps</code> does.</p>
+<p>A line of the micro:bit V2 or the Dongle has been tested on a computer against a stand-in for
+the chip. No real part has been tried on any board yet.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

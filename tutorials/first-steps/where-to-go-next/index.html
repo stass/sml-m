@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to go after the first steps | SML/M</title>
+<meta name="description" content="What to make after the first eight pages, and which page has what you need for it.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/where-to-go-next/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#8-where-to-go-next">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#change-what-you-have">Change what you have</a></li>
+<li><a href="#try-an-example">Try an example</a></li>
+<li><a href="#join-another-part">Join another part</a></li>
+<li><a href="#know-more">Know more</a></li></ul></details></div>
+  <article>
+<h1 id="8-where-to-go-next">8. Where to go next</h1>
+<h2 id="change-what-you-have">Change what you have</h2>
+<p>You know enough for this one: the light of page 1 comes on when the room is warmer than 25 degrees. Join the
+LED as on page 1 and the sensor as on page 6.</p>
+<pre>cd ~
+smlm new warm
+cd warm</pre>
+<pre>libraries = [&quot;dht11&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+led = &quot;GP15&quot;</pre>
+<pre><b>fun</b> run (climate, led) =
+  (Pin.set (led, Dht11.celsius climate &gt; 25);
+   run (climate, led))
+
+<b>fun</b> main {climate : Dht11.sensor, led : Pin.output} = run (climate, led)</pre>
+<pre>smlm run</pre>
+<p><code>Dht11.celsius climate &gt; 25</code> is <code>true</code> or <code>false</code>, and that is what <code>Pin.set</code> wants to know.</p>
+<p>Two more to try by yourself:</p>
+<ul>
+<li>Show the presses of page 5 on the screen of page 7.</li>
+<li>Make the light beat, and let a press choose a faster beat.</li>
+</ul>
+<h2 id="try-an-example">Try an example</h2>
+<p>SML/M's directory has more programs in <code>examples/</code>. Copy one, look into its <code>.toml</code> file, which says what
+to join to which pin, and run it. Many are written for an Adafruit KB2040, whose pins have names such as
+<code>D7</code>: write a pin of your Pico there. This one plays a tune. It needs a passive
+piezo buzzer between <code>GP16</code>, pin 21 (right side, the last one at the bottom), and <code>GND</code>. <b>Take no loudspeaker and no
+magnetic buzzer:</b> a coil can damage the Pico. <a href="../../../reference/tones/#what-to-wire">How to tell them apart</a>.</p>
+<p>In the place of <code>DIRECTORY</code> write the name of SML/M's directory:</p>
+<pre>cp -R ~/DIRECTORY/examples/tune ~/chime
+cd ~/chime</pre>
+<pre>speaker = { at = &quot;D9&quot;, end = &quot;low&quot; }</pre>
+<pre>speaker = { at = &quot;GP16&quot;, end = &quot;low&quot; }</pre>
+<pre>smlm run</pre>
+<h2 id="join-another-part">Join another part</h2>
+<p>Each of these pages shows how to join one part, and a program for it. Each says whether the part was tried.</p>
+<div class="table"><table><thead><tr><th>Part</th><th>Page</th></tr></thead>
+<tbody><tr><td>Distance, with an HC-SR04</td><td><a href="../../../reference/distance/">Measuring a distance</a></td></tr>
+<tr><td>A strip of color LEDs</td><td><a href="../../../reference/color-leds/">Lighting a strip of color LEDs</a></td></tr>
+<tr><td>A knob, or another part that gives a voltage</td><td><a href="../../../reference/analog/">Reading a voltage</a></td></tr>
+<tr><td>A servo or a motor</td><td><a href="../../../reference/motors/">Servos, motors and a robot</a></td></tr>
+<tr><td>A piezo buzzer</td><td><a href="../../../reference/tones/">Playing a tune</a></td></tr>
+<tr><td>A motion detector, a relay or a rain plate</td><td><a href="../../../reference/relay-and-detectors/">A motion detector, a relay and a rain plate</a></td></tr>
+<tr><td>The motion sensor MPU6050</td><td><a href="../../../reference/i2c/">Sensors on two wires</a></td></tr>
+<tr><td>The motion sensor inside a micro:bit V2</td><td><a href="../../../boards/microbit/#a-marble-that-rolls">A marble that rolls</a></td></tr>
+<tr><td>Pictures, bars and graphs on the screen</td><td><a href="../../../reference/screens/">Text and pictures on a small screen</a></td></tr></tbody></table></div>
+<h2 id="know-more">Know more</h2>
+<p><a href="../../../reference/">Everything about SML/M, page by page</a> leads to every page. These are good ones to begin with:</p>
+<ul>
+<li><a href="../../../reference/smlm/"><code>smlm</code>, command by command</a>: looking for mistakes without a board, and what its messages mean.</li>
+<li><a href="../../../language/piece-by-piece/">The language, piece by piece</a>: lists, choices, kinds of your own, and what to
+write if you know another language.</li>
+<li><a href="../../../reference/programs-with-libraries/">Programs with libraries</a>: one part, then two, then a tune beside them.</li>
+<li><a href="../../../reference/buttons/">Reading a button</a>: a button that wakes the program, in the place of one that is
+asked again and again.</li>
+<li><a href="../../../reference/waiting/">Waiting for messages</a>: processes that send each other messages.</li>
+<li><a href="../../../reference/devices/">Every device</a>: what a program can do with each kind of part, and every answer.</li>
+<li><a href="../../../reference/when-your-app-ends/">What a pin does when your app ends</a>: read this before you join a relay or a motor.</li>
+<li><a href="../../../reference/log/">Saying a line of text</a>.</li>
+<li><a href="../../../reference/chance/">Numbers by chance</a>, for a die or a game.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When a program or a wire does not work | SML/M</title>
+<meta name="description" content="What to look at when the board is not found, the light stays dark, or a sensor or a screen does not answer.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/when-it-does-not-work/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#when-it-does-not-work">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#smlm-does-not-reach-the-board"><code>smlm</code> does not reach the board</a></li>
+<li><a href="#the-board-shows-a-drive-and-picotool-does-not-work">The board shows a drive, and picotool does not work</a></li>
+<li><a href="#a-program-with-a-mistake">A program with a mistake</a></li>
+<li><a href="#more-than-one-board">More than one board</a></li></ul></details></div>
+  <article>
+<h1 id="when-it-does-not-work">When it does not work</h1>
+<p>First look at the end of the page that you are on. This page is about the way between the computer and the
+board, and about more than one board.</p>
+<p>No program that you write can damage SML/M on the board. If yours does the wrong thing or never ends,
+correct it and type <code>smlm run</code>.</p>
+<h2 id="smlm-does-not-reach-the-board"><code>smlm</code> does not reach the board</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td><code>No board found.</code></td><td>Try another cable: some only charge. Then plug the board in again</td></tr>
+<tr><td><code>This board does not run SML/M yet.</code></td><td>Do <a href="../first-blink/#2-put-smlm-on-the-pico-once">step 2 of page 1</a></td></tr>
+<tr><td><code>Another command is using the board</code></td><td>An <code>smlm run</code> in another window. Press Control and C there</td></tr>
+<tr><td><code>picotool is missing.</code></td><td>Go to SML/M's directory and type the line with <code>PATH</code> again</td></tr>
+<tr><td><code>No board fits</code></td><td>What you wrote behind <code>--board</code> is in none of the names, ports and USB places of the list</td></tr>
+<tr><td>A list of boards and a question</td><td>See <a href="#more-than-one-board">below</a></td></tr></tbody></table></div>
+<p>If that does not help, try these in turn until one works:</p>
+<ol>
+<li>Unplug the board, plug it in, and type <code>smlm run</code>.</li>
+<li>Unplug it, hold BOOTSEL while you plug it in, let go, and type <code>smlm run</code>. This works whatever your program
+does.</li>
+<li>Do <a href="../first-blink/#2-put-smlm-on-the-pico-once">step 2 of page 1</a> again. The board then has SML/M
+afresh and no program. The files on your computer are not touched, and <code>smlm run</code> puts the program back.</li>
+</ol>
+<p>Leave the board in its socket until <code>smlm run</code> says <code>Running.</code> The board starts again on the way, and <code>smlm</code>
+knows it by the socket.</p>
+<h2 id="the-board-shows-a-drive-and-picotool-does-not-work">The board shows a drive, and picotool does not work</h2>
+<p>While a Pico waits for a file, it also shows itself as a drive named <code>RPI-RP2</code>. Dragging the <code>.uf2</code> file onto
+that drive is meant to do the same as <code>picotool</code>. We have not seen that work yet: on our Mac the drive went away
+at once, with nothing copied. So a drive that is gone does not yet mean success.</p>
+<h2 id="a-program-with-a-mistake">A program with a mistake</h2>
+<p>A message that begins with a file's name and a number, such as <code>blink.toml:2:</code>, is about that line of that file.
+<a href="../a-change-and-a-mistake/">Page 3</a> explains one word for word. Two more that need a word:</p>
+<ul>
+<li>A <code>type mismatch</code> that is long and makes no sense: look for a missing <code>;</code> or <code>,</code> at the end of that line or
+in a line above it.</li>
+<li><code>not TOML: unexpected character</code>: an editor made the straight quotes <code>&quot;</code> in the project file curly. Type them
+again in <code>nano</code>.</li>
+</ul>
+<h2 id="more-than-one-board">More than one board</h2>
+<p>You need not unplug any. With more than one board attached, <code>smlm run</code> and <code>smlm stop</code> show a list with a number
+for each and ask which one you mean. Type the number and Return. Only Return changes none.</p>
+<p>To say it at once, write a part of the board's name, or the name of its port as the list shows it:</p>
+<pre>smlm run --board pico
+smlm stop --board pico</pre>
+<p>Two boards with one name you tell apart by the port. A board that you plugged in with its button held shows no
+name and no port. It is in its loader, and the list shows its USB place, the number of the socket:
+write that behind <code>--board</code>. If you unplug a board while <code>smlm</code> asks, run it again.</p>
+<p>A script is never asked. Without <code>--board</code> it gets the list and an error.</p>
+<p><code>smlm run</code> stays with its board and shows what the program says. Meanwhile you can use another board from another
+window. Each <code>smlm</code> has one board and leaves alone the one that another <code>smlm</code> has. If you start two at the same
+moment, give each its board with <code>--board</code>, by its port or USB place.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

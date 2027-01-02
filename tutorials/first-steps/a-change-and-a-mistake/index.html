@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change a program, and read what a mistake says | SML/M</title>
+<meta name="description" content="Make the light beat like a heart, make a mistake on purpose, and learn to read what the compiler answers.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/a-change-and-a-mistake/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#3-a-change-and-a-mistake">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#steps-of-your-own">Steps of your own</a></li>
+<li><a href="#a-mistake">A mistake</a></li>
+<li><a href="#a-mistake-that-shows-further-down">A mistake that shows further down</a></li>
+<li><a href="#the-other-mistakes-that-everybody-makes">The other mistakes that everybody makes</a></li></ul></details></div>
+  <article>
+<h1 id="3-a-change-and-a-mistake">3. A change, and a mistake</h1>
+<p>At the end of this page the light beats like a heart: two short flashes, a rest, and again. You also
+know what a mistake looks like, since everybody makes them.</p>
+<h2 id="steps-of-your-own">Steps of your own</h2>
+<p>For two flashes you could write the four steps twice. It is less work to give one flash a name, and
+to use the name twice. Open the program again,</p>
+<pre>cd ~/blink
+nano blink.sml</pre>
+<p>delete everything in it, and write this. In <code>nano</code>, Control and K deletes a whole line.</p>
+<pre><i>(* Lights the LED for a moment, and leaves it dark for as long. *)</i>
+<b>fun</b> flash (led, time) =
+  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds time);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds time))
+
+<i>(* Two short flashes, a rest, and again. *)</i>
+<b>fun</b> beat led =
+  (flash (led, 100);
+   flash (led, 100);
+   Process.sleep (Time.fromMilliseconds 600);
+   beat led)
+
+<b>fun</b> main {led : Pin.output} = beat led</pre>
+<p><code>flash</code> works on two things: the pin, and a <code>time</code>. Where it is used, <code>flash (led, 100)</code>, the number <code>100</code>
+takes the place of <code>time</code>.</p>
+<pre>smlm run</pre>
+<p>The light beats. Press Control and C.</p>
+<h2 id="a-mistake">A mistake</h2>
+<p>Make one on purpose. Take one letter out of <code>flash</code>, in the first of the two lines that use it:</p>
+<pre>  (flash (led, 100);
+   flash (led, 100);</pre>
+<pre>  (flsh (led, 100);
+   flash (led, 100);</pre>
+<pre>smlm run</pre>
+<pre>smlmc build: blink.sml:10:4: there is no name `flsh` here: did you mean `flash`?
+10 |   (flsh (led, 100);
+        ^^^^</pre>
+<p>Nothing is broken, and the light goes on beating: a program with a mistake never reaches the board. The
+message has four parts:</p>
+<div class="table"><table><thead><tr><th>Part</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>smlmc build:</code></td><td>Who speaks: the part of SML/M that reads your program</td></tr>
+<tr><td><code>blink.sml:10:4:</code></td><td>Where: in the file <code>blink.sml</code>, line 10, at the fourth place, blanks counted</td></tr>
+<tr><td><code>there is no name ...</code></td><td>What is wrong, and often what you may have meant</td></tr>
+<tr><td>the last two lines</td><td>The line itself, with a mark under the place</td></tr></tbody></table></div>
+<p>Put the letter back:</p>
+<pre>  (flsh (led, 100);</pre>
+<pre>  (flash (led, 100);</pre>
+<h2 id="a-mistake-that-shows-further-down">A mistake that shows further down</h2>
+<p>Now forget the <code>)</code> at the end of <code>beat</code>:</p>
+<pre>   Process.sleep (Time.fromMilliseconds 600);
+   beat led)</pre>
+<pre>   Process.sleep (Time.fromMilliseconds 600);
+   beat led</pre>
+<pre>smlm run</pre>
+<pre>smlmc build: blink.sml:15:1: syntax error: `fun` is not expected here: a `)` is missing, for the `(` at 10:3 is still open
+15 | fun main {led : Pin.output} = beat led
+     ^^^</pre>
+<p>The mark is on line 15, where nothing is wrong. Only there did it become clear that something was
+missing. So <b>look at the marked place first, and then at the lines above it</b>. This message helps: the
+parenthesis that is still open stands on line 10. Put the <code>)</code> back:</p>
+<pre>   Process.sleep (Time.fromMilliseconds 600);
+   beat led</pre>
+<pre>   Process.sleep (Time.fromMilliseconds 600);
+   beat led)</pre>
+<h2 id="the-other-mistakes-that-everybody-makes">The other mistakes that everybody makes</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>What the message says</th></tr></thead>
+<tbody><tr><td><code>Pin.Set</code></td><td><code>`Pin` has no `Set`: did you mean `Pin.set`?</code> Large and small letters are different</td></tr>
+<tr><td>no <code>;</code> at the end of a step</td><td><code>a `;` is probably missing after it</code></td></tr>
+<tr><td><code>Milliseconds 2.5</code></td><td><code>an int is a whole number, written without a point</code></td></tr></tbody></table></div>
+<p>Run the program once more, now that it is whole again:</p>
+<pre>smlm run</pre>
+<p>Next: <a href="../a-button/">A button</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

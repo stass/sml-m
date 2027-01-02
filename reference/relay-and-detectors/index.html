@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIR motion detector, relay and rain sensor | SML/M</title>
+<meta name="description" content="Join a PIR motion detector, a relay module and a rain plate to a Raspberry Pi Pico, each with a whole program.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/relay-and-detectors/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#a-motion-detector-a-relay-and-a-rain-plate">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-motion-detector">A motion detector</a></li>
+<li><a href="#a-relay">A relay</a></li>
+<li><a href="#a-lamp-that-goes-on-when-somebody-comes">A lamp that goes on when somebody comes</a></li>
+<li><a href="#a-rain-plate">A rain plate</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="a-motion-detector-a-relay-and-a-rain-plate">A motion detector, a relay and a rain plate</h1>
+<p>Three parts that many kits have need no library. A motion detector and a relay are each one pin that
+is high or low, and a rain plate is a voltage. This page joins them to a Raspberry Pi Pico. A Pico W and
+a Pico 2 have the same pins in the same places.</p>
+<p><b>None of the three has been tried with a real part.</b> The programs were run against pins that a
+computer plays. If you have one of the parts, tell us what it does.</p>
+<p><b>Low voltage only.</b> Nothing on this page is joined to a wall socket, and it does not teach how. The
+wires and screws of such a table are open to your fingers, and the voltage of a socket kills. To
+switch a lamp of the house, buy a finished switched socket and leave its case closed.</p>
+<p><b>No more than 3.3 V may reach a pin of the Pico.</b> More can destroy the board, and two of these parts
+run at 5 V. Each part below says what it sends, and how that is known.</p>
+<p>Change wires only with the USB cable unplugged. A board starts whatever program it already holds,
+which may drive these pins. So load the new program while no part is joined, unplug, join the
+wires, count the pins once more, and plug in.</p>
+<h2 id="a-motion-detector">A motion detector</h2>
+<p>It sees warm things that move, such as people, through a white cap of plastic. Such a detector is
+called a PIR sensor, and the one in most kits is an HC-SR501. Its <code>OUT</code> is high while it has seen
+somebody and low else.</p>
+<div class="table"><table><thead><tr><th>Leg of the detector</th><th>Pin of the Pico</th></tr></thead>
+<tbody><tr><td><code>VCC</code></td><td><code>VBUS</code>, pin 40, which is 5 V from the USB cable</td></tr>
+<tr><td><code>GND</code></td><td><code>GND</code>, pin 38</td></tr>
+<tr><td><code>OUT</code></td><td><code>GP14</code>, pin 19</td></tr></tbody></table></div>
+<p><b>Read the names beside the legs</b>: their order is not the same on every board, and on some the cap
+hides them.</p>
+<p><b>Is its <code>OUT</code> safe?</b> An HC-SR501's is: its <a href="https://digsys.upc.edu/csd/chips/comp/HC_SR501.PDF">data sheet</a>
+says 5 to 20 V for <code>VCC</code>, and for <code>OUT</code> 3.3 V or 0 V. Other makers build detectors that look the same. If
+yours has another name, or none, measure it first: join <code>VCC</code> and <code>GND</code> alone, and hold a voltmeter between
+<code>OUT</code> and <code>GND</code> while somebody moves. Above 3.3 V, do not join it to the Pico.</p>
+<pre><b>[devices]</b>
+motion = { at = &quot;GP14&quot;, pull = &quot;none&quot; }</pre>
+<pre><b>datatype</b> message = Changed
+
+<b>fun</b> run (motion, inbox) =
+  ( <b>case</b> Process.receive inbox <b>of</b> Changed =&gt; ()
+  ; Log.line (<b>if</b> Pin.read motion <b>then</b> &quot;somebody moves&quot; <b>else</b> &quot;nobody&quot;)
+  ; run (motion, inbox) )
+
+<b>fun</b> main ({motion : Pin.input}, inbox) : unit =
+  ( Process.watch (motion, inbox, Changed)
+  ; run (motion, inbox) )</pre>
+<p><code>smlm run</code> shows a line at the start and one at each change. <code>pull = &quot;none&quot;</code> is right because the
+detector holds the pin high or low itself (<a href="../buttons/#which-pull">which pull</a>).</p>
+<p>Three things look like faults and are none:</p>
+<ul>
+<li><b>For about a minute after it gets power</b> the detector gets used to the room. By its data sheet
+<code>OUT</code> may go high up to three times in that minute though nobody is there.</li>
+<li><b>It stays high for a while</b> after the movement, from a few seconds to five minutes. One of its two small
+screws sets how long, and the other how far it sees. Turned to the left, the first makes the time shorter, and the second
+the distance. If yours are not marked, turn one a little and see which of the two has changed.</li>
+<li><b>It may be blind for some seconds</b> after <code>OUT</code> has gone low.</li>
+</ul>
+<p>If it has a jumper with the letters <code>H</code> and <code>L</code>, <code>H</code> makes each new movement begin the time again, so that <code>OUT</code>
+stays high as long as somebody moves. At <code>L</code> it goes low when the time is over, whoever is there.</p>
+<h2 id="a-relay">A relay</h2>
+<p>A relay is a switch that a magnet moves, and you hear it click. Your program
+drives the magnet, and the switch is joined to nothing else on the board. So it can switch a thing that a
+pin cannot feed.</p>
+<p><b>Relay boards differ. Look for these before you join one:</b></p>
+<div class="table"><table><thead><tr><th>Look for</th><th>What you want</th></tr></thead>
+<tbody><tr><td>The voltage of its supply, printed on the relay as <code>5VDC</code> or <code>05VDC</code>, or said by the shop</td><td>5 V. One for another voltage is not for this page</td></tr>
+<tr><td>A jumper between <code>H</code> and <code>L</code>, or the words &quot;high level trigger&quot; or &quot;low level trigger&quot;</td><td>The jumper at <b><code>H</code></b>: the relay is on while <code>IN</code> is high</td></tr>
+<tr><td>The trigger voltage, in the shop's text</td><td>One that begins at 3.3 V or less, <a href="https://diyables.io/products/relay-5v-1-channel">as here</a>. A board that wants more never clicks</td></tr></tbody></table></div>
+<p><b>Do not join a board that is for &quot;low level trigger&quot; alone, or whose jumper is at <code>L</code>.</b> At <code>IN</code> it can have the
+5 V of its supply, which is too much for a pin. With the jumper at <code>H</code> the board takes the voltage that
+the pin gives. We have measured neither. With a voltmeter you can: join the board's supply alone,
+and measure between <code>IN</code> and its ground. Above 3.3 V, do not join it.</p>
+<div class="table"><table><thead><tr><th>Contact of the relay board</th><th>Pin of the Pico</th></tr></thead>
+<tbody><tr><td><code>VCC</code> or <code>DC+</code></td><td><code>VBUS</code>, pin 40</td></tr>
+<tr><td><code>GND</code> or <code>DC-</code></td><td><code>GND</code>, pin 38</td></tr>
+<tr><td><code>IN</code></td><td><code>GP15</code>, pin 20</td></tr></tbody></table></div>
+<p>On its other side are three screws. <code>COM</code> and <code>NO</code> are joined while the relay is on, and <code>COM</code> and <code>NC</code> while it is off.</p>
+<h3 id="off-at-the-start-at-a-mistake-and-at-the-end">Off at the start, at a mistake and at the end</h3>
+<p>A relay that stays on by itself is the one thing to be careful about. Two lines see to most of it.</p>
+<ul>
+<li><b>At the start</b> nothing drives the pin until the program does. So the first thing that the program does is
+<code>Pin.set (relay, false)</code>.</li>
+<li><b>When the program ends, or stops at a mistake</b> such as a division by zero, the project file says what the pin does. In
+<code>relay = { at = &quot;GP15&quot;, end = &quot;low&quot; }</code> it is <code>end</code>, and <code>&quot;low&quot;</code> is off for a board whose jumper is at <code>H</code>.</li>
+</ul>
+<p><b>At a reset, or when the power dips</b>, nothing drives the pin until the program runs again, whatever <code>end</code> says. A resistor of
+about 10,000 ohms from <code>IN</code> to <code>GND</code> holds it low for that time.</p>
+<p>None of this helps when a program hangs, when the firmware itself fails, or while you load new firmware: the
+relay can stay on then. <a href="../when-your-app-ends/">What a pin does when your app ends</a> has each case. So let it
+switch only what may stay on for a day without harm: no heater, no pump that can flood a room.</p>
+<h2 id="a-lamp-that-goes-on-when-somebody-comes">A lamp that goes on when somebody comes</h2>
+<p>Join the detector and the relay as above. <code>VBUS</code> and <code>GND</code> each go to both, so take a row of the breadboard for each.
+The lamp is an LED, which the relay joins to 3.3 V:</p>
+<div class="table"><table><thead><tr><th>From</th><th>To</th></tr></thead>
+<tbody><tr><td><code>3V3</code>, pin 36</td><td>the relay's <code>COM</code></td></tr>
+<tr><td>the relay's <code>NO</code></td><td>a resistor of about 330 ohms; the kit's of 220 will do</td></tr>
+<tr><td>the resistor's other end</td><td>the long leg of the LED</td></tr>
+<tr><td>the short leg of the LED</td><td><code>GND</code></td></tr></tbody></table></div>
+<p>A lamp with a battery of its own, of 12 V at the most, can take the LED's place. First take away the wire to <code>3V3</code>, the
+resistor and the LED. Take the battery out, cut one of the lamp's two wires, and put its two ends under <code>COM</code> and <code>NO</code>.
+Nothing of this lamp is joined to the Pico.</p>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/visitor/visitor.sml"><code>examples/visitor</code></a>:</p>
+<pre><b>[devices]</b>
+motion = { at = &quot;GP14&quot;, pull = &quot;none&quot; }
+relay = { at = &quot;GP15&quot;, end = &quot;low&quot; }</pre>
+<pre><b>datatype</b> message = Changed
+
+<i>(* How long the lamp stays on once the detector says that nothing moves. *)</i>
+<b>val</b> stays = Time.fromSeconds 30
+
+<b>fun</b> run (motion, relay, inbox) =
+  <b>let</b> <b>val</b> moves = Pin.read motion <b>in</b>
+    <b>if</b> moves <b>then</b> Pin.set (relay, true) <b>else</b> ();
+    <b>case</b> Process.receiveBy (inbox, Time.deadline stays) <b>of</b>
+      SOME Changed =&gt; ()
+    | NONE =&gt; Pin.set (relay, moves);
+    run (motion, relay, inbox)
+  <b>end</b>
+
+<b>fun</b> main ({motion : Pin.input, relay : Pin.output}, inbox) =
+  ( Pin.set (relay, false)
+  ; Log.line &quot;the detector needs a minute to get ready&quot;
+  ; Process.sleep (Time.fromSeconds 60)
+  ; Log.line &quot;ready&quot;
+  ; Process.watch (motion, inbox, Changed)
+  ; run (motion, relay, inbox) )</pre>
+<ul>
+<li>The program waits out the detector's first minute with the lamp off. Then it listens.</li>
+<li><code>Process.receiveBy</code> waits for the next change, but for 30 seconds at the most, and then gives <code>NONE</code>. Nothing
+has changed for so long: if nobody moves, the lamp goes off.</li>
+<li>If somebody comes again within the 30 seconds, the lamp stays on, and the time begins anew.</li>
+<li>The lamp goes off 30 seconds after <b><code>OUT</code></b> went low. The time for which the detector itself stays high comes before that.</li>
+</ul>
+<h2 id="a-rain-plate">A rain plate</h2>
+<p>It is a plate with two combs of metal that do not touch. Water joins them. A small board beside it, with
+a blue screw, makes a voltage of that.</p>
+<div class="table"><table><thead><tr><th>Leg of the small board</th><th>Pin of the Pico</th></tr></thead>
+<tbody><tr><td><code>VCC</code></td><td><code>3V3</code>, pin 36. <b>Never <code>VBUS</code></b></td></tr>
+<tr><td><code>GND</code></td><td><code>GND</code>, pin 38</td></tr>
+<tr><td><code>AO</code></td><td><code>A0</code>, which is <code>GP26</code>, pin 31</td></tr>
+<tr><td><code>DO</code></td><td>nothing</td></tr></tbody></table></div>
+<p>The two legs that are left go to the plate, either way round.</p>
+<p><b>Is its <code>AO</code> safe?</b> At <code>3V3</code> it is. No data sheet of this part was found. That <code>AO</code> and <code>DO</code> are no higher than
+<code>VCC</code> is inferred from <code>VCC</code> being its only supply. So at 5 V both may reach 5 V.</p>
+<pre><b>[devices]</b>
+rain = &quot;A0&quot;</pre>
+<pre><i>(* It rains when the reading is under this.  Put a number of your own here. *)</i>
+<b>val</b> wet = 45000
+
+<b>fun</b> run rain =
+  <b>let</b> <b>val</b> reading = Analog.read rain <b>in</b>
+    Log.line (Int.toString reading ^ (<b>if</b> reading &lt; wet <b>then</b> &quot;: take the washing in&quot; <b>else</b> &quot;: dry&quot;));
+    Process.sleep (Time.fromSeconds 2);
+    run rain
+  <b>end</b>
+
+<b>fun</b> main {rain : Analog.input} = run rain</pre>
+<p><code>smlm run</code> shows a line every two seconds, such as <code>65535: dry</code>. The 45000 is a guess. Look at the number while
+the plate is dry, put a wet finger on it, look again, and write a number between the two. On most of these boards the
+number falls when the plate gets wet. If yours rises, write <code>&gt;</code> in the place of <code>&lt;</code>.</p>
+<p>One reading may be <a href="../analog/#one-reading-may-be-off-by-two-hundredths">off by two hundredths</a>, so do not take a
+number close to either.</p>
+<p><code>DO</code> says only wet or dry, and the blue screw sets where one becomes the other. To use it in the place of <code>AO</code>, join
+it to a pin and read that as <a href="../buttons/">a button</a> with <code>pull = &quot;up&quot;</code>: on most boards it is low when the plate is wet.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>You see</th><th>What to look at</th></tr></thead>
+<tbody><tr><td>The detector says <code>somebody moves</code> and never <code>nobody</code></td><td>The first minute. Then the screw for the time, and whether a lamp, or wind, is close to it</td></tr>
+<tr><td>It says <code>nobody</code> once and nothing more</td><td>The three wires, by the names beside the legs</td></tr>
+<tr><td>The relay never clicks</td><td>Its jumper, its supply, and its trigger voltage: 3.3 V may be too little for it</td></tr>
+<tr><td>The relay clicks and the lamp stays dark</td><td>The LED the wrong way round, or a wire under <code>NC</code> in the place of <code>NO</code></td></tr>
+<tr><td>The relay is on when it should be off</td><td>Its jumper is at <code>L</code>. Unplug the cable first</td></tr>
+<tr><td>The rain plate's number does not change</td><td>The two wires to the plate, and whether the wire is at <code>AO</code> and not at <code>DO</code></td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

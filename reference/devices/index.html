@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every kind of device: pins, PWM, analog, I2C, SPI, Bluetooth | SML/M</title>
+<meta name="description" content="What a program can do with each kind of device of a board in SML/M, and every answer that it may give.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/devices/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#every-device">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#what-holds-for-every-device">What holds for every device</a></li>
+<li><a href="#pins">Pins</a></li>
+<li><a href="#waves">Waves</a></li>
+<li><a href="#voltages">Voltages</a></li>
+<li><a href="#a-speaker">A speaker</a></li>
+<li><a href="#timed-pulses">Timed pulses</a></li>
+<li><a href="#parts-on-two-wires">Parts on two wires</a></li>
+<li><a href="#parts-on-an-spi-bus">Parts on an SPI bus</a></li>
+<li><a href="#serial-lines">Serial lines</a></li>
+<li><a href="#color-leds">Color LEDs</a></li>
+<li><a href="#every-function-of-color">Every function of <code>Color</code></a></li>
+<li><a href="#leds-in-rows-and-columns">LEDs in rows and columns</a></li>
+<li><a href="#the-temperature-of-the-chip">The temperature of the chip</a></li>
+<li><a href="#a-number-that-stays-without-power">A number that stays without power</a></li>
+<li><a href="#every-function-of-bluetooth">Every function of <code>Bluetooth</code></a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li>
+<li><a href="#know-more">Know more</a></li></ul></details></div>
+  <article>
+<h1 id="every-device">Every device</h1>
+<p>Every kind of device that a board has for a program: what you can do with it, each answer that it may give, and the page
+that shows it at work. This page is for looking things up. How to wire a first part is shown in <a href="../../tutorials/first-steps/a-button/">A
+button</a> and <a href="../../tutorials/first-steps/a-sensor/">A sensor</a>.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#what-holds-for-every-device">What holds for every device</a></td><td>How a program gets one, waits for it, and is stopped by it</td></tr>
+<tr><td><a href="#pins">Pins</a></td><td><code>Pin.output</code>, <code>Pin.input</code>: on or off, high or low</td></tr>
+<tr><td><a href="#waves">Waves</a></td><td><code>Pwm.output</code>: the brightness of an LED, a servo, a tone</td></tr>
+<tr><td><a href="#voltages">Voltages</a></td><td><code>Analog.input</code>: a knob, a sensor that gives a voltage</td></tr>
+<tr><td><a href="#a-speaker">A speaker</a></td><td><code>Samples.output</code>: sound, sample by sample</td></tr>
+<tr><td><a href="#timed-pulses">Timed pulses</a></td><td><code>Pulse.line</code>: a distance sensor, a DHT22</td></tr>
+<tr><td><a href="#parts-on-two-wires">Parts on two wires</a></td><td><code>I2c.device</code>: most sensors, small screens</td></tr>
+<tr><td><a href="#parts-on-an-spi-bus">Parts on an SPI bus</a></td><td><code>Spi.device</code>: converters, screens</td></tr>
+<tr><td><a href="#serial-lines">Serial lines</a></td><td><code>Stream.reader</code>, <code>Stream.writer</code>: a GPS module, another board</td></tr>
+<tr><td><a href="#color-leds">Color LEDs</a></td><td><code>ColorLed.strip</code>: a strip, a panel, the board's own</td></tr>
+<tr><td><a href="#every-function-of-color">Every function of <code>Color</code></a></td><td>The colors for them</td></tr>
+<tr><td><a href="#leds-in-rows-and-columns">LEDs in rows and columns</a></td><td>The 25 LEDs of a micro:bit</td></tr>
+<tr><td><a href="#the-temperature-of-the-chip">The temperature of the chip</a></td><td><code>Temperature.sensor</code></td></tr>
+<tr><td><a href="#a-number-that-stays-without-power">A number that stays without power</a></td><td><code>Store.number</code>: a best score, a setting</td></tr>
+<tr><td><a href="#every-function-of-bluetooth">Every function of <code>Bluetooth</code></a></td><td>Values that a phone reads and writes</td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>. Put the project file that stands in front of the example there, and the example into
+<code>try.sml</code>, in the place of all that is there. Join the part, and type <code>smlm run</code>. Each line that a program says comes
+behind <code>main:</code>, the name of the process, which this page leaves out.</p>
+<p><b>The examples were run beside made-up parts, not on a board.</b> So their numbers are those of the made-up parts: a knob
+that is turned up step by step, a motion sensor, a GPS module that ends. Yours says what your parts do. The pins are
+those of a Raspberry Pi Pico. On another board take the names that are printed there.</p>
+<p>The rows of the tables name these devices. Each stands with its line under <code>[devices]</code>:</p>
+<div class="table"><table><thead><tr><th>In the rows</th><th>Its line in the project file</th><th>Its type</th></tr></thead>
+<tbody><tr><td><code>led</code></td><td><code>led = &quot;GP15&quot;</code></td><td><code>Pin.output</code></td></tr>
+<tr><td><code>button</code></td><td><code>button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td></tr>
+<tr><td><code>lamp</code></td><td><code>lamp = &quot;GP16&quot;</code></td><td><code>Pwm.output</code></td></tr>
+<tr><td><code>knob</code></td><td><code>knob = &quot;A0&quot;</code></td><td><code>Analog.input</code></td></tr>
+<tr><td><code>sonar</code></td><td><code>sonar = { at = &quot;PULSES&quot;, line = &quot;GP12&quot;, trigger = &quot;GP13&quot; }</code></td><td><code>Pulse.line</code></td></tr>
+<tr><td><code>sensor</code></td><td><code>sensor = { at = &quot;I2C&quot;, address = 0x68 }</code></td><td><code>I2c.device</code></td></tr>
+<tr><td><code>converter</code></td><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP17&quot; }</code></td><td><code>Spi.device</code></td></tr>
+<tr><td><code>gps</code></td><td><code>gps = &quot;GP9&quot;</code></td><td><code>Stream.reader</code></td></tr>
+<tr><td><code>modem</code></td><td><code>modem = &quot;GP8&quot;</code></td><td><code>Stream.writer</code></td></tr>
+<tr><td><code>strip</code></td><td><code>strip = { at = &quot;GP22&quot;, pixels = 4 }</code></td><td><code>ColorLed.strip</code></td></tr>
+<tr><td><code>chip</code></td><td><code>chip = &quot;TEMPERATURE&quot;</code></td><td><code>Temperature.sensor</code></td></tr></tbody></table></div>
+<p>To try a row, put it into this program, in the place of what stands behind <code>case</code>, with its device in the first line:</p>
+<pre><b>[devices]</b>
+lamp = &quot;GP16&quot;</pre>
+<pre><b>fun</b> main {lamp : Pwm.output} =
+  <b>case</b> Pwm.set (lamp, 1000000, 250000) <b>of</b>
+    Ok () =&gt; Log.line &quot;as expected&quot;
+  | _ =&gt; Log.line &quot;something else&quot;</pre>
+<pre>as expected</pre>
+<h2 id="what-holds-for-every-device">What holds for every device</h2>
+<ul>
+<li><b>A program is handed its devices.</b> The project file says which pin or part each one is, and <code>main</code> takes them by the
+same names, in <code>{ }</code>, each with its type. A process with a mailbox takes a pair of the two,
+<code>({led : Pin.output}, self)</code>.</li>
+<li>One process has a device, and nobody else can use it. A device cannot be sent, or handed to a process that
+<code>Process.spawn</code> starts.</li>
+<li><b>No operation waits.</b> One that takes time, such as a question to a sensor, has two halves. The first begins it, and
+gives <code>Busy</code> where that cannot be now. The second takes the outcome, and gives <code>Empty</code> while there is none.</li>
+<li><b>To wait, watch the device.</b> <code>Process.watch (device, self, message)</code> puts the message into the mailbox once at the
+start, and then whenever the device is worth another look. <a href="../processes/#watching-a-device">Watching a device</a> has the
+rules.</li>
+<li>Where an operation lends bytes, your function gets them as <code>reply</code> or <code>input</code>, or gets a writer for bytes to send. It
+has them until it returns and must not wait meanwhile. <a href="../bytes/">Bytes</a> shows how to read and to write them.</li>
+<li><code>end</code> in the line of a device says what becomes of it when its process ends. The sections name the words, the one that
+holds without an <code>end</code> first. <a href="../when-your-app-ends/">What a pin does when your app ends</a> says more.</li>
+<li><b>Boards</b> at the end of a section says which boards have the device. The Alif DevKit is not named there: it has pins
+and nothing else.</li>
+</ul>
+<p><b>An answer never stops a program.</b> What a part or a wire does wrong comes as an <code>Err</code>, or as an odd number. Only these
+stop the process, and each is a mistake in the program or in its project file:</p>
+<ul>
+<li>the function of <code>Stream.take</code> says that it used more bytes than it got, or fewer than none (<code>Bounds</code>);</li>
+<li><code>scratch_bytes</code> in the project file is too small for an operation that lends bytes, or for <code>Bluetooth.write</code> or
+<code>Bluetooth.advertise</code> (<code>RegionLimit</code>). The usual 1024 are enough for one at a time;</li>
+<li>a <code>Process.watch</code> finds no free <a href="../processes/#the-figures-of-a-process">registration</a> (<code>Quota</code>). When you write none,
+there is one for each device that the process watches.</li>
+</ul>
+<p>And of course your own function in an operation can stop it, as any function can, and so can a lack of memory. Here
+<code>listen</code> uses one byte too many, and <code>main</code> is told how it ended:</p>
+<pre><b>[devices]</b>
+gps = &quot;GP9&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;listen&quot;</pre>
+<pre><b>fun</b> listen ({gps : Stream.reader}, self : unit Process.mailbox) =
+  ( Process.receive self
+  ; ignore (Stream.take (gps, <b>fn</b> input =&gt; Bytes.length input + 1)) )
+
+<b>fun</b> main ((), self : int Process.mailbox) =
+  ( Process.monitor (valOf (Service.whereis Services.listen), self, 1)
+  ; Service.send (Services.listen, ())
+  ; <b>case</b> Process.receiveFrom self <b>of</b>
+      {origin = Process.Monitor {ended = Process.Bounds, ...}, ...} =&gt; Log.line &quot;it went past the end&quot;
+    | _ =&gt; Log.line &quot;something else&quot; )</pre>
+<pre>it went past the end</pre>
+<h2 id="pins">Pins</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Pin.set (led, true)</code></td><td><code>()</code></td><td>Drives the pin high, and with <code>false</code> low</td></tr>
+<tr><td><code>Pin.read button</code></td><td><code>true</code></td><td><code>true</code> while the pin is high. With <code>pull = &quot;up&quot;</code> that is a button that nobody presses</td></tr>
+<tr><td><code>Pin.set (led, not (Pin.read button))</code></td><td><code>()</code></td><td>Lights the LED while the button is pressed</td></tr></tbody></table></div>
+<ul>
+<li>Neither can fail. Until the first <code>Pin.set</code> the board does not drive the pin.</li>
+<li>An input needs a <code>pull</code> in its line: <code>&quot;up&quot;</code>, <code>&quot;down&quot;</code> or <code>&quot;none&quot;</code>. It says what the pin reads while nothing holds it.
+<a href="../buttons/#which-boards">Some pins</a> do not take all three.</li>
+<li>A watch of an input tells that the pin is no longer as <code>Pin.read</code> last said. It does not tell how often it changed. A
+watch of an output gives its first message and no other, and so does one of an input at <code>P2.06</code> to <code>P2.10</code> of the
+nRF54L15-PDK: read those at the ticks of a timer.</li>
+<li>When its process ends, an output is let go (<code>&quot;release&quot;</code>), or is driven <code>&quot;low&quot;</code> or <code>&quot;high&quot;</code>, or stays as it is
+(<code>&quot;hold&quot;</code>). An input has <code>&quot;release&quot;</code> alone. A board can refuse a word for a pin of its own: the T-Deck's
+<code>SCREEN_DC</code> takes <code>&quot;hold&quot;</code> alone, and its <code>BACKLIGHT</code> <code>&quot;low&quot;</code>.</li>
+<li><b>Boards:</b> all have pins of both types. On a T-Deck the inputs are its trackball, and the outputs belong to its
+screen.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../buttons/">Reading a button</a>, <a href="../when-your-app-ends/">What a pin does when your app ends</a>, <a href="../../tutorials/first-steps/first-blink/">The first
+blink</a>.</p>
+<h2 id="waves">Waves</h2>
+<p><code>Pwm.set (lamp, period, high)</code> makes a wave that goes on by itself: the pin is high for <code>high</code> nanoseconds of each
+<code>period</code>. A thousandth of a second is 1000000 nanoseconds.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Pwm.set (lamp, 1000000, 250000)</code></td><td><code>Ok ()</code></td><td>High for a quarter of the time: an LED at a quarter of its light</td></tr>
+<tr><td><code>Pwm.set (lamp, 1000000, 0)</code></td><td><code>Ok ()</code></td><td>Low all the time</td></tr>
+<tr><td><code>Pwm.set (lamp, 1000000, 1000000)</code></td><td><code>Ok ()</code></td><td>High all the time</td></tr>
+<tr><td><code>Pwm.set (lamp, 20000000, 1500000)</code></td><td><code>Ok ()</code></td><td>What a servo takes for its middle</td></tr>
+<tr><td><code>Pwm.set (lamp, 1000000, 1000001)</code></td><td><code>Err Pwm.Set.Range</code></td><td><code>high</code> is more than the period</td></tr>
+<tr><td><code>Pwm.set (lamp, 1000000, ~1)</code></td><td><code>Err Pwm.Set.Range</code></td><td><code>high</code> is below 0</td></tr>
+<tr><td><code>Pwm.set (lamp, 100, 50)</code></td><td><code>Err Pwm.Set.Range</code></td><td>The period is too short</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The wave begins when the old one's period is over</td></tr>
+<tr><td><code>Err Pwm.Set.Range</code></td><td>The board cannot make this wave. The old one goes on</td></tr></tbody></table></div>
+<ul>
+<li>The boards make periods from 1000 nanoseconds up to 133 thousandths of a second on a Pico, a KB2040 and a Feather, up
+to 111 on a Pico 2, and up to 262 on the Dongle and the nRF54L15-PDK. A <code>high</code> so near to 0 or to the period that the
+board would have to round it there gives <code>Range</code> too.</li>
+<li>Until the first <code>Pwm.set</code> the pin is not driven. The words for <code>end</code> are those of an output pin.</li>
+<li>A watch gives its first message and no other.</li>
+<li><b>Boards:</b> the Pico and Pico W, the KB2040 and the Feather RP2040 DVI on their pins, and the Pico and the Feather on
+their <code>LED</code>; the Dongle on its color light, <code>LD2R</code>, <code>LD2G</code> and <code>LD2B</code>; the nRF54L15-PDK on <code>LED1</code> and <code>LED3</code>. The Pico
+2 has them where the Pico has; a test measured them there, and no light, servo or buzzer was tried. The Interstate 75 W,
+the micro:bit V2 and the T-Deck have none.</li>
+<li>Some pins share one counter, and only one of them has a wave at a time. <code>smlm run</code> refuses a second. A Pico and a
+Pico 2 make eight waves at once: <a href="../../boards/pico-2/#each-pin">which pins share one</a>.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../tones/">Playing a tune</a>, <a href="../motors/">Servos, motors and a robot</a>.</p>
+<h2 id="voltages">Voltages</h2>
+<p>Each call measures once.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Analog.read knob</code></td><td><code>0</code></td><td>The voltage from 0 at ground to 65535, which is 3.3 V, or 1.8 V on the nRF54L15-PDK</td></tr>
+<tr><td><code>Analog.microvolts knob</code></td><td><code>0</code></td><td>The voltage in millionths of a volt. 1650000 is 1.65 V</td></tr></tbody></table></div>
+<pre><b>[devices]</b>
+knob = &quot;A0&quot;</pre>
+<pre><b>fun</b> percent knob = Analog.read knob * 100 div 65535
+
+<b>fun</b> main {knob : Analog.input} =
+  List.app (<b>fn</b> _ =&gt; Log.line (Int.toString (percent knob) ^ &quot; %&quot;)) [1, 2, 3, 4, 5]</pre>
+<pre>0 %
+0 %
+16 %
+16 %
+33 %</pre>
+<ul>
+<li>Neither can fail. A converter that is broken reads as 0.</li>
+<li>There is nothing to watch: measure at the ticks of a timer.</li>
+<li><code>end</code> has the word <code>&quot;release&quot;</code> alone.</li>
+<li><b>Boards:</b> the Pico and Pico W, the KB2040, the Feather RP2040 DVI, and the nRF54L15-PDK on <code>P1.12</code>. The Pico 2
+has the Pico's; a test measured them there, and no knob was tried. The Interstate 75 W, the micro:bit V2, the Dongle
+and the T-Deck have none.</li>
+</ul>
+<p><b>Lesson:</b> <a href="../analog/">Reading a voltage</a>.</p>
+<h2 id="a-speaker">A speaker</h2>
+<p>A <code>Samples.output</code> plays samples, 16,000 in a second. A sample is one byte by the telephone's law (G.711, µ-law): 255 is
+silence, 128 is the highest level and 0 the lowest. The device has room for eight blocks of up to 512 samples, a quarter
+of a second in all.</p>
+<ul>
+<li><code>Samples.send (speaker, write)</code> gives <code>write</code> the room of one block. What it wrote plays behind what was sent before. It
+is <code>Err Samples.Send.Busy</code> while no block is free.</li>
+<li><code>Samples.cut speaker</code> drops what was sent. Up to 16 thousandths of a second of it are still heard.</li>
+<li><code>Samples.over speaker</code> is <code>Ok ()</code> when all that was sent has been heard and the speaker is silent, and
+<code>Err Samples.Over.Busy</code> until then.</li>
+</ul>
+<p>Each of them is <code>Busy</code> too, <code>Samples.cut</code> as <code>Err Samples.Cut.Busy</code>, while the sound of the process before this one comes
+to its end. A watch tells when to ask again.</p>
+<ul>
+<li><b>A program that is late is heard as silence</b>, never as a buzz. The sound goes on with the next block.</li>
+<li><b>Nothing clicks.</b> The device goes from silence to your first sample and back in small steps of its own.</li>
+<li>When the process ends, what was sent is still played (<code>&quot;finish&quot;</code>), or dropped with <code>end = &quot;cut&quot;</code>.</li>
+<li><b>Boards:</b> the T-Deck, whose own loudspeaker is <code>SPEAKER</code>. To spare it, no level goes beyond a quarter of the highest:
+160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound.</li>
+</ul>
+<p><b>Lesson:</b> <a href="../sounds/">Sounds from a T-Deck's speaker</a>, with a library that makes the samples.</p>
+<h2 id="timed-pulses">Timed pulses</h2>
+<p><code>Pulse.exchange (sonar, pulse, count)</code> sends one pulse of so many millionths of a second, and has the board write down
+how long the line then stays low, high, low and so on, up to <code>count</code> times. <code>Pulse.answer (sonar, f)</code> hands these times
+to your function.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Pulse.exchange (sonar, 10, 2)</code></td><td><code>Ok ()</code></td><td>A pulse of 10 millionths of a second, and two times back</td></tr>
+<tr><td><code>(Pulse.exchange (sonar, 10, 2); Pulse.exchange (sonar, 10, 2))</code></td><td><code>Err Pulse.Exchange.Busy</code></td><td>The first one is not taken yet</td></tr>
+<tr><td><code>Pulse.exchange (sonar, 65532, 2)</code></td><td><code>Err Pulse.Exchange.Range</code></td><td>The pulse is longer than 65531, or below 0</td></tr>
+<tr><td><code>Pulse.exchange (sonar, 10, 85)</code></td><td><code>Err Pulse.Exchange.Range</code></td><td>More than 84 times, or fewer than none</td></tr>
+<tr><td><code>Pulse.answer (sonar, fn reply =&gt; Bytes.length reply)</code></td><td><code>Err Pulse.Answer.Empty</code></td><td>Nothing was asked</td></tr></tbody></table></div>
+<p><code>Pulse.exchange</code> answers:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The board has taken it on. It is not done yet</td></tr>
+<tr><td><code>Err Pulse.Exchange.Busy</code></td><td>The last one is not over, or its answer was not taken</td></tr>
+<tr><td><code>Err Pulse.Exchange.Range</code></td><td>The pulse or the count is out of its range. Nothing was sent</td></tr></tbody></table></div>
+<p>And <code>Pulse.answer</code>:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok result</code></td><td>There was an answer. <code>result</code> is what your function gave for it</td></tr>
+<tr><td><code>Err Pulse.Answer.Empty</code></td><td>There is none yet</td></tr>
+<tr><td><code>Err Pulse.Answer.Lost</code></td><td>The board could not write down the times. The pulse was sent</td></tr></tbody></table></div>
+<p>Each time is two bytes, the low one first. This is an HC-SR04, whose second time is that of the echo:</p>
+<pre><b>[devices]</b>
+sonar = { at = &quot;PULSES&quot;, line = &quot;GP12&quot;, trigger = &quot;GP13&quot; }</pre>
+<pre><b>fun</b> echo (reply : bytes) =
+  <b>case</b> reply <b>of</b>
+    &lt;&lt;_:u16le, high:u16le&gt;&gt; =&gt; SOME (U16.toInt high)
+  | _ =&gt; NONE
+
+<b>fun</b> answer (sonar, self) =
+  <b>case</b> (Process.receive self; Pulse.answer (sonar, echo)) <b>of</b>
+    Err Pulse.Answer.Empty =&gt; answer (sonar, self)
+  | outcome =&gt; outcome
+
+<b>fun</b> main ({sonar : Pulse.line}, self) =
+  ( Process.watch (sonar, self, ())
+  ; <b>case</b> Pulse.exchange (sonar, 10, 2) <b>of</b>
+      Err _ =&gt; Log.line &quot;not asked&quot;
+    | Ok () =&gt;
+        <b>case</b> answer (sonar, self) <b>of</b>
+          Ok (SOME time) =&gt; Log.line (Int.toString time)
+        | _ =&gt; Log.line &quot;no echo&quot; )</pre>
+<pre>5800</pre>
+<ul>
+<li><b>A part that is not there is no error.</b> Its answer has other times, or fewer.</li>
+<li>A first time of 0 says that the line was high when the pulse began. A pulse of 0 sends none, and the board only
+listens.</li>
+<li>The line of a part on one wire, such as a DHT22, has no <code>trigger</code>. The pulse then pulls the line itself low.</li>
+<li>When the process ends, a pulse that has begun is finished (<code>&quot;finish&quot;</code>, the one word of <code>end</code>).</li>
+<li><b>Boards:</b> all but the T-Deck.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../distance/">Measuring a distance</a>, and <a href="../climate/">Temperature and humidity</a> for a DHT22 or a DHT11.
+Their libraries do all of this in one call.</p>
+<h2 id="parts-on-two-wires">Parts on two wires</h2>
+<p><code>I2c.exchange (sensor, count, write)</code> sends the bytes that <code>write</code> puts into its writer, and asks for <code>count</code> bytes
+back. <code>I2c.answer (sensor, read)</code> hands the bytes that came to <code>read</code>.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>I2c.exchange (sensor, 1, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))</code></td><td><code>Ok ()</code></td><td>Sends one byte and asks for one</td></tr>
+<tr><td><code>(I2c.exchange (sensor, 0, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x6B:u8, 1:u8&gt;&gt;)); I2c.exchange (sensor, 1, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;)))</code></td><td><code>Err I2c.Exchange.Busy</code></td><td>The first answer is not taken yet, though it has no bytes</td></tr>
+<tr><td><code>I2c.exchange (sensor, 100, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))</code></td><td><code>Err I2c.Exchange.TooLarge</code></td><td>More is asked for than the board has room for</td></tr>
+<tr><td><code>I2c.exchange (sensor, 1, fn w =&gt; Err &quot;nothing to ask&quot;)</code></td><td><code>Err (I2c.Exchange.Callback &quot;nothing to ask&quot;)</code></td><td><code>write</code> gave an <code>Err</code>, so nothing was sent</td></tr>
+<tr><td><code>I2c.answer (sensor, fn reply =&gt; Bytes.length reply)</code></td><td><code>Err I2c.Answer.Empty</code></td><td>Nothing was asked</td></tr></tbody></table></div>
+<p><code>I2c.exchange</code> answers:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The board has taken it on. It is not done yet</td></tr>
+<tr><td><code>Err I2c.Exchange.Busy</code></td><td>The last one is not over, or its answer was not taken</td></tr>
+<tr><td><code>Err I2c.Exchange.TooLarge</code></td><td><code>count</code> is more than the board has room for, or below 0</td></tr>
+<tr><td><code>Err I2c.Exchange.Unavailable</code></td><td>The two wires are stuck. To wait does not help</td></tr>
+<tr><td><code>Err (I2c.Exchange.Callback why)</code></td><td><code>write</code> gave <code>Err why</code>, such as <code>Buffer.TooLarge</code> for bytes that found no room. Nothing was sent</td></tr></tbody></table></div>
+<p>And <code>I2c.answer</code>:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok result</code></td><td>All the bytes came. <code>result</code> is what <code>read</code> gave for them</td></tr>
+<tr><td><code>Err I2c.Answer.Empty</code></td><td>There is no answer yet</td></tr>
+<tr><td><code>Err I2c.Answer.NoAnswer</code></td><td>No part has this address, or it did not take a byte</td></tr>
+<tr><td><code>Err I2c.Answer.Timeout</code></td><td>The part took too long. What it did, nobody knows</td></tr>
+<tr><td><code>Err I2c.Answer.Unavailable</code></td><td>The wires failed. What the part did, nobody knows</td></tr></tbody></table></div>
+<p>This asks a motion sensor, an MPU6050, for its name:</p>
+<pre><b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><b>fun</b> name (reply : bytes) = <b>case</b> reply <b>of</b> &lt;&lt;it:u8&gt;&gt; =&gt; U8.toInt it | _ =&gt; 0
+
+<b>fun</b> answer (sensor, self) =
+  <b>case</b> (Process.receive self; I2c.answer (sensor, name)) <b>of</b>
+    Err I2c.Answer.Empty =&gt; answer (sensor, self)
+  | outcome =&gt; outcome
+
+<b>fun</b> main ({sensor : I2c.device}, self) =
+  ( Process.watch (sensor, self, ())
+  ; <b>case</b> I2c.exchange (sensor, 1, <b>fn</b> w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;)) <b>of</b>
+      Err _ =&gt; Log.line &quot;not asked&quot;
+    | Ok () =&gt;
+        <b>case</b> answer (sensor, self) <b>of</b>
+          Ok it =&gt; Log.line (Int.toString it)
+        | Err I2c.Answer.NoAnswer =&gt; Log.line &quot;no part has this address&quot;
+        | Err _ =&gt; Log.line &quot;the wires fail&quot; )</pre>
+<pre>104</pre>
+<ul>
+<li>The room is 32 bytes each way, and 8 on a T-Deck.</li>
+<li>The line has the part's <code>address</code>, from 0x08 to 0x77, and may have its <code>speed</code>, 100000 or 400000. The buses
+inside a board, and <code>I2C</code> of the Feather, run at 100000 alone.</li>
+<li>When the process ends, what it asked is given up (<code>&quot;cancel&quot;</code>, the one word of <code>end</code>).</li>
+<li><b>Boards:</b> the Pico and Pico W, the Pico 2, the KB2040, the Feather RP2040 DVI and the micro:bit V2. The T-Deck has
+one inside the board alone. The Interstate 75 W, the Dongle and the nRF54L15-PDK have none.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../i2c/">Sensors on two wires</a>, with a library that asks in one call; <a href="../screens/">screens</a>,
+<a href="../climate/">air</a>, <a href="../light/">light</a>, <a href="../clock/">a clock</a>, <a href="../keyboard/">a keyboard</a>.</p>
+<h2 id="parts-on-an-spi-bus">Parts on an SPI bus</h2>
+<p><code>Spi.exchange (converter, count, write)</code> sends the bytes of <code>write</code>, and then reads <code>count</code> bytes.
+<code>Spi.answer (converter, read)</code> hands them to <code>read</code>.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Spi.exchange (converter, 2, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x18:u8&gt;&gt;))</code></td><td><code>Ok ()</code></td><td>Sends one byte and reads two</td></tr>
+<tr><td><code>Spi.exchange (converter, 1000, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x18:u8&gt;&gt;))</code></td><td><code>Err Spi.Exchange.TooLarge</code></td><td>More is asked for than the board has room for</td></tr>
+<tr><td><code>Spi.answer (converter, fn reply =&gt; Bytes.length reply)</code></td><td><code>Err Spi.Answer.Empty</code></td><td>Nothing was asked</td></tr></tbody></table></div>
+<p><code>Spi.exchange</code> answers:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The board has taken it on. It is not done yet</td></tr>
+<tr><td><code>Err Spi.Exchange.Busy</code></td><td>The last one is not over, or its answer was not taken</td></tr>
+<tr><td><code>Err Spi.Exchange.TooLarge</code></td><td><code>count</code> is more than the board has room for, or below 0</td></tr>
+<tr><td><code>Err (Spi.Exchange.Callback why)</code></td><td><code>write</code> gave <code>Err why</code>. Nothing was sent</td></tr></tbody></table></div>
+<p>And <code>Spi.answer</code>:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok result</code></td><td>It is done. <code>result</code> is what <code>read</code> gave for the bytes</td></tr>
+<tr><td><code>Err Spi.Answer.Empty</code></td><td>There is no answer yet</td></tr>
+<tr><td><code>Err Spi.Answer.Unavailable</code></td><td>The board's own hardware failed. What reached the part, nobody knows</td></tr></tbody></table></div>
+<p>This reads the first input of an MCP3008, a converter for voltages:</p>
+<pre><b>[devices]</b>
+converter = { at = &quot;SPI&quot;, select = &quot;GP17&quot; }</pre>
+<pre><b>fun</b> level (reply : bytes) =
+  <b>case</b> reply <b>of</b> &lt;&lt;_:u1, 0:u1, value:u10, _:u4&gt;&gt; =&gt; SOME (U16.toInt value) | _ =&gt; NONE
+
+<b>fun</b> answer (converter, self) =
+  <b>case</b> (Process.receive self; Spi.answer (converter, level)) <b>of</b>
+    Err Spi.Answer.Empty =&gt; answer (converter, self)
+  | outcome =&gt; outcome
+
+<b>fun</b> main ({converter : Spi.device}, self) =
+  ( Process.watch (converter, self, ())
+  ; <b>case</b> Spi.exchange (converter, 2, <b>fn</b> w =&gt; Buffer.buildInto (w, &lt;&lt;0x18:u8&gt;&gt;)) <b>of</b>
+      Err _ =&gt; Log.line &quot;not asked&quot;
+    | Ok () =&gt;
+        <b>case</b> answer (converter, self) <b>of</b>
+          Ok (SOME value) =&gt; Log.line (Int.toString value)
+        | _ =&gt; Log.line &quot;no converter&quot; )</pre>
+<pre>0</pre>
+<ul>
+<li><b>A part that is not there is no error.</b> Its answer is all ones, all zeros or anything else.</li>
+<li>The room is 256 bytes each way.</li>
+<li>The line has the pin of the part's <code>select</code>, and may have the fastest <code>rate</code> that the part bears, 1000000 where you
+write none, and its <code>mode</code>, 0 to 3, which is 0.</li>
+<li>When the process ends, an exchange that has begun is finished (<code>&quot;finish&quot;</code>, the one word of <code>end</code>).</li>
+<li><b>Boards:</b> the Pico and Pico W, the Pico 2, the KB2040, the Feather RP2040 DVI, the micro:bit V2, the Dongle and the
+nRF54L15-PDK. The T-Deck has one inside the board, for its screen. The Interstate 75 W has none.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../spi/">Parts on an SPI bus</a>, <a href="../screens/">a color screen</a>.</p>
+<h2 id="serial-lines">Serial lines</h2>
+<p>The two directions are two devices. <code>Stream.take (gps, f)</code> hands your function all the bytes that have come, and the
+function gives the number of those that it used, from the first. The others come again, with what follows.
+<code>Stream.send (modem, write)</code> sends what <code>write</code> puts into its writer, whole or not at all.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Stream.room gps &gt; 0</code></td><td><code>true</code></td><td><code>Stream.room</code> gives the number of bytes that the board keeps for you: the longest message that you ever get in one piece</td></tr>
+<tr><td><code>Stream.send (modem, fn w =&gt; Buffer.buildInto (w, &lt;&lt;(String.toBytes &quot;AT&quot;):bytes, 13:u8&gt;&gt;))</code></td><td><code>Ok ()</code></td><td>Sends three bytes</td></tr>
+<tr><td><code>Stream.send (modem, fn w =&gt; Err &quot;nothing to say&quot;)</code></td><td><code>Err (Stream.Send.Callback &quot;nothing to say&quot;)</code></td><td><code>write</code> gave an <code>Err</code>, so nothing was sent</td></tr></tbody></table></div>
+<p><code>Stream.take</code> answers:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok used</code></td><td>Your function had bytes, and used so many</td></tr>
+<tr><td><code>Err Stream.Take.Empty</code></td><td>Nothing has come</td></tr>
+<tr><td><code>Err (Stream.Take.Lost count)</code></td><td>Here about so many bytes are missing. <code>count</code> is a <code>u32</code>. The next take has what follows</td></tr>
+<tr><td><code>Err Stream.Take.Closed</code></td><td>The stream has ended. A line on wires never does</td></tr>
+<tr><td><code>Err Stream.Take.Failed</code></td><td>It failed, and nothing follows. A line on wires never says so</td></tr></tbody></table></div>
+<p>And <code>Stream.send</code>:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The board has the bytes and sends them. Whether anybody hears them, nobody says</td></tr>
+<tr><td><code>Err Stream.Send.Busy</code></td><td>There is no room now. Send again later</td></tr>
+<tr><td><code>Err (Stream.Send.Callback why)</code></td><td><code>write</code> gave <code>Err why</code>, and nothing was sent. <code>Buffer.TooLarge</code> and <code>Buffer.Full</code> both say that the bytes find no room now. Send again later, unless they are more than the 256 that the boards have room for at the most</td></tr>
+<tr><td><code>Err Stream.Send.Closed</code></td><td>The stream has ended. A line on wires never does</td></tr>
+<tr><td><code>Err Stream.Send.Failed</code></td><td>It failed. A line on wires never says so</td></tr></tbody></table></div>
+<p>This counts what comes. The made-up module loses three bytes on the way and ends, and yours goes on:</p>
+<pre><b>[devices]</b>
+gps = &quot;GP9&quot;</pre>
+<pre><b>fun</b> listen (gps, self) : unit =
+  ( Process.receive self
+  ; <b>case</b> Stream.take (gps, <b>fn</b> input =&gt; Bytes.length input) <b>of</b>
+      Ok used =&gt; (Log.line (Int.toString used ^ &quot; bytes&quot;); listen (gps, self))
+    | Err Stream.Take.Empty =&gt; listen (gps, self)
+    | Err (Stream.Take.Lost count) =&gt; (Log.line (U32.toString count ^ &quot; lost&quot;); listen (gps, self))
+    | Err _ =&gt; Log.line &quot;the end&quot; )
+
+<b>fun</b> main ({gps : Stream.reader}, self) =
+  ( Process.watch (gps, self, ())
+  ; listen (gps, self) )</pre>
+<pre>7 bytes
+7 bytes
+5 bytes
+3 lost
+2 bytes
+the end</pre>
+<ul>
+<li>A message cut in two is no trouble: use none of it, give 0, and it comes again with the rest. If the rest
+is lost, it is dropped too, and <code>Lost</code> counts it.</li>
+<li>The room of a reader on the boards is 256 bytes. What comes while it is full is lost.</li>
+<li>A watch of a reader tells of bytes, of a loss and of the end. One of a writer tells of new room.</li>
+<li>The line may have the speed, <code>baud</code>, from 300 to 4000000. It is 9600 where you write none.
+The micro:bit V2 and the Dongle make <a href="../serial/#which-pins-and-which-speeds">some speeds alone</a>.</li>
+<li>When the process ends, a writer still sends what it has taken (<code>&quot;drain&quot;</code>), or throws it away (<code>&quot;drop&quot;</code>). A reader has
+<code>&quot;drop&quot;</code> alone.</li>
+<li><b>Boards:</b> the Pico and Pico W, the Pico 2, the KB2040, the Feather RP2040 DVI, the Interstate 75 W, the micro:bit V2
+and the Dongle. The nRF54L15-PDK and the T-Deck have none.</li>
+</ul>
+<p><b>Lesson:</b> <a href="../serial/">A serial line</a>.</p>
+<h2 id="color-leds">Color LEDs</h2>
+<p>A strip keeps a picture. <code>ColorLed.set</code> changes one LED of it and <code>ColorLed.show</code> sends the whole picture to the LEDs.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>ColorLed.length strip</code></td><td><code>4</code></td><td>How many LEDs the project file says that there are</td></tr>
+<tr><td><code>ColorLed.set (strip, 0, Color.rgb (60, 0, 0))</code></td><td><code>Ok ()</code></td><td>Makes the first one red, at the next <code>show</code></td></tr>
+<tr><td><code>ColorLed.set (strip, 4, Color.rgb (60, 0, 0))</code></td><td><code>Err ColorLed.Set.Range</code></td><td>There is no LED 4: the last of four is number 3</td></tr>
+<tr><td><code>ColorLed.show strip</code></td><td><code>Ok ()</code></td><td>Sends the picture</td></tr>
+<tr><td><code>(ColorLed.show strip; ColorLed.show strip)</code></td><td><code>Err ColorLed.Show.Busy</code></td><td>The first picture is still on its way</td></tr>
+<tr><td><code>(ColorLed.show strip; ColorLed.set (strip, 0, Color.rgb (0, 0, 60)))</code></td><td><code>Err ColorLed.Set.Busy</code></td><td>So the picture cannot change either</td></tr></tbody></table></div>
+<p><code>ColorLed.set</code> answers:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The LED has this color in the picture</td></tr>
+<tr><td><code>Err ColorLed.Set.Busy</code></td><td>The last picture is still on its way. Nothing has changed</td></tr>
+<tr><td><code>Err ColorLed.Set.Range</code></td><td>There is no LED of this number. Nothing has changed</td></tr></tbody></table></div>
+<p>And <code>ColorLed.show</code>:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The picture is on its way. Whether an LED got it, nobody says</td></tr>
+<tr><td><code>Err ColorLed.Show.Busy</code></td><td>The one before is still on its way, and this one is not sent</td></tr></tbody></table></div>
+<ul>
+<li>What you do not set keeps its color. At the start all are dark.</li>
+<li>A watch tells, after a <code>Busy</code>, that the strip is free again. Without a <code>Busy</code> it tells nothing after its first
+message.</li>
+<li>The line has the number of LEDs, <code>pixels</code>, which is 1 where you write none, and may have the <code>order</code> of the colors.</li>
+<li>When the process ends the strip goes dark (<code>&quot;off&quot;</code>), or keeps its picture (<code>&quot;hold&quot;</code>).</li>
+<li><b>Boards:</b> the Pico and Pico W, the KB2040 and the Feather RP2040 DVI on their pins, and the last two also have an
+LED of their own, <code>NEOPIXEL</code>. The Interstate 75 W has its own, <code>LED</code>, alone, and its panel with a test firmware only.
+The Pico 2 takes a strip where the Pico does; a test read the signal back there, and no strip was tried. The
+micro:bit V2, the Dongle, the nRF54L15-PDK and the T-Deck have none. The Dongle's color light is made of three <a href="#waves">waves</a>.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../color-leds/">Lighting a strip of color LEDs</a>, with a library that draws in one call and waits by itself;
+<a href="../color-order/">When a light shows the wrong colors</a>; <a href="../watching/">When a device has something to say</a>.</p>
+<h2 id="every-function-of-color">Every function of <code>Color</code></h2>
+<p>A color is a <code>u32</code> with two digits each for red, green and blue: <code>0xFF8000</code> is orange. These make one. None of them
+needs an LED, and none stops the program.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Color.rgb (255, 128, 0)</code></td><td><code>0xFF8000</code></td><td>A color of red, green and blue, each from 0 to 255</td></tr>
+<tr><td><code>Color.rgb (300, ~5, 0)</code></td><td><code>0xFF0000</code></td><td>A number beyond them counts as 255, one below 0 as 0</td></tr>
+<tr><td><code>Color.rgbw (0, 0, 0, 255)</code></td><td><code>0xFF000000</code></td><td>With the white part of an LED that has one. Others pass over it</td></tr>
+<tr><td><code>Color.wheel 0</code></td><td><code>0xFF0000</code></td><td>A color of the rainbow by its place, from 0 to 255: here red</td></tr>
+<tr><td><code>Color.wheel 85</code></td><td><code>0x00FF00</code></td><td>A third of the way: green</td></tr>
+<tr><td><code>Color.wheel 170</code></td><td><code>0x0000FF</code></td><td>Two thirds: blue</td></tr>
+<tr><td><code>Color.wheel 256</code></td><td><code>0xFF0000</code></td><td>It goes round: 256 is 0 again, and ~1 is 255</td></tr>
+<tr><td><code>Color.dim (0xFF8000, 128)</code></td><td><code>0x804000</code></td><td>Each part times 128 of 255, rounded down. White is dimmed too</td></tr>
+<tr><td><code>Color.dim (0xFF8000, 255)</code></td><td><code>0xFF8000</code></td><td>255 changes nothing</td></tr>
+<tr><td><code>Color.dim (0xFF8000, 0)</code></td><td><code>0x000000</code></td><td>0 is dark. The level is held to 0 to 255 as well</td></tr></tbody></table></div>
+<h2 id="leds-in-rows-and-columns">LEDs in rows and columns</h2>
+<p>The 25 LEDs of a micro:bit V2 are no device of their own. They are ten pins of the type <code>Pin.output</code>, <code>ROW1</code> to <code>ROW5</code>
+and <code>COL1</code> to <code>COL5</code>, and an LED is lit while its row is high and its column low. The library <code>grid</code> lights them, in a
+process of its own that runs <code>Grid.scan</code>:</p>
+<ul>
+<li><code>Grid.picture [&quot;01010&quot;, &quot;11111&quot;, &quot;11111&quot;, &quot;01110&quot;, &quot;00100&quot;]</code> makes a picture, row by row from the top. With another
+number of rows or of characters, or a character that is neither <code>0</code> nor <code>1</code>, it stops the program, and the build where
+the picture is made at the top of the program.</li>
+<li><code>Grid.show (Services.screen, picture)</code> shows it until the next one.</li>
+<li><code>Grid.scroll (Services.screen, &quot;HELLO!&quot;)</code> moves a text through, and comes back when it is gone.</li>
+</ul>
+<p><code>show</code> gives the answers of <a href="../processes/#sending"><code>Process.send</code></a>. <code>scroll</code> waits where <code>show</code> would say <code>Full</code>.</p>
+<p><b>Lesson:</b> <a href="../../boards/microbit/">The micro:bit</a>, with the ten lines of the project file.</p>
+<h2 id="the-temperature-of-the-chip">The temperature of the chip</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Temperature.read chip</code></td><td><code>~1250</code></td><td>Measures once, in thousandths of a degree Celsius: 1.25 degrees below zero</td></tr></tbody></table></div>
+<ul>
+<li>It is the temperature of the chip, not of the room, and the chip warms itself.</li>
+<li>It cannot fail. A sensor that does not answer gives ~2147483648, the smallest <code>int</code>.</li>
+<li>There is nothing to watch. <code>end</code> has the word <code>&quot;release&quot;</code> alone.</li>
+<li>On a Pico, a Pico W and a Pico 2 it shows a change and is no room thermometer: it can be many degrees off.</li>
+<li><b>Boards:</b> the Pico and Pico W, the Pico 2, the micro:bit V2, the Dongle and the nRF54L15-PDK. The KB2040, the
+Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.</li>
+</ul>
+<p><b>Lesson:</b> <a href="../chip-temperature/">Reading the chip's temperature</a>.</p>
+<h2 id="a-number-that-stays-without-power">A number that stays without power</h2>
+<p>A <code>Store.number</code> is a number that the board has again after it was unplugged, and after you changed the program. Its line
+stands under <code>[store]</code> and says what the number is until your program sets it: <code>best = 0</code>.</p>
+<ul>
+<li><code>Store.get best</code> is the number.</li>
+<li><code>Store.set (best, 12)</code> makes it 12. The board writes it down a moment later. A program may set it as often as it
+likes, but then the board writes less often, and the last few changes may be lost when it is unplugged.</li>
+</ul>
+<p>What holds of it:</p>
+<ul>
+<li><b>The name keeps it.</b> The board keeps the number under the name of your project file and its own. Under another name it
+starts anew, and the old number is there again under the old one. Two projects of one name that both have a <code>best</code>
+share it.</li>
+<li><b>Once it was set, its line no longer counts.</b> To start anew, set it.</li>
+<li><b>A program has at most 17 of them</b>, and one process no more than 12 devices in all.</li>
+<li><b>Boards:</b> none yet, and a computer keeps nothing between two runs.</li>
+</ul>
+<h2 id="every-function-of-bluetooth">Every function of <code>Bluetooth</code></h2>
+<p>A phone that is connected to the board reads and writes <b>values</b> of your program, each a <code>Bluetooth.characteristic</code>.
+And the board can send a few bytes to whoever listens, by a <code>Bluetooth.advertisement</code>. Both have their lines under
+<code>[bluetooth]</code> and not under <code>[devices]</code>.</p>
+<ul>
+<li><code>Bluetooth.read value</code> gives the bytes of the value as they are now, whoever wrote them last. It takes nothing away.
+It gives no bytes where nobody has written and the line has no <code>first</code>.</li>
+<li><code>Bluetooth.write (value, bytes)</code> puts others in their place, all at once. Where the line has
+<code>&quot;notify&quot;</code>, a phone that asked for it is told of bytes that are not those from before.</li>
+<li><code>Bluetooth.count value</code> gives how often a phone has written since the last <code>count</code>. What the program writes does not
+count.</li>
+<li><code>Bluetooth.advertise (data, bytes)</code> changes the bytes that the board sends to all.</li>
+</ul>
+<p><code>write</code> and <code>advertise</code> answer:</p>
+<div class="table"><table><thead><tr><th>Answer</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Ok ()</code></td><td>The board has the bytes. Whether anybody got them, nobody says</td></tr>
+<tr><td><code>Err Bluetooth.TooLong</code></td><td>They are more than <code>bytes</code> in the line allows. Nothing has changed</td></tr></tbody></table></div>
+<p><code>Bluetooth.error</code> is the type of <code>Bluetooth.TooLong</code>. <code>read</code> and <code>count</code> cannot fail.</p>
+<pre><b>[bluetooth]</b>
+name = &quot;My lamp&quot;
+
+<b>[bluetooth.service.lamp]</b>
+brightness = { bytes = 1, phone = [&quot;read&quot;, &quot;write&quot;], first = [7] }
+
+<b>[bluetooth.advertisement]</b>
+reading = { bytes = 2 }</pre>
+<pre><b>fun</b> told answer =
+  <b>case</b> answer <b>of</b>
+    Ok () =&gt; &quot;the board has it&quot;
+  | Err Bluetooth.TooLong =&gt; &quot;too long&quot;
+
+<b>fun</b> shown value =
+  <b>case</b> Bluetooth.read value <b>of</b>
+    &lt;&lt;n:u8&gt;&gt; =&gt; U8.toInt n
+  | _ =&gt; ~1
+
+<b>fun</b> main ({brightness : Bluetooth.characteristic, reading : Bluetooth.advertisement}, self) =
+  ( Process.watch (brightness, self, ())
+  ; Process.receive self
+  ; Log.line (&quot;at the start &quot; ^ Int.toString (shown brightness))
+  ; Process.receive self
+  ; Log.line (&quot;from a phone &quot; ^ Int.toString (shown brightness))
+  ; Log.line (told (Bluetooth.write (brightness, Bytes.fromList [100])))
+  ; Log.line (&quot;from the program &quot; ^ Int.toString (shown brightness))
+  ; Log.line (told (Bluetooth.write (brightness, Bytes.fromList [1, 2])))
+  ; Log.line (told (Bluetooth.advertise (reading, Bytes.fromList [1, 2]))) )</pre>
+<pre>at the start 7
+from a phone 32
+the board has it
+from the program 100
+too long
+the board has it</pre>
+<ul>
+<li>A watch of a value tells that a phone has written. Several writes can come as one message, and <code>count</code> tells how many
+there were. An advertisement has nothing to tell.</li>
+<li><b>A phone chooses how many bytes it writes</b>, from none to <code>bytes</code>. So have an answer for fewer, as <code>shown</code> has.</li>
+<li><code>bytes</code> of a value is 1 to 20. That of an advertisement is 24 at the most, and fewer beside other lines that need the
+room.</li>
+<li>When the process ends, a value is its <code>first</code> again (<code>&quot;reset&quot;</code>), and the advertised bytes are gone (<code>&quot;withdraw&quot;</code>).
+There is no <code>end</code> to write.</li>
+<li><b>Anybody nearby can read and write the values.</b> There is no password.</li>
+<li><b>Boards:</b> the Dongle, the nRF54L15-PDK, and the micro:bit V2 with the file for Bluetooth. The Pico and Pico W, the
+Pico 2, the KB2040, the Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.</li>
+</ul>
+<p><b>Lessons:</b> <a href="../../boards/nrf52840-dongle/#3-set-the-color-from-a-phone">The Dongle</a>, <a href="../../boards/nrf54l15-pdk/#3-a-lamp-with-bluetooth">The
+nRF54L15-PDK</a>.</p>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>Pin.set (led, 1)</code></td><td><code>a bool is `true` or `false`</code></td><td><code>Pin.set (led, true)</code></td></tr>
+<tr><td><code>Pin.set led</code></td><td><code>`Pin.set` takes 2 values together</code></td><td><code>Pin.set (led, true)</code></td></tr>
+<tr><td><code>Pin.toggle led</code></td><td><code>`Pin` has no `toggle`; it has `read` and `set`</code></td><td><code>Pin.set (led, false)</code></td></tr>
+<tr><td><code>Pin.read led</code></td><td><code>expected Pin.input, found Pin.output</code></td><td><code>Pin.read button</code></td></tr>
+<tr><td><code>Pwm.set (led, 1000000, 250000)</code></td><td><code>the first value is a Pin.output, where a Pwm.output belongs</code></td><td><code>Pwm.set (lamp, 1000000, 250000)</code></td></tr>
+<tr><td><code>Pwm.set (lamp, 1000000, 0.5)</code></td><td><code>an int is a whole number, written without a point</code></td><td><code>Pwm.set (lamp, 1000000, 500000)</code></td></tr>
+<tr><td><code>I2c.exchange (sensor, 1, &lt;&lt;0x75:u8&gt;&gt;)</code></td><td><code>a builder stands only as the argument of a build function</code></td><td><code>I2c.exchange (sensor, 1, fn w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))</code></td></tr>
+<tr><td><code>I2c.answer (sensor, fn reply =&gt; reply)</code></td><td><code>copy the result to the heap before returning it</code></td><td><code>I2c.answer (sensor, fn reply =&gt; Bytes.copyHeap reply)</code></td></tr>
+<tr><td><code>I2c.answer (sensor, fn reply =&gt; Process.sleep (Time.fromSeconds 1))</code></td><td><code>the driver lends its memory until the callback returns, so receive or sleep before the operation or after it</code></td><td><code>(Process.sleep (Time.fromSeconds 1); I2c.answer (sensor, fn reply =&gt; Bytes.length reply))</code></td></tr>
+<tr><td><code>Stream.send (modem, &quot;AT&quot;)</code></td><td><code>the second value is a string, where a local writer</code></td><td><code>Stream.send (modem, fn w =&gt; Buffer.buildInto (w, &lt;&lt;(String.toBytes &quot;AT&quot;):bytes&gt;&gt;))</code></td></tr>
+<tr><td><code>ColorLed.set (strip, 0, (60, 0, 0))</code></td><td><code>the third value is an int * int * int, where a u32 belongs</code></td><td><code>ColorLed.set (strip, 0, Color.rgb (60, 0, 0))</code></td></tr>
+<tr><td><code>Color.red</code></td><td><code>`Color` has no `red`; it has `dim`, `rgb`, `rgbw` and `wheel`</code></td><td><code>Color.rgb (255, 0, 0)</code></td></tr>
+<tr><td><code>Process.send (Process.self self, led)</code></td><td><code>the second value is a Pin.output, where an int belongs</code></td><td><code>Process.send (Process.self self, 5)</code></td></tr>
+<tr><td><code>fun main led = Pin.set (led, true)</code></td><td><code>write `fun main {led : Pin.output} = ...`</code></td><td><code>fun main {led : Pin.output} = Pin.set (led, true)</code></td></tr>
+<tr><td><code>fun main {led : Pin.Output} = Pin.set (led, true)</code></td><td><code>did you mean `Pin.output`?</code></td><td><code>fun main {led : Pin.output} = Pin.set (led, true)</code></td></tr></tbody></table></div>
+<p>A name that the board does not have is no matter for the compiler. <code>smlm run</code> refuses it, and lists the names that there
+are.</p>
+<h2 id="know-more">Know more</h2>
+<ul>
+<li>What stands between <code>&lt;&lt;</code> and <code>&gt;&gt;</code>, and every function for bytes: <a href="../bytes/">Bytes</a>.</li>
+<li>Mailboxes, timers and <code>Process.watch</code>: <a href="../processes/">Processes and time</a>.</li>
+<li>Where to begin with a part: <a href="../../tutorials/first-steps/where-to-go-next/#join-another-part">Where to go next</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

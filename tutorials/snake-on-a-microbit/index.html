@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake on a micro:bit: a game on its 25 LEDs, in your browser | SML/M</title>
+<meta name="description" content="Make the game of Snake on a BBC micro:bit V2 in five steps, with its own LEDs and buttons and nothing to wire. You play and change each step in the page.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/snake-on-a-microbit/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+<link rel="stylesheet" href="../../board.css">
+<script src="../../held.js"></script>
+<script type="module" src="../../tutorial.js"></script>
+<link rel="modulepreload" href="../../player.js">
+</head>
+<body class="guide tutorial">
+<a class="skip" href="#snake-on-a-microbit">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../" aria-current="true">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#1-a-dot">1. A dot</a></li>
+<li><a href="#2-it-moves">2. It moves</a></li>
+<li><a href="#3-two-buttons-turn-it">3. Two buttons turn it</a></li>
+<li><a href="#4-an-apple-and-a-snake-that-grows">4. An apple, and a snake that grows</a></li>
+<li><a href="#5-the-end-and-a-new-start">5. The end, and a new start</a></li>
+<li><a href="#on-a-real-microbit">On a real micro:bit</a></li>
+<li><a href="#three-changes-to-make">Three changes to make</a></li>
+<li><a href="#what-next">What next</a></li></ul></details></div>
+  <article>
+<noscript><p class="absent">The programs of this page run in a browser that has scripts on.</p></noscript>
+<p class="absent" id="absent" hidden></p>
+<h1 id="snake-on-a-microbit">Snake on a micro:bit</h1>
+<p>The BBC micro:bit V2 is a small computer on a board, with 25 red LEDs in a square and two buttons, A and B. That is all
+that a game of Snake needs, so you wire nothing.</p>
+<p><img src="../../pictures/snake-on-a-microbit-4.svg" alt="A snake of four LEDs goes round a corner, and above it an apple is lit"></p>
+<p>You make it in five steps. Each step is a whole program that you can play, and grows out of the one before it. On the
+website all of them run in this page, on a drawn board, so you need no micro:bit to begin. Press its buttons with the
+pointer, or click one of them once and use the keys A and B.</p>
+<p>You can program already, in Python or the like. You need not know SML/M, the language of these programs, nor anything
+of such boards: each step explains what is new in it. <a href="../../language/">SML/M for programmers</a> has the
+larger differences.</p>
+<h2 id="1-a-dot">1. A dot</h2>
+
+<p>A program has two files. The first one, the project file <code>snake.toml</code>, says what the program uses of the board:</p>
+<div class="sheet" data-of="tutorials/snake-on-a-microbit/1/snake"><div class="project"><div class="pair"><pre><span>libraries = [&quot;grid&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>row1 = &quot;ROW1&quot;
+</span><span>row2 = &quot;ROW2&quot;
+</span><span>row3 = &quot;ROW3&quot;
+</span><span>row4 = &quot;ROW4&quot;
+</span><span>row5 = &quot;ROW5&quot;
+</span><span>col1 = &quot;COL1&quot;
+</span><span>col2 = &quot;COL2&quot;
+</span><span>col3 = &quot;COL3&quot;
+</span><span>col4 = &quot;COL4&quot;
+</span><span>col5 = &quot;COL5&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;Grid.scan&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>heap_space_bytes = 2048
+</span></pre></div></div></div>
+<p>You need not write such a file by yourself, and the next step has the same one. But this is what it says. A pin is a
+contact of the chip that a program switches on and off. For its 25 LEDs the board has only ten: one for each row and
+one for each column. So no more than one row is lit at a time, and the rows take turns, so fast that you see them all
+at once.</p>
+<p>Somebody has to do that without a pause, and the library <code>grid</code> has it ready. Each <code>[[process]]</code> is a part of the
+program that runs by itself beside the others. Here are two: <code>main</code>, which you write, and <code>Grid.scan</code>, which lights the
+rows in turn and is called <code>screen</code>. All that you do is send it pictures. (The last line says how much memory it may
+keep. Leave it.)</p>
+<p>The other file, <code>snake.sml</code>, is the program. It lights one LED:</p>
+<div class="try" data-of="tutorials/snake-on-a-microbit/1/snake" data-libraries="grid" data-board="microbit" role="group" aria-labelledby="1-a-dot">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>val</b> dot = Grid.picture [&quot;00000&quot;,
+</span><span>                        &quot;00000&quot;,
+</span><span>                        &quot;00100&quot;,
+</span><span>                        &quot;00000&quot;,
+</span><span>                        &quot;00000&quot;]
+</span><span>
+</span><span><b>fun</b> main () = ignore (Grid.show (Services.screen, dot))
+</span></pre></div></div></div>
+  <div class="act"><button class="go" id="run-1" type="button" aria-labelledby="run-1 1-a-dot">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div><p class="keys" id="keys">In the text, Ctrl+Enter runs the step, and Tab leaves the text.</p></div>
+  <div class="place"><img src="../../pictures/snake-on-a-microbit-1.svg" alt="The LED in the middle is lit"></div>
+  <pre class="out" id="said-1" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-1 1-a-dot">Press Run.</pre>
+</div>
+<ul>
+<li>It begins at <code>main</code>. <code>fun</code> is Python's <code>def</code>, and what stands behind the <code>=</code> is done. <code>()</code> says that <code>main</code> is handed
+nothing.</li>
+<li><b><code>Grid.picture</code> makes a picture</b> out of a list of five texts, one for each row: <code>1</code> is a lit LED and <code>0</code> a dark
+one. The dot stands between the name of the library and that of its function, as in Python.</li>
+<li><code>val dot = ...</code> gives the picture a name. A function takes what stands behind it, and several things stand in
+parentheses with commas: <code>Grid.show (Services.screen, dot)</code> sends <code>dot</code> to the process that the project file calls
+<code>screen</code>.</li>
+<li><code>Grid.show</code> answers whether it could, and <code>ignore</code> drops that answer.</li>
+</ul>
+<p><b>Try it:</b> draw something of your own with more <code>1</code>s, and press Run. A heart begins with <code>&quot;01010&quot;</code>.</p>
+<h2 id="2-it-moves">2. It moves</h2>
+
+<p>The dot goes to the right, one LED after the other. Behind the right edge it comes back at the left one.</p>
+<div class="try" data-of="tutorials/snake-on-a-microbit/2/snake" data-libraries="grid" data-board="microbit" role="group" aria-labelledby="2-it-moves">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><i>(* Lights the LED in column x and row y, and no other.  Both count from 0. *)</i>
+</span><span><b>fun</b> show (x, y) =
+</span><span>  <b>let</b>
+</span><span>    <b>fun</b> led (column, row) = <b>if</b> column = x <b>andalso</b> row = y <b>then</b> &quot;1&quot; <b>else</b> &quot;0&quot;
+</span><span>    <b>fun</b> line row = String.concat (List.tabulate (5, <b>fn</b> column =&gt; led (column, row)))
+</span><span>  <b>in</b>
+</span><span>    ignore (Grid.show (Services.screen, Grid.picture (List.tabulate (5, line))))
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> go (x, y) =
+</span><span>  ( show (x, y)
+</span><span>  ; Process.sleep (Time.fromMilliseconds 400)
+</span><span>  ; go ((x + 1) mod 5, y) )
+</span><span>
+</span><span><b>fun</b> main () = go (2, 2)
+</span></pre></div></div><details class="project"><summary>The project file, snake.toml</summary><div class="scroll"><div class="pair"><pre><span>libraries = [&quot;grid&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>row1 = &quot;ROW1&quot;
+</span><span>row2 = &quot;ROW2&quot;
+</span><span>row3 = &quot;ROW3&quot;
+</span><span>row4 = &quot;ROW4&quot;
+</span><span>row5 = &quot;ROW5&quot;
+</span><span>col1 = &quot;COL1&quot;
+</span><span>col2 = &quot;COL2&quot;
+</span><span>col3 = &quot;COL3&quot;
+</span><span>col4 = &quot;COL4&quot;
+</span><span>col5 = &quot;COL5&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;Grid.scan&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>heap_space_bytes = 2048
+</span></pre></div></div></details></div>
+  <div class="act"><button class="go" id="run-2" type="button" aria-labelledby="run-2 2-it-moves">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/snake-on-a-microbit-2.svg" alt="The dot has come to the right edge"></div>
+  <pre class="out" id="said-2" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-2 2-it-moves">Press Run.</pre>
+</div>
+<p>Start reading at the end. <code>main</code> calls <code>go</code> with the column and the row of the middle, 2 and 2, since both count from
+0.</p>
+<ul>
+<li><b><code>go</code> is the loop.</b> It shows the dot, waits for 400 thousandths of a second, and calls itself with the next place.
+That call is the last thing it does, so it takes the place of the one before it. Nothing piles up, however long it
+runs.</li>
+<li><b>No variable changes.</b> Each call of <code>go</code> has an <code>x</code> and a <code>y</code> of its own.</li>
+<li><b><code>mod 5</code> brings it back.</b> It is Python's <code>% 5</code>: behind 4 comes 0.</li>
+<li><code>(a; b; c)</code> does one thing after the other. <code>(* *)</code> is a comment.</li>
+</ul>
+<p><code>show</code> makes the picture that you typed in step 1:</p>
+<ul>
+<li><code>let ... in ... end</code> first names things, here two small functions, and then uses them between <code>in</code> and <code>end</code>. Several
+steps there have a <code>;</code> between them too.</li>
+<li><code>led</code> gives the text <code>&quot;1&quot;</code> or <code>&quot;0&quot;</code> for one LED. An <code>if</code> gives a value, as <code>&quot;1&quot; if ... else &quot;0&quot;</code> does in Python. A
+single <code>=</code> compares, and <code>andalso</code> is <code>and</code>.</li>
+<li><code>List.tabulate (5, line)</code> is <code>[line(n) for n in range(5)]</code>. So the picture is the five texts that <code>line</code> gives for
+the rows 0 to 4. Within <code>line</code> the same is done for the five columns, with a function that has no name:
+<code>fn column =&gt; ...</code> is <code>lambda column: ...</code>. <code>String.concat</code> joins what it gives to one text.</li>
+</ul>
+<p><b>Try it:</b> let the dot go down as well. This is the last line of <code>go</code> for it:</p>
+<pre>  ; go ((x + 1) mod 5, (y + 1) mod 5) )</pre>
+<h2 id="3-two-buttons-turn-it">3. Two buttons turn it</h2>
+
+<p>Button A turns the dot to its left, and B to its right: left and right as the dot sees them, like a driver. So A sends
+it up if it goes to the right, and to the left if it goes up. This is the largest step. Here are its two new pieces,
+before you see them in the program.</p>
+<p><b>The first piece is the way of the dot.</b> It is a pair: how many columns to the right, and how many rows down.
+<code>(1, 0)</code> is to the right, and <code>(0, ~1)</code> is up, since the minus sign of a number is <code>~</code> here.</p>
+<pre><b>datatype</b> press = Left | Right
+
+<b>fun</b> turn (way, NONE) = way
+  | turn ((dx, dy), SOME Left) = (dy, ~dx)
+  | turn ((dx, dy), SOME Right) = (~dy, dx)</pre>
+<ul>
+<li><code>datatype</code> makes a type with two values, <code>Left</code> and <code>Right</code>, and no third. The <code>|</code> is read as &quot;or&quot;.</li>
+<li>Perhaps nobody has pressed. Python has <code>None</code> for that. Here it is <code>NONE</code>, and a press that is there is marked with
+<code>SOME</code>.</li>
+<li><b><code>turn</code> has a line for each case</b>, and the first that fits is taken, as in Python's <code>match</code>. Without a press the
+way stays. With one, the line also takes the pair apart into <code>dx</code> and <code>dy</code>, and gives the turned one. So <code>(1, 0)</code> and
+<code>SOME Left</code> give <code>(0, ~1)</code>: up.</li>
+</ul>
+<p><b>The second piece is a process that looks at the buttons.</b> A game must miss no press, also not two that come quickly,
+one behind the other. So the buttons get a process of their own. It looks at them a hundred times in a second, and
+sends <code>main</code> a message for each press. Messages wait in a mailbox until <code>main</code> takes them, one at a time. The project
+file now names the two buttons and the third process:</p>
+<div class="sheet" data-of="tutorials/snake-on-a-microbit/3/snake"><div class="project"><div class="pair"><pre><span>libraries = [&quot;button&quot;, &quot;grid&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>a = { at = &quot;A&quot;, pull = &quot;up&quot; }
+</span><span>b = { at = &quot;B&quot;, pull = &quot;up&quot; }
+</span><span>row1 = &quot;ROW1&quot;
+</span><span>row2 = &quot;ROW2&quot;
+</span><span>row3 = &quot;ROW3&quot;
+</span><span>row4 = &quot;ROW4&quot;
+</span><span>row5 = &quot;ROW5&quot;
+</span><span>col1 = &quot;COL1&quot;
+</span><span>col2 = &quot;COL2&quot;
+</span><span>col3 = &quot;COL3&quot;
+</span><span>col4 = &quot;COL4&quot;
+</span><span>col5 = &quot;COL5&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;buttons&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;Grid.scan&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>heap_space_bytes = 2048
+</span></pre></div></div></div>
+<p>A press joins the button's pin to ground, which reads as low. <code>pull = &quot;up&quot;</code> holds the pin high until then. The library
+<code>button</code> knows that: <code>Button.down a</code> is <code>true</code> while you press.</p>
+<div class="try" data-of="tutorials/snake-on-a-microbit/3/snake" data-libraries="button grid" data-board="microbit" role="group" aria-labelledby="3-two-buttons-turn-it">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>datatype</b> press = Left | Right
+</span><span>
+</span><span><i>(* Lights the LED in column x and row y, and no other.  Both count from 0. *)</i>
+</span><span><b>fun</b> show (x, y) =
+</span><span>  <b>let</b>
+</span><span>    <b>fun</b> led (column, row) = <b>if</b> column = x <b>andalso</b> row = y <b>then</b> &quot;1&quot; <b>else</b> &quot;0&quot;
+</span><span>    <b>fun</b> line row = String.concat (List.tabulate (5, <b>fn</b> column =&gt; led (column, row)))
+</span><span>  <b>in</b>
+</span><span>    ignore (Grid.show (Services.screen, Grid.picture (List.tabulate (5, line))))
+</span><span>  <b>end</b>
+</span><span>
+</span><span><i>(* The LED one further on.  A way of (1, 0) is one to the right and none down. *)</i>
+</span><span><b>fun</b> next ((x, y), (dx, dy)) = ((x + dx) mod 5, (y + dy) mod 5)
+</span><span>
+</span><span><i>(* The way behind a press, or the same way where there was none. *)</i>
+</span><span><b>fun</b> turn (way, NONE) = way
+</span><span>  | turn ((dx, dy), SOME Left) = (dy, ~dx)
+</span><span>  | turn ((dx, dy), SOME Right) = (~dy, dx)
+</span><span>
+</span><span><i>(* The first press that comes within so many thousandths of a second, or NONE. *)</i>
+</span><span><b>fun</b> pressWithin (inbox, ms) =
+</span><span>  Process.receiveBy (inbox, Time.deadline (Time.fromMilliseconds ms))
+</span><span>
+</span><span><b>fun</b> go (inbox, dot, way) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> newWay = turn (way, pressWithin (inbox, 400))
+</span><span>    <b>val</b> newDot = next (dot, newWay)
+</span><span>  <b>in</b>
+</span><span>    show newDot;
+</span><span>    go (inbox, newDot, newWay)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> main ((), inbox) = (show (2, 2); go (inbox, (2, 2), (1, 0)))
+</span><span>
+</span><span><i>(* The process buttons: it looks at both buttons, and tells main of each press. *)</i>
+</span><span><b>fun</b> watch (a, b, stateA, stateB) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> newA = Button.step (stateA, Button.down a)
+</span><span>    <b>val</b> newB = Button.step (stateB, Button.down b)
+</span><span>    <b>fun</b> tell press = ignore (Service.send (Services.main, press))
+</span><span>  <b>in</b>
+</span><span>    <b>if</b> Button.pressed newA <b>then</b> tell Left <b>else</b> ();
+</span><span>    <b>if</b> Button.pressed newB <b>then</b> tell Right <b>else</b> ();
+</span><span>    Process.sleep (Time.fromMilliseconds 10);
+</span><span>    watch (a, b, newA, newB)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> buttons {a : Pin.input, b : Pin.input} =
+</span><span>  watch (a, b, Button.released, Button.released)
+</span></pre></div></div></div>
+  <div class="act"><button class="go" id="run-3" type="button" aria-labelledby="run-3 3-two-buttons-turn-it">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/snake-on-a-microbit-3.svg" alt="Button A is held, and the dot is on its way up"></div>
+  <pre class="out" id="said-3" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-3 3-two-buttons-turn-it">Press Run.</pre>
+</div>
+<p>What <code>main</code> does:</p>
+<ul>
+<li><b><code>pressWithin</code> waits for a press</b>, but for no longer than it is told. <code>Time.deadline</code> makes the moment that is so
+many thousandths of a second from now, and <code>Process.receiveBy</code> takes the next message, or gives up at that moment. So
+it gives <code>SOME</code> press or <code>NONE</code>.</li>
+<li><code>go</code> is now handed three things: its mailbox, which is called <code>inbox</code>, the dot and its way. When 400 thousandths are
+over, or at once when you press, it names the new way and the new dot, shows the dot and goes on with both. So the
+dot answers your finger, and two quick presses are two turns.</li>
+</ul>
+<p>What <code>buttons</code> does:</p>
+<ul>
+<li><code>{a : Pin.input, b : Pin.input}</code> are the two pins that it is handed, by their names in the project file.</li>
+<li>The metal in a real button bounces: at one press it touches several times. The library looks through that. It keeps a
+state for each button, which begins as <code>Button.released</code>. <code>Button.step</code> gives the state after one more look, and
+<code>Button.pressed</code> says whether this look found a new press. It does so once, however long you hold the button.</li>
+<li><code>Services.main</code> is the mailbox of the process <code>main</code>, as <code>Services.screen</code> is that of <code>screen</code>. The function that
+puts a message into one is <code>Service.send</code>, without an <code>s</code>. <code>else ()</code> does nothing.</li>
+</ul>
+<p>A process that takes messages is written with two things in its parentheses, what the project file gives it and its
+mailbox. <code>main</code> has no pin, so it begins with <code>main ((), inbox)</code>. <code>buttons</code> takes no messages, and is written with its
+pins alone.</p>
+<p><b>Try it:</b> put <code>150</code> in the place of <code>400</code>. Can you still keep the dot on the edge, all the way round?</p>
+<h2 id="4-an-apple-and-a-snake-that-grows">4. An apple, and a snake that grows</h2>
+
+<p>The dot finds an apple, and becomes a snake of two. All LEDs have one color, so the apple blinks and the snake does
+not. The snake can pass over itself for now.</p>
+<p><b>The snake is a list of LEDs</b>, its head first. It moves at its two ends only: a new head comes in front, and the last
+LED goes. All between stays where it is. With an apple the last LED stays too, and so the snake is one longer. This
+takes the last one off:</p>
+<pre><b>fun</b> shorter [] = []
+  | shorter [last] = []
+  | shorter (first :: rest) = first :: shorter rest</pre>
+<p>It has a line for each form that a list can have. An empty list, <code>[]</code>, has none to take. A list of one is empty then.
+In a longer one <code>first</code> is the first LED and <code>rest</code> is the list of all others: it keeps the first, and shortens the
+rest. So <code>::</code> takes a list apart on the left of the <code>=</code>. On the right it puts one together, as <code>[first, *rest]</code> does in
+Python.</p>
+<p>The project file is the one of step 3, here and in the last step. In the program the buttons and the way are as they
+were. New are <code>same</code>, <code>isIn</code>, <code>newApple</code>, <code>shorter</code>, <code>wait</code> and <code>play</code>, which was <code>go</code>, and <code>show</code> lights all LEDs of a
+list.</p>
+<div class="try" data-of="tutorials/snake-on-a-microbit/4/snake" data-libraries="button grid" data-board="microbit" role="group" aria-labelledby="4-an-apple-and-a-snake-that-grows">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>datatype</b> press = Left | Right
+</span><span>
+</span><span><b>fun</b> same ((x, y), (column, row) : int * int) = x = column <b>andalso</b> y = row
+</span><span><b>fun</b> isIn (dots, dot) = List.exists (<b>fn</b> other =&gt; same (other, dot)) dots
+</span><span>
+</span><span><i>(* Lights the LEDs of the list.  Each is a column and a row, from 0. *)</i>
+</span><span><b>fun</b> show dots =
+</span><span>  <b>let</b>
+</span><span>    <b>fun</b> led (column, row) = <b>if</b> isIn (dots, (column, row)) <b>then</b> &quot;1&quot; <b>else</b> &quot;0&quot;
+</span><span>    <b>fun</b> line row = String.concat (List.tabulate (5, <b>fn</b> column =&gt; led (column, row)))
+</span><span>  <b>in</b>
+</span><span>    ignore (Grid.show (Services.screen, Grid.picture (List.tabulate (5, line))))
+</span><span>  <b>end</b>
+</span><span>
+</span><span><i>(* The LED one further on.  A way of (1, 0) is one to the right and none down. *)</i>
+</span><span><b>fun</b> next ((x, y), (dx, dy)) = ((x + dx) mod 5, (y + dy) mod 5)
+</span><span>
+</span><span><i>(* The way behind a press, or the same way where there was none. *)</i>
+</span><span><b>fun</b> turn (way, NONE) = way
+</span><span>  | turn ((dx, dy), SOME Left) = (dy, ~dx)
+</span><span>  | turn ((dx, dy), SOME Right) = (~dy, dx)
+</span><span>
+</span><span><i>(* An LED by chance, but none of the snake. *)</i>
+</span><span><b>fun</b> newApple snake =
+</span><span>  <b>let</b> <b>val</b> apple = (Random.below 5, Random.below 5)
+</span><span>  <b>in</b> <b>if</b> isIn (snake, apple) <b>then</b> newApple snake <b>else</b> apple <b>end</b>
+</span><span>
+</span><span><i>(* The list without its last LED. *)</i>
+</span><span><b>fun</b> shorter [] = []
+</span><span>  | shorter [last] = []
+</span><span>  | shorter (first :: rest) = first :: shorter rest
+</span><span>
+</span><span><i>(* The first press that comes within so many thousandths of a second, or NONE. *)</i>
+</span><span><b>fun</b> pressWithin (inbox, ms) =
+</span><span>  Process.receiveBy (inbox, Time.deadline (Time.fromMilliseconds ms))
+</span><span>
+</span><span><i>(* Shows the snake for one step, and the apple for the first half of it. *)</i>
+</span><span><b>fun</b> wait (inbox, snake, apple) =
+</span><span>  ( show (apple :: snake)
+</span><span>  ; <b>case</b> pressWithin (inbox, 200) <b>of</b>
+</span><span>      NONE =&gt; (show snake; pressWithin (inbox, 200))
+</span><span>    | answer =&gt; answer )
+</span><span>
+</span><span><b>fun</b> play (inbox, head, body, apple, way) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> snake = head :: body
+</span><span>    <b>val</b> newWay = turn (way, wait (inbox, snake, apple))
+</span><span>    <b>val</b> newHead = next (head, newWay)
+</span><span>    <b>val</b> isEaten = same (newHead, apple)
+</span><span>    <b>val</b> newBody = <b>if</b> isEaten <b>then</b> snake <b>else</b> shorter snake
+</span><span>  <b>in</b>
+</span><span>    play (inbox, newHead, newBody,
+</span><span>          <b>if</b> isEaten <b>then</b> newApple (newHead :: newBody) <b>else</b> apple, newWay)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> main ((), inbox) = play (inbox, (2, 2), [], newApple [(2, 2)], (1, 0))
+</span><span>
+</span><span><i>(* The process buttons: it looks at both buttons, and tells main of each press. *)</i>
+</span><span><b>fun</b> watch (a, b, stateA, stateB) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> newA = Button.step (stateA, Button.down a)
+</span><span>    <b>val</b> newB = Button.step (stateB, Button.down b)
+</span><span>    <b>fun</b> tell press = ignore (Service.send (Services.main, press))
+</span><span>  <b>in</b>
+</span><span>    <b>if</b> Button.pressed newA <b>then</b> tell Left <b>else</b> ();
+</span><span>    <b>if</b> Button.pressed newB <b>then</b> tell Right <b>else</b> ();
+</span><span>    Process.sleep (Time.fromMilliseconds 10);
+</span><span>    watch (a, b, newA, newB)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> buttons {a : Pin.input, b : Pin.input} =
+</span><span>  watch (a, b, Button.released, Button.released)
+</span></pre></div></div><details class="project"><summary>The project file, snake.toml</summary><div class="scroll"><div class="pair"><pre><span>libraries = [&quot;button&quot;, &quot;grid&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>a = { at = &quot;A&quot;, pull = &quot;up&quot; }
+</span><span>b = { at = &quot;B&quot;, pull = &quot;up&quot; }
+</span><span>row1 = &quot;ROW1&quot;
+</span><span>row2 = &quot;ROW2&quot;
+</span><span>row3 = &quot;ROW3&quot;
+</span><span>row4 = &quot;ROW4&quot;
+</span><span>row5 = &quot;ROW5&quot;
+</span><span>col1 = &quot;COL1&quot;
+</span><span>col2 = &quot;COL2&quot;
+</span><span>col3 = &quot;COL3&quot;
+</span><span>col4 = &quot;COL4&quot;
+</span><span>col5 = &quot;COL5&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;buttons&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;Grid.scan&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>heap_space_bytes = 2048
+</span></pre></div></div></details></div>
+  <div class="act"><button class="go" id="run-4" type="button" aria-labelledby="run-4 4-an-apple-and-a-snake-that-grows">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/snake-on-a-microbit-4.svg" alt="A snake of four LEDs goes round a corner, and above it an apple is lit"></div>
+  <pre class="out" id="said-4" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-4 4-an-apple-and-a-snake-that-grows">Press Run.</pre>
+</div>
+<ul>
+<li><code>play</code> is handed the head and the rest of the snake, its <code>body</code>, apart. <code>head :: body</code> is all of it.</li>
+<li><code>List.exists</code> is Python's <code>any</code>, so <code>isIn</code> says whether an LED is one of a list. It is a function that takes two
+things one after the other, with no comma: first the question, a function, and then the list.</li>
+<li><code>same</code> compares two LEDs, number by number, since <code>=</code> takes no pairs. The compiler works out nearly all types by
+itself, but for <code>=</code> it wants to be told here. <code>: int * int</code> is the type of a pair of whole numbers: nothing is
+multiplied.</li>
+<li><code>Random.below 5</code> is 0, 1, 2, 3 or 4. If the snake is there already, <code>newApple</code> tries again. (It would look for ever
+once the snake is on all 25 LEDs. In step 5 the game ends before that.)</li>
+<li><code>wait</code> shows the apple for the first half of a step, and only the snake for the second. <code>case ... of</code> is Python's
+<code>match</code>: if the first half gave <code>NONE</code>, the second half follows, and any other answer, a press, is given back at
+once.</li>
+</ul>
+<p><b>Try it:</b> begin with a snake of three. This is the line for it:</p>
+<pre><b>fun</b> main ((), inbox) =
+  play (inbox, (2, 2), [(1, 2), (0, 2)], newApple [(2, 2), (1, 2), (0, 2)], (1, 0))</pre>
+<h2 id="5-the-end-and-a-new-start">5. The end, and a new start</h2>
+
+<p>A snake that bites itself is dead. It lies still for a second, the number of its apples goes by, and the next one
+begins. New are the <code>if</code> in <code>play</code>, <code>forget</code>, <code>games</code>, and the line of <code>main</code>.</p>
+<div class="try" data-of="tutorials/snake-on-a-microbit/5/snake" data-libraries="button grid" data-board="microbit" role="group" aria-labelledby="5-the-end-and-a-new-start">
+  <div class="sheet"><div class="program"><div class="pair"><pre><span><b>datatype</b> press = Left | Right
+</span><span>
+</span><span><b>fun</b> same ((x, y), (column, row) : int * int) = x = column <b>andalso</b> y = row
+</span><span><b>fun</b> isIn (dots, dot) = List.exists (<b>fn</b> other =&gt; same (other, dot)) dots
+</span><span>
+</span><span><i>(* Lights the LEDs of the list.  Each is a column and a row, from 0. *)</i>
+</span><span><b>fun</b> show dots =
+</span><span>  <b>let</b>
+</span><span>    <b>fun</b> led (column, row) = <b>if</b> isIn (dots, (column, row)) <b>then</b> &quot;1&quot; <b>else</b> &quot;0&quot;
+</span><span>    <b>fun</b> line row = String.concat (List.tabulate (5, <b>fn</b> column =&gt; led (column, row)))
+</span><span>  <b>in</b>
+</span><span>    ignore (Grid.show (Services.screen, Grid.picture (List.tabulate (5, line))))
+</span><span>  <b>end</b>
+</span><span>
+</span><span><i>(* The LED one further on.  A way of (1, 0) is one to the right and none down. *)</i>
+</span><span><b>fun</b> next ((x, y), (dx, dy)) = ((x + dx) mod 5, (y + dy) mod 5)
+</span><span>
+</span><span><i>(* The way behind a press, or the same way where there was none. *)</i>
+</span><span><b>fun</b> turn (way, NONE) = way
+</span><span>  | turn ((dx, dy), SOME Left) = (dy, ~dx)
+</span><span>  | turn ((dx, dy), SOME Right) = (~dy, dx)
+</span><span>
+</span><span><i>(* An LED by chance, but none of the snake. *)</i>
+</span><span><b>fun</b> newApple snake =
+</span><span>  <b>let</b> <b>val</b> apple = (Random.below 5, Random.below 5)
+</span><span>  <b>in</b> <b>if</b> isIn (snake, apple) <b>then</b> newApple snake <b>else</b> apple <b>end</b>
+</span><span>
+</span><span><i>(* The list without its last LED. *)</i>
+</span><span><b>fun</b> shorter [] = []
+</span><span>  | shorter [last] = []
+</span><span>  | shorter (first :: rest) = first :: shorter rest
+</span><span>
+</span><span><i>(* The first press that comes within so many thousandths of a second, or NONE. *)</i>
+</span><span><b>fun</b> pressWithin (inbox, ms) =
+</span><span>  Process.receiveBy (inbox, Time.deadline (Time.fromMilliseconds ms))
+</span><span>
+</span><span><i>(* Shows the snake for one step, and the apple for the first half of it. *)</i>
+</span><span><b>fun</b> wait (inbox, snake, apple) =
+</span><span>  ( show (apple :: snake)
+</span><span>  ; <b>case</b> pressWithin (inbox, 200) <b>of</b>
+</span><span>      NONE =&gt; (show snake; pressWithin (inbox, 200))
+</span><span>    | answer =&gt; answer )
+</span><span>
+</span><span><i>(* One game, which gives the number of apples. *)</i>
+</span><span><b>fun</b> play (inbox, head, body, apple, way) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> snake = head :: body
+</span><span>    <b>val</b> newWay = turn (way, wait (inbox, snake, apple))
+</span><span>    <b>val</b> newHead = next (head, newWay)
+</span><span>    <b>val</b> isEaten = same (newHead, apple)
+</span><span>    <b>val</b> newBody = <b>if</b> isEaten <b>then</b> snake <b>else</b> shorter snake
+</span><span>  <b>in</b>
+</span><span>    <b>if</b> isIn (newBody, newHead) <b>orelse</b> List.length newBody = 24 <b>then</b>
+</span><span>      (show (newHead :: newBody); List.length newBody)
+</span><span>    <b>else</b>
+</span><span>      play (inbox, newHead, newBody,
+</span><span>            <b>if</b> isEaten <b>then</b> newApple (newHead :: newBody) <b>else</b> apple, newWay)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><i>(* Takes the presses that nobody has taken yet. *)</i>
+</span><span><b>fun</b> forget inbox =
+</span><span>  <b>case</b> pressWithin (inbox, 0) <b>of</b> NONE =&gt; () | SOME _ =&gt; forget inbox
+</span><span>
+</span><span><b>fun</b> games inbox =
+</span><span>  <b>let</b> <b>val</b> apples = play (inbox, (2, 2), [], newApple [(2, 2)], (1, 0)) <b>in</b>
+</span><span>    Process.sleep (Time.fromSeconds 1);
+</span><span>    ignore (Grid.scroll (Services.screen, Int.toString apples));
+</span><span>    forget inbox;
+</span><span>    games inbox
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> main ((), inbox) = games inbox
+</span><span>
+</span><span><i>(* The process buttons: it looks at both buttons, and tells main of each press. *)</i>
+</span><span><b>fun</b> watch (a, b, stateA, stateB) =
+</span><span>  <b>let</b>
+</span><span>    <b>val</b> newA = Button.step (stateA, Button.down a)
+</span><span>    <b>val</b> newB = Button.step (stateB, Button.down b)
+</span><span>    <b>fun</b> tell press = ignore (Service.send (Services.main, press))
+</span><span>  <b>in</b>
+</span><span>    <b>if</b> Button.pressed newA <b>then</b> tell Left <b>else</b> ();
+</span><span>    <b>if</b> Button.pressed newB <b>then</b> tell Right <b>else</b> ();
+</span><span>    Process.sleep (Time.fromMilliseconds 10);
+</span><span>    watch (a, b, newA, newB)
+</span><span>  <b>end</b>
+</span><span>
+</span><span><b>fun</b> buttons {a : Pin.input, b : Pin.input} =
+</span><span>  watch (a, b, Button.released, Button.released)
+</span></pre></div></div><details class="project"><summary>The project file, snake.toml</summary><div class="scroll"><div class="pair"><pre><span>libraries = [&quot;button&quot;, &quot;grid&quot;]
+</span><span>
+</span><span><b>[devices]</b>
+</span><span>a = { at = &quot;A&quot;, pull = &quot;up&quot; }
+</span><span>b = { at = &quot;B&quot;, pull = &quot;up&quot; }
+</span><span>row1 = &quot;ROW1&quot;
+</span><span>row2 = &quot;ROW2&quot;
+</span><span>row3 = &quot;ROW3&quot;
+</span><span>row4 = &quot;ROW4&quot;
+</span><span>row5 = &quot;ROW5&quot;
+</span><span>col1 = &quot;COL1&quot;
+</span><span>col2 = &quot;COL2&quot;
+</span><span>col3 = &quot;COL3&quot;
+</span><span>col4 = &quot;COL4&quot;
+</span><span>col5 = &quot;COL5&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;main&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;buttons&quot;
+</span><span>
+</span><span><b>[[process]]</b>
+</span><span>entry = &quot;Grid.scan&quot;
+</span><span>name = &quot;screen&quot;
+</span><span>heap_space_bytes = 2048
+</span></pre></div></div></details></div>
+  <div class="act"><button class="go" id="run-5" type="button" aria-labelledby="run-5 5-the-end-and-a-new-start">Run</button><div class="ways"><button class="back" type="button" hidden>Put the step's program back</button></div></div>
+  <div class="place"><img src="../../pictures/snake-on-a-microbit-5.svg" alt="The snake is over, and the number of its apples goes by: 4"></div>
+  <pre class="out" id="said-5" tabindex="0" role="region" aria-label="What the program says" aria-labelledby="said-5 5-the-end-and-a-new-start">Press Run.</pre>
+</div>
+<ul>
+<li><b><code>play</code> ends now.</b> If the new head is in the body, it does not call itself again. It shows the snake once more and
+gives back the length of the body. That is the number of apples, since the snake began as a head alone. <code>orelse</code> is
+<code>or</code>. A body of 24 and a head fill the board: you have won, and nobody can have more.</li>
+<li><b>The last LED has moved away already</b> when the head is looked for in the body. So a snake may follow its own tail
+as closely as it likes.</li>
+<li><code>games</code> plays one game and waits for a second. <code>Grid.scroll</code> moves the number over the LEDs, and the program goes on
+when it is gone. Then <code>games</code> calls itself. <code>Int.toString</code> is <code>str</code>.</li>
+<li><b><code>forget</code> is there to be fair.</b> At the end you go on pressing for a moment, and those presses wait in the mailbox.
+They would turn the next snake before you have seen it. So <code>forget</code> takes them all and does nothing with them.
+<code>SOME _</code> is any press.</li>
+</ul>
+<p>A row has five LEDs. Once you have five apples the snake is six long, and can no longer go straight on round the board:
+it would run into its own tail. From there on you have to keep turning.</p>
+<p><b>Try it:</b> put <code>120</code> in the place of <code>200</code>, both times. That is a game for quick fingers.</p>
+<h2 id="on-a-real-microbit">On a real micro:bit</h2>
+<p>It has to be a V2, the one with a gold logo and a speaker. You also need a USB cable that carries data.</p>
+<ol>
+<li><a href="../../boards/microbit/#the-first-program">The board's page</a> says how to get SML/M, and how to put it on the board. You do
+that once, by dragging a file.</li>
+<li>Type <code>smlm new snake</code> and then <code>cd snake</code>. That makes a directory with two files, <code>snake.toml</code> and <code>snake.sml</code>.</li>
+<li>Put your two texts into them, in the place of what is there: the program of step 5 into <code>snake.sml</code>, and the project
+file of step 3 into <code>snake.toml</code>.</li>
+<li>Type <code>smlm run</code>. The program goes onto the board and starts, and from then on it starts whenever the board gets
+power.</li>
+</ol>
+<p><b>Nobody has played this game on a real board yet.</b> Programs run on a micro:bit V2, and its motion sensor works, but
+nobody has written down what its LEDs show or tried its buttons. <a href="../../boards/tried/">What was tried</a> is the list. If you play
+it, please say how it went.</p>
+<p>If nothing lights, try <a href="../../boards/microbit/#the-first-program">the heart</a> of the board's page first. If that does not run
+either, the cause is not your program, and <a href="../../boards/microbit/#when-it-does-not-work">the same page</a> says what to look at.</p>
+<h2 id="three-changes-to-make">Three changes to make</h2>
+<ul>
+<li><b>Faster with each apple.</b> Above <code>wait</code>, write <code>fun half snake = Int.max (80, 200 - 10 * List.length snake)</code>, and in
+<code>wait</code> put <code>half snake</code> in the place of both times, which are <code>200</code> if you have not changed them.</li>
+<li><b>Walls.</b> Take <code>mod 5</code> out of <code>next</code>, twice. Above <code>play</code>, write
+<code>fun isOut (x, y) = x &lt; 0 orelse x &gt; 4 orelse y &lt; 0 orelse y &gt; 4</code>, and begin the <code>if</code> of <code>play</code> with
+<code>isOut newHead orelse</code>. Now the edge is deadly.</li>
+<li><b>A face at the end.</b> In <code>games</code>, below the second of waiting, write
+<code>ignore (Grid.show (Services.screen, Grid.picture [...]));</code> with five rows of your own for the three dots, and below
+that one more second of waiting. Two eyes and a mouth are enough.</li>
+</ul>
+<h2 id="what-next">What next</h2>
+<ul>
+<li><a href="https://github.com/stass/sml-m/blob/master/examples/snake_leds/snake_leds.sml"><code>examples/snake_leds</code></a> is the same game made in another way, with one
+process that looks at the buttons and moves the snake. <a href="../small-games/#the-snake-on-a-microbit">The page on small
+games</a> tells how.</li>
+<li><a href="../../language/piece-by-piece/#lists">Lists, and values together</a> has more of what step 4 used.</li>
+<li><a href="../../reference/processes/">Processes and time</a> says all about mailboxes.</li>
+<li><a href="../../boards/microbit/#projects">The micro:bit's page</a> has more to make with the board: a heart, a marble that rolls as you
+tilt it, and a thermometer that a phone can hear.</li>
+</ul>
+<div id="stage">
+    <!-- What a hand takes hold of lies over what is drawn. -->
+    <div id="board"><button class="key" id="key" type="button" data-part="button" aria-label="The button on the board" hidden></button><button class="key" id="other-key" type="button" data-part="button" aria-label="Another button on the board" hidden></button><div id="grip" data-part="potentiometer" hidden></div><div class="drawn" data-board="microbit"><svg class="face" viewBox="0 0 336 262" role="img" aria-label="A BBC micro:bit V2"><rect class="usb" x="154" y="0" width="28" height="14"/><rect class="pcb" x="1" y="7" width="334" height="235" rx="13"/><rect class="pcb" x="1" y="202" width="334" height="60"/><g data-contact="ROW1" data-part="matrix" data-says="ROW1, a row of the 25 LEDs"><rect class="over" x="93" y="20" width="150" height="30"/><rect class="lamp" x="97.5" y="24.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="97.5" y="24.5" width="21" height="21"/></g><rect class="lamp" x="127.5" y="24.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="127.5" y="24.5" width="21" height="21"/></g><rect class="lamp" x="157.5" y="24.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="157.5" y="24.5" width="21" height="21"/></g><rect class="lamp" x="187.5" y="24.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="187.5" y="24.5" width="21" height="21"/></g><rect class="lamp" x="217.5" y="24.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="217.5" y="24.5" width="21" height="21"/></g></g><g data-contact="ROW2" data-part="matrix" data-says="ROW2, a row of the 25 LEDs"><rect class="over" x="93" y="50" width="150" height="30"/><rect class="lamp" x="97.5" y="54.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="97.5" y="54.5" width="21" height="21"/></g><rect class="lamp" x="127.5" y="54.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="127.5" y="54.5" width="21" height="21"/></g><rect class="lamp" x="157.5" y="54.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="157.5" y="54.5" width="21" height="21"/></g><rect class="lamp" x="187.5" y="54.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="187.5" y="54.5" width="21" height="21"/></g><rect class="lamp" x="217.5" y="54.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="217.5" y="54.5" width="21" height="21"/></g></g><g data-contact="ROW3" data-part="matrix" data-says="ROW3, a row of the 25 LEDs"><rect class="over" x="93" y="80" width="150" height="30"/><rect class="lamp" x="97.5" y="84.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="97.5" y="84.5" width="21" height="21"/></g><rect class="lamp" x="127.5" y="84.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="127.5" y="84.5" width="21" height="21"/></g><rect class="lamp" x="157.5" y="84.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="157.5" y="84.5" width="21" height="21"/></g><rect class="lamp" x="187.5" y="84.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="187.5" y="84.5" width="21" height="21"/></g><rect class="lamp" x="217.5" y="84.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="217.5" y="84.5" width="21" height="21"/></g></g><g data-contact="ROW4" data-part="matrix" data-says="ROW4, a row of the 25 LEDs"><rect class="over" x="93" y="110" width="150" height="30"/><rect class="lamp" x="97.5" y="114.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="97.5" y="114.5" width="21" height="21"/></g><rect class="lamp" x="127.5" y="114.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="127.5" y="114.5" width="21" height="21"/></g><rect class="lamp" x="157.5" y="114.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="157.5" y="114.5" width="21" height="21"/></g><rect class="lamp" x="187.5" y="114.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="187.5" y="114.5" width="21" height="21"/></g><rect class="lamp" x="217.5" y="114.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="217.5" y="114.5" width="21" height="21"/></g></g><g data-contact="ROW5" data-part="matrix" data-says="ROW5, a row of the 25 LEDs"><rect class="over" x="93" y="140" width="150" height="30"/><rect class="lamp" x="97.5" y="144.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="97.5" y="144.5" width="21" height="21"/></g><rect class="lamp" x="127.5" y="144.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="127.5" y="144.5" width="21" height="21"/></g><rect class="lamp" x="157.5" y="144.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="157.5" y="144.5" width="21" height="21"/></g><rect class="lamp" x="187.5" y="144.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="187.5" y="144.5" width="21" height="21"/></g><rect class="lamp" x="217.5" y="144.5" width="21" height="21"/><g class="glow" opacity="0"><rect class="red" x="217.5" y="144.5" width="21" height="21"/></g></g><g data-contact="A" data-part="button" data-says="A, a button of the board"><rect class="body" x="19" y="67" width="56" height="56"/><circle class="cap" cx="47" cy="95" r="21"/><text class="silk letter" x="47" y="50" font-size="22">A</text></g><g data-contact="B" data-part="button" data-says="B, a button of the board"><rect class="body" x="261" y="67" width="56" height="56"/><circle class="cap" cx="289" cy="95" r="21"/><text class="silk letter" x="289" y="50" font-size="22">B</text></g><text class="silk name" x="168" y="192" font-size="13">BBC micro:bit V2</text><g class="finger" data-contact="P3" data-says="P3, and COL3, a column of the LEDs"><rect class="pad" x="7.0000000000000275" y="214" width="8.4" height="48"/><text x="11.200000000000028" y="235" font-size="5.4" transform="rotate(-90 11.200000000000028 235)">P3</text></g><g class="finger" data-contact="P0" data-says="P0, a contact of the edge"><rect class="pad" x="16.400000000000027" y="214" width="26" height="48"/><circle class="bore" cx="29.400000000000027" cy="229" r="8"/><text class="" x="29.400000000000027" y="247" font-size="9">0</text></g><g class="finger" data-contact="P4" data-says="P4, and COL1, a column of the LEDs"><rect class="pad" x="43.40000000000003" y="214" width="8.4" height="48"/><text x="47.60000000000003" y="235" font-size="5.4" transform="rotate(-90 47.60000000000003 235)">P4</text></g><g class="finger" data-says="P5, the same pin as the button A"><rect class="pad" x="52.800000000000026" y="214" width="8.4" height="48"/><text x="57.00000000000003" y="235" font-size="5.4" transform="rotate(-90 57.00000000000003 235)">P5</text></g><g class="finger" data-contact="P6" data-says="P6, and COL4, a column of the LEDs"><rect class="pad" x="62.20000000000002" y="214" width="8.4" height="48"/><text x="66.40000000000002" y="235" font-size="5.4" transform="rotate(-90 66.40000000000002 235)">P6</text></g><g class="finger" data-contact="P7" data-says="P7, and COL2, a column of the LEDs"><rect class="pad" x="71.60000000000002" y="214" width="8.4" height="48"/><text x="75.80000000000003" y="235" font-size="5.4" transform="rotate(-90 75.80000000000003 235)">P7</text></g><g class="finger" data-contact="P1" data-says="P1, a contact of the edge"><rect class="pad" x="81.00000000000003" y="214" width="26" height="48"/><circle class="bore" cx="94.00000000000003" cy="229" r="8"/><text class="" x="94.00000000000003" y="247" font-size="9">1</text></g><g class="finger" data-contact="P8" data-says="P8, a contact of the edge"><rect class="pad" x="108.00000000000003" y="214" width="8.4" height="48"/><text x="112.20000000000003" y="235" font-size="5.4" transform="rotate(-90 112.20000000000003 235)">P8</text></g><g class="finger" data-contact="P9" data-says="P9, a contact of the edge"><rect class="pad" x="117.40000000000003" y="214" width="8.4" height="48"/><text x="121.60000000000004" y="235" font-size="5.4" transform="rotate(-90 121.60000000000004 235)">P9</text></g><g class="finger" data-contact="P10" data-says="P10, and COL5, a column of the LEDs"><rect class="pad" x="126.80000000000003" y="214" width="8.4" height="48"/><text x="131.00000000000003" y="235" font-size="5.4" transform="rotate(-90 131.00000000000003 235)">P10</text></g><g class="finger" data-says="P11, the same pin as the button B"><rect class="pad" x="136.20000000000005" y="214" width="8.4" height="48"/><text x="140.40000000000003" y="235" font-size="5.4" transform="rotate(-90 140.40000000000003 235)">P11</text></g><g class="finger" data-contact="P12" data-says="P12, a contact of the edge"><rect class="pad" x="145.60000000000005" y="214" width="8.4" height="48"/><text x="149.80000000000004" y="235" font-size="5.4" transform="rotate(-90 149.80000000000004 235)">P12</text></g><g class="finger" data-contact="P2" data-says="P2, a contact of the edge"><rect class="pad" x="155.00000000000006" y="214" width="26" height="48"/><circle class="bore" cx="168.00000000000006" cy="229" r="8"/><text class="" x="168.00000000000006" y="247" font-size="9">2</text></g><g class="finger" data-contact="P13" data-says="P13, a contact of the edge"><rect class="pad" x="182.00000000000006" y="214" width="8.4" height="48"/><text x="186.20000000000005" y="235" font-size="5.4" transform="rotate(-90 186.20000000000005 235)">P13</text></g><g class="finger" data-contact="P14" data-says="P14, a contact of the edge"><rect class="pad" x="191.40000000000006" y="214" width="8.4" height="48"/><text x="195.60000000000005" y="235" font-size="5.4" transform="rotate(-90 195.60000000000005 235)">P14</text></g><g class="finger" data-contact="P15" data-says="P15, a contact of the edge"><rect class="pad" x="200.80000000000007" y="214" width="8.4" height="48"/><text x="205.00000000000006" y="235" font-size="5.4" transform="rotate(-90 205.00000000000006 235)">P15</text></g><g class="finger" data-contact="P16" data-says="P16, a contact of the edge"><rect class="pad" x="210.20000000000007" y="214" width="8.4" height="48"/><text x="214.40000000000006" y="235" font-size="5.4" transform="rotate(-90 214.40000000000006 235)">P16</text></g><g class="finger" data-says="3V, the supply"><rect class="pad" x="219.60000000000008" y="214" width="8.4" height="48"/><text x="223.80000000000007" y="235" font-size="5.4" transform="rotate(-90 223.80000000000007 235)">3V</text></g><g class="finger" data-says="3V, the supply"><rect class="pad" x="229.00000000000009" y="214" width="26" height="48"/><circle class="bore" cx="242.00000000000009" cy="229" r="8"/><text class="" x="242.00000000000009" y="247" font-size="9">3V</text></g><g class="finger" data-says="3V, the supply"><rect class="pad" x="256.0000000000001" y="214" width="8.4" height="48"/><text x="260.2000000000001" y="235" font-size="5.4" transform="rotate(-90 260.2000000000001 235)">3V</text></g><g class="finger" data-contact="P19" data-says="P19, a contact of the edge"><rect class="pad" x="265.4000000000001" y="214" width="8.4" height="48"/><text x="269.6000000000001" y="235" font-size="5.4" transform="rotate(-90 269.6000000000001 235)">P19</text></g><g class="finger" data-contact="P20" data-says="P20, a contact of the edge"><rect class="pad" x="274.80000000000007" y="214" width="8.4" height="48"/><text x="279.00000000000006" y="235" font-size="5.4" transform="rotate(-90 279.00000000000006 235)">P20</text></g><g class="finger" data-says="GND, ground"><rect class="pad" x="284.20000000000005" y="214" width="8.4" height="48"/><text x="288.40000000000003" y="235" font-size="5.4" transform="rotate(-90 288.40000000000003 235)">GND</text></g><g class="finger" data-says="GND, ground"><rect class="pad" x="293.6" y="214" width="26" height="48"/><circle class="bore" cx="306.6" cy="229" r="8"/><text class="" x="306.6" y="247" font-size="9">GND</text></g><g class="finger" data-says="GND, ground"><rect class="pad" x="320.6" y="214" width="8.4" height="48"/><text x="324.8" y="235" font-size="5.4" transform="rotate(-90 324.8 235)">GND</text></g></svg></div></div>
+    <section class="heard" aria-label="What the board shows"><p id="shows"></p></section>
+    <div class="below"><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label></div>
+  </div>
+  <div class="heard" id="voice" role="log" aria-label="What is new"></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

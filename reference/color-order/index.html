@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When a color LED shows the wrong colors | SML/M</title>
+<meta name="description" content="Red comes out green, or orange pink? Tell the project file in which order your LED strip or panel takes its colors.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/color-order/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#when-a-light-shows-the-wrong-colors">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  
+  <article>
+<h1 id="when-a-light-shows-the-wrong-colors">When a light shows the wrong colors</h1>
+<p>A strip of color LEDs and a panel of them are both a <code>ColorLed.strip</code> to your program,
+which says each color as red, green and blue. Not every maker wires the three in the same
+order. If your red comes out green, or your orange pink, nothing is broken: tell the
+project file the order of your part with <code>order</code>:</p>
+<pre><b>[devices]</b>
+panel = { at = &quot;HUB75&quot;, pixels = 2048, order = &quot;rbg&quot; }</pre>
+<p>Your program stays as it is. (A panel at <code>HUB75</code> is offered by a test firmware of the
+Interstate 75 W only.)</p>
+<h2 id="find-the-order-with-three-bars">Find the order with three bars</h2>
+<p>For the test, name the library <code>strip</code> and state <code>order = &quot;rgb&quot;</code>. Keep the <code>at</code> and <code>pixels</code>
+of your own part, here the panel's:</p>
+<pre>libraries = [&quot;strip&quot;]
+
+<b>[devices]</b>
+panel = { at = &quot;HUB75&quot;, pixels = 2048, order = &quot;rgb&quot; }</pre>
+<p>Let a program show three bars: the first pixels red, the next green, the last blue. On a
+panel each bar here is one row of 64:</p>
+<pre><b>fun</b> bars pixel =
+  <b>if</b> pixel &lt; 64 <b>then</b> Color.rgb (60, 0, 0)
+  <b>else</b> <b>if</b> pixel &lt; 128 <b>then</b> Color.rgb (0, 60, 0)
+  <b>else</b> <b>if</b> pixel &lt; 192 <b>then</b> Color.rgb (0, 0, 60)
+  <b>else</b> Color.rgb (0, 0, 0)
+
+<b>fun</b> wait inbox : unit = <b>case</b> Process.receive inbox <b>of</b> () =&gt; wait inbox
+
+<b>fun</b> main ({panel : ColorLed.strip}, inbox) : unit =
+  (Strip.draw (panel, bars); wait inbox)</pre>
+<p>A strip shorter than 192 pixels needs shorter bars. A strip with a white LED in each
+pixel takes four parts for each: test it with <code>order = &quot;rgbw&quot;</code>, and add a <code>w</code> to the
+letters that you find.</p>
+<p>Now write down the first letter of each color that you see, in the order red bar, green
+bar, blue bar. That is your <code>order</code>:</p>
+<div class="table"><table><thead><tr><th>You see</th><th><code>order</code></th></tr></thead>
+<tbody><tr><td>red, green, blue</td><td><code>&quot;rgb&quot;</code></td></tr>
+<tr><td>red, blue, green</td><td><code>&quot;rbg&quot;</code></td></tr>
+<tr><td>green, red, blue</td><td><code>&quot;grb&quot;</code></td></tr>
+<tr><td>green, blue, red</td><td><code>&quot;gbr&quot;</code></td></tr>
+<tr><td>blue, red, green</td><td><code>&quot;brg&quot;</code></td></tr>
+<tr><td>blue, green, red</td><td><code>&quot;bgr&quot;</code></td></tr></tbody></table></div>
+<p>Put it into the project file and run the program again: the bars are red, green and blue.</p>
+<h2 id="when-you-leave-order-out">When you leave <code>order</code> out</h2>
+<p>The line then means the usual order of the part, which <code>order = &quot;default&quot;</code> says as well:</p>
+<ul>
+<li>a strip takes green first, then red and blue, as <code>&quot;grb&quot;</code>;</li>
+<li>a panel has its lines wired as they are named, as <code>&quot;rgb&quot;</code>;</li>
+<li>a board's own LED needs no <code>order</code>, since the firmware knows its part.</li>
+</ul>
+<p>Strips with a white LED in each pixel have <code>&quot;grbw&quot;</code> or <code>&quot;rgbw&quot;</code>. A panel has no white, so
+an app that asks for one of these on a panel is not started: the message says that the
+board does not admit what the line asks for. The same happens with an order that the
+board's own LED does not have.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

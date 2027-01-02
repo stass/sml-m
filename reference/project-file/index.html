@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The project file, line by line | SML/M</title>
+<meta name="description" content="Every line that a project file of SML/M can have: the pins and parts that a program uses, its libraries, its processes and their memory.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/project-file/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-project-file">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#how-it-is-written">How it is written</a></li>
+<li><a href="#libraries">Libraries</a></li>
+<li><a href="#devices">Devices</a></li>
+<li><a href="#what-else-a-devices-line-says">What else a device's line says</a></li>
+<li><a href="#processes">Processes</a></li>
+<li><a href="#starting-again-after-a-mistake">Starting again after a mistake</a></li>
+<li><a href="#processes-that-the-program-starts">Processes that the program starts</a></li>
+<li><a href="#long-messages">Long messages</a></li>
+<li><a href="#kept-numbers">Kept numbers</a></li>
+<li><a href="#bluetooth">Bluetooth</a></li>
+<li><a href="#what-only-the-board-can-refuse">What only the board can refuse</a></li>
+<li><a href="#not-in-this-release">Not in this release</a></li></ul></details></div>
+  <article>
+<h1 id="the-project-file">The project file</h1>
+<p>A project has two files: <code>NAME.sml</code>, the program, and <code>NAME.toml</code>, the project file. The project file says what the
+program itself leaves open: which contacts of the board it uses, which ready-made parts, and how many processes
+run. This page has every line that it can have, what holds where you leave one out, and what <code>smlmc</code>, the
+compiler, says of a wrong one.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#how-it-is-written">How it is written</a></td><td>Quotation marks, brackets and notes</td></tr>
+<tr><td><a href="#libraries">Libraries</a></td><td>Ready-made parts of programs</td></tr>
+<tr><td><a href="#devices">Devices</a></td><td>Which contact is which</td></tr>
+<tr><td><a href="#what-else-a-devices-line-says">What else a device's line says</a></td><td>Pull-ups, addresses, speeds, and what holds at the end</td></tr>
+<tr><td><a href="#processes">Processes</a></td><td>Two things at once, and their memory</td></tr>
+<tr><td><a href="#starting-again-after-a-mistake">Starting again after a mistake</a></td><td><code>on_fault</code> and <code>on_exit</code></td></tr>
+<tr><td><a href="#processes-that-the-program-starts">Processes that the program starts</a></td><td><code>start = 0</code> and <code>slots</code></td></tr>
+<tr><td><a href="#long-messages">Long messages</a></td><td><code>[app]</code></td></tr>
+<tr><td><a href="#kept-numbers">Kept numbers</a></td><td><code>[store]</code></td></tr>
+<tr><td><a href="#bluetooth">Bluetooth</a></td><td>What a phone sees</td></tr>
+<tr><td><a href="#what-only-the-board-can-refuse">What only the board can refuse</a></td><td>A pin that it has not</td></tr></tbody></table></div>
+<p>An empty project file is a good one. It is a program without devices, of one process that begins with <code>main</code>.</p>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a project file, a whole program, and what that program says. To try one, make a project:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Put the example's project file into <code>try.toml</code> and its program into <code>try.sml</code>, each in the place of all that is there,
+and type <code>smlm run</code>. The pins are those of a Raspberry Pi Pico. For another board write the names that are
+printed on it. Each line that a program says comes behind the name of its process, which this page leaves out.</p>
+<p>The tables below an example are about its project file: which line holds when you write none, so that writing it
+changes nothing, what else you may write, and what <code>smlmc</code> says of a wrong line.</p>
+<h2 id="how-it-is-written">How it is written</h2>
+<pre># A note for people goes from the sign # to the end of its line.
+libraries = [&quot;button&quot;]    # a list of texts
+
+[devices]                 # a table: the lines below belong to it
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+led = &quot;GP15&quot;</pre>
+<pre><b>fun</b> main { button : Pin.input, led : Pin.output } =
+  ( Pin.set (led, true)
+  ; Log.line &quot;the light is on&quot; )</pre>
+<pre>the light is on</pre>
+<ul>
+<li>A line is a key, <code>=</code> and a value. A text stands between <code>&quot;</code> and <code>&quot;</code>, a number stands alone.</li>
+<li>A name in brackets begins a table. A line belongs to the last table above it, so <code>libraries</code>, which belongs to none,
+stands above them all.</li>
+<li><code>{ ... }</code> holds several keys in one line, with commas between them.</li>
+<li>Small and capital letters differ.</li>
+<li>The form is <a href="https://toml.io">TOML</a>, which other tools use as well.</li>
+</ul>
+<p>Nearly every message begins with the place, as in <code>try.toml:5:1</code>: the file, the line, and the letter in the line.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>led = GP15</code></td><td><code>a value that is text stands in quotes, as in key = &quot;text&quot;</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>led: &quot;GP15&quot;</code></td><td><code>a key and its value are joined by =, as in key = &quot;text&quot;</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>Led = &quot;GP15&quot;</code></td><td><code>[devices] Led: no entry of the program takes a device of this name, only button (Pin.input) and led (Pin.output)</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>[device]</code></td><td><code>device: the project file has no such key: did you mean devices?</code></td><td><code>[devices]</code></td></tr></tbody></table></div>
+<p>You hear of one wrong line at a time. Mend it and build again.</p>
+<h2 id="libraries">Libraries</h2>
+<pre>libraries = [&quot;button&quot;, &quot;servo&quot;]</pre>
+<pre><b>fun</b> main () = Log.line &quot;two libraries, and neither is used&quot;</pre>
+<pre>two libraries, and neither is used</pre>
+<div class="table"><table><thead><tr><th>The line of this file that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>libraries = []</code></td><td>The names of the libraries that the program uses, with commas between them</td></tr></tbody></table></div>
+<p>A library that you name and do not use costs nothing on the board. Beside the ones that come with SML/M you can write your
+own: the library <code>lamp</code> is the file <code>lamp/lamp.sml</code> in the project's directory. <a href="../writing-a-library/">Writing a library</a>
+shows how.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>libraries = &quot;button&quot;</code></td><td><code>libraries is a list of names: write libraries = [&quot;button&quot;]</code></td><td><code>libraries = [&quot;button&quot;]</code></td></tr>
+<tr><td><code>libraries = [&quot;Button&quot;]</code></td><td><code>libraries names &quot;Button&quot;, and the name of a library is lower-case letters and digits, a letter first: write &quot;button&quot;</code></td><td><code>libraries = [&quot;button&quot;]</code></td></tr>
+<tr><td><code>libraries = [&quot;buton&quot;]</code></td><td><code>libraries names buton, and there is no such library: the project has no file buton/buton.sml</code></td><td><code>libraries = [&quot;button&quot;]</code></td></tr>
+<tr><td><code>librarys = [&quot;button&quot;]</code></td><td><code>librarys: the project file has no such key: did you mean libraries?</code></td><td><code>libraries = [&quot;button&quot;]</code></td></tr></tbody></table></div>
+<p>Below a table the line is refused, since it would belong to that table:</p>
+<pre><b>[app]</b>
+libraries = [&quot;button&quot;]</pre>
+<pre><b>fun</b> main () = Log.line &quot;ready&quot;</pre>
+<pre>smlmc build: try.toml:2:1: [app] libraries is a key of the top of the file alone: put this line above every table</pre>
+<h2 id="devices">Devices</h2>
+<p><code>[devices]</code> has one line for each device that the program takes. The key is the name that the device has in the
+program, and the text is the name that is printed beside the contact, or that the board's page gives. Here is one of every
+kind that a Pico has:</p>
+<pre><b>[devices]</b>
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+led = &quot;GP15&quot;
+lamp = &quot;GP13&quot;
+knob = &quot;A0&quot;
+strip = &quot;GP12&quot;
+clock = { at = &quot;I2C&quot;, address = 0x68 }
+converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot; }
+gps = &quot;GP9&quot;
+printer = &quot;GP8&quot;
+sonar = { at = &quot;PULSES&quot;, line = &quot;GP2&quot; }</pre>
+<pre><b>fun</b> main { button : Pin.input, led : Pin.output, lamp : Pwm.output, knob : Analog.input
+         , strip : ColorLed.strip, clock : I2c.device, converter : Spi.device, gps : Stream.reader
+         , printer : Stream.writer, sonar : Pulse.line } =
+  Log.line &quot;ten devices&quot;</pre>
+<pre>ten devices</pre>
+<p>The program says what a device is, and the project file where it is. So to move a wire to another contact you change
+the project file only. Two devices cannot share a contact, but parts on one bus can: they have the same <code>at</code>, and
+differ in <code>address</code> on I2C, in <code>select</code> on SPI and in <code>line</code> at <code>PULSES</code>.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>led = &quot;GP 15&quot;</code></td><td><code>[devices] led: &quot;GP 15&quot; is no name that a board prints</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>led = 15</code></td><td><code>[devices] led is not the name of a device: write led = &quot;NAME&quot;</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>led = { end = &quot;low&quot; }</code></td><td><code>[devices] led has no key at, the name of the device</code></td><td><code>led = { at = &quot;GP15&quot;, end = &quot;low&quot; }</code></td></tr>
+<tr><td><code>light = &quot;GP17&quot;</code></td><td><code>[devices] light: no entry of the program takes a device of this name</code></td><td><code>led = &quot;GP17&quot;</code></td></tr></tbody></table></div>
+<h2 id="what-else-a-devices-line-says">What else a device's line says</h2>
+<p>A line that says more than the contact has it behind <code>at</code>, as those of <code>button</code> and <code>clock</code> above. Which keys there are
+depends on the kind of the device:</p>
+<div class="table"><table><thead><tr><th>The whole line</th><th>The same, shorter</th><th>What its last key says</th></tr></thead>
+<tbody><tr><td><code>led = { at = &quot;GP15&quot;, end = &quot;release&quot; }</code></td><td><code>led = &quot;GP15&quot;</code></td><td>What the pin does when the program has ended: it is let go. Or <code>&quot;low&quot;</code>, <code>&quot;high&quot;</code> or <code>&quot;hold&quot;</code></td></tr>
+<tr><td><code>lamp = { at = &quot;GP13&quot;, end = &quot;release&quot; }</code></td><td><code>lamp = &quot;GP13&quot;</code></td><td>The same for a pin with waves</td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, pixels = 1 }</code></td><td><code>strip = &quot;GP12&quot;</code></td><td>How many LEDs the strip has</td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, order = &quot;default&quot; }</code></td><td><code>strip = &quot;GP12&quot;</code></td><td>The order in which the strip wants its colors, as <code>&quot;rgb&quot;</code>, or with a white LED <code>&quot;grbw&quot;</code></td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, end = &quot;off&quot; }</code></td><td><code>strip = &quot;GP12&quot;</code></td><td>The strip goes dark when the program has ended. With <code>&quot;hold&quot;</code> it keeps its last picture</td></tr>
+<tr><td><code>clock = { at = &quot;I2C&quot;, address = 0x68, speed = 100000 }</code></td><td><code>clock = { at = &quot;I2C&quot;, address = 0x68 }</code></td><td>Bits in a second, up to <code>400000</code></td></tr>
+<tr><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot;, rate = 1000000 }</code></td><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot; }</code></td><td>The most bits in a second that the part bears</td></tr>
+<tr><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot;, mode = 0 }</code></td><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot; }</code></td><td>The mode that the part's data sheet asks for, 0 to 3</td></tr>
+<tr><td><code>gps = { at = &quot;GP9&quot;, baud = 9600 }</code></td><td><code>gps = &quot;GP9&quot;</code></td><td>Bits in a second, the same as the part's. The two directions of one serial line have one speed</td></tr>
+<tr><td><code>printer = { at = &quot;GP8&quot;, baud = 9600 }</code></td><td><code>printer = &quot;GP8&quot;</code></td><td>The same for the other direction</td></tr>
+<tr><td><code>printer = { at = &quot;GP8&quot;, end = &quot;drain&quot; }</code></td><td><code>printer = &quot;GP8&quot;</code></td><td>What is not yet sent goes out when the program has ended. With <code>&quot;drop&quot;</code> it is dropped</td></tr></tbody></table></div>
+<p>Four keys have no value of their own, and you have to write them: <code>pull</code> of a <code>Pin.input</code> says what holds the pin
+while the button is open, <code>&quot;up&quot;</code>, <code>&quot;down&quot;</code> or <code>&quot;none&quot;</code>. <code>address</code> of an <code>I2c.device</code> is the part's number on the bus,
+from its data sheet. <code>select</code> of an <code>Spi.device</code> is the pin that is wired to the part's CS, and <code>line</code> of a
+<code>Pulse.line</code> the one on which the part answers. One key you may leave out where there is nothing to say:</p>
+<div class="table"><table><thead><tr><th>You may write in this file</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>sonar = { at = &quot;PULSES&quot;, line = &quot;GP2&quot;, trigger = &quot;GP3&quot; }</code></td><td>The pin that asks the part, where it has one of its own</td></tr></tbody></table></div>
+<p><code>Analog.input</code> has nothing to state, and neither has the <a href="../chip-temperature/">temperature</a> of a chip that measures its own.
+<a href="../when-your-app-ends/">What a pin does when your app ends</a> explains <code>end</code>, and the page of each part has its lines:
+<a href="../i2c/">I2C</a>, <a href="../spi/">SPI</a>, <a href="../serial/">serial lines</a>, <a href="../color-leds/">color LEDs</a>.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>button = &quot;GP14&quot;</code></td><td><code>[devices] button states no pull, a parameter without a default of Pin.input</code></td><td><code>button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }</code></td></tr>
+<tr><td><code>button = { at = &quot;GP14&quot;, pull = &quot;high&quot; }</code></td><td><code>[devices] button pull: high is none of the words down, none, up</code></td><td><code>button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }</code></td></tr>
+<tr><td><code>led = { at = &quot;GP15&quot;, end = &quot;off&quot; }</code></td><td><code>[devices] led end is not what a Pin.output can do when the app ends: write one of &quot;high&quot;, &quot;hold&quot;, &quot;low&quot;, &quot;release&quot;</code></td><td><code>led = { at = &quot;GP15&quot;, end = &quot;low&quot; }</code></td></tr>
+<tr><td><code>led = { at = &quot;GP15&quot;, pull = &quot;up&quot; }</code></td><td><code>[devices] led pull: the line of a Pin.output has no such key, only at and end</code></td><td><code>led = &quot;GP15&quot;</code></td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, pixels = &quot;8&quot; }</code></td><td><code>[devices] strip pixels is not an integer</code></td><td><code>strip = { at = &quot;GP12&quot;, pixels = 8 }</code></td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, pixels = 0 }</code></td><td><code>[devices] strip pixels is not from 1 to 65535</code></td><td><code>strip = { at = &quot;GP12&quot;, pixels = 8 }</code></td></tr>
+<tr><td><code>strip = { at = &quot;GP12&quot;, order = &quot;white&quot; }</code></td><td><code>[devices] strip order: white is none of the words</code></td><td><code>strip = { at = &quot;GP12&quot;, order = &quot;grbw&quot; }</code></td></tr>
+<tr><td><code>clock = &quot;I2C&quot;</code></td><td><code>[devices] clock states no address, a parameter without a default of I2c.device</code></td><td><code>clock = { at = &quot;I2C&quot;, address = 0x68 }</code></td></tr>
+<tr><td><code>clock = { at = &quot;I2C&quot;, address = 0xD0 }</code></td><td><code>[devices] clock address is not from 8 to 119</code></td><td><code>clock = { at = &quot;I2C&quot;, address = 0x68 }</code></td></tr>
+<tr><td><code>clock = { at = &quot;I2C&quot;, address = 0x68, speed = 1000000 }</code></td><td><code>[devices] clock speed is not from 100000 to 400000</code></td><td><code>clock = { at = &quot;I2C&quot;, address = 0x68, speed = 400000 }</code></td></tr>
+<tr><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot;, mode = 4 }</code></td><td><code>[devices] converter mode is not from 0 to 3</code></td><td><code>converter = { at = &quot;SPI&quot;, select = &quot;GP20&quot;, mode = 3 }</code></td></tr>
+<tr><td><code>gps = { at = &quot;GP9&quot;, baud = 110 }</code></td><td><code>[devices] gps baud is not from 300 to 4000000</code></td><td><code>gps = { at = &quot;GP9&quot;, baud = 300 }</code></td></tr></tbody></table></div>
+<p>Some data sheets print an address twice as large, with a last bit for reading. <code>0xD0</code> is such a one: half of it is <code>0x68</code>.</p>
+<h2 id="processes">Processes</h2>
+<p>Each <code>[[process]]</code>, with two brackets on each side, is one process. A file without any has one all the same, as if it said
+<code>[[process]]</code> and nothing below it.</p>
+<pre><b>[[process]]</b></pre>
+<pre><b>datatype</b> message = Tick
+
+<b>fun</b> count (inbox, n) =
+  <b>if</b> n = 0 <b>then</b> Log.line &quot;done&quot;
+  <b>else</b>
+    <b>case</b> Process.receive inbox <b>of</b>
+      Tick =&gt; (Log.line (Int.toString n); count (inbox, n - 1))
+
+<b>fun</b> main ((), inbox) =
+  ( Process.sendEvery (inbox, Time.fromSeconds 1, Tick)
+  ; count (inbox, 3) )</pre>
+<pre>3
+2
+1
+done</pre>
+<div class="table"><table><thead><tr><th>The line that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>entry = &quot;main&quot;</code></td><td>The function that the process begins with</td></tr>
+<tr><td><code>name = &quot;main&quot;</code></td><td>What the terminal and the other processes call it. When you write none, it is the function's name</td></tr>
+<tr><td><code>start = 1</code></td><td>How many of these processes start with the program</td></tr>
+<tr><td><code>slots = 1</code></td><td>How many of them there can be at once. It is for processes that <a href="#processes-that-the-program-starts">the program starts</a>, and otherwise as many as start</td></tr>
+<tr><td><code>memory = &quot;normal&quot;</code></td><td>Where its memory lies. <code>&quot;fast&quot;</code> asks for the quicker part that some boards have. A board without one, as all of this release are, runs the program as if you had written <code>&quot;normal&quot;</code></td></tr>
+<tr><td><code>scratch_bytes = 1024</code></td><td>The memory for its regions</td></tr>
+<tr><td><code>mailbox_bytes = 512</code></td><td>The memory for messages that wait</td></tr>
+<tr><td><code>registrations = 4</code></td><td>How many timers, watches and awaited answers it can have at once</td></tr>
+<tr><td><code>on_fault = &quot;stop&quot;</code></td><td>What follows a mistake, see <a href="#starting-again-after-a-mistake">below</a></td></tr>
+<tr><td><code>on_exit = &quot;stop&quot;</code></td><td>What follows its end, see <a href="#starting-again-after-a-mistake">below</a></td></tr></tbody></table></div>
+<p>Two have no fixed value:</p>
+<div class="table"><table><thead><tr><th>You may write in this file</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>stack_bytes = 2048</code></td><td>The memory for calls that have not returned. Without it, what the program needs</td></tr>
+<tr><td><code>heap_space_bytes = 16384</code></td><td>The memory for what the process keeps. Without it, a fair share</td></tr></tbody></table></div>
+<ul>
+<li><b>Leave the memory out</b> until a program stops for want of it. <code>smlm run</code> then names the key and a number to try.</li>
+<li>All sizes are in bytes and can be divided by 4.</li>
+<li>The fair share: the build counts on 88 KB for a program, and what the other sizes leave of it goes in equal parts to the
+processes that state no heap. Each part is at least 8192 bytes. A board with less room gives less, down to those
+8192. A heap that you state is given whole, or the board refuses the program.</li>
+<li>The stack is as large as the deepest calls need. Where a function calls itself and then goes on, nobody knows how
+deep that gets, and the stack is 4096 bytes, or more where the other calls need it.</li>
+<li><code>registrations</code> is the one that nobody names for you: one timer or watch too many stops the process with <code>Quota</code>. Then
+write more of them.</li>
+<li>A process that takes no mailbox has no <code>mailbox_bytes</code> and no <code>registrations</code>. One without timers and awaited
+answers has none of these 4, and to all of them comes one for each device that it <a href="../watching/">watches</a>. A mailbox
+whose largest message needs more than 512 bytes gets as much as that needs.</li>
+<li>To see what the build chose, type <code>smlmc build --listing sizes.txt try.toml try.sml try.img</code>. The file begins
+with every line of <code>[app]</code> and <code>[[process]]</code> as it holds for your program.</li>
+</ul>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>[process]</code></td><td><code>process is not a [[process]] table</code></td><td><code>[[process]]</code></td></tr>
+<tr><td><code>entry = &quot;mian&quot;</code></td><td><code>process class mian: its entry mian names no value</code></td><td><code>entry = &quot;main&quot;</code></td></tr>
+<tr><td><code>enrty = &quot;main&quot;</code></td><td><code>[[process]] enrty: the table has no such key: did you mean entry?</code></td><td><code>entry = &quot;main&quot;</code></td></tr>
+<tr><td><code>name = &quot;my clock&quot;</code></td><td><code>[[process]] name: my clock is no name that a program can give a value</code></td><td><code>name = &quot;my_clock&quot;</code></td></tr>
+<tr><td><code>start = &quot;2&quot;</code></td><td><code>[[process]] start is not an integer</code></td><td><code>start = 2</code></td></tr>
+<tr><td><code>start = 70000</code></td><td><code>[[process]] start is not from 0 to 65535</code></td><td><code>start = 2</code></td></tr>
+<tr><td><code>start = 0</code></td><td><code>[[process]] has no key slots, and start is 0: add slots = 1</code></td><td><code>start = 1</code></td></tr>
+<tr><td><code>slots = 2</code></td><td><code>[[process]] has no key start, so 1 process starts, and slots is 2: add start = 2</code></td><td><code>start = 2</code></td></tr>
+<tr><td><code>memory = &quot;slow&quot;</code></td><td><code>[[process]] memory is not &quot;normal&quot; or &quot;fast&quot;</code></td><td><code>memory = &quot;normal&quot;</code></td></tr>
+<tr><td><code>heap_space_bytes = 10001</code></td><td><code>[[process]] heap_space_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes</code></td><td><code>heap_space_bytes = 10000</code></td></tr>
+<tr><td><code>stack_bytes = 16</code></td><td><code>process class main: stack_bytes is 16, and the frame of its entry function alone needs</code></td><td><code>stack_bytes = 1024</code></td></tr>
+<tr><td><code>mailbox_bytes = 16</code></td><td><code>[[process]] mailbox_bytes is 16, and the mailbox needs 28, for its largest message and the markers of 4 registrations</code></td><td><code>mailbox_bytes = 28</code></td></tr>
+<tr><td><code>on_fault = &quot;again&quot;</code></td><td><code>[[process]] on_fault is not &quot;restart&quot;, &quot;restart-app&quot; or &quot;stop&quot;</code></td><td><code>on_fault = &quot;stop&quot;</code></td></tr>
+<tr><td><code>on_exit = &quot;again&quot;</code></td><td><code>[[process]] on_exit is not &quot;restart&quot; or &quot;stop&quot;</code></td><td><code>on_exit = &quot;stop&quot;</code></td></tr></tbody></table></div>
+<p>Two processes need two functions, or two names:</p>
+<pre><b>[[process]]</b>
+
+<b>[[process]]</b></pre>
+<pre><b>fun</b> main () = Log.line &quot;ready&quot;</pre>
+<pre>smlmc build: try.toml:3:1: [[process]] has no key name, so its name is main, the last word of its entry, as is that of a class before it: add name = &quot;NAME&quot;, and entry = &quot;FUNCTION&quot; where it starts at another</pre>
+<h2 id="starting-again-after-a-mistake">Starting again after a mistake</h2>
+<p>A process that makes a mistake, such as a division by zero, stops, and the others go on. The project file can have
+it started again:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;share&quot;
+on_fault = &quot;restart&quot;
+on_exit = &quot;restart&quot;
+restart_limit = 3
+restart_window_ms = 60000</pre>
+<pre><b>fun</b> main ((), inbox) =
+  ( Service.send (Services.share, 5)
+  ; Log.line (Int.toString (Process.receive inbox))
+  ; Service.send (Services.share, 0)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; Service.send (Services.share, 4)
+  ; Log.line (Int.toString (Process.receive inbox)) )
+
+<b>fun</b> share ((), inbox) =
+  ( Service.send (Services.main, 20 div Process.receive inbox)
+  ; share ((), inbox) )</pre>
+<pre>4
+5</pre>
+<p>The 0 stops <code>share</code>, and the 4 finds it at work again. <code>restart_limit</code> says how often it may be started again, and
+<code>restart_window_ms</code> within how many thousandths of a second of its running.</p>
+<div class="table"><table><thead><tr><th>The line of this file that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>on_fault = &quot;stop&quot;</code></td><td>What follows a mistake. <code>&quot;restart&quot;</code> starts the process again, <code>&quot;restart-app&quot;</code> all processes of the program</td></tr>
+<tr><td><code>on_exit = &quot;stop&quot;</code></td><td>What follows when its function has returned. <code>&quot;restart&quot;</code> starts it again</td></tr></tbody></table></div>
+<ul>
+<li>Each start within that time waits twice as long as the one before, at first a thousandth of a second.</li>
+<li>A process that is started again begins with its first function and an empty mailbox. It has forgotten all it knew.</li>
+<li>One restart more than the limit within that time stops the whole program. So a program that can only fail does not go on
+failing for ever.</li>
+<li>The two numbers belong together, and to a process that starts again. Where nothing starts again you
+need neither.</li>
+</ul>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>restart_limit = 0</code></td><td><code>[[process]] restart_limit is not from 1 to 16</code></td><td><code>restart_limit = 1</code></td></tr>
+<tr><td><code>restart_window_ms = 0</code></td><td><code>[[process]] restart_window_ms is not from 1 to 4294967295</code></td><td><code>restart_window_ms = 2000</code></td></tr></tbody></table></div>
+<p>Without the two numbers:</p>
+<pre><b>[[process]]</b>
+on_fault = &quot;restart&quot;</pre>
+<pre><b>fun</b> main () = Log.line &quot;ready&quot;</pre>
+<pre>smlmc build: try.toml:2:1: [[process]] on_fault is not &quot;stop&quot;, and a class that restarts states how often, as in restart_limit = 3 and restart_window_ms = 60000</pre>
+<p><code>smlmc</code> calls the processes of one <code>[[process]]</code> a class.</p>
+<h2 id="processes-that-the-program-starts">Processes that the program starts</h2>
+<p>With <code>start = 0</code> no process of the table starts by itself. The program starts them, with <code>Process.spawn</code>, and <code>slots</code> says
+how many there can be at once:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;spark&quot;
+start = 0
+slots = 2</pre>
+<pre><b>fun</b> spark (n, inbox : int Process.mailbox) =
+  ignore (Service.send (Services.main : int Service.service, n))
+
+<b>fun</b> light n =
+  <b>case</b> Process.spawn (spark, n) <b>of</b>
+    Ok _ =&gt; ()
+  | Err _ =&gt; Log.line (&quot;no room for spark &quot; ^ Int.toString n)
+
+<b>fun</b> main ((), inbox) =
+  ( light 1; light 2; light 3
+  ; Log.line (&quot;spark &quot; ^ Int.toString (Process.receive inbox))
+  ; Log.line (&quot;spark &quot; ^ Int.toString (Process.receive inbox)) )</pre>
+<pre>no room for spark 3
+spark 1
+spark 2</pre>
+<p><code>slots</code> has to be there. Each of these places has its memory put aside from the start, whether a process runs in it or
+not. None of them is started again after a mistake:</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>slots = 0</code></td><td><code>[[process]] slots is not from 1 to 65535</code></td><td><code>slots = 1</code></td></tr>
+<tr><td><code>on_fault = &quot;restart&quot;</code></td><td><code>[[process]] on_fault is not &quot;stop&quot;, and a class with start = 0 restarts no process</code></td><td><code>on_fault = &quot;stop&quot;</code></td></tr></tbody></table></div>
+<h2 id="long-messages">Long messages</h2>
+<p><code>[app]</code> has what holds for the program as a whole, and that is one key.</p>
+<pre><b>[app]</b>
+max_message_bytes = 128
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;writer&quot;</pre>
+<pre><b>val</b> long = &quot;a message of more than sixty letters, which is the most without the line&quot;
+
+<b>fun</b> main ((), inbox) = Log.line (Process.receive inbox)
+
+<b>fun</b> writer () =
+  <b>case</b> Service.send (Services.main, long) <b>of</b>
+    Ok _ =&gt; ()
+  | Err _ =&gt; Log.line &quot;too long&quot;</pre>
+<pre>a message of more than sixty letters, which is the most without the line</pre>
+<div class="table"><table><thead><tr><th>The line of this file that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>max_message_bytes = 64</code></td><td>The most bytes of one message between processes, up to 256. A text needs 4 bytes more than <code>String.size</code> counts</td></tr></tbody></table></div>
+<p>Without the line <code>writer</code> says <code>too long</code>. Long messages also fill a mailbox sooner: see <code>mailbox_bytes</code>.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>max_message_bytes = 1000</code></td><td><code>[app] max_message_bytes is not from 1 to 256</code></td><td><code>max_message_bytes = 256</code></td></tr>
+<tr><td><code>max_message_bytes = 2</code></td><td><code>a value of type string cannot be a message: its smallest value takes 4 bytes, more than the message limit of 2</code></td><td><code>max_message_bytes = 128</code></td></tr></tbody></table></div>
+<h2 id="kept-numbers">Kept numbers</h2>
+<p><code>[store]</code> has one line for each number that the program <a href="../devices/#a-number-that-stays-without-power">keeps without
+power</a>. It says what the number is until the program sets it.</p>
+<pre><b>[store]</b>
+best = 3</pre>
+<pre><b>fun</b> main {best : Store.number} =
+  ( Log.line (Int.toString (Store.get best))
+  ; Store.set (best, 12)
+  ; Log.line (Int.toString (Store.get best)) )</pre>
+<pre>3
+12</pre>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>best = &quot;3&quot;</code></td><td><code>[store] best is not a whole number</code></td><td><code>best = 3</code></td></tr>
+<tr><td><code>best = 3000000000</code></td><td><code>[store] best is not from -2147483648 to 2147483647</code></td><td><code>best = 3</code></td></tr></tbody></table></div>
+<h2 id="bluetooth">Bluetooth</h2>
+<p>On a board with Bluetooth the project file says what a phone finds: the board's name, and values that the phone may read
+or write. A <b>service</b> is a group of such values, and a value is a <b>characteristic</b>.</p>
+<pre><b>[bluetooth]</b>
+name = &quot;My lamp&quot;
+
+<b>[bluetooth.service.lamp]</b>
+level = { bytes = 1, phone = [&quot;read&quot;, &quot;write&quot;] }
+
+<b>[bluetooth.advertisement]</b>
+services = [&quot;lamp&quot;]</pre>
+<pre><b>fun</b> main { level : Bluetooth.characteristic } = Log.line &quot;a phone can find me&quot;</pre>
+<pre>a phone can find me</pre>
+<div class="table"><table><thead><tr><th>The line of this file that holds when you write none</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>name = &quot;&quot;</code></td><td>The name that a phone shows, up to 29 bytes. An empty one is the board's own</td></tr>
+<tr><td><code>services = []</code></td><td>The services that a phone sees before it connects</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>The whole line</th><th>The same, shorter</th><th>What its last key says</th></tr></thead>
+<tbody><tr><td><code>level = { bytes = 1, phone = [&quot;read&quot;, &quot;write&quot;], first = [] }</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;, &quot;write&quot;] }</code></td><td>The bytes that the value has at the start, as <code>[40]</code></td></tr></tbody></table></div>
+<p><code>bytes</code>, the most bytes of the value, and <code>phone</code>, what a phone may do with it, have to be there. With <code>&quot;notify&quot;</code> a
+phone is told of each change. Services and values also have numbers, which apps know them by. The build works them out
+from the names, unless you write one:</p>
+<div class="table"><table><thead><tr><th>You may write in this file</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>level = { bytes = 1, phone = [&quot;notify&quot;], id = &quot;2A19&quot; }</code></td><td>The number of a value, here Bluetooth's own for the charge of a battery</td></tr></tbody></table></div>
+<p>The line <code>id = &quot;180F&quot;</code> below <code>[bluetooth.service.lamp]</code> does the same for the service. In the place of <code>lamp</code> stands
+any name of yours.</p>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>services = [&quot;lamb&quot;]</code></td><td><code>[bluetooth.advertisement] services: &quot;lamb&quot; is no service of this file: write of &quot;lamp&quot;</code></td><td><code>services = [&quot;lamp&quot;]</code></td></tr>
+<tr><td><code>level = 1</code></td><td><code>[bluetooth.service.lamp] level: of a service only id is stated so, and a characteristic is a table</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;] }</code></td></tr>
+<tr><td><code>level = { phone = [&quot;read&quot;] }</code></td><td><code>[bluetooth.service.lamp] level states no bytes, the most bytes of its value, which has no default</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;] }</code></td></tr>
+<tr><td><code>level = { bytes = 1 }</code></td><td><code>[bluetooth.service.lamp] level states no phone, what a phone may do with it, which has no default</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;] }</code></td></tr>
+<tr><td><code>level = { bytes = 21, phone = [&quot;read&quot;] }</code></td><td><code>[bluetooth.service.lamp] level bytes is not from 1 to 20</code></td><td><code>level = { bytes = 20, phone = [&quot;read&quot;] }</code></td></tr>
+<tr><td><code>level = { bytes = 1, phone = [&quot;see&quot;] }</code></td><td><code>[bluetooth.service.lamp] level phone: &quot;see&quot; is nothing that a phone may do: write of &quot;notify&quot;, &quot;read&quot; and &quot;write&quot; those that it may</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;] }</code></td></tr>
+<tr><td><code>level = { bytes = 1, phone = [&quot;read&quot;], first = 40 }</code></td><td><code>[bluetooth.service.lamp] level first is not an array of bytes, each a number from 0 to 255</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;], first = [40] }</code></td></tr>
+<tr><td><code>level = { bytes = 1, phone = [&quot;read&quot;], id = &quot;7&quot; }</code></td><td><code>[bluetooth.service.lamp] level id: &quot;7&quot; is no identifier: write the four hexadecimal digits of one of Bluetooth's own, as in &quot;180F&quot;</code></td><td><code>level = { bytes = 1, phone = [&quot;read&quot;], id = &quot;2A19&quot; }</code></td></tr></tbody></table></div>
+<p>A board can also send a few bytes to everybody around it, without a phone that connects:</p>
+<pre><b>[bluetooth.advertisement]</b>
+room = { bytes = 2 }</pre>
+<pre><b>fun</b> main { room : Bluetooth.advertisement } =
+  ( ignore (Bluetooth.advertise (room, Bytes.buildHeap &lt;&lt;21:u8, 0:u8&gt;&gt;))
+  ; Log.line &quot;everybody can hear me&quot; )</pre>
+<pre>everybody can hear me</pre>
+<div class="table"><table><thead><tr><th>You may write in this file</th><th>What it sets</th></tr></thead>
+<tbody><tr><td><code>room = { bytes = 10 }</code></td><td>The most bytes. With one of the next keys there is room for more</td></tr>
+<tr><td><code>room = { bytes = 22, id = &quot;180F&quot; }</code></td><td>The number that the bytes go out under, in the place of one that the build works out</td></tr>
+<tr><td><code>room = { bytes = 24, company = 65535 }</code></td><td>A maker's number in its place, 0 to 65535</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You wrote in this file</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>room = { bytes = 24 }</code></td><td><code>[bluetooth.advertisement] room: the advertisement has 28 bytes for its list and its data, and the file needs 42</code></td><td><code>room = { bytes = 24, company = 65535 }</code></td></tr>
+<tr><td><code>room = { bytes = 2, id = &quot;180F&quot;, company = 65535 }</code></td><td><code>[bluetooth.advertisement] room company is stated beside id, and the data goes out under one of the two: remove the other</code></td><td><code>room = { bytes = 2, company = 65535 }</code></td></tr></tbody></table></div>
+<h2 id="what-only-the-board-can-refuse">What only the board can refuse</h2>
+<p><code>smlmc</code> knows no board. It takes <code>led = &quot;GP99&quot;</code> and builds the program. The board refuses it when <code>smlm run</code> loads the
+program, before the first step, and says which names it has. So it is with</p>
+<ul>
+<li>a contact that the board has not, or that cannot do what the program wants of it, such as measuring;</li>
+<li>two devices of different kinds on one contact, or two that share a part of the chip;</li>
+<li>a number that the chip cannot make, such as a <code>baud</code> that the micro:bit has not, or a strip that is too long;</li>
+<li>more memory than the board has.</li>
+</ul>
+<p>Whether a part is really wired there, nobody can say before the program asks it.</p>
+<h2 id="not-in-this-release">Not in this release</h2>
+<p>Tables and keys for several programs on one board, such as <code>[[route]]</code> and <code>weight</code>, <code>heartbeat_ms</code> of a process, and
+<code>[sounds]</code>, for recorded sound, are refused in 0.1.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

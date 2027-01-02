@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microcontroller tutorials: from a first light to a small game | SML/M</title>
+<meta name="description" content="Things to make with a Raspberry Pi Pico, a micro:bit or a T-Deck: a blinking light, a room thermometer with a screen, a tune, a robot and small games.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/">
+<link rel="icon" type="image/svg+xml" href="../mark.svg">
+<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#tutorials">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../language/">Language</a><a href="../boards/">Boards</a><a href="./" aria-current="page">Tutorials</a><a href="../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#first-steps-with-a-raspberry-pi-pico">First steps with a Raspberry Pi Pico</a></li>
+<li><a href="#with-a-board-in-the-page">With a board in the page</a></li>
+<li><a href="#games">Games</a></li>
+<li><a href="#one-part-and-a-program-for-it">One part, and a program for it</a></li></ul></details></div>
+  <article>
+<h1 id="tutorials">Tutorials</h1>
+<p>Each page here builds something, one step after the other, and shows every program whole.</p>
+<p><b>Looking for something to make?</b> <a href="raspberry-pi-pico-projects/">Raspberry Pi Pico projects</a> has them in one list: a
+room thermometer, a rainbow, a servo on a knob, games, each with the parts that it needs.</p>
+<h2 id="first-steps-with-a-raspberry-pi-pico">First steps with a Raspberry Pi Pico</h2>
+<p><a href="first-steps/">First steps</a> is for whoever has never programmed or never wired anything. Each page uses what the one
+before it built:</p>
+<ol>
+<li><a href="first-steps/first-blink/">The first blink</a>: a light goes on and off.</li>
+<li><a href="first-steps/what-the-words-mean/">What the words mean</a>: the light flashes as you want it.</li>
+<li><a href="first-steps/a-change-and-a-mistake/">A change, and a mistake</a>: the light beats like a heart.</li>
+<li><a href="first-steps/a-button/">A button</a> switches the light.</li>
+<li><a href="first-steps/two-things-at-once/">Two things at once</a>: it blinks, and presses are counted meanwhile.</li>
+<li><a href="first-steps/a-sensor/">A sensor</a>: the computer shows the temperature.</li>
+<li><a href="first-steps/a-screen/">A screen</a>: the Pico shows it by itself.</li>
+<li><a href="first-steps/where-to-go-next/">Where to go next</a>.</li>
+</ol>
+<h2 id="with-a-board-in-the-page">With a board in the page</h2>
+<p>On the website these run where you read them: a program, a drawn board below it, and you change the program and press
+Run. You need no board to begin.</p>
+<ul>
+<li><a href="a-button-and-a-light/">A button and a light</a> on a Raspberry Pi Pico, in three steps.</li>
+<li><a href="room-thermometer/">A room thermometer</a>: a DHT11 and a small OLED screen, in five steps.</li>
+<li><a href="asteroids-style-game/">An Asteroids-style game</a> on a panel of 64 by 32 color LEDs, in six steps, each
+of which you can play.</li>
+<li><a href="snake-on-a-microbit/">Snake on a micro:bit</a>, on its own 25 LEDs and with its two buttons, in five steps.</li>
+</ul>
+<h2 id="games">Games</h2>
+<p><a href="small-games/">A small game on a small screen</a> builds a game with a ball and a bat in four steps, and then shows
+a snake, a flier, a ship among rocks, a road that bends and a marble to roll. They are for a Raspberry Pi Pico with a small
+screen, a micro:bit V2 with nothing wired, and a LilyGO T-Deck.</p>
+<h2 id="one-part-and-a-program-for-it">One part, and a program for it</h2>
+<div class="table"><table><thead><tr><th>You have</th><th>Page</th></tr></thead>
+<tbody><tr><td>A push button</td><td><a href="../reference/buttons/">Reading a button</a></td></tr>
+<tr><td>A knob, or a thumb joystick</td><td><a href="../reference/analog/">Reading a voltage</a></td></tr>
+<tr><td>A strip or a ring of color LEDs, such as NeoPixels</td><td><a href="../reference/color-leds/">Lighting a strip of color LEDs</a></td></tr>
+<tr><td>A piezo buzzer</td><td><a href="../reference/tones/">Playing a tune</a></td></tr>
+<tr><td>A servo, a stepper motor, or two motors for a robot</td><td><a href="../reference/motors/">Servos, motors and a robot</a></td></tr>
+<tr><td>A DHT11, a DHT22 or a BME280</td><td><a href="../reference/climate/">Measuring temperature and humidity</a></td></tr>
+<tr><td>An HC-SR04</td><td><a href="../reference/distance/">Measuring a distance</a></td></tr>
+<tr><td>A PIR motion detector, a relay or a rain plate</td><td><a href="../reference/relay-and-detectors/">A motion detector, a relay and a rain plate</a></td></tr>
+<tr><td>A small OLED screen with an SSD1306</td><td><a href="parts/ssd1306/">SSD1306: the small OLED screen</a></td></tr>
+<tr><td>A display of two lines, LCD1602</td><td><a href="../reference/lcd/">Letters on a character display</a></td></tr>
+<tr><td>A DS3231</td><td><a href="../reference/clock/">The date and the time</a></td></tr></tbody></table></div>
+<p>Not each of these games and parts has been seen working on a board. <a href="../boards/tried/">What was tried</a> says which have.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../">Run a program in the page</a></p>
+  <p><a href="../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

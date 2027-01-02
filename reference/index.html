@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SML/M reference: every page by what you want to do | SML/M</title>
+<meta name="description" content="Find the page for what you want to do in SML/M: numbers, text, lists, processes, pins, sensors, screens, motors, libraries and the command smlm.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/">
+<link rel="icon" type="image/svg+xml" href="../mark.svg">
+<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#everything-about-smlm-page-by-page">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../language/">Language</a><a href="../boards/">Boards</a><a href="../tutorials/">Tutorials</a><a href="./" aria-current="page">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#learn-the-language-coming-from-python">Learn the language, coming from Python</a></li>
+<li><a href="#write-a-program">Write a program</a></li>
+<li><a href="#light-sound-and-movement">Light, sound and movement</a></li>
+<li><a href="#know-what-goes-on-around-the-board">Know what goes on around the board</a></li>
+<li><a href="#join-a-part-that-has-no-page-here">Join a part that has no page here</a></li>
+<li><a href="#look-something-up">Look something up</a></li></ul></details></div>
+  <article>
+<h1 id="everything-about-smlm-page-by-page">Everything about SML/M, page by page</h1>
+<p><a href="../tutorials/first-steps/">The guide</a> is the place to begin. These pages come after it: some show one thing at work, and some
+have every function, for looking things up. Whoever knows Standard ML can begin at
+<a href="../language/from-standard-ml/">Coming from Standard ML</a>. <a href="../boards/tried/">What was tried</a> says which examples, libraries and parts a
+real board has run.</p>
+<h2 id="learn-the-language-coming-from-python">Learn the language, coming from Python</h2>
+<div class="table"><table><thead><tr><th>You want to</th><th>Page</th></tr></thead>
+<tbody><tr><td>see in ten minutes what is different</td><td><a href="../language/">SML/M for programmers</a></td></tr>
+<tr><td>let a light blink, with its pin in a file of its own</td><td><a href="../language/a-program-and-its-board/">1. A program and its board</a></td></tr>
+<tr><td>write a loop where nothing changes</td><td><a href="../language/a-name-keeps-its-value/">2. A name keeps its value</a></td></tr>
+<tr><td>calculate, and read what the compiler says of types</td><td><a href="../language/functions-and-types/">3. Functions, and types that you do not write</a></td></tr>
+<tr><td>say what a thing can be, and forget no case</td><td><a href="../language/cases/">4. Cases in the place of classes</a></td></tr></tbody></table></div>
+<h2 id="write-a-program">Write a program</h2>
+<div class="table"><table><thead><tr><th>You want to</th><th>Page</th></tr></thead>
+<tbody><tr><td>Know what a program is made of</td><td><a href="../language/piece-by-piece/">The language, piece by piece</a></td></tr>
+<tr><td>Say a line on the computer's screen</td><td><a href="log/">Saying a line of text</a></td></tr>
+<tr><td>Calculate, or make one kind of number of another</td><td><a href="numbers/">Numbers</a></td></tr>
+<tr><td>Put a text together, or take one apart</td><td><a href="text/">Text</a></td></tr>
+<tr><td>Keep many values, or say that there is none</td><td><a href="many-values/">Many values, or none</a></td></tr>
+<tr><td>Throw a die</td><td><a href="chance/">Numbers by chance</a></td></tr>
+<tr><td>Do several things at once, or something every second</td><td><a href="waiting/">Waiting for messages</a></td></tr>
+<tr><td>Say which pins and parts the program uses</td><td><a href="project-file/">The project file</a></td></tr>
+<tr><td>Use a ready-made part for one sensor or motor, for two, and for work beside the rest</td><td><a href="programs-with-libraries/">Programs with libraries</a></td></tr></tbody></table></div>
+<h2 id="light-sound-and-movement">Light, sound and movement</h2>
+<div class="table"><table><thead><tr><th>You want to</th><th>Page</th></tr></thead>
+<tbody><tr><td>Light a strip or a panel of color LEDs</td><td><a href="color-leds/">Lighting a strip of color LEDs</a></td></tr>
+<tr><td>Put its colors right, when red comes out green</td><td><a href="color-order/">When a light shows the wrong colors</a></td></tr>
+<tr><td>Play a tune</td><td><a href="tones/">Playing a tune</a></td></tr>
+<tr><td>Play sounds on a T-Deck's own speaker</td><td><a href="sounds/">Sounds from a T-Deck's speaker</a></td></tr>
+<tr><td>Turn a servo or a stepper motor, or drive a motor or a robot</td><td><a href="motors/">Servos, motors and a robot</a></td></tr>
+<tr><td>Show text and pictures</td><td><a href="screens/">Text and pictures on a small screen</a></td></tr>
+<tr><td>Show letters on a display of two lines, as many kits have</td><td><a href="lcd/">Letters on a character display</a></td></tr>
+<tr><td>Choose a game, or make one</td><td><a href="../tutorials/small-games/">A small game on a small screen</a></td></tr></tbody></table></div>
+<h2 id="know-what-goes-on-around-the-board">Know what goes on around the board</h2>
+<div class="table"><table><thead><tr><th>You want to</th><th>Page</th></tr></thead>
+<tbody><tr><td>Know when a button is pressed</td><td><a href="buttons/">Reading a button</a></td></tr>
+<tr><td>Know how far a thumb joystick is pushed</td><td><a href="analog/#a-thumb-joystick">A thumb joystick</a></td></tr>
+<tr><td>Read a knob, or another part that gives a voltage</td><td><a href="analog/">Reading a voltage</a></td></tr>
+<tr><td>Measure temperature, humidity or the pressure of the air</td><td><a href="climate/">Measuring temperature and humidity</a></td></tr>
+<tr><td>Measure how far away something is</td><td><a href="distance/">Measuring a distance</a></td></tr>
+<tr><td>Measure light</td><td><a href="light/">Measuring light</a></td></tr>
+<tr><td>Notice that somebody comes, notice rain, or switch something with a relay</td><td><a href="relay-and-detectors/">A motion detector, a relay and a rain plate</a></td></tr>
+<tr><td>Know the date and the time</td><td><a href="clock/">The date and the time</a></td></tr>
+<tr><td>Read what somebody types on a T-Deck</td><td><a href="keyboard/">Reading a keyboard</a></td></tr>
+<tr><td>Let a phone read or set a value, by Bluetooth</td><td><a href="devices/#every-function-of-bluetooth">Bluetooth</a></td></tr>
+<tr><td>Know how warm the chip is</td><td><a href="chip-temperature/">Reading the chip's temperature</a></td></tr></tbody></table></div>
+<h2 id="join-a-part-that-has-no-page-here">Join a part that has no page here</h2>
+<div class="table"><table><thead><tr><th>You want to</th><th>Page</th></tr></thead>
+<tbody><tr><td>Join a part with two wires, <code>SDA</code> and <code>SCL</code></td><td><a href="i2c/">Sensors on two wires: I2C</a></td></tr>
+<tr><td>Join a part with a clock, two lines for data and a select line</td><td><a href="spi/">Parts on an SPI bus</a></td></tr>
+<tr><td>Hear a GPS module, or another board</td><td><a href="serial/">A serial line</a></td></tr>
+<tr><td>Read the bytes that a part sends</td><td><a href="bytes/">Bytes</a></td></tr>
+<tr><td>Write a library for it</td><td><a href="writing-a-library/">Writing a library</a></td></tr>
+<tr><td>Be told by a device, in the place of asking it again and again</td><td><a href="watching/">When a device has something to say</a></td></tr>
+<tr><td>Know what a pin does once your program has ended, before you join a motor or a relay</td><td><a href="when-your-app-ends/">What a pin does when your app ends</a></td></tr></tbody></table></div>
+<h2 id="look-something-up">Look something up</h2>
+<div class="table"><table><thead><tr><th>You look for</th><th>Page</th></tr></thead>
+<tbody><tr><td>What each kind of device can do, and every answer it may give</td><td><a href="devices/">Every device</a></td></tr>
+<tr><td>A library, a ready-made part of a program</td><td><a href="libraries/">Libraries</a></td></tr>
+<tr><td>Every function for processes, messages, waiting and time</td><td><a href="processes/">Processes and time</a></td></tr>
+<tr><td>What <code>smlm</code> can do, and what its messages mean</td><td><a href="smlm/"><code>smlm</code>, command by command</a></td></tr>
+<tr><td>A function by its name</td><td>The page of its group, below</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Group</th><th>Page</th></tr></thead>
+<tbody><tr><td><code>Int</code>, <code>I8</code> to <code>I64</code>, <code>U8</code> to <code>U64</code>, <code>Real</code>, <code>F32</code>, <code>Math</code>, <code>Random</code></td><td><a href="numbers/">Numbers</a></td></tr>
+<tr><td><code>String</code>, <code>Char</code>, <code>StringCvt</code></td><td><a href="text/">Text</a></td></tr>
+<tr><td><code>List</code>, <code>ListPair</code>, <code>Vector</code>, <code>Array</code>, <code>Option</code>, <code>Result</code>, <code>Bool</code>, <code>General</code></td><td><a href="many-values/">Many values, or none</a></td></tr>
+<tr><td><code>Bytes</code>, <code>Bits</code>, <code>Buffer</code>, <code>Parse</code></td><td><a href="bytes/">Bytes</a></td></tr>
+<tr><td><code>Process</code>, <code>Reply</code>, <code>Service</code>, <code>Time</code>, <code>Log</code></td><td><a href="processes/">Processes and time</a></td></tr>
+<tr><td><code>Pin</code>, <code>Pwm</code>, <code>Analog</code>, <code>Pulse</code>, <code>I2c</code>, <code>Spi</code>, <code>Stream</code>, <code>ColorLed</code>, <code>Color</code>, <code>Temperature</code>, <code>Bluetooth</code></td><td><a href="devices/">Every device</a></td></tr>
+<tr><td><code>Button</code>, <code>Screen</code>, <code>Servo</code> and the others of a library</td><td><a href="libraries/">Libraries</a></td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../">Run a program in the page</a></p>
+  <p><a href="../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

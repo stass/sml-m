@@ -1,0 +1,20 @@
+snake.toml
+need 9 Pin.output col1 COL1
+need 10 Pin.output col2 COL2
+need 11 Pin.output col3 COL3
+need 12 Pin.output col4 COL4
+need 13 Pin.output col5 COL5
+need 4 Pin.output row1 ROW1
+need 5 Pin.output row2 ROW2
+need 6 Pin.output row3 ROW3
+need 7 Pin.output row4 ROW4
+need 8 Pin.output row5 ROW5
+class 15 1 main
+size 0 56 stack_bytes
+size 0 85384 heap_space_bytes
+size 0 1024 scratch_bytes
+class 18 1 screen
+size 0 64 stack_bytes
+size 21 2048 heap_space_bytes
+size 0 1024 scratch_bytes
+size 0 512 mailbox_bytes

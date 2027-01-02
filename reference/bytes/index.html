@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bytes and bits: read and build a sensor's messages | SML/M</title>
+<meta name="description" content="Take apart what a sensor or a radio sends by matching its bits, put together what it wants to be sent, and every function for bytes.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/bytes/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#bytes">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#what-bytes-are">What bytes are</a></li>
+<li><a href="#taking-bytes-apart">Taking bytes apart</a></li>
+<li><a href="#putting-bytes-together">Putting bytes together</a></li>
+<li><a href="#every-kind-of-field">Every kind of field</a></li>
+<li><a href="#a-length-inside-the-message">A length inside the message</a></li>
+<li><a href="#bytes-that-arrive-in-pieces">Bytes that arrive in pieces</a></li>
+<li><a href="#asking-a-part">Asking a part</a></li>
+<li><a href="#every-function-of-bytes">Every function of <code>Bytes</code></a></li>
+<li><a href="#every-function-of-bits">Every function of <code>Bits</code></a></li>
+<li><a href="#every-function-of-buffer">Every function of <code>Buffer</code></a></li>
+<li><a href="#every-reason-of-parse">Every reason of <code>Parse</code></a></li>
+<li><a href="#what-stops-a-program">What stops a program</a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li></ul></details></div>
+  <article>
+<h1 id="bytes">Bytes</h1>
+<p>How to read what a sensor or a radio sends, how to put together what it wants to be sent, and every function for it.
+This page follows <a href="../../language/piece-by-piece/">The language, piece by piece</a>, which explains <code>val</code>, <code>fun</code> and <code>case</code>, and
+<a href="../numbers/">Numbers</a>, which explains <code>u8</code> and <code>0x3C</code>.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#what-bytes-are">What bytes are</a></td><td>A row of numbers from 0 to 255, and how to see one</td></tr>
+<tr><td><a href="#taking-bytes-apart">Taking bytes apart</a></td><td>The numbers in a sensor's answer</td></tr>
+<tr><td><a href="#putting-bytes-together">Putting bytes together</a></td><td>A message for a part</td></tr>
+<tr><td><a href="#every-kind-of-field">Every kind of field</a></td><td><code>u8</code>, <code>i16le</code>, <code>bytes(n)</code>, <code>pad(4)</code></td></tr>
+<tr><td><a href="#a-length-inside-the-message">A length inside the message</a></td><td>Messages that are not all equally long</td></tr>
+<tr><td><a href="#bytes-that-arrive-in-pieces">Bytes that arrive in pieces</a></td><td><code>parse</code>: is it all there yet?</td></tr>
+<tr><td><a href="#asking-a-part">Asking a part</a></td><td>The way to a sensor on two wires and back</td></tr>
+<tr><td><a href="#every-function-of-bytes">Every function of <code>Bytes</code></a></td><td>Whole bytes</td></tr>
+<tr><td><a href="#every-function-of-bits">Every function of <code>Bits</code></a></td><td>Single bits, any number of them</td></tr>
+<tr><td><a href="#every-function-of-buffer">Every function of <code>Buffer</code></a></td><td>Writing into what a part is sent</td></tr>
+<tr><td><a href="#every-reason-of-parse">Every reason of <code>Parse</code></a></td><td>Why a message can never fit</td></tr>
+<tr><td><a href="#what-stops-a-program">What stops a program</a></td><td>A piece that is not there, a number too large</td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project
+that needs no parts:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type <code>smlm run</code>.
+Each line that a program says comes behind <code>main:</code>, the name of the process, which this page leaves out. Only the
+examples of <a href="#asking-a-part">Asking a part</a> and of <a href="#every-function-of-buffer"><code>Buffer</code></a> need a part. Each has a project
+file in front, which goes into <code>try.toml</code>. Empty that file again for the next example.</p>
+<h2 id="what-bytes-are">What bytes are</h2>
+<p>A byte is a number from 0 to 255, a <code>u8</code>. Parts send several of them one behind the other, and such a row is a value of
+the type <code>bytes</code>. No function shows its numbers as a text, so take this <code>hex</code> along when you want to see what came:</p>
+<pre><i>(* One byte in two signs, as data sheets write it. *)</i>
+<b>fun</b> two (b : u8) = <b>if</b> b &lt; 16 <b>then</b> &quot;0&quot; ^ U8.toString b <b>else</b> U8.toString b
+
+<i>(* All of them.  The `foldr` makes a list of the bytes. *)</i>
+<b>fun</b> hex b = String.concatWith &quot; &quot; (List.map two (Bytes.foldr (op ::) [] b))
+
+<b>fun</b> main () =
+  ( Log.line (hex (Bytes.fromList [1, 16, 255]))
+  ; Log.line (hex (String.toBytes &quot;hi&quot;)) )</pre>
+<pre>01 10 FF
+68 69</pre>
+<ul>
+<li>The first byte has the number 0.</li>
+<li>Bytes never change. A function that seems to change some makes new ones.</li>
+<li>A text is made of bytes too, and the two lead to each other:</li>
+</ul>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>String.toBytes &quot;hi&quot;</code></td><td><code>&lt;&lt;0x68:u8, 0x69:u8&gt;&gt;</code></td><td>The bytes of a text</td></tr>
+<tr><td><code>valOf (String.fromBytes (Bytes.fromList [0x68, 0x69]))</code></td><td><code>&quot;hi&quot;</code></td><td>An <code>option</code>: the text, if the bytes are one</td></tr>
+<tr><td><code>String.fromBytes (Bytes.fromList [0xFF])</code></td><td><code>NONE</code></td><td>These are none</td></tr></tbody></table></div>
+<p>The tables of this page write bytes as <code>&lt;&lt;0x68:u8, 0x69:u8&gt;&gt;</code>. That is a pattern, so to try a row, ask with <code>case</code>
+whether it fits.</p>
+<h2 id="taking-bytes-apart">Taking bytes apart</h2>
+<p>A data sheet says what each bit of an answer means. A pattern between <code>&lt;&lt;</code> and <code>&gt;&gt;</code> says the same to the program. This
+sensor sends the temperature in sixteenths of a degree: twelve bits with a sign, and four behind them that mean
+nothing.</p>
+<pre><b>fun</b> temperature (reply : bytes) =
+  <b>case</b> reply <b>of</b>
+    &lt;&lt;count:i12, _:u4&gt;&gt; =&gt; SOME (Real.fromInt (I16.toInt count) / 16.0)
+  | _ =&gt; NONE
+
+<b>fun</b> say reply =
+  <b>case</b> temperature reply <b>of</b>
+    SOME degrees =&gt; Log.line (Real.toString degrees)
+  | NONE =&gt; Log.line &quot;no such answer&quot;
+
+<b>fun</b> main () =
+  ( say (Bytes.fromList [0x19, 0x00])
+  ; say (Bytes.fromList [0xE7, 0x80])
+  ; say (Bytes.fromList [0x19]) )</pre>
+<pre>25
+~24.5
+no such answer</pre>
+<ul>
+<li>Between <code>&lt;&lt;</code> and <code>&gt;&gt;</code> stand the <b>fields</b>, with a <code>,</code> between. A field is a name, a <code>:</code>, and its kind: <code>i12</code> is a
+number with a sign in twelve bits, <code>u4</code> one without a sign in four.</li>
+<li>The fields follow each other from the first bit of the first byte on. The first bit is the one that counts most.</li>
+<li>The pattern fits only if the bytes end where its fields end. Neither one byte nor three fit here. With <code>_:bytes</code> or
+<code>rest:bytes</code> as the last field any number may follow.</li>
+<li>The compiler wants an answer for bytes of every length, so a last <code>_</code> is nearly always needed. It is also what you
+want: a loose wire sends what it likes.</li>
+<li>Write <code>: bytes</code> behind the function's value. The compiler asks for it where nothing else says it.</li>
+</ul>
+<p>In the place of the name a field can have something else:</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><code>count:u8</code></td><td>A name, which holds the number behind the <code>=&gt;</code></td></tr>
+<tr><td><code>_:u8</code></td><td>A field that you do not need</td></tr>
+<tr><td><code>0x7E:u8</code></td><td>A number that has to be there, or the pattern does not fit</td></tr>
+<tr><td><code>^mine:u8</code></td><td>The same with a number that has a name already, and the type of the field: <code>val mine : u8 = 7</code></td></tr></tbody></table></div>
+<pre><b>val</b> mine : u8 = 7
+
+<b>fun</b> read (message : bytes) =
+  <b>case</b> message <b>of</b>
+    &lt;&lt;0x7E:u8, ^mine:u8, value:u16&gt;&gt; =&gt; &quot;for me: &quot; ^ Int.toString (U16.toInt value)
+  | &lt;&lt;0x7E:u8, other:u8, _:bytes&gt;&gt; =&gt; &quot;for number &quot; ^ Int.toString (U8.toInt other)
+  | _ =&gt; &quot;no message&quot;
+
+<b>fun</b> main () =
+  ( Log.line (read (Bytes.fromList [0x7E, 7, 0x01, 0x10]))
+  ; Log.line (read (Bytes.fromList [0x7E, 9, 0x01, 0x10]))
+  ; Log.line (read (Bytes.fromList [0x7F, 7, 0x01, 0x10])) )</pre>
+<pre>for me: 272
+for number 9
+no message</pre>
+<p>A name without the <code>^</code> is always a new one. The compiler refuses one that you have already as a number, and says to
+write the <code>^</code>.</p>
+<h2 id="putting-bytes-together">Putting bytes together</h2>
+<p>The same signs behind <code>Bytes.buildHeap</code> make bytes of numbers:</p>
+<pre><b>fun</b> two (b : u8) = <b>if</b> b &lt; 16 <b>then</b> &quot;0&quot; ^ U8.toString b <b>else</b> U8.toString b
+<b>fun</b> hex b = String.concatWith &quot; &quot; (List.map two (Bytes.foldr (op ::) [] b))
+
+<b>fun</b> setting (register : u8, level, on) =
+  Bytes.buildHeap &lt;&lt;register:u8, (I16.fromInt level):i16, (<b>if</b> on <b>then</b> 1 <b>else</b> 0):u1, _:pad(7)&gt;&gt;
+
+<b>fun</b> main () =
+  ( Log.line (hex (setting (0x20, 272, true)))
+  ; Log.line (hex (setting (0x21, ~2, false))) )</pre>
+<pre>20 01 10 80
+21 FF FE 00</pre>
+<ul>
+<li>What is more than a name or a number stands in parentheses.</li>
+<li>The value must have the type of the field, so <code>level</code>, an <code>int</code>, goes through <code>I16.fromInt</code>.</li>
+<li><code>_:pad(7)</code> fills seven bits with 0. All fields together have to make whole bytes.</li>
+<li><b>A number that is too large for its field stops the program.</b> Nothing is cut off in silence. To cut it off, say
+so: <code>U8.truncate n</code> keeps the lowest eight bits, and <code>U8.andb (n, 7)</code> the lowest three, for a <code>u3</code>.</li>
+</ul>
+<h2 id="every-kind-of-field">Every kind of field</h2>
+<p>A field is written in the same way in both directions. The rows put bytes together, and the same field in a pattern
+takes them apart again.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bytes.buildHeap &lt;&lt;200:u8&gt;&gt;</code></td><td><code>&lt;&lt;0xC8:u8&gt;&gt;</code></td><td>A number without a sign in 8 bits. From <code>u1</code> to <code>u64</code> every count is there</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;~2:i8&gt;&gt;</code></td><td><code>&lt;&lt;0xFE:u8&gt;&gt;</code></td><td>A number with a sign, from <code>i1</code> to <code>i64</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;272:u16&gt;&gt;</code></td><td><code>&lt;&lt;0x01:u8, 0x10:u8&gt;&gt;</code></td><td>Two bytes, the upper one first. <code>u16be</code> is the same</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;272:u16le&gt;&gt;</code></td><td><code>&lt;&lt;0x10:u8, 0x01:u8&gt;&gt;</code></td><td>The lower one first, &quot;little endian&quot;. For whole bytes: <code>u16le</code>, <code>i24le</code>, <code>u32le</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;1:u1, 0:u3, 5:u4&gt;&gt;</code></td><td><code>&lt;&lt;0x85:u8&gt;&gt;</code></td><td>Three fields in one byte</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;1:u1, _:pad(7)&gt;&gt;</code></td><td><code>&lt;&lt;0x80:u8&gt;&gt;</code></td><td><code>pad</code> fills so many bits with 0. A pattern skips them, whatever they are</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;7:u8, (String.toBytes &quot;hi&quot;):bytes&gt;&gt;</code></td><td><code>&lt;&lt;7:u8, 0x68:u8, 0x69:u8&gt;&gt;</code></td><td>All of some other bytes. In a pattern <code>bytes</code> takes the rest, so it is the last field</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;(String.toBytes &quot;hi&quot;):bytes(2), 7:u8&gt;&gt;</code></td><td><code>&lt;&lt;0x68:u8, 0x69:u8, 7:u8&gt;&gt;</code></td><td>So many bytes. In a pattern another field may follow</td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;(Bits.slice (Bytes.toBits (Bytes.fromList [0xA0]), 0, 3)):bits, 1:u5&gt;&gt;</code></td><td><code>&lt;&lt;0xA1:u8&gt;&gt;</code></td><td>Any number of bits, all there are or <code>bits(3)</code>, as with <code>bytes</code></td></tr></tbody></table></div>
+<ul>
+<li>A field gives the smallest type that holds it: <code>u1</code> to <code>u8</code> a <code>u8</code>, <code>u9</code> to <code>u16</code> a <code>u16</code>, up to <code>u32</code> a <code>u32</code> and
+above it a <code>u64</code>. With an <code>i</code> they are <code>i8</code>, <code>i16</code>, <code>int</code> and <code>i64</code>.</li>
+<li>A <code>bytes</code> field begins at a whole byte, and so does one with <code>le</code>.</li>
+<li><code>bytes</code> gives <code>bytes</code>, and <code>bits</code> gives <a href="#every-function-of-bits"><code>bits</code></a>. A <code>bytes</code> field can be taken only from
+<code>bytes</code>, not from <code>bits</code>.</li>
+<li>A text cannot stand in a pattern. Write its bytes as numbers: <code>0x47:u8, 0x50:u8</code> for &quot;GP&quot;.</li>
+<li>A number with a point travels as its bits. Take it as a <code>u32</code>, or <code>u32le</code>, and make an <code>f32</code> of it with
+<code>F32.fromBits</code>. The other way, <code>(F32.toBits x):u32</code>. One of 64 bits is a <code>u64</code>, with <code>Real.fromBits</code> and
+<code>Real.toBits</code>.</li>
+</ul>
+<pre><b>fun</b> main () =
+  <b>case</b> Bytes.fromList [0xA5, 0x01, 0x02, 0x03, 0x41, 0x24, 0x00, 0x00] <b>of</b>
+    &lt;&lt;mode:u3, _:u5, pressure:u24, volts:u32&gt;&gt; =&gt;
+      ( Log.line (Int.toString (U8.toInt mode))
+      ; Log.line (Int.toString (U32.toInt pressure))
+      ; Log.line (F32.toString (F32.fromBits volts)) )
+  | _ =&gt; Log.line &quot;something else&quot;</pre>
+<pre>5
+66051
+10.25</pre>
+<h2 id="a-length-inside-the-message">A length inside the message</h2>
+<p>Often a message says itself how long it is. The size of a field can be the name of a field in front of it. Between the
+parentheses you may reckon with <code>+</code>, <code>-</code>, <code>*</code>, <code>div</code> and <code>mod</code>.</p>
+<p>This message begins with 0x7E. Then come the length of its text, the text, and a check: the sum of the text's bytes, of
+which the lowest eight bits are kept. Radios and serial lines lose bytes, and the check finds that out.</p>
+<pre><b>fun</b> check text = Bytes.foldl (<b>fn</b> (b, sum) =&gt; b + sum) 0 text
+
+<b>fun</b> wrap text =
+  Bytes.buildHeap &lt;&lt;0x7E:u8, (U8.fromInt (Bytes.length text)):u8, text:bytes, (check text):u8&gt;&gt;
+
+<b>fun</b> unwrap (message : bytes) =
+  <b>case</b> message <b>of</b>
+    &lt;&lt;0x7E:u8, count:u8, text:bytes(count), sum:u8&gt;&gt; =&gt;
+      <b>if</b> sum = check text <b>then</b> String.fromBytes text <b>else</b> NONE
+  | _ =&gt; NONE
+
+<b>fun</b> say (SOME text) = Log.line text
+  | say NONE = Log.line &quot;damaged&quot;
+
+<b>fun</b> main () =
+  ( say (unwrap (wrap (String.toBytes &quot;warm&quot;)))
+  ; say (unwrap (Bytes.fromList [0x7E, 2, 0x68, 0x69, 0xD1]))
+  ; say (unwrap (Bytes.fromList [0x7E, 2, 0x68, 0x68, 0xD1])) )</pre>
+<pre>warm
+hi
+damaged</pre>
+<ul>
+<li><code>text</code> is not copied out of the message. It is a view of it, so the whole message stays in memory as long as
+<code>text</code> does. To keep a small part of a large one, copy it with <code>Bytes.copyHeap</code>.</li>
+<li><code>bytes(count max 32)</code> says how long it may be at the most. A longer one does not fit.</li>
+<li>In a pattern a size is a number, a field in front, or a <code>val</code> outside every function. A value of the function itself
+is refused. Then look at <code>Bytes.length</code> first, and cut with <code>Bytes.slice</code>, which stops the program where the bytes are
+not there.</li>
+</ul>
+<h2 id="bytes-that-arrive-in-pieces">Bytes that arrive in pieces</h2>
+<p>A serial line brings a message in pieces. <code>case</code> can say only whether a message fits, not whether more of it is still on
+its way. <code>parse</code> looks at the front of the bytes and has three answers:</p>
+<pre><b>fun</b> check text = Bytes.foldl (<b>fn</b> (b, sum) =&gt; b + sum) 0 text
+
+<b>fun</b> behind (input, first) = Bytes.slice (input, first, Bytes.length input - first)
+
+<i>(* Says every message in the input, and gives what is left for the next time. *)</i>
+<b>fun</b> messages (input : bytes) =
+  parse input with &lt;&lt;0x7E:u8, count:u8, text:bytes(count max 32), sum:u8&gt;&gt; <b>of</b>
+    Done used =&gt;
+      <b>if</b> sum = check text <b>then</b>
+        ( Log.line (getOpt (String.fromBytes text, &quot;no text&quot;))
+        ; messages (behind (input, used div 8)) )
+      <b>else</b>
+        ( Log.line &quot;damaged&quot;
+        ; messages (behind (input, 1)) )
+  | Need more =&gt;
+      ( Log.line (&quot;waiting for &quot; ^ Int.toString ((more + 7) div 8) ^ &quot; or more&quot;)
+      ; input )
+  | Bad (_, _) =&gt; messages (behind (input, 1))
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> first = Bytes.fromList [0x7E, 2, 0x68, 0xD1, 0x7E, 2, 0x68, 0x69, 0xD1, 0x7E, 4, 0x77]
+    <b>val</b> second = Bytes.fromList [0x61, 0x72, 0x6D, 0xB7]
+    <b>val</b> left = messages first
+  <b>in</b>
+    ignore (messages (Bytes.concatHeap [left, second]))
+  <b>end</b></pre>
+<pre>damaged
+hi
+waiting for 4 or more
+warm
+waiting for 2 or more</pre>
+<p>The first message has lost its 0x69 on the way. The one behind it is found all the same.</p>
+<ul>
+<li><code>Done used</code>: the message is there. <code>used</code> is its length <b>in bits</b>, so <code>used div 8</code> is the byte behind it. The names
+of the fields hold in this answer only. More bytes may follow, unlike in a <code>case</code>.</li>
+<li><code>Need more</code>: so far all is well, but at least so many bits are missing. It can turn out to be more. When nothing is
+there yet, only the 0x7E and the length are sure to come, and so it waits for 2.</li>
+<li><code>Bad (reason, place)</code>: this can never become a message, whatever follows. Drop one byte and look again.
+<a href="#every-reason-of-parse">The reasons</a> are few.</li>
+<li>Drop only one byte where the check is wrong, too. If a byte was lost, the next message has begun already.</li>
+<li>All three have to be there, in any order.</li>
+<li>Give each length a <code>max</code>. Without it, one damaged length makes the program wait for bytes that nobody sends.</li>
+</ul>
+<p><a href="../serial/">A serial line</a> keeps what is left by itself. <code>Stream.take</code> hands your function the bytes, wants to know how
+many of them it has used, and offers the others again with those that follow:
+<code>Stream.take (line, fn input =&gt; Bytes.length input - Bytes.length (messages input))</code>.</p>
+<h2 id="asking-a-part">Asking a part</h2>
+<p>A part on <a href="../i2c/">two wires</a> is sent some bytes and answers with others. This asks an MPU6050, a motion sensor, for its
+register 0x75, in which it holds its own name. The project file names the part:</p>
+<pre><b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><b>fun</b> main {sensor : I2c.device} =
+  <b>let</b>
+    <b>val</b> asked = I2c.exchange (sensor, 1, <b>fn</b> w =&gt; Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))
+  <b>in</b>
+    Process.sleep (Time.fromMilliseconds 10);
+    <b>case</b> (asked, I2c.answer (sensor, <b>fn</b> reply =&gt; <b>case</b> reply <b>of</b> &lt;&lt;name:u8&gt;&gt; =&gt; SOME name | _ =&gt; NONE)) <b>of</b>
+      (Ok (), Ok (SOME name)) =&gt; Log.line (&quot;it is &quot; ^ U8.toString name)
+    | _ =&gt; Log.line &quot;no answer&quot;
+  <b>end</b></pre>
+<pre>it is 68</pre>
+<ul>
+<li>Many boards sold as an MPU6050 bear a relative of it, which says 70, 71, 73, 74 or 98. That is no fault. For
+<code>no answer</code>, see <a href="../i2c/#when-it-does-not-work">When it does not work</a>.</li>
+<li><code>I2c.exchange</code> hands your function a <b>writer</b>, here <code>w</code>, for the bytes that go out. <code>Buffer.buildInto (w, &lt;&lt;...&gt;&gt;)</code>
+writes into it, with the fields that you know from <code>Bytes.buildHeap</code>. The <code>1</code> is how many bytes shall come back.</li>
+<li><code>I2c.answer</code> hands your function the bytes that came. They are there only until it ends. Take the numbers out, as
+here. To keep the bytes themselves, copy them: <code>I2c.answer (sensor, fn reply =&gt; Bytes.copyHeap reply)</code>.</li>
+<li>A writer cannot be kept either, nor be used behind the end of the function.</li>
+</ul>
+<p>A part on <a href="../spi/">SPI</a> works in the same way. A Bluetooth radio takes bytes made with <code>Bytes.buildHeap</code>, as in
+<a href="https://github.com/stass/sml-m/blob/master/examples/beacon/beacon.sml"><code>examples/beacon</code></a>, which a laptop has heard from an nRF52840 Dongle.</p>
+<h2 id="every-function-of-bytes">Every function of <code>Bytes</code></h2>
+<p>These make bytes:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bytes.fromList [5, 6]</code></td><td><code>&lt;&lt;5:u8, 6:u8&gt;&gt;</code></td><td>Of a list of <code>u8</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;5:u8, 6:u8&gt;&gt;</code></td><td><code>&lt;&lt;5:u8, 6:u8&gt;&gt;</code></td><td>Of fields. See <a href="#putting-bytes-together">Putting bytes together</a></td></tr>
+<tr><td><code>Bytes.tabulate (3, fn i =&gt; U8.fromInt (i * i))</code></td><td><code>&lt;&lt;0:u8, 1:u8, 4:u8&gt;&gt;</code></td><td>So many, each worked out from its number</td></tr>
+<tr><td><code>Bytes.empty</code></td><td><code>&lt;&lt;&gt;&gt;</code></td><td>No bytes</td></tr>
+<tr><td><code>Bytes.concatHeap [Bytes.fromList [5], Bytes.fromList [6, 7]]</code></td><td><code>&lt;&lt;5:u8, 6:u8, 7:u8&gt;&gt;</code></td><td>Several, one behind the other</td></tr>
+<tr><td><code>Bytes.copyHeap (Bytes.fromList [5, 6])</code></td><td><code>&lt;&lt;5:u8, 6:u8&gt;&gt;</code></td><td>A copy, which keeps nothing else in memory</td></tr></tbody></table></div>
+<p>To make a long row in a loop, gather the pieces in a list and join them once with <code>Bytes.concatHeap</code>. A loop that adds a
+byte to the same row each time copies the whole row each time.</p>
+<p>These look at some of them:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bytes.length (Bytes.fromList [5, 6, 7])</code></td><td><code>3</code></td><td>How many</td></tr>
+<tr><td><code>Bytes.sub (Bytes.fromList [5, 6, 7], 0)</code></td><td><code>5</code></td><td>The byte with this number. The first one is 0. Stops the program where there is none</td></tr>
+<tr><td><code>Bytes.slice (Bytes.fromList [5, 6, 7], 1, 2)</code></td><td><code>&lt;&lt;6:u8, 7:u8&gt;&gt;</code></td><td>From number 1 on, 2 bytes. Copies nothing. Stops the program where they are not all there</td></tr>
+<tr><td><code>Bytes.toBits (Bytes.fromList [0xA0])</code></td><td><code>&lt;&lt;5:u3, 0:u5&gt;&gt;</code></td><td>The same as <code>bits</code>. Copies nothing</td></tr></tbody></table></div>
+<p>These compare:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bytes.equal (Bytes.fromList [5, 6], Bytes.fromList [5, 6])</code></td><td><code>true</code></td><td>Whether both are the same. <code>=</code> does not work for bytes</td></tr>
+<tr><td><code>Bytes.compare (Bytes.fromList [5, 6], Bytes.fromList [5, 7])</code></td><td><code>LESS</code></td><td>Which comes first, by the first byte that differs</td></tr>
+<tr><td><code>Bytes.compare (Bytes.fromList [5], Bytes.fromList [5, 0])</code></td><td><code>LESS</code></td><td>The shorter one, if none differs</td></tr>
+<tr><td><code>Bytes.collate (fn (a, b) =&gt; U8.compare (b, a)) (Bytes.fromList [5], Bytes.fromList [6])</code></td><td><code>GREATER</code></td><td>The same with an order of your own for two bytes</td></tr></tbody></table></div>
+<p>These go through all of them, as those of <code>List</code> do:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bytes.foldl (fn (b, sum) =&gt; sum + U8.toInt b) 0 (Bytes.fromList [200, 100])</code></td><td><code>300</code></td><td>Carries a value from the first byte to the last</td></tr>
+<tr><td><code>Bytes.foldr (fn (b, list) =&gt; U8.toInt b :: list) [] (Bytes.fromList [5, 6])</code></td><td><code>[5, 6]</code></td><td>From the last to the first, which makes a list in the right order</td></tr>
+<tr><td><code>Bytes.foldli (fn (i, b, sum) =&gt; sum + i * U8.toInt b) 0 (Bytes.fromList [5, 6])</code></td><td><code>6</code></td><td><code>foldl</code> with the byte's number</td></tr>
+<tr><td><code>Bytes.foldri (fn (i, b, list) =&gt; i + U8.toInt b :: list) [] (Bytes.fromList [5, 6])</code></td><td><code>[5, 7]</code></td><td><code>foldr</code> with the byte's number</td></tr>
+<tr><td><code>Bytes.map (fn b =&gt; b * 2) (Bytes.fromList [5, 6])</code></td><td><code>&lt;&lt;10:u8, 12:u8&gt;&gt;</code></td><td>New bytes, each made of an old one</td></tr>
+<tr><td><code>Bytes.mapi (fn (i, b) =&gt; b + U8.fromInt i) (Bytes.fromList [5, 5])</code></td><td><code>&lt;&lt;5:u8, 6:u8&gt;&gt;</code></td><td><code>map</code> with the byte's number</td></tr>
+<tr><td><code>Bytes.find (fn b =&gt; b &gt; 5) (Bytes.fromList [5, 6, 7])</code></td><td><code>SOME 6</code></td><td>The first byte for which the answer is yes</td></tr>
+<tr><td><code>Bytes.find (fn b =&gt; b &gt; 9) (Bytes.fromList [5, 6, 7])</code></td><td><code>NONE</code></td><td>There is none</td></tr>
+<tr><td><code>Bytes.findi (fn (_, b) =&gt; b = 0x7E) (Bytes.fromList [5, 0x7E])</code></td><td><code>SOME (1, 0x7E)</code></td><td><code>find</code> with the byte's number: where does the message begin?</td></tr>
+<tr><td><code>Bytes.exists (fn b =&gt; b = 0) (Bytes.fromList [5, 6])</code></td><td><code>false</code></td><td>Whether the answer is yes for one of them</td></tr>
+<tr><td><code>Bytes.all (fn b =&gt; b &lt; 128) (Bytes.fromList [5, 6])</code></td><td><code>true</code></td><td>Whether it is yes for all</td></tr>
+<tr><td><code>let val n = ref 0 in Bytes.app (fn b =&gt; n := !n + U8.toInt b) (Bytes.fromList [5, 6]); !n end</code></td><td><code>11</code></td><td>A step for each byte</td></tr>
+<tr><td><code>let val n = ref 0 in Bytes.appi (fn (i, _) =&gt; n := !n + i) (Bytes.fromList [5, 6]); !n end</code></td><td><code>1</code></td><td><code>app</code> with the byte's number</td></tr></tbody></table></div>
+<p>These put what they make into a region, a place in memory that is given back all at once. You need them only when the
+memory gets short. <a href="../../language/from-standard-ml/#regions">Regions</a> explains them.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>region r limit 64 in Bytes.length (Bytes.buildIn (r, &lt;&lt;5:u8, 6:u8&gt;&gt;)) end</code></td><td><code>2</code></td><td><code>buildHeap</code> in the region <code>r</code></td></tr>
+<tr><td><code>region r limit 64 in Bytes.length (Bytes.copyIn (r, Bytes.fromList [5, 6])) end</code></td><td><code>2</code></td><td><code>copyHeap</code> in it</td></tr>
+<tr><td><code>region r limit 64 in Bytes.length (Bytes.concatIn (r, [Bytes.fromList [5], Bytes.fromList [6]])) end</code></td><td><code>2</code></td><td><code>concatHeap</code> in it</td></tr></tbody></table></div>
+<h2 id="every-function-of-bits">Every function of <code>Bits</code></h2>
+<p><code>bits</code> are a row of single bits of any length, not only whole bytes. <code>true</code> is a 1 and <code>false</code> a 0. They come from
+a <code>bits</code> field or from <code>Bytes.toBits</code>, and are the thing to take where each bit has a meaning of its own.</p>
+<pre><b>fun</b> lamps (reply : bytes) =
+  <b>case</b> reply <b>of</b>
+    &lt;&lt;_:u4, on:bits(3), _:u1&gt;&gt; =&gt; Bits.app (<b>fn</b> lit =&gt; Log.line (<b>if</b> lit <b>then</b> &quot;on&quot; <b>else</b> &quot;off&quot;)) on
+  | _ =&gt; Log.line &quot;no such answer&quot;
+
+<b>fun</b> main () = lamps (Bytes.fromList [0x0A])</pre>
+<pre>on
+off
+on</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Bits.length (Bytes.toBits (Bytes.fromList [5, 6]))</code></td><td><code>16</code></td><td>How many bits</td></tr>
+<tr><td><code>Bits.sub (Bytes.toBits (Bytes.fromList [0x80]), 0)</code></td><td><code>true</code></td><td>Whether the bit with this number is a 1. Number 0 is the first one, which counts most. Stops the program where there is none</td></tr>
+<tr><td><code>Bits.slice (Bytes.toBits (Bytes.fromList [0xA0]), 0, 3)</code></td><td><code>&lt;&lt;5:u3&gt;&gt;</code></td><td>From number 0 on, 3 bits. Copies nothing. Stops the program where they are not all there</td></tr>
+<tr><td><code>Bits.empty</code></td><td><code>&lt;&lt;&gt;&gt;</code></td><td>No bits</td></tr>
+<tr><td><code>Bits.equal (Bytes.toBits (Bytes.fromList [5]), Bits.empty)</code></td><td><code>false</code></td><td>Whether both are the same. <code>=</code> does not work for bits</td></tr>
+<tr><td><code>Bits.compare (Bytes.toBits (Bytes.fromList [5]), Bytes.toBits (Bytes.fromList [6]))</code></td><td><code>LESS</code></td><td>Which comes first: 0 before 1, and of two that begin alike the shorter one</td></tr>
+<tr><td><code>Bits.foldl (fn (bit, n) =&gt; if bit then n + 1 else n) 0 (Bytes.toBits (Bytes.fromList [0xF1]))</code></td><td><code>5</code></td><td>Carries a value from the first bit to the last. Here it counts the ones</td></tr>
+<tr><td><code>Bits.foldr (fn (bit, list) =&gt; (if bit then 1 else 0) :: list) [] (Bits.slice (Bytes.toBits (Bytes.fromList [0xA0]), 0, 3))</code></td><td><code>[1, 0, 1]</code></td><td>From the last to the first</td></tr>
+<tr><td><code>Bits.exists (fn bit =&gt; bit) (Bytes.toBits (Bytes.fromList [0]))</code></td><td><code>false</code></td><td>Whether the answer is yes for one of them</td></tr>
+<tr><td><code>Bits.all (fn bit =&gt; bit) (Bytes.toBits (Bytes.fromList [0xFF]))</code></td><td><code>true</code></td><td>Whether it is yes for all</td></tr>
+<tr><td><code>let val n = ref 0 in Bits.app (fn bit =&gt; if bit then n := !n + 1 else ()) (Bytes.toBits (Bytes.fromList [0xF1])); !n end</code></td><td><code>5</code></td><td>A step for each bit</td></tr>
+<tr><td><code>region r limit 64 in Bits.length (Bits.buildIn (r, &lt;&lt;5:u3&gt;&gt;)) end</code></td><td><code>3</code></td><td>Of fields that need not make whole bytes, <a href="../../language/from-standard-ml/#regions">in a region</a>. There is no <code>Bits.buildHeap</code></td></tr></tbody></table></div>
+<p>To make <code>bytes</code> of <code>bits</code>, put them in a <code>bits</code> field, as in <a href="#every-kind-of-field">the table of fields</a>.</p>
+<h2 id="every-function-of-buffer">Every function of <code>Buffer</code></h2>
+<p><code>Buffer</code> has one function, <code>Buffer.buildInto (w, &lt;&lt;...&gt;&gt;)</code>. It writes behind what the writer <code>w</code> holds already, so
+several in a row make one message. <code>Buffer.writer</code> is the type of a writer. Only a part hands you one, and it has room
+for what that part can be sent at once: 32 bytes for one on two wires, and 8 on a <a href="../../boards/t-deck/">T-Deck</a>.</p>
+<p>The writer of a <a href="../devices/#serial-lines">serial line</a> has room for what is free at that moment, so there an <code>Err</code>
+can mean: send again later.</p>
+<p>The answer is <code>Ok ()</code>, or an <code>Err</code> when the bytes find no room, and then none of them is written. <code>Buffer.buildError</code> is
+the type of the two reasons, <code>Buffer.Full</code> and <code>Buffer.TooLarge</code>. With room for 32 bytes:</p>
+<pre><b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><b>fun</b> say (Ok ()) = Log.line &quot;written&quot;
+  | say (Err Buffer.Full) = Log.line &quot;no room left&quot;
+  | say (Err Buffer.TooLarge) = Log.line &quot;more than it ever holds&quot;
+
+<b>fun</b> question w =
+  ( say (Buffer.buildInto (w, &lt;&lt;0x75:u8&gt;&gt;))
+  ; say (Buffer.buildInto (w, &lt;&lt;_:pad(8 * 32)&gt;&gt;))
+  ; say (Buffer.buildInto (w, &lt;&lt;_:pad(8 * 33)&gt;&gt;))
+  ; Ok () )
+
+<b>fun</b> main {sensor : I2c.device} =
+  <b>case</b> I2c.exchange (sensor, 1, question) <b>of</b>
+    Ok () =&gt; Log.line &quot;sent&quot;
+  | Err _ =&gt; Log.line &quot;not sent&quot;</pre>
+<pre>written
+no room left
+more than it ever holds
+sent</pre>
+<p>What your function gives decides what becomes of the message. <code>Ok ()</code> sends it. At an <code>Err</code> nothing is sent, and
+<code>I2c.exchange</code> gives <code>Err (I2c.Exchange.Callback why)</code>, with your <code>Err</code>'s value as the <code>why</code>. A function that ends with
+<code>Buffer.buildInto</code> hands on its answer. Of several, put a <code>val* () =</code> before each but the last.</p>
+<h2 id="every-reason-of-parse">Every reason of <code>Parse</code></h2>
+<p>The first value of <code>Bad</code> is one of three, and the second the place, in bits from the beginning: that of the field
+which is to blame.</p>
+<pre><b>fun</b> why (Parse.Literal, place) = &quot;another number at &quot; ^ Int.toString place
+  | why (Parse.Length, place) = &quot;a wrong length at &quot; ^ Int.toString place
+  | why (Parse.Alignment, place) = &quot;no whole byte, because of &quot; ^ Int.toString place
+
+<b>fun</b> message (input : bytes) =
+  parse input with &lt;&lt;0x7E:u8, count:u8, _:bytes(count max 32)&gt;&gt; <b>of</b>
+    Done used =&gt; &quot;done at &quot; ^ Int.toString used
+  | Need more =&gt; &quot;need &quot; ^ Int.toString more
+  | Bad (reason, place) =&gt; why (reason, place)
+
+<b>fun</b> shifted (input : bytes) =
+  parse input with &lt;&lt;gap:u4, _:bits(gap), letter:u8, _:bytes(1)&gt;&gt; <b>of</b>
+    Done used =&gt; &quot;done at &quot; ^ Int.toString used
+  | Need more =&gt; &quot;need &quot; ^ Int.toString more
+  | Bad (reason, place) =&gt; why (reason, place)
+
+<b>fun</b> main () =
+  ( Log.line (message (Bytes.fromList [0x7F, 1, 5]))
+  ; Log.line (message (Bytes.fromList [0x7E, 200, 5]))
+  ; Log.line (message (Bytes.fromList [0x7E, 1, 5]))
+  ; Log.line (shifted (Bytes.fromList [0x40, 0x68, 0x69]))
+  ; Log.line (shifted (Bytes.fromList [0x30, 0x68, 0x69])) )</pre>
+<pre>another number at 0
+a wrong length at 8
+done at 24
+done at 24
+no whole byte, because of 0</pre>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><code>Parse.Literal</code></td><td>A number that has to be there, as <code>0x7E:u8</code> or <code>^mine:u8</code>, is another one</td></tr>
+<tr><td><code>Parse.Length</code></td><td>A size is above its <code>max</code>, below 0, or cannot be reckoned out</td></tr>
+<tr><td><code>Parse.Alignment</code></td><td>A <code>bytes</code> field, or one with <code>le</code>, would begin inside a byte. Only a size in bits can bring that about</td></tr></tbody></table></div>
+<p><code>Parse.failure</code> is the type of the three.</p>
+<h2 id="what-stops-a-program">What stops a program</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Bytes.sub (Bytes.fromList [5, 6], 2)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bytes.slice (Bytes.fromList [5, 6], 1, 2)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bytes.tabulate (~1, fn _ =&gt; 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bits.sub (Bits.empty, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bits.slice (Bits.empty, 0, 1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;(U8.fromInt 9):u3, _:pad(5)&gt;&gt;</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;(Bytes.fromList [5, 6]):bytes(3)&gt;&gt;</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>let val n = 3 in Bytes.buildHeap &lt;&lt;_:pad(n)&gt;&gt; end</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Bytes.tabulate (100000, fn _ =&gt; 0)</code></td><td><code>it ran out of memory (HeapLimit)</code></td></tr>
+<tr><td><code>Bytes.tabulate (300000, fn _ =&gt; 0)</code></td><td><code>it made a value that is too large (ObjectTooLarge)</code></td></tr>
+<tr><td><code>region r limit 8 in Bytes.length (Bytes.buildIn (r, &lt;&lt;_:pad(800)&gt;&gt;)) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr></tbody></table></div>
+<p>A pattern never stops a program. Bytes that are too few or make no sense do not fit, and the next pattern has its turn.</p>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>fun f b = case b of &lt;&lt;n:u8&gt;&gt; =&gt; n | _ =&gt; 0</code></td><td><code>nothing fixes whether the subject of this bit pattern is `bytes` or `bits`; an annotation is needed</code></td><td><code>fun f (b : bytes) = case b of &lt;&lt;n:u8&gt;&gt; =&gt; n | _ =&gt; 0</code></td></tr>
+<tr><td><code>fun f (x : bytes) = case x of &lt;&lt;n:u8, _:bytes&gt;&gt; =&gt; n</code></td><td><code>this match is not exhaustive: no rule matches &lt;&lt;&gt;&gt;</code></td><td><code>fun f (x : bytes) = case x of &lt;&lt;n:u8, _:bytes&gt;&gt; =&gt; n | _ =&gt; 0</code></td></tr>
+<tr><td><code>fun f (x : bytes, n : u8) = case x of &lt;&lt;n:u8&gt;&gt; =&gt; 1 | _ =&gt; 0</code></td><td><code>a plain name binds a new value: write ^n to test the field against it</code></td><td><code>fun f (x : bytes, n : u8) = case x of &lt;&lt;^n:u8&gt;&gt; =&gt; 1 | _ =&gt; 0</code></td></tr>
+<tr><td><code>fun f (x : bytes, n) = case x of &lt;&lt;_:bytes(n), m:u8&gt;&gt; =&gt; m | _ =&gt; 0</code></td><td><code>a size in a pattern reads an earlier field or a constant, and `n` is neither</code></td><td><code>fun f (x, n) = if n &gt;= 0 andalso n &lt; Bytes.length x then Bytes.sub (x, n) else 0</code></td></tr>
+<tr><td><code>fun f (x : bytes) = case x of &lt;&lt;_:bytes, n:u8&gt;&gt; =&gt; n | _ =&gt; 0</code></td><td><code>a field with no size takes the rest of the subject, so it is the last segment of a pattern</code></td><td><code>fun f x = if Bytes.length x = 0 then 0 else Bytes.sub (x, Bytes.length x - 1)</code></td></tr>
+<tr><td><code>fun f (x : bytes) = case x of &lt;&lt;n:u4, _:bytes&gt;&gt; =&gt; n | _ =&gt; 0</code></td><td><code>the field must start on a byte boundary, and the fields before it end off one</code></td><td><code>fun f (x : bytes) = case x of &lt;&lt;n:u4, _:bits&gt;&gt; =&gt; n | _ =&gt; 0</code></td></tr>
+<tr><td><code>fun f (x : bytes) = case x of &lt;&lt;n:f32&gt;&gt; =&gt; n | _ =&gt; 0.0</code></td><td><code>a float on the wire is an integer field of its width and byte order, such as `u32le`</code></td><td><code>fun f (x : bytes) = case x of &lt;&lt;n:u32&gt;&gt; =&gt; F32.fromBits n | _ =&gt; 0.0</code></td></tr>
+<tr><td><code>fun f (n : int) = Bytes.buildHeap &lt;&lt;n:u8&gt;&gt;</code></td><td><code>`n` has another type than the field takes: convert it, as in `(U16.fromInt n)`</code></td><td><code>fun f (n : int) = Bytes.buildHeap &lt;&lt;(U8.fromInt n):u8&gt;&gt;</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;300:u8&gt;&gt;</code></td><td><code>the literal lies outside the values of its field's width and signedness</code></td><td><code>Bytes.buildHeap &lt;&lt;300:u16&gt;&gt;</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;1:u3&gt;&gt;</code></td><td><code>the value built is not whole bytes: add `pad` to the next byte boundary</code></td><td><code>Bytes.buildHeap &lt;&lt;1:u3, _:pad(5)&gt;&gt;</code></td></tr>
+<tr><td><code>Bytes.buildHeap &lt;&lt;&quot;hi&quot;:bytes&gt;&gt;</code></td><td><code>a byte-string literal is no term: in a builder write it in parentheses</code></td><td><code>Bytes.buildHeap &lt;&lt;(String.toBytes &quot;hi&quot;):bytes&gt;&gt;</code></td></tr>
+<tr><td><code>val b = &lt;&lt;1:u8&gt;&gt;</code></td><td><code>a builder stands only as the argument of a build function</code></td><td><code>val b = Bytes.buildHeap &lt;&lt;1:u8&gt;&gt;</code></td></tr>
+<tr><td><code>Bytes.fromList [1] = Bytes.empty</code></td><td><code>`=` does not apply to `bytes` and `bits`, whose length varies; compare them with `Bytes.equal` or `Bits.equal`</code></td><td><code>Bytes.equal (Bytes.fromList [1], Bytes.empty)</code></td></tr>
+<tr><td><code>Bytes.length &quot;hi&quot;</code></td><td><code>`String.toBytes` makes a bytes of a string</code></td><td><code>Bytes.length (String.toBytes &quot;hi&quot;)</code></td></tr>
+<tr><td><code>length (Bytes.fromList [1])</code></td><td><code>expected 'a list, found bytes</code></td><td><code>Bytes.length (Bytes.fromList [1])</code></td></tr>
+<tr><td><code>Bytes.concat [Bytes.empty]</code></td><td><code>`Bytes` has no `concat`</code></td><td><code>Bytes.concatHeap [Bytes.empty]</code></td></tr>
+<tr><td><code>Bytes.update (Bytes.empty, 0, 1)</code></td><td><code>`Bytes` has no `update`</code></td><td><code>Bytes.mapi (fn (i, b) =&gt; if i = 0 then 1 else b) Bytes.empty</code></td></tr></tbody></table></div>
+<p>And bytes that a part has only lent do not leave the function that sees them. <code>I2c.answer (sensor, fn reply =&gt; reply)</code>
+is refused with the words <code>copy the result to the heap before returning it</code>, and <code>Bytes.copyHeap reply</code> is that copy.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

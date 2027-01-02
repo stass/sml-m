@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text, pictures and graphs on a small screen: the library screen | SML/M</title>
+<meta name="description" content="Write words on a small screen, draw boxes, lines, pictures and graphs, keep a program going while the screen is silent, and every function of the library screen.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/screens/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#text-and-pictures-on-a-small-screen">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-count">A count</a></li>
+<li><a href="#two-screens">Two screens</a></li>
+<li><a href="#temperature-and-humidity">Temperature and humidity</a></li>
+<li><a href="#what-a-print-shows">What a print shows</a></li>
+<li><a href="#more-than-a-text">More than a text</a></li>
+<li><a href="#when-the-program-has-other-work">When the program has other work</a></li>
+<li><a href="#why-the-field">Why the field</a></li>
+<li><a href="#rows-of-eight">Rows of eight</a></li>
+<li><a href="#the-four-sizes">The four sizes</a></li>
+<li><a href="#a-box-as-a-bar">A box as a bar</a></li>
+<li><a href="#a-picture-that-you-type">A picture that you type</a></li>
+<li><a href="#a-picture-of-lines">A picture of lines</a></li>
+<li><a href="#a-graph">A graph</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li>
+<li><a href="#leds-as-a-screen">LEDs as a screen</a></li>
+<li><a href="#a-color-screen">A color screen</a></li></ul></details></div>
+  <article>
+<h1 id="text-and-pictures-on-a-small-screen">Text and pictures on a small screen</h1>
+<p>This program writes a word on a small screen:</p>
+<pre><b>fun</b> main {oled : I2c.device} =
+  <b>let</b> <b>val</b> screen = Screen.create oled <b>in</b>
+    Screen.print (screen, &quot;Hello!&quot;)
+  <b>end</b></pre>
+<p>It needs a second file beside it, the project file. That file says what is wired to the board:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p><a href="#the-wiring">Wire the screen</a>. Save the program as <code>hello.sml</code> and the project file as <code>hello.toml</code>, in a
+directory of their own. Type <code>smlm run</code> there. <code>Hello!</code> is on the screen, and it stays when the program
+has ended.</p>
+<p><b>What the words mean.</b></p>
+<ul>
+<li><code>fun</code> begins a function: something with a name that the program can do. The function <code>main</code> is where the
+program begins. In the braces is what it uses: a device named <code>oled</code>, which is a kind of small screen.</li>
+<li>The project file has a line for the same name, <code>oled</code>. It says where the screen is wired: to the two pins
+for <code>I2C</code>, at the address <code>0x3C</code>. The address is the number by which the board calls this one part. The
+<code>0x</code> only marks a way to write numbers. In the program such a device is an <code>I2c.device</code>.</li>
+<li><code>Screen.create oled</code> makes a screen of that device. Write it once for each screen and use the name
+everywhere: it remembers what your program did to the screen, and a second one would not know that.</li>
+<li><code>let val screen = ... in ... end</code> gives it the name <code>screen</code>, for the lines between <code>in</code> and <code>end</code>.</li>
+<li><code>Screen.print</code> makes the whole screen the text: four lines of 16 characters. What was there before is
+gone.</li>
+</ul>
+<p><b>If the screen does not answer</b>, <code>smlm run</code> shows one line that says what to look at. The program waits
+until the screen answers and has the text. The next line of your program does not run before that. If your
+program has other work, see <a href="#when-the-program-has-other-work">below</a>. To put a wire right, unplug the USB
+cable first. Then run the program again.</p>
+<p><b>Which screen.</b> Many kits have it: black, the size of a stamp, 128 by 64 dots, four pins. The shop's
+page must say <b>SSD1306</b>, the name of its chip. A screen of 1.3 inches looks the same and often has
+another chip, an SH1106. That one shows a shifted picture or random dots. <a href="../../tutorials/parts/ssd1306/">The page of the
+SSD1306</a> has more on the part: how to find its address, and what goes wrong. For
+a screen with colors, as on a LilyGO T-Deck, see <a href="#a-color-screen">a color screen</a>.</p>
+<p><b>Which board.</b> A Raspberry Pi Pico or Pico 2, an Adafruit KB2040 or Feather RP2040 DVI, or a micro:bit V2
+at its edge. It has been tried on a Raspberry Pi Pico WH with a kit's screen and on no other
+board.</p>
+<h2 id="a-count">A count</h2>
+<pre><b>fun</b> count (screen, n) =
+  ( Screen.print (screen, Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (screen, n + 1) )
+
+<b>fun</b> main {oled : I2c.device} = count (Screen.create oled, 0)</pre>
+<p>The project file is the same. <code>count</code> shows the number <code>n</code>, waits a second, and begins again with the next
+number. The three steps stand in brackets with a <code>;</code> between them, and run in that order. <code>Int.toString n</code>
+is the number as a text. <code>Screen.print</code> takes only a text.</p>
+<h2 id="two-screens">Two screens</h2>
+<p>Many of these screens can have one of two addresses, <code>0x3C</code> or <code>0x3D</code>. A tiny part on the back chooses it,
+and moving that part takes a soldering iron. Two screens with different addresses share the same two pins.
+This has not been tried on a board yet:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+left = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+right = { at = &quot;I2C&quot;, address = 0x3D, speed = 400000 }</pre>
+<pre><b>fun</b> show (screen, text) = Screen.print (screen, text)
+
+<b>fun</b> main {left : I2c.device, right : I2c.device} =
+  ( show (Screen.create left, &quot;left&quot;)
+  ; show (Screen.create right, &quot;right&quot;) )</pre>
+<p><code>show</code> takes any screen. If the left one does not answer, <code>Screen.print</code> waits for it, and the right one gets
+its text only after that. The line that <code>smlm run</code> shows does not say which of the two is missing. Try each
+one alone first.</p>
+<h2 id="temperature-and-humidity">Temperature and humidity</h2>
+<p>A DHT11 is a sensor for the temperature and the humidity of the air. This shows both, again and again:</p>
+<pre><i>(* The room's temperature and humidity on a small screen.  For degrees</i>
+<i>   Celsius write celsius in the place of fahrenheit, and C in that of F. *)</i>
+<b>fun</b> words climate =
+  Int.toString (Dht11.fahrenheit climate) ^ &quot; \u00B0F\n&quot;
+  ^ Int.toString (Dht11.percent climate) ^ &quot; %&quot;
+
+<b>fun</b> run (climate, screen) =
+  ( Screen.print (screen, words climate)
+  ; run (climate, screen) )
+
+<b>fun</b> main {climate : Dht11.sensor, oled : I2c.device} =
+  run (climate, Screen.create oled)</pre>
+<pre>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p>On a micro:bit the sensor's <code>line</code> is <code>&quot;P1&quot;</code>. The screen shows, for example:</p>
+<pre>72 °F
+45 %</pre>
+<ul>
+<li>What stands between <code>(*</code> and <code>*)</code> is a note for you. The board does not see it.</li>
+<li><code>Dht11.sensor</code> is the kind of the sensor, as <code>I2c.device</code> is that of the screen.</li>
+<li><code>Dht11.fahrenheit climate</code> is the temperature in whole degrees Fahrenheit, <code>Dht11.celsius climate</code> in
+degrees Celsius. <code>Dht11.percent climate</code> is the humidity.</li>
+<li><code>^</code> joins two texts. <code>\u00B0</code> is the sign <code>°</code>; you can type <code>°</code> itself.</li>
+<li><code>\n</code> begins a new line on the screen.</li>
+<li>Below zero, <code>~10</code> means -10.</li>
+</ul>
+<p>Each of the two numbers takes two seconds, since the sensor needs that rest. So the screen changes every
+four seconds. If the sensor does not answer, <code>smlm run</code> shows one line that says so, and the program waits
+for it. The old numbers stay on the screen until then.</p>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/screen/screen.sml"><code>examples/screen</code></a>. The sensor has
+<a href="../climate/">a page of its own</a>.</p>
+<h2 id="what-a-print-shows">What a print shows</h2>
+<ul>
+<li>The letters are 16 dots high. A new text takes the place of the old one, all of it.</li>
+<li>A line longer than 16 characters goes on in the next line, also within a word.</li>
+<li>What does not fit in four lines is not shown.</li>
+<li>The letters, digits and signs of an English keyboard are there, and <code>°</code>, <code>±</code>, <code>µ</code>, <code>²</code> and <code>³</code>. Any other
+character is an empty box.</li>
+</ul>
+<p>Each print sends the whole screen. On a Pico W at <code>speed = 400000</code> that takes about 36 thousandths of a
+second. <code>speed</code> makes the wires faster. All parts on the same two wires must state that speed, or the wires
+run at the usual one (<a href="../i2c/#a-faster-bus">more</a>), and a print takes about a tenth of a second.</p>
+<h2 id="more-than-a-text">More than a text</h2>
+<p><code>Screen.print</code> is enough for a text. The rest of this page is for more: a program that must go on without
+its screen, other letters, bars, graphs and pictures, and a small part of the screen that changes fast.
+The part of the screen that has the dots is called the <b>glass</b> there.</p>
+<h2 id="when-the-program-has-other-work">When the program has other work</h2>
+<p>This program runs a fan from 26 degrees on and shows the temperature. If the screen comes loose, the
+fan must still be switched. <code>Screen.print</code> would wait for the screen, so this program does not use it:</p>
+<pre><i>(* A fan that runs from 26 degrees on, and the temperature on a small screen.  The fan is</i>
+<i>   switched every two seconds, also while the screen does not answer. *)</i>
+<b>fun</b> measure (climate, fan) =
+  <b>case</b> Dht11.read climate <b>of</b>
+    Ok {temperature, humidity = _} =&gt;
+      <b>let</b> <b>val</b> degrees = Int.quot (temperature, 1000) <b>in</b>
+        Pin.set (fan, degrees &gt;= 26);
+        Int.toString degrees ^ &quot; \u00B0C&quot;
+      <b>end</b>
+  | Err _ =&gt; (Pin.set (fan, false); &quot;no reading&quot;)
+
+<i>(* A line is as wide as the glass, so a shorter text leaves nothing of a longer one. *)</i>
+<b>fun</b> show (screen, words) =
+  Screen.show (screen, 0, 0, Screen.left (Screen.width screen, Screen.text (Screen.medium, words)))
+
+<i>(* One try: the screen is started where it was not, and shows the words.  What comes back</i>
+<i>   is the screen to go on with. *)</i>
+<b>fun</b> try (screen, isStarted, words) =
+  <b>let</b>
+    <b>val</b>* screen = <b>if</b> isStarted <b>then</b> Ok screen <b>else</b> Screen.start screen
+    <b>val</b>* () = show (screen, words)
+  <b>in</b>
+    Ok screen
+  <b>end</b>
+
+<b>fun</b> run (climate, fan, screen, isStarted) =
+  <b>let</b>
+    <b>val</b> () = Process.sleep (Time.fromSeconds 2)
+    <b>val</b> words = measure (climate, fan)
+  <b>in</b>
+    <b>case</b> try (screen, isStarted, words) <b>of</b>
+      Ok screen =&gt; run (climate, fan, screen, true)
+    | Err error =&gt; (Log.line (Screen.explain error); run (climate, fan, screen, false))
+  <b>end</b>
+
+<b>fun</b> main {climate : Dht11.sensor, fan : Pin.output, oled : I2c.device} =
+  run (climate, fan, Screen.create oled, false)</pre>
+<pre>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+fan = { at = &quot;GP15&quot;, end = &quot;low&quot; }
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p><b>Use an LED for the fan</b>, from <code>GP15</code> through a resistor of about 330 ohms to <code>GND</code>, its long leg towards
+<code>GP15</code>. A pin cannot feed a motor. A real fan needs a circuit of its own between, which this page does not
+describe. <code>end = &quot;low&quot;</code> makes the pin low when the program stops, so the LED is off then. This is
+<a href="https://github.com/stass/sml-m/blob/master/examples/fan/fan.sml"><code>examples/fan</code></a>.</p>
+<p><b>The sensor.</b> <code>Dht11.fahrenheit</code> would wait for the sensor, so this program uses <code>Dht11.read</code>. It asks
+once. It answers <code>Ok</code> with both numbers, or <code>Err</code> when there was no reading. <code>case</code> has a line for each of
+the two. The numbers are thousandths, the temperature in degrees Celsius: <code>Int.quot (temperature, 1000)</code>
+divides by 1000 and drops the rest. The sensor needs two seconds between two questions, so the program
+sleeps that long.</p>
+<p><b>The fan.</b> <code>Pin.set (fan, true)</code> makes the pin high, and <code>false</code> makes it low. <code>degrees &gt;= 26</code> is <code>true</code>
+from 26 degrees on, and <code>false</code> below. When there is no reading, the fan is off until the next one.
+<code>humidity = _</code> says that the program does not use the humidity. The steps between <code>in</code> and <code>end</code> run in
+order, and the last one is the answer.</p>
+<p><b>One try, and an answer.</b> <code>Screen.start</code> and <code>Screen.show</code> try once. They answer <code>Ok</code>, or <code>Err error</code>. The
+program then decides what to do. This one says why, goes on with the fan, and starts the screen again at
+the next turn. <code>Screen.explain error</code> is the sentence that <code>Screen.print</code> would say.</p>
+<p><b>Starting the screen.</b> <code>Screen.create oled</code> only makes the value; nothing is sent. <code>Screen.print</code> starts a
+dark screen itself. <code>Screen.show</code> does not, so this program calls <code>Screen.start</code>, which sets the screen up,
+makes it black, and answers <code>Ok</code> with the screen to go on with. After an <code>Err</code> from <code>show</code>, start the screen
+again. <code>isStarted</code> says whether it was.</p>
+<p><b>Two steps in one.</b> <code>val*</code> goes on when the answer is <code>Ok</code>. At an <code>Err</code> it stops there, and that <code>Err</code> is
+the answer of the whole <code>let</code>.</p>
+<p><b>A picture.</b> A picture is a rectangle of white and black dots. It is a value, like a number or a
+text: you make it first and show it afterwards. <code>Screen.text (Screen.medium, words)</code> is a picture of
+one line of text in the font <code>medium</code>. In such a line <code>\n</code> is an empty box. <code>Screen.print</code> cuts a long
+text itself, and <code>Screen.text</code> does not. A text from a phone or a radio can be very long: cut it first.</p>
+<p><b>A field.</b> <code>Screen.left (width, picture)</code> is a picture of that width with the other picture at its
+left side. What the text does not fill is black. <code>Screen.width screen</code> is the width of the screen, 128.
+<code>Screen.right</code> puts the picture at the right side of its field, as numbers in a column stand.</p>
+<p><b>Stacking.</b> <code>Screen.above [a, b]</code> puts <code>a</code> over <code>b</code>. <code>Screen.beside [a, b]</code> puts <code>a</code> to the left of
+<code>b</code>.</p>
+<p><b>Showing.</b> <code>Screen.show (screen, x, y, picture)</code> draws the picture with its left top corner <code>x</code> dots
+from the left of the screen and <code>y</code> dots from its top. It changes the dots of that rectangle and no
+others. When it answers <code>Ok ()</code>, the picture is there.</p>
+<p><code>Screen.clear screen</code> makes the whole screen black.</p>
+<p>On a Raspberry Pi Pico WH at <code>speed = 400000</code> a change of eight characters of <code>medium</code> takes about
+5 thousandths of a second, a whole screen of text about 40 and a graph of 64 columns with a bar about
+50 (<code>records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d9be7f7</code>).</p>
+<h2 id="why-the-field">Why the field</h2>
+<p><code>show</code> draws the rectangle of the picture and leaves the rest of the glass as it is. A new, shorter
+text is a narrower rectangle. Leave the field out, so that the program shows only
+<code>Screen.text (Screen.medium, words)</code>. Let the screen show 10 degrees and then 9. It now reads:</p>
+<pre>9 °CC</pre>
+<p>The last <code>C</code> of the old text stayed: nothing drew over it. A field as wide as the glass draws the black
+behind the text too.</p>
+<h2 id="rows-of-eight">Rows of eight</h2>
+<p>This glass takes a picture only on <b>rows of eight</b>. Its top, the <code>y</code> of <code>show</code>, must be 0, 8, 16 and
+so on. Its height must be 8, 16, 24 and so on. The <code>x</code> can be any number. All fonts have such heights,
+so text is no problem.</p>
+<p>If either number does not divide by eight, <code>show</code> sends nothing and answers <code>Err RowsOfEight</code>.
+<code>Screen.explain</code> then says:</p>
+<pre>this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, and make it 8, 16, 24 dots high and so on; add rows of black</pre>
+<p>A box five dots high is such a picture. Put three rows of black under it:</p>
+<pre>Screen.above [Screen.box (20, 5, white), Screen.box (20, 3, black)]</pre>
+<p>where <code>white</code> and <code>black</code> are the colors below.</p>
+<h2 id="the-four-sizes">The four sizes</h2>
+<div class="table"><table><thead><tr><th>Font</th><th>One character</th><th>What fits on the glass</th></tr></thead>
+<tbody><tr><td><code>Screen.small</code></td><td>5 by 8 dots</td><td>8 lines of 25 characters</td></tr>
+<tr><td><code>Screen.medium</code></td><td>8 by 16</td><td>4 lines of 16</td></tr>
+<tr><td><code>Screen.large</code></td><td>16 by 32</td><td>2 lines of 8</td></tr>
+<tr><td><code>Screen.digits</code></td><td>32 by 64</td><td>1 line of 4</td></tr></tbody></table></div>
+<p><code>small</code>, <code>medium</code> and <code>large</code> have the letters, the digits and the signs of an English keyboard, and
+<code>°</code>, <code>±</code>, <code>µ</code>, <code>²</code> and <code>³</code>. <code>digits</code> has only the digits, the space, <code>. , : - + %</code> and <code>°</code>. A
+character that a font lacks is an empty box. What is too wide or too low for the glass is cut off at
+its edge.</p>
+<p>For a large number that fills the glass:</p>
+<pre>Screen.show (screen, 0, 0, Screen.right (128, Screen.text (Screen.digits, &quot;23&quot;)))</pre>
+<h2 id="a-box-as-a-bar">A box as a bar</h2>
+<p><code>Screen.box (width, height, color)</code> is a rectangle of one color. A color is made with <code>Color.rgb</code>; this
+screen lights a dot where the red, green or blue is 128 or more.</p>
+<p>A bar that is <code>level</code> dots long, out of 128, and eight dots high, is a white box and a black box beside
+each other. The black box wipes what a longer bar left:</p>
+<pre><b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> black = Color.rgb (0, 0, 0)
+
+<b>fun</b> bar level = Screen.beside [Screen.box (level, 8, white), Screen.box (128 - level, 8, black)]</pre>
+<p><code>Screen.show (screen, 0, 56, bar 77)</code> puts it at the bottom of the glass.</p>
+<h2 id="a-picture-that-you-type">A picture that you type</h2>
+<p><code>Screen.picture</code> makes a picture from rows of <code>1</code> for a white dot and <code>0</code> for a black one. All rows are
+of one length. This is a heart of seven by eight dots. Its last two rows are black, so that it is eight
+high:</p>
+<pre><b>val</b> heart = Screen.picture [&quot;0110110&quot;, &quot;1111111&quot;, &quot;1111111&quot;, &quot;0111110&quot;, &quot;0011100&quot;, &quot;0001000&quot;, &quot;0000000&quot;, &quot;0000000&quot;]</pre>
+<p><code>Screen.show (screen, 60, 56, heart)</code> puts it near the bottom.</p>
+<p>A row of another length, or a character other than <code>0</code> and <code>1</code>, is a mistake in the program. For a
+picture at the top of the program, as <code>heart</code> is, <code>smlm run</code> stops before anything runs. It says
+<code>fault Unreachable at screen/screen.sml</code> and ends with the place of your picture, such as
+<code>in the declaration at graph.sml:5:1</code>: line 5 of the file <code>graph.sml</code>.</p>
+<h2 id="a-picture-of-lines">A picture of lines</h2>
+<p><code>Screen.lines (width, height, paths)</code> makes a picture from straight lines. A path is a list of points,
+and a white line goes from each point to the next. A point is a pair: how many dots from the left, and
+how many from the top. This is a ship that points up, in a picture of nine by nine dots:</p>
+<pre><b>val</b> ship = Screen.lines (9, 9, [[(4, 0), (7, 8), (4, 6), (1, 8), (4, 0)]])</pre>
+<p>The last point is the first one again, so the path closes. A path of one point is one dot. A line that
+goes outside the picture is cut off at its edge.</p>
+<p>The ship is nine dots high, so on this glass <code>show</code> answers <code>Err RowsOfEight</code>. With 16 as the height it
+can be shown at row 0, 8, 16 and so on. <code>Screen.frame</code> takes it as it is, at any place
+(<a href="../../tutorials/small-games/">a moving picture</a>).</p>
+<h3 id="a-clocks-hand">A clock's hand</h3>
+<p>This program draws a clock with twelve dots for the hours and a hand that moves on once a second:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<pre><i>(* The place so far from the middle of the clock toward a second.  The middle is 32 dots from</i>
+<i>   the left and from the top, and a sixtieth of a turn is 0.10472 in the measure of Math.sin. *)</i>
+<b>fun</b> place (far, second) =
+  <b>let</b> <b>val</b> angle = Real.fromInt second * 0.10472
+  <b>in</b> (32 + Real.round (far * Math.sin angle), 32 - Real.round (far * Math.cos angle)) <b>end</b>
+
+<b>val</b> tips = Vector.tabulate (60, <b>fn</b> second =&gt; place (26.0, second))
+<b>val</b> hours = List.tabulate (12, <b>fn</b> hour =&gt; [place (30.0, 5 * hour)])
+
+<b>fun</b> face second = Screen.lines (64, 64, [(32, 32), Vector.sub (tips, second)] :: hours)
+
+<b>fun</b> turn (screen, second) =
+  ( Screen.frame (screen, [(32, 0, face second)])
+  ; Process.sleep (Time.fromSeconds 1)
+  ; turn (screen, (second + 1) mod 60) )
+
+<b>fun</b> main {oled : I2c.device} = turn (Screen.create oled, 0)</pre>
+<p><code>place</code> finds the end of the hand from its angle. <code>tips</code> and <code>hours</code> are at the top of the program, so
+all 72 places are worked out when the program is built, and the board has only to look them up. <code>face</code>
+is one picture of thirteen paths: the hand, and a path of one point for each hour.</p>
+<p>The hand moves on after a sleep of one second and a little work, so it is slowly late. For the time of
+day, take the seconds from a <a href="../clock/">clock chip</a>. The needle of a gauge is made the same way,
+with a reading in the place of the second.</p>
+<h2 id="a-graph">A graph</h2>
+<p>This needs a board with an analog input, such as the Pico. The micro:bit has none in SML/M yet.</p>
+<p>A graph is a column for each reading, side by side. This program shows the last 64 readings of a
+potentiometer, the newest at the right, with a bar under them and the heart once at the start. The
+potentiometer's middle leg is on <code>A0</code>, its other two on 3V3 and ground
+(<a href="../analog/">reading a voltage</a>).</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+knob = &quot;A0&quot;
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<pre><b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> black = Color.rgb (0, 0, 0)
+
+<i>(* Eight rows, the last two black: this glass takes a picture on rows of eight. *)</i>
+<b>val</b> heart = Screen.picture [&quot;0110110&quot;, &quot;1111111&quot;, &quot;1111111&quot;, &quot;0111110&quot;, &quot;0011100&quot;, &quot;0001000&quot;, &quot;0000000&quot;, &quot;0000000&quot;]
+
+<b>fun</b> column level = Screen.above [Screen.box (2, 40 - level, black), Screen.box (2, level, white)]
+<b>fun</b> bar level = Screen.beside [Screen.box (level, 8, white), Screen.box (128 - level, 8, black)]
+
+<b>fun</b> follow (screen, knob, levels) =
+  <b>let</b>
+    <b>val</b> newest = Analog.read knob
+    <b>val</b> levels = newest * 40 div 65535 :: (<b>if</b> List.length levels &lt; 64 <b>then</b> levels <b>else</b> List.take (levels, 63))
+    <b>val</b> graph = Screen.right (128, Screen.beside (List.map column (List.rev levels)))
+  <b>in</b>
+    <b>case</b> Screen.show (screen, 0, 0, Screen.above [graph, bar (newest * 128 div 65535)]) <b>of</b>
+      Ok () =&gt; (Process.sleep (Time.fromMilliseconds 200); follow (screen, knob, levels))
+    | Err error =&gt; Log.line (Screen.explain error)
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, knob : Analog.input} =
+  <b>case</b> Screen.start (Screen.create oled) <b>of</b>
+    Ok screen =&gt;
+      ( <b>case</b> Screen.show (screen, 60, 56, heart) <b>of</b>
+          Ok () =&gt; follow (screen, knob, [])
+        | Err error =&gt; Log.line (Screen.explain error) )
+  | Err error =&gt; Log.line (Screen.explain error)</pre>
+<p>Each column is two dots wide and at most 40 high. The black box above the white one wipes what a taller
+column left. This program ends after an error instead of starting the screen again, to stay short.</p>
+<h2 id="the-wiring">The wiring</h2>
+<p>Unplug the USB cable first.</p>
+<p><b>Read the words beside the screen's pins before you join them.</b> On some of these screens <code>GND</code> and
+<code>VCC</code> are the other way round from the picture in the kit's book, and a screen that gets its power
+backwards can be destroyed.</p>
+<p><b>Use 3.3 V only, never <code>VBUS</code></b> or another 5 V pin: the screen's board pulls its two wires up to
+what it is fed, and 5 V there can destroy the Pico.</p>
+<div class="table"><table><thead><tr><th>Screen</th><th>Raspberry Pi Pico or Pico 2</th><th>micro:bit V2</th></tr></thead>
+<tbody><tr><td><code>GND</code></td><td><code>GND</code>, pin 38: right side, third from the top</td><td><code>GND</code></td></tr>
+<tr><td><code>VCC</code> or <code>VDD</code></td><td><code>3V3</code>, pin 36: right side, fifth from the top</td><td><code>3V</code></td></tr>
+<tr><td><code>SDA</code></td><td><code>GP4</code>, pin 6: left side, sixth from the top</td><td><code>20</code></td></tr>
+<tr><td><code>SCL</code> or <code>SCK</code></td><td><code>GP5</code>, pin 7: left side, seventh from the top</td><td><code>19</code></td></tr></tbody></table></div>
+<p>The top of the Pico is its USB socket. For the DHT11 see
+<a href="../climate/#the-wiring">the page on temperature and humidity</a>; both parts can share <code>3V3</code>.
+Other parts on two wires, such as a motion sensor, join the same two pins as the screen.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<p><code>smlm run</code> shows the sentence that the program says. <code>Screen.print</code> says it once and tries again each
+second. The next print that has to wait says it again, so a loose wire can give several lines.</p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no screen answers: look at its four wires, then at its address</code></td><td>Nothing answers at this address. Look at the four wires. Then try <code>address = 0x3D</code> in the project file, which some screens have. A back that says <code>0x78</code> means <code>0x3C</code>, and <code>0x7A</code> means <code>0x3D</code></td></tr>
+<tr><td><code>the screen's wires fail: one is loose or touches another</code></td><td>A wire touches another, or <code>SDA</code> and <code>SCL</code> are joined to each other</td></tr>
+<tr><td><code>the screen is not lit: it lost its power, another part has this address, or Grid.scan ended</code></td><td>The screen answered and says that it is not lit: it lost its power for a moment and forgot how it was set up, or another part has this address. <code>Screen.print</code> starts it again. On <a href="#leds-as-a-screen">LEDs</a> it says that the process that lights them has ended</td></tr>
+<tr><td><code>this screen takes a picture only on rows of eight: ...</code></td><td>See <a href="#rows-of-eight">rows of eight</a>. <code>Screen.print</code> never says this</td></tr>
+<tr><td>It works at first and then fails now and then</td><td>Shorter wires, or leave <code>speed = 400000</code> out</td></tr>
+<tr><td>The text is upside down, moved, dark on light, or too dim to see</td><td>Another program left the screen lit with its own settings. Take the screen's power away once: unplug the board. <code>Screen.start</code> puts it right too</td></tr>
+<tr><td>The two numbers of the sensor do not change, or never come</td><td>The sensor does not answer, or its answer comes broken. <code>smlm run</code> shows a line that says which. See <a href="../climate/">its page</a></td></tr>
+<tr><td>The screen is dark, and nothing is said</td><td>The program has ended, and the screen lost its power after that. Run the program again</td></tr>
+<tr><td>A picture that is shifted, or a stripe of random dots at one side</td><td>The chip is probably an SH1106</td></tr></tbody></table></div>
+<h2 id="leds-as-a-screen">LEDs as a screen</h2>
+<p>The 25 LEDs of a micro:bit V2 are a screen too, of 5 by 5 dots, and so is a panel of color LEDs. The
+same functions draw on them, so what you know from this page and from <a href="../../tutorials/small-games/">the games</a> works there.</p>
+<p>This program lets a dot bounce on a bar on the micro:bit's LEDs. Its project file names <code>grid</code> beside
+<code>screen</code>: that library has the process that lights the LEDs, row after row, as
+<a href="../../boards/microbit/">the micro:bit's page</a> tells.</p>
+<pre>libraries = [&quot;grid&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+row1 = &quot;ROW1&quot;
+row2 = &quot;ROW2&quot;
+row3 = &quot;ROW3&quot;
+row4 = &quot;ROW4&quot;
+row5 = &quot;ROW5&quot;
+col1 = &quot;COL1&quot;
+col2 = &quot;COL2&quot;
+col3 = &quot;COL3&quot;
+col4 = &quot;COL4&quot;
+col5 = &quot;COL5&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;Grid.scan&quot;
+name = &quot;screen&quot;
+heap_space_bytes = 2048</pre>
+<pre><b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> dot = Screen.box (1, 1, white)
+<b>val</b> bar = Screen.box (3, 1, white)
+
+<i>(* The dot is six frames, a fifth of a second, at each height. *)</i>
+<b>fun</b> bounce (screen, frames) =
+  <b>let</b>
+    <b>val</b> step = frames div 6 mod 6
+    <b>val</b> y = <b>if</b> step &lt; 3 <b>then</b> step <b>else</b> 6 - step
+  <b>in</b>
+    Screen.frame (screen, [(1, 4, bar), (2, y, dot)]);
+    bounce (screen, frames + 1)
+  <b>end</b>
+
+<b>fun</b> main () = bounce (Screen.grid Services.screen, 0)</pre>
+<ul>
+<li><code>Screen.grid Services.screen</code> is the screen. <code>Services.screen</code> is the process with
+<code>name = &quot;screen&quot;</code> in the project file.</li>
+<li>An LED is on or off. It is on where the color's red, green or blue is 128 or more.</li>
+<li>Any <code>x</code> and <code>y</code> will do: these LEDs know no rows of eight.</li>
+<li><b><code>Screen.print</code> leaves them dark</b>, since its letters are 16 dots high. For a text use
+<code>Grid.scroll (Services.screen, &quot;HELLO!&quot;)</code>, also between two frames.</li>
+<li><code>Ok</code> says that the process has your picture, and not that an LED is lit.</li>
+</ul>
+<p><code>Screen.panel (panel, 64)</code> makes a screen of a panel whose line in <code>[devices]</code> is a <code>ColorLed.strip</code>
+(<a href="../color-leds/">color LEDs</a>). 64 is how many LEDs are beside each other, and the panel is as high as its
+<code>pixels</code> allow: with <code>pixels = 2048</code> it is 32. The LEDs must count from the left top corner to the right,
+and begin at the left again in each row. In a panel that is one long strip laid to and fro, every second
+row runs the other way, and its pictures come out wrong. All colors work, and <code>Ok</code> says that the picture
+is on its way: nothing tells whether a panel is there.</p>
+<p>Neither has been tried on a board yet.</p>
+<h2 id="a-color-screen">A color screen</h2>
+<p>The library also draws on a color screen with the chip <b>ST7789</b>. The one that has been tried is in
+the LilyGO T-Deck: 320 dots wide and 240 high, on the board already, so there is nothing to wire.
+The <a href="../../boards/t-deck/">T-Deck page</a> says how to get SML/M on the board. Other boards with an
+<a href="../spi/">SPI bus</a> have not been tried with such a screen, and this page gives no wiring for one.</p>
+<p>The project file names three things:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+bus = { at = &quot;SPI&quot;, select = &quot;SCREEN_CS&quot;, rate = 40000000 }
+command = { at = &quot;SCREEN_DC&quot;, end = &quot;hold&quot; }
+light = { at = &quot;BACKLIGHT&quot;, end = &quot;low&quot; }</pre>
+<ul>
+<li><code>bus</code> is the SPI bus, and <code>select</code> says that the screen is meant. <code>rate</code> is how fast the board may
+send, in hertz.</li>
+<li><code>command</code> is a pin by which the screen tells a command from a color. Its line states <code>end = &quot;hold&quot;</code>.</li>
+<li><code>light</code> is the light behind the screen. The screen is dark until a program makes this pin high.
+<code>end = &quot;low&quot;</code> turns the light off when the program stops.</li>
+</ul>
+<p>This program writes a word:</p>
+<pre><b>fun</b> wait () = ( Process.sleep (Time.fromSeconds 3600); wait () )
+
+<b>fun</b> main {bus : Spi.device, command : Pin.output, light : Pin.output} =
+  <b>let</b> <b>val</b> screen = Screen.createColor (Screen.tdeck, {bus = bus, command = command}) <b>in</b>
+    ( Screen.print (screen, &quot;Hello!&quot;)
+    ; Pin.set (light, true)
+    ; wait () )
+  <b>end</b></pre>
+<p><code>Screen.createColor</code> makes a screen of the two devices. Its first part, <code>Screen.tdeck</code>, says what glass
+it is. <code>print</code> draws white letters on black, as on the small screen. The glass holds 15 lines of 40
+characters. <code>wait</code> keeps the program running, since the light goes off when the program ends.</p>
+<h3 id="colors-and-a-text-that-changes">Colors, and a text that changes</h3>
+<p>A color is <code>Color.rgb (red, green, blue)</code>, each from 0 to 255. <code>Screen.box</code> takes one.
+<code>Screen.colors (ink, paper, picture)</code> draws a picture with its white dots in the color <code>ink</code> and its
+black dots in the color <code>paper</code>. This program shows a red bar and, under it, a count in yellow on
+blue:</p>
+<pre><b>val</b> red = Color.rgb (255, 0, 0)
+<b>val</b> yellow = Color.rgb (255, 255, 0)
+<b>val</b> blue = Color.rgb (0, 0, 255)
+
+<b>fun</b> count (screen, n) =
+  <b>let</b>
+    <b>val</b> field = Screen.left (320, Screen.text (Screen.large, Int.toString n))
+  <b>in</b>
+    <b>case</b> Screen.show (screen, 0, 100, Screen.colors (yellow, blue, field)) <b>of</b>
+      Ok () =&gt; (Process.sleep (Time.fromSeconds 1); count (screen, n + 1))
+    | Err error =&gt; Log.line (Screen.explain error)
+  <b>end</b>
+
+<b>fun</b> main {bus : Spi.device, command : Pin.output, light : Pin.output} =
+  <b>case</b> Screen.start (Screen.createColor (Screen.tdeck, {bus = bus, command = command})) <b>of</b>
+    Err error =&gt; Log.line (Screen.explain error)
+  | Ok screen =&gt;
+      <b>case</b> Screen.show (screen, 0, 0, Screen.box (320, 10, red)) <b>of</b>
+        Err error =&gt; Log.line (Screen.explain error)
+      | Ok () =&gt; ( Pin.set (light, true); count (screen, 0) )</pre>
+<p>The field is as wide as the screen, so its blue goes from side to side and wipes a longer number.</p>
+<p><b><code>print</code> or <code>show</code>.</b> The first <code>Screen.print</code> sets the screen up and makes it black. Each later one
+only draws, but it draws <a href="#how-long-a-whole-screen-takes">the whole screen</a>. For what changes often,
+start the screen once with <code>Screen.start</code> and show the part that changes, as above.</p>
+<p><b>What is different from the small screen.</b></p>
+<ul>
+<li>A picture can go anywhere: there are no <a href="#rows-of-eight">rows of eight</a>.</li>
+<li><code>Screen.width</code> is 320 and <code>Screen.height</code> is 240. The four fonts give 30 lines of 64 characters
+(<code>small</code>), 15 of 40 (<code>medium</code>), 7 of 20 (<code>large</code>) and 3 of 10 (<code>digits</code>).</li>
+<li>The screen does not tell the board that it is there. Where it stays black, the program gets no
+error.</li>
+<li>It does not tell the board that it lost its power either. If only the screen's power went away and came
+back, the screen stays dark, also for <code>Screen.print</code>. Run the program again, or call <code>Screen.start</code>.</li>
+</ul>
+<p><b>Another glass.</b> A screen of another maker may need other numbers in the place of <code>Screen.tdeck</code>:
+<a href="../../boards/t-deck/#5-draw-on-the-screen">the T-Deck page</a> shows them.</p>
+<h3 id="how-long-a-whole-screen-takes">How long a whole screen takes</h3>
+<p>Nobody has measured it on a board. A calculation for the processor of a Raspberry Pi Pico gives
+about a fifth of a second for a whole screen of black or white, a third of a second for another
+color, and 0.6 seconds for a screen full of text. The T-Deck has another processor, and nothing has
+been calculated for it. Where only a part changes, show that part: it takes far less.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

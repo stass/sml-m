@@ -6,9 +6,10 @@ import { encoded } from "./picture.js";
 const { panelColumns: COLUMNS, panelRows: ROWS } = constants;
 // A lens with no light in it is seen all the same.
 const UNLIT = [36, 31, 23];
-// Dots of the canvas from one LED to the next, and the radius of a lens.
-const PITCH = 16;
-const LENS = 6.6;
+// Dots of the canvas from one LED to the next, the radius of a lens, and what is between them.
+export const PITCH = 16;
+export const LENS = 6.6;
+export const BETWEEN = "#14110C";
 // The share of the screen's light for each share of an LED's.
 const SHOWN = Uint8Array.from({ length: 256 }, (_, light) => Math.round(255 * encoded(light / 255)));
 // The dots of a picture, one for each LED: red, green, blue and no transparence.
@@ -37,7 +38,7 @@ export function madeWall(canvas) {
         return () => { };
     const [picture, lights] = sheet(COLUMNS, ROWS);
     const [front, holes] = sheet(width, height);
-    holes.fillStyle = "#14110C";
+    holes.fillStyle = BETWEEN;
     holes.fillRect(0, 0, width, height);
     holes.globalCompositeOperation = "destination-out";
     for (let led = 0; led < COLUMNS * ROWS; led++) {

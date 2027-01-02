@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbers: integers, bytes, reals and every function for them | SML/M</title>
+<meta name="description" content="The kinds of numbers in SML/M, what each can hold, how one becomes another, and every function for them.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/numbers/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#numbers">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#which-type-to-take">Which type to take</a></li>
+<li><a href="#how-a-number-is-written">How a number is written</a></li>
+<li><a href="#where-a-type-ends">Where a type ends</a></li>
+<li><a href="#dividing">Dividing</a></li>
+<li><a href="#from-one-type-to-another">From one type to another</a></li>
+<li><a href="#numbers-with-a-point">Numbers with a point</a></li>
+<li><a href="#single-bits">Single bits</a></li>
+<li><a href="#by-chance">By chance</a></li>
+<li><a href="#every-function-for-whole-numbers">Every function for whole numbers</a></li>
+<li><a href="#every-function-for-numbers-with-a-point">Every function for numbers with a point</a></li>
+<li><a href="#every-function-of-math">Every function of <code>Math</code></a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li></ul></details></div>
+  <article>
+<h1 id="numbers">Numbers</h1>
+<p>Which kinds of numbers there are, what each can hold, and every function for them. This page follows
+<a href="../../language/piece-by-piece/">The language, piece by piece</a>, which explains <code>val</code>, <code>fun</code>, <code>case</code> and the signs.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#which-type-to-take">Which type to take</a></td><td><code>int</code>, <code>real</code>, and the ones that parts ask for</td></tr>
+<tr><td><a href="#how-a-number-is-written">How a number is written</a></td><td><code>~5</code>, <code>0x3C</code>, <code>2.0</code></td></tr>
+<tr><td><a href="#where-a-type-ends">Where a type ends</a></td><td>What comes after the largest number</td></tr>
+<tr><td><a href="#dividing">Dividing</a></td><td>The whole part, the rest, and percentages</td></tr>
+<tr><td><a href="#from-one-type-to-another">From one type to another</a></td><td><code>fromInt</code>, <code>toInt</code>, <code>toU8</code>, <code>truncate</code></td></tr>
+<tr><td><a href="#numbers-with-a-point">Numbers with a point</a></td><td>Rounding, comparing, two places behind the point</td></tr>
+<tr><td><a href="#single-bits">Single bits</a></td><td>Switching one bit of a byte on or off</td></tr>
+<tr><td><a href="#by-chance">By chance</a></td><td>A throw of a die</td></tr>
+<tr><td><a href="#every-function-for-whole-numbers">Every function for whole numbers</a></td><td><code>Int</code>, <code>I8</code> to <code>I64</code>, <code>U8</code> to <code>U64</code></td></tr>
+<tr><td><a href="#every-function-for-numbers-with-a-point">Every function for numbers with a point</a></td><td><code>Real</code>, <code>F32</code></td></tr>
+<tr><td><a href="#every-function-of-math">Every function of <code>Math</code></a></td><td>Angles, powers, roots</td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project
+that needs no parts:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type
+<code>smlm run</code>. Each line that a program says comes behind <code>main:</code>, the name of the process, which this page leaves out.</p>
+<p>To try a row of a table, make a text of what it gives. <code>Int.toString</code> does that for an <code>int</code>, <code>Real.toString</code> for a
+<code>real</code>, <code>F32.toString</code> for an <code>f32</code> and <code>I64.toString</code> for an <code>i64</code>. A <code>u8</code> becomes an <code>int</code> first. For any other value,
+such as <code>SOME 200</code> or <code>true</code>, ask with <code>case</code> whether it is the one you expect:</p>
+<pre><b>fun</b> main () =
+  ( Log.line (Int.toString (17 mod 5))
+  ; Log.line (Real.toString (17.0 / 5.0))
+  ; Log.line (Int.toString (U8.toInt (U8.truncate 300)))
+  ; Log.line (<b>case</b> Int.toU8 200 <b>of</b> SOME 200 =&gt; &quot;as expected&quot; | _ =&gt; &quot;something else&quot;) )</pre>
+<pre>2
+3.4
+44
+as expected</pre>
+<h2 id="which-type-to-take">Which type to take</h2>
+<p>Take <code>int</code> for whole numbers and <code>real</code> for numbers with a point. Take another one when a part or a function asks
+for it, or when you keep thousands of numbers and the memory gets short.</p>
+<div class="table"><table><thead><tr><th>Type</th><th>A value</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>int</code></td><td><code>~2147483648</code></td><td>A whole number from -2147483648 to 2147483647</td></tr>
+<tr><td><code>i8</code></td><td><code>~128</code></td><td>From -128 to 127</td></tr>
+<tr><td><code>i16</code></td><td><code>~32768</code></td><td>From -32768 to 32767, as many sensors send it</td></tr>
+<tr><td><code>i64</code></td><td><code>9223372036854775807</code></td><td>Up to about 9 billion billions, and as far below zero</td></tr>
+<tr><td><code>u8</code></td><td><code>255</code></td><td>From 0 to 255, one byte</td></tr>
+<tr><td><code>u16</code></td><td><code>65535</code></td><td>From 0 to 65535, two bytes</td></tr>
+<tr><td><code>u32</code></td><td><code>4294967295</code></td><td>From 0 to 4294967295, four bytes</td></tr>
+<tr><td><code>u64</code></td><td><code>18446744073709551615</code></td><td>From 0 to about 18 billion billions</td></tr>
+<tr><td><code>real</code></td><td><code>21.5</code></td><td>A number with a point, good to about 15 digits</td></tr>
+<tr><td><code>f32</code></td><td><code>21.5</code></td><td>A number with a point, good to about 7 digits</td></tr></tbody></table></div>
+<ul>
+<li>The number in a name counts bits, and eight bits are a byte. An array of <code>f32</code> takes half the memory of
+one of <code>real</code>, and an array of <code>u8</code> a quarter of one of <code>int</code>.</li>
+<li>A <code>u</code> in front means &quot;never below zero&quot;. These types are also the ones that have <a href="#single-bits">single bits</a>.</li>
+<li>Some have a second name: <code>i32</code> is <code>int</code>, <code>byte</code> is <code>u8</code>, <code>word</code> is <code>u32</code>, and <code>f64</code> is <code>real</code>.</li>
+<li>An <code>int</code> can count milliseconds for 24 days. For longer, count seconds, or take <code>i64</code>.</li>
+</ul>
+<h2 id="how-a-number-is-written">How a number is written</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>2 - 7</code></td><td><code>~5</code></td><td>The sign of a number below zero is <code>~</code></td></tr>
+<tr><td><code>0x3C</code></td><td><code>60</code></td><td>A number in sixteens, as makers of parts write it</td></tr>
+<tr><td><code>1.5E3</code></td><td><code>1500.0</code></td><td>1.5 with the point moved three places to the right</td></tr>
+<tr><td><code>1.5E~3</code></td><td><code>0.0015</code></td><td>And three places to the left</td></tr></tbody></table></div>
+<p>A number has no type of its own until something asks for one. <code>200</code> is an <code>int</code>, and where a <code>u8</code> is asked for, the
+same <code>200</code> is a <code>u8</code>. Where nothing asks, say it with a <code>:</code></p>
+<pre><b>val</b> full : u8 = 200
+
+<b>fun</b> half (level : u8) = level div 2
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (U8.toInt (half full)))
+  ; Log.line (Int.toString (U8.toInt (half 50))) )</pre>
+<pre>100
+25</pre>
+<p>You may also meet <code>0w200</code> and <code>0wxC8</code> in programs of others. They are the same 200, for a type with a <code>u</code> only.</p>
+<h2 id="where-a-type-ends">Where a type ends</h2>
+<p>A number that is too large for its type is refused where you write it. One that only gets too large
+while the program runs is another matter, and there the two families differ:</p>
+<ul>
+<li><code>int</code>, <code>i8</code>, <code>i16</code> and <code>i64</code> <b>stop the program</b>.</li>
+<li><code>u8</code>, <code>u16</code>, <code>u32</code> and <code>u64</code> <b>go round</b>: behind the largest number comes 0, and below 0 comes the largest. Nothing
+tells you.</li>
+</ul>
+<pre><b>fun</b> up (n : u8) = n + 1
+
+<b>fun</b> down (n : u8) = n - 1
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (U8.toInt (up 255)))
+  ; Log.line (Int.toString (U8.toInt (down 0))) )</pre>
+<pre>0
+255</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>2147483647 + 1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>100000 * 100000</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>(100 : i8) + 100</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>abs (~2147483647 - 1)</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>7 div (5 - 5)</code></td><td><code>it divided by zero (DivideByZero)</code></td></tr>
+<tr><td><code>7 mod (5 - 5)</code></td><td><code>it divided by zero (DivideByZero)</code></td></tr>
+<tr><td><code>(7 : u8) div (5 - 5)</code></td><td><code>it divided by zero (DivideByZero)</code></td></tr></tbody></table></div>
+<p>So do sums with <code>int</code>, even about bytes, and make a <code>u8</code> of the result.</p>
+<p>A <code>real</code> never stops a program by itself. <code>1.0 / 0.0</code> gives <code>inf</code>, which is larger than every number, and
+<code>0.0 / 0.0</code> gives <code>nan</code>, which is no number at all. The program stops when you want a whole number of one of them.</p>
+<h2 id="dividing">Dividing</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>17 div 5</code></td><td><code>3</code></td><td>The whole part</td></tr>
+<tr><td><code>17 mod 5</code></td><td><code>2</code></td><td>The rest</td></tr>
+<tr><td><code>~7 div 2</code></td><td><code>~4</code></td><td><code>div</code> rounds down, below zero too</td></tr>
+<tr><td><code>~7 mod 2</code></td><td><code>1</code></td><td>So the rest is never below zero, if you divide by a number above it</td></tr>
+<tr><td><code>Int.quot (~7, 2)</code></td><td><code>~3</code></td><td><code>Int.quot</code> cuts off what is behind the point, as C does</td></tr>
+<tr><td><code>Int.rem (~7, 2)</code></td><td><code>~1</code></td><td>The rest that belongs to it</td></tr>
+<tr><td><code>30 * 255 div 100</code></td><td><code>76</code></td><td>30 percent of 255: multiply first</td></tr>
+<tr><td><code>30 div 100 * 255</code></td><td><code>0</code></td><td>The other way round nothing is left</td></tr>
+<tr><td><code>17.0 / 5.0</code></td><td><code>3.4</code></td><td><code>/</code> is for numbers with a point</td></tr></tbody></table></div>
+<h2 id="from-one-type-to-another">From one type to another</h2>
+<p>Types never mix by themselves. Four kinds of functions make one of another, and they differ in what they do with a number
+that does not fit:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>U8.fromInt 200</code></td><td><code>200</code></td><td>A <code>u8</code> of an <code>int</code>. <b>Stops the program</b> at a number that does not fit</td></tr>
+<tr><td><code>U8.toInt 200</code></td><td><code>200</code></td><td>An <code>int</code> of a <code>u8</code></td></tr>
+<tr><td><code>Int.toU8 200</code></td><td><code>SOME 200</code></td><td>A <code>u8</code> of an <code>int</code>, if it fits</td></tr>
+<tr><td><code>Int.toU8 300</code></td><td><code>NONE</code></td><td>It does not</td></tr>
+<tr><td><code>U8.truncate 300</code></td><td><code>44</code></td><td>Keeps the lowest eight bits and drops the rest: 300 is 256 and 44</td></tr>
+<tr><td><code>I8.fromBits 0xF0</code></td><td><code>~16</code></td><td>The same eight bits, read as a number that can be below zero</td></tr>
+<tr><td><code>I8.toBits ~16</code></td><td><code>0xF0</code></td><td>And back</td></tr></tbody></table></div>
+<ul>
+<li>Every type has its <code>fromInt</code> and <code>toInt</code>. Between two of the small types, <code>i8</code>, <code>i16</code>, <code>u8</code> and <code>u16</code>, go by <code>int</code>:
+<code>U16.fromInt (U8.toInt x)</code>. All that they hold fits into an <code>int</code>.</li>
+<li>An <code>i64</code>, a <code>u32</code> or a <code>u64</code> can be too large for an <code>int</code>, and then <code>toInt</code> stops the program. Take one of the
+functions of the next line for them.</li>
+<li>Every type has a <code>to</code> with the name of every other type, such as <code>Int.toI16</code> or <code>U32.toI64</code>. Each gives an <code>option</code>.</li>
+<li><code>Real.fromInt</code> and <code>Real.round</code> lead to a number with a point and back.</li>
+</ul>
+<pre><i>(* A percentage as the brightness of a light, from 0 to 255. *)</i>
+<b>fun</b> brightness percent = U8.fromInt (percent * 255 div 100)
+
+<b>fun</b> try n =
+  <b>case</b> Int.toU8 n <b>of</b>
+    SOME _ =&gt; Log.line (Int.toString n ^ &quot; fits into a byte&quot;)
+  | NONE =&gt; Log.line (Int.toString n ^ &quot; does not fit&quot;)
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (U8.toInt (brightness 50)))
+  ; try 255
+  ; try 256 )</pre>
+<pre>127
+255 fits into a byte
+256 does not fit</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>U8.fromInt 256</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>U8.fromInt ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>U32.toInt 3000000000</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Int.fromLarge 3000000000</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr></tbody></table></div>
+<p>A number becomes a text with <code>toString</code>, and a text a number with <code>fromString</code>. <b><code>U8.toString</code> and those of the other
+types with a <code>u</code> write in sixteens</b>. For the usual digits make another type of the number first:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>U8.toString 60</code></td><td><code>&quot;3C&quot;</code></td><td>In sixteens</td></tr>
+<tr><td><code>Int.toString (U8.toInt 60)</code></td><td><code>&quot;60&quot;</code></td><td>For a <code>u8</code> or a <code>u16</code></td></tr>
+<tr><td><code>I64.toString (valOf (U32.toI64 3000000000))</code></td><td><code>&quot;3000000000&quot;</code></td><td>For a <code>u32</code>, which always fits into an <code>i64</code></td></tr>
+<tr><td><code>I64.toString 9000000000</code></td><td><code>&quot;9000000000&quot;</code></td><td>An <code>i64</code> needs nothing else</td></tr></tbody></table></div>
+<h2 id="numbers-with-a-point">Numbers with a point</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Real.round 21.7</code></td><td><code>22</code></td><td>The nearest whole number</td></tr>
+<tr><td><code>Real.round 2.5</code></td><td><code>2</code></td><td>Of two that are equally near, the even one</td></tr>
+<tr><td><code>Real.floor 21.7</code></td><td><code>21</code></td><td>The one below</td></tr>
+<tr><td><code>Real.floor ~21.7</code></td><td><code>~22</code></td><td>Below zero too</td></tr>
+<tr><td><code>Real.ceil 21.2</code></td><td><code>22</code></td><td>The one above</td></tr>
+<tr><td><code>Real.trunc ~21.7</code></td><td><code>~21</code></td><td>Cuts off what is behind the point</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 21.0</code></td><td><code>&quot;21.0&quot;</code></td><td>A text with one place behind the point</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 21.46</code></td><td><code>&quot;21.5&quot;</code></td><td>Rounded</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 0.75</code></td><td><code>&quot;0.7&quot;</code></td><td>A last 5 with nothing behind it is dropped, where C and <code>Real.round</code> may go up</td></tr>
+<tr><td><code>Real.toString 21.0</code></td><td><code>&quot;21&quot;</code></td><td>A short text, without zeros at the end</td></tr>
+<tr><td><code>Real.toString 100000.0</code></td><td><code>&quot;1E5&quot;</code></td><td>It may take the way with an <code>E</code>. <code>Real.fmt</code> with <code>FIX</code> never does</td></tr>
+<tr><td><code>Real.toString (2.0 / 3.0)</code></td><td><code>&quot;0.666666666667&quot;</code></td><td>With twelve digits at the most</td></tr></tbody></table></div>
+<p><code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>round</code> and <code>real</code> work without the <code>Real.</code> too, and <code>real</code> is <code>Real.fromInt</code>.</p>
+<p>Most numbers with a point are held only nearly. So ask whether two are close, not whether they are the same:</p>
+<pre><b>fun</b> close (a, b) = abs (a - b) &lt; 0.001
+
+<b>fun</b> say yes = Log.line (<b>if</b> yes <b>then</b> &quot;yes&quot; <b>else</b> &quot;no&quot;)
+
+<b>fun</b> main () =
+  ( say (Real.== (0.1 + 0.2, 0.3))
+  ; say (close (0.1 + 0.2, 0.3))
+  ; Log.line (Int.toString (Real.floor (0.29 * 100.0)))
+  ; Log.line (Int.toString (Real.round (0.29 * 100.0))) )</pre>
+<pre>no
+yes
+28
+29</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Real.round 3000000000.0</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Real.floor (1.0 / 0.0)</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Real.trunc (0.0 / 0.0)</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME ~1)) 21.0</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="single-bits">Single bits</h2>
+<p>A byte is a row of eight bits, each 1 or 0. Parts often give each bit a meaning of its own: bit 0 is &quot;ready&quot;, bit 3 is
+&quot;battery low&quot;. Bit 0 is the last one and counts 1, bit 1 counts 2, bit 2 counts 4, and so on. In sixteens each sign
+stands for four bits, which is why parts are described that way.</p>
+<pre><b>fun</b> bit n = U8.shiftLeft (1, U32.fromInt n)
+
+<b>fun</b> on (byte, n) = U8.orb (byte, bit n)
+<b>fun</b> off (byte, n) = U8.andb (byte, U8.notb (bit n))
+<b>fun</b> turn (byte, n) = U8.xorb (byte, bit n)
+<b>fun</b> isOn (byte, n) = U8.andb (byte, bit n) &lt;&gt; 0
+
+<b>fun</b> bits byte = String.concat (List.tabulate (8, <b>fn</b> n =&gt; <b>if</b> isOn (byte, 7 - n) <b>then</b> &quot;1&quot; <b>else</b> &quot;0&quot;))
+
+<b>fun</b> main () =
+  ( Log.line (bits 0x81)
+  ; Log.line (bits (on (0x81, 3)))
+  ; Log.line (bits (off (0x81, 0)))
+  ; Log.line (bits (turn (0x81, 7))) )</pre>
+<pre>10000001
+10001001
+10000000
+00000001</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>U8.andb (0xF0, 0x3C)</code></td><td><code>0x30</code></td><td>1 where both have a 1</td></tr>
+<tr><td><code>U8.orb (0xF0, 0x3C)</code></td><td><code>0xFC</code></td><td>1 where one or both have a 1</td></tr>
+<tr><td><code>U8.xorb (0xF0, 0x3C)</code></td><td><code>0xCC</code></td><td>1 where the two differ</td></tr>
+<tr><td><code>U8.notb 0x0F</code></td><td><code>0xF0</code></td><td>Each 1 becomes 0, and each 0 becomes 1</td></tr>
+<tr><td><code>U8.shiftLeft (0x81, 1)</code></td><td><code>0x02</code></td><td>Moves all to the left. What falls out is gone, and 0 comes in</td></tr>
+<tr><td><code>U8.shiftRight (0x81, 1)</code></td><td><code>0x40</code></td><td>The same to the right</td></tr>
+<tr><td><code>U8.shiftRight (0x81, 8)</code></td><td><code>0</code></td><td>Eight steps or more leave nothing</td></tr>
+<tr><td><code>U8.shiftRightArithmetic (0x81, 1)</code></td><td><code>0xC0</code></td><td>To the right, and what comes in is a copy of the first bit</td></tr></tbody></table></div>
+<p>How far to move is a <code>u32</code>. A number that you write is one by itself, and an <code>int</code> with a name needs <code>U32.fromInt</code>, as in
+<code>bit</code>. None of these functions ever stops a program.</p>
+<p><code>int</code> has none of them. <code>Int.toBits</code> gives its bits as a <code>u32</code>, and <code>Int.fromBits</code> makes an <code>int</code> of them again.</p>
+<p>Many sensors send a number in two bytes, the upper one first. This puts them together, and <a href="../bytes/">Bytes</a> has a shorter
+way:</p>
+<pre><b>fun</b> joined (high, low) =
+  U16.orb (U16.shiftLeft (U16.fromInt (U8.toInt high), 8), U16.fromInt (U8.toInt low))
+
+<b>fun</b> reading (high, low) = I16.toInt (I16.fromBits (joined (high, low)))
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (reading (0x01, 0x10)))
+  ; Log.line (Int.toString (reading (0xFF, 0xF0))) )</pre>
+<pre>272
+~16</pre>
+<p>For a part whose number is never below zero, leave out <code>I16.fromBits</code> and write <code>U16.toInt (joined (high, low))</code>.</p>
+<h2 id="by-chance">By chance</h2>
+<p><code>Random</code> has one function. <code>Random.below n</code> is one of the <code>n</code> numbers from 0 to <code>n - 1</code>, each as likely as any other. So a
+throw of a die is <code>Random.below 6 + 1</code>.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Random.below 1</code></td><td><code>0</code></td><td>There is only one number below 1</td></tr>
+<tr><td><code>Random.below 6 &lt; 6</code></td><td><code>true</code></td><td>It is always below the 6</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Random.below 0</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<p><a href="../chance/">Numbers by chance</a> has more, and says what they are not good for.</p>
+<h2 id="every-function-for-whole-numbers">Every function for whole numbers</h2>
+<p>Each type has a group of functions with its name in capitals: <code>Int</code> for <code>int</code>, <code>I8</code> for <code>i8</code>, <code>U8</code> for <code>u8</code>, and so on. The
+tables show the functions with one of them, and each row holds for every group in the head of its table.
+<code>I32</code> is <code>Int</code> under a second name.</p>
+<p>These are in every group:</p>
+<div class="table"><table><thead><tr><th>With <code>Int</code>, <code>I8</code>, <code>I16</code>, <code>I64</code>, <code>U8</code>, <code>U16</code>, <code>U32</code> or <code>U64</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.max (3, 7)</code></td><td><code>7</code></td><td>The larger one</td></tr>
+<tr><td><code>Int.min (3, 7)</code></td><td><code>3</code></td><td>The smaller one</td></tr>
+<tr><td><code>Int.compare (3, 7)</code></td><td><code>LESS</code></td><td>Or <code>EQUAL</code>, or <code>GREATER</code>, for functions that sort</td></tr>
+<tr><td><code>Int.fromInt 5</code></td><td><code>5</code></td><td>Of an <code>int</code>. Stops the program at a number that does not fit</td></tr>
+<tr><td><code>Int.toInt 5</code></td><td><code>5</code></td><td>An <code>int</code>. <code>I64</code>, <code>U32</code> and <code>U64</code> stop the program at a number that does not fit</td></tr>
+<tr><td><code>Int.toLarge 5</code></td><td><code>5</code></td><td>The largest type of its family, <code>i64</code> or <code>u64</code>. Always fits</td></tr>
+<tr><td><code>Int.truncate 5</code></td><td><code>5</code></td><td>Of the largest type of its family, the lowest bits, as many as the type has. Never stops</td></tr></tbody></table></div>
+<p>These have a sign:</p>
+<div class="table"><table><thead><tr><th>With <code>Int</code>, <code>I8</code>, <code>I16</code> or <code>I64</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.toString ~5</code></td><td><code>&quot;~5&quot;</code></td><td>The number as a text</td></tr>
+<tr><td><code>Int.fromString &quot;42 cm&quot;</code></td><td><code>SOME 42</code></td><td>The number at the beginning of a text. Blanks in front and a <code>~</code>, <code>-</code> or <code>+</code> may be there</td></tr>
+<tr><td><code>Int.fromString &quot;warm&quot;</code></td><td><code>NONE</code></td><td>There is none</td></tr>
+<tr><td><code>Int.abs ~5</code></td><td><code>5</code></td><td>Without the sign. Stops the program at the lowest number of the type. <code>abs</code> is the same</td></tr>
+<tr><td><code>Int.~ 5</code></td><td><code>~5</code></td><td>The other sign. Stops there too. <code>~</code> is the same</td></tr>
+<tr><td><code>Int.sign ~5</code></td><td><code>~1</code></td><td>1 above zero, 0 at zero, ~1 below, always as an <code>int</code></td></tr>
+<tr><td><code>Int.sameSign (3, ~7)</code></td><td><code>false</code></td><td>Whether both have the same <code>sign</code></td></tr>
+<tr><td><code>Int.quot (~7, 2)</code></td><td><code>~3</code></td><td>Divides and cuts off. Stops the program at a 0, and where the lowest number is divided by ~1</td></tr>
+<tr><td><code>Int.rem (~7, 2)</code></td><td><code>~1</code></td><td>The rest of <code>quot</code>. Stops the program at a 0</td></tr>
+<tr><td><code>Int.fromLarge 5</code></td><td><code>5</code></td><td>Of an <code>i64</code>. Stops the program at a number that does not fit</td></tr>
+<tr><td><code>Int.toBits 5</code></td><td><code>5</code></td><td>The same bits as the type with a <code>u</code> of the same size</td></tr>
+<tr><td><code>Int.fromBits 5</code></td><td><code>5</code></td><td>And back</td></tr></tbody></table></div>
+<p><code>fromString</code> stops the program at a number too large for the type. A text from a person can be any length, so look at its
+<code>size</code> first.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>Int.minInt</code></td><td><code>SOME ~2147483648</code></td><td>The lowest <code>int</code></td></tr>
+<tr><td><code>Int.maxInt</code></td><td><code>SOME 2147483647</code></td><td>The largest <code>int</code></td></tr>
+<tr><td><code>Int.precision</code></td><td><code>SOME 32</code></td><td>How many bits an <code>int</code> has</td></tr>
+<tr><td><code>I8.minInt</code></td><td><code>SOME ~128</code></td><td>The lowest <code>i8</code></td></tr>
+<tr><td><code>I8.maxInt</code></td><td><code>SOME 127</code></td><td>The largest <code>i8</code></td></tr>
+<tr><td><code>I8.precision</code></td><td><code>SOME 8</code></td><td>8 bits</td></tr>
+<tr><td><code>I16.minInt</code></td><td><code>SOME ~32768</code></td><td>The lowest <code>i16</code></td></tr>
+<tr><td><code>I16.maxInt</code></td><td><code>SOME 32767</code></td><td>The largest <code>i16</code></td></tr>
+<tr><td><code>I16.precision</code></td><td><code>SOME 16</code></td><td>16 bits</td></tr>
+<tr><td><code>I64.minInt</code></td><td><code>SOME ~9223372036854775808</code></td><td>The lowest <code>i64</code></td></tr>
+<tr><td><code>I64.maxInt</code></td><td><code>SOME 9223372036854775807</code></td><td>The largest <code>i64</code></td></tr>
+<tr><td><code>I64.precision</code></td><td><code>SOME 64</code></td><td>64 bits</td></tr></tbody></table></div>
+<p>They are an <code>option</code>, so <code>valOf Int.maxInt</code> is the number itself.</p>
+<p>These have no sign:</p>
+<div class="table"><table><thead><tr><th>With <code>U8</code>, <code>U16</code>, <code>U32</code> or <code>U64</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>U8.toString 0x3C</code></td><td><code>&quot;3C&quot;</code></td><td>The number as a text, in sixteens</td></tr>
+<tr><td><code>U8.fromString &quot;3C&quot;</code></td><td><code>SOME 0x3C</code></td><td>Reads sixteens, with or without <code>0x</code> in front. Stops the program at a number too large for the type</td></tr>
+<tr><td><code>U8.fromString &quot;warm&quot;</code></td><td><code>NONE</code></td><td>There is no number</td></tr>
+<tr><td><code>U8.andb (0xC, 0xA)</code></td><td><code>0x8</code></td><td>1 where both have a 1. See <a href="#single-bits">Single bits</a></td></tr>
+<tr><td><code>U8.orb (0xC, 0xA)</code></td><td><code>0xE</code></td><td>1 where one or both have a 1</td></tr>
+<tr><td><code>U8.xorb (0xC, 0xA)</code></td><td><code>0x6</code></td><td>1 where the two differ</td></tr>
+<tr><td><code>U8.notb (U8.notb 5)</code></td><td><code>5</code></td><td>Each bit becomes the other one, and twice changes nothing</td></tr>
+<tr><td><code>U8.shiftLeft (5, 3)</code></td><td><code>40</code></td><td>Moves the bits three places to the left</td></tr>
+<tr><td><code>U8.shiftRight (40, 3)</code></td><td><code>5</code></td><td>And to the right</td></tr>
+<tr><td><code>U8.shiftRightArithmetic (40, 3)</code></td><td><code>5</code></td><td>To the right, with copies of the first bit</td></tr>
+<tr><td><code>U8.~ 5 + 5</code></td><td><code>0</code></td><td>What is missing to go round to 0. <code>~</code> is the same</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>U8.wordSize</code></td><td><code>8</code></td><td>How many bits a <code>u8</code> has</td></tr>
+<tr><td><code>U16.wordSize</code></td><td><code>16</code></td><td>Of a <code>u16</code></td></tr>
+<tr><td><code>U32.wordSize</code></td><td><code>32</code></td><td>Of a <code>u32</code></td></tr>
+<tr><td><code>U64.wordSize</code></td><td><code>64</code></td><td>Of a <code>u64</code></td></tr></tbody></table></div>
+<p>These lead from each type to every other, and give <code>NONE</code> for a number that does not fit. None is there for the type
+itself, so there is no <code>U8.toU8</code>, and <code>Int</code> has no <code>toI32</code>:</p>
+<div class="table"><table><thead><tr><th>With <code>Int</code>, <code>I8</code>, <code>I16</code>, <code>I64</code>, <code>U8</code>, <code>U16</code>, <code>U32</code> or <code>U64</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.toI8 100</code></td><td><code>SOME 100</code></td><td>An <code>i8</code>, from -128 to 127</td></tr>
+<tr><td><code>Int.toI16 100</code></td><td><code>SOME 100</code></td><td>An <code>i16</code></td></tr>
+<tr><td><code>Int.toI64 100</code></td><td><code>SOME 100</code></td><td>An <code>i64</code></td></tr>
+<tr><td><code>Int.toU8 100</code></td><td><code>SOME 100</code></td><td>A <code>u8</code></td></tr>
+<tr><td><code>Int.toU16 100</code></td><td><code>SOME 100</code></td><td>A <code>u16</code></td></tr>
+<tr><td><code>Int.toU32 100</code></td><td><code>SOME 100</code></td><td>A <code>u32</code></td></tr>
+<tr><td><code>Int.toU64 100</code></td><td><code>SOME 100</code></td><td>A <code>u64</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>With <code>U32</code>, <code>I8</code>, <code>I16</code>, <code>I64</code>, <code>U8</code>, <code>U16</code> or <code>U64</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>U32.toI32 100</code></td><td><code>SOME 100</code></td><td>An <code>int</code>. <code>U32.toInt</code> gives it without the <code>SOME</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.toI8 200</code></td><td><code>NONE</code></td><td>An <code>i8</code> ends at 127</td></tr>
+<tr><td><code>Int.toU16 ~1</code></td><td><code>NONE</code></td><td>None of the types with a <code>u</code> goes below zero</td></tr></tbody></table></div>
+<h2 id="every-function-for-numbers-with-a-point">Every function for numbers with a point</h2>
+<p><code>Real</code> is for <code>real</code>, and <code>F32</code> has the same functions for <code>f32</code>. <code>F64</code> is <code>Real</code> under a second name.</p>
+<div class="table"><table><thead><tr><th>With <code>Real</code> or <code>F32</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Real.fromInt 3</code></td><td><code>3.0</code></td><td>Of an <code>int</code>, the nearest there is</td></tr>
+<tr><td><code>Real.fromLargeInt 3</code></td><td><code>3.0</code></td><td>Of an <code>i64</code>, the nearest there is</td></tr>
+<tr><td><code>Real.floor 2.5</code></td><td><code>2</code></td><td>The <code>int</code> below. This and the next three stop the program where no <code>int</code> is near</td></tr>
+<tr><td><code>Real.ceil 2.5</code></td><td><code>3</code></td><td>The <code>int</code> above</td></tr>
+<tr><td><code>Real.trunc ~2.5</code></td><td><code>~2</code></td><td>The <code>int</code> that is left without what is behind the point</td></tr>
+<tr><td><code>Real.round 3.5</code></td><td><code>4</code></td><td>The nearest <code>int</code>, and of two the even one</td></tr>
+<tr><td><code>Real.toString 2.5</code></td><td><code>&quot;2.5&quot;</code></td><td>The number as a text, with twelve digits at the most, and nine of an <code>f32</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 2)) 2.5</code></td><td><code>&quot;2.50&quot;</code></td><td>With so many places behind the point. Stops the program at a count below 0, or one so large that the text finds no room</td></tr>
+<tr><td><code>Real.fmt (StringCvt.SCI (SOME 2)) 2500.0</code></td><td><code>&quot;2.50E3&quot;</code></td><td>With one digit in front of the point, and how far to move it. Stops as <code>FIX</code> does</td></tr>
+<tr><td><code>Real.max (1.5, 2.5)</code></td><td><code>2.5</code></td><td>The larger one</td></tr>
+<tr><td><code>Real.min (1.5, 2.5)</code></td><td><code>1.5</code></td><td>The smaller one</td></tr>
+<tr><td><code>Real.abs ~2.5</code></td><td><code>2.5</code></td><td>Without the sign. <code>abs</code> is the same</td></tr>
+<tr><td><code>Real.~ 2.5</code></td><td><code>~2.5</code></td><td>The other sign. <code>~</code> is the same</td></tr>
+<tr><td><code>Real.== (0.5, 0.5)</code></td><td><code>true</code></td><td>Whether both are the same. See <a href="#numbers-with-a-point">close</a></td></tr>
+<tr><td><code>Real.!= (0.5, 0.5)</code></td><td><code>false</code></td><td>Whether they differ</td></tr>
+<tr><td><code>Real.compareReal (1.5, 2.5)</code></td><td><code>IEEEReal.LESS</code></td><td>Or <code>IEEEReal.EQUAL</code>, <code>IEEEReal.GREATER</code>, and <code>IEEEReal.UNORDERED</code> where one is <code>nan</code></td></tr>
+<tr><td><code>Real.isNan (0.0 / 0.0)</code></td><td><code>true</code></td><td>Whether it is <code>nan</code></td></tr>
+<tr><td><code>Real.isFinite (1.0 / 0.0)</code></td><td><code>false</code></td><td>Whether it is a number, neither <code>nan</code> nor <code>inf</code> nor <code>~inf</code></td></tr>
+<tr><td><code>Real.signBit ~2.5</code></td><td><code>true</code></td><td>Whether it has the sign <code>~</code>, which <code>~0.0</code> has too</td></tr>
+<tr><td><code>Real.toString Real.nan</code></td><td><code>&quot;nan&quot;</code></td><td>No number at all</td></tr>
+<tr><td><code>Real.toString Real.posInf</code></td><td><code>&quot;inf&quot;</code></td><td>Above every number</td></tr>
+<tr><td><code>Real.toString Real.negInf</code></td><td><code>&quot;~inf&quot;</code></td><td>Below every number</td></tr>
+<tr><td><code>Real.fromBits (Real.toBits 2.5)</code></td><td><code>2.5</code></td><td>The bits that hold the number, a <code>u64</code> of a <code>real</code> and a <code>u32</code> of an <code>f32</code>, and back</td></tr>
+<tr><td><code>Real.radix</code></td><td><code>2</code></td><td>It is held in twos</td></tr></tbody></table></div>
+<p>In <code>max</code> and <code>min</code> a <code>nan</code> loses against every number. With <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code> and <code>Real.==</code> a <code>nan</code> gives
+<code>false</code>, even beside itself.</p>
+<p>Here the two differ:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>F32.fromReal 21.7</code></td><td><code>21.7</code></td><td>An <code>f32</code> of a <code>real</code>, the nearest there is</td></tr>
+<tr><td><code>Real.toString (F32.toLarge 21.7)</code></td><td><code>&quot;21.7000007629&quot;</code></td><td>A <code>real</code> of an <code>f32</code>. The 21.7 was held with fewer digits</td></tr>
+<tr><td><code>Real.toLarge 21.7</code></td><td><code>21.7</code></td><td>Changes nothing</td></tr>
+<tr><td><code>Real.precision</code></td><td><code>53</code></td><td>How many bits hold the digits, about 15 of them</td></tr>
+<tr><td><code>F32.precision</code></td><td><code>24</code></td><td>About 7 digits</td></tr>
+<tr><td><code>Real.toString Real.maxFinite</code></td><td><code>&quot;1.79769313486E308&quot;</code></td><td>The largest <code>real</code></td></tr>
+<tr><td><code>F32.toString F32.maxFinite</code></td><td><code>&quot;3.4028235E38&quot;</code></td><td>The largest <code>f32</code></td></tr>
+<tr><td><code>Real.toString Real.minPos</code></td><td><code>&quot;5E~324&quot;</code></td><td>The smallest <code>real</code> above zero</td></tr>
+<tr><td><code>F32.toString F32.minPos</code></td><td><code>&quot;1E~45&quot;</code></td><td>The smallest <code>f32</code> above zero</td></tr>
+<tr><td><code>Real.toString Real.minNormalPos</code></td><td><code>&quot;2.22507385851E~308&quot;</code></td><td>The smallest <code>real</code> that still has all its digits</td></tr>
+<tr><td><code>F32.toString F32.minNormalPos</code></td><td><code>&quot;1.1754944E~38&quot;</code></td><td>And the smallest <code>f32</code> that has them</td></tr></tbody></table></div>
+<p>There is no function yet that reads a number with a point out of a text.
+<a href="../text/#a-number-out-of-a-text">Text</a> has one that you can copy.</p>
+<h2 id="every-function-of-math">Every function of <code>Math</code></h2>
+<p>They take and give a <code>real</code>. None of them ever stops a program. <code>F32.Math</code> has the same six for <code>f32</code>, and <code>Real.Math</code> is
+<code>Math</code> under a second name.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Math.sin 1.0</code></td><td><code>0.841470984808</code></td><td>The sine of an angle</td></tr>
+<tr><td><code>Math.cos 1.0</code></td><td><code>0.540302305868</code></td><td>The cosine</td></tr>
+<tr><td><code>Math.atan2 (1.0, 1.0)</code></td><td><code>0.785398163397</code></td><td>The angle of a point, from how far up it lies and how far to the right</td></tr>
+<tr><td><code>Math.pow (2.0, 10.0)</code></td><td><code>1024.0</code></td><td>2 multiplied with itself ten times</td></tr>
+<tr><td><code>Math.pow (9.0, 0.5)</code></td><td><code>3.0</code></td><td>The square root</td></tr>
+<tr><td><code>Math.exp 1.0</code></td><td><code>2.71828182846</code></td><td>e to the power of a number</td></tr>
+<tr><td><code>Math.ln 10.0</code></td><td><code>2.30258509299</code></td><td>The other way round: which power of e gives 10</td></tr>
+<tr><td><code>Real.toString (Math.ln 0.0)</code></td><td><code>&quot;~inf&quot;</code></td><td>Below every number</td></tr>
+<tr><td><code>Real.toString (Math.ln ~1.0)</code></td><td><code>&quot;nan&quot;</code></td><td>A number below zero has none</td></tr>
+<tr><td><code>Real.toString (Math.pow (~9.0, 0.5))</code></td><td><code>&quot;nan&quot;</code></td><td>Nor has it a square root</td></tr></tbody></table></div>
+<p>With an <code>f32</code> there are fewer digits:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>F32.Math.sin 1.0</code></td><td><code>0.84147096</code></td><td>The sine</td></tr>
+<tr><td><code>F32.Math.cos 1.0</code></td><td><code>0.5403023</code></td><td>The cosine</td></tr>
+<tr><td><code>F32.Math.atan2 (1.0, 1.0)</code></td><td><code>0.7853982</code></td><td>The angle of a point</td></tr>
+<tr><td><code>F32.Math.pow (2.0, 10.0)</code></td><td><code>1024.0</code></td><td>2 multiplied with itself ten times</td></tr>
+<tr><td><code>F32.Math.exp 1.0</code></td><td><code>2.7182817</code></td><td>e to the power of a number</td></tr>
+<tr><td><code>F32.Math.ln 10.0</code></td><td><code>2.3025851</code></td><td>Which power of e gives 10</td></tr></tbody></table></div>
+<p>Angles are not in degrees. Half a turn is 180 degrees, and here it is π. No function gives π, but <code>atan2</code> can:</p>
+<pre><b>val</b> pi = 4.0 * Math.atan2 (1.0, 1.0)
+
+<b>fun</b> radians degrees = degrees * pi / 180.0
+
+<b>fun</b> main () =
+  ( Log.line (Real.toString pi)
+  ; Log.line (Real.toString (Math.sin (radians 30.0)))
+  ; Log.line (Real.toString (Math.atan2 (3.0, 4.0) * 180.0 / pi)) )</pre>
+<pre>3.14159265359
+0.5
+36.8698976458</pre>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>U8.fromInt 5 + 256</code></td><td><code>this literal is outside the range of u8, 0 to 255</code></td><td><code>U8.toInt 5 + 256</code></td></tr>
+<tr><td><code>U8.toInt 5 + (5 : u8)</code></td><td><code>`U8.toInt` makes an int of a u8</code></td><td><code>U8.toInt 5 + U8.toInt 5</code></td></tr>
+<tr><td><code>0xFFFFFFFF</code></td><td><code>this literal is outside the range of int, -2147483648 to 2147483647</code></td><td><code>(0xFFFFFFFF : u32)</code></td></tr>
+<tr><td><code>Int.andb (a, 1)</code></td><td><code>`Int` has no `andb`</code></td><td><code>U32.andb (Int.toBits a, 1)</code></td></tr>
+<tr><td><code>U8.fromLarge a</code></td><td><code>an unsigned structure has no `fromLarge`, because SML's keeps the low bits: `truncate` does that</code></td><td><code>U8.truncate a</code></td></tr>
+<tr><td><code>3 * 1.5</code></td><td><code>a whole number is written with a point there, as 3.0 for 3</code></td><td><code>3.0 * 1.5</code></td></tr>
+<tr><td><code>Real.toString 5</code></td><td><code>a real is written with a point, as 2.0; `Real.fromInt` makes a real of an int</code></td><td><code>Real.toString 5.0</code></td></tr>
+<tr><td><code>7.5 mod 2.0</code></td><td><code>`mod` does not apply to real</code></td><td><code>7.5 - 2.0 * Real.fromInt (Real.floor (7.5 / 2.0))</code></td></tr>
+<tr><td><code>Real.compare (a, 1.0)</code></td><td><code>`Real.compare` is not offered, since it fails on a NaN: `Real.compareReal` cannot</code></td><td><code>Real.compareReal (a, 1.0)</code></td></tr>
+<tr><td><code>Real.sign a</code></td><td><code>`Real.sign` is not offered, since it fails on a NaN</code></td><td><code>Real.compareReal (a, 0.0)</code></td></tr>
+<tr><td><code>Math.sqrt a</code></td><td><code>`Math` has no `sqrt`</code></td><td><code>Math.pow (a, 0.5)</code></td></tr>
+<tr><td><code>Math.pi</code></td><td><code>`Math` has no `pi`</code></td><td><code>4.0 * Math.atan2 (1.0, 1.0)</code></td></tr></tbody></table></div>
+<p>Put a point between two digits: neither <code>.5</code> nor <code>5.</code> is a number, and <code>0.5</code> and <code>5.0</code> are. There is no way to write a
+number in twos, as <code>0b101</code>, nor one with signs between its digits, as <code>1_000</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

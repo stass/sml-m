@@ -1,0 +1,181 @@
+/* The pages of the guide, over the looks of page.css: the bar of sections, the headings
+   of a page beside its text, and the text. */
+
+.guide > header { align-items: end; padding-top: 24px; padding-bottom: 30px; }
+.guide .name { display: block; width: fit-content; }
+.guide .name:hover { background: none; }
+.guide .name:hover .wordmark { fill: var(--red); }
+.guide .wordmark { width: 190px; }
+.guide nav { grid-column: 2 / -1; flex-wrap: wrap; gap: 0 30px; margin: 0; font-size: 18px; }
+/* The section that the page is in has the slant of the name before it. */
+nav [aria-current]::before { content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 5px; background: var(--red); clip-path: polygon(0 100%, 58% 0, 100% 0, 42% 100%); vertical-align: -1px; }
+
+/* For who goes by key: past the bar and the headings. */
+.skip { position: absolute; left: 32px; top: -60px; z-index: 1; background: var(--ink); color: var(--sun); padding: 8px 14px; font-weight: 700; }
+.skip:focus { top: 0; }
+
+.contents { grid-column: 1; align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow: auto; border-top: 4px solid var(--ink); padding-top: 10px; font-size: 15px; }
+.contents summary { font-weight: 700; cursor: pointer; }
+.contents ul { list-style: none; padding: 0; margin-top: 6px; }
+.contents li { border-top: 1px solid var(--ink); }
+.contents a { display: block; padding: 5px 0 6px; text-decoration: none; }
+/* Beside the text the headings are always there, and nothing opens or closes them. */
+@media (min-width: 1101px) { @supports selector(::details-content) {
+  .guide .contents::before { content: "On this page"; font-weight: 700; }
+  .guide .contents summary { display: none; }
+  .guide .contents ::details-content { content-visibility: visible; display: block; height: auto; }
+} }
+
+article { grid-column: 2 / -1; min-width: 0; padding-bottom: 40px; font-size: 17px; line-height: 1.55; }
+article > :is(p, ul, ol) { max-width: 44em; }
+article > * + * { margin-top: 16px; }
+article h1 { font-size: 72px; line-height: .9; max-width: 14em; text-wrap: balance; }
+article h1 + * { margin-top: 24px; }
+article h2 { font-size: 40px; margin-top: 52px; border-top: 4px solid var(--ink); padding-top: 14px; max-width: none; }
+article h3 { font-size: 20px; margin-top: 32px; }
+article :is(ul, ol) { padding-left: 26px; }
+article li + li { margin-top: 7px; }
+article li > :is(p, pre, ul, ol, .table) { margin-top: 10px; }
+article ul > li::marker { content: "/  "; color: var(--red); font: 900 18px Shoulders, Impact, sans-serif; }
+article ol > li::marker { font-weight: 700; }
+/* Code in a line of text, and a program.  What is wider than the page goes sideways in its
+   own box. */
+article :not(pre) > code { background: var(--pale); padding: 1px 4px; font-size: .84em; line-height: inherit; overflow-wrap: anywhere; }
+article pre:where(:not(.try *, .sheet *)) { overflow: auto; background: var(--pale); border-top: 4px solid var(--ink); padding: 12px 16px 14px; max-width: 748px; font-size: 13.5px; line-height: 20px; tab-size: 2; }
+/* What the reader knows and the same in SML/M, side by side where the text has the whole width. */
+@media (min-width: 1240px) {
+  pre.before:has(+ pre) { float: left; width: calc(50% - 10px); margin-bottom: 16px; }
+  pre.before + pre { margin-left: calc(50% + 10px); max-width: none; }
+  pre.before + pre + * { clear: both; }
+}
+article :is(h1, h2):not(pre) > code { background: none; padding: 0; font: inherit; }
+article a code { text-decoration: inherit; }
+article a:hover code { background: none; }
+.table { overflow: auto; }
+article table { border-collapse: collapse; font-size: 15px; line-height: 1.45; border-bottom: 2px solid var(--ink); }
+article th { text-align: left; vertical-align: bottom; border-bottom: 4px solid var(--ink); }
+article td { vertical-align: top; border-top: 1px solid var(--ink); }
+article :is(th, td) { padding: 7px 18px 8px 0; min-width: 7em; max-width: 34em; }
+article :is(th, td):last-child { padding-right: 0; }
+article table code { overflow-wrap: normal; }
+article img { display: block; width: 176px; height: auto; }
+
+.guide > footer.row { display: flex; flex-wrap: wrap; gap: 4px 30px; border-top: 4px solid var(--ink); padding-top: 18px; padding-bottom: 40px; font-size: 15px; }
+
+@media (max-width: 1240px) {
+  .guide > header .name { grid-column: 1 / span 3; }
+  .guide nav { grid-column: 4 / -1; }
+  .contents { grid-column: 1 / span 3; }
+  article { grid-column: 4 / -1; }
+}
+/* A page whose steps run in it.  A step is its program, which is the editor, with Run below
+   it, then its board and what the program says.  Until the page's script is there nothing can
+   be pressed, and the step is its program and its picture. */
+.tutorial article img { width: 336px; max-width: 100%; }
+.try { display: flex; flex-direction: column; margin-bottom: 34px; }
+.tutorial .sheet { order: 0; height: auto; max-width: 748px; --letters: 13.5px; }
+/* It has the red edge while it runs. */
+.try:has(.go.on) .sheet { border-top-color: var(--red); }
+.tutorial .program { flex: none; max-height: none; }
+.tutorial .project { display: block; border: 0; padding: 0; --pad: 14px; overflow: auto; }
+.tutorial details.project { border-top: 2px solid var(--ink); }
+.project summary { padding: 7px 14px 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.project summary:hover { background: var(--ink); color: var(--sun); }
+.tutorial .scroll { max-height: none; --pad: 6px 14px 14px; }
+.tutorial .scroll .bad { margin: 0 -14px; padding: 0 14px; }
+.tutorial:not(.runs) .try > :is(.act, .out), .tutorial:not(.runs) .sheet details { display: none; }
+/* Run is at the foot of the window while its program is in sight above it, and on it stands
+   why it ran nothing.  A caret, a key's focus or a marked line that the browser brings into
+   view comes clear of both; the words themselves have their own place. */
+html:has(.try) { --run: 61px; --covered: 80px; scroll-padding-bottom: var(--covered); }
+html:has(.refused) { --covered: calc(30vh + 80px); }
+.try .act { order: 1; position: sticky; bottom: 0; z-index: 2; background: var(--sun); display: flex; gap: 20px; align-items: center; margin: 4px 0 0; padding: 8px 0; min-height: var(--run); }
+.try .go { font-size: 30px; padding: 6px 26px 9px; }
+.try .act :is(.keys, .ways, .ways button) { margin: 0; }
+.try .act .keys { max-width: none; min-height: 0; font-size: 13px; }
+.try .ways:has([hidden]) { display: none; }
+/* The board, and before it runs the step's picture, which is the same drawing in the same
+   size.  A step says how many sliders its parts have, which have their room from the start.
+   No board is higher than the window. */
+.try .place { order: 2; width: min(100%, 560px, 110vh); margin-top: 12px; scroll-margin: 12px 0; --room: 0px; }
+.high .place { width: min(100%, 420px, 66vh); }
+[data-board=interstate75w] > .place { width: min(100%, 92vh); }
+.one-slider .place { --room: 38px; }
+.two-sliders .place { --room: 66px; }
+.tutorial .place img { width: 100%; margin-bottom: var(--room); }
+.place:has(#stage) > img, #stage { display: none; }
+.place > #stage { display: block; }
+#stage #board { margin-top: 0; }
+#stage #board svg { overflow: hidden; }
+#stage .below { min-height: var(--room); margin-top: 0; padding-top: 10px; }
+#stage .below:not(:has(label:not([hidden]))) { padding-top: 0; }
+.try .out { order: 3; max-width: 748px; min-height: 68px; margin-top: 12px; scroll-margin-bottom: calc(-1 * var(--covered)); }
+.refused .out { order: 0; position: sticky; bottom: var(--run); z-index: 2; background: var(--sun); max-height: 30vh; min-height: 0; padding-bottom: 6px; }
+.tutorial .sheet .bad { scroll-margin-top: 24px; }
+.absent { border: 4px solid var(--red); padding: 10px 14px; font-weight: 700; margin-bottom: 16px; }
+/* No room beside the text: the headings stand before it, closed. */
+@media (max-width: 1100px) {
+  .guide > .row { display: block; }
+  .guide > header { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: center; }
+  .contents { position: static; max-height: none; margin-bottom: 26px; border-bottom: 1px solid var(--ink); padding-bottom: 8px; }
+}
+@media (max-width: 760px) {
+  .guide > header { padding-top: 16px; padding-bottom: 14px; }
+  .guide .wordmark { width: 130px; }
+  .guide nav { order: 0; width: 100%; justify-content: space-between; gap: 0 10px; font-size: 16px; }
+  .contents summary, .contents a { padding: 12px 0; }
+  article h1 { font-size: 46px; }
+  article h2 { font-size: 34px; margin-top: 40px; }
+  article { font-size: 16px; }
+  article img { width: 104px; }
+  article pre:where(:not(.try *, .sheet *)) { font-size: 13px; padding: 10px 12px 12px; }
+  .tutorial .sheet { --letters: 16px; }
+  .one-slider .place { --room: 58px; }
+  .two-sliders .place { --room: 102px; }
+  #stage .below { padding-top: 14px; }
+  html:has(.try) { --run: 64px; }
+  .try .act .keys { display: none; }
+  .try .go { flex: 1; min-height: 48px; }
+  .project summary { padding: 11px 14px 12px; }
+}
+/* The pins of a board: its picture, and beside it the card of the pin that was pressed.  A
+   press is a link to the card, so it needs no script, and the address keeps the pin. */
+
+.pins { --wide: 400px; position: relative; display: grid; grid-template-columns: var(--wide) minmax(0, 1fr); gap: 0 28px; align-items: start; max-width: 860px; }
+.pins .edge, .marks { display: block; width: 100%; max-width: var(--wide); height: auto; }
+.edge.alone { width: 100%; max-width: 340px; }
+.edge a:hover rect:first-child { fill: var(--ink); fill-opacity: .14; }
+.edge a:focus-visible { outline: 0; }
+.edge a:focus-visible rect:first-child { stroke: var(--ink); stroke-width: 2.5; }
+.marks { position: absolute; top: 0; left: 0; fill: none; pointer-events: none; }
+.marks .this { stroke: var(--red); stroke-width: 3.5; }
+.marks .shares { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
+
+.cards { border-top: 4px solid var(--ink); padding-top: 10px; }
+.card { display: none; }
+.card:has(:target) { display: block; }
+.cards:has(:target) .ask { display: none; }
+.card section { scroll-margin-top: 24px; }
+.card h3 { font: 900 44px/1 Shoulders, Impact, sans-serif; margin: 0; }
+.card .place { font-weight: 700; margin-top: 4px; }
+.card dl { margin: 0; }
+.card dt { font-size: 15px; border-top: 1px solid var(--ink); margin-top: 8px; padding-top: 6px; }
+.card dd { margin: 3px 0 0; }
+.card dd code { display: block; width: fit-content; max-width: 100%; font-size: 13px; }
+.card dd > span { display: block; font-size: 14px; line-height: 1.4; margin-top: 3px; color: var(--note); }
+.close, #closed { display: none; }
+
+/* On a narrow page the card lies over the foot of the window, and the picture stays where
+   it is. */
+@media (max-width: 760px) {
+  .pins { display: flex; flex-direction: column; gap: 14px; }
+  .cards { order: -1; width: 100%; padding-top: 8px; }
+  /* It keeps its room, so that the picture below it does not move. */
+  .cards:has(:target) .ask { display: block; visibility: hidden; }
+  .marks { top: auto; bottom: 0; }
+  .card section { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; background: var(--sun); border-top: 4px solid var(--ink); padding: 10px 16px 18px; }
+  /* What the browser brings into sight, as by the Tab key, comes to lie above the card. */
+  :root:has(.card :target) { scroll-padding-bottom: 42vh; }
+  #closed { display: block; position: fixed; top: 0; }
+  .close { display: block; position: absolute; top: 4px; right: 8px; padding: 12px 8px; }
+}

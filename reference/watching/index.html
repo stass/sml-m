@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Be told by a device in the place of asking it | SML/M</title>
+<meta name="description" content="Let a device send your process a message when it is ready or has changed, in the place of asking it again and again.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/watching/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#when-a-device-has-something-to-say">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  
+  <article>
+<h1 id="when-a-device-has-something-to-say">When a device has something to say</h1>
+<p>A color LED takes a moment to pass a picture on: while it does, <code>ColorLed.set</code> and
+<code>ColorLed.show</code> answer <code>Busy</code> and change nothing. A program that draws at each tick of a
+timer needs no more than that, since its next tick draws again. One that draws only when
+something happens would keep the old color. It <b>watches</b> the LED:</p>
+<pre><b>datatype</b> message = Show <b>of</b> u32 | Ready
+
+<b>fun</b> draw (led, color) =
+  ( ColorLed.set (led, 0, color)
+  ; ColorLed.show led )
+
+<b>fun</b> light (led, inbox, color) =
+  <b>case</b> Process.receive inbox <b>of</b>
+    Show next =&gt; (draw (led, next); light (led, inbox, next))
+  | Ready =&gt; (draw (led, color); light (led, inbox, color))
+
+<b>fun</b> main ({led : ColorLed.strip}, inbox) =
+  ( Process.watch (led, inbox, Ready)
+  ; light (led, inbox, Color.rgb (255, 0, 0)) )</pre>
+<p>The project file names the LED, here the one that a KB2040 has on it:</p>
+<pre><b>[devices]</b>
+led = &quot;NEOPIXEL&quot;</pre>
+<p><code>Process.watch (device, inbox, message)</code> puts the message into the process's own mailbox
+once at the start, and then each time when an operation that the device refused is worth
+another attempt. So the last color that arrived is always shown in the end, and once it
+is, nothing more comes. The rule is short: <b>who draws at a tick needs no watch; who
+draws at an event watches the device.</b></p>
+<ul>
+<li>It works for a device of any kind. For a <a href="../buttons/">button</a> the message says that
+the pin has changed since the program last read it. A device that never refuses or
+changes anything, such as a pin that is only an output, sends the first message and
+no other.</li>
+<li>The message says only &quot;try again&quot;. What there is, the operation tells.</li>
+<li>Messages of one watch that wait in the mailbox are one.</li>
+<li>A device has one watch. A second <code>Process.watch</code> of it takes the place of the first.</li>
+<li><code>Process.watch</code> answers a token, with which <code>Process.cancel</code> ends the watch.</li>
+</ul>
+<p>Each watch needs one of the process's <code>registrations</code>. A project file that does not
+mention them gets one for each device that the process could watch, beside those for its
+timers, monitors and answers. One that states fewer is told at the build, since a process that
+watches them all would stop with the fault <code>Quota</code>:</p>
+<pre>lamp.toml:7:1: [[process]] registrations is 1, and the class is handed 2 of a kind of device
+that the program watches, each watch taking one: a process that watches them all stops with
+Quota; write registrations = 2, and one more for each timer, monitor and reply target, or remove the
+line and the build writes it</pre>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

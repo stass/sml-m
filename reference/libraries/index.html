@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libraries for sensors, screens and motors | SML/M</title>
+<meta name="description" content="Every library that comes with SML/M, for which part it is, and every function of those that have no page of their own.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/libraries/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#libraries">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#take-one">Take one</a></li>
+<li><a href="#a-dht22">A DHT22</a></li>
+<li><a href="#two-sensors-of-motion">Two sensors of motion</a></li>
+<li><a href="#what-went-wrong-in-words">What went wrong, in words</a></li>
+<li><a href="#when-a-program-stops-in-a-library">When a program stops in a library</a></li>
+<li><a href="#the-pulse-of-a-servo">The pulse of a servo</a></li>
+<li><a href="#the-dots-of-a-picture">The dots of a picture</a></li>
+<li><a href="#a-part-that-no-library-knows">A part that no library knows</a></li>
+<li><a href="#what-dht11-and-dht22-stand-on">What <code>dht11</code> and <code>dht22</code> stand on</a></li>
+<li><a href="#the-letters-of-a-screen">The letters of a screen</a></li></ul></details></div>
+  <article>
+<h1 id="libraries">Libraries</h1>
+<p>A library is a ready-made part of a program: it knows a sensor, a motor or a screen, so that your program need not.
+These come with SML/M, and there is nothing to download. This page has all of them, and what is said of them on no other
+page. It is for looking things up. Two others are for reading:</p>
+<ul>
+<li><a href="../programs-with-libraries/">Programs with libraries</a> begins with a program for one part, and goes on to two and to work
+that goes on beside the rest.</li>
+<li><a href="../writing-a-library/">Writing a library</a> is for a part that none of these knows.</li>
+</ul>
+<p><a href="../../boards/tried/">What was tried</a> says which of them a real board has run, and with which part.</p>
+<div class="table"><table><thead><tr><th>Library</th><th>For</th><th>Its page</th></tr></thead>
+<tbody><tr><td><code>bme280</code></td><td>A sensor of temperature, humidity and the pressure of the air</td><td><a href="../climate/#a-bme280-the-pressure-of-the-air-too">Temperature and humidity</a></td></tr>
+<tr><td><code>button</code></td><td>A button, each press once</td><td><a href="../buttons/">Reading a button</a></td></tr>
+<tr><td><code>dht11</code>, <code>dht22</code></td><td>Two sensors of temperature and humidity</td><td><a href="../climate/">Temperature and humidity</a>, and <a href="#a-dht22">below</a></td></tr>
+<tr><td><code>ds3231</code></td><td>A clock with a battery</td><td><a href="../clock/">The date and the time</a></td></tr>
+<tr><td><code>grid</code></td><td>The 25 LEDs of a micro:bit</td><td><a href="../devices/#leds-in-rows-and-columns">LEDs in rows and columns</a></td></tr>
+<tr><td><code>hcsr04</code></td><td>A sensor of distance</td><td><a href="../distance/">Measuring a distance</a></td></tr>
+<tr><td><code>joystick</code></td><td>A thumb joystick, how far it is pushed</td><td><a href="../analog/#a-thumb-joystick">Reading a voltage</a></td></tr>
+<tr><td><code>keyboard</code></td><td>The keyboard of a T-Deck</td><td><a href="../keyboard/">Reading a keyboard</a></td></tr>
+<tr><td><code>lcd</code></td><td>Letters on a display of two or four lines</td><td><a href="../lcd/">Letters on a character display</a></td></tr>
+<tr><td><code>lsm303agr</code></td><td>The motion sensor in a micro:bit</td><td><a href="../../boards/microbit/#a-marble-that-rolls">A marble that rolls</a>, and <a href="#two-sensors-of-motion">below</a></td></tr>
+<tr><td><code>motor</code>, <code>robot</code>, <code>servo</code></td><td>Things that move</td><td><a href="../motors/">Servos, motors and a robot</a>, and <a href="#the-pulse-of-a-servo">below</a></td></tr>
+<tr><td><code>mpu6050</code></td><td>A sensor of motion</td><td><a href="../i2c/#a-sensor-of-motion">Sensors on two wires</a>, and <a href="#two-sensors-of-motion">below</a></td></tr>
+<tr><td><code>stepper</code></td><td>A stepper motor, by degrees</td><td><a href="../motors/#a-stepper-motor">Servos, motors and a robot</a></td></tr>
+<tr><td><code>screen</code></td><td>Text and pictures on a small screen</td><td><a href="../screens/">Small screens</a>, and <a href="#the-dots-of-a-picture">below</a></td></tr>
+<tr><td><code>sound</code></td><td>Effects on a T-Deck's own speaker</td><td><a href="../sounds/">Sounds from a T-Deck's speaker</a></td></tr>
+<tr><td><code>strip</code></td><td>A strip or a panel of color LEDs</td><td><a href="../color-leds/">A strip of color LEDs</a></td></tr>
+<tr><td><code>tone</code></td><td>A tune on a small speaker</td><td><a href="../tones/">Playing a tune</a></td></tr>
+<tr><td><code>veml7700</code></td><td>A sensor of light</td><td><a href="../light/">Measuring light</a></td></tr>
+<tr><td><code>registers</code></td><td>A part on two wires that no library knows</td><td><a href="../i2c/#a-parts-registers-in-one-call">A part's registers</a>, and <a href="#a-part-that-no-library-knows">below</a></td></tr>
+<tr><td><code>dht</code></td><td>What <code>dht11</code> and <code>dht22</code> share</td><td><a href="#what-dht11-and-dht22-stand-on">Below</a></td></tr>
+<tr><td><code>spleen</code></td><td>The letters of <code>screen</code></td><td><a href="#the-letters-of-a-screen">Below</a></td></tr></tbody></table></div>
+<h2 id="take-one">Take one</h2>
+<p>Name the library in the first line of the project file. The program then has a group of functions with the library's name,
+its first letter a capital: <code>Dht22</code> for <code>dht22</code>. To try the examples of this page, make a project:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>. Put the project file that stands in front of the example there, and the example into
+<code>try.sml</code>, in the place of all that is there:</p>
+<pre>libraries = [&quot;dht22&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }</pre>
+<pre><b>fun</b> main {climate : Dht22.sensor} =
+  ( Process.sleep (Time.fromSeconds 2)
+  ; <b>case</b> Dht22.read climate <b>of</b>
+      Ok {temperature, humidity} =&gt;
+        ( Log.line (Int.toString temperature ^ &quot; thousandths of a degree&quot;)
+        ; Log.line (Int.toString humidity ^ &quot; thousandths of a percent&quot;) )
+    | Err error =&gt; Log.line (Dht22.explain error) )</pre>
+<pre>35100 thousandths of a degree
+65200 thousandths of a percent</pre>
+<p><code>smlm run</code> puts it on the board and shows each line behind <code>main:</code>, which this page leaves out.</p>
+<p><b>The examples were run beside made-up parts, not on a board.</b> So their numbers are those of the made-up parts.
+The rows of the tables name these devices:</p>
+<div class="table"><table><thead><tr><th>In the rows</th><th>Its line in the project file</th><th>Its type</th></tr></thead>
+<tbody><tr><td><code>climate</code></td><td><code>climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }</code></td><td><code>Dht22.sensor</code></td></tr>
+<tr><td><code>imu</code></td><td><code>imu = { at = &quot;I2C&quot;, address = 0x68 }</code></td><td><code>Mpu6050.sensor</code></td></tr>
+<tr><td><code>inside</code></td><td><code>inside = { at = &quot;INTERNAL&quot;, address = 0x19 }</code></td><td><code>Lsm303agr.sensor</code></td></tr></tbody></table></div>
+<h2 id="a-dht22">A DHT22</h2>
+<p>The functions are those of the DHT11, whose <a href="../climate/">page</a> says how each waits and how the sensor is wired.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Dht22.celsius climate</code></td><td><code>35</code></td><td>The temperature in whole degrees Celsius. Waits until there is one</td></tr>
+<tr><td><code>Dht22.fahrenheit climate</code></td><td><code>95</code></td><td>In degrees Fahrenheit</td></tr>
+<tr><td><code>Dht22.percent climate</code></td><td><code>65</code></td><td>The humidity in percent</td></tr>
+<tr><td><code>Dht22.read climate</code></td><td><code>Ok {temperature = 35100, humidity = 65200}</code></td><td>Both of one measurement, in thousandths. Asks once, and gives an <code>Err</code> where that fails. Wait two seconds before it</td></tr>
+<tr><td><code>Dht22.explain Dht22.NoAnswer</code></td><td><code>&quot;no DHT22 answers: look at its three wires, and whether it is a DHT11&quot;</code></td><td>What to look at, for a person</td></tr></tbody></table></div>
+<h2 id="two-sensors-of-motion">Two sensors of motion</h2>
+<p><code>mpu6050</code> and <code>lsm303agr</code> have the same functions. Each number says how the sensor is pulled along one of its three axes, in
+thousandths of the earth's pull.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Mpu6050.acceleration imu</code></td><td><code>{x = 0, y = 0, z = 1000}</code></td><td>Starts the sensor and reads it. Waits until it answers</td></tr>
+<tr><td><code>Lsm303agr.acceleration inside</code></td><td><code>{x = 500, y = 0, z = 866}</code></td><td>The same for the sensor in a micro:bit</td></tr>
+<tr><td><code>Mpu6050.g</code></td><td><code>1000</code></td><td>The earth's pull, as the numbers count it</td></tr>
+<tr><td><code>Lsm303agr.g</code></td><td><code>1000</code></td><td>The same</td></tr></tbody></table></div>
+<p>A program that reads often starts the sensor once, with <code>start</code>, and hands <code>read</code> what that gave:</p>
+<pre>libraries = [&quot;lsm303agr&quot;]
+
+<b>[devices]</b>
+inside = { at = &quot;INTERNAL&quot;, address = 0x19 }</pre>
+<pre><b>fun</b> once inside =
+  <b>let</b>
+    <b>val</b>* started = Lsm303agr.start inside
+    <b>val</b>* {z, ...} = Lsm303agr.read started
+  <b>in</b>
+    Ok (<b>if</b> z &gt; Lsm303agr.g div 2 <b>then</b> &quot;it lies on its face&quot; <b>else</b> &quot;it does not&quot;)
+  <b>end</b>
+
+<b>fun</b> main {inside : Lsm303agr.sensor} =
+  <b>case</b> once inside <b>of</b>
+    Ok text =&gt; Log.line text
+  | Err error =&gt; Log.line (Lsm303agr.explain error)</pre>
+<pre>it lies on its face</pre>
+<p><code>Lsm303agr.start</code> and <code>Lsm303agr.read</code> each make one try. After an <code>Err</code> start the sensor again.</p>
+<h2 id="what-went-wrong-in-words">What went wrong, in words</h2>
+<p>Where <code>read</code> of a library gives an <code>Err</code>, its <code>explain</code> makes a line for a person of the error:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>Bme280.explain Bme280.Unexpected</code></td><td><code>&quot;the part that answers is no BME280, or loses its power: a BMP280 looks the same&quot;</code></td><td>A sensor of the air</td></tr>
+<tr><td><code>Ds3231.explain Ds3231.NotSet</code></td><td><code>&quot;the clock does not know the time: set it, and look at its battery&quot;</code></td><td>A clock</td></tr>
+<tr><td><code>Lsm303agr.explain Lsm303agr.Bus</code></td><td><code>&quot;the wires of the LSM303AGR fail: one is loose or touches another&quot;</code></td><td>The motion sensor in a micro:bit</td></tr>
+<tr><td><code>Mpu6050.explain Mpu6050.NoAnswer</code></td><td><code>&quot;no motion sensor answers: look at its four wires, then at its address&quot;</code></td><td>Another motion sensor</td></tr>
+<tr><td><code>Veml7700.explain Veml7700.NoAnswer</code></td><td><code>&quot;no light sensor answers: look at its four wires&quot;</code></td><td>A sensor of light</td></tr></tbody></table></div>
+<h2 id="when-a-program-stops-in-a-library">When a program stops in a library</h2>
+<p>A message that names a line of a library, such as one of <code>ds3231/ds3231.sml</code>, and says <code>Unreachable</code> means that the library
+was told something that nobody can do. So look at your call. These are some that end so:</p>
+<ul>
+<li><code>Ds3231.set</code> with a date that there is not, such as 30 February.</li>
+<li><code>Grid.picture</code> with a picture that has not five rows of five, each a 0 or a 1. Outside a function it stops the build.</li>
+<li><code>Registers.read</code> of more than 32 bytes at once, or of more than 8 on a T-Deck.</li>
+<li><code>Servo.set</code>, <code>Motor.set</code> and <code>Tone.set</code> on a pin that cannot make their pulses. The boards that SML/M ships for have none.</li>
+</ul>
+<h2 id="the-pulse-of-a-servo">The pulse of a servo</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Servo.width 90</code></td><td><code>1500000</code></td><td>How long the pulse is by which <code>Servo.set</code> turns a servo to 90 degrees, in millionths of a thousandth of a second</td></tr>
+<tr><td><code>Servo.width 200</code></td><td><code>2500000</code></td><td>Above 180 it is that of 180, and below 0 that of 0</td></tr></tbody></table></div>
+<h2 id="the-dots-of-a-picture">The dots of a picture</h2>
+<p>These look at a picture of the library <code>screen</code>, and need no screen:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Screen.size (Screen.text (Screen.medium, &quot;22 C&quot;))</code></td><td><code>(32, 16)</code></td><td>How many dots a picture is wide, and how many high</td></tr>
+<tr><td><code>Screen.dot (Screen.box (4, 8, 0xFF8000), 3, 0)</code></td><td><code>0xFF8000</code></td><td>The color of one dot: 3 from the left and 0 from the top</td></tr>
+<tr><td><code>Screen.dot (Screen.box (4, 8, 0xFF8000), 4, 0)</code></td><td><code>0</code></td><td>Outside the picture all is black</td></tr></tbody></table></div>
+<h2 id="a-part-that-no-library-knows">A part that no library knows</h2>
+<p><a href="../i2c/#a-parts-registers-in-one-call"><code>Registers.read</code> and <code>Registers.write</code></a> are enough for most parts. The library has two
+functions more. This sets two registers in one go, and asks the part for its name until there is one:</p>
+<pre>libraries = [&quot;registers&quot;]
+
+<b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><i>(* 7 goes into the register 0x19, and 0 into the next one. *)</i>
+<b>fun</b> set sensor =
+  Registers.exchange
+    (sensor, 0, <b>fn</b> room =&gt; Buffer.buildInto (room, &lt;&lt;0x19:u8, 7:u8, 0:u8&gt;&gt;), <b>fn</b> _ =&gt; SOME ())
+
+<b>fun</b> name sensor =
+  <b>let</b> <b>val</b>* () = set sensor <b>in</b>
+    Registers.read (sensor, 0x75, 1, <b>fn</b> reply =&gt;
+      <b>case</b> reply <b>of</b> &lt;&lt;number:u8&gt;&gt; =&gt; SOME number | _ =&gt; NONE)
+  <b>end</b>
+
+<b>fun</b> explain error = &quot;no part answers: look at its wires&quot;
+
+<b>fun</b> main {sensor : I2c.device} =
+  Log.line (&quot;it is &quot; ^ U8.toString (Registers.wait (sensor, name, explain)))</pre>
+<pre>it is 68</pre>
+<ul>
+<li><code>Registers.exchange (part, count, send, take)</code> sends the bytes that <code>send</code> writes, reads <code>count</code> bytes back, and gives what
+<code>take</code> makes of them. It is for a part that wants more than one byte, or none, before it answers. Its answers are those
+of <code>Registers.read</code>. Each way there is room for 32 bytes, and on a T-Deck for 8. More stop the program.</li>
+<li><code>Registers.wait (part, read, explain)</code> asks with <code>read</code> until that gives <code>Ok</code>, and gives what stood in it. After each
+failure it waits a second. Of the first it says the line that <code>explain</code> makes, and of the later ones nothing. A part
+that never answers holds the process that asks for ever.</li>
+</ul>
+<h2 id="what-dht11-and-dht22-stand-on">What <code>dht11</code> and <code>dht22</code> stand on</h2>
+<p>A program needs <code>dht</code> only for another sensor that answers in the same way, by 40 bits on one wire.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Dht.whole 21500</code></td><td><code>22</code></td><td>The nearest whole number to so many thousandths</td></tr>
+<tr><td><code>Dht.whole ~21500</code></td><td><code>~22</code></td><td>A half goes away from 0</td></tr>
+<tr><td><code>Dht.fahrenheit 21400</code></td><td><code>71</code></td><td>Whole degrees Fahrenheit of thousandths of a degree Celsius</td></tr>
+<tr><td><code>Dht.decode (2000, Bytes.buildHeap &lt;&lt;2000:u16le&gt;&gt;)</code></td><td><code>Err Dht.NoAnswer</code></td><td>What a sensor said behind a pulse of so many microseconds, as two numbers: here nothing</td></tr></tbody></table></div>
+<ul>
+<li><code>Dht.read (line, pulse, take)</code> sends a pulse of so many microseconds and hands the two numbers of the answer, the
+humidity and the temperature, to <code>take</code>. That gives <code>SOME</code> reading, or <code>NONE</code> where they cannot be right.</li>
+<li><code>Dht.wait (line, read, explain)</code> is as <code>Registers.wait</code>, with two seconds before each time.</li>
+</ul>
+<h2 id="the-letters-of-a-screen">The letters of a screen</h2>
+<p><code>Screen.small</code>, <code>Screen.medium</code>, <code>Screen.large</code> and <code>Screen.digits</code> are the fonts of the library <code>spleen</code>. A program that
+draws letters by itself, without <code>screen</code>, finds their dots there:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>case Spleen.small of Spleen.Font {width, height, ...} =&gt; (width, height)</code></td><td><code>(5, 8)</code></td><td>Letters of 5 by 8 dots</td></tr>
+<tr><td><code>case Spleen.medium of Spleen.Font {width, height, ...} =&gt; (width, height)</code></td><td><code>(8, 16)</code></td><td>Of 8 by 16</td></tr>
+<tr><td><code>case Spleen.large of Spleen.Font {width, height, ...} =&gt; (width, height)</code></td><td><code>(16, 32)</code></td><td>Of 16 by 32</td></tr>
+<tr><td><code>case Spleen.digits of Spleen.Font {width, height, ...} =&gt; (width, height)</code></td><td><code>(32, 64)</code></td><td>Of 32 by 64: the digits and a few signs</td></tr></tbody></table></div>
+<p>The source of the library, <code>libraries/spleen/spleen.sml</code> in the download, says how the dots lie in their <code>dots</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

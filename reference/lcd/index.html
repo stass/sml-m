@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write on an LCD1602 or LCD2004 character display | SML/M</title>
+<meta name="description" content="Wire a character display of two or four lines, LCD1602 or LCD2004, by I2C and write letters on it with the library lcd.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/lcd/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#letters-on-a-character-display">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-program">The program</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#its-address">Its address</a></li>
+<li><a href="#other-parts-on-the-same-wires">Other parts on the same wires</a></li>
+<li><a href="#a-program-with-other-work">A program with other work</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="letters-on-a-character-display">Letters on a character display</h1>
+<p>This is the display of two lines of 16 characters that comes in many kits, often called LCD1602, or its larger
+sister of four lines of 20, LCD2004. It shows letters and no pictures. The library <code>lcd</code> writes on it.</p>
+<p><b>It has not been tried with a real part.</b> The library follows the makers' data sheets and was tested against a
+display that a program plays. Nobody has looked yet whether its letters can be read at 3.3 V: see
+<a href="#the-wiring">the wiring</a>. If you have one, tell us.</p>
+<p><b>It has to be the sort with four pins,</b> <code>GND</code>, <code>VCC</code>, <code>SDA</code> and <code>SCL</code>, on a small board at its back. A display with
+a row of 16 pins and no such board is not for this library.</p>
+<p><b>These boards run this:</b> every board with an <a href="../i2c/#the-project-file">I2C bus</a> but the T-Deck, whose bus takes too
+few bytes at a time.</p>
+<h2 id="the-program">The program</h2>
+<pre><b>fun</b> main {lcd : Lcd.display} = Lcd.print (lcd, &quot;21 C\n28 %&quot;)</pre>
+<p>The project file names the library and the two wires:</p>
+<pre>libraries = [&quot;lcd&quot;]
+
+<b>[devices]</b>
+lcd = { at = &quot;I2C&quot;, address = 0x27 }</pre>
+<p><code>smlm run</code> puts it on the board. <code>21 C</code> is in the first line and <code>28 %</code> in the second, and they stay when the program
+has ended.</p>
+<ul>
+<li><b><code>Lcd.print</code> makes the whole display the text.</b> What was there before is gone. <code>\n</code> begins the next line.</li>
+<li><b>A line that is longer than the display is cut,</b> where <a href="../screens/"><code>Screen.print</code></a> goes on in the next one. The
+library does not know how wide yours is, and so nothing has to be said about it: the same program serves both sizes.</li>
+<li><b>The call waits for the display</b>, about a tenth of a second for a text. Where none answers it says one line, such
+as <code>main: no display answers: look at its four wires, then at its address, mostly 0x27 or 0x3F</code>, and tries again each
+second until one does. Then the program goes on by itself.</li>
+<li>It has the letters, digits and signs of an English keyboard, and <code>°</code> and <code>µ</code>, but no <code>\</code>. Any other character is a
+full box. The sign <code>~</code> is shown as a minus, so <code>Int.toString ~5</code> reads <code>-5</code>.</li>
+</ul>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/lcd/lcd.sml"><code>examples/lcd</code></a> shows how warm the board's chip is, and needs no other part:</p>
+<pre>libraries = [&quot;lcd&quot;]
+
+<b>[devices]</b>
+lcd = { at = &quot;I2C&quot;, address = 0x27 }
+chip = &quot;TEMPERATURE&quot;</pre>
+<pre><b>fun</b> run (lcd, chip) =
+  ( Lcd.print (lcd, &quot;The chip has\n&quot; ^ Int.toString (Temperature.read chip div 1000) ^ &quot; \u00B0C&quot;)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; run (lcd, chip) )
+
+<b>fun</b> main {lcd : Lcd.display, chip : Temperature.sensor} = run (lcd, chip)</pre>
+<h2 id="the-wiring">The wiring</h2>
+<p>Unplug the USB cable first.</p>
+<div class="table"><table><thead><tr><th>Display</th><th>Raspberry Pi Pico or Pico 2</th></tr></thead>
+<tbody><tr><td><code>GND</code></td><td><code>GND</code>, pin 38: right side, third from the top</td></tr>
+<tr><td><code>VCC</code></td><td><code>3V3</code>, pin 36: right side, fifth from the top</td></tr>
+<tr><td><code>SDA</code></td><td><code>GP4</code>, pin 6: left side, sixth from the top</td></tr>
+<tr><td><code>SCL</code></td><td><code>GP5</code>, pin 7: left side, seventh from the top</td></tr></tbody></table></div>
+<p><b>Use <code>3V3</code>, never <code>VBUS</code></b> or another 5 V pin, although many guides and the display's own label say 5 V. The board at
+its back pulls <code>SDA</code> and <code>SCL</code> up to what it is fed. A pin of the Pico bears 3.8 V at the most, and 5 V there can
+destroy it.</p>
+<p>The top of the Pico is its USB socket. Read the words beside the display's pins before you join them: on some boards
+they stand in another order, and a part that gets its power backwards can be destroyed.</p>
+<p><b>At 3.3 V the letters may be faint.</b> The chips work at 3.3 V, but the glass wants almost all of it. Run the program
+and turn the small screw on the board at the back, slowly and from one end to the other, until you see letters.</p>
+<p>If <code>smlm run</code> shows no line about the display and you still see no letters at any turn, this display probably needs
+5 V. Then it needs a <b>level shifter</b> too, a small board that stands in the two wires <code>SDA</code> and <code>SCL</code>. Without one do
+not try 5 V. This is how such a board is joined; we have not tried it:</p>
+<div class="table"><table><thead><tr><th>Level shifter</th><th>Joined to</th></tr></thead>
+<tbody><tr><td><code>LV</code>, and the two wires of the low side</td><td>The Pico's <code>3V3</code>, and its <code>GP4</code> and <code>GP5</code></td></tr>
+<tr><td><code>HV</code>, and the same two wires of the high side</td><td>The Pico's <code>VBUS</code>, and the display's <code>SDA</code> and <code>SCL</code></td></tr>
+<tr><td><code>GND</code></td><td><code>GND</code> of the Pico and of the display</td></tr></tbody></table></div>
+<p>The display's own <code>VCC</code> then goes to <code>VBUS</code> and no longer to <code>3V3</code>. Every other part on the two wires stays on the low
+side, with its power from <code>3V3</code>.</p>
+<h2 id="its-address">Its address</h2>
+<p>Most of these displays are at <code>0x27</code>, and most of the others at <code>0x3F</code>. So write <code>0x27</code> first. If the program says
+that no display answers, and the four wires are right, write <code>0x3F</code>.</p>
+<p>The largest chip on the board at the back tells it too: <code>PCF8574T</code> is <code>0x27</code>, and <code>PCF8574AT</code> is <code>0x3F</code>. Beside it are
+three pairs of pads, <code>A0</code>, <code>A1</code> and <code>A2</code>. They are open as the display is sold. A drop of solder over a pair makes the
+address less: by 1, by 2 and by 4.</p>
+<h2 id="other-parts-on-the-same-wires">Other parts on the same wires</h2>
+<p>A motion sensor, a clock or a small screen can share <code>SDA</code> and <code>SCL</code> with it. Each has a line of its own in the project
+file, with its own address.</p>
+<p>Do not write <code>speed = 400000</code> in the display's line. Its chip bears 100,000 bits a second, and
+<a href="../i2c/#a-faster-bus">all parts of a bus run at the speed of the slowest</a>. That slows a small screen beside it: on a
+Pico W one took 14 whole pictures in 3 seconds at that speed, and 23 at the faster one.</p>
+<h2 id="a-program-with-other-work">A program with other work</h2>
+<p><code>Lcd.show</code> tries once and never waits for a display that is not there. It gives <code>Ok ()</code>, or an <code>Err</code> that the program can
+match or say:</p>
+<pre>libraries = [&quot;lcd&quot;]
+
+<b>[devices]</b>
+lcd = { at = &quot;I2C&quot;, address = 0x27 }</pre>
+<pre><b>fun</b> main {lcd : Lcd.display} =
+  <b>case</b> Lcd.show (lcd, &quot;Hello!&quot;) <b>of</b>
+    Ok () =&gt; Log.line &quot;it is there&quot;
+  | Err error =&gt; Log.line (Lcd.explain error)</pre>
+<p><code>Lcd.explain error</code> is the sentence that <code>Lcd.print</code> writes.</p>
+<p>It too takes a tenth of a second, and other processes run on meanwhile. Each call starts the display anew,
+so one that lost its power, or shows nonsense since a wire was touched, is right again at the next call. A flicker
+at each call should not be seen, but nobody has looked yet.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th><code>show</code> gives</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no display answers: ...</code></td><td><code>Err NoAnswer</code></td><td>The four wires, then <a href="#its-address">the address</a></td></tr>
+<tr><td><code>the display's wires fail: ...</code></td><td><code>Err Bus</code></td><td>A wire touches another or is held low</td></tr>
+<tr><td><code>the part that answers is no such display: ...</code></td><td><code>Err Unexpected</code></td><td>Another part on the two wires has this address</td></tr>
+<tr><td>No line, the light is on, and there are no letters</td><td><code>Ok ()</code></td><td>The screw at the back. Then see <a href="#the-wiring">the wiring</a> about 3.3 V</td></tr>
+<tr><td>A line of full boxes</td><td></td><td>The display has power and was told nothing: the program does not run, or has another address</td></tr>
+<tr><td>Another sign in the place of <code>°</code> or <code>µ</code></td><td><code>Ok ()</code></td><td>The display has another set of characters. Its letters and digits are the same</td></tr>
+<tr><td>Letters that are not yours</td><td><code>Ok ()</code></td><td>A board that joins its chip to the display in another order. Tell us what is printed on it</td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

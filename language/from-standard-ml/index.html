@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coming from Standard ML to SML/M | SML/M</title>
+<meta name="description" content="What SML/M leaves out of Standard ML, what it adds, and which names of the Basis do something else on a microcontroller.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/language/from-standard-ml/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#coming-from-standard-ml">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../" aria-current="true">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#what-stays">What stays</a></li>
+<li><a href="#what-is-new">What is new</a></li>
+<li><a href="#what-is-left-out">What is left out</a></li>
+<li><a href="#failing-without-exceptions">Failing without exceptions</a></li>
+<li><a href="#comparing-with-">Comparing with <code>=</code></a></li>
+<li><a href="#types-that-stay-open">Types that stay open</a></li>
+<li><a href="#cases-that-are-missing">Cases that are missing</a></li>
+<li><a href="#capitals-in-a-pattern">Capitals in a pattern</a></li>
+<li><a href="#values-outside-every-function">Values outside every function</a></li>
+<li><a href="#numbers-and-texts">Numbers and texts</a></li>
+<li><a href="#the-basis">The Basis</a></li>
+<li><a href="#signatures">Signatures</a></li>
+<li><a href="#both-meanings-of-local">Both meanings of <code>local</code></a></li>
+<li><a href="#marks-on-a-function">Marks on a function</a></li>
+<li><a href="#regions">Regions</a></li>
+<li><a href="#words-that-are-taken">Words that are taken</a></li>
+<li><a href="#know-more">Know more</a></li></ul></details></div>
+  <article>
+<h1 id="coming-from-standard-ml">Coming from Standard ML</h1>
+<p>SML/M is a dialect of Standard ML for small boards. This page is for whoever knows Standard ML. It tells what is
+different: what is left out, what is new, and which names that you know do something else here. It says &quot;Standard ML&quot;
+for the language of 1997 with its Basis, and SML/NJ 2026.3 is the compiler that it was compared with.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#what-stays">What stays</a></td><td>A program that both would read</td></tr>
+<tr><td><a href="#what-is-new">What is new</a></td><td>Where the other pages tell of it</td></tr>
+<tr><td><a href="#what-is-left-out">What is left out</a></td><td><code>exception</code>, <code>functor</code>, <code>infix</code>, and what to write</td></tr>
+<tr><td><a href="#failing-without-exceptions">Failing without exceptions</a></td><td>What stops a process, and <code>val*</code></td></tr>
+<tr><td><a href="#comparing-with-">Comparing with <code>=</code></a></td><td>Fewer types have it, and no function has it for every type</td></tr>
+<tr><td><a href="#types-that-stay-open">Types that stay open</a></td><td>The value restriction, <code>#name</code> and <code>...</code></td></tr>
+<tr><td><a href="#cases-that-are-missing">Cases that are missing</a></td><td>An error, and not a warning</td></tr>
+<tr><td><a href="#capitals-in-a-pattern">Capitals in a pattern</a></td><td>Always a constructor</td></tr>
+<tr><td><a href="#values-outside-every-function">Values outside every function</a></td><td>They are worked out when the program is built</td></tr>
+<tr><td><a href="#numbers-and-texts">Numbers and texts</a></td><td>Names that you know, and what they do here</td></tr>
+<tr><td><a href="#the-basis">The Basis</a></td><td>What it lacks, and what to write</td></tr>
+<tr><td><a href="#signatures">Signatures</a></td><td><code>:&gt;</code>, <code>eqtype</code>, <code>include</code></td></tr>
+<tr><td><a href="#both-meanings-of-local">Both meanings of <code>local</code></a></td><td>The declaration, and the mark on a type</td></tr>
+<tr><td><a href="#marks-on-a-function">Marks on a function</a></td><td><code>@noheap</code>, <code>@noalloc</code>, <code>@nosuspend</code></td></tr>
+<tr><td><a href="#regions">Regions</a></td><td>Memory that is given back all at once</td></tr>
+<tr><td><a href="#words-that-are-taken">Words that are taken</a></td><td><code>at</code>, <code>region</code>, <code>parse</code> and others</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type
+<code>smlm run</code>. Each line that a program says comes behind <code>main:</code>, the name of the process, which this page leaves out.</p>
+<h2 id="what-stays">What stays</h2>
+<pre>signature STACK = <b>sig</b>
+  type 'a stack
+  <b>val</b> empty : 'a stack
+  <b>val</b> push : 'a * 'a stack -&gt; 'a stack
+  <b>val</b> pop : 'a stack -&gt; ('a * 'a stack) option
+<b>end</b>
+
+<b>structure</b> Stack :&gt; STACK = <b>struct</b>
+  type 'a stack = 'a list
+  <b>val</b> empty = []
+  <b>val</b> push = op ::
+  <b>fun</b> pop [] = NONE
+    | pop (first :: rest) = SOME (first, rest)
+<b>end</b>
+
+<b>datatype</b> 'a tree = Leaf | Node <b>of</b> 'a tree * 'a * 'a tree
+
+<b>fun</b> insert less (x, tree) =
+  <b>let</b>
+    <b>fun</b> into Leaf = Node (Leaf, x, Leaf)
+      | into (whole as Node (left, y, right)) =
+          <b>if</b> less (x, y) <b>then</b> Node (into left, y, right)
+          <b>else</b> <b>if</b> less (y, x) <b>then</b> Node (left, y, into right)
+          <b>else</b> whole
+  <b>in</b>
+    into tree
+  <b>end</b>
+
+<b>fun</b> walk Leaf = []
+  | walk (Node (left, x, right)) = walk left @ x :: walk right
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> tree = foldl (insert op &lt;) Leaf [3, 1, 2, 3]
+    <b>val</b> stack = Stack.push (7, Stack.push (5, Stack.empty))
+  <b>in</b>
+    Log.line (String.concatWith &quot; &quot; (map Int.toString (walk tree)));
+    <b>case</b> Stack.pop stack <b>of</b>
+      SOME (top, _) =&gt; Log.line (Int.toString top)
+    | NONE =&gt; ()
+  <b>end</b></pre>
+<pre>1 2 3
+7</pre>
+<p>Datatypes, patterns with <code>as</code>, records, functions with several arguments, <code>let</code>, <code>local</code>, <code>withtype</code>, <code>while</code>, <code>ref</code>,
+structures and signatures are as you know them. So are the signs with their order, <code>op</code>, the comments, and that the
+left side is worked out before the right. A program begins with its function <code>main</code>.</p>
+<h2 id="what-is-new">What is new</h2>
+<ul>
+<li>Whole numbers of a fixed size, from <code>i8</code> to <code>u64</code>, and <code>f32</code> beside <code>real</code>: <a href="../../reference/numbers/">Numbers</a>.</li>
+<li><code>result</code>, with the cases <code>Ok</code> and <code>Err</code>, and <code>val*</code>: <a href="#failing-without-exceptions">below</a>.</li>
+<li>A pattern with a question: <code>| n if n &lt; 0 =&gt; ...</code> fits only where <code>n &lt; 0</code> is true. A function has it too, as
+<code>fun size n if (n = 0) = &quot;none&quot;</code>. There a <code>=</code> in the question needs its parentheses.</li>
+<li>Bytes with their fields, <code>&lt;&lt;count:u16, rest:bytes&gt;&gt;</code>, to make them and as a pattern, and <code>parse</code>: <a href="../../reference/bytes/">Bytes</a>.</li>
+<li>Processes that send each other messages: <a href="../../reference/processes/">Processes and time</a>.</li>
+<li><a href="#marks-on-a-function">Marks on a function</a> and <a href="#regions">regions</a>, at the end of this page.</li>
+</ul>
+<h2 id="what-is-left-out">What is left out</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>exception Missing</code></td><td><code>SML/M has no exceptions, so no `exception` declaration: declare a datatype that lists the errors</code></td><td><code>datatype error = Missing</code></td></tr>
+<tr><td><code>if a then b else raise Fail &quot;no&quot;</code></td><td><code>SML/M has no exceptions, so no `raise`</code></td><td><code>if a then Ok b else Err &quot;no&quot;</code></td></tr>
+<tr><td><code>hd a handle Empty =&gt; 0</code></td><td><code>SML/M has no exceptions, so no `handle`</code></td><td><code>case a of [] =&gt; 0 | first :: _ =&gt; first</code></td></tr>
+<tr><td><code>abstype id = Id of int with val first = Id 1 end</code></td><td><code>SML/M has no `abstype`</code></td><td><code>structure Id :&gt; sig type id val first : id end = struct type id = int val first = 1 end</code></td></tr>
+<tr><td><code>functor Box (Item : sig type t end) = struct type box = Item.t list end</code></td><td><code>SML/M 0.1 has no functors or sharing constraints: write a structure for each use</code></td><td><code>structure IntBox = struct type box = int list end</code></td></tr>
+<tr><td><code>signature PAIR = sig type a type b sharing type a = b end</code></td><td><code>SML/M 0.1 has no functors or sharing constraints</code></td><td><code>signature PAIR = sig type a type b = a end</code></td></tr>
+<tr><td><code>structure Id :&gt; sig type t end where type t = int = struct type t = int end</code></td><td><code>SML/M 0.1 has no `where type`</code></td><td><code>structure Id :&gt; sig type t = int end = struct type t = int end</code></td></tr>
+<tr><td><code>infix 6 plus</code></td><td><code>SML/M 0.1 has no fixity declarations: apply the function in prefix form</code></td><td><code>fun plus (a, b) = a + b</code></td></tr>
+<tr><td><code>fun op + (a, b) = a - b</code></td><td><code>`+` is a fixed operator and cannot be rebound</code></td><td><code>fun plus (a, b) = a - b</code></td></tr>
+<tr><td><code>fun a + b = a - b</code></td><td><code>`+` is a fixed operator, so no infix-form clause defines it</code></td><td><code>fun plus (a, b) = a - b</code></td></tr>
+<tr><td><code>datatype pair = op Pair of int * int</code></td><td><code>SML/M has no `op` in a constructor binding</code></td><td><code>datatype pair = Pair of int * int</code></td></tr>
+<tr><td><code>val rec even = fn 0 =&gt; true | n =&gt; odd (n - 1) and rec odd = fn 0 =&gt; false | n =&gt; even (n - 1)</code></td><td><code>SML/M has no `rec` after `and` in a `val`</code></td><td><code>fun even 0 = true | even n = odd (n - 1) and odd 0 = false | odd n = even (n - 1)</code></td></tr>
+<tr><td><code>foldl Int.+ 0 [1, 2]</code></td><td><code>SML/M 0.1 has no qualified operator names: write `op +`</code></td><td><code>foldl op + 0 [1, 2]</code></td></tr>
+<tr><td><code>foldr List.@ [] [[1], [2]]</code></td><td><code>write `List.append`, the function `@` names</code></td><td><code>foldr op @ [] [[1], [2]]</code></td></tr>
+<tr><td><code>map (op List.length) [[1]]</code></td><td><code>a qualified identifier is not expected here</code></td><td><code>map List.length [[1]]</code></td></tr>
+<tr><td><code>fun member (x : ''a, xs) = List.exists (fn y =&gt; y = x) xs</code></td><td><code>SML/M has no equality type variables</code></td><td><code>fun member (same, x : 'a, xs) = List.exists (fn y =&gt; same (y, x)) xs</code></td></tr>
+<tr><td><code>Log.line &quot;hello&quot;; fun main () = ()</code></td><td><code>SML/M has no bare top-level expression</code></td><td><code>fun main () = Log.line &quot;hello&quot;</code></td></tr>
+<tr><td><code>#[1, 2]</code></td><td><code>`#[` is not SML/M 0.1 syntax</code></td><td><code>vector [1, 2]</code></td></tr></tbody></table></div>
+<ul>
+<li><code>val _ = 6 * 7</code> is allowed where the bare <code>6 * 7</code> is not. What it is good for is said
+<a href="#values-outside-every-function">below</a>.</li>
+<li><code>div</code>, <code>mod</code>, <code>o</code> and <code>before</code> cannot be names of fields, as in <code>{mod = 1}</code>.</li>
+<li><code>=</code>, <code>+</code>, <code>&lt;</code> and the others mean what they mean, wherever they stand. A structure of yours with the name <code>List</code>
+does not change <code>@</code> either.</li>
+</ul>
+<h2 id="failing-without-exceptions">Failing without exceptions</h2>
+<p>Where a function of the Basis raises an exception in Standard ML, the function of that name <b>stops the process</b>
+here, and nothing in the process can catch that:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th><th>Standard ML raises</th></tr></thead>
+<tbody><tr><td><code>2147483647 + 1</code></td><td><code>a number left the range of its type (Overflow)</code></td><td><code>Overflow</code>, where an <code>int</code> ends</td></tr>
+<tr><td><code>10 div (5 - 5)</code></td><td><code>it divided by zero (DivideByZero)</code></td><td><code>Div</code></td></tr>
+<tr><td><code>chr 300</code></td><td><code>a number left the range of its type (Overflow)</code></td><td><code>Chr</code></td></tr>
+<tr><td><code>List.nth ([5, 6], 2)</code></td><td><code>it went past the end of something (Bounds)</code></td><td><code>Subscript</code></td></tr>
+<tr><td><code>Array.array (~1, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td><td><code>Size</code></td></tr>
+<tr><td><code>hd []</code></td><td><code>it went past the end of something (Bounds)</code></td><td><code>Empty</code></td></tr>
+<tr><td><code>valOf NONE</code></td><td><code>it went past the end of something (Bounds)</code></td><td><code>Option</code></td></tr>
+<tr><td><code>ListPair.zipEq ([1], [2, 3])</code></td><td><code>it went past the end of something (Bounds)</code></td><td><code>UnequalLengths</code></td></tr>
+<tr><td><code>Int.fromString &quot;3000000000&quot;</code></td><td><code>a number left the range of its type (Overflow)</code></td><td><code>Overflow</code>, where an <code>int</code> ends</td></tr>
+<tr><td><code>General.unreachable ()</code></td><td><code>it came to a place that it calls unreachable (Unreachable)</code></td><td><code>Fail</code>, where you write <code>raise Fail &quot;no&quot;</code></td></tr></tbody></table></div>
+<p>So ask first, or take the function that gives an <code>option</code>. <code>List.tryNth</code> is one, and <a href="../../reference/numbers/">Numbers</a> and <a href="../../reference/many-values/">Many
+values, or none</a> have the others.</p>
+<p>A function of your own gives a <code>result</code>. <code>val*</code> takes the value out of an <code>Ok</code>. At an <code>Err</code> the <code>let</code> ends there, and
+the <code>Err</code> is its value, so an error passes through as an exception would:</p>
+<pre><b>datatype</b> error = NotANumber <b>of</b> string | TooLarge <b>of</b> int
+
+<b>fun</b> number text =
+  <b>case</b> Int.fromString text <b>of</b>
+    SOME n =&gt; Ok n
+  | NONE =&gt; Err (NotANumber text)
+
+<b>fun</b> percent text =
+  <b>let</b>
+    <b>val</b>* n = number text
+    <b>val</b>* _ = <b>if</b> n &gt; 100 <b>then</b> Err (TooLarge n) <b>else</b> Ok ()
+  <b>in</b>
+    Ok (n * 255 div 100)
+  <b>end</b>
+
+<b>fun</b> say (Ok level) = Log.line (&quot;level &quot; ^ Int.toString level)
+  | say (Err (NotANumber text)) = Log.line (text ^ &quot; is no number&quot;)
+  | say (Err (TooLarge n)) = Log.line (Int.toString n ^ &quot; is too large&quot;)
+
+<b>fun</b> main () = (say (percent &quot;50&quot;); say (percent &quot;high&quot;); say (percent &quot;120&quot;))</pre>
+<pre>level 127
+high is no number
+120 is too large</pre>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>let val* n = Int.fromString a in Ok n end</code></td><td><code>`val*` takes a `result`, and this is int option: write `Result.fromOption err e`</code></td><td><code>let val* n = Result.fromOption &quot;no number&quot; (Int.fromString a) in Ok n end</code></td></tr>
+<tr><td><code>let val* n = Ok 5 in n + 1 end</code></td><td><code>wrap the value in `Ok`</code></td><td><code>let val* n = Ok 5 in Ok (n + 1) end</code></td></tr>
+<tr><td><code>val* n = Ok 5</code></td><td><code>`val*` stands only among the declarations of a `let`</code></td><td><code>val n = case Ok 5 of Ok n =&gt; n | Err () =&gt; 0</code></td></tr></tbody></table></div>
+<p><code>General.unreachable ()</code> has every type, as <code>raise</code> has. It is for a case that cannot come.</p>
+<p><b>A function that waits for itself needs stack</b>, and a board has little. This one stops at a thousand numbers and
+works with two hundred:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>let fun sum [] = 0 | sum (n :: rest) = n + sum rest in sum (List.tabulate (1000, fn n =&gt; n)) end</code></td><td><code>it ran out of stack (StackLimit)</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th></tr></thead>
+<tbody><tr><td><code>let fun sum [] = 0 | sum (n :: rest) = n + sum rest in sum (List.tabulate (200, fn n =&gt; n)) end</code></td><td><code>19900</code></td></tr>
+<tr><td><code>foldl op + 0 (List.tabulate (1000, fn n =&gt; n))</code></td><td><code>499500</code></td></tr></tbody></table></div>
+<p>A call that is the last thing a function does needs none, and none of the functions of <code>List</code> does. <code>stack_bytes</code> in
+<a href="../../reference/project-file/#processes">the project file</a> gives a process more.</p>
+<h2 id="comparing-with-">Comparing with <code>=</code></h2>
+<p><code>=</code> and <code>&lt;&gt;</code> compare whole numbers, <code>bool</code>, <code>char</code>, <code>string</code>, <code>unit</code>, a datatype of which no case carries a value, a
+<code>Process.pid</code>, and a type that its signature calls <a href="#signatures"><code>eqtype</code></a>. They compare nothing else:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>(1, 2) = (1, 3)</code></td><td><code>`=` does not apply to tuples; compare their components</code></td><td><code>1 = 1 andalso 2 = 3</code></td></tr>
+<tr><td><code>{x = 1} = {x = 2}</code></td><td><code>`=` does not apply to records; compare their fields</code></td><td><code>#x {x = 1} = #x {x = 2}</code></td></tr>
+<tr><td><code>[1] = [2]</code></td><td><code>`=` does not apply to lists; compare them with `List.collate`</code></td><td><code>List.collate Int.compare ([1], [2]) = EQUAL</code></td></tr>
+<tr><td><code>a = []</code></td><td><code>`=` does not apply to lists</code></td><td><code>null a</code></td></tr>
+<tr><td><code>a = SOME 1</code></td><td><code>`=` does not apply to a datatype with a constructor that takes an argument</code></td><td><code>case a of SOME 1 =&gt; true | _ =&gt; false</code></td></tr>
+<tr><td><code>vector [1] = vector [2]</code></td><td><code>`=` does not apply to vectors; compare them with `Vector.collate`</code></td><td><code>Vector.collate Int.compare (vector [1], vector [2]) = EQUAL</code></td></tr>
+<tr><td><code>ref 1 = ref 1</code></td><td><code>`=` does not apply to ref cells; compare what they hold</code></td><td><code>!(ref 1) = !(ref 1)</code></td></tr>
+<tr><td><code>Array.fromList [1] = Array.fromList [1]</code></td><td><code>`=` does not apply to arrays, which have no identity comparison</code></td><td><code>Array.collate Int.compare (Array.fromList [1], Array.fromList [1]) = EQUAL</code></td></tr>
+<tr><td><code>a = 1.5</code></td><td><code>`=` does not apply to floats; compare them with `Real.==`</code></td><td><code>Real.== (a, 1.5)</code></td></tr>
+<tr><td><code>case a of 1.5 =&gt; true | _ =&gt; false</code></td><td><code>a float literal cannot be a pattern</code></td><td><code>Real.== (a, 1.5)</code></td></tr></tbody></table></div>
+<ul>
+<li>For a <code>ref</code> and an array, Standard ML asks whether both are the same one. Nothing here asks that. What the table
+gives in their place compares what they hold.</li>
+<li>Numbers with a point have no <code>=</code> in Standard ML either.</li>
+</ul>
+<p>And <code>=</code> is for one type at a time. A function that compares what it gets works for the type that the function shows,
+or that you write. It cannot work for two:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>fun same (a, b) = a = b</code></td><td><code>the operand type of this `=` or `&lt;&gt;` is not fixed by its declaration; an annotation is needed</code></td><td><code>fun same (a : int, b) = a = b</code></td></tr>
+<tr><td><code>fun same (a : 'a, b) = a = b</code></td><td><code>`=` does not apply to a type variable, which stands for any type; pass a comparison as an argument</code></td><td><code>fun same (equal, a : 'a, b : 'a) = equal (a, b) : bool</code></td></tr>
+<tr><td><code>let fun same (a, b) = a = b in same (1, 2) orelse same (&quot;a&quot;, &quot;b&quot;) end</code></td><td><code>is one type in its whole top-level declaration: write one helper for each type</code></td><td><code>let fun same (a : int, b) = a = b fun alike (a : string, b) = a = b in same (1, 2) orelse alike (&quot;a&quot;, &quot;b&quot;) end</code></td></tr></tbody></table></div>
+<p>A function for every type takes the comparison, and <code>op =</code> is one:</p>
+<pre><b>fun</b> member (same, x, xs) = List.exists (<b>fn</b> y =&gt; same (x, y)) xs
+
+<b>fun</b> samePoint ((a, b), (c, d) : int * int) = a = c <b>andalso</b> b = d
+
+<b>fun</b> say yes = Log.line (<b>if</b> yes <b>then</b> &quot;in&quot; <b>else</b> &quot;out&quot;)
+
+<b>fun</b> main () =
+  ( say (member (op =, 3, [1, 2, 3]))
+  ; say (member (op =, &quot;red&quot;, [&quot;green&quot;, &quot;blue&quot;]))
+  ; say (member (samePoint, (1, 2), [(0, 0), (1, 2)])) )</pre>
+<pre>in
+out
+in</pre>
+<h2 id="types-that-stay-open">Types that stay open</h2>
+<p>The types are found as in Standard ML, and an <code>'a</code> that you write is a promise here too. Where the compiler cannot
+tell a type by the end of a declaration, it does not look at the declarations behind it:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>val none = rev []</code></td><td><code>the type 'a list of this top-level binding is not fixed by its declaration</code></td><td><code>val none : int list = rev []</code></td></tr>
+<tr><td><code>val same = (fn x =&gt; x) (fn y =&gt; y) val five = same 5</code></td><td><code>the type 'a -&gt; 'a of this top-level binding is not fixed by its declaration</code></td><td><code>fun same x = (fn x =&gt; x) (fn y =&gt; y) x val five = same 5</code></td></tr>
+<tr><td><code>fun name r = #name r</code></td><td><code>the record type of the field selector `#name` is not fixed by its declaration</code></td><td><code>fun name (r : {name : string, age : int}) = #name r</code></td></tr>
+<tr><td><code>fun name {name, ...} = name</code></td><td><code>the record type of this record pattern with `...` is not fixed by its declaration</code></td><td><code>fun name ({name, ...} : {name : string, age : int}) = name</code></td></tr>
+<tr><td><code>datatype 'a nest = End | Nest of ('a * 'a) nest</code></td><td><code>this datatype is not regular</code></td><td><code>datatype 'a nest = End | Nest of 'a * 'a * 'a nest</code></td></tr></tbody></table></div>
+<ul>
+<li>The two about fields are refused in Standard ML too.</li>
+<li><code>val id = fn x =&gt; x</code> and <code>val empty = []</code> hold for every type, as you expect.</li>
+<li><code>+</code> and <code>&lt;</code> take <code>int</code> where nothing says otherwise, as in Standard ML, so <code>fun double n = n + n</code> is for <code>int</code>.</li>
+<li>A <code>datatype</code> inside a <code>let</code> may leave it. The value keeps its type, and only the names of its cases are gone:</li>
+</ul>
+<pre><b>fun</b> lamp on =
+  <b>let</b>
+    <b>datatype</b> state = On | Off
+  <b>in</b>
+    <b>if</b> on <b>then</b> On <b>else</b> Off
+  <b>end</b>
+
+<b>fun</b> main () = Log.line (<b>if</b> lamp true = lamp false <b>then</b> &quot;same&quot; <b>else</b> &quot;different&quot;)</pre>
+<pre>different</pre>
+<h2 id="cases-that-are-missing">Cases that are missing</h2>
+<p>A match that leaves something out is an error, and so is a pattern that can never fit. SML/NJ only warns of the first.</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>fun first (x :: _) = x</code></td><td><code>the clauses of this function are not exhaustive: no clause matches []</code></td><td><code>fun first [] = NONE | first (x :: _) = SOME x</code></td></tr>
+<tr><td><code>case a of 0 =&gt; &quot;none&quot; | 1 =&gt; &quot;one&quot;</code></td><td><code>this match is not exhaustive: no rule matches 2</code></td><td><code>case a of 0 =&gt; &quot;none&quot; | 1 =&gt; &quot;one&quot; | _ =&gt; &quot;many&quot;</code></td></tr>
+<tr><td><code>case a of 0 =&gt; &quot;none&quot; | _ =&gt; &quot;many&quot; | 1 =&gt; &quot;one&quot;</code></td><td><code>this rule is redundant</code></td><td><code>case a of 0 =&gt; &quot;none&quot; | 1 =&gt; &quot;one&quot; | _ =&gt; &quot;many&quot;</code></td></tr>
+<tr><td><code>let val (x :: _) = a in x + 1 end</code></td><td><code>this val pattern does not match every value: it does not match []</code></td><td><code>case a of x :: _ =&gt; x + 1 | [] =&gt; 0</code></td></tr></tbody></table></div>
+<p>So <code>Match</code> and <code>Bind</code> never come. A case with a question, <code>| n if n &lt; 0</code>, counts as one that may not fit.</p>
+<h2 id="capitals-in-a-pattern">Capitals in a pattern</h2>
+<p>A name in a pattern that begins with a capital letter is a constructor. Standard ML takes one that it does not know for a
+variable, which fits every value: a slip in the last line of a function is then never told, nor is a constructor missed
+there that you add later.</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>datatype light = Red | Green fun next Red = Green | next Gren = Red</code></td><td><code>there is no constructor `Gren` here: did you mean `Green`?</code></td><td><code>datatype light = Red | Green fun next Red = Green | next Green = Red</code></td></tr>
+<tr><td><code>val Size = 3</code></td><td><code>there is no constructor `Size` here: a name for a value begins with a small letter</code></td><td><code>val size = 3</code></td></tr>
+<tr><td><code>fun twice F x = F (F x)</code></td><td><code>there is no constructor `F` here: a name for a value begins with a small letter</code></td><td><code>fun twice f x = f (f x)</code></td></tr></tbody></table></div>
+<p>The name that a <code>fun</code> declares is in no pattern: <code>fun F x = x</code> stays. So does a constructor with a small letter, such as
+<code>nil</code>.</p>
+<h2 id="values-outside-every-function">Values outside every function</h2>
+<p>A <code>val</code> outside every function is worked out on your computer, when the program is built, and lies in the program as a
+constant. What cannot be known there is refused:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>val count = ref 0</code></td><td><code>creating a ref, which build-time evaluation may not run</code></td><td><code>fun main () = let val count = ref 0 in count := !count + 1 end</code></td></tr>
+<tr><td><code>val row = Array.array (3, 0)</code></td><td><code>creating an array, which build-time evaluation may not run</code></td><td><code>val row = Vector.tabulate (3, fn _ =&gt; 0)</code></td></tr>
+<tr><td><code>val _ = Log.line &quot;hello&quot;</code></td><td><code>saying a line, which build-time evaluation may not run</code></td><td><code>fun main () = Log.line &quot;hello&quot;</code></td></tr>
+<tr><td><code>val large = 100000 * 100000</code></td><td><code>fault Overflow at try.sml:1:13</code></td><td><code>val large : i64 = 100000 * 100000</code></td></tr>
+<tr><td><code>val up = map (fn n =&gt; n + 1) fun main () = ignore (up [1])</code></td><td><code>this top-level value holds a function that 0.1 cannot write as a constant: a partial application</code></td><td><code>fun up ns = map (fn n =&gt; n + 1) ns fun main () = ignore (up [1])</code></td></tr></tbody></table></div>
+<ul>
+<li>So there is no <code>ref</code> that all functions see. Make it in <code>main</code> and hand it on, or hand on the value itself.</li>
+<li><code>val add = op +</code> and <code>val double = fn n =&gt; n * 2</code> are fine. A function made of another one with only some of its
+arguments, or by <code>o</code>, is not, nor is one that holds a value from inside a <code>let</code> or another function. The compiler
+says so where the function is used, and nothing where it never is.</li>
+<li>All of them together may take ten million steps. A <code>val</code> that needs more is refused, so work that out in <code>main</code>.</li>
+<li><code>val _ = if size &quot;abc&quot; = 3 then () else General.unreachable ()</code> is a check. If it does not hold, the program is not
+built.</li>
+</ul>
+<h2 id="numbers-and-texts">Numbers and texts</h2>
+<p>These names are there with the type that you know, and give something that you may not expect:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.precision</code></td><td><code>SOME 32</code></td><td>An <code>int</code> has 32 bits, and beyond it <a href="#failing-without-exceptions">the process stops</a>. <code>i64</code> is the largest</td></tr>
+<tr><td><code>U32.wordSize</code></td><td><code>32</code></td><td><code>word</code> is <code>u32</code>, and <code>byte</code> is <code>u8</code></td></tr>
+<tr><td><code>U8.truncate 300</code></td><td><code>44</code></td><td>What <code>Word8.fromLarge</code> does. <code>U8.fromInt 300</code> stops the process, where <code>Word8.fromInt</code> drops bits</td></tr>
+<tr><td><code>Int.toBits ~1</code></td><td><code>0xFFFFFFFF</code></td><td>What <code>Word32.fromInt ~1</code> does. <code>U32.fromInt ~1</code> stops</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 2)) 0.375</code></td><td><code>&quot;0.37&quot;</code></td><td>A last 5 with nothing behind it is dropped, as SML/NJ does. C rounds this one up</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 0)) 3.5</code></td><td><code>&quot;3&quot;</code></td><td>So this is not what <code>Real.round</code> gives, which is 4</td></tr>
+<tr><td><code>Real.toString 0.0012</code></td><td><code>&quot;0.0012&quot;</code></td><td>SML/NJ writes <code>1.2E~3</code></td></tr>
+<tr><td><code>size &quot;é&quot;</code></td><td><code>2</code></td><td>It counts bytes, and a text is always UTF-8</td></tr>
+<tr><td><code>ord (String.sub (&quot;é&quot;, 0))</code></td><td><code>195</code></td><td>A <code>char</code> is one byte</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>U8.fromInt 300</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>U32.fromInt ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>str (chr 233)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>substring (&quot;é&quot;, 0, 1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<p>The last two would give half a letter, which is no text. For any bytes there is the type <a href="../../reference/bytes/"><code>bytes</code></a>.</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>&quot;\233&quot;</code></td><td><code>the escapes of this literal spell no UTF-8 text</code></td><td><code>&quot;é&quot;</code></td></tr>
+<tr><td><code>#&quot;é&quot;</code></td><td><code>a character literal holds one 8-bit character, and this one takes more than one byte in UTF-8</code></td><td><code>&quot;é&quot;</code></td></tr>
+<tr><td><code>3000000000</code></td><td><code>this literal is outside the range of int, -2147483648 to 2147483647</code></td><td><code>(3000000000 : i64)</code></td></tr></tbody></table></div>
+<p>A number needs no <code>0w</code> to be of a type with a <code>u</code>: <code>200</code> is a <code>u8</code> where one is asked for.</p>
+<h2 id="the-basis">The Basis</h2>
+<p><code>Int</code>, <code>Real</code>, <code>Math</code>, <code>Char</code>, <code>String</code>, <code>List</code>, <code>ListPair</code>, <code>Option</code>, <code>Vector</code>, <code>Array</code> and <code>General</code> have the names
+of Standard ML, though not all of them. <a href="../../reference/numbers/">Numbers</a>, <a href="../../reference/text/">Text</a> and <a href="../../reference/many-values/">Many values, or
+none</a> name every function that there is. <code>Bool</code>, <code>Time</code> and <code>StringCvt</code> have few of theirs. Other
+structures have another name, or are not there:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>Word8.fromInt 5</code></td><td><code>there is no structure `Word8` here</code></td><td><code>U8.fromInt 5</code></td></tr>
+<tr><td><code>Word.&lt;&lt; (0w1, 0w3)</code></td><td><code>there is no structure `Word` here</code></td><td><code>U32.shiftLeft (0w1, 0w3)</code></td></tr>
+<tr><td><code>U32.&lt;&lt; (0w1, 0w3)</code></td><td><code>`U32` has no `&lt;&lt;`</code></td><td><code>U32.shiftLeft (0w1, 0w3)</code></td></tr>
+<tr><td><code>Int32.toString 5</code></td><td><code>there is no structure `Int32` here</code></td><td><code>Int.toString 5</code></td></tr>
+<tr><td><code>LargeInt.toString 5</code></td><td><code>there is no structure `LargeInt` here</code></td><td><code>I64.toString 5</code></td></tr>
+<tr><td><code>Word8Vector.fromList [5]</code></td><td><code>there is no structure `Word8Vector` here</code></td><td><code>Bytes.fromList [5]</code></td></tr>
+<tr><td><code>IntVector.fromList [5]</code></td><td><code>there is no structure `IntVector` here</code></td><td><code>Vector.fromList [5]</code></td></tr>
+<tr><td><code>Substring.full &quot;warm&quot;</code></td><td><code>there is no structure `Substring` here</code></td><td><code>String.extract (&quot;warm&quot;, 0, NONE)</code></td></tr>
+<tr><td><code>TextIO.print &quot;hello&quot;</code></td><td><code>there is no structure `TextIO` here</code></td><td><code>Log.line &quot;hello&quot;</code></td></tr>
+<tr><td><code>print &quot;hello&quot;</code></td><td><code>`print` is not offered, since a program on a board has no terminal</code></td><td><code>Log.line &quot;hello&quot;</code></td></tr>
+<tr><td><code>Bool.toString true</code></td><td><code>`Bool` has no `toString`</code></td><td><code>if true then &quot;true&quot; else &quot;false&quot;</code></td></tr>
+<tr><td><code>Int.fmt StringCvt.HEX 255</code></td><td><code>`Int` has no `fmt`</code></td><td><code>U32.toString (U32.fromInt 255)</code></td></tr>
+<tr><td><code>StringCvt.padLeft #&quot; &quot; 5 &quot;21&quot;</code></td><td><code>`StringCvt` has no `padLeft`</code></td><td><code>String.concat (List.tabulate (Int.max (0, 5 - size &quot;21&quot;), fn _ =&gt; &quot; &quot;)) ^ &quot;21&quot;</code></td></tr>
+<tr><td><code>Real.compare (1.0, 2.0)</code></td><td><code>`Real.compare` is not offered, since it fails on a NaN</code></td><td><code>Real.compareReal (1.0, 2.0)</code></td></tr>
+<tr><td><code>Math.sqrt 2.0</code></td><td><code>`Math` has no `sqrt`</code></td><td><code>Math.pow (2.0, 0.5)</code></td></tr>
+<tr><td><code>Time.now ()</code></td><td><code>`Time.now` is not offered, since SML's reads the calendar</code></td><td><code>Time.deadline (Time.fromSeconds 0)</code></td></tr></tbody></table></div>
+<ul>
+<li><code>Time.duration</code>, a length of time, and <code>Time.instant</code>, a point in time, are two types here, where Standard ML has
+<code>Time.time</code> for both.</li>
+<li>A piece of a text or of <code>bytes</code> is no copy, so <code>Substring</code> is not missed.</li>
+<li><code>List.sort Int.compare</code> sorts. It takes a function that gives an <code>order</code>, not one that gives a <code>bool</code>.</li>
+</ul>
+<h2 id="signatures">Signatures</h2>
+<p>A signature may have <code>val</code>, <code>type t</code>, <code>type t = int</code>, <code>eqtype</code>, <code>datatype</code>, <code>datatype t = datatype u</code>, <code>structure</code> and
+<code>include</code>. Behind <code>:</code> the types stay visible, and behind <code>:&gt;</code> a <code>type t</code> is a new type, as in Standard ML.</p>
+<p><code>=</code> works for such a new type only if the signature says <code>eqtype</code>, as in Standard ML. What is different is that only a
+type <a href="#comparing-with-">that has <code>=</code> here</a> can stand behind it, so no tuple and no record:</p>
+<pre>signature SENSOR = <b>sig</b>
+  eqtype id
+  type reading
+  <b>val</b> first : id
+  <b>val</b> next : id -&gt; id
+  <b>val</b> read : id -&gt; reading
+  <b>val</b> degrees : reading -&gt; int
+<b>end</b>
+
+<b>structure</b> Sensor :&gt; SENSOR = <b>struct</b>
+  type id = int
+  type reading = {id : id, tenths : int}
+  <b>val</b> first = 1
+  <b>fun</b> next id = id + 1
+  <b>fun</b> read id = {id = id, tenths = 200 + id}
+  <b>fun</b> degrees ({tenths, ...} : reading) = tenths div 10
+<b>end</b>
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> second = Sensor.next Sensor.first
+  <b>in</b>
+    Log.line (<b>if</b> second = Sensor.first <b>then</b> &quot;the same&quot; <b>else</b> &quot;another&quot;);
+    Log.line (Int.toString (Sensor.degrees (Sensor.read second)))
+  <b>end</b></pre>
+<pre>another
+20</pre>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>structure Spot :&gt; sig eqtype t end = struct type t = int * int end</code></td><td><code>the structure declares the type `t` as int * int, which `=` does not admit</code></td><td><code>structure Spot :&gt; sig type t val same : t * t -&gt; bool end = struct type t = int * int fun same ((a, b), (c, d) : t) = a = c andalso b = d end</code></td></tr>
+<tr><td><code>structure Maybe :&gt; sig datatype 'a option = NONE | SOME of 'a end = struct datatype option = datatype option end</code></td><td><code>specify it with `datatype option = datatype option`</code></td><td><code>structure Maybe :&gt; sig datatype option = datatype option end = struct datatype option = datatype option end</code></td></tr></tbody></table></div>
+<h2 id="both-meanings-of-local">Both meanings of <code>local</code></h2>
+<p><code>local ... in ... end</code> hides what stands behind <code>local</code>, as you know it. A structure can be hidden too:</p>
+<pre>local
+  <b>structure</b> Scale = <b>struct</b>
+    <b>fun</b> times (n, factor) = n * factor div 10
+  <b>end</b>
+  <b>val</b> offset = 32
+<b>in</b>
+  <b>fun</b> fahrenheit celsius = Scale.times (celsius, 18) + offset
+<b>end</b>
+
+<b>fun</b> main () = Log.line (Int.toString (fahrenheit 20))</pre>
+<pre>68</pre>
+<p>The other <code>local</code> stands in front of a type: <code>fun total (row : local (int array)) = ...</code>. It is a promise that the
+function does not keep <code>row</code>. It matters mostly with <a href="#regions">regions</a>.</p>
+<h2 id="marks-on-a-function">Marks on a function</h2>
+<p>A mark in front of <code>fun</code> has the compiler check that the function never does something:</p>
+<ul>
+<li><code>@noheap</code>: it makes nothing in the memory that is cleaned up now and then, the <b>heap</b>. It may use a
+<a href="#regions">region</a>.</li>
+<li><code>@noalloc</code>: nor in a region.</li>
+<li><code>@nosuspend</code>: it never waits for a message or for time to pass.</li>
+</ul>
+<p>They hold for all that the function calls. Several may stand there:</p>
+<pre>@noalloc @nosuspend
+<b>fun</b> smooth (old : u16, new : u16) = old - old div 4 + new div 4
+
+@noheap
+<b>fun</b> name level <b>if</b> level &gt; 150 = &quot;high&quot;
+  | name _ = &quot;low&quot;
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> level = smooth (100, 400)
+  <b>in</b>
+    Log.line (Int.toString (U16.toInt level));
+    Log.line (name (U16.toInt level))
+  <b>end</b></pre>
+<pre>175
+high</pre>
+<p>A list, a <code>ref</code>, an array, a text that is put together, and a <code>fn</code> that uses a name of the function around it are made
+in the heap. A tuple, a record, a number and a text that you write are not. A case of a datatype that carries values
+may be: one that holds its own type always is, as <code>Node</code> of a tree, and <code>SOME</code> of a number is not. <code>Ok 5</code> is where the
+<code>Err</code> beside it has a text. The compiler tells you which it is.</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>@noheap fun main () = Log.line (&quot;a&quot; ^ &quot;b&quot;)</code></td><td><code>main is annotated @noheap, but main -&gt; append -&gt; a bytes or bits value allocates on the heap</code></td><td><code>@noheap fun main () = (Log.line &quot;a&quot;; Log.line &quot;b&quot;)</code></td></tr>
+<tr><td><code>@noheap fun half n = if n mod 2 = 0 then Ok (n div 2) else Err &quot;odd&quot; fun main () = ignore (half 4)</code></td><td><code>half -&gt; the constructor Ok allocates on the heap</code></td><td><code>@noheap fun half n = if n mod 2 = 0 then SOME (n div 2) else NONE fun main () = ignore (half 4)</code></td></tr>
+<tr><td><code>fun add a = fn b =&gt; a + b @noheap fun main () = ignore (add 1 2)</code></td><td><code>main -&gt; add -&gt; a closure of fn allocates on the heap</code></td><td><code>fun add a b = a + b @noheap fun main () = ignore (add 1 2)</code></td></tr>
+<tr><td><code>@noalloc fun main () = region r limit 64 in ignore (Array.newIn (r, 4, 0)) end</code></td><td><code>main -&gt; an array allocates in a region</code></td><td><code>@noheap fun main () = region r limit 64 in ignore (Array.newIn (r, 4, 0)) end</code></td></tr>
+<tr><td><code>@nosuspend fun main () = Process.sleep (Time.fromSeconds 1)</code></td><td><code>main -&gt; sleep -&gt; a sleep waits</code></td><td><code>fun main () = Process.sleep (Time.fromSeconds 1)</code></td></tr>
+<tr><td><code>@noheap val up = fn n =&gt; n + 1</code></td><td><code>`@noheap` is an effect annotation, which stands only before `fun`</code></td><td><code>@noheap fun up n = n + 1</code></td></tr></tbody></table></div>
+<ul>
+<li>The arrows show the way from your function to the place. The first name is yours.</li>
+<li>Only a function that the program uses is checked.</li>
+<li><code>xs @ys</code> still joins two lists. Only these three names behind a <code>@</code> make a mark.</li>
+</ul>
+<h2 id="regions">Regions</h2>
+<p>Most programs need none, and what this page has said so far is enough for them. A <b>region</b> is a piece of memory for
+what you need only for a moment. At its <code>end</code> all of it is given back at once, and nothing has to be cleaned up. So a
+function with <code>@noheap</code> can have an array:</p>
+<pre>@noheap
+<b>fun</b> middle (a, b, c) =
+  <b>region</b> r <b>limit</b> 64 <b>in</b>
+    <b>let</b>
+      <b>val</b> row = Array.newIn (r, 3, 0)
+      <b>fun</b> swap (i, j) =
+        <b>let</b> <b>val</b> x = Array.sub (row, i)
+        <b>in</b> Array.update (row, i, Array.sub (row, j)); Array.update (row, j, x) <b>end</b>
+      <b>fun</b> order (i, j) = <b>if</b> Array.sub (row, i) &gt; Array.sub (row, j) <b>then</b> swap (i, j) <b>else</b> ()
+    <b>in</b>
+      Array.update (row, 0, a);
+      Array.update (row, 1, b);
+      Array.update (row, 2, c);
+      order (0, 1);
+      order (1, 2);
+      order (0, 1);
+      Array.sub (row, 1)
+    <b>end</b>
+  <b>end</b>
+
+<b>fun</b> main () = Log.line (Int.toString (middle (23, 91, 22)))</pre>
+<pre>23</pre>
+<ul>
+<li><code>r</code> is a name that you choose. <code>limit 64</code> is how many bytes may go in, a few for each thing beside its contents. It
+may be any number that the program knows there.</li>
+<li>A function whose name ends in <code>In</code> puts what it makes into the region: <code>Array.newIn</code>, <code>Vector.tabulateIn</code>,
+<code>Vector.fromListIn</code>, <code>Bytes.copyIn</code>, <code>Bytes.buildIn</code> and <code>Process.receiveIn</code> are some.</li>
+<li><code>at r</code> puts a <code>ref</code>, a <code>fn</code> or a case of a datatype there, if it would be made in the heap otherwise: <code>ref 0 at r</code>,
+<code>(1 :: rest) at r</code>. A list that is written <code>[1, 2]</code> cannot be placed so.</li>
+<li>What is made without either goes into the heap, inside a region too.</li>
+<li>What goes in beyond the limit stops the process. So does more than the process has for all its regions, which is
+1024 bytes. <code>scratch_bytes</code> in <a href="../../reference/project-file/#processes">the project file</a> changes that.</li>
+</ul>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>region r limit 64 in Array.length (Array.newIn (r, 4, 0)) end</code></td><td><code>4</code></td><td>The value behind <code>in</code> is that of the whole</td></tr>
+<tr><td><code>region r limit 64 in !(ref 5 at r) end</code></td><td><code>5</code></td><td>A <code>ref</code> in the region</td></tr>
+<tr><td><code>region r limit 64 in length ((1 :: []) at r) end</code></td><td><code>1</code></td><td>A list of one value in it</td></tr>
+<tr><td><code>region r limit 16 in Option.isSome (Array.tryNewIn (r, 10, 0)) end</code></td><td><code>false</code></td><td>Asks whether there is room</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>region r limit 16 in Array.length (Array.newIn (r, 10, 0)) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr>
+<tr><td><code>region r limit 4096 in Array.length (Array.newIn (r, 500, 0)) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr></tbody></table></div>
+<p>One rule goes with it: <b>nothing may point into a region that is gone.</b> The compiler checks it, so a program that is
+built never breaks it.</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>fun main () = ignore (region r limit 64 in Array.newIn (r, 4, 0) end)</code></td><td><code>borrows from the block's own region; copy that value to the heap</code></td><td><code>fun main () = ignore (region r limit 64 in Array.sub (Array.newIn (r, 4, 0), 0) end)</code></td></tr>
+<tr><td><code>fun main () = let val kept = ref (Array.array (1, 0)) in region r limit 64 in kept := Array.newIn (r, 4, 0) end end</code></td><td><code>build that value on the heap instead of in the region</code></td><td><code>fun main () = let val kept = ref (Array.array (1, 0)) in kept := Array.array (4, 0) end</code></td></tr>
+<tr><td><code>fun main () = region r limit 64 in let val row = Array.newIn (r, 4, 0) val at0 = fn n =&gt; Array.sub (row, n) in ignore (at0 1) end end</code></td><td><code>this closure, built on the heap, captures the value</code></td><td><code>fun main () = region r limit 64 in let val row = Array.newIn (r, 4, 0) val at0 = (fn n =&gt; Array.sub (row, n)) at r in ignore (at0 1) end end</code></td></tr>
+<tr><td><code>fun main () = region r limit 64 in ignore ([1, 2] at r) end</code></td><td><code>`at` places the object that a constructor, `ref` or `fn` builds where it is written</code></td><td><code>fun main () = region r limit 64 in ignore ((1 :: ((2 :: []) at r)) at r) end</code></td></tr>
+<tr><td><code>fun main () = region a limit 64 in region b limit 32 in ignore (Array.newIn (a, 4, 0)) end end</code></td><td><code>`a` is not the innermost region open here, `b` is</code></td><td><code>fun main () = region a limit 64 in region b limit 32 in ignore (Array.newIn (b, 4, 0)) end end</code></td></tr>
+<tr><td><code>fun loop n = region r limit 64 in let val row = Array.newIn (r, 4, n) in if Array.sub (row, 0) = 0 then () else loop (n - 1) end end fun main () = loop 3</code></td><td><code>each turn opens one more region and leaves none; end the block, then call</code></td><td><code>fun loop n = if region r limit 64 in Array.sub (Array.newIn (r, 4, n), 0) = 0 end then () else loop (n - 1) fun main () = loop 3</code></td></tr>
+<tr><td><code>fun keep (last : bytes ref, x : local bytes) = last := x fun main () = keep (ref (Bytes.fromList []), Bytes.fromList [5])</code></td><td><code>this write stores the `local` parameter</code></td><td><code>fun keep (last : bytes ref, x) = last := x fun main () = keep (ref (Bytes.fromList []), Bytes.fromList [5])</code></td></tr>
+<tr><td><code>fun use f = region r limit 64 in f (Array.newIn (r, 4, 0)) : int end fun main () = ignore (use Array.length)</code></td><td><code>to a parameter that the function it calls keeps or that its type leaves unmarked</code></td><td><code>fun use (f : local (int array) -&gt; int) = region r limit 64 in f (Array.newIn (r, 4, 0)) end fun main () = ignore (use Array.length)</code></td></tr></tbody></table></div>
+<p>A function can put something into the region of whoever calls it. It takes the region beside its other values:</p>
+<pre><b>fun</b> squares (r : <b>region</b>, n) =
+  <b>let</b>
+    <b>val</b> row = Array.newIn (r, n, 0)
+    <b>fun</b> fill i = <b>if</b> i &lt; n <b>then</b> (Array.update (row, i, i * i); fill (i + 1)) <b>else</b> ()
+  <b>in</b>
+    fill 0;
+    row
+  <b>end</b>
+
+<b>fun</b> total (row : local (int array)) = Array.foldl op + 0 row
+
+<b>fun</b> main () = Log.line (Int.toString (<b>region</b> r <b>limit</b> 128 <b>in</b> total (squares (r, 5)) <b>end</b>))</pre>
+<pre>30</pre>
+<ul>
+<li><code>total</code> promises with its <code>local</code> that it keeps no part of <code>row</code>. You may leave the mark out, since the compiler
+sees what a <code>fun</code> does. It needs the mark in the type of a function that is handed over, as in the last row above,
+and in a signature. There a function without it takes nothing that lies in a region.</li>
+</ul>
+<h2 id="words-that-are-taken">Words that are taken</h2>
+<p>These cannot be names of yours. In Standard ML they can, but for <code>with</code>:</p>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>val at = 5</code></td><td><code>`at` is a reserved word</code></td><td><code>val place = 5</code></td></tr>
+<tr><td><code>fun region n = n + 1</code></td><td><code>`region` is a reserved word</code></td><td><code>fun area n = n + 1</code></td></tr>
+<tr><td><code>fun parse text = Int.fromString text</code></td><td><code>`parse` is a reserved word</code></td><td><code>fun read text = Int.fromString text</code></td></tr>
+<tr><td><code>val with = 5</code></td><td><code>`with` is a reserved word</code></td><td><code>val added = 5</code></td></tr>
+<tr><td><code>val noheap = true</code></td><td><code>`noheap` is reserved for the effect annotation `@noheap`</code></td><td><code>val withoutHeap = true</code></td></tr>
+<tr><td><code>structure Services = struct val first = 1 end</code></td><td><code>the name Services is taken</code></td><td><code>structure Helpers = struct val first = 1 end</code></td></tr></tbody></table></div>
+<p><code>noalloc</code> and <code>nosuspend</code> are taken as <code>noheap</code> is. The words of what is left out, such as <code>exception</code>, <code>raise</code>,
+<code>functor</code> and <code>infix</code>, stay words of the language. <code>&lt;&lt;</code> and <code>&gt;&gt;</code> begin and end <a href="../../reference/bytes/">bytes</a>, so neither can be a
+name.</p>
+<h2 id="know-more">Know more</h2>
+<ul>
+<li>The language from its beginning, with short examples: <a href="../piece-by-piece/">The language, piece by piece</a>.</li>
+<li>Every function: <a href="../../reference/numbers/">Numbers</a>, <a href="../../reference/text/">Text</a>, <a href="../../reference/many-values/">Many values, or none</a>, <a href="../../reference/bytes/">Bytes</a>,
+<a href="../../reference/processes/">Processes and time</a>.</li>
+<li>A first program on a board: <a href="../../tutorials/first-steps/">the guide</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -3,6 +3,11 @@
 // else is kept, and nothing is sent.  A text is kept under the name of its example, or
 // under its link.
 const KEY = "sml-m.texts";
+// The name of the place for a program that comes in a link, where a page has one.
+export const SHARED = "shared";
+// What the files of a program are called: its name is its place on the site, and may have
+// directories.
+export const fileOf = (name) => name.slice(name.lastIndexOf("/") + 1);
 const isRow = (value) => Array.isArray(value) && value.length === 4 && value.slice(0, 3).every((each) => typeof each === "string") && typeof value[3] === "boolean";
 // A browser may have no storage for a page, or refuse it: then storage is undefined, or
 // throws at a call.

@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists, vectors, arrays and options | SML/M</title>
+<meta name="description" content="How to keep many values in SML/M, which of the three ways to take, what to do where there may be none, and every function for them.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/many-values/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#many-values-or-none">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#which-one-to-take">Which one to take</a></li>
+<li><a href="#what-they-cost">What they cost</a></li>
+<li><a href="#working-through-a-list">Working through a list</a></li>
+<li><a href="#looking-up-by-number">Looking up by number</a></li>
+<li><a href="#changing-in-place">Changing in place</a></li>
+<li><a href="#perhaps-no-value">Perhaps no value</a></li>
+<li><a href="#a-value-or-a-reason">A value or a reason</a></li>
+<li><a href="#every-function-for-lists">Every function for lists</a></li>
+<li><a href="#every-function-for-two-lists">Every function for two lists</a></li>
+<li><a href="#every-function-for-vectors-and-arrays">Every function for vectors and arrays</a></li>
+<li><a href="#every-function-for-a-value-that-may-be-missing">Every function for a value that may be missing</a></li>
+<li><a href="#every-function-of-bool-and-general">Every function of <code>Bool</code> and <code>General</code></a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li></ul></details></div>
+  <article>
+<h1 id="many-values-or-none">Many values, or none</h1>
+<p>How to keep many values, which of the three ways to take, and what to do where there may be no value at all. This page
+follows <a href="../../language/piece-by-piece/">The language, piece by piece</a>, which explains <code>fun</code>, <code>fn</code>, <code>case</code> and <code>ref</code>.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#which-one-to-take">Which one to take</a></td><td>A list, a vector or an array</td></tr>
+<tr><td><a href="#what-they-cost">What they cost</a></td><td>Memory, and steps</td></tr>
+<tr><td><a href="#working-through-a-list">Working through a list</a></td><td>Changing, choosing, adding up, sorting</td></tr>
+<tr><td><a href="#looking-up-by-number">Looking up by number</a></td><td>Vectors</td></tr>
+<tr><td><a href="#changing-in-place">Changing in place</a></td><td>Arrays</td></tr>
+<tr><td><a href="#perhaps-no-value">Perhaps no value</a></td><td><code>SOME</code> and <code>NONE</code></td></tr>
+<tr><td><a href="#a-value-or-a-reason">A value or a reason</a></td><td><code>Ok</code> and <code>Err</code></td></tr>
+<tr><td><a href="#every-function-for-lists">Every function for lists</a></td><td><code>List</code></td></tr>
+<tr><td><a href="#every-function-for-two-lists">Every function for two lists</a></td><td><code>ListPair</code></td></tr>
+<tr><td><a href="#every-function-for-vectors-and-arrays">Every function for vectors and arrays</a></td><td><code>Vector</code>, <code>Array</code></td></tr>
+<tr><td><a href="#every-function-for-a-value-that-may-be-missing">Every function for a value that may be missing</a></td><td><code>Option</code>, <code>Result</code></td></tr>
+<tr><td><a href="#every-function-of-bool-and-general">Every function of <code>Bool</code> and <code>General</code></a></td><td><code>not</code>, <code>o</code>, <code>ignore</code>, <code>!</code></td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project that needs no parts:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type <code>smlm run</code>. Each line that a program says comes behind <code>main:</code>, the name of the process, which this page leaves out.</p>
+<p>To try a row of a table, make a text of what it gives, or ask with <code>case</code> whether it is what you expect:</p>
+<pre><b>fun</b> main () =
+  ( Log.line (String.concatWith &quot;, &quot; (List.map Int.toString (List.rev [1, 2, 3])))
+  ; Log.line (<b>case</b> List.find (<b>fn</b> n =&gt; n &gt; 5) [4, 6, 8] <b>of</b> SOME 6 =&gt; &quot;as expected&quot; | _ =&gt; &quot;something else&quot;) )</pre>
+<pre>3, 2, 1
+as expected</pre>
+<h2 id="which-one-to-take">Which one to take</h2>
+<p>All three hold any number of values of one type, in a row.</p>
+<ul>
+<li>Take a <b>list</b> when you go through the values from the first to the last, or when you do not know how many there
+will be. A new value goes in front. Most programs need nothing else.</li>
+<li>Take a <b>vector</b> when you ask for a value by its number, as in a table of notes or of pictures. It never changes.</li>
+<li>Take an <b>array</b> when the values themselves change while the program runs, as counts or the dots of a picture do.</li>
+</ul>
+<p>The first value has the number 0 in all three. So the last of five has the number 4.</p>
+<pre><b>val</b> names = vector [&quot;red&quot;, &quot;green&quot;, &quot;blue&quot;]
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> pressed = [2, 0, 2, 2]
+    <b>val</b> counts = Array.array (3, 0)
+  <b>in</b>
+    List.app (<b>fn</b> n =&gt; Array.update (counts, n, Array.sub (counts, n) + 1)) pressed;
+    Array.appi (<b>fn</b> (n, count) =&gt; Log.line (Vector.sub (names, n) ^ &quot;: &quot; ^ Int.toString count)) counts
+  <b>end</b></pre>
+<pre>red: 1
+green: 0
+blue: 3</pre>
+<p>Here <code>pressed</code> is a list, since the program goes through it once. <code>names</code> is a vector, since each name is looked up by
+its number, and <code>counts</code> is an array, since its values change.</p>
+<h2 id="what-they-cost">What they cost</h2>
+<p><b>Memory.</b> Each value in a list has a place of its own, which also says where the next one is. In a vector or an
+array the values lie side by side. So the same values take more memory in a list:</p>
+<ul>
+<li>An <code>int</code> takes 12 bytes in a list and 4 in a vector or an array.</li>
+<li>A <code>real</code> takes 16 bytes in a list and 8 in a vector or an array.</li>
+<li>A <code>bool</code> takes as much as an <code>int</code>.</li>
+<li>A <code>u8</code> or a <code>char</code> takes 12 bytes in a list and only 1 in a vector or an array.</li>
+<li>A text takes 20 bytes in a list and 12 in a vector or an array. The letters of a text that the program makes come on
+top.</li>
+<li>A whole vector or array takes 4 or 8 bytes more, however long it is. An empty list takes nothing.</li>
+</ul>
+<p>A program of one process has about 86 KB for its values if its project file says nothing else, and a small board may
+give less. Twenty thousand numbers fit into that as an array, and not as a list:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th></tr></thead>
+<tbody><tr><td><code>Array.length (Array.array (20000, 0))</code></td><td><code>20000</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>length (List.tabulate (20000, fn n =&gt; n))</code></td><td><code>it ran out of memory (HeapLimit)</code></td></tr></tbody></table></div>
+<p>For ten or a hundred values none of this matters.</p>
+<p>A list or a vector that a <code>val</code> outside every function names is worked out when the program is built, and takes none
+of that memory. That is the place for a long table that never changes.</p>
+<p><b>Steps.</b> The number 500 of a vector or an array is one step away. In a list the program walks past 500 others to get
+there, and <code>length</code> walks to the end each time.</p>
+<p><b>Copies.</b> Neither a list nor a vector is ever changed. A function that seems to change one makes a new one, and the
+old one goes when nobody uses it any more:</p>
+<ul>
+<li><code>5 :: rest</code> takes memory for the 5 alone. The new list and the old one share <code>rest</code>.</li>
+<li><code>list @ [5]</code> makes the whole list again to put the 5 at its end. So put new values in front, and use <code>rev</code> once when
+all are there.</li>
+<li><code>List.map</code>, <code>List.filter</code>, <code>List.sort</code> and most others make a whole new list. <code>tl</code> and <code>List.drop</code> make none.</li>
+<li><code>Vector.update</code> makes a whole new vector to change one value. If you do that often, take an array.</li>
+</ul>
+<h2 id="working-through-a-list">Working through a list</h2>
+<pre><b>val</b> readings = [21, 24, 19, 26, 24]
+
+<b>fun</b> say text numbers =
+  Log.line (text ^ &quot;: &quot; ^ String.concatWith &quot;, &quot; (List.map Int.toString numbers))
+
+<b>fun</b> main () =
+  ( say &quot;in Fahrenheit&quot; (List.map (<b>fn</b> c =&gt; c * 9 div 5 + 32) readings)
+  ; say &quot;warm&quot; (List.filter (<b>fn</b> c =&gt; c &gt; 22) readings)
+  ; say &quot;from the coldest&quot; (List.sort Int.compare readings)
+  ; say &quot;from the warmest&quot; (List.sort (<b>fn</b> (a, b) =&gt; Int.compare (b, a)) readings)
+  ; Log.line (&quot;added up: &quot; ^ Int.toString (List.foldl (<b>fn</b> (c, sum) =&gt; c + sum) 0 readings))
+  ; Log.line (&quot;the warmest: &quot; ^ Int.toString (List.foldl Int.max (hd readings) readings)) )</pre>
+<pre>in Fahrenheit: 69, 75, 66, 78, 75
+warm: 24, 26, 24
+from the coldest: 19, 21, 24, 24, 26
+from the warmest: 26, 24, 24, 21, 19
+added up: 114
+the warmest: 26</pre>
+<ul>
+<li><code>List.foldl f start values</code> carries one value along, which is <code>start</code> at first. For each value of the list, <code>f</code> gets
+that value and the one carried so far, and gives the next one to carry. This is the way to add up, to count
+and to find the largest.</li>
+<li><code>List.sort</code> wants a function that compares two values and says <code>LESS</code>, <code>EQUAL</code> or <code>GREATER</code>. <code>Int.compare</code>,
+<code>String.compare</code> and the <code>compare</code> of every type of whole numbers are there. Turn the two values round to sort the
+other way. For a <code>real</code> write <code>fn (a, b) =&gt; if a &gt; b then GREATER else LESS</code>.</li>
+</ul>
+<h2 id="looking-up-by-number">Looking up by number</h2>
+<pre><i>(* The notes of a scale, and how fast the air swings for each. *)</i>
+<b>val</b> scale = vector [(&quot;C&quot;, 262), (&quot;D&quot;, 294), (&quot;E&quot;, 330), (&quot;F&quot;, 349), (&quot;G&quot;, 392)]
+
+<b>fun</b> name n = <b>if</b> n &gt;= 0 <b>andalso</b> n &lt; Vector.length scale <b>then</b> #1 (Vector.sub (scale, n)) <b>else</b> &quot;no note&quot;
+
+<b>fun</b> main () =
+  ( Log.line (name 2)
+  ; Log.line (name 5)
+  ; <b>case</b> Vector.findi (<b>fn</b> (_, (_, speed)) =&gt; speed &gt; 300) scale <b>of</b>
+      SOME (n, (note, _)) =&gt; Log.line (&quot;number &quot; ^ Int.toString n ^ &quot; is &quot; ^ note)
+    | NONE =&gt; Log.line &quot;none is that fast&quot; )</pre>
+<pre>E
+no note
+number 2 is E</pre>
+<p><code>vector [...]</code> makes a vector of a list, and is the same as <code>Vector.fromList [...]</code>. A number that is too large or
+below zero stops the program, so <code>name</code> asks for the length first.</p>
+<p>A function with an <code>i</code> at the end of its name, such as <code>findi</code>, <code>appi</code> or <code>mapi</code>, hands on the number of each value
+too.</p>
+<p>To go from a vector or an array back to a list, write <code>Vector.foldr (op ::) [] v</code> or <code>Array.foldr (op ::) [] a</code>.</p>
+<h2 id="changing-in-place">Changing in place</h2>
+<p><code>Array.array (3, 0)</code> makes three places with a <code>0</code> in each, and <code>Array.fromList</code> makes places for the values of a
+list. <code>Array.update</code> puts another value into a place. Nothing new is made, and every function that has the array sees
+the change:</p>
+<pre><b>fun</b> fade lights = Array.modify (<b>fn</b> level =&gt; level div 2) lights
+
+<b>fun</b> show lights = Array.appi (<b>fn</b> (n, level) =&gt; Log.line (Int.toString n ^ &quot; at &quot; ^ Int.toString level)) lights
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> lights = Array.fromList [80, 40]
+    <b>val</b> old = Array.vector lights
+  <b>in</b>
+    fade lights;
+    show lights;
+    Log.line (&quot;the first was at &quot; ^ Int.toString (Vector.sub (old, 0)))
+  <b>end</b></pre>
+<pre>0 at 40
+1 at 20
+the first was at 80</pre>
+<p><code>Array.vector</code> makes a vector of the values as they are now. What happens to the array later does not touch it.</p>
+<p>Rows and columns are an array of arrays. Make each row for itself, with <code>Array.tabulate</code>. <code>Array.array (2, row)</code> puts
+one and the same row into both places:</p>
+<pre><b>fun</b> spots field =
+  Array.foldl (<b>fn</b> (row, sum) =&gt; Array.foldl (<b>fn</b> (spot, sum) =&gt; spot + sum) sum row) 0 field
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> right = Array.tabulate (2, <b>fn</b> _ =&gt; Array.array (3, 0))
+    <b>val</b> wrong = Array.array (2, Array.array (3, 0))
+  <b>in</b>
+    Array.update (Array.sub (right, 0), 1, 1);
+    Array.update (Array.sub (wrong, 0), 1, 1);
+    Log.line (Int.toString (spots right));
+    Log.line (Int.toString (spots wrong))
+  <b>end</b></pre>
+<pre>1
+2</pre>
+<p>An array is made inside a function, since nothing that changes can be worked out before the program runs.</p>
+<h2 id="perhaps-no-value">Perhaps no value</h2>
+<p>An <code>option</code> is <code>SOME</code> with a value, or <code>NONE</code>. <code>case</code> takes it apart, and the functions of <code>Option</code> do the common
+things with it:</p>
+<pre><b>fun</b> level text =
+  Option.filter (<b>fn</b> n =&gt; n &lt;= 100) (getOpt (Int.fromString text, 0))
+
+<b>fun</b> say text =
+  <b>case</b> level text <b>of</b>
+    SOME n =&gt; Log.line (text ^ &quot;: &quot; ^ Int.toString n)
+  | NONE =&gt; Log.line (text ^ &quot;: too much&quot;)
+
+<b>fun</b> main () =
+  ( List.app say [&quot;40&quot;, &quot;400&quot;, &quot;warm&quot;]
+  ; Log.line (String.concatWith &quot;, &quot; (List.map Int.toString (List.mapPartial Int.fromString [&quot;7&quot;, &quot;x&quot;, &quot;9&quot;]))) )</pre>
+<pre>40: 40
+400: too much
+warm: 0
+7, 9</pre>
+<p><code>Option.map</code> works on the value if there is one. <code>Option.mapPartial</code> does the same with a function that may itself
+find nothing. <code>valOf</code> takes the value out and stops the program at a <code>NONE</code>, so take it only where you know that there
+is one.</p>
+<h2 id="a-value-or-a-reason">A value or a reason</h2>
+<p>A <code>result</code> is <code>Ok</code> with a value, or <code>Err</code> with the reason why there is none. You choose what the reason is: a text, a
+number or <a href="../../language/piece-by-piece/#kinds-of-your-own">a kind of your own</a>. <code>List.foldlResult</code> goes through a list and ends at
+the first <code>Err</code>:</p>
+<pre><b>fun</b> add (text, sum) =
+  <b>case</b> Int.fromString text <b>of</b>
+    SOME n =&gt; Ok (sum + n)
+  | NONE =&gt; Err (text ^ &quot; is no number&quot;)
+
+<b>fun</b> say (Ok sum) = Log.line (Int.toString sum)
+  | say (Err why) = Log.line why
+
+<b>fun</b> main () =
+  ( say (List.foldlResult add 0 [&quot;3&quot;, &quot;4&quot;, &quot;5&quot;])
+  ; say (List.foldlResult add 0 [&quot;3&quot;, &quot;four&quot;, &quot;five&quot;])
+  ; Log.line (Int.toString (Result.withDefault 0 (add (&quot;six&quot;, 1)))) )</pre>
+<pre>12
+four is no number
+0</pre>
+<p><code>val*</code> chains several steps of which each may fail. <a href="../../language/piece-by-piece/#a-value-that-may-be-missing">The language, piece by
+piece</a> shows it.</p>
+<h2 id="every-function-for-lists">Every function for lists</h2>
+<p>In the tables a function such as <code>fn n =&gt; n * 2</code> stands for any function of your own. Each function goes from the
+first value to the last unless its row says otherwise.</p>
+<p><code>null</code>, <code>hd</code>, <code>tl</code>, <code>length</code>, <code>rev</code>, <code>app</code>, <code>map</code>, <code>foldl</code> and <code>foldr</code> work without the <code>List.</code> too, and <code>@</code> is
+<code>List.append</code>.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>List.length [5, 6, 7]</code></td><td><code>3</code></td><td>How many values there are</td></tr>
+<tr><td><code>List.null []</code></td><td><code>true</code></td><td>Whether there is none</td></tr>
+<tr><td><code>List.hd [5, 6, 7]</code></td><td><code>5</code></td><td>The first one. Stops the program at an empty list</td></tr>
+<tr><td><code>List.tl [5, 6, 7]</code></td><td><code>[6, 7]</code></td><td>All but the first. Stops at an empty list</td></tr>
+<tr><td><code>List.last [5, 6, 7]</code></td><td><code>7</code></td><td>The last one. Stops at an empty list</td></tr>
+<tr><td><code>List.getItem [5, 6, 7]</code></td><td><code>SOME (5, [6, 7])</code></td><td>The first one and the others, or <code>NONE</code> for an empty list</td></tr>
+<tr><td><code>List.nth ([5, 6, 7], 1)</code></td><td><code>6</code></td><td>The one with that number. Stops if there is none</td></tr>
+<tr><td><code>List.tryNth ([5, 6, 7], 1)</code></td><td><code>SOME 6</code></td><td>The same as an <code>option</code></td></tr>
+<tr><td><code>List.tryNth ([5, 6, 7], 3)</code></td><td><code>NONE</code></td><td>So it never stops</td></tr>
+<tr><td><code>List.take ([5, 6, 7], 2)</code></td><td><code>[5, 6]</code></td><td>The first two. Stops if there are fewer, or below 0</td></tr>
+<tr><td><code>List.drop ([5, 6, 7], 2)</code></td><td><code>[7]</code></td><td>All but the first two. Stops as <code>take</code> does</td></tr>
+<tr><td><code>List.append ([1, 2], [3])</code></td><td><code>[1, 2, 3]</code></td><td>One list behind the other, as <code>@</code> does</td></tr>
+<tr><td><code>List.concat [[1], [], [2, 3]]</code></td><td><code>[1, 2, 3]</code></td><td>Any number of lists, one behind the other</td></tr>
+<tr><td><code>List.rev [1, 2, 3]</code></td><td><code>[3, 2, 1]</code></td><td>The other way round</td></tr>
+<tr><td><code>List.revAppend ([2, 1], [3])</code></td><td><code>[1, 2, 3]</code></td><td>The first list turned round, in front of the second</td></tr>
+<tr><td><code>List.tabulate (4, fn n =&gt; n * 2)</code></td><td><code>[0, 2, 4, 6]</code></td><td>Makes a list of four, from the numbers 0 to 3. Stops at a count below 0</td></tr>
+<tr><td><code>List.app ignore [5, 6]</code></td><td><code>()</code></td><td>Does something with each value, such as <code>Log.line</code></td></tr>
+<tr><td><code>List.map (fn n =&gt; n * 2) [5, 6]</code></td><td><code>[10, 12]</code></td><td>Makes something of each value</td></tr>
+<tr><td><code>List.mapPartial Int.fromString [&quot;7&quot;, &quot;x&quot;]</code></td><td><code>[7]</code></td><td>The same with a function that gives an <code>option</code>. A <code>NONE</code> is left out</td></tr>
+<tr><td><code>List.filter (fn n =&gt; n &gt; 5) [5, 6, 7]</code></td><td><code>[6, 7]</code></td><td>Those for which the function says <code>true</code></td></tr>
+<tr><td><code>List.partition (fn n =&gt; n &gt; 5) [5, 6, 7]</code></td><td><code>([6, 7], [5])</code></td><td>Those, and the others</td></tr>
+<tr><td><code>List.find (fn n =&gt; n &gt; 5) [5, 6, 7]</code></td><td><code>SOME 6</code></td><td>The first of those, or <code>NONE</code></td></tr>
+<tr><td><code>List.exists (fn n =&gt; n &gt; 5) [5, 6, 7]</code></td><td><code>true</code></td><td>Whether there is one of those</td></tr>
+<tr><td><code>List.all (fn n =&gt; n &gt; 5) [5, 6, 7]</code></td><td><code>false</code></td><td>Whether all are. Of an empty list <code>true</code></td></tr>
+<tr><td><code>List.foldl (fn (n, sum) =&gt; n + sum) 0 [5, 6, 7]</code></td><td><code>18</code></td><td>Carries a value along. See <a href="#working-through-a-list">Working through a list</a></td></tr>
+<tr><td><code>List.foldl (fn (n, made) =&gt; n :: made) [] [1, 2, 3]</code></td><td><code>[3, 2, 1]</code></td><td>The first value goes in first</td></tr>
+<tr><td><code>List.foldr (fn (n, made) =&gt; n :: made) [] [1, 2, 3]</code></td><td><code>[1, 2, 3]</code></td><td>The same from the last value to the first</td></tr>
+<tr><td><code>List.foldlResult (fn (n, sum) =&gt; if n &gt; 0 then Ok (n + sum) else Err n) 0 [5, 6]</code></td><td><code>Ok 11</code></td><td><code>foldl</code> with a function that gives a <code>result</code></td></tr>
+<tr><td><code>List.foldlResult (fn (n, sum) =&gt; if n &gt; 0 then Ok (n + sum) else Err n) 0 [5, ~6, ~7]</code></td><td><code>Err ~6</code></td><td>It ends at the first <code>Err</code></td></tr>
+<tr><td><code>List.sort Int.compare [3, 1, 2]</code></td><td><code>[1, 2, 3]</code></td><td>From the smallest to the largest</td></tr>
+<tr><td><code>List.sort (fn ((a, _), (b, _)) =&gt; Int.compare (a, b)) [(2, 1), (1, 2), (2, 3)]</code></td><td><code>[(1, 2), (2, 1), (2, 3)]</code></td><td>Two that are <code>EQUAL</code> stay in their order</td></tr>
+<tr><td><code>List.collate Int.compare ([1, 2], [1, 3])</code></td><td><code>LESS</code></td><td>Compares two lists: the first difference decides</td></tr>
+<tr><td><code>List.collate Int.compare ([1, 2], [1])</code></td><td><code>GREATER</code></td><td>With no difference the longer one is the greater</td></tr>
+<tr><td><code>List.collate Int.compare ([1, 2], [1, 2])</code></td><td><code>EQUAL</code></td><td>Both are the same</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>List.hd []</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.tl []</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.last []</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.nth ([5, 6, 7], 3)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.nth ([5, 6, 7], ~1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.take ([5, 6, 7], 4)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.take ([5, 6, 7], ~1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.drop ([5, 6, 7], 4)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.drop ([5, 6, 7], ~1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>List.tabulate (~1, fn n =&gt; n)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="every-function-for-two-lists">Every function for two lists</h2>
+<p><code>ListPair</code> goes through two lists side by side. Where one of them is longer, the values left over do not count. The
+functions with <code>Eq</code> at the end want two lists of the same length and stop the program at others, except <code>allEq</code>.
+<code>appEq</code>, <code>mapEq</code> and <code>foldlEq</code> find out only where the shorter list ends, and have worked on all the pairs before.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>ListPair.zip ([1, 2, 3], [10, 20])</code></td><td><code>[(1, 10), (2, 20)]</code></td><td>Makes one list of pairs</td></tr>
+<tr><td><code>ListPair.zipEq ([1, 2], [10, 20])</code></td><td><code>[(1, 10), (2, 20)]</code></td><td>Stops at different lengths</td></tr>
+<tr><td><code>ListPair.unzip [(1, 10), (2, 20)]</code></td><td><code>([1, 2], [10, 20])</code></td><td>And two lists of it again</td></tr>
+<tr><td><code>ListPair.map (fn (a, b) =&gt; a * b) ([1, 2, 3], [10, 20])</code></td><td><code>[10, 40]</code></td><td>Makes something of each pair</td></tr>
+<tr><td><code>ListPair.mapEq (fn (a, b) =&gt; a * b) ([1, 2], [10, 20])</code></td><td><code>[10, 40]</code></td><td>Stops at different lengths</td></tr>
+<tr><td><code>ListPair.app ignore ([1, 2, 3], [10, 20])</code></td><td><code>()</code></td><td>Does something with each pair</td></tr>
+<tr><td><code>ListPair.appEq ignore ([1, 2], [10, 20])</code></td><td><code>()</code></td><td>Stops at different lengths</td></tr>
+<tr><td><code>ListPair.foldl (fn (a, b, sum) =&gt; a * b + sum) 0 ([1, 2, 3], [10, 20])</code></td><td><code>50</code></td><td>Carries a value along</td></tr>
+<tr><td><code>ListPair.foldlEq (fn (a, b, sum) =&gt; a * b + sum) 0 ([1, 2], [10, 20])</code></td><td><code>50</code></td><td>Stops at different lengths</td></tr>
+<tr><td><code>ListPair.foldr (fn (a, b, made) =&gt; a + b :: made) [] ([1, 2, 3], [10, 20])</code></td><td><code>[11, 22]</code></td><td>From the last pair to the first</td></tr>
+<tr><td><code>ListPair.foldrEq (fn (a, b, made) =&gt; a + b :: made) [] ([1, 2], [10, 20])</code></td><td><code>[11, 22]</code></td><td>The same for lists of one length. Stops at others before it does anything</td></tr>
+<tr><td><code>ListPair.exists (fn (a, b) =&gt; a &gt; b) ([1, 2, 3], [10, 20])</code></td><td><code>false</code></td><td>Whether the function says <code>true</code> for one pair</td></tr>
+<tr><td><code>ListPair.all (fn (a, b) =&gt; a &lt; b) ([1, 2, 3], [10, 20])</code></td><td><code>true</code></td><td>Whether it does for all</td></tr>
+<tr><td><code>ListPair.allEq (fn (a, b) =&gt; a &lt; b) ([1, 2, 3], [10, 20])</code></td><td><code>false</code></td><td>And both lists are of the same length. Never stops</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>ListPair.zipEq ([1, 2, 3], [10, 20])</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>ListPair.mapEq (fn (a, b) =&gt; a * b) ([1, 2, 3], [10, 20])</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>ListPair.appEq ignore ([1, 2, 3], [10, 20])</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>ListPair.foldlEq (fn (a, b, sum) =&gt; a * b + sum) 0 ([1, 2, 3], [10, 20])</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>ListPair.foldrEq (fn (a, b, made) =&gt; a + b :: made) [] ([1, 2, 3], [10, 20])</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="every-function-for-vectors-and-arrays">Every function for vectors and arrays</h2>
+<p>Both have these, and each row holds for <code>Array</code> as it does for <code>Vector</code>:</p>
+<div class="table"><table><thead><tr><th>With <code>Vector</code> or <code>Array</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Vector.length (Vector.fromList [5, 6, 7])</code></td><td><code>3</code></td><td>How many values there are. One step, however many</td></tr>
+<tr><td><code>Vector.sub (Vector.fromList [5, 6, 7], 1)</code></td><td><code>6</code></td><td>The one with that number. Stops the program if there is none</td></tr>
+<tr><td><code>Vector.app ignore (Vector.fromList [5, 6])</code></td><td><code>()</code></td><td>Does something with each value</td></tr>
+<tr><td><code>Vector.appi ignore (Vector.fromList [5, 6])</code></td><td><code>()</code></td><td>The same, with the number of each in front of it</td></tr>
+<tr><td><code>Vector.find (fn n =&gt; n &gt; 5) (Vector.fromList [5, 6, 7])</code></td><td><code>SOME 6</code></td><td>The first for which the function says <code>true</code>, or <code>NONE</code></td></tr>
+<tr><td><code>Vector.findi (fn (i, n) =&gt; n &gt; 5) (Vector.fromList [5, 6, 7])</code></td><td><code>SOME (1, 6)</code></td><td>And its number</td></tr>
+<tr><td><code>Vector.exists (fn n =&gt; n &gt; 5) (Vector.fromList [5, 6, 7])</code></td><td><code>true</code></td><td>Whether there is one of those</td></tr>
+<tr><td><code>Vector.all (fn n =&gt; n &gt; 5) (Vector.fromList [5, 6, 7])</code></td><td><code>false</code></td><td>Whether all are. Of an empty one <code>true</code></td></tr>
+<tr><td><code>Vector.foldl (fn (n, made) =&gt; n :: made) [] (Vector.fromList [1, 2, 3])</code></td><td><code>[3, 2, 1]</code></td><td>Carries a value along, as that of <code>List</code></td></tr>
+<tr><td><code>Vector.foldr (fn (n, made) =&gt; n :: made) [] (Vector.fromList [1, 2, 3])</code></td><td><code>[1, 2, 3]</code></td><td>The same from the last value to the first</td></tr>
+<tr><td><code>Vector.foldli (fn (i, n, sum) =&gt; i * n + sum) 0 (Vector.fromList [5, 6, 7])</code></td><td><code>20</code></td><td><code>foldl</code> with the number of each value</td></tr>
+<tr><td><code>Vector.foldri (fn (i, n, made) =&gt; i + n :: made) [] (Vector.fromList [5, 6, 7])</code></td><td><code>[5, 7, 9]</code></td><td><code>foldr</code> with the number of each value</td></tr>
+<tr><td><code>Vector.collate Int.compare (Vector.fromList [1, 2], Vector.fromList [1, 3])</code></td><td><code>LESS</code></td><td>Compares two, as that of <code>List</code></td></tr></tbody></table></div>
+<p>These are in <code>Vector</code> alone. <code>vector</code> is <code>Vector.fromList</code>:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Vector.fromList [5, 6]</code></td><td><code>vector [5, 6]</code></td><td>Makes a vector of a list</td></tr>
+<tr><td><code>Vector.tabulate (4, fn n =&gt; n * 2)</code></td><td><code>vector [0, 2, 4, 6]</code></td><td>Makes one of four, from the numbers 0 to 3. Stops at a count below 0</td></tr>
+<tr><td><code>Vector.map (fn n =&gt; n * 2) (vector [5, 6])</code></td><td><code>vector [10, 12]</code></td><td>Makes something of each value</td></tr>
+<tr><td><code>Vector.mapi (fn (i, n) =&gt; i + n) (vector [5, 6])</code></td><td><code>vector [5, 7]</code></td><td>The same with the number of each</td></tr>
+<tr><td><code>Vector.concat [vector [1], vector [2, 3]]</code></td><td><code>vector [1, 2, 3]</code></td><td>Any number of vectors, one behind the other</td></tr>
+<tr><td><code>Vector.update (vector [5, 6, 7], 1, 0)</code></td><td><code>vector [5, 0, 7]</code></td><td>A new vector with another value in one place. Stops if there is no such place</td></tr></tbody></table></div>
+<p>These are in <code>Array</code> alone. Those that give <code>()</code> change the array itself, and the rows show it afterwards:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Array.array (3, 0)</code></td><td><code>Array.fromList [0, 0, 0]</code></td><td>Makes three places, with a 0 in each. Stops at a count below 0</td></tr>
+<tr><td><code>Array.fromList [5, 6]</code></td><td><code>Array.fromList [5, 6]</code></td><td>Makes an array of a list</td></tr>
+<tr><td><code>Array.tabulate (4, fn n =&gt; n * 2)</code></td><td><code>Array.fromList [0, 2, 4, 6]</code></td><td>Makes one of four, from the numbers 0 to 3. Stops at a count below 0</td></tr>
+<tr><td><code>Array.vector (Array.fromList [5, 6])</code></td><td><code>vector [5, 6]</code></td><td>A vector of the values as they are now</td></tr>
+<tr><td><code>let val a = Array.fromList [5, 6] in Array.update (a, 1, 0); a end</code></td><td><code>Array.fromList [5, 0]</code></td><td>Puts another value into a place. Stops if there is no such place</td></tr>
+<tr><td><code>let val a = Array.fromList [5, 6] in Array.modify (fn n =&gt; n * 2) a; a end</code></td><td><code>Array.fromList [10, 12]</code></td><td>Makes something of each value and puts it in its place</td></tr>
+<tr><td><code>let val a = Array.fromList [5, 6] in Array.modifyi (fn (i, n) =&gt; i + n) a; a end</code></td><td><code>Array.fromList [5, 7]</code></td><td>The same with the number of each</td></tr>
+<tr><td><code>let val a = Array.array (4, 0) in Array.copy {src = Array.fromList [5, 6], dst = a, di = 1}; a end</code></td><td><code>Array.fromList [0, 5, 6, 0]</code></td><td>Copies all of <code>src</code> into <code>dst</code>, from the number <code>di</code> on. Stops if it does not fit, and changes nothing</td></tr>
+<tr><td><code>let val a = Array.array (4, 0) in Array.copyVec {src = vector [5, 6], dst = a, di = 1}; a end</code></td><td><code>Array.fromList [0, 5, 6, 0]</code></td><td>The same from a vector</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Vector.sub (vector [5, 6, 7], 3)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Vector.sub (vector [5, 6, 7], ~1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Vector.update (vector [5, 6, 7], 3, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Vector.tabulate (~1, fn n =&gt; n)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.sub (Array.fromList [5, 6, 7], 3)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.update (Array.fromList [5, 6, 7], 3, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.array (~1, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.tabulate (~1, fn n =&gt; n)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.copy {src = Array.fromList [5, 6], dst = Array.array (2, 0), di = 1}</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.copyVec {src = vector [5, 6], dst = Array.array (2, 0), di = 1}</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Array.array (65536, 0)</code></td><td><code>it made a value that is too large (ObjectTooLarge)</code></td></tr></tbody></table></div>
+<p>The last row holds for vectors too: one of them has room for at most 65535 numbers of the type <code>int</code>, however much
+memory there is.</p>
+<p>Four more functions put a vector or an array into a <b>region</b>, a piece of memory that is given back all at once.
+<a href="../../language/from-standard-ml/#regions">Regions</a> explains it. Few programs need it.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>region r limit 64 in Vector.length (Vector.fromListIn (r, [5, 6])) end</code></td><td><code>2</code></td><td><code>fromList</code> in the region <code>r</code></td></tr>
+<tr><td><code>region r limit 64 in Vector.sub (Vector.tabulateIn (r, 4, fn n =&gt; n * 2), 3) end</code></td><td><code>6</code></td><td><code>tabulate</code> in it</td></tr>
+<tr><td><code>region r limit 64 in Array.length (Array.newIn (r, 4, 0)) end</code></td><td><code>4</code></td><td><code>array</code> in it</td></tr>
+<tr><td><code>region r limit 64 in Option.isSome (Array.tryNewIn (r, 400, 0)) end</code></td><td><code>false</code></td><td>The same as an <code>option</code>: <code>NONE</code> where there is no room</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>region r limit 64 in Vector.length (Vector.fromListIn (r, List.tabulate (400, fn n =&gt; n))) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr>
+<tr><td><code>region r limit 64 in Vector.length (Vector.tabulateIn (r, 400, fn n =&gt; n)) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr>
+<tr><td><code>region r limit 64 in Array.length (Array.newIn (r, 400, 0)) end</code></td><td><code>a region was full (RegionLimit)</code></td></tr>
+<tr><td><code>region r limit 64 in Option.isSome (Array.tryNewIn (r, ~1, 0)) end</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="every-function-for-a-value-that-may-be-missing">Every function for a value that may be missing</h2>
+<p><code>getOpt</code>, <code>valOf</code> and <code>isSome</code> work without the <code>Option.</code> too.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Option.getOpt (SOME 5, 0)</code></td><td><code>5</code></td><td>The value</td></tr>
+<tr><td><code>Option.getOpt (NONE, 0)</code></td><td><code>0</code></td><td>Or the one beside it, if there is none</td></tr>
+<tr><td><code>Option.withDefault 0 (SOME 5)</code></td><td><code>5</code></td><td>The same the other way round, for a chain of functions</td></tr>
+<tr><td><code>Option.valOf (SOME 5)</code></td><td><code>5</code></td><td>The value. Stops the program at a <code>NONE</code></td></tr>
+<tr><td><code>Option.isSome (SOME 5)</code></td><td><code>true</code></td><td>Whether there is one</td></tr>
+<tr><td><code>Option.map (fn n =&gt; n * 2) (SOME 5)</code></td><td><code>SOME 10</code></td><td>Makes something of the value. A <code>NONE</code> stays</td></tr>
+<tr><td><code>Option.mapPartial Int.fromString (SOME &quot;5&quot;)</code></td><td><code>SOME 5</code></td><td>The same with a function that gives an <code>option</code></td></tr>
+<tr><td><code>Option.bind Int.fromString (SOME &quot;x&quot;)</code></td><td><code>NONE</code></td><td><code>mapPartial</code> under another name</td></tr>
+<tr><td><code>Option.filter (fn n =&gt; n &gt; 5) 6</code></td><td><code>SOME 6</code></td><td>A <code>SOME</code> of a value for which the function says <code>true</code></td></tr>
+<tr><td><code>Option.filter (fn n =&gt; n &gt; 5) 4</code></td><td><code>NONE</code></td><td>And <code>NONE</code> of another one</td></tr>
+<tr><td><code>Option.join (SOME (SOME 5))</code></td><td><code>SOME 5</code></td><td>Takes one <code>SOME</code> away. All else gives <code>NONE</code></td></tr>
+<tr><td><code>Option.app ignore (SOME 5)</code></td><td><code>()</code></td><td>Does something with the value, and nothing at a <code>NONE</code></td></tr>
+<tr><td><code>Option.compose (fn n =&gt; n * 2, Int.fromString) &quot;5&quot;</code></td><td><code>SOME 10</code></td><td>The second function, then <code>map</code> with the first</td></tr>
+<tr><td><code>Option.composePartial (fn n =&gt; if n &gt; 5 then SOME n else NONE, Int.fromString) &quot;4&quot;</code></td><td><code>NONE</code></td><td>The second function, then <code>mapPartial</code> with the first</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Result.isOk (Ok 5)</code></td><td><code>true</code></td><td>Whether there is a value</td></tr>
+<tr><td><code>Result.withDefault 0 (Err 7)</code></td><td><code>0</code></td><td>The value, or this one at an <code>Err</code></td></tr>
+<tr><td><code>Result.map (fn n =&gt; n * 2) (Ok 5)</code></td><td><code>Ok 10</code></td><td>Makes something of the value. An <code>Err</code> stays</td></tr>
+<tr><td><code>Result.mapErr (fn n =&gt; n * 2) (Err 7)</code></td><td><code>Err 14</code></td><td>Makes something of the reason. An <code>Ok</code> stays</td></tr>
+<tr><td><code>Result.bind (fn n =&gt; if n &gt; 5 then Ok n else Err 7) (Ok 5)</code></td><td><code>Err 7</code></td><td>Goes on with a function that gives a <code>result</code>. An <code>Err</code> stays</td></tr>
+<tr><td><code>Result.app ignore (Ok 5)</code></td><td><code>()</code></td><td>Does something with the value, and nothing at an <code>Err</code></td></tr>
+<tr><td><code>Result.toOption (Ok 5)</code></td><td><code>SOME 5</code></td><td>An <code>option</code> of it. The reason of an <code>Err</code> is lost</td></tr>
+<tr><td><code>Result.fromOption 7 (SOME 5)</code></td><td><code>Ok 5</code></td><td>A <code>result</code> of an <code>option</code></td></tr>
+<tr><td><code>Result.fromOption 7 NONE</code></td><td><code>Err 7</code></td><td>With the reason that you give</td></tr></tbody></table></div>
+<p>Of all these only <code>valOf</code> can stop a program by itself:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Option.valOf NONE</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="every-function-of-bool-and-general">Every function of <code>Bool</code> and <code>General</code></h2>
+<p>Most have a sign or a short name, and that is what you write:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>not true</code></td><td><code>false</code></td><td>The other one</td></tr>
+<tr><td><code>Bool.not true</code></td><td><code>false</code></td><td><code>not</code> with its whole name</td></tr>
+<tr><td><code>((fn n =&gt; n + 1) o (fn n =&gt; n * 2)) 5</code></td><td><code>11</code></td><td><code>f o g</code> is one function of two: first <code>g</code>, then <code>f</code></td></tr>
+<tr><td><code>General.compose (fn n =&gt; n + 1, fn n =&gt; n * 2) 5</code></td><td><code>11</code></td><td><code>o</code> with its whole name</td></tr>
+<tr><td><code>5 before ignore 6</code></td><td><code>5</code></td><td>Does what stands on the right too, which must give <code>()</code>, and gives what stands on the left</td></tr>
+<tr><td><code>General.first (5, ignore 6)</code></td><td><code>5</code></td><td><code>before</code> with its whole name</td></tr>
+<tr><td><code>ignore 5</code></td><td><code>()</code></td><td>Forgets a value, where a step must give nothing</td></tr>
+<tr><td><code>General.ignore 5</code></td><td><code>()</code></td><td><code>ignore</code> with its whole name</td></tr>
+<tr><td><code>let val r = ref 5 in r := !r + 1; !r end</code></td><td><code>6</code></td><td><code>!</code> reads a <code>ref</code>, and <code>:=</code> puts a value in</td></tr>
+<tr><td><code>let val r = ref 5 in General.assign (r, 7); General.! r end</code></td><td><code>7</code></td><td>Both with their whole names</td></tr></tbody></table></div>
+<p><code>LESS</code>, <code>EQUAL</code> and <code>GREATER</code> are in no group. They are the three cases of the type <code>order</code>, which every <code>compare</code>
+gives.</p>
+<p><code>General.unreachable ()</code> stops the program. Write it where the compiler asks for a branch and you know that it is never
+taken. The rest of a division by 2 is 0 or 1, and the compiler does not know that:</p>
+<pre><b>fun</b> side n =
+  <b>case</b> n mod 2 <b>of</b>
+    0 =&gt; &quot;left&quot;
+  | 1 =&gt; &quot;right&quot;
+  | _ =&gt; General.unreachable ()
+
+<b>fun</b> main () = Log.line (side 7)</pre>
+<pre>right</pre>
+<p>If the branch is taken after all, you hear of it:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>General.unreachable ()</code></td><td><code>it came to a place that it calls unreachable (Unreachable)</code></td></tr></tbody></table></div>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>val first = [5, 6][0]</code></td><td><code>what stands here is no function but a value of type int list</code></td><td><code>val first = List.nth ([5, 6], 0)</code></td></tr>
+<tr><td><code>List.nth [5, 6] 0</code></td><td><code>`List.nth` takes 2 values together, as in `List.nth (a, b)`</code></td><td><code>List.nth ([5, 6], 0)</code></td></tr>
+<tr><td><code>List.map (fn n =&gt; n * 2, [5, 6])</code></td><td><code>`List.map` takes its values one after the other, as in `List.map a b`</code></td><td><code>List.map (fn n =&gt; n * 2) [5, 6]</code></td></tr>
+<tr><td><code>[1, 2.5]</code></td><td><code>a whole number is written with a point there, as 3.0 for 3</code></td><td><code>[1.0, 2.5]</code></td></tr>
+<tr><td><code>[1] :: [2, 3]</code></td><td><code>the right side of `::` is an int list, where an int list list belongs</code></td><td><code>[1] @ [2, 3]</code></td></tr>
+<tr><td><code>[1, 2] @ 3</code></td><td><code>the right side of `@` is an int, where an int list belongs</code></td><td><code>[1, 2] @ [3]</code></td></tr>
+<tr><td><code>length (vector [5, 6])</code></td><td><code>expected 'a list, found int vector</code></td><td><code>Vector.length (vector [5, 6])</code></td></tr>
+<tr><td><code>List.app (fn n =&gt; n + 1) [5, 6]</code></td><td><code>expected int -&gt; unit, found int -&gt; int</code></td><td><code>List.map (fn n =&gt; n + 1) [5, 6]</code></td></tr>
+<tr><td><code>exists (fn n =&gt; n = 5) [5, 6]</code></td><td><code>there is no name `exists` here</code></td><td><code>List.exists (fn n =&gt; n = 5) [5, 6]</code></td></tr>
+<tr><td><code>List.member (5, [5, 6])</code></td><td><code>`List` has no `member`</code></td><td><code>List.exists (fn n =&gt; n = 5) [5, 6]</code></td></tr>
+<tr><td><code>List.sum [5, 6]</code></td><td><code>`List` has no `sum`</code></td><td><code>List.foldl (op +) 0 [5, 6]</code></td></tr>
+<tr><td><code>#[5, 6]</code></td><td><code>`#[` is not SML/M 0.1 syntax: write `vector [e1, ..., en]`</code></td><td><code>vector [5, 6]</code></td></tr>
+<tr><td><code>vector [5] = vector [6]</code></td><td><code>`=` does not apply to vectors; compare them with `Vector.collate`</code></td><td><code>Vector.collate Int.compare (vector [5], vector [6]) = EQUAL</code></td></tr>
+<tr><td><code>Vector.toList (vector [5, 6])</code></td><td><code>`Vector` has no `toList`</code></td><td><code>Vector.foldr (op ::) [] (vector [5, 6])</code></td></tr>
+<tr><td><code>Array.map (fn n =&gt; n * 2) (Array.fromList [5, 6])</code></td><td><code>`Array` has no `map`</code></td><td><code>Array.modify (fn n =&gt; n * 2) (Array.fromList [5, 6])</code></td></tr>
+<tr><td><code>val counts = Array.array (3, 0)</code></td><td><code>creating an array, which build-time evaluation may not run</code></td><td><code>fun main () = let val counts = Array.array (3, 0) in Array.update (counts, 0, 1) end</code></td></tr>
+<tr><td><code>List.sort Real.compareReal [2.5, 1.5]</code></td><td><code>expected real * real -&gt; order, found real * real -&gt; real_order</code></td><td><code>List.sort (fn (a, b) =&gt; if a &gt; b then GREATER else LESS) [2.5, 1.5]</code></td></tr>
+<tr><td><code>SOME 5 + 1</code></td><td><code>`+` does not apply to int option</code></td><td><code>getOpt (SOME 5, 0) + 1</code></td></tr>
+<tr><td><code>SOME a = NONE</code></td><td><code>`=` does not apply to a datatype with a constructor that takes an argument</code></td><td><code>not (isSome (SOME a))</code></td></tr>
+<tr><td><code>Option.isNone (SOME a)</code></td><td><code>`Option` has no `isNone`</code></td><td><code>not (isSome (SOME a))</code></td></tr>
+<tr><td><code>Bool.toString a</code></td><td><code>`Bool` has no `toString`</code></td><td><code>if a then &quot;true&quot; else &quot;false&quot;</code></td></tr></tbody></table></div>
+<p>A list has no function that changes one of its values, and an array none that makes it longer. Make a new list with
+<code>List.map</code>, and an array that is large enough from the start.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

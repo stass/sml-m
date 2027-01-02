@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LilyGO T-Deck pinout: screen, keyboard, trackball, speaker | SML/M</title>
+<meta name="description" content="Each part of a LilyGO T-Deck or T-Deck Plus in one picture, with the line that gives it to a program. Then put SML/M on it, draw, and take it off again.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/t-deck/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#lilygo-t-deck-pinout-its-screen-trackball-keyboard-and-speaker">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../" aria-current="true">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-back">The back</a></li>
+<li><a href="#each-part">Each part</a></li>
+<li><a href="#which-t-deck">Which T-Deck</a></li>
+<li><a href="#what-you-need">What you need</a></li>
+<li><a href="#1-copy-what-is-on-the-board-before-anything-else">1. Copy what is on the board, before anything else</a></li>
+<li><a href="#2-install">2. Install</a></li>
+<li><a href="#3-put-a-program-on-it">3. Put a program on it</a></li>
+<li><a href="#4-read-the-trackball">4. Read the trackball</a></li>
+<li><a href="#5-draw-on-the-screen">5. Draw on the screen</a></li>
+<li><a href="#the-keyboard-and-the-speaker">The keyboard and the speaker</a></li>
+<li><a href="#if-the-computer-does-not-reach-the-board">If the computer does not reach the board</a></li>
+<li><a href="#the-way-back">The way back</a></li></ul></details></div>
+  <article>
+<h1 id="lilygo-t-deck-pinout-its-screen-trackball-keyboard-and-speaker">LilyGO T-Deck pinout: its screen, trackball, keyboard and speaker</h1>
+<p>Nearly everything of a LilyGO T-Deck is on the board already, so you begin with no wire at all. This page has each part, and
+the line with which a program gets it. <b>No pin is left for a part of your own yet.</b> It is for the T-Deck and the
+T-Deck Plus, which hides the same board in a case, and <a href="#which-t-deck">not for the T-Deck Pro</a>.</p>
+<div class="pins"><span id="closed"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 400" class="edge" role="group" aria-label="The pins of the LilyGO T-Deck, from above" font-family="Archivo, Helvetica, Arial, sans-serif"><path d="M92 16H268a8 8 0 0 1 8 8V268a36 36 0 0 1 -36 36H120a36 36 0 0 1 -36 -36V24a8 8 0 0 1 8 -8Z" fill="#14110C"/><a href="#screen" aria-label="screen: the front, above"><rect x="88" y="20" width="184" height="130" fill="none" pointer-events="all"/><rect x="92" y="24" width="176" height="122" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="151.7" y="75" width="56.6" height="20" fill="#FFE7A3"/><text x="180" y="89.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">screen</text></a><a href="#trackball" aria-label="trackball: under the screen"><rect x="88" y="152" width="184" height="40" fill="none" pointer-events="all"/><circle cx="180" cy="172" r="8" fill="#FFCE4A"/><circle cx="180" cy="172" r="12" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="87.3" y="162" width="79.4" height="20" fill="#FFE7A3"/><text x="127" y="176.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">trackball</text></a><a href="#keyboard" aria-label="keyboard: the front, below"><rect x="88" y="194" width="184" height="90" fill="none" pointer-events="all"/><rect x="97" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="114" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="131" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="148" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="165" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="182" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="199" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="216" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="233" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="250" y="198" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="97" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="114" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="131" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="148" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="165" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="182" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="199" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="216" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="233" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="250" y="218" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="97" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="114" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="131" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="148" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="165" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="182" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="199" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="216" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="233" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="250" y="238" width="13" height="15" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><rect x="144.1" y="259" width="71.8" height="20" fill="#FFE7A3"/><text x="180" y="273.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">keyboard</text></a><a href="#speaker" aria-label="speaker: inside"><rect x="10" y="330" width="76" height="28" fill="none" pointer-events="all"/><rect x="15.9" y="334" width="64.2" height="20" fill="#FFE7A3"/><text x="48" y="348.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">speaker</text></a><a href="#grove" aria-label="Grove: the left edge, above"><rect x="0" y="52" width="84" height="28" fill="none" pointer-events="all"/><rect x="27" y="56" width="49" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="51.5" y="70.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">Grove</text><rect x="80" y="57" width="8" height="18" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5"/></a><a href="#rst" aria-label="RST: the left edge, under the socket"><rect x="0" y="92" width="84" height="28" fill="none" pointer-events="all"/><rect x="42.2" y="96" width="33.8" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="59.1" y="110.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">RST</text><rect x="80" y="97" width="8" height="18" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5"/></a><a href="#card" aria-label="card: the right edge, above"><rect x="276" y="62" width="84" height="28" fill="none" pointer-events="all"/><rect x="284" y="66" width="41.4" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="304.7" y="80.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">card</text><rect x="272" y="67" width="8" height="18" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5"/></a><a href="#switch" aria-label="switch: the right edge, in the middle"><rect x="276" y="162" width="84" height="28" fill="none" pointer-events="all"/><rect x="284" y="166" width="56.6" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="312.3" y="180.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">switch</text><rect x="272" y="167" width="8" height="18" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5"/></a><a href="#usb" aria-label="USB: the lower edge"><rect x="146" y="286" width="68" height="32" fill="none" pointer-events="all"/><rect x="156" y="294" width="48" height="20" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="180" y="308" font-size="11" font-weight="700" fill="#14110C" text-anchor="middle">USB</text></a><a href="#radio" aria-label="radio: inside"><rect x="94" y="330" width="60" height="28" fill="none" pointer-events="all"/><rect x="99.5" y="334" width="49" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="124" y="348.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">radio</text></a><a href="#battery" aria-label="battery: inside. a plain t-deck has a socket for one"><rect x="160" y="330" width="72" height="28" fill="none" pointer-events="all"/><rect x="163.9" y="334" width="64.2" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="196" y="348.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">battery</text></a><a href="#microphones" aria-label="microphones: inside, two of them"><rect x="240" y="330" width="108" height="28" fill="none" pointer-events="all"/><rect x="246.7" y="334" width="94.6" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="294" y="348.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">microphones</text></a><a href="#touch" aria-label="touch: the glass of the screen"><rect x="10" y="362" width="76" height="28" fill="none" pointer-events="all"/><rect x="23.5" y="366" width="49" height="20" fill="none" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="48" y="380.4" font-size="12.5" font-weight="700" fill="#14110C" text-anchor="middle">touch</text></a></svg><div class="cards"><p class="ask">Press a name: what it is for, and the line for your project file, come here.</p><div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="88" y="20" width="184" height="130"/></svg><section id="screen"><h3>screen</h3><p class="place">The front, above</p><p>320 dots wide and 240 high, in color. The library screen draws on it, and it is dark until a program lights it.</p><dl><dt>Its bus</dt><dd><code><span>bus = { at = &quot;SPI&quot;, select = &quot;SCREEN_CS&quot;, rate = 40000000 }</span></code><span>40,000,000 is the fastest rate</span></dd><dt>The line that tells a command from a color</dt><dd><code><span>command = { at = &quot;SCREEN_DC&quot;, end = &quot;hold&quot; }</span></code><span>No other end is taken</span></dd><dt>The light behind the glass</dt><dd><code><span>light = { at = &quot;BACKLIGHT&quot;, end = &quot;low&quot; }</span></code><span>On or off, and no step between. No other end is taken</span></dd></dl><p><a href="#5-draw-on-the-screen">Draw on the screen</a></p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="88" y="152" width="184" height="40"/></svg><section id="trackball"><h3>trackball</h3><p class="place">Under the screen</p><p>Each step of the ball turns a pin from high to low or back. Pressed, it is the button BOOT as well: do not hold it down while the board starts.</p><dl><dt>A step up</dt><dd><code><span>up = { at = &quot;TRACKBALL_UP&quot;, pull = &quot;up&quot; }</span></code></dd><dt>A step down</dt><dd><code><span>down = { at = &quot;TRACKBALL_DOWN&quot;, pull = &quot;up&quot; }</span></code></dd><dt>A step left</dt><dd><code><span>left = { at = &quot;TRACKBALL_LEFT&quot;, pull = &quot;up&quot; }</span></code></dd><dt>A step right</dt><dd><code><span>right = { at = &quot;TRACKBALL_RIGHT&quot;, pull = &quot;up&quot; }</span></code></dd><dt>A press</dt><dd><code><span>press = { at = &quot;TRACKBALL_PRESS&quot;, pull = &quot;up&quot; }</span></code><span>Low while the ball is pressed. No other pull is taken</span></dd></dl><p><a href="#4-read-the-trackball">Read the trackball</a></p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="88" y="194" width="184" height="90"/></svg><section id="keyboard"><h3>keyboard</h3><p class="place">The front, below</p><p>It has a processor of its own and gives one key at a time. The library keyboard reads it.</p><dl><dt>The keys</dt><dd><code><span>keys = { at = &quot;INTERNAL&quot;, address = 0x55 }</span></code><span>The bus inside the board takes no other address</span></dd></dl><p><a href="#the-keyboard-and-the-speaker">The keyboard and the speaker</a></p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="10" y="330" width="76" height="28"/></svg><section id="speaker"><h3>speaker</h3><p class="place">Inside</p><p>The library sound plays notes and effects on it.</p><dl><dt>Sounds</dt><dd><code><span>speaker = &quot;SPEAKER&quot;</span></code></dd></dl><p><a href="#the-keyboard-and-the-speaker">The keyboard and the speaker</a></p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="0" y="52" width="84" height="28"/></svg><section id="grove"><h3>Grove</h3><p class="place">The left edge, above</p><p>A socket for a part with four wires, printed RX, TX, VCC and GND. SML/M does not use it yet: leave it empty. On a T-Deck Plus the receiver for satellite positions is joined to it.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="0" y="92" width="84" height="28"/></svg><section id="rst"><h3>RST</h3><p class="place">The left edge, under the socket</p><p>It starts the board again, and the program with it. Keep your finger off the trackball meanwhile.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="276" y="62" width="84" height="28"/></svg><section id="card"><h3>card</h3><p class="place">The right edge, above</p><p>The socket for a memory card. SML/M does not use it yet: leave it empty.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="276" y="162" width="84" height="28"/></svg><section id="switch"><h3>switch</h3><p class="place">The right edge, in the middle</p><p>It switches the board on and off. With the cable alone pulled a battery keeps the board running, if one is joined.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="146" y="286" width="68" height="32"/></svg><section id="usb"><h3>USB</h3><p class="place">The lower edge</p><p>The cable to your computer: smlm puts SML/M and your programs on the board through it.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="94" y="330" width="60" height="28"/></svg><section id="radio"><h3>radio</h3><p class="place">Inside</p><p>LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi and Bluetooth.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="160" y="330" width="72" height="28"/></svg><section id="battery"><h3>battery</h3><p class="place">Inside. A plain T-Deck has a socket for one</p><p>No program can ask yet how full it is. A lithium battery joined the wrong way round can burn, and the socket BAT has no sign for plus that we could find: ask LilyGO which side it is before you join one of your own.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="240" y="330" width="108" height="28"/></svg><section id="microphones"><h3>microphones</h3><p class="place">Inside, two of them</p><p>SML/M does not use them yet.</p><a class="close" href="#closed">Close</a></section></div>
+<div class="card"><svg class="marks" viewBox="0 0 360 400" aria-hidden="true"><rect class="this" x="10" y="362" width="76" height="28"/></svg><section id="touch"><h3>touch</h3><p class="place">The glass of the screen</p><p>The glass can feel a finger. SML/M does not use that yet.</p><a class="close" href="#closed">Close</a></section></div></div></div>
+<div class="table"><table><thead><tr><th>In the picture</th><th>What it is</th></tr></thead>
+<tbody><tr><td>A name on a pale ground</td><td>For your program</td></tr>
+<tr><td>A name in a broken line</td><td>For your hand, or a part that SML/M does not use yet</td></tr></tbody></table></div>
+<p>A program can also say lines on the computer with <a href="../../reference/log/"><code>Log.line</code></a>, and it can wait and compute. The screen
+is dark until a program lights it; that is no fault.</p>
+<p><b>Tried on the LilyGO T-Deck:</b> <code>smlm install</code> works on a T-Deck Plus, its keyboard, trackball and screen work, and the game <code>wall</code> was played on it.</p>
+<p>More of it, <a href="../tried/">with the records</a>: on one T-Deck Plus, from a Mac, this firmware was installed
+by <code>smlm</code> and by <code>esptool</code>, and <code>smlm install</code>, <code>smlm run</code> and <code>smlm stop</code> worked without a hand
+on the board. <code>smlm install</code> was ended at each of its steps, and the same command repaired the
+board each time. The copy of its flash was made. Programs read the keyboard and the
+trackball: at an easy pace each key came once and none was lost, shift, space, Enter and backspace
+among them, and each way of the ball came under its own name. A program drew on the screen:
+upright, with the right colors, and readable in all four fonts. Not tried, or tried
+with no record of it: a cable pulled, the power lost or RST pressed in the middle of an installation, fast
+typing, a fast roll, the two ways into the loader by hand, the copy written back, the maker's file, a plain T-Deck, and any of this from Linux.</p>
+<h2 id="the-back">The back</h2>
+<p>This is a plain T-Deck, as it comes out of its box. On a T-Deck Plus the case hides it.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 328" class="edge alone" role="img" aria-label="The pins of the LilyGO T-Deck, turned over" font-family="Archivo, Helvetica, Arial, sans-serif"><path d="M92 16H268a8 8 0 0 1 8 8V268a36 36 0 0 1 -36 36H120a36 36 0 0 1 -36 -36V24a8 8 0 0 1 8 -8Z" fill="#14110C"/><rect x="88" y="62" width="56" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="116" y="80" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">card</text><rect x="148" y="36" width="64" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="180" y="54" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">ESP32-S3</text><rect x="216" y="52" width="56" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="244" y="70" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">Grove</text><rect x="232" y="92" width="40" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="252" y="110" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">RST</text><rect x="88" y="162" width="48" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="112" y="180" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">switch</text><rect x="148" y="144" width="64" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="180" y="162" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">speaker</text><rect x="98" y="230" width="40" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="118" y="248" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">BAT</text><rect x="144" y="230" width="56" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="172" y="248" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">SPEAKR</text><rect x="210" y="242" width="52" height="28" fill="none" stroke="#FFCE4A" stroke-width="1.5"/><text x="236" y="260" font-size="11" font-weight="700" fill="#FFCE4A" text-anchor="middle">radio</text><rect x="156" y="294" width="48" height="20" fill="#FFCE4A" stroke="#14110C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="180" y="308" font-size="11" font-weight="700" fill="#14110C" text-anchor="middle">USB</text></svg>
+<h2 id="each-part">Each part</h2>
+<h3 id="what-a-program-uses">What a program uses</h3>
+<div class="table"><table><thead><tr><th>Part</th><th>For</th><th>The line, under <code>[devices]</code></th><th>Its type in the program</th><th>What to know</th></tr></thead>
+<tbody><tr><td><b>screen</b></td><td>Its bus</td><td><code>bus = { at = &quot;SPI&quot;, select = &quot;SCREEN_CS&quot;, rate = 40000000 }</code></td><td><code>Spi.device</code></td><td>40,000,000 is the fastest rate</td></tr>
+<tr><td><b>screen</b></td><td>The line that tells a command from a color</td><td><code>command = { at = &quot;SCREEN_DC&quot;, end = &quot;hold&quot; }</code></td><td><code>Pin.output</code></td><td>No other end is taken</td></tr>
+<tr><td><b>screen</b></td><td>The light behind the glass</td><td><code>light = { at = &quot;BACKLIGHT&quot;, end = &quot;low&quot; }</code></td><td><code>Pin.output</code></td><td>On or off, and no step between. No other end is taken</td></tr>
+<tr><td><b>trackball</b></td><td>A step up</td><td><code>up = { at = &quot;TRACKBALL_UP&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td><td></td></tr>
+<tr><td><b>trackball</b></td><td>A step down</td><td><code>down = { at = &quot;TRACKBALL_DOWN&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td><td></td></tr>
+<tr><td><b>trackball</b></td><td>A step left</td><td><code>left = { at = &quot;TRACKBALL_LEFT&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td><td></td></tr>
+<tr><td><b>trackball</b></td><td>A step right</td><td><code>right = { at = &quot;TRACKBALL_RIGHT&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td><td></td></tr>
+<tr><td><b>trackball</b></td><td>A press</td><td><code>press = { at = &quot;TRACKBALL_PRESS&quot;, pull = &quot;up&quot; }</code></td><td><code>Pin.input</code></td><td>Low while the ball is pressed. No other pull is taken</td></tr>
+<tr><td><b>keyboard</b></td><td>The keys</td><td><code>keys = { at = &quot;INTERNAL&quot;, address = 0x55 }</code></td><td><code>I2c.device</code></td><td>The bus inside the board takes no other address</td></tr>
+<tr><td><b>speaker</b></td><td>Sounds</td><td><code>speaker = &quot;SPEAKER&quot;</code></td><td><code>Samples.output</code></td><td></td></tr></tbody></table></div>
+<h3 id="what-is-for-your-hand-and-what-smlm-does-not-use-yet">What is for your hand, and what SML/M does not use yet</h3>
+<div class="table"><table><thead><tr><th>Part</th><th>Where</th><th>What to know</th></tr></thead>
+<tbody><tr><td><b>Grove</b></td><td>The left edge, above</td><td>A socket for a part with four wires, printed RX, TX, VCC and GND. SML/M does not use it yet: leave it empty. On a T-Deck Plus the receiver for satellite positions is joined to it</td></tr>
+<tr><td><b>RST</b></td><td>The left edge, under the socket</td><td>It starts the board again, and the program with it. Keep your finger off the trackball meanwhile</td></tr>
+<tr><td><b>card</b></td><td>The right edge, above</td><td>The socket for a memory card. SML/M does not use it yet: leave it empty</td></tr>
+<tr><td><b>switch</b></td><td>The right edge, in the middle</td><td>It switches the board on and off. With the cable alone pulled a battery keeps the board running, if one is joined</td></tr>
+<tr><td><b>USB</b></td><td>The lower edge</td><td>The cable to your computer: smlm puts SML/M and your programs on the board through it</td></tr>
+<tr><td><b>radio</b></td><td>Inside</td><td>LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi and Bluetooth</td></tr>
+<tr><td><b>battery</b></td><td>Inside. A plain T-Deck has a socket for one</td><td>No program can ask yet how full it is. A lithium battery joined the wrong way round can burn, and the socket BAT has no sign for plus that we could find: ask LilyGO which side it is before you join one of your own</td></tr>
+<tr><td><b>microphones</b></td><td>Inside, two of them</td><td>SML/M does not use them yet</td></tr>
+<tr><td><b>touch</b></td><td>The glass of the screen</td><td>The glass can feel a finger. SML/M does not use that yet</td></tr></tbody></table></div>
+<h2 id="which-t-deck">Which T-Deck</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>How you know it</th><th>This file</th></tr></thead>
+<tbody><tr><td>T-Deck</td><td>A color screen, a trackball under it, a keyboard</td><td>Yes</td></tr>
+<tr><td>T-Deck Plus</td><td>The same, in a case with a battery and a receiver for satellite positions</td><td>Yes, the same file</td></tr>
+<tr><td>T-Deck Pro</td><td>A black and white screen of electronic paper, and no trackball</td><td><b>No.</b> Its pads are wired otherwise, and this firmware would drive them wrongly</td></tr></tbody></table></div>
+<p>Nothing checks this for you: over USB the three look the same.</p>
+<p>Take a memory card out of its socket, and leave it out.</p>
+<h2 id="what-you-need">What you need</h2>
+<p>A USB cable that carries data, and the board's switch on.</p>
+<p>SML/M's directory for your computer: <a href="../../tutorials/first-steps/first-blink/#1-get-smlm">Get SML/M</a>. The file for this board is
+<code>firmware/smlmicro-0.1-dev-t-deck.bin</code> in it. Open a terminal in the directory, and type this in every new window:</p>
+<pre>export PATH=&quot;$PWD/bin:$PATH&quot;</pre>
+<p>Espressif's program <code>esptool</code>, version 5, which needs Python. These three lines install it in a directory of its own, and
+the second is needed again in every new terminal window:</p>
+<pre>python3 -m venv esptool-5
+. esptool-5/bin/activate
+pip install 'esptool&gt;=5,&lt;6'</pre>
+<p>The name of the board's serial port. On a Mac <code>ls /dev/cu.usbmodem*</code> lists such ports; look with the board plugged in and
+again without it. On Linux it is <code>/dev/ttyACM0</code> or a higher number.</p>
+<p>In each command below write that name in place of <code>PORT</code>.</p>
+<p><code>esptool</code> comes with a second program, <code>espefuse</code>. Never run it on the board. It changes
+fuses in the chip, which nothing can change back, and a wrong one ends the chip's use.</p>
+<h2 id="1-copy-what-is-on-the-board-before-anything-else">1. Copy what is on the board, before anything else</h2>
+<p>The installation replaces the software that the board came with. The copy is the only way to
+get back that same software with your settings and your files.</p>
+<pre>esptool --chip esp32s3 --port PORT --after no-reset read-flash 0 0x1000000 ~/t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 ~/t-deck-copy.bin</pre>
+<p>The first command takes some minutes and is meant to leave the board in its loader, so that
+nothing changes its flash before the second compares it. The second must say that the digests match;
+if it does not, run both again. The file has 16,777,216 bytes. It is in your home directory and not
+in SML/M's, which you may delete one day: keep it. Keep it to yourself, too: it holds whatever the
+board had stored, names and keys among them.</p>
+<h2 id="2-install">2. Install</h2>
+<pre>smlm install t-deck --board PORT</pre>
+<p>This takes the board's file from the directory <code>firmware</code>, writes the first 1,052,672 bytes of the
+board's flash and leaves the rest as it is. From a Mac it took about 8 seconds, in which it says
+nothing. It ends with <code>SML/M is installed</code>; the board then runs SML/M and has no program.</p>
+<ul>
+<li>A file from elsewhere is named behind the port, and the list <code>SHA256SUMS</code> that came with it has to lie
+beside it. A file that is damaged, or that is another board's, is refused before anything is erased.</li>
+<li>Without <code>--board PORT</code> it lists the ESP32-S3 boards on the computer, asks which one is meant, and
+takes none, not even the only one, before you type its number.</li>
+<li><code>--board</code> takes the port here, or the board's place on the USB, and no name.</li>
+<li>If it says that the board was not seen to start, press RST once.</li>
+</ul>
+<p><b>If it ends in any other way after it has begun to erase,</b> do not use the board. If the cable came out,
+plug it in. Type the same command again, until it says that SML/M is installed. The chip is left in
+its loader, where nothing runs, as long as the board keeps its power and nobody presses RST. So leave
+the switch and RST alone until then. If the computer no longer finds the board, enter the loader
+<a href="#if-the-computer-does-not-reach-the-board">by hand</a> and type the command again.</p>
+<p><b>Pulling the cable does not restart a board that has a battery</b>, as a T-Deck Plus has: that keeps it running. To restart it,
+press RST once, or switch it off and on. That is also what to do where the board stays in its
+loader after you entered that by hand, or where <code>smlm</code> says that it did.</p>
+<h3 id="or-by-esptool">Or by <code>esptool</code></h3>
+<p>It writes the same file, from SML/M's directory:</p>
+<pre>esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 firmware/smlmicro-0.1-dev-t-deck.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 firmware/smlmicro-0.1-dev-t-deck.bin</pre>
+<p>When the second command has said that the digests match, the board starts SML/M, and has no
+program. If the cable came out or a command failed, do not use the board: run both commands again
+until the second one says that the digests match. A part of a firmware can start, and what it
+does then is not known.</p>
+<h2 id="3-put-a-program-on-it">3. Put a program on it</h2>
+<pre>smlm new count
+cd count</pre>
+<p>The program that <code>smlm new</code> makes blinks an LED on a pin, and this board offers no such pin. So
+put this in <code>count.sml</code> in its place, and make <code>count.toml</code> an empty file:</p>
+<pre><b>fun</b> count n =
+  ( Log.line (&quot;count &quot; ^ Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (n + 1) )
+
+<b>fun</b> main () = count 1</pre>
+<pre>smlm run --board PORT</pre>
+<p>It says <code>main: count 1</code>, then <code>main: count 2</code>, and so on. Ctrl-C ends the command and leaves
+the program running. Now and then a Mac loses the board for a moment just as it starts:
+<code>smlm run</code> then says that the board was not seen to start the program. Run it again. If this
+board is the only one on the computer, <code>--board PORT</code> can be left out. From now on the program
+starts whenever the board gets power.
+<code>smlm stop --board PORT</code> takes the program off. An <code>smlm run</code> that shows another board's words
+in another window goes on meanwhile.</p>
+<h2 id="4-read-the-trackball">4. Read the trackball</h2>
+<p>In SML/M's directory, to which <code>cd ..</code> leads back:</p>
+<pre>cp -R examples/trackball my_ball
+cd my_ball
+smlm run --board PORT</pre>
+<p>Roll the ball: a line <code>main: up</code>, <code>main: down</code>, <code>main: left</code> or <code>main: right</code> comes for each of
+its steps. Press it: <code>main: press</code>, once for each press that lasts 20 ms or longer.</p>
+<p>The ball is five inputs, which a program reads as it reads a <a href="../../reference/buttons/">button</a>. Write <code>pull = &quot;up&quot;</code> for each.
+A step turns the pin of its way from high to low, or from low to high. The pin of a press is low while the ball is pressed.
+For the four ways <code>&quot;none&quot;</code> is taken too, and nobody has tried whether the sensors work with it.</p>
+<p>A pin tells that it changed and not how often. Of steps that come faster than the program reads
+the pin, it sees one or none. And do not hold the ball pressed while you press RST or switch the
+board on: that is the way into the chip's loader, which starts no program.</p>
+<p><a href="../../tutorials/small-games/#a-game-in-color-on-the-t-deck"><code>examples/wall</code></a> is a game that is steered with the ball.</p>
+<h2 id="5-draw-on-the-screen">5. Draw on the screen</h2>
+<p>The screen is 320 dots wide and 240 high, in color. The library <code>screen</code> draws on it. Put this in <code>hello.toml</code>:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+bus = { at = &quot;SPI&quot;, select = &quot;SCREEN_CS&quot;, rate = 40000000 }
+command = { at = &quot;SCREEN_DC&quot;, end = &quot;hold&quot; }
+light = { at = &quot;BACKLIGHT&quot;, end = &quot;low&quot; }</pre>
+<p>and this in <code>hello.sml</code>:</p>
+<pre><b>val</b> words = Screen.colors (Color.rgb (255, 255, 0), Color.rgb (0, 0, 255), Screen.text (Screen.large, &quot;Hello&quot;))
+
+<b>fun</b> forever () = ( Process.sleep (Time.fromSeconds 3600); forever () )
+
+<b>fun</b> main {bus : Spi.device, command : Pin.output, light : Pin.output} =
+  <b>case</b> Screen.start (Screen.createColor (Screen.tdeck, {bus = bus, command = command})) <b>of</b>
+    Err error =&gt; Log.line (Screen.explain error)
+  | Ok screen =&gt;
+      ( ignore (Screen.show (screen, 80, 104, words))
+      ; Pin.set (light, true)
+      ; forever () )</pre>
+<p><code>Screen.start</code> makes the screen black, so the light comes on over a picture and not over what the
+glass held before. When the program is over the light goes off.</p>
+<p>The bus is shared with the radio and the card. <code>SCREEN_CS</code> stands behind <code>select</code> and nowhere else.</p>
+<p>The light has no steps between on and off here. Nothing on this bus says that the screen is
+there, so a screen that stays black is no error to the program.</p>
+<p>On a T-Deck Plus the colors and the sides are right. If they are wrong on yours, one word of
+<code>Screen.tdeck</code> does not fit your board's screen: a program can state the glass itself, as
+<code>{width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}</code>,
+and change that word. Where black is white and each color its opposite, <code>inverted</code> is wrong;
+where red and blue have changed places, <code>blueFirst</code>; where the picture stands on its head,
+<code>turn</code>, which is then 3.</p>
+<h2 id="the-keyboard-and-the-speaker">The keyboard and the speaker</h2>
+<p><b>The keyboard</b> has <a href="../../reference/keyboard/">a first program of a few lines</a>, on a page that says what comes for each key.
+It keeps one key: one that is typed before the last was read takes its place. A program that uses
+<a href="../../reference/i2c/"><code>I2c</code></a> itself has room for 8 bytes each way there.</p>
+<p><b>The speaker</b> plays <a href="../../reference/sounds/">notes and effects</a>. The piano and the sounds of <code>wall</code> were heard from it.</p>
+<h2 id="if-the-computer-does-not-reach-the-board">If the computer does not reach the board</h2>
+<p><code>esptool</code> and <code>smlm</code> bring the chip into its loader over USB, whatever runs on it. Where that
+fails, for software that uses the USB socket in a way of its own, the loader is entered by
+hand. The board's BOOT button is the press of the trackball. The maker gives two ways:</p>
+<ol>
+<li>Unplug the cable. Hold the trackball pressed, plug the cable in, and let go after two
+seconds.</li>
+<li>Hold the trackball pressed, press RST for a moment, and let go.</li>
+</ol>
+<p>Neither is known to work every time. The first can do nothing while the battery keeps the board
+running; then try the second. In a loader that was entered by hand, write
+<code>--before no-reset --after no-reset</code> behind the port in each command of <code>esptool</code>. The chip
+stays in that loader: press RST once when you are done, without touching the trackball.</p>
+<h2 id="the-way-back">The way back</h2>
+<p><b>To what the board had</b>, from your copy:</p>
+<pre>esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 ~/t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 ~/t-deck-copy.bin</pre>
+<p><b>Without a copy</b>, to a firmware of the maker's: the file
+<code>firmware/tdeck-sx1262-factory-20261103-0x0.bin</code> of
+<a href="https://github.com/Xinyuan-LilyGO/T-Deck">LilyGO's repository</a>, written at address 0 by the
+same two commands. It does not bring back the version that the board came with, its settings or
+its files.</p>
+<p>The keyboard has a processor and a firmware of its own, which neither the installation nor
+a way back touches. LilyGO also offers files that repair a touch screen. They are no way
+back: on the wrong screen they end its touch.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read a DHT11 temperature sensor with a Raspberry Pi Pico | SML/M</title>
+<meta name="description" content="Wire a DHT11 to a Raspberry Pi Pico and show the temperature and humidity of your room on the computer.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/a-sensor/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#6-a-sensor">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#join-the-sensor">Join the sensor</a></li>
+<li><a href="#the-program">The program</a></li>
+<li><a href="#when-the-sensor-does-not-answer">When the sensor does not answer</a></li></ul></details></div>
+  <article>
+<h1 id="6-a-sensor">6. A sensor</h1>
+<p>At the end of this page the terminal shows the temperature of your room, every two seconds.</p>
+<h2 id="join-the-sensor">Join the sensor</h2>
+<p><b>Use 3.3 V only: the pin <code>3V3</code>. Never use <code>VBUS</code> or <code>VSYS</code>.</b> They carry up to 5 V, and that can destroy
+the Pico.</p>
+<p>Unplug the Pico. The LED and the button can stay. The sensor goes to the other side of the Pico, the right
+one:</p>
+<div class="table"><table><thead><tr><th>The sensor's leg</th><th>To</th></tr></thead>
+<tbody><tr><td><code>VCC</code>, <code>VDD</code> or <code>+</code></td><td><code>3V3</code>, pin 36: right side, the fifth from the top</td></tr>
+<tr><td><code>DATA</code>, <code>OUT</code> or <code>S</code></td><td><code>GP17</code>, pin 22: right side, the second from the bottom</td></tr>
+<tr><td><code>GND</code> or <code>-</code></td><td><code>GND</code>, pin 23: right side, the third from the bottom</td></tr></tbody></table></div>
+<p><b>Read the names beside the legs.</b> Their order is not the same on every sensor, and power the wrong way round can
+destroy it. Do not mix up <code>3V3</code> and its
+neighbor <code>3V3_EN</code>, pin 37.</p>
+<p>A DHT11 with four legs and no small board under it has no names, and it needs one more resistor:
+<a href="../../../reference/climate/#the-wiring">how to join that one</a>.</p>
+<h2 id="the-program">The program</h2>
+<pre>cd ~
+smlm new room
+cd room</pre>
+<p><code>room.toml</code>:</p>
+<pre>libraries = [&quot;dht11&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }</pre>
+<p>The sensor answers with short pulses on one line, and this says which line that is.</p>
+<p><code>room.sml</code>:</p>
+<pre><b>fun</b> run climate =
+  (Log.line (Int.toString (Dht11.celsius climate) ^ &quot; C&quot;);
+   run climate)
+
+<b>fun</b> main {climate : Dht11.sensor} = run climate</pre>
+<pre>smlm run</pre>
+<p>After two seconds the first line comes, and then one every two seconds:</p>
+<pre>main: 26 C</pre>
+<p>Hold the sensor between two fingers, and the number rises slowly.</p>
+<p><code>Dht11.sensor</code> is the kind of the part, as <code>Pin.output</code> is that of a light. <code>Dht11.celsius climate</code> asks the sensor, waits for the answer, and
+is the temperature in degrees Celsius. For degrees Fahrenheit write <code>Dht11.fahrenheit</code>, and for the humidity of
+the air, in percent, <code>Dht11.percent</code>.</p>
+<h2 id="when-the-sensor-does-not-answer">When the sensor does not answer</h2>
+<p>Then the program says so, once, and asks again every two seconds:</p>
+<pre>main: no DHT11 answers: look at its three wires</pre>
+<p>Unplug the Pico before you touch a wire. After that, <code>smlm run</code> once more. A line now and then does no harm,
+as long as numbers come too.</p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td><code>no DHT11 answers</code></td><td>Compare the names beside the legs with the table. Look at <code>3V3</code> once more: is it the fifth pin from the top?</td></tr>
+<tr><td><code>the DHT11's answer is not right</code></td><td>A wire is loose, or the sensor is a DHT22, a white one. Then write <code>dht22</code> in <code>room.toml</code> and <code>Dht22</code> in <code>room.sml</code></td></tr></tbody></table></div>
+<p>Next: <a href="../a-screen/">A screen</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

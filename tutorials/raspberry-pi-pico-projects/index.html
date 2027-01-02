@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raspberry Pi Pico projects that you can try in the browser first | SML/M</title>
+<meta name="description" content="What to make with a Raspberry Pi Pico and a kit: a room thermometer, a rainbow, a servo on a knob, small games. Each says what you need and whether it was seen on a board, and many run in your browser.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/raspberry-pi-pico-projects/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#raspberry-pi-pico-projects">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../" aria-current="true">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#which-one-first">Which one first?</a></li>
+<li><a href="#a-screen-and-a-sensor">A screen and a sensor</a></li>
+<li><a href="#lights-buttons-and-knobs">Lights, buttons and knobs</a></li>
+<li><a href="#things-that-move-and-things-that-sound">Things that move, and things that sound</a></li>
+<li><a href="#games-on-the-small-screen">Games on the small screen</a></li>
+<li><a href="#before-you-wire">Before you wire</a></li>
+<li><a href="#put-one-on-your-pico">Put one on your Pico</a></li>
+<li><a href="#more">More</a></li></ul></details></div>
+  <article>
+<h1 id="raspberry-pi-pico-projects">Raspberry Pi Pico projects</h1>
+<p>You have a Raspberry Pi Pico and a kit of parts, and want to make something with them. Here is what there is to make, from a
+light to a game. Each project is a whole program that you can read to its end and change. Its page, or the project file
+beside it, says which part goes to which pin.</p>
+<p><b>The programs are in SML/M</b>, a small language for boards like this one, and not in MicroPython or Arduino's C++. Many of them you
+can try in your browser before you wire anything. If you can program already, <a href="../../language/">one page</a>
+tells you what is different. If you never have, begin with <a href="../first-steps/">First steps</a>, eight short pages from the box
+to a small thermometer.</p>
+<h2 id="which-one-first">Which one first?</h2>
+<ul>
+<li><b>With a screen in the kit:</b> <a href="../room-thermometer/">the thermometer</a>. It has the most explanation, and you can use it
+when it is done.</li>
+<li><b>With no screen:</b> <a href="../a-button-and-a-light/">the button and the light</a>. It shows in three steps how a program is made.</li>
+<li><b>With nothing at all yet:</b> either of them, in the browser.</li>
+</ul>
+<p>For each project you need the Pico, with pins soldered on, its USB cable, a breadboard and some wires. The tables name the
+rest. Their last two columns say:</p>
+<ul>
+<li><b>In the browser:</b> &quot;On its page&quot; means that the program runs in the text, on a drawn Pico whose button you press.
+A word such as &quot;Knob&quot; is a program on the website's first page: press the name SML/M at the top, and then that word.</li>
+<li><b>Seen on a board:</b> where the program ran on a real board. &quot;Not yet&quot; does not mean that it fails: nobody has tried. If you
+do, please tell us.</li>
+</ul>
+<h2 id="a-screen-and-a-sensor">A screen and a sensor</h2>
+<p><img src="../../pictures/room-thermometer-5.svg" alt="A screen that shows 24 degrees Celsius, 45 percent and a bar, a DHT11 sensor, and a Pico"></p>
+<div class="table"><table><thead><tr><th>Project</th><th>You need</th><th>In the browser</th><th>Seen on a board</th></tr></thead>
+<tbody><tr><td><a href="../room-thermometer/"><b>A room thermometer</b></a>: temperature and humidity on a small screen, then in large digits with a bar. Five steps. What was seen is the shorter <a href="https://github.com/stass/sml-m/blob/master/examples/screen/screen.sml"><code>examples/screen</code></a>, with the same parts</td><td>DHT11, OLED screen with an SSD1306</td><td>On its page</td><td>Raspberry Pi Pico W</td></tr>
+<tr><td><a href="../../reference/distance/"><b>How far away is it?</b></a> The distance to the nearest thing, in millimeters, twice a second in your computer's terminal: <a href="https://github.com/stass/sml-m/blob/master/examples/sonar/sonar.sml"><code>examples/sonar</code></a></td><td>HC-SR04, <a href="../../reference/distance/#the-wiring">the kind for 3.3 V</a></td><td>No</td><td>Raspberry Pi Pico W</td></tr>
+<tr><td><a href="../../reference/analog/#a-thumb-joystick"><b>A dot that a joystick moves</b></a> over the small screen, faster the further you push it: <a href="https://github.com/stass/sml-m/blob/master/examples/joystick/joystick.sml"><code>examples/joystick</code></a></td><td>Thumb joystick, OLED screen with an SSD1306</td><td>No</td><td>Raspberry Pi Pico W</td></tr></tbody></table></div>
+<p>If you have a screen and do not know whether it is the right one, or it stays dark, see
+<a href="../parts/ssd1306/">the page of the SSD1306</a>.</p>
+<h2 id="lights-buttons-and-knobs">Lights, buttons and knobs</h2>
+<p><img src="../../pictures/a-button-and-a-light-1.svg" alt="A button that is held down, and a light that is on"></p>
+<div class="table"><table><thead><tr><th>Project</th><th>You need</th><th>In the browser</th><th>Seen on a board</th></tr></thead>
+<tbody><tr><td><a href="../a-button-and-a-light/"><b>A button and a light</b></a>: on while you hold it, then switched by each press, then with a second light that blinks meanwhile. Three steps, of which the second is <a href="https://github.com/stass/sml-m/blob/master/examples/switch/switch.sml"><code>examples/switch</code></a> again</td><td>LED, resistor of 330 ohms, push button</td><td>On its page</td><td>Not yet</td></tr>
+<tr><td><a href="../../reference/analog/"><b>A light as bright as you turn a knob</b></a>: <a href="https://github.com/stass/sml-m/blob/master/examples/dimmer/dimmer.sml"><code>examples/dimmer</code></a></td><td>LED, resistor of 330 ohms, potentiometer of 10 kilohms</td><td>Knob</td><td>Not yet</td></tr>
+<tr><td><a href="../../reference/color-leds/"><b>A rainbow that runs around a ring</b></a> of color LEDs, or along a strip: <a href="https://github.com/stass/sml-m/blob/master/examples/rainbow/rainbow.sml"><code>examples/rainbow</code></a></td><td>NeoPixel (WS2812B) ring or a short strip</td><td>Rainbow</td><td>Raspberry Pi Pico W</td></tr>
+<tr><td><a href="../../reference/processes/#when-a-process-ends"><b>A light that never misses a beat</b></a>, while a second part of the program makes a mistake every four seconds and is started again: <a href="https://github.com/stass/sml-m/blob/master/examples/restart/restart.sml"><code>examples/restart</code></a>. It ran on another board, and nobody looked at the light</td><td>LED, resistor of 330 ohms</td><td>Mistake</td><td>Nordic nRF52840 Dongle</td></tr></tbody></table></div>
+<h2 id="things-that-move-and-things-that-sound">Things that move, and things that sound</h2>
+<div class="table"><table><thead><tr><th>Project</th><th>You need</th><th>In the browser</th><th>Seen on a board</th></tr></thead>
+<tbody><tr><td><a href="../../reference/motors/"><b>An arm that follows a knob</b></a>: a servo turns as far as you turn. What was seen is a steadier form of <a href="https://github.com/stass/sml-m/blob/master/examples/knob/knob.sml"><code>examples/knob</code></a>, which that page describes</td><td>Small servo of 9 g, potentiometer of 10 kilohms</td><td>No</td><td>Raspberry Pi Pico W</td></tr>
+<tr><td><a href="../../reference/tones/"><b>A tune, and a button that works meanwhile</b></a>: the music plays over and over and no press has to wait for a note: <a href="https://github.com/stass/sml-m/blob/master/examples/melody/melody.sml"><code>examples/melody</code></a></td><td>Passive piezo buzzer, push button, LED, resistor of 330 ohms</td><td>Buzzer, which shows each note and makes no sound</td><td>Not yet</td></tr></tbody></table></div>
+<h2 id="games-on-the-small-screen">Games on the small screen</h2>
+<p><img src="../../pictures/gaps.svg" alt="A flier between two walls"></p>
+<div class="table"><table><thead><tr><th>Project</th><th>You need</th><th>In the browser</th><th>Seen on a board</th></tr></thead>
+<tbody><tr><td><a href="../small-games/#a-game-with-one-button-and-a-buzzer"><b>Fly through the gaps</b></a> with one button. Each press lifts you, and each wall behind you is a point: <a href="https://github.com/stass/sml-m/blob/master/examples/gaps/gaps.sml"><code>examples/gaps</code></a></td><td>OLED screen with an SSD1306, push button, passive piezo buzzer</td><td>Game</td><td>Not yet</td></tr>
+<tr><td><a href="../small-games/#1-a-ball-that-moves"><b>Keep the ball in the air</b></a> with a bat. You write it yourself, in four steps: <a href="https://github.com/stass/sml-m/blob/master/examples/catch/catch.sml"><code>examples/catch</code></a></td><td>OLED screen with an SSD1306, two push buttons</td><td>No</td><td>Not yet</td></tr>
+<tr><td><a href="../small-games/#a-snake"><b>A snake</b></a> that grows with each apple: <a href="https://github.com/stass/sml-m/blob/master/examples/snake/snake.sml"><code>examples/snake</code></a></td><td>OLED screen with an SSD1306, two push buttons</td><td>No</td><td>Not yet</td></tr>
+<tr><td><a href="../small-games/#a-ship-among-rocks"><b>A ship among rocks</b></a>: turn, push and shoot: <a href="https://github.com/stass/sml-m/blob/master/examples/rocks/rocks.sml"><code>examples/rocks</code></a></td><td>OLED screen with an SSD1306, four push buttons, passive piezo buzzer</td><td>No</td><td>Not yet</td></tr></tbody></table></div>
+<h2 id="before-you-wire">Before you wire</h2>
+<p>Three things save your parts, whatever you make. Take out the USB cable before you move a wire. Feed a part from <code>3V3</code> unless
+its page says otherwise. Give each LED its resistor. <a href="../../boards/pico/">The pinout</a> has every pin, and what can break the board.</p>
+<h2 id="put-one-on-your-pico">Put one on your Pico</h2>
+<ol>
+<li>SML/M goes onto the Pico once: <a href="../first-steps/first-blink/">the first page of the first steps</a> goes through it.</li>
+<li>Make a directory with the project's two files: the program, which ends in <code>.sml</code>, and the project file, which ends in
+<code>.toml</code> and says which part is on which pin. Some of the examples were written for another board, whose pins are called
+<code>D5</code> or <code>D7</code>. Write a pin of your Pico there, such as <code>GP15</code>, and another one for each part.</li>
+<li>Type <code>smlm run</code> in that directory.</li>
+</ol>
+<p>It stays on the board, and starts by itself when the Pico gets power, also from a phone charger.</p>
+<h2 id="more">More</h2>
+<ul>
+<li><a href="../#one-part-and-a-program-for-it">One part, and a program for it</a>: stepper motor, rain plate, clock with a
+battery, character display and the other parts of a kit.</li>
+<li><a href="../../boards/tried/">What was tried</a> is the list behind the last column.</li>
+<li>Other boards: <a href="../../boards/">BBC micro:bit, T-Deck, Pico 2 and more</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

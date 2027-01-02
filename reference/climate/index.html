@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure temperature and humidity: DHT11, DHT22 and others | SML/M</title>
+<meta name="description" content="Wire a DHT11, a DHT22 or a sensor on two wires, and read temperature, humidity and the pressure of the air.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/climate/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#measuring-temperature-and-humidity">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-program">The program</a></li>
+<li><a href="#temperature-and-humidity-at-once">Temperature and humidity at once</a></li>
+<li><a href="#a-bme280-the-pressure-of-the-air-too">A BME280: the pressure of the air too</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#what-the-makers-sheets-do-not-agree-on">What the makers' sheets do not agree on</a></li></ul></details></div>
+  <article>
+<h1 id="measuring-temperature-and-humidity">Measuring temperature and humidity</h1>
+<p>A DHT22 (also sold as AM2302) and a DHT11 are the small white or blue boxes with a grille that
+many kits have. Each measures the air's temperature and humidity and sends both over one wire.
+The libraries <code>dht22</code> and <code>dht11</code> read them. Which of the two you have is on the shop's page, and
+often on the box.</p>
+<p>A third sensor, the BME280, also measures the pressure of the air. It is wired otherwise, and has
+<a href="#a-bme280-the-pressure-of-the-air-too">a part of this page of its own</a>.</p>
+<p><b>These boards run this:</b> every board with an RP2040 or an RP2350, such as the Pico and the
+Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
+been tried with a real part on a Raspberry Pi Pico W: the DHT11 of a kit.</p>
+<h2 id="the-program">The program</h2>
+<pre><b>fun</b> main {climate : Dht11.sensor} =
+  Log.line (Int.toString (Dht11.fahrenheit climate) ^ &quot; F&quot;)</pre>
+<p>The project file names the library and the pin of the sensor's data leg:</p>
+<pre>libraries = [&quot;dht11&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }</pre>
+<p><code>smlm run</code> puts it on the board and shows what it says after two seconds, such as <code>main: 72 F</code>.
+For a DHT22 write <code>dht22</code> in the project file and <code>Dht22</code> in the program.</p>
+<ul>
+<li><code>Dht11.fahrenheit climate</code> is the temperature in degrees Fahrenheit, <code>Dht11.celsius climate</code> in
+degrees Celsius, and <code>Dht11.percent climate</code> the humidity in percent. Each is the nearest whole
+number. A minus sign is written <code>~</code>.</li>
+<li><b>The call waits for the sensor</b>, and the next line of the program does not run before there is a
+number. It always waits the two seconds that the sensor wants before it is asked. Where no sensor
+answers it says one line, such as <code>main: no DHT11 answers: look at its three wires</code>, and asks
+again every two seconds until one does. Then the program goes on by itself.</li>
+<li>That is right for a program that does nothing but this. One that has other work, such as a
+button or a motor, uses <a href="#temperature-and-humidity-at-once"><code>Dht11.read</code></a>.</li>
+<li>The sensor gives what it measured before you asked, so the first number after a long pause is an
+old one.</li>
+</ul>
+<p>To go on for ever, let a function call itself. This is
+<a href="https://github.com/stass/sml-m/blob/master/examples/climate/climate.sml"><code>examples/climate</code></a>, which says a number every two seconds:</p>
+<pre><b>fun</b> run climate =
+  ( Log.line (Int.toString (Dht11.fahrenheit climate) ^ &quot; F&quot;)
+  ; run climate )
+
+<b>fun</b> main {climate : Dht11.sensor} = run climate</pre>
+<h2 id="temperature-and-humidity-at-once">Temperature and humidity at once</h2>
+<p>Each of the calls above waits its two seconds and gives one number. So a program that shows the
+temperature and the humidity with them waits four seconds for the two, and they come from two
+measurements. <code>Dht11.read</code> gives both numbers of one measurement. It asks once and never waits for
+a sensor that is not there, so the program says what happens then. This one writes the line that
+the plain calls write, at every reading that fails:</p>
+<pre><i>(* The room's temperature and humidity, every five seconds. *)</i>
+
+<i>(* The nearest whole number to so many thousandths. *)</i>
+<b>fun</b> whole thousandths = (thousandths + 500) div 1000
+
+<b>fun</b> run climate =
+  ( Process.sleep (Time.fromSeconds 5)
+  ; <b>case</b> Dht11.read climate <b>of</b>
+      Ok {temperature, humidity} =&gt;
+        Log.line (Int.toString (whole temperature) ^ &quot; C, &quot; ^ Int.toString (whole humidity) ^ &quot; %&quot;)
+    | Err error =&gt; Log.line (Dht11.explain error)
+  ; run climate )
+
+<b>fun</b> main {climate : Dht11.sensor} = run climate</pre>
+<ul>
+<li><code>Dht11.read climate</code> gives the temperature in thousandths of a degree Celsius and the
+humidity in thousandths of a percent: 21400 is 21.4 °C. A DHT22 measures from -40 to 80 °C
+and tells tenths. A DHT11 measures from -20 to 60 °C, or from 0 to 50 in older ones, and its
+humidity in whole percents.</li>
+<li><b>Wait two seconds before the first reading and between two.</b> <code>read</code> does not wait for
+you: a sensor that is asked sooner may give no answer. After a long pause read twice, two seconds
+apart, and keep the second.</li>
+<li><code>Dht11.explain error</code> is the sentence that the plain calls write. A program that does something else for one of the two errors
+names them, <code>Err Dht11.NoAnswer</code> and <code>Err Dht11.Unexpected</code>.</li>
+</ul>
+<h2 id="a-bme280-the-pressure-of-the-air-too">A BME280: the pressure of the air too</h2>
+<p>A BME280 measures temperature, humidity and air pressure, and is wired by the four wires of
+<a href="../i2c/#wiring">an I2C bus</a>. The library <code>bme280</code> reads it, on every board with such a bus but a T-Deck.
+<b>It has not been tried with a real part.</b> The library follows its maker's data sheet, and was tested
+against a part that a program plays. If you have one, tell us what it says.</p>
+<pre><b>fun</b> main {climate : Bme280.sensor} =
+  Log.line (Int.toString (Bme280.fahrenheit climate) ^ &quot; F&quot;)</pre>
+<pre>libraries = [&quot;bme280&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;I2C&quot;, address = 0x76 }</pre>
+<ul>
+<li><code>Bme280.celsius</code>, <code>Bme280.fahrenheit</code> and <code>Bme280.percent</code> are as those of the DHT11 above, and
+<code>Bme280.hectopascals climate</code> is the pressure in hectopascals, which are the same as millibars. Each
+call measures anew and waits as those do, but without the two seconds: a call takes some thirty
+thousandths of a second.</li>
+<li><b>The pressure is that of the place where the sensor is.</b> A weather report states what it would be at
+the level of the sea, which is some 12 hectopascals more for each 100 meters that you are above it.</li>
+<li><code>Bme280.read climate</code> gives all three of one measurement, <code>Ok {temperature, humidity, pressure}</code>,
+in thousandths of a degree Celsius, of a percent and of a hectopascal, or an <code>Err</code>.
+<a href="https://github.com/stass/sml-m/blob/master/examples/weather/weather.sml"><code>examples/weather</code></a> says them every ten seconds.</li>
+<li>Use 3.3 V, never 5 V. If nothing answers at 0x76, write <code>address = 0x77</code>: it is one of the two.</li>
+</ul>
+<div class="table"><table><thead><tr><th>The plain calls say</th><th><code>read</code> gives</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no climate sensor answers: ...</code></td><td><code>Err NoAnswer</code></td><td>The four wires, and then the address</td></tr>
+<tr><td><code>the climate sensor's wires fail: ...</code></td><td><code>Err Bus</code></td><td>A wire touches another or is held low</td></tr>
+<tr><td><code>the part that answers is no BME280, or loses its power: ...</code></td><td><code>Err Unexpected</code></td><td>Many boards that are sold as a BME280 bear a BMP280, which looks the same and measures no humidity: the library does not read it. If it is the right one, its power wire is loose. A number outside what the part can measure is told so too</td></tr></tbody></table></div>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>The plain calls say</th><th><code>read</code> gives</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no ... answers: ...</code></td><td><code>Err NoAnswer</code></td><td>Nothing answered. A wire is loose, the resistor is missing, the sensor has just got its power, or the program asks for a DHT22 and it is a DHT11</td></tr>
+<tr><td><code>the ...'s answer is not right: ...</code></td><td><code>Err Unexpected</code></td><td>Something answered and it was not a whole, correct reading, so you get none. The next one may be right. If it comes every time, the sensor may be the other of the two, the data wire may touch <code>GND</code>, or the wire is too long</td></tr></tbody></table></div>
+<p>A plain call says a line once and then goes on asking in silence. So a line with no number behind it
+means that the sensor still does not answer.</p>
+<h2 id="the-wiring">The wiring</h2>
+<p><b>Use 3.3 V only. Never join the sensor to <code>VBUS</code> or another 5 V pin</b>: the resistor would then
+put 5 V on the board's pin, and that can destroy the board.</p>
+<p>A sensor on a small board of its own has three legs with their names printed beside them, in an
+order that differs between makers. A bare one has four legs. Hold it with the grille towards
+you and the legs down, and count from the left:</p>
+<div class="table"><table><thead><tr><th>Leg</th><th>Name</th><th>Raspberry Pi Pico or Pico 2</th><th>micro:bit V2</th></tr></thead>
+<tbody><tr><td>1</td><td><code>VCC</code>, <code>VDD</code> or <code>+</code></td><td><code>3V3</code>, pin 36: right side, fifth from the top</td><td><code>3V</code></td></tr>
+<tr><td>2</td><td><code>DATA</code>, <code>OUT</code> or <code>S</code></td><td><code>GP17</code>, pin 22: right side, second from the bottom</td><td><code>1</code>, which the project file calls <code>P1</code></td></tr>
+<tr><td>3</td><td>none: leave it free</td><td></td><td></td></tr>
+<tr><td>4</td><td><code>GND</code> or <code>-</code></td><td><code>GND</code>, pin 23: right side, third from the bottom</td><td><code>GND</code></td></tr></tbody></table></div>
+<p>The top of the Pico is its USB socket. <code>GP17</code> is a name, not a count, and <code>3V3</code> is not its
+neighbor <code>3V3_EN</code>. On the micro:bit the line is <code>line = &quot;P1&quot;</code>. Power it from its USB socket:
+two batteries give less than the 3.3 V that the sheets ask for. Whether <code>3V</code> gives all of that from
+USB is not measured, so a sensor that stays silent there may work on another board.</p>
+<p><b>A bare sensor needs a resistor</b> of 4.7 or 5.1 kilohms between legs 1 and 2: it pulls the wire
+up while nobody pulls it down. Most sensors on a small board have one there, marked <code>472</code>,
+<code>512</code> or <code>103</code>. A second one does no harm.</p>
+<p><b>On an nRF54L15-PDK the line is <code>P1.11</code>, and the board has to be set to 3.3 V first.</b> As
+delivered its pins work at 1.8 V, too little for the sensor, and 3.3 V from the resistor would be
+more than such a pin bears. Nordic's program Board Configurator, part of nRF Connect for Desktop,
+changes the voltage. Then take the sensor's power from the board's own supply, <code>VDDIO</code> in
+Nordic's guide, never from another.</p>
+<p>Keep the wires shorter than a meter. Change them only with the USB cable unplugged, and since a
+board starts whatever program it already holds, load this one with <code>smlm run</code> before you join
+the sensor.</p>
+<h2 id="what-the-makers-sheets-do-not-agree-on">What the makers' sheets do not agree on</h2>
+<ul>
+<li>The pause behind power is one second in the older sheets and two in the DHT22's newest.</li>
+<li>The DHT11's start signal is at least 18 ms in two sheets and &quot;1~10ms&quot; in another. The library
+sends 20 ms.</li>
+<li>The pause between two readings of a DHT11 is two seconds, but one sheet asks for five where the
+reading has to be accurate.</li>
+<li>The DHT11's temperature is always whole in the older sheets, while parts on sale also send
+tenths. The library passes them on.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

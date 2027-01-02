@@ -5,7 +5,8 @@
 @font-face { font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 400 700; font-stretch: 62% 125%; }
 @font-face { font-family: MCode; src: url("fonts/mplus-1-code.woff2") format("woff2"); font-weight: 400 700; }
 
-:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; --gap: 32px; --figure: 366px; --text: minmax(0, 11fr) minmax(0, 12fr); }
+:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; }
+:root { --gap: 32px; --figure: 366px; --text: minmax(0, 11fr) minmax(0, 12fr); }
 /* A line of 77 letters of a program has room in the middle, and one of 75 beside the
    bar of a program that scrolls. */
 @media (min-width: 1400px) { :root { --figure: 336px; --text: 514px minmax(0, 1fr); } }
@@ -38,11 +39,11 @@ svg { fill: var(--ink); }
 .wordmark { display: block; width: 100%; max-width: 372px; }
 h1 .line { display: block; margin-top: 18px; }
 .lead-in { margin-top: 14px; max-width: 26em; }
+.state { margin-top: 8px; font-weight: 700; }
 .head { grid-column: 2; }
 .tools { grid-column: 2; margin-top: 22px; min-width: 0; }
 .stage { grid-column: 3; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; }
 nav { display: flex; gap: 20px; font-weight: 700; margin-bottom: 14px; }
-nav span { margin-right: auto; font-weight: 400; }
 
 /* Two rows of five are the examples.  A program that came in a link has a row below them. */
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
@@ -83,12 +84,12 @@ nav span { margin-right: auto; font-weight: 400; }
 .act #told { min-height: 0; margin-top: 6px; font-weight: 700; font-size: 14px; }
 .act { display: grid; grid-template-columns: 132px 1fr; gap: 18px; margin-top: 16px; align-items: start; }
 .act p { max-width: 22em; font-size: 15px; line-height: 1.38; min-height: 4.2em; }
-#go { background: var(--red); font: 900 38px/1 Shoulders, Impact, sans-serif; padding: 9px 0 13px; }
-#go.on { background: var(--ink); color: var(--sun); }
+.go { background: var(--red); font: 900 38px/1 Shoulders, Impact, sans-serif; padding: 9px 0 13px; }
+.go.on { background: var(--ink); color: var(--sun); }
 /* A finger that is gone leaves its hover behind, and a Run in black looks like Stop. */
-@media (hover: hover) { #go:not([aria-disabled=true]):hover { background: var(--ink); color: var(--sun); } }
-#go:not([aria-disabled=true]):active { transform: translateY(2px); }
-#go[aria-disabled=true] { cursor: default; }
+@media (hover: hover) { .go:not([aria-disabled=true]):hover { background: var(--ink); color: var(--sun); } }
+.go:not([aria-disabled=true]):active { transform: translateY(2px); }
+.go[aria-disabled=true] { cursor: default; }
 
 .keys { font-size: 13px; line-height: 1.4; margin-top: 10px; }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
@@ -104,62 +105,14 @@ pre, .program, .scroll { scrollbar-width: auto; }
 .below input { width: 130px; }
 /* Two sliders, one under the other, and their numbers. */
 .below .dial { display: grid; grid-template-columns: 5.8em 130px 4.2em; }
-#out { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; max-height: 340px; overflow: auto; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 10px; font-size: 12.5px; line-height: 18px; }
-#out span { display: block; }
-#out .board { font-weight: 700; }
-#out .board::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 7px; }
+.out { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; max-height: 340px; overflow: auto; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 10px; font-size: 12.5px; line-height: 18px; }
+.out span { display: block; }
+.out .board { font-weight: 700; }
+.out .board::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--red); margin-right: 7px; }
 .honest { font-size: 13px; line-height: 1.4; margin-top: 10px; }
 
-/* The board, printed in the page's own inks. */
-#board svg { display: block; width: 100%; height: auto; overflow: visible; font-family: Archivo, sans-serif; font-stretch: 62%; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
-.bread .body, .strip, .usb, .bulb { fill: var(--pale); }
-.bread .gap, .pad, .ring, .part, .silk { fill: var(--sun); }
-.bread .holes { opacity: .55; }
-.bread .plus { fill: var(--red); }
-.usb { stroke: var(--ink); stroke-width: 1.6; }
-.cable { stroke: var(--ink); stroke-width: 13; fill: none; }
-.chip { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.silk.name { font: 900 13px Shoulders; }
-.pin text { font-weight: 700; }
-.pin .ground { opacity: .72; }
-.over { fill: transparent; }
-.pin:hover .over { fill: var(--ink); fill-opacity: .16; }
-.wire { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: miter; }
-.tip { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
-.wire.hot, .tip.hot { stroke: var(--red); }
-.lit .signal.wire { stroke-width: 5.5; }
-.away { visibility: hidden; }
-.lead { fill: none; stroke: var(--ink); stroke-width: 1.4; }
-.resistor { fill: var(--sun); stroke: var(--ink); stroke-width: 1.2; }
-.band.red, .bulb.red { fill: var(--red); }
-.bulb { stroke: var(--ink); stroke-width: 1.8; }
-.shine { fill: none; stroke: var(--ink); stroke-width: 1.2; }
-
-/* The panel of the Interstate 75 W, whose LEDs the page paints, and the board under it. */
-.wall { background: var(--ink); padding: calc(100% * 8 / 336); }
-.wall canvas { display: block; width: 100%; height: auto; }
-.ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
-.lines { stroke: var(--ink); stroke-width: .8; }
-
-/* The micro:bit V2, whose LEDs and buttons are larger than they are. */
-.lamp { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.finger text { font-weight: 700; }
-.face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
-.letter { font: 900 22px Shoulders; }
-
-[data-part=button] .cap { fill: var(--red); }
-[data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
-.face [data-part=button].down .cap { r: 18px; }
-.tick { stroke: var(--ink); stroke-width: 1.4; }
-[data-part=potentiometer] .cap { stroke: var(--sun); stroke-width: 1.1; }
-.hand { fill: none; stroke: var(--red); stroke-width: 5; }
-[data-part=buzzer] .ring { fill: none; stroke: var(--sun); stroke-width: 1.1; }
-.mouth, .pitch, .hertz { fill: var(--sun); }
-.pitch { font: 900 17px Shoulders; }
-.wave { fill: none; stroke: var(--red); stroke-width: 3; }
-.slot { fill: var(--sun); }
-.plate { fill: var(--red); }
-.dots, .led rect { fill: var(--pale); }
+/* The board, whose own look is in board.css. */
+#board svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* What a hand takes hold of.  A finger on it moves it, and not the page. */
 #board { position: relative; }
 .key, #grip { position: absolute; z-index: 1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -255,9 +208,9 @@ footer h2 { margin-bottom: 14px; }
   .row > *, .sheet, .code { max-width: 100%; min-width: 0; }
   .top { padding-top: 18px; padding-bottom: 40px; }
   .stage, .tools { display: contents; }
-  nav { order: -2; margin: -12px 0 2px; font-size: 14px; gap: 8px; align-items: center; }
+  nav { order: -2; margin: -12px 0 2px; gap: 8px; justify-content: space-between; }
   .head { order: 0; }
-  .head .lead-in { font-size: 15px; margin-top: 8px; }
+  .head :is(.lead-in, .state) { font-size: 15px; margin-top: 8px; }
   h1, h2 { font-size: 36px; }
   h1 .line { margin-top: 10px; }
   .big { font-size: 58px; margin-bottom: 20px; }
@@ -308,5 +261,5 @@ footer h2 { margin-bottom: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  #go:not([aria-disabled=true]):active { transform: none; }
+  .go:not([aria-disabled=true]):active { transform: none; }
 }

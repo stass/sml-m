@@ -1,0 +1,7 @@
+knob.toml
+need 2 Analog.input knob GP26
+need 3 Pwm.output led GP15
+class 0 1 main
+size 0 40 stack_bytes
+size 0 89048 heap_space_bytes
+size 0 1024 scratch_bytes

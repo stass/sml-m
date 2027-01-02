@@ -1,0 +1,8 @@
+game.toml
+need 4 ColorLed.strip panel HUB75 order=5 pixels=2048
+need 6 Pin.input push B pull=2
+need 5 Pin.input turn A pull=2
+class 0 1 main
+size 0 144 stack_bytes
+size 0 88944 heap_space_bytes
+size 0 1024 scratch_bytes

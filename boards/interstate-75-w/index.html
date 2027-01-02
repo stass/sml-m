@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pimoroni Interstate 75 W: what a program can do there | SML/M</title>
+<meta name="description" content="Put SML/M on a Pimoroni Interstate 75 W with an RP2350, and light its color LED. Experimental: no program of the download draws on the panel yet.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/interstate-75-w/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-pimoroni-interstate-75-w">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../" aria-current="true">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#put-smlm-on-the-board-once">Put SML/M on the board, once</a></li>
+<li><a href="#a-light">A light</a></li>
+<li><a href="#the-rest">The rest</a></li></ul></details></div>
+  <article>
+<h1 id="the-pimoroni-interstate-75-w">The Pimoroni Interstate 75 W</h1>
+<p>This board is for a panel of LEDs, and it is experimental here: <b>no program draws on the panel.</b> The file of the
+download has none. Programs draw on one with a test firmware alone, until SML/M can keep the panel dark in every state
+of the board. While SML/M runs, it holds the panel dark. What a program can do is light the board's own color LED, read
+its three buttons, and use the two lines of its connector for sensors.</p>
+<p><b>Tried on the Pimoroni Interstate 75 W:</b> <code>flames</code> burns on a panel of 64 by 32 LEDs, and an earlier form of the tutorial's Asteroids-style game ran on it, so far with a test firmware and not with a file of the download.</p>
+<p>Nothing else of this page is tried on it; <a href="../tried/">the list</a> has every board. If something else happens, please
+report it.</p>
+<p>It is for an Interstate 75 W whose chip is an RP2350. There was one with an RP2040 before it, for which there is no file:
+the chip's name is printed on the chip.</p>
+<h2 id="put-smlm-on-the-board-once">Put SML/M on the board, once</h2>
+<p>You need a USB cable that carries data and SML/M's directory for your computer:
+<a href="../../tutorials/first-steps/first-blink/#1-get-smlm">Get SML/M</a>.</p>
+<p><b>If a panel is plugged in, take it off first, or cut the supply that it has of its own.</b> While the board waits for a
+file, nothing of SML/M's runs yet, and the panel can light up with whatever it holds, which can take more current than a
+USB port gives. Do so whenever you hold BOOT.</p>
+<p>Unplug the board. Hold its button BOOT down, plug the cable in, and let go. Then, in SML/M's directory:</p>
+<pre>export PATH=&quot;$PWD/bin:$PATH&quot;
+picotool load -v -x firmware/smlmicro-0.1-dev-interstate75w.uf2</pre>
+<p>It ends by saying that the board was restarted. Take no other board's file: this one would take a Pico 2's too, and
+use its pins wrongly.</p>
+<h2 id="a-light">A light</h2>
+<p>The board's own light is a color LED, which a plain blinking program cannot drive. Take the
+candle from the examples. In SML/M's directory:</p>
+<pre>cp -R examples/candle ~/my_candle
+cd ~/my_candle</pre>
+<p>In <code>candle.toml</code> write <code>&quot;LED&quot;</code> for <code>&quot;NEOPIXEL&quot;</code>:</p>
+<pre><b>[devices]</b>
+led = &quot;LED&quot;</pre>
+<p>Then <code>smlm run</code>, and the light flickers as a candle does.</p>
+<div class="table"><table><thead><tr><th>Name</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>LED</code></td><td>The color LED</td></tr>
+<tr><td><code>A</code>, <code>B</code>, <code>BOOT</code></td><td>The three buttons, which read <code>false</code> while pressed. With <code>pull = &quot;up&quot;</code></td></tr>
+<tr><td><code>SDA</code>, <code>SCL</code></td><td>The two lines of the connector for sensors, as plain pins</td></tr></tbody></table></div>
+<h2 id="the-rest">The rest</h2>
+<p>The chip is the Pico 2's, and so is what that page says of
+<a href="../pico-2/#what-the-chip-has-and-smlm-does-not-use">the second file</a>, of
+<a href="../pico-2/#when-it-does-not-work">troubles</a> and of
+<a href="../pico-2/#if-the-button-no-longer-wakes-the-board">a button that no longer wakes the board</a>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

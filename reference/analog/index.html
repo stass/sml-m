@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read a voltage: potentiometer and joystick | SML/M</title>
+<meta name="description" content="Read a knob, a thumb joystick or another part that gives a voltage with an analog input, and why a reading is never quite still.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/analog/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#reading-a-voltage">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#one-reading-may-be-off-by-two-hundredths">One reading may be off by two hundredths</a></li>
+<li><a href="#a-thumb-joystick">A thumb joystick</a></li>
+<li><a href="#a-broken-converter-reads-as-0-v">A broken converter reads as 0 V</a></li></ul></details></div>
+  <article>
+<h1 id="reading-a-voltage">Reading a voltage</h1>
+<p>An analog input answers the voltage on a pin, for example that of a potentiometer
+wired between the board's supply and ground with its middle leg on <code>A0</code>. Never put
+more than the board's supply on such a pin.</p>
+<div class="table"><table><thead><tr><th>Board</th><th>Analog inputs</th><th>Supply</th><th><code>65535</code> is</th></tr></thead>
+<tbody><tr><td>KB2040</td><td><code>A0</code> to <code>A3</code></td><td>3.3 V</td><td>3.3 V</td></tr>
+<tr><td>Raspberry Pi Pico and Pico W</td><td><code>A0</code> to <code>A2</code></td><td>3.3 V</td><td>3.3 V</td></tr>
+<tr><td>Raspberry Pi Pico 2, not tried with a knob yet</td><td><code>A0</code> to <code>A2</code></td><td>3.3 V</td><td>3.3 V</td></tr>
+<tr><td>Feather RP2040 DVI</td><td><code>A0</code> to <code>A3</code></td><td>3.3 V</td><td>3.3 V</td></tr>
+<tr><td>nRF54L15-PDK, firmware built with Zephyr</td><td><code>P1.12</code></td><td>1.8 V as delivered</td><td>1.8 V</td></tr></tbody></table></div>
+<p>If you have set the nRF54L15-PDK's supply above 1.8 V, every voltage from 1.8 V up
+reads as <code>65535</code>.</p>
+<p>A program names the input in what its entry takes, <code>{knob : Analog.input}</code>, and
+the project file says which pin that is:</p>
+<pre><b>[devices]</b>
+knob = &quot;A0&quot;</pre>
+<p>Two functions read it, and each measures once:</p>
+<ul>
+<li><code>Analog.read knob</code> answers from 0 to 65535: 0 at ground, 65535 at the supply, or up
+to a hundredth or two beside them.
+Use it for a potentiometer, where only the part counts:
+<a href="https://github.com/stass/sml-m/blob/master/examples/dimmer/dimmer.sml"><code>examples/dimmer</code></a> makes an LED as bright as one is turned. It is not
+tried on a board; a kit's potentiometer was, on a Pico W.</li>
+<li><code>Analog.microvolts knob</code> answers millionths of a volt: 1650000 is 1.65 V. On the
+KB2040, the Pico and the Pico 2 it is as true as the 3.3 V supply, whose real voltage the board
+does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths.</li>
+</ul>
+<h2 id="one-reading-may-be-off-by-two-hundredths">One reading may be off by two hundredths</h2>
+<p>A knob that nobody turns does not give the same number each time. On a Pico W
+single readings lay up to about 1,100 below the mean, out of 65,535: almost two
+hundredths of the whole turn. The board's supply goes up and down a little while
+the board has little to do. The knob follows it at once, and the voltage that the
+converter compares with follows slowly. A Pico 2 has a supply of the same kind, and on
+the one that was measured single readings lay up to about 600 from the mean, one
+hundredth. Nobody has measured a plain Pico.</p>
+<p>Often that does not matter: a light that is a hundredth too dark looks the same.
+Where it does, take the mean of a few readings with a pause between them. A second
+reading at once does not help, because the supply is still low:</p>
+<pre><i>(* The mean of 16 readings, a millisecond apart. *)</i>
+<b>fun</b> steady knob =
+  <b>let</b>
+    <b>fun</b> sum (0, total) = total
+      | sum (n, total) =
+          ( Process.sleep (Time.fromMilliseconds 1)
+          ; sum (n - 1, total + Analog.read knob) )
+  <b>in</b>
+    sum (16, 0) div 16
+  <b>end</b></pre>
+<p>On the same Pico W the mean of 16 such readings stayed within about 300 of 65,535, half a
+hundredth, and on the Pico 2 within about 250. It was measured with a test firmware, not
+with this program.</p>
+<p>A program that switches something at a level, such as a fan at half a turn, switches
+back and forth while the knob stands there. Give it the mean too, and let it switch on
+at one level and off at one that is two hundredths lower.</p>
+<p>A servo that is turned to each reading trembles.
+<a href="https://github.com/stass/sml-m/blob/master/examples/knob/knob.sml"><code>examples/knob</code></a> is written to keep it still without
+a mean; nobody has watched it with a servo yet (<a href="../motors/#a-servo-that-trembles">how</a>).</p>
+<h2 id="a-thumb-joystick">A thumb joystick</h2>
+<p>A thumb joystick, as many kits have it, is two knobs under one stick: one for left and right, one for up
+and down. Press the stick, and a small switch closes too.</p>
+<p>A board starts whatever program it already holds, which may drive these pins. So load the program below with
+<code>smlm run</code> while nothing is joined. Then unplug the USB cable, join the wires, and plug it in again.</p>
+<div class="table"><table><thead><tr><th>Joystick</th><th>Raspberry Pi Pico</th></tr></thead>
+<tbody><tr><td><code>GND</code></td><td><code>GND</code>, pin 28: right side, the eighth from the bottom</td></tr>
+<tr><td><code>+5V</code> or <code>VCC</code></td><td><code>3V3</code>, pin 36: right side, the fifth from the top</td></tr>
+<tr><td><code>VRx</code></td><td><code>GP26</code>, pin 31: right side, the tenth from the top</td></tr>
+<tr><td><code>VRy</code></td><td><code>GP27</code>, pin 32: right side, the ninth from the top</td></tr>
+<tr><td><code>SW</code></td><td><code>GP22</code>, pin 29: right side, the twelfth from the top</td></tr></tbody></table></div>
+<p>The top is the end with the USB socket. The screen's supply wire goes to pin 36 too: on a breadboard put
+both into the row of that pin. The pin beside it, <code>3V3_EN</code>, is no supply.</p>
+<p><b>Its supply comes from <code>3V3</code>, also where <code>+5V</code> is printed beside the pin.</b> The stick hands on the voltage that
+it is given, and 5 V from <code>VBUS</code> or <code>VSYS</code> on <code>GP26</code> can destroy the Pico.</p>
+<p><code>Joystick.read</code> of the library <code>joystick</code> says how far the stick is pushed. This program,
+<a href="https://github.com/stass/sml-m/blob/master/examples/joystick/joystick.sml"><code>examples/joystick</code></a>, moves a dot over <a href="../../tutorials/small-games/#the-wiring">a small
+screen</a>, and a press of the stick brings the dot back to the middle:</p>
+<pre>libraries = [&quot;button&quot;, &quot;joystick&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+across = &quot;GP26&quot;
+down = &quot;GP27&quot;
+press = { at = &quot;GP22&quot;, pull = &quot;up&quot; }  # held high until a press joins it to ground</pre>
+<pre><i>(* A dot that a thumb joystick moves, the faster the further the stick is pushed.  A</i>
+<i>   press of the stick brings it back to the middle. *)</i>
+
+<b>val</b> dot = Screen.box (4, 4, Color.rgb (255, 255, 255))
+
+<i>(* The dot's place counts in parts of which 25 are one dot of the screen, so that a</i>
+<i>   small push moves it slowly. *)</i>
+<b>val</b> middle = (62 * 25, 30 * 25)
+
+<i>(* One picture, and then the next. *)</i>
+<b>fun</b> move (screen, across, down, press, (left, top)) =
+  <b>let</b>
+    <b>val</b> (left, top) = <b>if</b> Button.down press <b>then</b> middle <b>else</b> (left, top)
+    <b>val</b> {x, y} = Joystick.read (across, down)
+    <i>(* The dot is 4 wide and 4 high, and stops at the edges. *)</i>
+    <b>val</b> left = Int.max (0, Int.min (124 * 25, left + x))
+    <b>val</b> top = Int.max (0, Int.min (60 * 25, top + y))
+  <b>in</b>
+    Screen.frame (screen, [(left div 25, top div 25, dot)]);
+    move (screen, across, down, press, (left, top))
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, across : Analog.input, down : Analog.input, press : Pin.input} =
+  move (Screen.create oled, across, down, press, middle)</pre>
+<ul>
+<li><b><code>x</code> and <code>y</code> go from <code>~100</code> to <code>100</code></b>, in percent of the way. Both are 0 while nobody touches the stick.</li>
+<li><b>Add them to a place, and the push is a speed.</b> A screen counts its dots from the left and from the top, so a
+larger <code>x</code> is further right and a larger <code>y</code> further down. All the way, 100 in each picture is 4 dots here.</li>
+<li><b>The press is a button</b>, one that joins <code>SW</code> to ground, so <a href="../buttons/">all that is said of buttons</a> holds for it.
+Here the program asks only whether it is held. To do something once for each press, use <code>Button.step</code>.</li>
+</ul>
+<p><b>The dot goes the wrong way?</b> That depends on how you hold the stick, and nothing is broken. If it goes left
+where you push right, write <code>left - x</code> in the place of <code>left + x</code>; for up and down, <code>top - y</code>. If it goes up and down
+where you push to the side, exchange <code>&quot;GP26&quot;</code> and <code>&quot;GP27&quot;</code> in the project file.</p>
+<p><b>Why a part of the way counts as 0.</b> A spring brings the stick back, but not to the same place each time. The maker of
+one such stick promises it to 5 degrees, of the 23 that it goes to each side, so it may rest more than a fifth of the
+way off, and <a href="#one-reading-may-be-off-by-two-hundredths">one reading</a> adds a little to that. Without a wide middle the
+dot would creep with nobody at the stick. So a little over a quarter of the way to each side is 0, and from
+there the number grows from 1 to 100. It is 100 a little before the end, since not every stick reaches it.
+Pushed into a corner, a round stick may give less than 100 on both.</p>
+<p>The library cannot tell a stick that is not there. A wire that came off gives any number, often one that
+stays at one side. A kit's joystick moved the example's dot on a Raspberry Pi Pico W.</p>
+<h2 id="a-broken-converter-reads-as-0-v">A broken converter reads as 0 V</h2>
+<p>The part of the chip that measures can fail. If it does not answer in its time,
+both functions answer 0, and your program cannot tell that from an input at
+ground. There is no error to handle, and no report says so. This is a limit of
+version 0.1.</p>
+<p>It takes a broken chip, so most programs need do nothing about it. If a wrong 0
+could do harm, for example by switching a heater on, wire the sensor so that a
+good reading is never 0, and treat 0 as a fault.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

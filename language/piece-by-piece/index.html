@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SML/M language, piece by piece | SML/M</title>
+<meta name="description" content="Every piece of an SML/M program with a short example: names, functions, types, cases, lists and records, and what the compiler says to habits from other languages.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/language/piece-by-piece/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-language-piece-by-piece">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../" aria-current="true">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#names">Names</a></li>
+<li><a href="#kinds-of-values">Kinds of values</a></li>
+<li><a href="#signs">Signs</a></li>
+<li><a href="#functions">Functions</a></li>
+<li><a href="#choices">Choices</a></li>
+<li><a href="#several-steps">Several steps</a></li>
+<li><a href="#again-and-again">Again and again</a></li>
+<li><a href="#values-together">Values together</a></li>
+<li><a href="#lists">Lists</a></li>
+<li><a href="#a-value-that-may-be-missing">A value that may be missing</a></li>
+<li><a href="#kinds-of-your-own">Kinds of your own</a></li>
+<li><a href="#values-that-change">Values that change</a></li>
+<li><a href="#names-in-a-group">Names in a group</a></li>
+<li><a href="#what-stops-a-program">What stops a program</a></li>
+<li><a href="#coming-from-another-language">Coming from another language</a></li>
+<li><a href="#know-more">Know more</a></li></ul></details></div>
+  <article>
+<h1 id="the-language-piece-by-piece">The language, piece by piece</h1>
+<p>What a program in SML/M is made of, for whoever has followed <a href="../../tutorials/first-steps/">the guide</a> and wants to
+write programs of their own. Read it from the top, or look up the piece you need:</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#names">Names</a></td><td>Giving a value a name</td></tr>
+<tr><td><a href="#kinds-of-values">Kinds of values</a></td><td>Numbers, texts, yes and no</td></tr>
+<tr><td><a href="#signs">Signs</a></td><td>Adding, comparing, joining</td></tr>
+<tr><td><a href="#functions">Functions</a></td><td>Steps and results under a name</td></tr>
+<tr><td><a href="#choices">Choices</a></td><td><code>if</code> and <code>case</code></td></tr>
+<tr><td><a href="#several-steps">Several steps</a></td><td>One thing after another</td></tr>
+<tr><td><a href="#again-and-again">Again and again</a></td><td>Loops</td></tr>
+<tr><td><a href="#values-together">Values together</a></td><td>Tuples and records</td></tr>
+<tr><td><a href="#lists">Lists</a></td><td>As many values as you like</td></tr>
+<tr><td><a href="#a-value-that-may-be-missing">A value that may be missing</a></td><td><code>option</code> and <code>result</code></td></tr>
+<tr><td><a href="#kinds-of-your-own">Kinds of your own</a></td><td><code>datatype</code> and <code>type</code></td></tr>
+<tr><td><a href="#values-that-change">Values that change</a></td><td><code>ref</code> and arrays</td></tr>
+<tr><td><a href="#names-in-a-group">Names in a group</a></td><td><code>structure</code></td></tr>
+<tr><td><a href="#what-stops-a-program">What stops a program</a></td><td>A number too large, a list too short</td></tr>
+<tr><td><a href="#coming-from-another-language">Coming from another language</a></td><td>What to write in the place of <code>==</code>, <code>for</code> or <code>return</code></td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project
+that needs no parts:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>: these programs switch no pin. Then put the example into <code>try.sml</code>, in the
+place of all that is there, and type <code>smlm run</code>. Each line that a program says comes behind <code>main:</code>, the name of the
+process, which this page leaves out.</p>
+<h2 id="names">Names</h2>
+<p><code>val</code> gives a value a name.</p>
+<pre><b>val</b> room = &quot;kitchen&quot;
+<b>val</b> warm = 25
+
+<i>(* Everything between these signs is a note for people. *)</i>
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> <b>limit</b> = warm + 3
+    <b>val</b> text = &quot;in the &quot; ^ room
+  <b>in</b>
+    Log.line (text ^ &quot;: &quot; ^ Int.toString <b>limit</b>)
+  <b>end</b></pre>
+<pre>in the kitchen: 28</pre>
+<ul>
+<li>A program is a row of declarations, <code>val</code> and <code>fun</code>. It begins with the function <code>main</code>. Here <code>main</code> has empty
+parentheses, since these programs need nothing from the board.</li>
+<li><code>let ... in ... end</code> gives names that hold only between <code>let</code> and <code>end</code>. What stands behind <code>in</code> is the
+result.</li>
+<li>The name behind <code>val</code> begins with a small letter. A capital there is a case, such as <code>SOME</code> or one of <a href="#kinds-of-your-own">your
+own</a>.</li>
+<li>A name can be used only below the place that declares it.</li>
+<li>A name keeps its value. Nothing changes <code>warm</code> later. For a value that changes, see <a href="#values-that-change">Values that
+change</a>.</li>
+<li>A <code>val</code> outside every function is worked out on your computer, when the program is built. So it can hold a
+number, a text or a list, but not <code>Log.line &quot;x&quot;</code>: nobody could hear it.</li>
+</ul>
+<h2 id="kinds-of-values">Kinds of values</h2>
+<p>The compiler finds out the kind of each value, its <b>type</b>, by itself. You meet the names of types in messages,
+and you can write one behind a <code>:</code> where you want to be sure, as in <code>val warm : int = 25</code>.</p>
+<div class="table"><table><thead><tr><th>Type</th><th>A value</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>int</code></td><td><code>25</code></td><td>A whole number from -2147483648 to 2147483647</td></tr>
+<tr><td><code>int</code></td><td><code>~5</code></td><td>The sign of a number below zero is <code>~</code></td></tr>
+<tr><td><code>int</code></td><td><code>0x3C</code></td><td>The number 60, written as makers of parts write it</td></tr>
+<tr><td><code>real</code></td><td><code>21.5</code></td><td>A number with a point. <code>2</code> is no <code>real</code>, and <code>2.0</code> is one</td></tr>
+<tr><td><code>bool</code></td><td><code>true</code></td><td>Yes, and <code>false</code> is no</td></tr>
+<tr><td><code>string</code></td><td><code>&quot;warm&quot;</code></td><td>A text</td></tr>
+<tr><td><code>char</code></td><td><code>#&quot;w&quot;</code></td><td>One character of a text</td></tr>
+<tr><td><code>u8</code></td><td><code>200</code></td><td>A whole number from 0 to 255: one byte, as parts send them</td></tr>
+<tr><td><code>unit</code></td><td><code>()</code></td><td>Nothing to tell. A step such as <code>Log.line &quot;x&quot;</code> gives it</td></tr>
+<tr><td><code>int list</code></td><td><code>[3, 1, 2]</code></td><td>A list of whole numbers</td></tr>
+<tr><td><code>int * string</code></td><td><code>(3, &quot;warm&quot;)</code></td><td>Two values together</td></tr></tbody></table></div>
+<p>Whole numbers and numbers with a point do not mix by themselves:</p>
+<pre><b>fun</b> main () =
+  ( Log.line (Real.toString (Real.fromInt 3 / 2.0))
+  ; Log.line (Int.toString (Real.round 21.7))
+  ; Log.line (Int.toString (Real.floor 21.7)) )</pre>
+<pre>1.5
+22
+21</pre>
+<p><code>Real.fromInt</code> makes a <code>real</code> of an <code>int</code>. <code>Real.round</code> gives the nearest <code>int</code>, and of two that are
+equally near the even one: 2.5 gives 2, and 3.5 gives 4. <code>Real.floor</code> gives the one below. <a href="../../reference/numbers/">Numbers</a> has
+the other types, and every function for them.</p>
+<p>In a text, <code>\n</code> is a new line, <code>\&quot;</code> is a quotation mark, and <code>\\</code> is one <code>\</code>. <a href="../../reference/text/">Text</a> has the others, and every
+function for texts and characters.</p>
+<h2 id="signs">Signs</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th></tr></thead>
+<tbody><tr><td><code>2 + 3 * 4</code></td><td><code>14</code></td></tr>
+<tr><td><code>(2 + 3) * 4</code></td><td><code>20</code></td></tr>
+<tr><td><code>5 - 8</code></td><td><code>~3</code></td></tr>
+<tr><td><code>7 div 2</code></td><td><code>3</code></td></tr>
+<tr><td><code>7 mod 2</code></td><td><code>1</code></td></tr>
+<tr><td><code>~7 div 2</code></td><td><code>~4</code></td></tr>
+<tr><td><code>~7 mod 2</code></td><td><code>1</code></td></tr>
+<tr><td><code>7.0 / 2.0</code></td><td><code>3.5</code></td></tr>
+<tr><td><code>~(2 + 3)</code></td><td><code>~5</code></td></tr>
+<tr><td><code>3 &lt; 4</code></td><td><code>true</code></td></tr>
+<tr><td><code>3 &gt;= 4</code></td><td><code>false</code></td></tr>
+<tr><td><code>3 = 4</code></td><td><code>false</code></td></tr>
+<tr><td><code>3 &lt;&gt; 4</code></td><td><code>true</code></td></tr>
+<tr><td><code>&quot;apple&quot; &lt; &quot;pear&quot;</code></td><td><code>true</code></td></tr>
+<tr><td><code>3 &lt; 4 andalso 4 &lt; 5</code></td><td><code>true</code></td></tr>
+<tr><td><code>3 &gt; 4 orelse 4 &lt; 5</code></td><td><code>true</code></td></tr>
+<tr><td><code>not (3 = 4)</code></td><td><code>true</code></td></tr>
+<tr><td><code>&quot;warm&quot; ^ &quot;er&quot;</code></td><td><code>&quot;warmer&quot;</code></td></tr>
+<tr><td><code>size &quot;warm&quot;</code></td><td><code>4</code></td></tr>
+<tr><td><code>1 :: [2, 3]</code></td><td><code>[1, 2, 3]</code></td></tr>
+<tr><td><code>[1] @ [2, 3]</code></td><td><code>[1, 2, 3]</code></td></tr></tbody></table></div>
+<ul>
+<li><code>div</code> and <code>mod</code> divide whole numbers and give the whole part and the rest. <code>div</code> rounds down below zero too, as
+Python does and C does not. <code>/</code> divides numbers with a point.</li>
+<li><code>=</code> compares and never changes anything. It works for whole numbers, texts, characters, <code>bool</code> and
+<a href="#kinds-of-your-own">kinds of your own</a> of which no case carries a value. For another
+value the message says what to do, and <a href="#coming-from-another-language">the table at the end</a> has examples.</li>
+<li><code>=</code> has to know what it compares. A function that does nothing else says so: <code>fun same (a : int, b) = a = b</code>.</li>
+<li><code>andalso</code> looks at its right side only if the left one is true, and <code>orelse</code> only if it is false.</li>
+</ul>
+<h2 id="functions">Functions</h2>
+<p><code>fun</code> gives a function a name. What stands behind the <code>=</code> is its result. There is no word for &quot;return&quot;.</p>
+<pre><b>fun</b> double n = 2 * n
+
+<b>fun</b> area (wide, high) = wide * high
+
+<b>fun</b> fahrenheit (celsius : real) = celsius * 1.8 + 32.0
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (double 21))
+  ; Log.line (Int.toString (area (3, 4)))
+  ; Log.line (Int.toString (double (area (3, 4))))
+  ; Log.line (Real.toString (fahrenheit 20.0)) )</pre>
+<pre>42
+12
+24
+68</pre>
+<ul>
+<li>A function stands before its value, with a blank between: <code>double 21</code>. Parentheses are needed only
+around a value that is itself worked out: <code>double (area (3, 4))</code>.</li>
+<li><code>double n + 1</code> is <code>(double n) + 1</code>: the function comes first.</li>
+<li>Several values go in together, in parentheses, with a <code>,</code> between.</li>
+<li><code>+</code>, <code>-</code> and <code>*</code> work for <code>int</code> where nothing says otherwise. A function for another type says so with a <code>:</code>, as
+<code>fahrenheit</code> does. There the <code>1.8</code> would have said it too.</li>
+<li>Two functions that use each other are joined with <code>and</code> in the place of the second <code>fun</code>.</li>
+</ul>
+<p>A function can be a value too. <code>fn</code> makes one that needs no name:</p>
+<pre><b>fun</b> twice (f, n) = f (f n)
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (twice (<b>fn</b> n =&gt; n * 10, 7)))
+  ; List.app (<b>fn</b> name =&gt; Log.line (&quot;hello &quot; ^ name)) [&quot;Ada&quot;, &quot;Alan&quot;] )</pre>
+<pre>700
+hello Ada
+hello Alan</pre>
+<h2 id="choices">Choices</h2>
+<p><code>if</code> needs its <code>else</code>, since it always gives a result:</p>
+<pre><b>fun</b> feel n = <b>if</b> n &gt; 25 <b>then</b> &quot;warm&quot; <b>else</b> <b>if</b> n &lt; 15 <b>then</b> &quot;cold&quot; <b>else</b> &quot;good&quot;
+
+<b>fun</b> main () =
+  ( Log.line (feel 30)
+  ; <b>if</b> feel 20 = &quot;good&quot; <b>then</b> Log.line &quot;stay&quot; <b>else</b> () )</pre>
+<pre>warm
+stay</pre>
+<p><code>()</code> is &quot;do nothing&quot;.</p>
+<p><code>case</code> compares a value with one pattern after another and takes the first that fits:</p>
+<pre><b>fun</b> name n =
+  <b>case</b> n <b>of</b>
+    0 =&gt; &quot;none&quot;
+  | 1 =&gt; &quot;one&quot;
+  | n <b>if</b> n &lt; 0 =&gt; &quot;less than none&quot;
+  | _ =&gt; &quot;many&quot;
+
+<b>fun</b> main () = List.app (<b>fn</b> n =&gt; Log.line (name n)) [1, ~4, 12]</pre>
+<pre>one
+less than none
+many</pre>
+<ul>
+<li><code>_</code> fits everything. A name with a small letter fits everything too, and holds the value behind the <code>=&gt;</code>.</li>
+<li><code>if</code> in a pattern asks for one thing more.</li>
+<li>The patterns must leave nothing out. The compiler names what is missing:</li>
+</ul>
+<pre><b>fun</b> name n =
+  <b>case</b> n <b>of</b>
+    0 =&gt; &quot;none&quot;
+  | 1 =&gt; &quot;one&quot;
+
+<b>fun</b> main () = Log.line (name 1)</pre>
+<pre>smlmc build: try.sml:2:3: this match is not exhaustive: no rule matches 2
+2 |   case n of
+      ^^^^^^^^^</pre>
+<ul>
+<li>A <code>case</code> inside a <code>case</code> stands in parentheses. Without them the inner one takes the patterns that follow.</li>
+</ul>
+<p>A function can have the patterns in itself, each behind a <code>|</code> and its name again:</p>
+<pre><b>fun</b> name 0 = &quot;none&quot;
+  | name 1 = &quot;one&quot;
+  | name _ = &quot;many&quot;
+
+<b>fun</b> main () = Log.line (name 5)</pre>
+<pre>many</pre>
+<h2 id="several-steps">Several steps</h2>
+<p>Steps stand in parentheses, with a <code>;</code> between. The result is that of the last one.</p>
+<pre><b>fun</b> noisy n =
+  ( Log.line &quot;working&quot;
+  ; Log.line &quot;done&quot;
+  ; n + 1 )
+
+<b>fun</b> main () = Log.line (Int.toString (noisy 4))</pre>
+<pre>working
+done
+5</pre>
+<p>Between <code>in</code> and <code>end</code> the <code>;</code> works without the parentheses. There is no <code>;</code> behind the last step.</p>
+<p>Several steps behind <code>then</code>, <code>else</code>, <code>do</code> or <code>=&gt;</code> need parentheses of their own. Without them only the first
+step belongs there, and what follows is done in any case:</p>
+<pre><b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> n = 3
+  <b>in</b>
+    <b>if</b> n &gt; 5 <b>then</b> Log.line &quot;big&quot; <b>else</b> Log.line &quot;small&quot;;
+    Log.line &quot;always&quot;;
+    <b>if</b> n &gt; 5 <b>then</b> (Log.line &quot;very&quot;; Log.line &quot;big&quot;) <b>else</b> ()
+  <b>end</b></pre>
+<pre>small
+always</pre>
+<p>Without the parentheses around its steps a function ends at the first <code>;</code>, and the compiler takes the next
+step for something that belongs to no function:</p>
+<pre><b>fun</b> main () =
+  Log.line &quot;one&quot;;
+  Log.line &quot;two&quot;</pre>
+<pre>smlmc build: try.sml:3:3: SML/M has no bare top-level expression: write `val _ = e`
+3 |   Log.line &quot;two&quot;
+      ^^^^^^^^^^^^^^</pre>
+<p>What helps here is not the <code>val _ = e</code> of the message but a <code>(</code> before the first step and a <code>)</code> behind the last.</p>
+<h2 id="again-and-again">Again and again</h2>
+<p>A function that ends with itself is a loop. What changes from round to round goes in as a value:</p>
+<pre><b>fun</b> down 0 = Log.line &quot;go&quot;
+  | down n = (Log.line (Int.toString n); down (n - 1))
+
+<b>fun</b> sum (n, total) = <b>if</b> n = 0 <b>then</b> total <b>else</b> sum (n - 1, total + n)
+
+<b>fun</b> main () =
+  ( down 3
+  ; Log.line (Int.toString (sum (1000, 0))) )</pre>
+<pre>3
+2
+1
+go
+500500</pre>
+<p>Such a loop can run for ever and takes no more memory in each round, as long as the call of itself is the
+last thing it does. <code>n + sum (n - 1)</code> is different: the <code>+</code> waits for each round to end, and the many that wait can
+fill <a href="#what-stops-a-program">the memory</a>.</p>
+<p>There is no <code>for</code>. For each value of a list there is <a href="#lists"><code>List.app</code></a>. <code>while</code> is there, for <a href="#values-that-change">values that
+change</a>.</p>
+<h2 id="values-together">Values together</h2>
+<p>A <b>tuple</b> holds a few values in their order. A <b>record</b> gives each a name.</p>
+<pre>type size = {wide : int, high : int}
+
+<b>fun</b> area {wide, high} = wide * high
+
+<b>fun</b> taller (s : size) = {wide = #wide s, high = #high s + 1}
+
+<b>fun</b> split n = (n div 10, n mod 10)
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> card = {wide = 8, high = 5}
+    <b>val</b> (tens, ones) = split 47
+    <b>val</b> {high, ...} = taller card
+  <b>in</b>
+    Log.line (Int.toString (area card));
+    Log.line (Int.toString tens ^ &quot; and &quot; ^ Int.toString ones);
+    Log.line (Int.toString high)
+  <b>end</b></pre>
+<pre>40
+4 and 7
+6</pre>
+<ul>
+<li>A pattern takes the values out: <code>(tens, ones)</code>, or <code>{wide, high}</code> with the names of the fields. <code>...</code> stands for
+the fields that you do not need.</li>
+<li><code>#high s</code> is the field <code>high</code> of <code>s</code>. Other languages write <code>s.high</code>, which SML/M refuses.</li>
+<li><code>#high</code> and <code>{high, ...}</code> need to know the whole record. If the function does not show it, say its type, as
+<code>taller</code> does.</li>
+<li>A record is never changed. <code>taller</code> makes a new one.</li>
+</ul>
+<h2 id="lists">Lists</h2>
+<p>A list holds any number of values of one type.</p>
+<pre><b>fun</b> total [] = 0
+  | total (first :: rest) = first + total rest
+
+<b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> temperatures = [21, 24, 19]
+  <b>in</b>
+    Log.line (Int.toString (total temperatures));
+    Log.line (Int.toString (length temperatures));
+    List.app (<b>fn</b> n =&gt; Log.line (Int.toString n)) (List.filter (<b>fn</b> n =&gt; n &gt; 20) temperatures);
+    Log.line (String.concatWith &quot;, &quot; (List.map Int.toString temperatures))
+  <b>end</b></pre>
+<pre>64
+3
+21
+24
+21, 24, 19</pre>
+<p><code>[]</code> is the list without values. <code>first :: rest</code> is a list whose first value is <code>first</code>, and <code>rest</code> is the
+list of the others.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th></tr></thead>
+<tbody><tr><td><code>List.map (fn n =&gt; n * 2) [1, 2, 3]</code></td><td><code>[2, 4, 6]</code></td></tr>
+<tr><td><code>List.filter (fn n =&gt; n &gt; 1) [1, 2, 3]</code></td><td><code>[2, 3]</code></td></tr>
+<tr><td><code>List.foldl (fn (n, sum) =&gt; n + sum) 0 [1, 2, 3]</code></td><td><code>6</code></td></tr>
+<tr><td><code>List.tabulate (4, fn n =&gt; n * n)</code></td><td><code>[0, 1, 4, 9]</code></td></tr>
+<tr><td><code>List.rev [1, 2, 3]</code></td><td><code>[3, 2, 1]</code></td></tr>
+<tr><td><code>List.exists (fn n =&gt; n &gt; 2) [1, 2, 3]</code></td><td><code>true</code></td></tr>
+<tr><td><code>List.nth ([5, 6, 7], 0)</code></td><td><code>5</code></td></tr></tbody></table></div>
+<p>The first value has the number 0. <a href="../../reference/many-values/">Many values, or none</a> has every function for lists, and says when to
+take a vector or an array.</p>
+<h2 id="a-value-that-may-be-missing">A value that may be missing</h2>
+<p>A text need not be a number, and a list need not have what you look for. Then a function gives an
+<code>option</code>: <code>SOME</code> with the value, or <code>NONE</code>.</p>
+<pre><b>fun</b> read text =
+  <b>case</b> Int.fromString text <b>of</b>
+    SOME n =&gt; Log.line (&quot;the number &quot; ^ Int.toString n)
+  | NONE =&gt; Log.line &quot;no number&quot;
+
+<b>fun</b> main () =
+  ( read &quot;42&quot;
+  ; read &quot;warm&quot;
+  ; Log.line (Int.toString (getOpt (Int.fromString &quot;warm&quot;, 0))) )</pre>
+<pre>the number 42
+no number
+0</pre>
+<p><code>getOpt (x, 0)</code> is the value in <code>x</code>, or <code>0</code> if there is none.</p>
+<p>A <code>result</code> also says why there is no value: <code>Ok</code> with the value, or <code>Err</code> with the reason. Some functions for
+parts give one. <code>val*</code> takes the value out of an <code>Ok</code>. At an <code>Err</code> the function ends there, and the <code>Err</code> is
+its result:</p>
+<pre><b>fun</b> half n = <b>if</b> n mod 2 = 0 <b>then</b> Ok (n div 2) <b>else</b> Err (Int.toString n ^ &quot; is odd&quot;)
+
+<b>fun</b> quarter n =
+  <b>let</b>
+    <b>val</b>* once = half n
+    <b>val</b>* again = half once
+  <b>in</b>
+    Ok again
+  <b>end</b>
+
+<b>fun</b> say (Ok n) = Log.line (Int.toString n)
+  | say (Err why) = Log.line why
+
+<b>fun</b> main () = (say (quarter 12); say (quarter 6))</pre>
+<pre>3
+3 is odd</pre>
+<h2 id="kinds-of-your-own">Kinds of your own</h2>
+<p><code>datatype</code> makes a new type out of the cases that you name. A case can carry a value behind <code>of</code>.</p>
+<pre><b>datatype</b> weather = Sun | Rain | Wind <b>of</b> int
+
+<b>fun</b> advice Sun = &quot;take a hat&quot;
+  | advice Rain = &quot;take a coat&quot;
+  | advice (Wind speed) <b>if</b> speed &gt; 60 = &quot;stay at home&quot;
+  | advice (Wind _) = &quot;take a kite&quot;
+
+<b>fun</b> main () = List.app (<b>fn</b> w =&gt; Log.line (advice w)) [Rain, Wind 20, Wind 90]</pre>
+<pre>take a coat
+take a kite
+stay at home</pre>
+<p>If you add a case later, the compiler names each place that leaves it out. A <code>_</code> leaves
+nothing out, so it hides such a place.</p>
+<p>Let each case begin with a capital. A capital in a pattern is always a case, so the compiler finds <code>Rian</code>, where
+<code>rian</code> would be a name for any weather.</p>
+<p><code>type</code> gives a type that is there already a second name, as in <code>type size = {wide : int, high : int}</code>.</p>
+<h2 id="values-that-change">Values that change</h2>
+<p>Most programs need none: a loop hands on what changes. Where you do want one, <code>ref</code> makes a place that holds a value.
+<code>!</code> reads it, and <code>:=</code> puts another in.</p>
+<pre><b>fun</b> main () =
+  <b>let</b>
+    <b>val</b> count = ref 0
+    <b>val</b> rows = Array.array (3, 0)
+  <b>in</b>
+    while !count &lt; 3 do
+      ( Array.update (rows, !count, !count * 10)
+      ; count := !count + 1 );
+    Log.line (Int.toString (!count));
+    Log.line (Int.toString (Array.sub (rows, 2)))
+  <b>end</b></pre>
+<pre>3
+20</pre>
+<p>The parentheses behind <code>do</code> hold both steps of a round. Without them <code>count</code> would never
+change, and the loop would never end.</p>
+<p>An array is a row of such places. <code>Array.array (3, 0)</code> makes three, each with a <code>0</code>, and they have the numbers 0, 1
+and 2.</p>
+<p>A <code>ref</code> or an array is made inside a function. Outside, where everything is worked out before the program runs,
+it is refused.</p>
+<h2 id="names-in-a-group">Names in a group</h2>
+<p>A <code>structure</code> puts names that belong together under one name. <code>List</code>, <code>Log</code> and <code>Pin</code> are such groups.</p>
+<pre><b>structure</b> Lamp = <b>struct</b>
+  <b>val</b> name = &quot;desk&quot;
+  <b>fun</b> say on = name ^ (<b>if</b> on <b>then</b> &quot; on&quot; <b>else</b> &quot; off&quot;)
+<b>end</b>
+
+<b>fun</b> main () = Log.line (Lamp.say true)</pre>
+<pre>desk on</pre>
+<h2 id="what-stops-a-program">What stops a program</h2>
+<p>Some mistakes show only when the program runs. It stops there, and <code>smlm run</code> says what happened. Of a program with
+several processes the one that made the mistake stops.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>1000000 * 1000000</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>10 div (5 - 5)</code></td><td><code>it divided by zero (DivideByZero)</code></td></tr>
+<tr><td><code>List.nth ([5, 6, 7], 3)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>hd []</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>valOf NONE</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>let fun up n = 1 + up (n + 1) in up 0 end</code></td><td><code>it ran out of stack (StackLimit)</code></td></tr>
+<tr><td><code>length (List.tabulate (100000, fn n =&gt; n))</code></td><td><code>it ran out of memory (HeapLimit)</code></td></tr></tbody></table></div>
+<p>Nothing in the process can catch this, so ask first: is the divisor 0, is the list empty?</p>
+<p>Numbers of the type <code>u8</code> never stop a program that adds or takes away. They go round:</p>
+<pre><b>val</b> last : u8 = 255
+
+<b>fun</b> main () = Log.line (Int.toString (U8.toInt (last + 1)))</pre>
+<pre>0</pre>
+<h2 id="coming-from-another-language">Coming from another language</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>a == 1</code></td><td><code>there is no name `==` here; equality is written `=`</code></td><td><code>a = 1</code></td></tr>
+<tr><td><code>a != 1</code></td><td><code>there is no name `!=` here; inequality is written `&lt;&gt;`</code></td><td><code>a &lt;&gt; 1</code></td></tr>
+<tr><td><code>a &amp;&amp; b</code></td><td><code>there is no name `&amp;&amp;` here; `andalso` joins two conditions that must both hold</code></td><td><code>a andalso b</code></td></tr>
+<tr><td><code>a or b</code></td><td><code>there is no name `or` here; `orelse` joins two conditions of which one must hold</code></td><td><code>a orelse b</code></td></tr>
+<tr><td><code>not a = 1</code></td><td><code>type mismatch in the two sides of `=`: expected bool * bool, found bool * int</code></td><td><code>not (a = 1)</code></td></tr>
+<tr><td><code>a % 2</code></td><td><code>there is no name `%` here; `mod` gives the remainder of dividing two integers</code></td><td><code>a mod 2</code></td></tr>
+<tr><td><code>a / 2</code></td><td><code>`div` divides integers</code></td><td><code>a div 2</code></td></tr>
+<tr><td><code>-a</code></td><td><code>the sign of a negative number is `~`, as in `~1`</code></td><td><code>~a</code></td></tr>
+<tr><td><code>a += 1</code></td><td><code>there is no name `+=` here; `:=` changes what a `ref` holds, as in `r := !r + 1`</code></td><td><code>a := !a + 1</code></td></tr>
+<tr><td><code>1 + 2.5</code></td><td><code>a whole number is written with a point there, as 3.0 for 3</code></td><td><code>1.0 + 2.5</code></td></tr>
+<tr><td><code>3000000000</code></td><td><code>this literal is outside the range of int, -2147483648 to 2147483647</code></td><td><code>3000000000.0</code></td></tr>
+<tr><td><code>&quot;n &quot; + &quot;m&quot;</code></td><td><code>`+` does not apply to string; `^` joins strings</code></td><td><code>&quot;n &quot; ^ &quot;m&quot;</code></td></tr>
+<tr><td><code>&quot;n &quot; ^ 5</code></td><td><code>`Int.toString` makes a string of an int</code></td><td><code>&quot;n &quot; ^ Int.toString 5</code></td></tr>
+<tr><td><code>'n'</code></td><td><code>a string stands in double quotes, as `&quot;a&quot;`, and a character is written `#&quot;a&quot;`</code></td><td><code>&quot;n&quot;</code></td></tr>
+<tr><td><code>print &quot;n&quot;</code></td><td><code>`print` is not offered, since a program on a board has no terminal: `Log.line` says one line of text</code></td><td><code>Log.line &quot;n&quot;</code></td></tr>
+<tr><td><code>val SIZE = 3</code></td><td><code>there is no constructor `SIZE` here: a name for a value begins with a small letter</code></td><td><code>val size = 3</code></td></tr>
+<tr><td><code>return a</code></td><td><code>there is no name `return` here; a function gives the value of its body, with no word for it</code></td><td><code>a</code></td></tr>
+<tr><td><code>if a then Log.line &quot;n&quot;</code></td><td><code>an `else` is missing</code></td><td><code>if a then Log.line &quot;n&quot; else ()</code></td></tr>
+<tr><td><code>for n in a do Log.line n</code></td><td><code>`in` is not expected here</code></td><td><code>List.app (fn n =&gt; Log.line n) a</code></td></tr>
+<tr><td><code>1.5 = 2.5</code></td><td><code>`=` does not apply to floats; compare them with `Real.==`</code></td><td><code>Real.== (1.5, 2.5)</code></td></tr>
+<tr><td><code>[1] = [2]</code></td><td><code>`=` does not apply to lists; compare them with `List.collate`</code></td><td><code>List.collate Int.compare ([1], [2]) = EQUAL</code></td></tr>
+<tr><td><code>(1, 2) = (1, 3)</code></td><td><code>`=` does not apply to tuples; compare their components</code></td><td><code>1 = 1 andalso 2 = 3</code></td></tr>
+<tr><td><code>raise a</code></td><td><code>SML/M has no exceptions, so no `raise`</code></td><td><code>Err a</code></td></tr>
+<tr><td><code>val SOME n = Int.fromString &quot;5&quot;</code></td><td><code>this val pattern does not match every value: it does not match NONE</code></td><td><code>val n = getOpt (Int.fromString &quot;5&quot;, 0)</code></td></tr>
+<tr><td><code>val count = ref 0</code></td><td><code>creating a ref, which build-time evaluation may not run</code></td><td><code>fun main () = let val count = ref 0 in count := !count + 1 end</code></td></tr></tbody></table></div>
+<p>A count that several functions use is made once, in <code>main</code>, and handed to them, as in <code>press count</code>. A function
+that makes the <code>ref</code> itself makes a new one at each call, and it never gets past 1.</p>
+<p>Notes in the way of C, <code>//</code> and <code>/* */</code>, are refused too. A note is <code>(* ... *)</code>.</p>
+<p>A message has the place in front, and often a second hint behind. <a href="../../tutorials/first-steps/a-change-and-a-mistake/">A change, and a
+mistake</a> shows how to read one.</p>
+<h2 id="know-more">Know more</h2>
+<ul>
+<li>You know Standard ML already: <a href="../from-standard-ml/">Coming from Standard ML</a> tells what is different.</li>
+<li>Every type of number and every function for it: <a href="../../reference/numbers/">Numbers</a>.</li>
+<li>Every line that a <code>.toml</code> can have: <a href="../../reference/project-file/">The project file</a>.</li>
+<li>Texts, characters and every function for them: <a href="../../reference/text/">Text</a>.</li>
+<li>Lists, vectors, arrays, <code>option</code> and <code>result</code>, and every function for them: <a href="../../reference/many-values/">Many values, or none</a>.</li>
+<li>What a sensor or a radio sends, and what it wants to be sent: <a href="../../reference/bytes/">Bytes</a>.</li>
+<li>Processes that send each other messages: <a href="../../reference/waiting/">Waiting for messages</a>, and every function for them:
+<a href="../../reference/processes/">Processes and time</a>.</li>
+<li>Lines of text for you: <a href="../../reference/log/">Saying a line of text</a>.</li>
+<li>Pins and parts: <a href="../../tutorials/first-steps/where-to-go-next/#join-another-part">Where to go next</a>, and every operation of each:
+<a href="../../reference/devices/">Every device</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

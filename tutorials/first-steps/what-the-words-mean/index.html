@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the words of a first program mean | SML/M</title>
+<meta name="description" content="The first blinking program word by word, and how to make the light flash as you want it.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/what-the-words-mean/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#2-what-the-words-mean">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#notes">Notes</a></li>
+<li><a href="#one-step-after-another">One step after another</a></li>
+<li><a href="#a-name-for-the-steps">A name for the steps</a></li>
+<li><a href="#again-and-again">Again and again</a></li>
+<li><a href="#where-it-begins">Where it begins</a></li>
+<li><a href="#now-you">Now you</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="2-what-the-words-mean">2. What the words mean</h1>
+<p>At the end of this page you can read the program that blinks, and the light flashes as you want it.</p>
+<p>Open the program. In a new terminal window, first do what <a href="../first-blink/#1-get-smlm">page 1</a> says of
+new windows.</p>
+<pre>cd ~/blink
+nano blink.sml</pre>
+<h2 id="notes">Notes</h2>
+<p>What stands between <code>(*</code> and <code>*)</code> is a note for people. The board never sees it.</p>
+<h2 id="one-step-after-another">One step after another</h2>
+<pre>  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds 250);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds 250);</pre>
+<p>These are four steps. They are done from the top to the bottom, with a <code>;</code> between each and the next.</p>
+<div class="table"><table><thead><tr><th>Step</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Pin.set (led, true)</code></td><td>Puts power on the pin of <code>led</code>: the light is on</td></tr>
+<tr><td><code>Process.sleep (Time.fromMilliseconds 250)</code></td><td>Waits 250 milliseconds. A second has 1000 of them</td></tr>
+<tr><td><code>Pin.set (led, false)</code></td><td>Takes the power away: the light is off</td></tr></tbody></table></div>
+<p><code>Pin.set</code> and <code>Process.sleep</code> are things that SML/M can do already. What stands behind such a name is
+what it works on: <code>Pin.set</code> needs to know which pin, and whether on or off. <code>true</code> means yes, and <code>false</code>
+means no.</p>
+<h2 id="a-name-for-the-steps">A name for the steps</h2>
+<pre><b>fun</b> blink led =</pre>
+<p><code>fun</code> gives steps a name of your own. From here on, <code>blink</code> means the steps between the big parentheses.
+<code>led</code> is what <code>blink</code> works on, as <code>250</code> is what the waiting works on.</p>
+<h2 id="again-and-again">Again and again</h2>
+<pre>   blink led)</pre>
+<p>The last step of <code>blink</code> is <code>blink</code>. So when the light has gone on and off once, it all begins again, and
+it never ends.</p>
+<h2 id="where-it-begins">Where it begins</h2>
+<pre><b>fun</b> main {led : Pin.output} = blink led</pre>
+<p>The board starts with <code>main</code>, and <code>main</code> does <code>blink</code>. Every program has a <code>main</code>.</p>
+<p>The words in the braces say what the program needs from the board: one pin, called <code>led</code>, that the program
+switches. That is a <code>Pin.output</code>. Which pin it is stands in the other file, <code>blink.toml</code>:</p>
+<pre><b>[devices]</b>
+led = &quot;GP15&quot;</pre>
+<p><code>led</code> is the same name in both files. If you join the LED to another pin, change this line, and the
+program stays as it is.</p>
+<h2 id="now-you">Now you</h2>
+<p>The light should give a short flash and then stay dark for longer. Which of the two numbers is the time
+in the light, and which is the time in the dark?</p>
+<p>The first is behind <code>Pin.set (led, true)</code>, so it is the light. Change the two lines:</p>
+<pre>  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds 250);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds 250);</pre>
+<pre>  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds 50);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds 950);</pre>
+<p>Save the file, leave the editor, and put the program on the board:</p>
+<pre>smlm run</pre>
+<p>The new program takes the place of the old one. The light flashes once a second. Try other numbers.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td>The light does what it did before</td><td>The file was not saved. In <code>nano</code>, Control and O, then Return</td></tr>
+<tr><td>A message that begins with <code>smlmc build:</code></td><td>A letter or a sign was lost. The next page explains such messages</td></tr></tbody></table></div>
+<p>Next: <a href="../a-change-and-a-mistake/">A change, and a mistake</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

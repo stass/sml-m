@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure light in lux with a VEML7700 | SML/M</title>
+<meta name="description" content="Wire a VEML7700 light sensor by I2C and read how bright it is, as an eye sees it.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/light/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#measuring-light">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-program">The program</a></li>
+<li><a href="#a-program-with-other-work">A program with other work</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li>
+<li><a href="#what-its-maker-says">What its maker says</a></li></ul></details></div>
+  <article>
+<h1 id="measuring-light">Measuring light</h1>
+<p>A VEML7700 is a small sensor that tells how bright it is, as an eye sees it, in lux. It is sold on
+a board of its own by several shops. The library <code>veml7700</code> reads it.</p>
+<p><b>It has not been tried with a real part.</b> The library follows its maker's data sheet and note, and
+was tested against a part that a program plays. If you have one, tell us what it says.</p>
+<p><b>These boards run this:</b> every board with an <a href="../i2c/#the-project-file">I2C bus</a>.</p>
+<h2 id="the-program">The program</h2>
+<pre><b>fun</b> main {light : Veml7700.sensor} =
+  Log.line (Int.toString (Veml7700.lux light) ^ &quot; lx&quot;)</pre>
+<p>The project file names the library and the bus:</p>
+<pre>libraries = [&quot;veml7700&quot;]
+
+<b>[devices]</b>
+light = { at = &quot;I2C&quot;, address = 0x10 }</pre>
+<p><code>smlm run</code> puts it on the board and shows what it says, such as <code>main: 312 lx</code>.</p>
+<ul>
+<li><code>Veml7700.lux light</code> is the light in whole lux, from 0 to 140000.</li>
+<li><b>The call waits for the sensor</b>, a quarter of a second for a measurement. Where no sensor answers it
+says one line, such as <code>main: no light sensor answers: look at its four wires</code>, and asks again
+each second until one does. Then the program goes on by itself.</li>
+</ul>
+<div class="table"><table><thead><tr><th>Lux, about</th><th>Where</th></tr></thead>
+<tbody><tr><td>0</td><td>A dark room</td></tr>
+<tr><td>100 to 300</td><td>A room in the evening, with its lamps on</td></tr>
+<tr><td>500</td><td>A desk that is lit to work at</td></tr>
+<tr><td>10000</td><td>Outside, in the shade</td></tr>
+<tr><td>100000</td><td>In the sun</td></tr></tbody></table></div>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/daylight/daylight.sml"><code>examples/daylight</code></a> switches a lamp on when it gets dark.</p>
+<h2 id="a-program-with-other-work">A program with other work</h2>
+<p><code>Veml7700.read light</code> measures once and never waits for a sensor that is not there: it gives
+<code>Ok lux</code>, or an <code>Err</code> that the program can match or say:</p>
+<pre><b>fun</b> main {light : Veml7700.sensor} =
+  <b>case</b> Veml7700.read light <b>of</b>
+    Ok lux =&gt; Log.line (Int.toString lux ^ &quot; lx&quot;)
+  | Err error =&gt; Log.line (Veml7700.explain error)</pre>
+<h2 id="the-wiring">The wiring</h2>
+<p>Use 3.3 V, never 5 V. The four wires are those of <a href="../i2c/#wiring">every part on this bus</a>: <code>VCC</code> or
+<code>VIN</code>, <code>GND</code>, <code>SDA</code> and <code>SCL</code>. The address is always 0x10.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>The plain call says</th><th><code>read</code> gives</th><th>What to look at</th></tr></thead>
+<tbody><tr><td><code>no light sensor answers: ...</code></td><td><code>Err NoAnswer</code></td><td>The four wires: one is loose, or <code>SDA</code> and <code>SCL</code> are exchanged</td></tr>
+<tr><td><code>the light sensor's wires fail: ...</code></td><td><code>Err Bus</code></td><td>A wire touches another or is held low</td></tr>
+<tr><td><code>the part that answers is no VEML7700, or loses its power: ...</code></td><td><code>Err Unexpected</code></td><td>The name on the board. If it is the right one, its power wire; or there is more light than it can tell, as from a lamp held against it</td></tr></tbody></table></div>
+<h2 id="what-its-maker-says">What its maker says</h2>
+<ul>
+<li>Above some 1000 lx the sensor counts too little, by a curve that is the same for all of them. The
+library corrects it, as the maker's note asks, which says that this is good to some 100000 lx.</li>
+<li>A step of the sensor is half a lux, so in the dark the number goes 0, 1, 1, 2.</li>
+<li>The word by which the sensor says who it is stands in the data sheet of 2024. Whether every older
+part has it is not known. One that has not is <code>Err Unexpected</code>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

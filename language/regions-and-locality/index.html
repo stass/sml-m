@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regions and locality in SML/M | SML/M</title>
+<meta name="description" content="How region, at and the local mark keep short-lived values off the heap in SML/M, with code that the compiler takes and code that it refuses.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/language/regions-and-locality/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#regions-and-locality">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../" aria-current="true">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-idea">The idea</a></li>
+<li><a href="#opening-a-region">Opening a region</a></li>
+<li><a href="#placing-an-allocation">Placing an allocation</a></li>
+<li><a href="#the-innermost-rule">The innermost rule</a></li>
+<li><a href="#local-and-global-values">Local and global values</a></li>
+<li><a href="#what-is-refused-and-the-fix">What is refused, and the fix</a></li>
+<li><a href="#what-marks-do-on-function-types-and-signatures">What marks do on function types and signatures</a></li>
+<li><a href="#common-patterns">Common patterns</a></li>
+<li><a href="#reading-a-refusal">Reading a refusal</a></li>
+<li><a href="#not-in-01-and-limits-to-know">Not in 0.1, and limits to know</a></li></ul></details></div>
+  <article>
+<h1 id="regions-and-locality">Regions and locality</h1>
+<p>A reference note for programmers who know SML. It explains <code>region</code>, <code>at</code>,
+the <code>local</code> mark and the rules the compiler applies to them, with examples
+of accepted and refused code. The precise source is
+<a href="https://github.com/stass/sml-m/blob/master/spec/locality/README.md"><code>spec/locality</code></a> (the rules and the accept
+and reject cases the compiler is tested against) and
+<a href="https://github.com/stass/sml-m/blob/master/docs/design/05-regions-and-locality.md">design section 5</a>; where this note
+and they differ, they win. Diagnostics are described by what they say, not
+by their exact words.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Most values live on the collected heap, as in any ML. A <b>region</b> is a
+second place for values: a short-lived area with one reclamation point.
+Entering a region block opens it; leaving the block frees every object in it
+at once. Nothing is traced or finalized, and nothing is collected while the
+block runs. You use a region for scratch data whose lifetime you know: a
+copy of a frame you parse, a work array, a temporary list.</p>
+<p>The price is one rule: <b>no reference may outlive its region.</b> The compiler
+proves this for every program it accepts. There is no runtime check to fall
+back on and no way to get a dangling reference. The rest of this note is how
+the proof works from the programmer's side, so that a refusal makes sense
+and you know the fix.</p>
+<h2 id="opening-a-region">Opening a region</h2>
+<pre><b>region</b> r <b>limit</b> 256 <b>in</b>
+  e
+<b>end</b></pre>
+<ul>
+<li><code>r</code> is a name for the region. It is used only after <code>at</code> and as an
+argument of a call (below).</li>
+<li><code>limit 256</code> is an upper bound in bytes, headers and padding included. It
+reserves nothing. It may be any expression of an integer or word type. A
+region that would grow past its limit faults with <code>RegionLimit</code>, which ends the process; there is no
+silent fallback to the heap. A nested region gets the smaller of its
+parent's ceiling and its own.</li>
+<li>A process has a fixed number of open regions at once, set by the host's
+engine configuration. Opening one more is a <code>RegionLimit</code> fault.</li>
+<li>The value of the block is the value of <code>e</code>. That value is the only thing
+that may leave the block, and it may not point into the region (see
+&quot;What is refused&quot;).</li>
+</ul>
+<h2 id="placing-an-allocation">Placing an allocation</h2>
+<p>Nothing is placed in a region unless you say so. There are two ways.</p>
+<p><b><code>e at r</code></b> allocates the object that <code>e</code> builds in region <code>r</code>. The
+expressions that build an object are a constructor of a boxed datatype, <code>ref</code>
+and <code>fn</code>:</p>
+<pre><b>val</b> cell  = ref 0 at r
+<b>val</b> items = (first :: rest) at r
+<b>val</b> k     = (<b>fn</b> n =&gt; n + 1) at r        <i>(* a closure in the region *)</i></pre>
+<p>A tuple or record is not an object, and neither is a constructor that fills
+slots (a nullary constructor, a constructor of a flat datatype or of a
+nullable reference). Such a value has no storage of its own, so <code>at</code> on it
+is an error that says the expression needs no placement; write it without
+<code>at</code>. If you want a group of values placed as one object, declare a boxed
+datatype for it. A polymorphic function that writes <code>at</code> on such a
+constructor can be accepted at one instance and refused at another; the
+message names the instance.</p>
+<p>A datatype that reaches itself is boxed, and so is one that reaches itself
+through a <code>ref</code> and has a constructor with two words or more to hold, as in
+<code>datatype node = End | Node of u32 * node ref</code>. Each <code>Node (n, next)</code> is
+then one object, held by one reference wherever it lies, and it follows
+the rules of a list's cell. A <code>@noheap</code> function may build one in a
+region only and a <code>@noalloc</code> function nowhere, and around a <code>ref</code> of a
+region, or anything else that is local, it is written
+<code>Node (n, next) at r</code>.</p>
+<p><b><code>...In</code> functions</b> take a region as their first argument and allocate
+their result there:</p>
+<pre><b>val</b> buf = Bytes.copyIn (r, view)       <i>(* a copy of view, in r *)</i>
+<b>val</b> arr = Array.newIn (r, 16, 0)       <i>(* a 16-element array, in r *)</i></pre>
+<p>An allocation past the region's limit faults with <code>RegionLimit</code>. A
+<code>tryNewIn</code> variant returns <code>NONE</code> instead, and a failed allocation leaves
+the region as it was.</p>
+<h2 id="the-innermost-rule">The innermost rule</h2>
+<p>The region named in an allocation, or passed in a call, must be the
+<b>innermost region open at that point</b>: the nearest enclosing <code>region</code>
+block in the same function body, or, if no block is open there, the
+function's region parameter.</p>
+<p>Why: scratch memory is one stack. An object placed in an outer region while
+an inner one is open would sit above the inner region's mark and be freed
+with it. Refused:</p>
+<pre><b>region</b> outer <b>limit</b> 256 <b>in</b>
+  <b>region</b> inner <b>limit</b> 64 <b>in</b>
+    <b>case</b> Quad (1, 2, 3, 4) at outer <b>of</b> Quad (x, _, _, _) =&gt; x
+  <b>end</b>
+<b>end</b></pre>
+<p>The diagnostic says <code>outer</code> is not the innermost region here. Close
+<code>inner</code> first, or allocate <code>at inner</code> (or without <code>at</code>, on the heap).</p>
+<p>Two consequences you will notice:</p>
+<ul>
+<li>The body of a <code>fn</code> is a function body of its own. It does not see the
+regions of the function around it. A closure that needs to allocate takes
+a region parameter.</li>
+<li>A function has at most one region parameter, and a call may pass only the
+caller's innermost region.</li>
+</ul>
+<h3 id="a-region-is-not-a-value">A region is not a value</h3>
+<p>A region name has no runtime form. It may appear as the type of a region
+parameter, <code>(r : region, n : int)</code>, and as the region argument of a call. It
+cannot be stored, returned, captured by a closure or put in a datatype or a
+type variable's instance. A parameter pattern binds the region of an
+argument tuple to its own name; a variable bound to the whole tuple would
+have a type holding a region and is refused.</p>
+<p>One surprise for ML programmers: partial application is a closure, so for
+<code>fun copy r x = ...</code> the expression <code>copy r</code> stands for <code>fn x =&gt; copy r x</code>,
+which captures a region and is refused. <code>copy r input</code> is one call and is
+accepted. The diagnostic advises passing the region at the call that
+allocates.</p>
+<h2 id="local-and-global-values">Local and global values</h2>
+<p>The compiler tracks, for every value that can hold a reference, where its
+storage lives. That is its <b>provenance</b>: the set of places the value may
+point into.</p>
+<ul>
+<li>A value that can only reach the heap and the program image is <b>global</b>.</li>
+<li>A value that may point into a region block, into the function's region
+parameter, or into something a caller marked <code>local</code> is <b>local</b>.</li>
+</ul>
+<p>Only values whose type can hold a reference are tracked: byte strings and
+views, arrays, vectors, refs, functions, boxed datatypes, and tuples,
+records and flat datatypes that contain one. Integers, bools, enums,
+<code>unit</code> and the like are plain data and are never local, whatever they were
+computed from. <code>local</code> written on such a type has no effect. A tuple's
+components are tracked separately; a datatype value counts as one value
+with every field's provenance.</p>
+<p>The rule that follows is the heart of the matter: <b>a local value may not
+be put anywhere that outlives it.</b> Specifically, a local value may not be</p>
+<ul>
+<li>stored in a <code>ref</code>, in an array element or in any mutable field;</li>
+<li>stored in a heap object, or captured by a heap closure;</li>
+<li>passed to a parameter the callee retains;</li>
+<li>left in the result of the <code>region</code> block it points into.</li>
+</ul>
+<p>Everything else is allowed: local values can be read, passed to functions
+that do not keep them, allocated into younger objects of the same region,
+and sent in a message.</p>
+<h3 id="the-local-mark">The <code>local</code> mark</h3>
+<p>You write <code>local</code> on a function's parameter or result, or on a tuple or
+record component of one, to say a value there may be local. It stands
+nowhere else: not on a value's annotation, a type argument, a constructor
+field or an abbreviation's definition. A value's origin is inferred, and a
+value has one origin for all its parts, so a mark in those places would
+check nothing or promise tracking of single elements that does not exist.
+Spell the intent at the function instead:</p>
+<pre><b>fun</b> count (items : local (string list)) = List.length items
+type t = string                     <i>(* then write `local t` in a function type *)</i>
+type handler = local string -&gt; unit <i>(* an abbreviation of a marked function type *)</i></pre>
+<pre><b>fun</b> length (input : local bytes) = Bytes.length input</pre>
+<p>On a <b>parameter of a function you define</b>, <code>local</code> is a promise, checked
+against the body, that the function does not retain the parameter. In
+return, callers may pass local values there. If the body stores the
+parameter, the definition is refused:</p>
+<pre><b>fun</b> note (last : bytes ref, x : local bytes) = last := x   <i>(* refused *)</i></pre>
+<p>Drop the mark and the same body is accepted: the compiler records that
+<code>note</code> retains <code>x</code>, and from then on callers may pass only global values
+there. You rarely need to guess. The compiler infers, for every function, which
+parameters it retains and what each part of its result may point into; the
+marks matter at function types and at signatures (below).</p>
+<h2 id="what-is-refused-and-the-fix">What is refused, and the fix</h2>
+<p>Each case below is a program that breaks the one invariant above. The
+diagnostic names the value, where it lives, the operation that would let it
+escape and, where one fits, a copy to write. Copying is always explicit:
+<code>Bytes.copyHeap view</code> copies to the heap and <code>Bytes.copyIn (r, view)</code> into a
+region. Nothing is promoted for you.</p>
+<p><b>A block returns something that lives in it.</b></p>
+<pre><b>fun</b> head (input : local bytes) =
+  <b>let</b>
+    <b>val</b> s = <b>region</b> r <b>limit</b> 64 <b>in</b>
+      <b>let</b> <b>val</b> buf = Bytes.copyIn (r, input) <b>in</b> Bytes.slice (buf, 0, 4) <b>end</b>
+    <b>end</b>
+  <b>in</b>
+    Bytes.length s
+  <b>end</b></pre>
+<p>The result of the block points into <code>r</code>, which ends at <code>end</code>. Copy to the
+heap before leaving: <code>Bytes.copyHeap (Bytes.slice (buf, 0, 4))</code>, or do the
+work that needs the slice inside the block and return a plain value.</p>
+<p><b>A region value is stored in the heap.</b></p>
+<pre><b>fun</b> f (cell : bytes ref, input : local bytes) =
+  <b>region</b> r <b>limit</b> 64 <b>in</b>
+    <b>let</b> <b>val</b> tmp = Bytes.copyIn (r, input) <b>in</b> cell := tmp <b>end</b>
+  <b>end</b></pre>
+<p><code>cell</code> lives longer than <code>tmp</code>. Store <code>Bytes.copyHeap tmp</code> instead. The same
+holds for an array element: <code>Array.update (table, 0, tmp)</code> is refused for
+<code>tmp</code> in a region, and an array in a region refuses it too, because an array
+may hold global values only, wherever it lives.</p>
+<p><b>A heap closure captures a region value.</b></p>
+<pre><b>fun</b> f (input : local bytes) =
+  <b>region</b> r <b>limit</b> 64 <b>in</b>
+    <b>let</b>
+      <b>val</b> tmp = Bytes.copyIn (r, input)
+      <b>val</b> k = <b>fn</b> () =&gt; Bytes.length tmp     <i>(* a heap closure *)</i>
+    <b>in</b>
+      k ()
+    <b>end</b>
+  <b>end</b></pre>
+<p>Capture what you need, not the region value: compute <code>Bytes.length tmp</code>
+first and capture the integer, or build the closure in the region with
+<code>(fn () =&gt; ...) at r</code>. A closure in a region may capture local values, and
+it is local itself.</p>
+<p><b>A local value goes through a function type that retains.</b></p>
+<pre><b>fun</b> feed (k : bytes -&gt; unit, input : local bytes) =
+  <b>region</b> r <b>limit</b> 64 <b>in</b>
+    <b>let</b> <b>val</b> tmp = Bytes.copyIn (r, input) <b>in</b> k tmp <b>end</b>
+  <b>end</b></pre>
+<p>An unmarked parameter in a function type is taken as retained, because the
+compiler cannot see what <code>k</code> does. Write the type <code>local bytes -&gt; unit</code> to
+say <code>k</code> keeps nothing; then <code>k tmp</code> is accepted, and every function passed
+as <code>k</code> is checked against that promise.</p>
+<p><b>A call passes a region that is not the innermost.</b></p>
+<pre><b>fun</b> mk (rp : <b>region</b>, n : int) = Array.newIn (rp, n, 0)
+
+<b>fun</b> f (frp : <b>region</b>) =
+  <b>region</b> inner <b>limit</b> 64 <b>in</b>
+    <b>let</b> <b>val</b> a = mk (frp, 4) <b>in</b> Array.length a <b>end</b>   <i>(* refused *)</i>
+  <b>end</b></pre>
+<p><code>frp</code> is not the innermost region while <code>inner</code> is open. Pass <code>inner</code>
+instead.</p>
+<p><b>A recursion that never leaves its region.</b></p>
+<pre><b>fun</b> pump (n : int) =
+  <b>region</b> r <b>limit</b> 64 <b>in</b>
+    <b>let</b> <b>val</b> tmp = Array.newIn (r, 4, 0) <b>in</b>
+      <b>if</b> n = 0 <b>then</b> 0 <b>else</b> pump (n - 1)
+    <b>end</b>
+  <b>end</b></pre>
+<p>A call inside a <code>region</code> block is not a tail call, because the block must
+still be left; here every iteration would keep one more region open. The
+build refuses a cycle in which the recursive call is the last thing a block
+does and the block is the last thing the function does, and prints the
+rewrite: end the block, then call. The check is syntactic, so it also
+refuses a recursion that would have ended. Recursion through a function
+value, or non-tail recursion inside a block, is not found at build time and
+ends in a <code>RegionLimit</code> or <code>StackLimit</code> fault.</p>
+<h2 id="what-marks-do-on-function-types-and-signatures">What marks do on function types and signatures</h2>
+<p>A function type carries a <code>local</code> mark at each position that can borrow, and
+a call through it follows the marks:</p>
+<ul>
+<li>A marked parameter is not retained, so a local argument may be passed.</li>
+<li>A marked result may borrow from every marked argument, from the closure
+and from the region argument. An unmarked result is global.</li>
+</ul>
+<p>A function may be used at a function type only if it is at least as strict:
+it retains no parameter the type marks, and it marks any result that can
+borrow. A function that accepts local arguments can stand in for one that
+expects global ones, never the reverse. So <code>fn x =&gt; x</code> fits <code>bytes -&gt; bytes</code>
+and does not fit <code>local bytes -&gt; bytes</code>.</p>
+<p>A type written on a parameter or a result gives the value's type, not its
+mark: <code>app (fn (s : bytes) =&gt; 0)</code> takes the marks <code>app</code> expects, as
+<code>app (fn s =&gt; 0)</code> does. A written function type without <code>local</code>, such as
+<code>bytes -&gt; int</code>, is unmarked.</p>
+<p>A mark that nothing written determines is unmarked. A <code>fn</code> whose result may
+be local needs the mark written, or it is refused where it is built.
+Between two function types the marks must be equal in 0.1; there is no
+subtyping on marks.</p>
+<p>A call to a <b>known function</b> (one bound by <code>fun</code>, or by <code>val</code> directly to
+a <code>fn</code>) is read through its inferred summary, so a function that returns one
+of its arguments is precise:</p>
+<pre><b>fun</b> first (a : bytes, b : bytes) = a
+
+<b>fun</b> pick (outer : local bytes) =
+  <b>region</b> r <b>limit</b> 128 <b>in</b>
+    <b>let</b> <b>val</b> tmp = Bytes.copyIn (r, outer) <b>in</b> first (outer, tmp) <b>end</b>
+  <b>end</b></pre>
+<p>This is accepted: the result of <code>first</code> can point only into its first
+argument, and <code>outer</code> outlives the block. Through a signature, or through
+a function value, the marks written are all that is known, so there the
+compiler is conservative. In a signature used for opaque ascription an
+unmarked parameter is taken as retained and an unmarked result as global,
+and the implementation is checked against the marks.</p>
+<h2 id="common-patterns">Common patterns</h2>
+<p><b>Copy out of a region.</b> Do the temporary work inside the block, then copy
+only what must live on, to the heap:</p>
+<pre><b>fun</b> header (input : local bytes) : bytes =
+  <b>region</b> r <b>limit</b> 128 <b>in</b>
+    <b>let</b>
+      <b>val</b> tmp = Bytes.copyIn (r, input)
+      <b>val</b> h = Bytes.slice (tmp, 0, 4)
+    <b>in</b>
+      Bytes.copyHeap h
+    <b>end</b>
+  <b>end</b></pre>
+<p>Returning a scalar computed from region data needs no copy at all.</p>
+<p><b>Build into a region.</b> A function that builds its result for its caller
+takes the caller's region as its one region parameter and allocates there.
+Its result is local to that region:</p>
+<pre><b>fun</b> makeTable (r : <b>region</b>, n : int) = Array.newIn (r, n, 0)
+
+<b>fun</b> total () =
+  <b>region</b> r <b>limit</b> 256 <b>in</b>
+    <b>let</b> <b>val</b> t = makeTable (r, 16) <b>in</b> Array.length t <b>end</b>
+  <b>end</b></pre>
+<p>Because the function may allocate in the region it was handed, the caller
+passes its innermost region (the innermost rule), and everything the function
+builds lives as long as that region.</p>
+<p><b>Loops.</b> A <code>while</code> that allocates in a region open around it keeps that
+memory until the region closes, because each pass adds to it. If what one
+pass allocates is dead by the next, the memory report flags the loop (it is
+a report line, not a diagnostic) and the fix is a <code>region</code> block inside the
+body, which reclaims on every pass:</p>
+<pre><b>fun</b> sumBlocks (input : local bytes, n : int) =
+  <b>let</b>
+    <b>val</b> total = ref 0
+    <b>val</b> i = ref 0
+  <b>in</b>
+    (while !i &lt; n do
+       ( <b>region</b> r <b>limit</b> 64 <b>in</b>
+           <b>let</b> <b>val</b> tmp = Bytes.copyIn (r, input)
+           <b>in</b> total := !total + Bytes.length tmp <b>end</b>
+         <b>end</b>
+       ; i := !i + 1 ));
+    !total
+  <b>end</b></pre>
+<p>Loop state lives in refs and arrays, which hold global values, so integers
+carry across passes and region data cannot.</p>
+<p><b>Process loops.</b> <code>Process.serve (mailbox, state, handler)</code> receives one
+message at a time and opens one region for each, so the standard loop of a
+process cannot leak a region. The state it carries to the next message must
+be global.</p>
+<p><b>Sending.</b> <code>send</code> copies a message in one step, and its message parameter
+is <code>local</code>, so a local value may be sent: <code>send (peer, tmp)</code> is accepted with
+<code>tmp</code> in a region.</p>
+<p><b>Loans and writers.</b> A loaned driver buffer, and the writer a scoped
+operation hands to its callback, are local values: parameters marked <code>local</code>
+of the callback. Nothing in the callback may store them, capture them in a
+heap closure or return them, so they cannot outlive the callback.
+<code>cell := w</code>, <code>saved := SOME w</code> and a heap closure that captures <code>w</code> are each
+refused for the same reasons as above. A loan callback must also not wait
+(<code>@nosuspend</code>), and takes no region.</p>
+<h2 id="reading-a-refusal">Reading a refusal</h2>
+<p>When the compiler refuses a program, work from the value:</p>
+<ol>
+<li>Which value is local, and where does it live (a <code>region</code> block, the
+region parameter, a <code>local</code> parameter)?</li>
+<li>What does the program do with it that outlives that place: store it,
+capture it in a heap closure, pass it to a retained parameter, or return
+it out of the block?</li>
+<li>Either copy it (<code>Bytes.copyHeap</code>, <code>Bytes.copyIn</code>), keep the data and
+return a scalar, move the operation inside the block, or mark the
+parameter <code>local</code> if the function really does not keep it.</li>
+</ol>
+<p>A value that has several origins, such as a copy made from a local view, is
+reported once for each.</p>
+<h2 id="not-in-01-and-limits-to-know">Not in 0.1, and limits to know</h2>
+<ul>
+<li>A region is never a value: it cannot be stored, returned or captured, and
+no type variable is instantiated with it.</li>
+<li>A vector cannot hold local values, such as views into a loan, even in a
+region, because a vector's elements are global wherever it lives. A list
+or a boxed datatype built <code>at r</code> holds them instead.</li>
+<li>Copies are of flat data only. A boxed datatype is not copied for you.</li>
+<li>Marks cannot say that a result lives in the region argument without also
+borrowing from the other local arguments, so a call through a signature
+is conservative there. There is no notation yet for writing a summary in a
+signature.</li>
+<li>Recursion through a function value is not detected at build time.</li>
+<li>The guarantee is a promise of the compiler. The image verifier does not
+re-establish it, so only images built by the compiler are admitted until a
+verifier enforces region lifetimes itself.</li>
+<li>The limit of the region that <code>Process.serve</code> opens for each message is
+not settled.</li>
+<li>A region held open across a <code>receive</code> keeps its heap references alive
+until it exits; the tools report how many bytes each region retains.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

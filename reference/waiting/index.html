@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiting for messages: six patterns | SML/M</title>
+<meta name="description" content="How a process does work of several steps and still answers what it is sent meanwhile: six patterns, each a whole program.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/waiting/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#waiting-for-messages">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#reading-the-programs">Reading the programs</a></li>
+<li><a href="#one-step">One step</a></li>
+<li><a href="#a-question-and-its-answer">A question and its answer</a></li>
+<li><a href="#a-sequence">A sequence</a></li>
+<li><a href="#a-timer-or-another-process">A timer or another process</a></li>
+<li><a href="#modes">Modes</a></li>
+<li><a href="#a-shared-device">A shared device</a></li></ul></details></div>
+  <article>
+<h1 id="waiting-for-messages">Waiting for messages</h1>
+<p>How to write a process that has work of several steps and still answers what
+it is sent meanwhile. There are six patterns; each is shown by a whole program,
+which the tests build and run. The programs have no devices: a process
+of each stands for the far end, a sensor or a kettle. What each
+operation promises is said in <a href="https://github.com/stass/sml-m/blob/master/basis/process.sml"><code>basis/process.sml</code></a>, and each function is
+listed with its answers in <a href="../processes/">Processes and time</a>.</p>
+<div class="table"><table><thead><tr><th>What the process does</th><th>Pattern</th></tr></thead>
+<tbody><tr><td>Asks, and shows whatever answer comes</td><td><a href="#one-step">One step</a></td></tr>
+<tr><td>Asks, and wants the answer to this question or none</td><td><a href="#a-question-and-its-answer">A question and its answer</a></td></tr>
+<tr><td>Carries out several steps in a fixed order</td><td><a href="#a-sequence">A sequence</a></td></tr>
+<tr><td>Gets the same message from a timer and from others</td><td><a href="#a-timer-or-another-process">A timer or another process</a></td></tr>
+<tr><td>Behaves differently from one time to the next</td><td><a href="#modes">Modes</a></td></tr>
+<tr><td>Serves a device or a service that others share</td><td><a href="#a-shared-device">A shared device</a></td></tr></tbody></table></div>
+<h2 id="reading-the-programs">Reading the programs</h2>
+<p>A process receives messages from its own mailbox, one at a time, in the order in
+which they arrived. It waits by receiving, or by <code>Process.sleep</code>, which lets a time pass
+for this process alone and leaves its messages where they are. A process that has nothing to
+answer meanwhile, such as one that only blinks a lamp, needs no more than <code>sleep</code>; the patterns
+here are for the others. For an exact rhythm use a timer, as <code>sendEvery</code> below: between two
+sleeps the time of the work is added.</p>
+<ul>
+<li><code>datatype message = Show | Celsius of int</code> lists the messages a process takes:
+<code>Show</code>, which says nothing more, and <code>Celsius</code>, which carries a number.</li>
+<li><code>case e of A =&gt; x | B n =&gt; y</code> looks at what <code>e</code> is and does what stands behind
+the first line that fits. <code>n</code> names what the message carries.</li>
+<li><code>(a; b; c)</code> does one thing after another. Its value is that of the last.</li>
+<li><code>fun f x = ...</code> is a function, and <code>fn x =&gt; ...</code> one without a name. A loop is a
+function that ends by calling itself, which uses up no memory.</li>
+<li><code>fun f A = ... | f (B n) = ...</code> says what <code>f</code> does for each kind of value it is
+given, as <code>case</code> would. <code>fun f ... and g ...</code> lets each of the two use the
+other.</li>
+<li><code>let ... in e end</code> makes the names between <code>let</code> and <code>in</code>, one after another, and
+then does <code>e</code>, whose value is that of the whole.</li>
+<li><code>{replyTo = ..., token = ...}</code> is a value of two parts, each with its name, and
+<code>val {replyTo, token} = e</code> gives the two parts of <code>e</code> these names.</li>
+<li><code>_</code> stands for something that the program does not look at. <code>ignore e</code> does <code>e</code>
+and drops its value. <code>(* ... *)</code> is a comment.</li>
+<li><code>SOME x</code> is a value that is there and <code>NONE</code> one that is not. <code>Ok x</code> is
+a success and <code>Err e</code> a failure. <code>()</code> is the value that says nothing.</li>
+<li><code>0w1</code> is an unsigned number. One of the type <code>u32</code> starts again at 0 after its
+largest, where a plain number that grows too large ends the process.</li>
+<li><code>ref 0</code> is a cell that holds 0, <code>!cell</code> reads it, and <code>cell := 1</code> changes it.</li>
+<li><code>Service.send (Services.screen, 21)</code> sends to the process named <code>screen</code>,
+and <code>Process.self self</code> is the address at which others reach this one.
+A send does not wait: it answers <code>Ok ()</code>, or an <code>Err</code> such as the one for a
+full mailbox. The process is one of the program's own: a program cannot
+send to a process of another program yet.</li>
+</ul>
+<h2 id="one-step">One step</h2>
+<p>The process asks once a second, and goes back to its one <code>receive</code>. The answer is a
+message like any other, and so is the reminder that a second has passed. Between the
+question and the answer the process takes whatever comes, and needs nothing special for it.</p>
+<pre><b>datatype</b> message = Show | Celsius <b>of</b> int | Stop
+
+<b>fun</b> run (self : message Process.mailbox) =
+  <b>case</b> Process.receive self <b>of</b>
+    Show =&gt;
+      ( Service.send (Services.sensor, Process.self self)
+      ; run self )
+  | Celsius degrees =&gt;
+      ( Service.send (Services.screen, degrees)
+      ; run self )
+  | Stop =&gt; ()
+
+<b>fun</b> main ((), self) =
+  ( Process.sendEvery (self, Time.fromSeconds 1, Show)
+  ; run self )</pre>
+<p><code>Process.sendEvery (self, time, message)</code> has the message come to the process
+itself, again and again, each time after that long. The manifest, the file that lists
+the processes of an app and their memory, says <code>registrations = 1</code> for <code>main</code>: it
+holds one such timer at a time. A process that
+is late finds one <code>Show</code> waiting, not one for each second that it missed.</p>
+<p>The rest of the program stands for the sensor, and for a screen that switches
+everything off after two readings:</p>
+<pre><b>fun</b> sensor ((), self : message Process.pid Process.mailbox) : unit =
+  <b>let</b> <b>val</b> client = Process.receive self
+  <b>in</b> Process.send (client, Celsius 21); sensor ((), self) <b>end</b>
+
+<b>fun</b> screen ((), self : int Process.mailbox) =
+  ( Process.receive self
+  ; Process.receive self
+  ; Service.send (Services.main, Stop)
+  ; () )</pre>
+<p>Nothing here notices a sensor that never answers: this wait has no time limit. The
+next pattern has one.</p>
+<p>This is enough as long as what to do next can be read from the message alone. When it
+depends on which step came before, use <a href="#a-sequence">a sequence</a> or <a href="#modes">modes</a>.</p>
+<h2 id="a-question-and-its-answer">A question and its answer</h2>
+<p>The process asks the sensor, and takes its answer or, after 100 ms, goes on without one.
+What it waits for is the answer to this question: one that comes too late never
+reaches it, and cannot pass for the answer to the next question.</p>
+<pre><b>datatype</b> message = Degrees <b>of</b> int
+
+<b>fun</b> ask (self : message Process.mailbox) =
+  <b>let</b>
+    <b>val</b> {replyTo, token} = Reply.expect self
+    <b>val</b> <b>limit</b> = Time.deadline (Time.fromMilliseconds 100)
+  <b>in</b>
+    Service.send (Services.sensor, replyTo);
+    <b>case</b> Reply.receiveBy (self, token, <b>limit</b>) <b>of</b>
+      SOME (Degrees n) =&gt; SOME n
+    | NONE =&gt; NONE
+  <b>end</b>
+
+<b>fun</b> show (reading : int option) = (Service.send (Services.screen, reading); ())
+
+<b>fun</b> main ((), self) = (show (ask self); show (ask self))</pre>
+<p><code>Reply.expect self</code> opens a place for one answer. <code>replyTo</code> is the address of that place,
+which the question carries to the sensor. <code>token</code> is its name for this process,
+which waits with it. The manifest says <code>registrations = 1</code> for <code>main</code>: the place counts
+as a timer does, until the answer is taken or the wait has ended without one.</p>
+<p>The rest of the program stands for a screen, and for a sensor that answers the first
+question at once and the second after a second, too late:</p>
+<pre><b>fun</b> sensor ((), self : message Reply.replyTo Process.mailbox) =
+  <b>let</b>
+    <b>val</b> first = Process.receive self
+    <b>val</b> second = (Reply.send (first, Degrees 21); Process.receive self)
+  <b>in</b>
+    Process.receiveBy (self, Time.deadline (Time.fromSeconds 1));
+    Reply.send (second, Degrees 22);
+    ()
+  <b>end</b>
+
+<b>fun</b> screen ((), self : int option Process.mailbox) : unit =
+  (Process.receive self; screen ((), self))</pre>
+<p>The screen gets <code>SOME 21</code> and then <code>NONE</code>. What becomes of the other answers:</p>
+<ul>
+<li><b>A late answer</b> goes nowhere. When <code>Reply.receiveBy</code> gives <code>NONE</code> it has closed the
+place in the same moment. The sensor's <code>Reply.send</code> then gives <code>Err Reply.Closed</code>, and
+the mailbox of <code>main</code> never sees the 22.</li>
+<li><b>A second answer</b> to the same question goes nowhere either, with the same
+<code>Err Reply.Closed</code>. Only the first counts, whoever sent it: the sensor may pass
+<code>replyTo</code> on to another process, which then answers in its place.</li>
+<li><b>An answer after the process that asked has ended</b> gives <code>Err Reply.Closed</code> too.
+A process that is started again in its place does not get it.</li>
+</ul>
+<p>An answer that is accepted is never lost for want of room: its place holds it, even when
+the mailbox is full. It still stands in line behind the messages that came before it. So
+in a process that gets other messages too, <code>Reply.receiveBy</code> can give one of those first:
+deal with it and wait again with the same <code>token</code> and the same <code>limit</code>. Do not wait for the
+answer with <code>Process.receiveUntil</code>, which the next pattern uses: it closes no place, so a late
+answer would come after all. To stop waiting for
+another reason than the time, call <code>Reply.cancel token</code>; without it the place
+stays taken and the answer still comes. That goes for a second question asked at the same
+time too: a wait closes only the place whose token it was given.</p>
+<h2 id="a-sequence">A sequence</h2>
+<p>A sensor has to be set up: reset it, wait until it is ready, ask who it is, start
+it, then read it. Each step waits, and at each wait a <code>Stop</code> may come instead.</p>
+<p>The steps are written straight down, in <code>reading</code> below. <b><code>val* x = step</code> goes
+on with <code>x</code> where <code>step</code> gives <code>Ok x</code>, and where it gives an <code>Err</code>, that <code>Err</code> is
+at once the result of the whole <code>let</code>.</b> So no step has to say what happens when
+an earlier one fails.</p>
+<pre><b>datatype</b> command = Reset | ReadId | Start | Read
+<b>datatype</b> message = Answer <b>of</b> u32 * int | Stop
+<b>datatype</b> failure = Stopped | Failed
+
+<b>fun</b> after milliseconds = Time.deadline (Time.fromMilliseconds milliseconds)
+
+<b>fun</b> main ((), self : message Process.mailbox) =
+  <b>let</b>
+    <b>val</b> asked = ref (0w0 : u32)
+
+    <i>(* What every wait does with a message that it does not wait for. *)</i>
+    @nosuspend <b>fun</b> other Stop = SOME (Err Stopped)
+      | other (Answer _) = NONE
+
+    <i>(* Lets the time pass. *)</i>
+    <b>fun</b> delay milliseconds =
+      <b>case</b> Process.receiveUntil (self, after milliseconds, other) <b>of</b>
+        NONE =&gt; Ok ()
+      | SOME stopped =&gt; stopped
+
+    <i>(* Sends a command, and waits for its answer for at most 50 ms. *)</i>
+    <b>fun</b> ask command =
+      <b>let</b>
+        <b>val</b> number = !asked + 0w1
+        <b>fun</b> take (Answer (n, value)) = <b>if</b> n = number <b>then</b> SOME (Ok value) <b>else</b> NONE
+          | take message = other message
+      <b>in</b>
+        asked := number;
+        Service.send (Services.sensor, (command, number, Process.self self));
+        <b>case</b> Process.receiveUntil (self, after 50, take) <b>of</b>
+          SOME result =&gt; result
+        | NONE =&gt; Err Failed
+      <b>end</b>
+
+    <b>fun</b> reading () =
+      <b>let</b>
+        <b>val</b>* _ = ask Reset
+        <b>val</b>* () = delay 20                  <i>(* the sensor needs 10 *)</i>
+        <b>val</b>* id = ask ReadId
+        <b>val</b>* () = <b>if</b> id = 66 <b>then</b> Ok () <b>else</b> Err Failed
+        <b>val</b>* _ = ask Start
+      <b>in</b>
+        ask Read
+      <b>end</b>
+
+    <i>(* Shows a reading, or gives up where a step has failed, and waits a second</i>
+<i>       before the next. *)</i>
+    <b>fun</b> run () =
+      <b>case</b> reading () <b>of</b>
+        Ok degrees =&gt; (Service.send (Services.screen, degrees); again ())
+      | Err Failed =&gt; again ()
+      | Err Stopped =&gt; ()
+    <b>and</b> again () =
+      <b>case</b> delay 1000 <b>of</b>
+        Ok () =&gt; run ()
+      | Err _ =&gt; ()
+  <b>in</b>
+    run ()
+  <b>end</b></pre>
+<p>The rest stands for a sensor that leaves its third command
+without an answer, and for a screen that switches off after two readings:</p>
+<pre><b>fun</b> sensor ((), self) = serve (1, self)
+<b>and</b> serve (count, self : (command * u32 * message Process.pid) Process.mailbox) : unit =
+  <b>let</b>
+    <b>val</b> (command, number, client) = Process.receive self
+    <b>val</b> value = <b>case</b> command <b>of</b> ReadId =&gt; 66 | Read =&gt; 21 | _ =&gt; 0
+  <b>in</b>
+    <b>if</b> count = 3 <b>then</b> () <b>else</b> ignore (Process.send (client, Answer (number, value)));
+    serve (count + 1, self)
+  <b>end</b>
+
+<b>fun</b> screen ((), self : int Process.mailbox) =
+  ( Process.receive self
+  ; Process.receive self
+  ; Service.send (Services.main, Stop)
+  ; () )</pre>
+<p><code>Process.receiveUntil (self, time, take)</code> is the wait. It gives each message to
+<code>take</code>, in order. <code>take</code> answers <code>SOME result</code> to end the wait with that
+result, or <code>NONE</code> for a message that it has dealt with, and the wait goes on.
+When the time has come the wait gives <code>NONE</code>, even if messages keep
+coming. Of those that wait at that moment it takes at most the first; the others
+stay in the mailbox for the next wait.</p>
+<p>A wait can end early, by as long as one turn of a process takes. That is why the
+program asks for 20 ms where the sensor needs 10; the margin has to be longer than
+a turn on your board.</p>
+<p>Five rules keep such a program right:</p>
+<ul>
+<li><b>One function for the other messages.</b> Each wait names the message it wants and
+passes the rest to <code>other</code>, so a new kind of message is dealt with in one
+place. Work that goes on beside the sequence, such as a lamp that blinks, is a
+line of <code>other</code>; what that work has to remember is in a <code>ref</code>.</li>
+<li><b><code>other</code> does not wait.</b> Otherwise a second sequence would start in the
+middle of the first. <code>@nosuspend</code> has the compiler check it.</li>
+<li><b>Number the questions.</b> An answer can come after its wait has given up. The
+number tells it from the answer to the next question.</li>
+<li><b>Give the mailbox room.</b> A send to a full mailbox answers <code>Err Process.Full</code>,
+and the message is lost. So the mailbox needs room for all that can come before
+the process takes the next one, and a sender whose message must arrive, such as
+a <code>Stop</code>, looks at the answer and sends again a little later. An answer that
+stands behind other messages when the time has come is late too.</li>
+<li><b>Say what happens to a request that comes at a bad time.</b> A process carries out one
+sequence at a time. While one runs, <code>other</code> refuses the request, or keeps it in a
+<code>ref</code> of an <code>option</code>, which has room for one, and the program looks there
+when the sequence ends. While none runs, the process waits with another function
+than <code>other</code>, one that ends the wait with the request.</li>
+</ul>
+<h2 id="a-timer-or-another-process">A timer or another process</h2>
+<p>A mailbox does not say who put a message there. Where that matters, use
+<code>Process.receiveFrom</code>: its result is <code>{message, origin}</code>, and the origin is <code>Peer</code>
+for a message that a process sent, and <code>Timer</code> for one that a timer of <code>sendEvery</code>
+or <code>sendAfter</code> delivered. This clock moves on with each tick of its timer; when someone
+presses its button, which sends the same message, it shows the time.</p>
+<pre><b>datatype</b> press = Press
+
+<b>fun</b> clock ((), self : press Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> run (_, 0) = ()
+      | run (seconds, presses) =
+          <b>case</b> Process.receiveFrom self <b>of</b>
+            {message = Press, origin = Process.Timer {missed, ...}} =&gt;
+              run (seconds + 1 + missed, presses)
+          | {message = Press, ...} =&gt;
+              ( Service.send (Services.screen, seconds)
+              ; run (seconds, presses - 1) )
+  <b>in</b>
+    Process.sendEvery (self, Time.fromSeconds 1, Press);
+    run (0, 3)
+  <b>end</b></pre>
+<p><code>missed</code> counts the further ticks that this one message stands for, because they came
+while it was still waiting; so the clock stays right however long the process was busy.</p>
+<p><code>Timer</code> also holds the <code>token</code> that <code>sendEvery</code> gave, which <code>Process.cancel</code> takes.
+<code>Peer {app}</code> holds the number of the app that the message came from. It does not say which
+process of that app: one that wants an answer puts its address in the message, as the
+question to the sensor does above. A third origin, <code>Reply {token}</code>, is that of an
+answer to a question that <a href="#a-question-and-its-answer"><code>Reply.expect</code></a> opened, and a
+fourth, <code>Device {token}</code>, that of a
+<a href="../watching/">device that the program watches</a>. A
+<code>case</code> that names each origin needs a clause for each of the four; one that needs only
+some ends with <code>_</code>, or with a clause without an <code>origin</code> as the clock has.</p>
+<p><code>receiveFromBy</code> and <code>receiveFromIn</code> do the same for <code>receiveBy</code> and for <code>receiveIn</code>. If each message has a constructor of its own, as <code>Show</code> above,
+the message says enough and <code>receive</code> will do.</p>
+<p>The rest of the program presses the button three times and stands for the screen:</p>
+<pre><b>fun</b> button ((), self : unit Process.mailbox) =
+  <b>let</b>
+    <b>fun</b> press 0 = ()
+      | press n =
+          ( Process.receiveBy (self, Time.deadline (Time.fromSeconds 2))
+          ; Service.send (Services.clock, Press)
+          ; press (n - 1) )
+  <b>in</b>
+    press 3
+  <b>end</b>
+
+<b>fun</b> screen ((), self : int Process.mailbox) : unit =
+  (Process.receive self; screen ((), self))</pre>
+<h2 id="modes">Modes</h2>
+<p>A kettle is off, heats, or keeps its water warm, and the same message means something
+else in each. The mode is a value that the loop carries, and one <code>case</code> looks
+at the mode and the message together. The compiler reports a pair that is
+missing. <code>next</code> only decides; <code>run</code> tells the heater, after every message and
+not only when the mode changes, so a command that is lost is made good by the next
+message. This loop has no time limit: a real kettle also switches off when the
+thermometer falls silent, which <code>Process.receiveBy</code> tells it.</p>
+<pre><b>datatype</b> message = Boil <b>of</b> int | Celsius <b>of</b> int | Lifted
+<b>datatype</b> mode = Off | Heating <b>of</b> int | Warm <b>of</b> int
+
+<i>(* The mode after a message. *)</i>
+<b>fun</b> next (mode, message) =
+  <b>case</b> (mode, message) <b>of</b>
+    (_, Lifted) =&gt; Off
+  | (_, Boil target) =&gt; Heating target
+  | (Off, Celsius _) =&gt; Off
+  | (Heating target, Celsius degrees) =&gt;
+      <b>if</b> degrees &lt; target <b>then</b> mode <b>else</b> Warm target
+  | (Warm target, Celsius degrees) =&gt;
+      <b>if</b> degrees &gt; target - 5 <b>then</b> mode <b>else</b> Heating target
+
+<b>fun</b> heats (Heating _) = true
+  | heats _ = false
+
+<b>fun</b> run (self : message Process.mailbox, last) : unit =
+  <b>let</b>
+    <b>val</b> mode = next (last, Process.receive self)
+  <b>in</b>
+    Service.send (Services.heater, heats mode);
+    run (self, mode)
+  <b>end</b>
+
+<b>fun</b> main ((), self) = run (self, Off)</pre>
+<p>The rest stands for the heater, and for a person and a thermometer:</p>
+<pre><b>fun</b> heater ((), self : bool Process.mailbox) : unit =
+  (Process.receive self; heater ((), self))
+
+<b>fun</b> events () =
+  List.app (<b>fn</b> message =&gt; ignore (Service.send (Services.main, message)))
+    [Celsius 20, Boil 90, Celsius 60, Celsius 91, Celsius 88, Celsius 84, Lifted]</pre>
+<p>Give a mode what it alone needs, as <code>Heating</code> has its target
+here: then no other mode can hold a stale one. Use modes when messages decide
+where the process goes next, and a sequence when the program does.</p>
+<h2 id="a-shared-device">A shared device</h2>
+<p>Two processes read registers of one chip, and a read takes two steps:
+choose the register, then read. If both spoke to the chip, one could choose
+between the two steps of the other. So one process owns the chip, and the others send it
+requests. It finishes one request before it receives the next. The
+others wait in its mailbox, in order; that mailbox is the queue, and has the size
+that the manifest gives it.</p>
+<pre>type answer = u32 * int             <i>(* the request's number, and the reading *)</i>
+<b>datatype</b> request = Read <b>of</b> u32 * int * answer Process.pid
+
+<b>fun</b> chip ((), self : request Process.mailbox) : unit =
+  <b>let</b>
+    <b>val</b> chosen = ref 0                       <i>(* stands for the chip *)</i>
+    <b>fun</b> choose register = chosen := register
+    <b>fun</b> read () = 20 + !chosen
+
+    <b>fun</b> serve () =
+      <b>case</b> Process.receive self <b>of</b>
+        Read (number, register, client) =&gt;
+          ( choose register
+          ; Process.send (client, (number, read ()))
+          ; serve () )
+  <b>in</b>
+    serve ()
+  <b>end</b></pre>
+<p>The two clients, each of which numbers its requests and waits for each answer
+for at most a second:</p>
+<pre><b>fun</b> ask (number, register, self : answer Process.mailbox) =
+  <b>let</b>
+    <b>val</b> <b>limit</b> = Time.deadline (Time.fromSeconds 1)
+  <b>in</b>
+    Service.send (Services.chip, Read (number, register, Process.self self));
+    Process.receiveUntil (self, <b>limit</b>,
+      <b>fn</b> (n, value) =&gt; <b>if</b> n = number <b>then</b> SOME value <b>else</b> NONE)
+  <b>end</b>
+
+<b>fun</b> show (value : int option) = (Service.send (Services.screen, value); ())
+
+<b>fun</b> room ((), self) = (show (ask (0w1, 1, self)); show (ask (0w2, 1, self)))
+<b>fun</b> oven ((), self) = show (ask (0w1, 2, self))
+
+<b>fun</b> screen ((), self : int option Process.mailbox) : unit =
+  (Process.receive self; screen ((), self))</pre>
+<p>If a request takes several steps with waits, the owner carries out each as
+<a href="#a-sequence">a sequence</a>. Its waits then take the next requests out of the
+mailbox, which is no longer the queue: <code>other</code> has to refuse them or keep them.
+To give a process of its own to each kind of work is often the simplest way to do two
+things at once.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

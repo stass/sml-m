@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The command smlm: new, run, stop, install and the rest | SML/M</title>
+<meta name="description" content="Begin a project, put a program on a board, see what it says and take it off again: each command of smlm, and what its messages mean.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/smlm/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#smlm-command-by-command">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#begin-a-project">Begin a project</a></li>
+<li><a href="#put-a-program-on-a-board">Put a program on a board</a></li>
+<li><a href="#take-the-program-off">Take the program off</a></li>
+<li><a href="#put-smlm-on-a-t-deck">Put SML/M on a T-Deck</a></li>
+<li><a href="#build-without-a-board">Build without a board</a></li>
+<li><a href="#run-a-program-on-this-computer">Run a program on this computer</a></li>
+<li><a href="#repeat-a-recorded-run">Repeat a recorded run</a></li>
+<li><a href="#what-a-message-means">What a message means</a></li>
+<li><a href="#all-commands">All commands</a></li>
+<li><a href="#exit-statuses">Exit statuses</a></li></ul></details></div>
+  <article>
+<h1 id="smlm-command-by-command"><code>smlm</code>, command by command</h1>
+<p>You have followed <a href="../../tutorials/first-steps/">the guide</a> and know <code>smlm new</code>, <code>smlm run</code> and <code>smlm stop</code>. This page has the rest
+of what <code>smlm</code> does, what <code>smlmc build</code> is for, and what their messages mean. Read what you need:</p>
+<div class="table"><table><thead><tr><th>You want to</th><th></th></tr></thead>
+<tbody><tr><td>Begin a program</td><td><a href="#begin-a-project"><code>smlm new</code></a></td></tr>
+<tr><td>Put it on a board, or on one of several</td><td><a href="#put-a-program-on-a-board"><code>smlm run</code></a></td></tr>
+<tr><td>Take it off</td><td><a href="#take-the-program-off"><code>smlm stop</code></a></td></tr>
+<tr><td>Put SML/M itself on a T-Deck</td><td><a href="#put-smlm-on-a-t-deck"><code>smlm install</code></a></td></tr>
+<tr><td>Look for mistakes without a board, or make a file to give away</td><td><a href="#build-without-a-board"><code>smlmc build</code></a></td></tr>
+<tr><td>Run a program on your computer</td><td><a href="#run-a-program-on-this-computer"><code>smlm</code> and a file</a></td></tr>
+<tr><td>Repeat a run of a test of SML/M itself</td><td><a href="#repeat-a-recorded-run"><code>smlm --schedule</code></a></td></tr>
+<tr><td>Know what a message means</td><td><a href="#what-a-message-means">Messages</a></td></tr>
+<tr><td>Look up a command</td><td><a href="#all-commands">All commands</a></td></tr>
+<tr><td>Use <code>smlm</code> in a script</td><td><a href="#exit-statuses">Exit statuses</a></td></tr></tbody></table></div>
+<p>Under each command stands all that it prints. Where nothing stands, it prints nothing, and that means that all is well.
+<code>Exit status</code> is a number for scripts, which the terminal does not show by itself. Where none is given, it is 0.</p>
+<h2 id="begin-a-project">Begin a project</h2>
+<pre>smlm new lamp</pre>
+<pre>Made lamp/lamp.sml, the program, and lamp/lamp.toml, which names the LED's pin.
+To put it on your board: cd lamp &amp;&amp; smlm run</pre>
+<p>A project is a directory with two files of one name: <code>lamp.toml</code>, the project file, and <code>lamp.sml</code>, the program. Keep
+one project in a directory. A name has at most 64 letters, digits, <code>-</code> and <code>_</code>, and begins with a letter.</p>
+<p><code>smlm new</code> never writes over anything:</p>
+<pre>smlm new lamp</pre>
+<pre>There is already something named lamp here, and it was left as it is. Take another name.</pre>
+<p>Exit status: 118</p>
+<h2 id="put-a-program-on-a-board">Put a program on a board</h2>
+<p>On a Pico the LED of the guide is on <code>GP15</code>, so <code>lamp.toml</code> becomes:</p>
+<pre>cd lamp</pre>
+<pre><b>[devices]</b>
+led = &quot;GP15&quot;</pre>
+<pre>smlm run</pre>
+<pre>Built lamp, 976 bytes.
+Found: Raspberry Pi Pico running SML/M 0.1-dev.
+Running. led is GP15. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+
+The program runs on. To stop it: smlm stop</pre>
+<p>Exit status: 130</p>
+<p><code>smlm run</code> builds the project of the directory that you are in, looks for the board, writes the program into its memory
+and starts it. Then it stays and shows <a href="../log/#what-smlm-run-shows">what the program says</a> until the program
+ends, the board is unplugged, or you press Ctrl-C, which is what happened above. The last line comes then, and the exit
+status tells of the Ctrl-C.</p>
+<p>If the program has a mistake, <code>smlm run</code> shows what <code>smlmc</code> says of it, and the board keeps what it had.</p>
+<p><b>One of several boards.</b> Behind <code>--board</code> write a part of the board's name, or its port or USB place as the list of
+boards shows it. <a href="../../tutorials/first-steps/when-it-does-not-work/#more-than-one-board">More on that</a>.</p>
+<pre>smlm run --board pico</pre>
+<pre>Built lamp, 976 bytes.
+Found: Raspberry Pi Pico running SML/M 0.1-dev.
+Running. led is GP15. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+
+The program runs on. To stop it: smlm stop</pre>
+<p>Exit status: 130</p>
+<p>If no board has that name, <code>smlm</code> lists those that are there. The name of your port is another one:</p>
+<pre>smlm run --board kb2040</pre>
+<pre>Built lamp, 976 bytes.
+No board fits &quot;kb2040&quot;. These are attached:
+  /dev/cu.port0: Raspberry Pi Pico running SML/M 0.1-dev
+Nothing was written.</pre>
+<p>Exit status: 118</p>
+<p><b>No board at all.</b> The program is built first, so this also tells you that it has no mistake:</p>
+<pre>smlm run</pre>
+<pre>Built lamp, 976 bytes.
+No board found. Plug one in with a cable that carries data. If it does not run SML/M yet, hold BOOTSEL while you plug it in. An nRF52840 Dongle whose light pulses red is in its own loader: unplug it and plug it in.</pre>
+<p>Exit status: 118</p>
+<h2 id="take-the-program-off">Take the program off</h2>
+<pre>smlm stop</pre>
+<pre>Found: Raspberry Pi Pico running SML/M 0.1-dev.
+Stopped. The board has no program and starts none at power on.</pre>
+<p>SML/M itself stays on the board. With several boards say which one:</p>
+<pre>smlm stop --board pico</pre>
+<pre>Found: Raspberry Pi Pico running SML/M 0.1-dev.
+Stopped. The board has no program and starts none at power on.</pre>
+<p>As you see, a board that has no program answers the same.</p>
+<h2 id="put-smlm-on-a-t-deck">Put SML/M on a T-Deck</h2>
+<p>A board needs SML/M itself once, before its first program. How it gets there is on the page of each board. <code>smlm install</code> does it for boards with an ESP32-S3, and the only one that it knows so far is the LilyGO T-Deck.</p>
+<p>It was tried on one T-Deck Plus, from a Mac. First copy what is on the board, which <a href="../../boards/t-deck/#1-copy-what-is-on-the-board-before-anything-else">the T-Deck's
+page</a> says how to do: <code>smlm</code> keeps no copy.</p>
+<p><b>Not for a T-Deck Pro.</b> It is another board, and this firmware would drive it wrongly. <a href="../../boards/t-deck/#which-t-deck">How to tell them
+apart</a>. Take a memory card out of the T-Deck and leave it out.</p>
+<p><b>The command is <code>smlm install t-deck</code>.</b> It takes the firmware's file from the directory <code>firmware</code> of SML/M.</p>
+<p>A file that lies elsewhere is named behind the board, and needs its list <code>SHA256SUMS</code> in the same directory. Here both
+lie in the directory <code>t-deck</code>, and no board is plugged in:</p>
+<pre>cd ~/t-deck
+smlm install t-deck smlmicro-0.1-dev-t-deck.bin</pre>
+<pre>SML/M 0.1-dev for the T-Deck, from smlmicro-0.1-dev-t-deck.bin.
+Installing it erases the first 1,052,672 bytes of the board's flash. The software and the program that are on it now start no more, and smlm keeps no copy of them. The rest of the flash stays as it is.
+Nothing tells smlm that the board is a T-Deck. On another one this firmware drives the wrong pins.
+It takes some ten seconds, and a slow board minutes. Leave the cable in until smlm says that SML/M is installed.
+No ESP32-S3 found. Plug the board in with a cable that carries data, and switch it on. If that is done, enter its loader by hand and run this again: hold BOOT while you press RESET, or, on a T-Deck, hold the trackball while you switch it on. Nothing was erased.</pre>
+<p>Exit status: 118</p>
+<p>With the board plugged in, <code>smlm</code> lists each ESP32-S3 that it finds and asks which one you mean, even if there is only
+one. Look at the port and be sure, for <code>smlm</code> cannot tell a T-Deck from another board. Type the number, or only Return to
+change nothing.</p>
+<p>Then wait. From a Mac it took about 8 seconds, in which it says nothing. It never takes longer than about six minutes: if the
+board is that slow, <code>smlm</code> ends and says that SML/M is not installed.</p>
+<p>It has worked when <code>smlm</code> says <code>SML/M is installed</code>. If it also says that the board was not seen to start, press the
+board's RST once. Go on with <a href="../../boards/t-deck/#3-put-a-program-on-it">a program for the T-Deck</a>:
+it has no LED for the one that <code>smlm new</code> makes.</p>
+<p><b>If it was cut,</b> by the cable, by Ctrl-C or by a fault, do not use the board, and do not press RST or switch it off.
+Type the same command again: it begins from the start and repairs what is there. Let it run, and do that until
+it says that SML/M is installed. If the computer no longer finds the board, <a href="../../boards/t-deck/#if-the-computer-does-not-reach-the-board">enter its loader by
+hand</a> and type the command again. A pulled cable was not tried.</p>
+<p><b>With <code>--board</code> it does not ask.</b> It takes the board at that port or USB place, not by a name, and erases at once. Use it
+only if you are sure of the port, which you write in the place of <code>PORT</code>. The file is looked at first. This name is
+wrong, so nothing happens:</p>
+<pre>smlm install --board PORT t-deck firmware.bin</pre>
+<pre>smlm: firmware.bin: No such file or directory</pre>
+<p>Exit status: 118</p>
+<p>It refuses every board that it does not know:</p>
+<pre>smlm install pico</pre>
+<pre>smlm install has no board &quot;pico&quot;. It has: t-deck. Another board's page says how SML/M gets on it.</pre>
+<p>Exit status: 118</p>
+<h2 id="build-without-a-board">Build without a board</h2>
+<p><code>smlmc</code> is the part of SML/M that reads your program. <code>smlm run</code> calls it for you. You can call it yourself, with the
+project file, the program, and the name of a file to make:</p>
+<pre>cd ~/lamp
+smlmc build lamp.toml lamp.sml lamp.img</pre>
+<p>It printed nothing, so the program has no mistake. The new file <code>lamp.img</code> is the <b>image</b>: the program as a board
+takes it. You can give it to somebody who has the same board, the same parts and the same release of SML/M:</p>
+<pre>smlm run lamp.img</pre>
+<pre>Found: Raspberry Pi Pico running SML/M 0.1-dev.
+Running. It starts by itself whenever the board has power.</pre>
+<p>With an image <code>smlm run</code> does not stay to show what the program says.</p>
+<p>A program that needs no device needs no project file, and you leave it out. This one needs it:</p>
+<pre>smlmc build lamp.sml lamp.img</pre>
+<pre>smlmc build: the entry of the class main takes a device led, and the build has no project file: write a project file with [devices] and under it led = &quot;NAME&quot;, where NAME is the name that the board prints beside it, such as D7 or I2C0</pre>
+<p>Exit status: 1</p>
+<p>For each recorded sound that the project file names, <code>smlmc build</code> prints a line with its length. It prints nothing else
+when all is well.</p>
+<p>If there is a mistake, no image is made, and an older one of that name stays as it was.
+<a href="../../tutorials/first-steps/a-change-and-a-mistake/#a-mistake">How to read a message about a mistake</a>.</p>
+<h3 id="more-that-it-can-write">More that it can write</h3>
+<p>These go anywhere behind <code>smlmc build</code>, also several at once.</p>
+<p><b><code>--debug</code></b> puts the line numbers of your program into the image. If the program stops at a mistake, the message then
+names the line. <code>smlm run</code> does this for a project by itself.
+<a href="#run-a-program-on-this-computer">An example is below</a>.</p>
+<pre>smlmc build --debug lamp.toml lamp.sml lamp.img</pre>
+<p><b><code>--listing FILE</code></b> writes a text for the curious: first the project file with each setting that you left out and what
+holds in its place, then the program in the small steps that <code>smlmc</code> makes of it.</p>
+<pre>smlmc build --listing lamp.txt lamp.toml lamp.sml lamp.img
+head -3 lamp.txt</pre>
+<pre>project file
+[app]
+max_message_bytes = 64           # default</pre>
+<p><b><code>--places FILE</code></b> writes for programs, not for people, on which line of the project file each device and each size
+stands. <code>smlm run</code> asks for it, to name the right line when a board refuses the program.</p>
+<pre>smlmc build --places lamp.places lamp.toml lamp.sml lamp.img
+grep led lamp.places</pre>
+<pre>need 2 Pin.output led GP15</pre>
+<p><b><code>--kinds FILE</code></b> is for whoever builds firmware of their own, with a kind of device that SML/M does not have. FILE
+describes it, and may be given several times. The ready-made firmware of the boards has no such kinds, so with it you
+never need this.</p>
+<pre>structure = &quot;Bell&quot;
+
+<b>[kind.device]</b>
+ends = [&quot;off&quot;]
+default_end = &quot;off&quot;
+
+<b>[kind.device.operations]</b>
+ring = { form = &quot;call&quot;, price = 1 }</pre>
+<pre>smlmc build --kinds bell.kinds lamp.toml lamp.sml lamp.img</pre>
+<p><code>smlmc</code> has more commands, for people who build firmware or work on SML/M. Alone it lists them:</p>
+<pre>smlmc</pre>
+<pre>smlmc: missing command
+usage: smlmc COMMAND [ARGUMENT...]
+commands:
+  build  compile a program into an image
+  kinds  write the C of a firmware's kinds of device
+  asm    assemble instruction text into a code section
+  dis    print a code section as instruction text
+  plan   print the planning report of a firmware build</pre>
+<p>Exit status: 2</p>
+<h2 id="run-a-program-on-this-computer">Run a program on this computer</h2>
+<p><code>smlm</code> with the name of an image runs it here, without a board. That is for programs that need no device: a computer
+has no pins. A program for a board is refused:</p>
+<pre>smlm lamp.img</pre>
+<pre>smlm: lamp.img: refused: need_kind_unknown, need 0</pre>
+<p>Exit status: 118</p>
+<p><code>need_kind_unknown</code> says that the program needs a device. <code>smlm run lamp.img</code> puts it on a board, which has them.
+<code>magic_not_smlm</code> says that the file is no image at all, but for example the program itself:</p>
+<pre>smlm lamp.sml</pre>
+<pre>smlm: lamp.sml: refused: magic_not_smlm</pre>
+<p>Exit status: 118</p>
+<p><code>version_unsupported</code> says that the image was made by another release of SML/M. After any other word behind <code>refused:</code>,
+build the image again with the <code>smlmc</code> that lies beside your <code>smlm</code>.</p>
+<p>This one only calculates:</p>
+<pre><b>fun</b> share (sweets, children) = sweets div children
+
+<b>fun</b> main () = Log.line (Int.toString (share (20, 4)))</pre>
+<pre>smlmc build --debug sweets.sml sweets.img
+smlm sweets.img</pre>
+<p>It ran and came to its end. <b>What a program says with <code>Log.line</code> is not shown here yet</b>, only with <code>smlm run</code> on a
+board. What you do see is whether it stops at a mistake. Now with no children:</p>
+<pre><b>fun</b> share (sweets, children) = sweets div children
+
+<b>fun</b> main () = Log.line (Int.toString (share (20, 0)))</pre>
+<pre>smlmc build --debug sweets.sml sweets.img
+smlm sweets.img</pre>
+<pre>sweets.sml:1: the process 0 stopped: it divided by zero (DivideByZero).</pre>
+<p>Exit status: 123</p>
+<p><code>sweets.sml:1</code> is the line. Built without <code>--debug</code>, the image does not know it:</p>
+<pre>smlmc build sweets.sml sweets.img
+smlm sweets.img</pre>
+<pre>smlm: sweets.img: the process 0 stopped: it divided by zero (DivideByZero), at code offset 8.
+The image was built without the lines of its source. smlmc build --debug keeps them.</pre>
+<p>Exit status: 123</p>
+<p>A program that never ends runs until you press Ctrl-C. If it can only wait for ever, <code>smlm</code> tells you so:</p>
+<pre><b>datatype</b> msg = Go
+
+<b>fun</b> main ({}, inbox) = <b>case</b> Process.receive inbox <b>of</b> Go =&gt; ()</pre>
+<pre>smlmc build --debug waits.sml waits.img
+smlm waits.img</pre>
+<pre>waits.sml:3: the process 0 waits here, and nobody can send it a message any more.
+The program goes on until you stop it, for example with Ctrl-C.</pre>
+<p>Exit status: 130</p>
+<p>Write several images behind <code>smlm</code>, and they run side by side, each as if it were alone:</p>
+<pre>smlm waits.img sweets.img</pre>
+<pre>smlm: sweets.img: the process 0 stopped: it divided by zero (DivideByZero), at code offset 8.
+The image was built without the lines of its source. smlmc build --debug keeps them.
+waits.sml:3: the process 0 waits here, and nobody can send it a message any more.
+The program goes on until you stop it, for example with Ctrl-C.</pre>
+<p>Exit status: 130</p>
+<p>A file named <code>run</code>, <code>stop</code> or <code>new</code> would be taken for the command. Write <code>smlm ./run</code> for the file.</p>
+<h2 id="repeat-a-recorded-run">Repeat a recorded run</h2>
+<p>This is for people who work on SML/M itself. A <b>schedule</b> is a text that says when the clock showed what and when
+which message came. <code>smlm --schedule</code> runs by it in place of the real clock, so a test goes the same way each time.
+It takes no image yet.</p>
+<p>The schedules of this section are in the source of SML/M and not in the download. To try them, copy the directory
+<code>runtime/ports/scripted/schedules</code> into your home directory.</p>
+<pre>cd ~/schedules
+smlm --schedule follow.sched --trace follow.trace</pre>
+<p><code>--trace FILE</code> writes down all that happened. It never writes over a file:</p>
+<pre>smlm --schedule follow.sched --trace follow.trace</pre>
+<pre>smlm: follow.trace: cannot create the trace: File exists</pre>
+<p>Exit status: 118</p>
+<p>If the run does something else than the schedule says, <code>smlm</code> names the record, counted from 0, and stops:</p>
+<pre>smlm --schedule diverge.sched</pre>
+<pre>smlm: diverge.sched: the run departed from the schedule at record 4</pre>
+<p>Exit status: 120</p>
+<p>Six limits keep a damaged schedule from taking all of the computer's memory or time. Without them <code>smlm</code> has its own,
+which a test does not reach. A schedule that passes one is refused, with the limit's name:</p>
+<pre>smlm --schedule follow.sched --limit-loads 0
+smlm --schedule follow.sched --limit-bytes 100
+smlm --schedule follow.sched --limit-line 100
+smlm --schedule follow.sched --limit-memory 1000
+smlm --schedule follow.sched --limit-records 2
+smlm --schedule follow.sched --limit-fuel 100</pre>
+<pre>smlm: follow.sched: refused at record 0: limit_bytes
+smlm: follow.sched: refused at record 0: line_too_long
+smlm: follow.sched: refused at record 0: limit_memory
+smlm: follow.sched: refused at record 2: limit_records
+smlm: follow.sched: refused at record 6: limit_fuel</pre>
+<p>Exit status: 118</p>
+<p>The first command prints nothing: <code>--limit-loads</code> counts the images that a schedule loads, and this one loads none.</p>
+<h2 id="what-a-message-means">What a message means</h2>
+<p>The common ones are <a href="../../tutorials/first-steps/when-it-does-not-work/">in the guide</a>. These are some others. Where a board's page says
+more, follow that page.</p>
+<p><b>About your project</b></p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What it means, and what to do</th></tr></thead>
+<tbody><tr><td><code>There is no project file</code></td><td>You are in another directory. Go to the project's with <code>cd</code></td></tr>
+<tr><td><code>Keep one project in a directory.</code></td><td>There are two files that end in <code>.toml</code>. Move one of them away</td></tr>
+<tr><td><code>needs its program</code></td><td>The two files of a project have one name: beside <code>lamp.toml</code> belongs <code>lamp.sml</code></td></tr>
+<tr><td><code>this directory has a file named run</code></td><td><code>smlm run</code> could mean that file. Give it another name</td></tr>
+<tr><td><code>cannot be a project's name</code></td><td>Take letters, digits, <code>-</code> and <code>_</code>, with a letter first</td></tr>
+<tr><td><code>smlmc is missing</code></td><td>The programs of SML/M belong in one directory. Unpack the download again and move none of them</td></tr>
+<tr><td><code>smlmc is not of this smlm's release</code></td><td>You have two downloads, and parts of both are in use. Use the programs of one</td></tr>
+<tr><td><code>smlmc build: warning:</code></td><td>Advice. The program is built all the same</td></tr>
+<tr><td><code>not in the image: nothing that runs on the board reads it</code></td><td>A recorded sound of the project file that the program never plays. It takes no room on the board</td></tr></tbody></table></div>
+<p><b>About the board before anything is written</b></p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What it means, and what to do</th></tr></thead>
+<tbody><tr><td><code>Which one? Type its number</code></td><td>Several boards are attached. Type the number of one, or only Return for none</td></tr>
+<tr><td><code>No board was chosen.</code></td><td>You pressed Return. All boards are as they were</td></tr>
+<tr><td><code>Name the one you mean</code></td><td>A script cannot be asked which board you mean. Write <code>--board</code></td></tr>
+<tr><td><code>boards fit</code></td><td>What you wrote behind <code>--board</code> is in more than one name. Write more of it, or the port</td></tr>
+<tr><td><code>is in use by another program</code></td><td>Another program, such as a serial terminal, has the port. Close it</td></tr>
+<tr><td><code>alone, and your account is not in it</code></td><td>On Linux: your account may not use the port. Add it to the group that is named, and log in again</td></tr>
+<tr><td><code>could not be opened:</code></td><td>The computer did not let <code>smlm</code> use the port. Unplug the board and plug it in</td></tr>
+<tr><td><code>The board does not answer.</code></td><td>Unplug it, plug it in, and run the command again</td></tr>
+<tr><td><code>The board did not go into its loader.</code></td><td>Hold BOOTSEL while you plug it in, and run the command again</td></tr>
+<tr><td><code>and this smlm builds for</code></td><td>The board has another release of SML/M than your computer. Install the one that the message names</td></tr>
+<tr><td><code>and this board holds at most</code></td><td>The program is too large for this board</td></tr>
+<tr><td><code>the image is larger than a board holds</code></td><td>The program is too large for any board</td></tr></tbody></table></div>
+<p><b>About the board after a write</b></p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What it means, and what to do</th></tr></thead>
+<tbody><tr><td><code>The write did not finish.</code></td><td>The cable was pulled or was loose. Run the command again</td></tr>
+<tr><td><code>console could not be opened.</code></td><td>The program is written. Another program may hold the port, or your account may not use it. Then run the command again</td></tr>
+<tr><td><code>has not reported.</code></td><td>The program is written, and the board has said nothing since. Run the command again</td></tr>
+<tr><td><code>The board was unplugged.</code></td><td><code>smlm run</code> was showing what the program says. The program starts again when the board has power</td></tr>
+<tr><td><code>The program came to its end.</code></td><td>It did all that it had to do. This is no mistake</td></tr>
+<tr><td><code>The program stopped.</code></td><td>It stopped at a mistake, which the lines above name. Correct it and run it again</td></tr>
+<tr><td><code>The board refused the program</code></td><td>The board cannot give the program what it asks for. The lines around it say what</td></tr>
+<tr><td><code>the program needs more memory than</code></td><td>The program or a size in the project file is too large for this board</td></tr>
+<tr><td><code>please report it</code></td><td>SML/M itself failed, not your program. Tell us, with all that <code>smlm</code> printed</td></tr></tbody></table></div>
+<p><b>About <code>smlm install</code></b></p>
+<div class="table"><table><thead><tr><th>What you see</th><th>What it means, and what to do</th></tr></thead>
+<tbody><tr><td><code>The list of digests belongs beside</code></td><td>Put <code>SHA256SUMS</code> into the directory of the firmware's file</td></tr>
+<tr><td><code>is not in the list</code></td><td>The list goes by the file's name. Was it renamed, for example to one with <code>(1)</code>? Give it its own name back. Or the list is another file's</td></tr>
+<tr><td><code>is damaged: its digest is not the one in</code></td><td>The file changed on its way. Get it again</td></tr>
+<tr><td><code>is not a whole firmware for the board</code></td><td>A part of the file is missing, or it is another file</td></tr>
+<tr><td><code>is the firmware of another board</code></td><td>Take the file for your board</td></tr>
+<tr><td><code>whose programs this smlm cannot load</code></td><td>The file is of another release than your <code>smlm</code>. Use the two of one release</td></tr>
+<tr><td><code>This installation of SML/M has no firmware for that board.</code></td><td>Write the file's name behind the board</td></tr>
+<tr><td><code>An installation takes a board by its port or its USB place</code></td><td>What you wrote behind <code>--board</code> is no port or USB place of the list. Write one of those</td></tr>
+<tr><td><code>The board's loader does not answer.</code></td><td>Hold the trackball while you switch the T-Deck on, and run the command again</td></tr>
+<tr><td><code>is no ESP32-S3</code></td><td>The port is another board's. Nothing was erased</td></tr>
+<tr><td><code>signed or encrypted firmware alone</code></td><td>Whoever had this board locked it. SML/M cannot get on it</td></tr>
+<tr><td><code>SML/M is not installed: the board may hold only a part of it.</code></td><td>It was cut. Run the same command again until it says that SML/M is installed</td></tr>
+<tr><td><code>What is on it may be a part of SML/M.</code></td><td>An installation of the board was cut, or it never had one. Run <code>smlm install</code>, and leave RST and the switch alone until it says that SML/M is installed</td></tr>
+<tr><td><code>The board's flash does not hold what was written to it.</code></td><td>Run it again. If it says the same each time, the board's memory may be worn out</td></tr>
+<tr><td><code>SML/M is installed. The board was not seen to start it</code></td><td>Press RST once, or switch the board off and on</td></tr></tbody></table></div>
+<h2 id="all-commands">All commands</h2>
+<p>What stands in square brackets you may leave out. In the place of a word in capitals write your own.</p>
+<pre>smlm</pre>
+<pre>usage: smlm IMAGE...
+       smlm new NAME
+       smlm run [--board WHICH] [IMAGE]
+       smlm stop [--board WHICH]
+       smlm install [--board WHICH] BOARD [FILE]
+       smlm --schedule FILE [--trace FILE]
+            [--limit-bytes N] [--limit-records N] [--limit-line N]
+            [--limit-memory N] [--limit-fuel N] [--limit-loads N]</pre>
+<p>Exit status: 118</p>
+<pre>smlmc build</pre>
+<pre>usage: smlmc build [--kinds KINDS]... [--listing LISTING] [--places PLACES] [--debug] [MANIFEST] SOURCE IMAGE</pre>
+<p>Exit status: 2</p>
+<p>MANIFEST is the project file, SOURCE the program, IMAGE the file to make.</p>
+<div class="table"><table><thead><tr><th>You type</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>smlm new NAME</code></td><td>Makes the directory NAME with a program that blinks an LED</td></tr>
+<tr><td><code>smlm install BOARD FILE</code></td><td>Writes the firmware in FILE on a board of the kind BOARD, which can be <code>t-deck</code></td></tr>
+<tr><td><code>smlm install --board WHICH BOARD FILE</code></td><td>The same, on the board at the port or USB place WHICH</td></tr>
+<tr><td><code>smlm run</code></td><td>Builds the project here, puts it on the board, and shows what it says</td></tr>
+<tr><td><code>smlm run IMAGE</code></td><td>Puts an image on the board, and ends</td></tr>
+<tr><td><code>smlm run --board WHICH</code></td><td>The same, on the board that fits WHICH</td></tr>
+<tr><td><code>smlm stop</code></td><td>Takes the program off the board</td></tr>
+<tr><td><code>smlm stop --board WHICH</code></td><td>The same, on the board that fits WHICH</td></tr>
+<tr><td><code>smlm IMAGE...</code></td><td>Runs images on this computer</td></tr>
+<tr><td><code>smlm --schedule FILE</code></td><td>Repeats a run by a schedule</td></tr>
+<tr><td><code>smlm --schedule FILE --trace FILE</code></td><td>Writes down what happened, into a new file</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-bytes N</code></td><td>Refuses a schedule of more than N bytes</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-records N</code></td><td>Of more than N records</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-line N</code></td><td>With a line of more than N bytes</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-memory N</code></td><td>Whose run needs more than N bytes of memory</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-fuel N</code></td><td>That may spend more than N of fuel, which counts a program's steps</td></tr>
+<tr><td><code>smlm --schedule FILE --limit-loads N</code></td><td>That loads images more than N times</td></tr>
+<tr><td><code>smlmc build MANIFEST SOURCE IMAGE</code></td><td>Makes an image of a project</td></tr>
+<tr><td><code>smlmc build SOURCE IMAGE</code></td><td>Makes an image of a program that needs no device</td></tr>
+<tr><td><code>smlmc build --debug MANIFEST SOURCE IMAGE</code></td><td>Puts the line numbers of the program into the image</td></tr>
+<tr><td><code>smlmc build --listing LISTING MANIFEST SOURCE IMAGE</code></td><td>Also writes the settings and the steps of the program</td></tr>
+<tr><td><code>smlmc build --places PLACES MANIFEST SOURCE IMAGE</code></td><td>Also writes where the project file names each device</td></tr>
+<tr><td><code>smlmc build --kinds KINDS MANIFEST SOURCE IMAGE</code></td><td>Knows the kinds of device of your own firmware too</td></tr></tbody></table></div>
+<h2 id="exit-statuses">Exit statuses</h2>
+<p>Every command leaves a number behind when it ends. 0 means that all went well. To see it, type <code>echo $?</code> right behind
+the command:</p>
+<pre>smlm sweet.img
+echo $?</pre>
+<pre>smlm: sweet.img: No such file or directory
+118</pre>
+<p>In a script, <code>smlm run lamp.img &amp;&amp; echo &quot;it runs&quot;</code> prints the words only after a 0.</p>
+<div class="table"><table><thead><tr><th>Exit status</th><th>What it means</th></tr></thead>
+<tbody><tr><td>0</td><td>All went well: SML/M is installed, the project is made, the image is built, the program runs on the board or is off it, or it came to its end</td></tr>
+<tr><td>1</td><td><code>smlmc</code> refuses the program or the project file, or cannot read or write a file. <code>smlm run</code> ends with the same number</td></tr>
+<tr><td>2</td><td><code>smlmc</code> does not understand what you typed, or cannot do it. <code>smlm run</code> ends with the same number</td></tr>
+<tr><td>3</td><td>A defect of <code>smlmc</code>: please report it. <code>smlm run</code> ends with the same number</td></tr>
+<tr><td>118</td><td><code>smlm</code> did not do it: it does not understand what you typed, finds no file or no board, or refuses the image. On a board nothing was written or erased</td></tr>
+<tr><td>119</td><td>The program ran until the computer's count of time was full, which takes centuries</td></tr>
+<tr><td>120</td><td>With <code>--schedule</code>: the run did something else than the schedule says</td></tr>
+<tr><td>121</td><td>With <code>--trace</code>: more happened than there was room for, and the trace is not whole</td></tr>
+<tr><td>123</td><td>The program stopped at a mistake, or something went wrong after <code>smlm</code> had begun to write the board. After <code>smlm install</code>, run it again</td></tr>
+<tr><td>130</td><td>You pressed Ctrl-C. A program that <code>smlm run</code> had started runs on. <code>smlm install</code> may have left a part: run it again</td></tr></tbody></table></div>
+<p><code>smlm</code> has its own numbers near 120 so that they are not taken for those of other programs.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

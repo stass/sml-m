@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microcontroller boards that run SML/M | SML/M</title>
+<meta name="description" content="Raspberry Pi Pico and Pico 2, BBC micro:bit V2, LilyGO T-Deck, and Nordic's nRF52840 Dongle and nRF54L15-PDK: what each has, and how to put a program on it.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/">
+<link rel="icon" type="image/svg+xml" href="../mark.svg">
+<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-boards">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../language/">Language</a><a href="./" aria-current="page">Boards</a><a href="../tutorials/">Tutorials</a><a href="../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  
+  <article>
+<h1 id="the-boards">The boards</h1>
+<p>A microcontroller board is a chip with a USB socket and a row of contacts, its pins. It runs one program, and begins it
+by itself when it gets power. SML/M comes to a board once, as a file. After that <code>smlm run</code> puts your programs on it over
+the USB cable.</p>
+<p><b>No board yet?</b> Take a Raspberry Pi Pico with its pins soldered on: most pages here are written for it, and most kits
+have one. A micro:bit V2 has lights, buttons and a motion sensor of its own, so there is nothing to wire.</p>
+<div class="table"><table><thead><tr><th>Board</th><th>What it has for a program</th><th>Tried on a board</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico or Pico W. <a href="pico/">Which pin is which</a>, and <a href="../tutorials/first-steps/">first steps</a></td><td>Pins on both sides for lights, buttons, knobs, sensors and screens</td><td>Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried</td></tr>
+<tr><td>Raspberry Pi Pico 2. <a href="pico-2/">Which pin is which</a></td><td>The pins of the Pico at the same places, and a faster chip</td><td><code>blink</code> runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet</td></tr>
+<tr><td>BBC micro:bit V2. <a href="microbit/">Its pins, lights and projects</a></td><td>25 lights, two buttons, a motion sensor, Bluetooth, and pins at its edge</td><td>Programs run, and its motion sensor works. Over Bluetooth a laptop read <code>battery</code>, and another board connected to <code>thermometer</code>. Nobody has watched its lights yet</td></tr>
+<tr><td>LilyGO T-Deck. <a href="t-deck/">Its parts and programs</a></td><td>A color screen, a keyboard, a trackball and a speaker. No part of your own can be joined to it yet</td><td><code>smlm install</code> works on a T-Deck Plus, its keyboard, trackball and screen work, and the game <code>wall</code> was played on it</td></tr>
+<tr><td><a href="nrf52840-dongle/">Nordic nRF52840 Dongle</a></td><td>A color light, a button, pins at its edge and Bluetooth, in the size of a USB stick</td><td><code>blink</code> runs. Over Bluetooth a laptop read <code>battery</code> and set the color of <code>rgb_lamp</code>, whose light nobody has watched yet</td></tr>
+<tr><td><a href="nrf54l15-pdk/">Nordic nRF54L15-PDK</a></td><td>Lights, buttons, pins and Bluetooth, on a board for developers</td><td>Programs run. <code>lamp</code> says that it sends over Bluetooth, but no other device has received it yet</td></tr></tbody></table></div>
+<p>What the last column leaves out is not tried. <a href="tried/">What was tried</a> has every example, library and part.</p>
+<p>Three more boards are experimental, and nothing is promised of them: the
+<a href="interstate-75-w/">Pimoroni Interstate 75 W</a>, the Adafruit KB2040 and the Adafruit Feather RP2040 DVI.
+<a href="download/#which-file-is-for-your-board">The download</a> has the file for each board.</p>
+<h2 id="before-you-join-a-motor-or-a-relay">Before you join a motor or a relay</h2>
+<p>When a program ends, its pins are let go, and a motor or a relay may take that for &quot;on&quot;.
+<a href="../reference/when-your-app-ends/">What a pin does when your app ends</a> shows how to choose otherwise.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../">Run a program in the page</a></p>
+  <p><a href="../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

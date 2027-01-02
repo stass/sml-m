@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="276" viewBox="0 -176 336 276">
+<style>
+:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; }
+svg { fill: var(--ink); }
+svg:root { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 62%; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.usb { fill: var(--pale); }
+.pad, .silk { fill: var(--sun); }
+.usb { stroke: var(--ink); stroke-width: 1.6; }
+.cable { stroke: var(--ink); stroke-width: 13; fill: none; }
+.chip { fill: none; stroke: var(--sun); stroke-width: 1.1; }
+.silk.name { font: 900 13px Shoulders, Impact, sans-serif; }
+.ribbon { fill: var(--pale); stroke: var(--ink); stroke-width: 1.6; }
+.lines { stroke: var(--ink); stroke-width: .8; }
+[data-part=button] .cap { fill: var(--red); }
+[data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
+</style>
+<rect x="0" y="-176" width="336" height="276" fill="var(--sun)"/>
+<rect y="-176" width="336" height="176" fill="var(--ink)"/>
+<g transform="translate(8 -168) scale(0.3125)" stroke-width="13.2" stroke-linecap="round">
+<rect width="1024" height="512" fill="#14110C"/>
+<path stroke="rgb(36 31 23)" stroke-dasharray="0 16" d="M8 8H1017M8 24H1017M8 40H1017M8 56H1017M8 72H1017M8 88H1017M8 104H1017M8 120H1017M8 136H1017M8 152H1017M8 168H1017M8 184H1017M8 200H1017M8 216H1017M8 232H1017M8 248H1017M8 264H1017M8 280H1017M8 296H1017M8 312H1017M8 328H1017M8 344H1017M8 360H1017M8 376H1017M8 392H1017M8 408H1017M8 424H1017M8 440H1017M8 456H1017M8 472H1017M8 488H1017M8 504H1017"/>
+<path stroke="rgb(160 99 34)" d="M200 120h0M216 120h0M184 136h0M232 136h0M184 152h0M248 152h0M200 168h0M248 168h0M216 184h0M232 184h0M776 424h0M792 424h0M760 440h0M808 440h0M760 456h0M824 456h0M776 472h0M824 472h0M792 488h0M808 488h0"/>
+<path stroke="rgb(208 189 23)" d="M632 136h0"/>
+<path stroke="rgb(196 196 196)" d="M568 200h0M552 216h0M536 232h0"/>
+<path stroke="rgb(36 152 208)" d="M504 232h0M520 232h0M536 248h0M536 264h0"/>
+<path stroke="rgb(208 122 23)" d="M520 248h0M504 264h0"/>
+</g>
+<path class="cable" d="M286 57h900"></path>
+<rect class="plug" x="274" y="47" width="18" height="20"></rect>
+<rect class="pcb" x="70" y="14" width="196" height="81"></rect>
+<g data-part="panel"><rect class="ribbon" x="128" y="-1" width="80" height="27"></rect><path class="lines" d="M133 -1v27M138 -1v27M143 -1v27M148 -1v27M153 -1v27M158 -1v27M163 -1v27M168 -1v27M173 -1v27M178 -1v27M183 -1v27M188 -1v27M193 -1v27M198 -1v27M203 -1v27"></path><rect class="pad" x="124" y="22" width="88" height="15"></rect><rect class="bore" x="131" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="141" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="151" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="161" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="171" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="181" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="191" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="201" y="24.5" width="3.4" height="3.4"></rect><rect class="bore" x="131" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="141" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="151" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="161" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="171" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="181" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="191" y="30.5" width="3.4" height="3.4"></rect><rect class="bore" x="201" y="30.5" width="3.4" height="3.4"></rect><text class="silk" x="226" y="30" font-size="6">HUB75</text></g>
+<rect class="usb" x="252" y="43" width="24" height="28"></rect>
+<rect class="usb" x="62" y="44" width="14" height="26"></rect>
+<g class="silk"><text class="silk" x="97" y="51" font-size="6">SDA</text><rect class="pad" x="77" y="49.6" width="9" height="2.8"></rect></g>
+<g class="silk"><text class="silk" x="97" y="63" font-size="6">SCL</text><rect class="pad" x="77" y="61.6" width="9" height="2.8"></rect></g>
+<rect class="chip" x="116" y="44" width="22" height="20"></rect>
+<text class="silk" x="127" y="54" font-size="5.2">RP2350</text>
+<text class="silk name" x="195" y="54" font-size="13">Interstate 75 W</text>
+<g data-part="button" class=""><circle class="body" cx="94" cy="81" r="7"></circle><circle class="cap" cx="94" cy="81" r="5"></circle><text class="silk" x="105" y="81" font-size="6">A</text></g>
+<g data-part="button" class="down"><circle class="body" cx="122" cy="81" r="7"></circle><circle class="cap" cx="122" cy="81" r="5"></circle><text class="silk" x="133" y="81" font-size="6">B</text></g>
+<g data-part="button"><circle class="body" cx="150" cy="81" r="7"></circle><circle class="cap" cx="150" cy="81" r="5"></circle><text class="silk" x="166" y="81" font-size="6">BOOT</text></g>
+<g><rect class="pad" x="200" y="76" width="10" height="10"></rect><circle class="lens" cx="205" cy="81" r="3.6" fill="#000"></circle><text class="silk" x="219" y="81" font-size="6">LED</text></g>
+</svg>

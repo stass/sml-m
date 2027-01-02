@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SML/M in ten minutes, for programmers who know Python | SML/M</title>
+<meta name="description" content="Five short programs in Python and the same in SML/M, and two more: names that do not change, types that you do not write, processes in the place of callbacks.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/language/">
+<link rel="icon" type="image/svg+xml" href="../mark.svg">
+<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#smlm-for-programmers">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="./" aria-current="page">Language</a><a href="../boards/">Boards</a><a href="../tutorials/">Tutorials</a><a href="../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#1-a-name-keeps-its-value">1. A name keeps its value</a></li>
+<li><a href="#2-cases-in-the-place-of-if-and-elif">2. Cases in the place of <code>if</code> and <code>elif</code></a></li>
+<li><a href="#3-types-that-you-do-not-write">3. Types that you do not write</a></li>
+<li><a href="#4-what-can-fail-says-so">4. What can fail says so</a></li>
+<li><a href="#5-two-things-at-once">5. Two things at once</a></li>
+<li><a href="#6-one-part-fails-and-the-rest-goes-on">6. One part fails, and the rest goes on</a></li>
+<li><a href="#7-a-whole-program-for-a-board">7. A whole program for a board</a></li>
+<li><a href="#what-is-harder-here">What is harder here</a></li>
+<li><a href="#where-to-go-on">Where to go on</a></li></ul></details></div>
+  <article>
+<h1 id="smlm-for-programmers">SML/M for programmers</h1>
+<p>You can program already, in Python, JavaScript or for an Arduino. This page takes some ten minutes, and needs no board.
+It shows what is different in SML/M, and what you get for it: first a few lines of Python, then the same in SML/M. You
+need to know nothing of microcontrollers. A board is a small computer that runs one program, yours, from the moment it
+gets power.</p>
+<p><b>What it is good for:</b> a program that does several things at once, a button here and a motor there, and that has to
+run for months with nobody beside it. The compiler finds many mistakes while the program is still on your computer,
+which has a screen to say them on. <b>What it costs:</b> you think more before the first run, and there are far fewer
+ready-made libraries. <a href="#what-is-harder-here">The end of this page</a> says more on that.</p>
+<p>To read the programs, you need these:</p>
+<div class="table"><table><thead><tr><th>Python</th><th>SML/M</th></tr></thead>
+<tbody><tr><td><code>def double(n): return 2 * n</code></td><td><code>fun double n = 2 * n</code></td></tr>
+<tr><td><code>f(x)</code> and <code>f(x, y)</code></td><td><code>f x</code> and <code>f (x, y)</code></td></tr>
+<tr><td><code>f(a + b)</code></td><td><code>f (a ^ b)</code>, since <code>f a ^ b</code> is <code>(f a) ^ b</code></td></tr>
+<tr><td><code>print(text)</code></td><td><code>Log.line text</code></td></tr>
+<tr><td><code>str(n)</code></td><td><code>Int.toString n</code></td></tr>
+<tr><td><code>-5</code></td><td><code>~5</code></td></tr>
+<tr><td><code>&quot;a&quot; + &quot;b&quot;</code> and <code>a == b</code></td><td><code>&quot;a&quot; ^ &quot;b&quot;</code> and <code>a = b</code></td></tr>
+<tr><td><code>def main():</code></td><td><code>fun main () =</code></td></tr>
+<tr><td><code>match x:</code> <code>case 0: ...</code> <code>case _: ...</code></td><td><code>case x of 0 =&gt; ... | _ =&gt; ...</code></td></tr>
+<tr><td>One step below the other</td><td><code>( one step ; the next )</code></td></tr>
+<tr><td><code># a note</code></td><td><code>(* a note *)</code></td></tr></tbody></table></div>
+<p>A program begins at <code>main</code>. There is no <code>return</code>: what stands behind the <code>=</code> is the result.</p>
+<h2 id="1-a-name-keeps-its-value">1. A name keeps its value</h2>
+<pre class="before">n = 3
+while n &gt; 0:
+    print(n)
+    n -= 1
+print(&quot;go&quot;)</pre>
+<pre><b>fun</b> count 0 = Log.line &quot;go&quot;
+  | count n =
+      ( Log.line (Int.toString n)
+      ; count (n - 1) )
+
+<b>fun</b> main () = count 3</pre>
+<pre>3
+2
+1
+go</pre>
+<p>In Python one <code>n</code> changes. In SML/M nothing does: <code>count</code> calls itself with the next number, and that call has an <code>n</code> of
+its own. A function can have several cases, with a <code>|</code> before each further one: <code>count 0</code> says what to do at 0, and
+<code>count n</code> what to do at any other number. (<code>for n in range(3, 0, -1)</code> hides the counting. Here you see it.)</p>
+<p><b>What you get:</b> where you read a name, you know its value from the line that made it. Nothing that runs in between can
+have changed it. A value that can change exists too, and <a href="piece-by-piece/#values-that-change">its type says so</a>.</p>
+<p>Such a loop takes no more memory in its thousandth round than in its first, since the call is the last thing that a
+round does.</p>
+<h2 id="2-cases-in-the-place-of-if-and-elif">2. Cases in the place of <code>if</code> and <code>elif</code></h2>
+<p>A lamp is off, or on, or dimmed to some percent.</p>
+<pre class="before">from dataclasses import dataclass
+
+class Off: pass
+class On: pass
+
+@dataclass
+class Dim:
+    level: int
+
+def percent(lamp):
+    match lamp:
+        case Off(): return 0
+        case On(): return 100
+        case Dim(level): return level
+
+print(percent(Dim(30)))</pre>
+<pre><b>datatype</b> lamp = Off | On | Dim <b>of</b> int
+
+<b>fun</b> percent Off = 0
+  | percent On = 100
+  | percent (Dim level) = level
+
+<b>fun</b> main () =
+  Log.line (Int.toString (percent (Dim 30)))</pre>
+<pre>30</pre>
+<p>The first line says all that a lamp can be, and only a dimmed one has a level. Now forget a case, and take out this
+line:</p>
+<pre>  | percent On = 100</pre>
+<p>Python then gives <code>None</code> for a lamp that is on, and something goes wrong later and elsewhere. SML/M builds no program:</p>
+<pre>smlmc build: try.sml:3:5: the clauses of this function are not exhaustive: no clause matches On
+3 | fun percent Off = 0
+        ^^^^^^^^^^^^^^^</pre>
+<p><b>What you get:</b> add a fourth kind of lamp next month, and the compiler leads you to each function that lists the kinds
+and lacks this one.</p>
+<h2 id="3-types-that-you-do-not-write">3. Types that you do not write</h2>
+<pre class="before">def fahrenheit(celsius):
+    return celsius * 1.8 + 32
+
+print(fahrenheit(21.5))</pre>
+<pre><b>fun</b> fahrenheit celsius = celsius * 1.8 + 32.0
+
+<b>fun</b> main () =
+  Log.line (Real.toString (fahrenheit 21.5))</pre>
+<pre>70.7</pre>
+<p>You wrote no type, and there is one: <code>1.8</code> is a number with a point, so <code>celsius</code> has to be one too. A sensor's answer
+often comes as text. Hand that on as it is:</p>
+<pre>fahrenheit 21.5</pre>
+<p>becomes</p>
+<pre>fahrenheit &quot;21.5&quot;</pre>
+<p>Python says so when it comes to that line, perhaps a month from now. SML/M says so before the first run:</p>
+<pre>smlmc build: try.sml:4:39: type mismatch in the argument of `fahrenheit`: expected real, found string
+4 |   Log.line (Real.toString (fahrenheit &quot;21.5&quot;))
+                                          ^^^^^^</pre>
+<p><b>What it costs:</b> <code>2</code> and <code>2.0</code> are of two types, and neither becomes the other by itself. <code>fahrenheit 20</code> is refused
+as well. Write <code>20.0</code>, or <code>Real.fromInt n</code> for a whole number <code>n</code>.</p>
+<h2 id="4-what-can-fail-says-so">4. What can fail says so</h2>
+<pre class="before">def speed(wanted):
+    if wanted &gt; 100:
+        raise ValueError(&quot;too fast&quot;)
+    if wanted &lt; 0:
+        raise ValueError(&quot;no way back&quot;)
+    return wanted
+
+for wanted in [40, 300, -5]:
+    try:
+        print(f&quot;speed {speed(wanted)}&quot;)
+    except ValueError as why:
+        print(why)</pre>
+<pre><b>fun</b> speed wanted =
+  <b>if</b> wanted &gt; 100 <b>then</b> Err &quot;too fast&quot;
+  <b>else</b> <b>if</b> wanted &lt; 0 <b>then</b> Err &quot;no way back&quot;
+  <b>else</b> Ok wanted
+
+<b>fun</b> say wanted =
+  <b>case</b> speed wanted <b>of</b>
+    Ok n =&gt; Log.line (&quot;speed &quot; ^ Int.toString n)
+  | Err why =&gt; Log.line why
+
+<b>fun</b> main () = List.app say [40, 300, ~5]</pre>
+<pre>speed 40
+too fast
+no way back</pre>
+<p>Python's <code>speed</code> looks as if it always gave a number. Whoever calls it has to know of the <code>ValueError</code>. Here the answer
+is an <code>Ok</code> with the number or an <code>Err</code> with the reason, two cases as in section 2, and nobody gets at the number without
+a word on the other. Try to calculate with the answer as if it were the number:</p>
+<pre>  <b>case</b> speed wanted <b>of</b>
+    Ok n =&gt; Log.line (&quot;speed &quot; ^ Int.toString n)
+  | Err why =&gt; Log.line why</pre>
+<p>becomes</p>
+<pre>  Log.line (Int.toString (speed wanted + 1))</pre>
+<pre>smlmc build: try.sml:7:27: `+` does not apply to (int, string) result
+7 |   Log.line (Int.toString (speed wanted + 1))
+                              ^^^^^^^^^^^^^^^^</pre>
+<p>Where no reason is needed, the answer is <code>SOME n</code> or <code>NONE</code>. That is Python's <code>None</code>, and a value that may be <code>NONE</code> has
+a type of its own, so nobody takes it for a number.</p>
+<p><b>What it costs:</b> there are no exceptions, so an error does not find its way up by itself. Each function on the way
+hands it on. For that there is <a href="piece-by-piece/#a-value-that-may-be-missing">a short form</a>.</p>
+<h2 id="5-two-things-at-once">5. Two things at once</h2>
+<pre class="before">import asyncio
+
+async def tick(word, pause):
+    while True:
+        print(word)
+        await asyncio.sleep(pause)
+
+async def main():
+    await asyncio.gather(tick(&quot;quick&quot;, 0.2), tick(&quot;slow&quot;, 0.5))
+
+asyncio.run(main())</pre>
+<p>In SML/M these are two <b>processes</b>. A second file beside the program, <a href="../reference/project-file/">the project file</a>, names the
+function with which each begins:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;slow&quot;</pre>
+<pre><b>fun</b> tick (word, pause) =
+  ( Log.line word
+  ; Process.sleep (Time.fromMilliseconds pause)
+  ; tick (word, pause) )
+
+<b>fun</b> main () = tick (&quot;quick&quot;, 200)
+
+<b>fun</b> slow () = tick (&quot;slow&quot;, 500)</pre>
+<pre>quick
+slow
+quick
+quick
+slow
+quick</pre>
+<p>Each is a plain loop that may wait, without <code>async</code>, callbacks or a comparison of <code>millis()</code>. An <code>asyncio</code> task has the
+computer to itself until its next <code>await</code>, so one that calculates for long holds up the rest. A process that calculates
+is interrupted, and the others get their turn.</p>
+<p><b>What you get:</b> the two share no value, so neither can spoil what the other works with. What one has to tell the other
+it sends, <a href="../reference/processes/#a-process-and-its-mailbox">as a message</a>.</p>
+<h2 id="6-one-part-fails-and-the-rest-goes-on">6. One part fails, and the rest goes on</h2>
+<p>Here the second process divides by 2, by 1, and then by 0:</p>
+<pre><b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;share&quot;
+on_fault = &quot;restart&quot;
+restart_limit = 5
+restart_window_ms = 2000</pre>
+<pre><b>fun</b> tick () =
+  ( Log.line &quot;tick&quot;
+  ; Process.sleep (Time.fromSeconds 1)
+  ; tick () )
+
+<b>fun</b> divide n =
+  ( Log.line (Int.toString (60 div n))
+  ; Process.sleep (Time.fromSeconds 1)
+  ; divide (n - 1) )
+
+<b>fun</b> main () = tick ()
+
+<b>fun</b> share () = divide 2</pre>
+<pre>tick
+30
+tick
+60
+tick
+30
+tick
+60</pre>
+<p>At the third <code>tick</code> the second process divides by 0. It is stopped there, and begins again a moment later. Your
+computer, as long as the board hangs on its cable, says so:</p>
+<pre>try.sml:7: the process share stopped: it divided by zero (DivideByZero). It starts again; 1 so far.</pre>
+<p>In the Python of section 5 the same mistake ends the whole program. You can catch it, and start the part again in a loop
+of your own. But what it had half changed in values that others see stays so. A process begins again with nothing of
+what it knew, and no other process could see its values.</p>
+<p>The last two lines of the project file are the bound: a sixth mistake within two seconds stops the whole program. This
+part takes two seconds to fail, and so it goes on.</p>
+<p><b>What it costs:</b> a mistake such as a division by zero cannot be caught inside the process. Ask before you divide, or
+let the process end.</p>
+<h2 id="7-a-whole-program-for-a-board">7. A whole program for a board</h2>
+<p>A lamp with one button: off, dim, bright, and off again. Meanwhile a small light blinks, to show that the board is
+alive. The project file, <code>lamp.toml</code>, says what is joined to which pin of a Raspberry Pi Pico. A pin is a contact at the
+edge of the board that the program can read or switch:</p>
+<pre>libraries = [&quot;button&quot;]
+
+<b>[devices]</b>
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+led = &quot;GP15&quot;
+small = &quot;LED&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;alive&quot;</pre>
+<p>The program, <code>lamp.sml</code>:</p>
+<pre><b>datatype</b> lamp = Off | Dim <b>of</b> int | Bright
+
+<b>fun</b> next Off = Dim 10
+  | next (Dim _) = Bright
+  | next Bright = Off
+
+<b>fun</b> percent Off = 0
+  | percent (Dim level) = level
+  | percent Bright = 100
+
+<i>(* The LED is on for a part of each millisecond, too fast for an eye to see.</i>
+<i>   The two numbers are nanoseconds: a whole millisecond, and the part of it. *)</i>
+<b>fun</b> shine (led, lamp) = ignore (Pwm.set (led, 1000000, percent lamp * 10000))
+
+<b>fun</b> run (button, led, state, lamp) =
+  <b>let</b>
+    <b>val</b> state = Button.step (state, Button.down button)
+    <b>val</b> lamp = <b>if</b> Button.pressed state <b>then</b> next lamp <b>else</b> lamp
+  <b>in</b>
+    shine (led, lamp);
+    Process.sleep (Time.fromMilliseconds 10);
+    run (button, led, state, lamp)
+  <b>end</b>
+
+<b>fun</b> main {button : Pin.input, led : Pwm.output} =
+  run (button, led, Button.released, Off)
+
+<b>fun</b> blink (small, lit) =
+  ( Pin.set (small, lit)
+  ; Process.sleep (Time.fromMilliseconds 500)
+  ; blink (small, <b>not</b> lit) )
+
+<b>fun</b> alive {small : Pin.output} = blink (small, true)</pre>
+<ul>
+<li>What stands in the braces of <code>main</code> is what it asks for. It is handed the two pins that the project file gives those
+names. Another board has another project file, and the program stays. <code>alive</code> cannot touch the LED: nobody handed it
+over.</li>
+<li><code>let ... in ... end</code> names values on the way, between <code>let</code> and <code>in</code>, and then does the steps between <code>in</code> and <code>end</code>.</li>
+<li><code>val lamp = ...</code> changes no value. It makes a new one and calls it <code>lamp</code> too, and from there on the name means the
+new one. The next round is handed that.</li>
+<li><code>Dim _</code> fits a lamp dimmed to any level. The <code>_</code> says that the level is not needed.</li>
+<li>A button's metal bounces, so one press looks like several. <code>Button.step</code>, from a library, looks through that.</li>
+<li><code>Pwm.set</code> answers with an <code>Ok</code> or an <code>Err</code>, since a board cannot make every wave. <code>ignore</code> says that nobody looks at
+it.</li>
+</ul>
+<p><a href="../tutorials/first-steps/a-button/">A button</a> shows how the button and the LED are joined.</p>
+<h2 id="what-is-harder-here">What is harder here</h2>
+<ul>
+<li><b>The first run comes later.</b> Python runs a half-finished program up to its first mistake. Here every branch has to
+fit first, also the one that you would not have tried today.</li>
+<li><b>Whole numbers end.</b> An <code>int</code> goes up to 2147483647, and a sum past that stops the process. Python's have no end.</li>
+<li><b>A loop hands on all that changes.</b> With six such values, each round names six. There is <a href="piece-by-piece/#values-that-change">a value that can be
+changed</a>, <code>ref</code>, for the few places where that reads better.</li>
+<li><b>There is no prompt</b> at which you try one line. You change the program and run it.</li>
+<li><b>Python has a library for everything.</b> Here there is one for <a href="../reference/libraries/">each of these parts</a>. For any other you
+write it yourself, from the maker's papers.</li>
+</ul>
+<h2 id="where-to-go-on">Where to go on</h2>
+<p>Four chapters take one idea each, with a program for a light that you change, and that you break on purpose:</p>
+<ol>
+<li><a href="a-program-and-its-board/">A program and its board</a></li>
+<li><a href="a-name-keeps-its-value/">A name keeps its value</a></li>
+<li><a href="functions-and-types/">Functions, and types that you do not write</a></li>
+<li><a href="cases/">Cases in the place of classes</a></li>
+</ol>
+<p>Or go your own way:</p>
+<ul>
+<li><a href="piece-by-piece/">The language, piece by piece</a> has every piece with a short program. Its table <a href="piece-by-piece/#coming-from-another-language">Coming from another
+language</a> has what you would write out of habit, what the compiler
+answers, and what to write here.</li>
+<li><a href="../tutorials/first-steps/first-blink/">The first blink</a> puts a program on a Raspberry Pi Pico. <a href="../boards/">The boards</a> has the
+page for another one.</li>
+<li>You know Standard ML or OCaml: <a href="from-standard-ml/">Coming from Standard ML</a> says what is left out and what is new.</li>
+<li><a href="regions-and-locality/">Regions and locality</a> is for later, when a program has to spare its memory.</li>
+<li>To look things up, take <a href="../reference/">the reference</a>.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../">Run a program in the page</a></p>
+  <p><a href="../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

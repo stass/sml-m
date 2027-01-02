@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button that switches a light, on a Raspberry Pi Pico | SML/M</title>
+<meta name="description" content="Wire a push button to a Raspberry Pi Pico and let it switch an LED on and off.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/a-button/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#4-a-button">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#join-the-button">Join the button</a></li>
+<li><a href="#a-new-program">A new program</a></li>
+<li><a href="#one-press-one-change">One press, one change</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="4-a-button">4. A button</h1>
+<p>At the end of this page each press of a button switches the light on or off.</p>
+<h2 id="join-the-button">Join the button</h2>
+<p>Unplug the Pico. The LED stays where it is. Push the button into the breadboard below the Pico, across the gap in the
+middle, so that its legs stand in different rows, and join it:</p>
+<div class="table"><table><thead><tr><th>Join</th><th>To</th></tr></thead>
+<tbody><tr><td><code>GP14</code>, pin 19: left side, the second from the bottom</td><td>one leg of the button</td></tr>
+<tr><td>the button's leg diagonally across</td><td><code>GND</code>, pin 13: left side, the eighth from the bottom</td></tr></tbody></table></div>
+<p>A button of this kind has four legs, joined in pairs. Two legs that are diagonal to each other are never
+one pair, so those two are always right. No resistor is needed. Plug the Pico in again.</p>
+<h2 id="a-new-program">A new program</h2>
+<pre>cd ~
+smlm new switch
+cd switch</pre>
+<p><code>smlm new</code> writes the blinking program into every new directory. Replace all of it. First what is wired,
+in <code>switch.toml</code>:</p>
+<pre>libraries = [&quot;button&quot;]
+
+<b>[devices]</b>
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+lamp = &quot;GP15&quot;</pre>
+<ul>
+<li><code>libraries</code> names a collection of ready-made steps that this program uses. This one knows about buttons.
+The line stands above <code>[devices]</code>.</li>
+<li><code>pull = &quot;up&quot;</code> keeps the pin at &quot;on&quot; as long as nobody presses. The button joins the pin to <code>GND</code>, which
+is &quot;off&quot;. So a pressed button is &quot;off&quot;, and the library turns that around for you.</li>
+</ul>
+<p>Then the program, in <code>switch.sml</code>:</p>
+<pre><b>fun</b> run (button, lamp) =
+  (Pin.set (lamp, Button.down button);
+   Process.sleep (Time.fromMilliseconds 10);
+   run (button, lamp))
+
+<b>fun</b> main {button : Pin.input, lamp : Pin.output} = run (button, lamp)</pre>
+<pre>smlm run</pre>
+<p>The light is on while you hold the button.</p>
+<p><code>Button.down button</code> is a question: is the button down? The answer is <code>true</code> or <code>false</code>, and that is just
+what <code>Pin.set</code> wants to know. So the light does what the button does. Then the program waits for a hundredth of
+a second, and asks again. A pin that is asked is a <code>Pin.input</code>.</p>
+<h2 id="one-press-one-change">One press, one change</h2>
+<p>Now a press should switch the light on, and the next press should switch it off. For that the program has
+to remember something: whether the light is on. Replace the program in <code>switch.sml</code>:</p>
+<pre><b>fun</b> run (button, lamp, state, lit) =
+  <b>let</b>
+    <b>val</b> state = Button.step (state, Button.down button)
+    <b>val</b> lit = <b>if</b> Button.pressed state <b>then</b> <b>not</b> lit <b>else</b> lit
+  <b>in</b>
+    Pin.set (lamp, lit);
+    Process.sleep (Time.fromMilliseconds 10);
+    run (button, lamp, state, lit)
+  <b>end</b>
+
+<b>fun</b> main {button : Pin.input, lamp : Pin.output} =
+  run (button, lamp, Button.released, false)</pre>
+<pre>smlm run</pre>
+<p>What is new:</p>
+<ul>
+<li><b><code>val</code> gives a name to a value</b>, as <code>fun</code> gives one to steps. The names between <code>let</code> and <code>in</code> can be
+used in the steps between <code>in</code> and <code>end</code>.</li>
+<li><b><code>if ... then ... else ...</code> chooses.</b> If the button was pressed, <code>lit</code> is now <code>not lit</code>, the opposite of
+what it was. If not, it stays as it was.</li>
+<li><b>To remember is to hand on.</b> <code>run</code> works on <code>lit</code>. At its end it begins again with the new <code>lit</code>, so the
+next turn knows it. The first turn gets <code>false</code> from <code>main</code>: at the start the light is off.</li>
+<li><code>state</code> is what the library remembers of the button, at first <code>Button.released</code>: nobody holds it. The metal in a button bounces: at one press it
+touches several times. <code>Button.step</code> looks through that, and <code>Button.pressed</code> is <code>true</code> once for each press.</li>
+</ul>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td>The light is on all the time, and a press changes nothing</td><td>The two wires of the button are on legs of one pair. Take two that are diagonal</td></tr>
+<tr><td>The light stays dark at a press</td><td>A wire is in the wrong row. Count the pins again from the bottom</td></tr>
+<tr><td>A message with <code>above every table</code> in it</td><td>The line <code>libraries = [&quot;button&quot;]</code> is missing in <code>switch.toml</code>, or it is not at the top</td></tr></tbody></table></div>
+<p>Next: <a href="../two-things-at-once/">Two things at once</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

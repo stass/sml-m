@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download SML/M, and the file for each board | SML/M</title>
+<meta name="description" content="Which computers SML/M runs on, which firmware file is for which board, how to build it yourself, and what to do when a board no longer answers.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/download/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-download-and-the-file-for-each-board">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../" aria-current="true">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#is-there-one-for-your-computer">Is there one for your computer?</a></li>
+<li><a href="#which-file-is-for-your-board">Which file is for your board</a></li>
+<li><a href="#when-the-copy-to-the-board-was-cut">When the copy to the board was cut</a></li>
+<li><a href="#what-macos-says-of-the-programs">What macOS says of the programs</a></li>
+<li><a href="#on-linux">On Linux</a></li>
+<li><a href="#make-the-file-yourself">Make the file yourself</a></li></ul></details></div>
+  <article>
+<h1 id="the-download-and-the-file-for-each-board">The download, and the file for each board</h1>
+<p>How to fetch SML/M and unpack it is told on <a href="../../tutorials/first-steps/first-blink/#1-get-smlm">the first page of the guide</a>.
+This page has the rest: which computers it runs on, which file is for which board, what to do when the way to the
+board was cut, and what macOS says of the programs.</p>
+<h2 id="is-there-one-for-your-computer">Is there one for your computer?</h2>
+<div class="table"><table><thead><tr><th>Your computer</th><th></th></tr></thead>
+<tbody><tr><td>A Mac with macOS 14 or later</td><td>Yes, though we have <a href="#on-macos-14-and-15">tried it only on macOS 26</a>. Type <code>uname -m</code> in the terminal: a file whose name ends in <code>arm64</code> is for a Mac that answers <code>arm64</code>, and one that ends in <code>x86_64</code> for a Mac that answers that</td></tr>
+<tr><td>A Mac with an earlier macOS</td><td>Not yet</td></tr>
+<tr><td>Linux, FreeBSD</td><td>Not yet. The programs can be <a href="#on-linux">built from source</a></td></tr>
+<tr><td>Windows</td><td>No</td></tr></tbody></table></div>
+<h3 id="on-macos-14-and-15">On macOS 14 and 15</h3>
+<p>The programs are built for macOS 14 and later, and each part of them is checked for that. We had no Mac with macOS 14 or
+15 to start them on: everything was tried on macOS 26. If a program does not start on yours, or stops with words about a
+symbol or a library that is not found, please tell us which macOS you have and what it said.</p>
+<h2 id="which-file-is-for-your-board">Which file is for your board</h2>
+<p>A board gets SML/M once, by a file from the directory <code>firmware</code>. Your own programs come
+after that with <code>smlm run</code>. Each page takes you from the board in its box to a first
+program that runs on it.</p>
+<div class="table"><table><thead><tr><th>Board</th><th>File in <code>firmware/</code></th><th>Go on at</th><th>Tried on a board</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico or Pico W</td><td><code>smlmicro-0.1-dev-pico.uf2</code></td><td><a href="../../tutorials/first-steps/">The guide</a></td><td>Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried</td></tr>
+<tr><td>Adafruit KB2040, experimental</td><td><code>smlmicro-0.1-dev-kb2040.uf2</code></td><td><a href="../../tutorials/first-steps/">The guide</a>, with the changes <a href="#the-guide-with-a-kb2040-or-a-feather">below</a></td><td>Programs that switch four of its pins run, with a firmware made for measuring</td></tr>
+<tr><td>Adafruit Feather RP2040 DVI, experimental</td><td><code>smlmicro-0.1-dev-feather-rp2040-dvi.uf2</code></td><td>the same</td><td>Its color LED burns as a candle, shows colored sparks and goes through the rainbow, by eye. A program for its red LED runs; what that LED showed was not written down</td></tr>
+<tr><td>BBC micro:bit V2</td><td><code>smlmicro-0.1-dev-microbit.hex</code></td><td><a href="../microbit/">The micro:bit</a></td><td>Programs run, and its motion sensor works. Over Bluetooth a laptop read <code>battery</code>, and another board connected to <code>thermometer</code>. Nobody has watched its lights yet</td></tr>
+<tr><td>BBC micro:bit V2, for programs with Bluetooth</td><td><code>smlmicro-0.1-dev-microbit-bluetooth.hex</code></td><td><a href="../microbit/">The micro:bit</a></td><td>Programs run, and its motion sensor works. Over Bluetooth a laptop read <code>battery</code>, and another board connected to <code>thermometer</code>. Nobody has watched its lights yet</td></tr>
+<tr><td>Nordic nRF52840 Dongle</td><td><code>smlmicro-0.1-dev-nrf52840-dongle.hex</code></td><td><a href="../nrf52840-dongle/">The Dongle</a></td><td><code>blink</code> runs. Over Bluetooth a laptop read <code>battery</code> and set the color of <code>rgb_lamp</code>, whose light nobody has watched yet</td></tr>
+<tr><td>Nordic nRF54L15-PDK</td><td><code>smlmicro-0.1-dev-nrf54l15-pdk.hex</code></td><td><a href="../nrf54l15-pdk/">The nRF54L15-PDK</a></td><td>Programs run. <code>lamp</code> says that it sends over Bluetooth, but no other device has received it yet</td></tr>
+<tr><td>Raspberry Pi Pico 2</td><td><code>smlmicro-0.1-dev-pico2.uf2</code></td><td><a href="../pico-2/">The Pico 2</a></td><td><code>blink</code> runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet</td></tr>
+<tr><td>Pimoroni Interstate 75 W with an RP2350</td><td><code>smlmicro-0.1-dev-interstate75w.uf2</code></td><td><a href="../interstate-75-w/">The Interstate 75 W</a></td><td><code>flames</code> burns on a panel of 64 by 32 LEDs, and an earlier form of the tutorial's Asteroids-style game ran on it, so far with a test firmware and not with a file of the download</td></tr>
+<tr><td>LilyGO T-Deck or T-Deck Plus, not the T-Deck Pro</td><td><code>smlmicro-0.1-dev-t-deck.bin</code></td><td><a href="../t-deck/">The T-Deck</a></td><td><code>smlm install</code> works on a T-Deck Plus, its keyboard, trackball and screen work, and the game <code>wall</code> was played on it</td></tr></tbody></table></div>
+<p><b>What the last column leaves out is not tried.</b> <a href="../tried/">The whole list</a> has every example, library and
+part too. The Pico 2 and the Interstate 75 W have a second file each, <code>smlmicro-0.1-dev-pico2-riscv.uf2</code> and
+<code>smlmicro-0.1-dev-interstate75w-riscv.uf2</code>: <a href="../pico-2/#what-the-chip-has-and-smlm-does-not-use">the Pico 2's page</a> says what it is for.</p>
+<p>Take the file of your own board and no other. Boards that look alike have their pins in
+other places, and a file for another board may drive a pin that is joined to something
+else on yours.</p>
+<p>To see that the files are whole, type this in SML/M's directory. It says <code>OK</code> for each:</p>
+<pre>(cd firmware &amp;&amp; shasum -a 256 -c SHA256SUMS)</pre>
+<h3 id="the-guide-with-a-kb2040-or-a-feather">The guide with a KB2040 or a Feather</h3>
+<p>The steps are those of the guide, with this board's file in the place of the Pico's. The pins have other names and
+places: take those that are printed beside them, on the KB2040 <code>D7</code> and <code>D5</code> for the light and the button, on the
+Feather <code>9</code> and <code>5</code>. On the KB2040 the button to hold is printed BOOT. A screen goes to the pads <code>SDA</code> and <code>SCL</code>, and
+its power is <code>3V</code>. For the sensor of page 6 take another pad that is free, such as <code>D6</code> on the KB2040 and <code>6</code> on the
+Feather, and write its name for <code>GP17</code>; for the buzzer of page 8 one more, for <code>GP16</code>.</p>
+<h2 id="when-the-copy-to-the-board-was-cut">When the copy to the board was cut</h2>
+<p>The cable came out, or the computer went to sleep, while the file was on its way to the
+board. The board is not broken. It may do nothing, or run what it had before. Do not drag
+the file a second time as things are: start again from the beginning. These steps follow from
+how the boards take a file; we have not pulled the cable on each of them.</p>
+<ul>
+<li><b>KB2040, Pico, Feather, Pico 2, Interstate 75 W:</b> unplug the board, hold its button BOOT
+or BOOTSEL down, plug it in, let go, and give it the file again.</li>
+<li><b>micro:bit:</b> unplug it, plug it in without holding its button, and drag the file onto
+the drive MICROBIT again.</li>
+<li><b>nRF52840 Dongle:</b> unplug it and plug it in. If the light does not pulse red, press RESET.
+Then write the file again with Nordic's program.</li>
+<li><b>nRF54L15-PDK:</b> unplug it, plug it in, and write the file again with the tool that you used.</li>
+<li><b>T-Deck:</b> if the cable is out, plug it in. Do not press RST or use the board. Type <code>smlm install</code> again as before,
+until it says that SML/M is installed. <a href="../t-deck/#2-install">Its page</a> says what else to do.</li>
+</ul>
+<p>The program that you had on the board is gone then, and <code>smlm run</code> puts it back. The files
+on your computer are not touched.</p>
+<h2 id="what-macos-says-of-the-programs">What macOS says of the programs</h2>
+<p>SML/M's programs are not signed with an Apple developer's account. macOS does not
+know them, and says so when they came through a browser: a browser marks each file that it
+fetches, the programs that come out of the file have the mark too, and macOS refuses to
+start a program that is marked and not signed. That message is about the missing
+signature. It does not say that something was found in the program.</p>
+<p>A file that <code>curl</code> fetched has no mark, and its programs start.</p>
+<p>If you used the browser, delete the file and the directory, and <a href="../../tutorials/first-steps/first-blink/#1-get-smlm">fetch it in the terminal</a>. The other
+way is through macOS's settings: start the program, let macOS refuse it, open System Settings, then
+Privacy &amp; Security, press Open Anyway, and give your password. You may have to do it for each
+of the four programs and once more for a library. We have not tried that way. Apple
+<a href="https://support.apple.com/guide/mac-help/mh40616">warns against it</a>, and rightly: do it only for a
+file whose origin you know.</p>
+<h2 id="on-linux">On Linux</h2>
+<p>There is no file for Linux yet, and no board has been tried on it. For whoever builds the
+programs from source: Linux keeps USB devices and serial ports from a person's programs until
+a rule allows them. <code>make linux-device-rule</code> writes the rule, a file named <code>60-smlmicro.rules</code>,
+and says where. In the directory with that file:</p>
+<pre>sudo cp 60-smlmicro.rules /etc/udev/rules.d/
+sudo udevadm control --reload</pre>
+<p>Then unplug the board and plug it in. The rule is for whoever sits at the computer, and for
+the devices alone that <code>smlm</code> looks for. It also keeps ModemManager, which many a Linux has,
+from asking your board whether it is a modem.</p>
+<h2 id="make-the-file-yourself">Make the file yourself</h2>
+<p>This is for somebody who has built programs from source before. If you have not, ask such a
+person to do it for you, on a Mac with the same kind of processor as yours. It takes the tools
+under &quot;Building and checking&quot; in the repository's README, Python 3.13 or 3.14, and the
+<a href="https://github.com/arm/arm-toolchain/releases">Arm Toolchain for Embedded</a> (here in
+<code>~/toolchains/ATfE-23.1.0</code>). In a copy of the repository:</p>
+<pre>brew install picotool
+eval $(opam env)
+make fetch fetch-zephyr fetch-esp32s3 fetch-riscv32 fetch-archive BUILD=&quot;$HOME/smlmicro-build&quot;
+make archive-ocaml BUILD=&quot;$HOME/smlmicro-build&quot;
+make archive BUILD=&quot;$HOME/smlmicro-build&quot; CC=&quot;$(brew --prefix llvm)/bin/clang&quot; \
+    ARM_TOOLCHAIN=&quot;$HOME/toolchains/ATfE-23.1.0&quot;</pre>
+<p><code>make archive-ocaml</code> fetches OCaml's source and builds it for macOS 14, which takes some minutes; once is enough.</p>
+<p>The last line that <code>make archive</code> prints has 64 digits and letters and the file's name, <code>smlmicro-...tar.gz</code>. Copy the file to
+the home directory, and go on <a href="../../tutorials/first-steps/first-blink/#1-get-smlm">in the guide</a> behind its line <code>curl</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

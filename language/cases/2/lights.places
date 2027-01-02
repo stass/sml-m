@@ -1,0 +1,7 @@
+lights.toml
+need 3 Pin.output green LED
+need 2 Pin.output red GP15
+class 0 1 main
+size 0 44 stack_bytes
+size 0 89044 heap_space_bytes
+size 0 1024 scratch_bytes

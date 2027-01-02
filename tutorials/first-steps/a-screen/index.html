@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Show the temperature on an SSD1306 OLED screen | SML/M</title>
+<meta name="description" content="Join a small SSD1306 OLED screen to a Raspberry Pi Pico and let it show the room's temperature by itself.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/a-screen/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#7-a-screen">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#join-the-screen">Join the screen</a></li>
+<li><a href="#hello">Hello</a></li>
+<li><a href="#the-room-on-the-screen">The room on the screen</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="7-a-screen">7. A screen</h1>
+<p>At the end of this page a small screen shows the temperature and the humidity, and the Pico needs no computer
+for it.</p>
+<h2 id="join-the-screen">Join the screen</h2>
+<p><b>Again <code>3V3</code>, and never <code>VBUS</code> or <code>VSYS</code>.</b></p>
+<p>Unplug the Pico. <b>Read the names beside the screen's four pins first.</b> On some of these screens <code>GND</code> and
+<code>VCC</code> have changed places, and a screen that gets its power the wrong way round can be destroyed.</p>
+<div class="table"><table><thead><tr><th>The screen's pin</th><th>To</th></tr></thead>
+<tbody><tr><td><code>GND</code></td><td><code>GND</code>, pin 38: right side, the third from the top</td></tr>
+<tr><td><code>VCC</code> or <code>VDD</code></td><td><code>3V3</code>, pin 36: right side, the fifth from the top, where the sensor's wire is too</td></tr>
+<tr><td><code>SDA</code></td><td><code>GP4</code>, pin 6: left side, the sixth from the top</td></tr>
+<tr><td><code>SCL</code> or <code>SCK</code></td><td><code>GP5</code>, pin 7: left side, the seventh from the top</td></tr></tbody></table></div>
+<p>If the row of <code>3V3</code> has no free hole, join it with a wire to an empty row, and put both parts there.</p>
+<h2 id="hello">Hello</h2>
+<pre>cd ~
+smlm new hello
+cd hello</pre>
+<p><code>hello.toml</code>:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p><code>I2C</code> is the name of a way to join parts by two wires, here <code>GP4</code> and <code>GP5</code>. Several parts can share them, so
+each has a number, its address. Most of these screens have the number <code>0x3C</code>.</p>
+<p><code>hello.sml</code>:</p>
+<pre><b>fun</b> main {oled : I2c.device} =
+  <b>let</b> <b>val</b> screen = Screen.create oled <b>in</b>
+    Screen.print (screen, &quot;Hello!&quot;)
+  <b>end</b></pre>
+<pre>smlm run</pre>
+<pre>The program came to its end. The board is ready.</pre>
+<p>The screen says <code>Hello!</code>:</p>
+<pre>Hello!</pre>
+<p>This program does not begin again, so it ends. The word stays on the screen. <code>Screen.create oled</code> makes a
+screen of the part, and <code>Screen.print</code> writes a text on it, in the place of what was there.</p>
+<h2 id="the-room-on-the-screen">The room on the screen</h2>
+<p>Now the sensor and the screen together. <code>hello.toml</code>:</p>
+<pre>libraries = [&quot;dht11&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+climate = { at = &quot;PULSES&quot;, line = &quot;GP17&quot; }
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p><code>hello.sml</code>:</p>
+<pre><b>fun</b> words climate =
+  Int.toString (Dht11.celsius climate) ^ &quot; °C\n&quot; ^ Int.toString (Dht11.percent climate) ^ &quot; %&quot;
+
+<b>fun</b> run (climate, screen) =
+  (Screen.print (screen, words climate);
+   run (climate, screen))
+
+<b>fun</b> main {climate : Dht11.sensor, oled : I2c.device} =
+  run (climate, Screen.create oled)</pre>
+<pre>smlm run</pre>
+<p>The sign <code>°</code> is on the keyboard of a Mac: with an American one hold Shift and Option and press 8. You can also leave
+it out.</p>
+<p>After four seconds the screen shows, for example:</p>
+<pre>26 °C
+33 %</pre>
+<ul>
+<li><code>words</code> makes a text of the two numbers. What a <code>fun</code> works out can be used like any other value.</li>
+<li><code>\n</code> in a text begins a new line.</li>
+</ul>
+<p>Now unplug the Pico from the computer and plug it into a phone charger. That is a thermometer, and you made
+it.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td><code>no screen answers: look at its four wires</code></td><td>Look at the four wires. Then try <code>address = 0x3D</code></td></tr>
+<tr><td>Random dots, or a picture that is shifted to one side</td><td>The screen has another chip, often an SH1106, which this library does not know</td></tr>
+<tr><td>The first program works, and the second shows nothing</td><td>The sensor does not answer. The terminal says so: see <a href="../a-sensor/#when-the-sensor-does-not-answer">page 6</a></td></tr></tbody></table></div>
+<p>Next: <a href="../where-to-go-next/">Where to go next</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

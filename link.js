@@ -88,8 +88,11 @@ async function half(piece, isCompressed, most) {
         return "not_text";
     }
 }
+// Whether this is a link to a program, sound or damaged, and no place in a page and no
+// program's name.
+export const isLink = (fragment) => fragment.includes(constants.linkSeparator);
 export async function read(fragment) {
-    if (!fragment.includes(constants.linkSeparator))
+    if (!isLink(fragment))
         return "no_program";
     if (fragment.length > constants.linkChars)
         return "too_long";

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a small game on an OLED screen, step by step | SML/M</title>
+<meta name="description" content="Build a game with a ball and a bat in four steps, then a snake, a ship among rocks, a road race and more, on a Raspberry Pi Pico, a micro:bit or a T-Deck.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/small-games/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#a-small-game-on-a-small-screen">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../" aria-current="true">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#choose-a-game">Choose a game</a></li>
+<li><a href="#what-you-need-for-the-first-game">What you need for the first game</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#1-a-ball-that-moves">1. A ball that moves</a></li>
+<li><a href="#2-a-bat-that-follows-two-buttons">2. A bat that follows two buttons</a></li>
+<li><a href="#3-the-ball-bounces">3. The ball bounces</a></li>
+<li><a href="#4-a-score-and-one-game-after-another">4. A score, and one game after another</a></li>
+<li><a href="#what-makes-a-frame-dear">What makes a frame dear</a></li>
+<li><a href="#change-it-for-fun">Change it for fun</a></li>
+<li><a href="#a-snake">A snake</a></li>
+<li><a href="#a-game-with-one-button-and-a-buzzer">A game with one button and a buzzer</a></li>
+<li><a href="#a-ship-among-rocks">A ship among rocks</a></li>
+<li><a href="#a-road-that-bends">A road that bends</a></li>
+<li><a href="#a-game-in-color-on-the-t-deck">A game in color, on the T-Deck</a></li>
+<li><a href="#a-game-that-you-tilt-on-the-microbit">A game that you tilt, on the micro:bit</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="a-small-game-on-a-small-screen">A small game on a small screen</h1>
+<p>A ball falls, and you keep it in the air with a bat. This page builds that game in four steps. Each
+step is a whole program that shows something. Behind them come a snake, which a micro:bit plays too, with
+nothing wired; a game with one button; a ship among rocks; a road that bends; a game in color on the
+T-Deck; one that is played by tilting a micro:bit; and what to know of a moving picture.</p>
+<h2 id="choose-a-game">Choose a game</h2>
+<p>Each game is one of the examples, a program that you can read to its end and change. Look first at what
+you have: a board, and the parts beside it.</p>
+<div class="table"><table><thead><tr><th></th><th>Game</th><th>Board and parts</th><th>Your hands</th><th>Sound</th></tr></thead>
+<tbody><tr><td><img src="../../pictures/catch.svg" alt="A ball above a bat"></td><td><a href="#1-a-ball-that-moves"><b>Catch</b></a>: keep a ball in the air with a bat. <a href="https://github.com/stass/sml-m/blob/master/examples/catch/catch.sml"><code>examples/catch</code></a></td><td>Raspberry Pi Pico, the small screen, two buttons</td><td>Two buttons: left and right</td><td>None, until you <a href="#change-it-for-fun">add a buzzer</a></td></tr>
+<tr><td><img src="../../pictures/snake.svg" alt="A snake of five squares and an apple"></td><td><a href="#a-snake"><b>Snake</b></a>: eat apples and grow, and do not bite yourself. <a href="https://github.com/stass/sml-m/blob/master/examples/snake/snake.sml"><code>examples/snake</code></a></td><td>Raspberry Pi Pico, the small screen, two buttons</td><td>Two buttons: turn left and turn right</td><td>None</td></tr>
+<tr><td><img src="../../pictures/snake_leds.svg" alt="A snake of six LEDs and an apple"></td><td><a href="#the-snake-on-a-microbit"><b>Snake</b></a> on 25 LEDs. <a href="https://github.com/stass/sml-m/blob/master/examples/snake_leds/snake_leds.sml"><code>examples/snake_leds</code></a></td><td>BBC micro:bit V2, nothing else</td><td>Its buttons <code>A</code> and <code>B</code>: turn left and turn right</td><td>None</td></tr>
+<tr><td><img src="../../pictures/gaps.svg" alt="A flier between two walls"></td><td><a href="#a-game-with-one-button-and-a-buzzer"><b>Gaps</b></a>: fly through the gaps in the walls. <a href="https://github.com/stass/sml-m/blob/master/examples/gaps/gaps.sml"><code>examples/gaps</code></a></td><td>Raspberry Pi Pico, the small screen, one button, a buzzer</td><td>One button: up</td><td>A beep for each wall, and a fall of notes at the end</td></tr>
+<tr><td><img src="../../pictures/rocks.svg" alt="A ship and four rocks"></td><td><a href="#a-ship-among-rocks"><b>Rocks</b></a>: shoot the rocks before one hits your ship. <a href="https://github.com/stass/sml-m/blob/master/examples/rocks/rocks.sml"><code>examples/rocks</code></a></td><td>Raspberry Pi Pico, the small screen, four buttons, a buzzer</td><td>Four buttons: turn left, turn right, push, shoot</td><td>A sound for each shot and for each hit</td></tr>
+<tr><td><img src="../../pictures/bends.svg" alt="A car on a road, and another one ahead"></td><td><a href="#a-road-that-bends"><b>Bends</b></a>: stay on the road, and pass the cars ahead. <a href="https://github.com/stass/sml-m/blob/master/examples/bends/bends.sml"><code>examples/bends</code></a></td><td>Raspberry Pi Pico, the small screen, two buttons, a buzzer</td><td>Two buttons: left and right</td><td>A hum that rises with the speed, and three falling notes at the end</td></tr>
+<tr><td><img src="../../pictures/wall.svg" alt="A wall of colored bricks, a ball and a bat"></td><td><a href="#a-game-in-color-on-the-t-deck"><b>Wall</b></a>: break a wall of colored bricks. <a href="https://github.com/stass/sml-m/blob/master/examples/wall/wall.sml"><code>examples/wall</code></a></td><td>LilyGO T-Deck, nothing else</td><td>Its trackball: roll left and right</td><td>A pop for each brick, a click at the bat, a tick at a side, and a tune for a lost ball and for a broken wall</td></tr>
+<tr><td><img src="../../pictures/roll.svg" alt="Two lit LEDs, the marble and the light"></td><td><a href="#a-game-that-you-tilt-on-the-microbit"><b>Roll</b></a>: roll a marble to the light before its time is over. <a href="https://github.com/stass/sml-m/blob/master/examples/roll/roll.sml"><code>examples/roll</code></a></td><td>BBC micro:bit V2, nothing else</td><td>Tilt the board; no button</td><td>None</td></tr></tbody></table></div>
+<p>The small screen is one of 128 by 64 dots with the chip SSD1306 (<a href="../parts/ssd1306/">which screen</a>).</p>
+<p><b>Of these games only Wall has been played on a board</b>, a T-Deck. All are played on a computer that stands in for the
+screen, the buttons and the sensor, each time that SML/M is tested. Each picture is what a game showed
+there, dot by dot. The pictures are files in the directory <code>pictures</code> beside this page, and a browser
+opens them.</p>
+<p><b>What each part lacks for sound:</b></p>
+<ul>
+<li><b>The small screen</b> has no speaker, and neither has the Pico. A passive piezo buzzer costs one more pin,
+and it plays one note at a time (<a href="../../reference/tones/#what-to-wire">what to wire</a>).</li>
+<li><b>The micro:bit V2</b> has a speaker, but programs cannot use it yet, nor play notes on a buzzer
+there. So Snake and Roll are silent.</li>
+<li><b>The T-Deck</b> lacks nothing: it has a speaker of its own, and the library <a href="../../reference/sounds/"><code>sound</code></a> plays on it.</li>
+</ul>
+<h2 id="what-you-need-for-the-first-game">What you need for the first game</h2>
+<p>You have made <a href="../first-steps/first-blink/">an LED blink</a>, and you have</p>
+<ul>
+<li>a Raspberry Pi Pico,</li>
+<li>a breadboard and wires,</li>
+<li>a small screen of 128 by 64 dots with the chip SSD1306, as many kits have it
+(<a href="../parts/ssd1306/">which screen</a>),</li>
+<li>two push buttons.</li>
+</ul>
+<h2 id="the-wiring">The wiring</h2>
+<p>Unplug the USB cable first.</p>
+<p><b>Read the words beside the screen's pins before you join them.</b> On some of these screens <code>GND</code> and
+<code>VCC</code> are the other way round from the picture in the kit's book, and a screen that gets its power
+backwards can be destroyed.</p>
+<p><b>The screen's power comes from <code>3V3</code>, never from <code>VBUS</code> or <code>VSYS</code>.</b> Those two carry about 5 V from the
+USB cable, and 5 V on the screen can destroy the Pico.</p>
+<div class="table"><table><thead><tr><th>Part</th><th>Raspberry Pi Pico</th></tr></thead>
+<tbody><tr><td><code>GND</code> of the screen</td><td><code>GND</code>, pin 38: right side, third from the top</td></tr>
+<tr><td><code>VCC</code> or <code>VDD</code> of the screen</td><td><code>3V3</code>, pin 36: right side, fifth from the top</td></tr>
+<tr><td><code>SDA</code> of the screen</td><td><code>GP4</code>, pin 6: left side, sixth from the top</td></tr>
+<tr><td><code>SCL</code> or <code>SCK</code> of the screen</td><td><code>GP5</code>, pin 7: left side, seventh from the top</td></tr>
+<tr><td>The left button, one leg</td><td><code>GP14</code>, pin 19: left side, second from the bottom</td></tr>
+<tr><td>The right button, one leg</td><td><code>GP15</code>, pin 20: left side, the bottom one</td></tr>
+<tr><td>The other leg of each button</td><td><code>GND</code>, pin 18: left side, third from the bottom</td></tr></tbody></table></div>
+<p>The top of the Pico is its USB socket. A button with four legs has two pairs that are always joined:
+use two legs that stand cornerwise, which is right however the button is turned.</p>
+<h2 id="1-a-ball-that-moves">1. A ball that moves</h2>
+<p>Make a project:</p>
+<pre>smlm new catch
+cd catch</pre>
+<p>Open <code>catch.toml</code>, the project file. Take out what is there and put this in:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<p>Do the same with <code>catch.sml</code>, the program:</p>
+<pre><i>(* A ball that crosses the screen, again and again. *)</i>
+<b>val</b> ballPicture = Screen.picture [&quot;0110&quot;, &quot;1111&quot;, &quot;1111&quot;, &quot;0110&quot;]
+
+<b>fun</b> play (screen, x, y) =
+  ( Screen.frame (screen, [(x, y, ballPicture)])
+  ; play (screen, (x + 2) mod 128, (y + 1) mod 64) )
+
+<b>fun</b> main {oled : I2c.device} = play (Screen.create oled, 0, 0)</pre>
+<p>Type <code>smlm run</code>. A ball crosses the screen from the left top corner downward, and comes in again on the
+other side.</p>
+<p><b>What the words mean.</b></p>
+<ul>
+<li><code>Screen.picture</code> makes a picture of rows of dots: <code>1</code> is a lit dot and <code>0</code> a dark one.</li>
+<li>A moving picture is many still ones, one after another. Each is called a frame, and <code>Screen.frame</code>
+shows one. You hand it a list of things, and the screen then shows these things and nothing else. So
+you never wipe anything away.</li>
+<li>A thing is <code>(x, y, picture)</code>: how many dots the picture is from the left, how many from the <b>top</b>,
+and the picture. When <code>y</code> grows, the thing goes down.</li>
+<li><code>Screen.frame</code> also keeps the time: it comes back a thirtieth of a second after the last time. So
+<code>play</code> goes round thirty times a second, and the ball moves 60 dots to the right in that time.</li>
+<li><code>mod</code> is what remains of a division. <code>(x + 2) mod 128</code> is <code>x + 2</code> as long as that is under 128, and then
+begins at 0 again.</li>
+</ul>
+<h2 id="2-a-bat-that-follows-two-buttons">2. A bat that follows two buttons</h2>
+<p>The project file gets the library <code>button</code> and the two pins:</p>
+<pre>libraries = [&quot;button&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+left = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+right = { at = &quot;GP15&quot;, pull = &quot;up&quot; }</pre>
+<p>It stays like this for steps 3 and 4. The program:</p>
+<pre><i>(* A bat that follows two buttons, and a ball that takes no notice of it. *)</i>
+<b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> ballPicture = Screen.picture [&quot;0110&quot;, &quot;1111&quot;, &quot;1111&quot;, &quot;0110&quot;]
+<b>val</b> batWidth = 24
+<b>val</b> batPicture = Screen.box (batWidth, 3, white)
+
+<b>fun</b> play (screen, left, right, batX, (x, y)) =
+  <b>let</b>
+    <i>(* A button that is held moves the bat, as far as the edge. *)</i>
+    <b>val</b> batX = <b>if</b> Button.down left <b>then</b> Int.max (batX - 3, 0) <b>else</b> batX
+    <b>val</b> batX = <b>if</b> Button.down right <b>then</b> Int.min (batX + 3, 128 - batWidth) <b>else</b> batX
+  <b>in</b>
+    Screen.frame (screen, [(batX, 60, batPicture), (x, y, ballPicture)]);
+    play (screen, left, right, batX, ((x + 2) mod 128, (y + 1) mod 64))
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  play (Screen.create oled, left, right, 52, (0, 0))</pre>
+<p>Hold a button, and the bat moves. The ball flies through it.</p>
+<ul>
+<li><code>Screen.box (24, 3, white)</code> is a picture too: a filled box, 24 dots wide and 3 high.</li>
+<li><code>Button.down left</code> is true while you hold the left button. The program asks once in each frame.</li>
+<li><code>Int.max (batX - 3, 0)</code> is the larger of the two numbers, so the bat never goes past 0.</li>
+<li><code>val batX = ...</code> gives the name <code>batX</code> to the new place. From there on the name means that one.</li>
+</ul>
+<p>If the bat goes the wrong way, exchange <code>&quot;GP14&quot;</code> and <code>&quot;GP15&quot;</code> in the project file.</p>
+<h2 id="3-the-ball-bounces">3. The ball bounces</h2>
+<pre><i>(* A ball that bounces off the bat, the sides and the top. *)</i>
+<b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> ballPicture = Screen.picture [&quot;0110&quot;, &quot;1111&quot;, &quot;1111&quot;, &quot;0110&quot;]
+<b>val</b> batWidth = 24
+<b>val</b> batPicture = Screen.box (batWidth, 3, white)
+
+<b>fun</b> play (screen, left, right, batX, (x, y), (dx, dy)) =
+  <b>let</b>
+    <i>(* A button that is held moves the bat, as far as the edge. *)</i>
+    <b>val</b> batX = <b>if</b> Button.down left <b>then</b> Int.max (batX - 3, 0) <b>else</b> batX
+    <b>val</b> batX = <b>if</b> Button.down right <b>then</b> Int.min (batX + 3, 128 - batWidth) <b>else</b> batX
+    <b>val</b> ball = (x, y, ballPicture)
+    <b>val</b> bat = (batX, 60, batPicture)
+    <b>val</b> isHit = Screen.overlap (ball, bat)
+    <i>(* The ball is 4 dots wide, so at 124 it is at the right edge. *)</i>
+    <b>val</b> dx = <b>if</b> x &lt;= 0 <b>then</b> 2 <b>else</b> <b>if</b> x &gt;= 124 <b>then</b> ~2 <b>else</b> dx
+    <b>val</b> dy = <b>if</b> y &lt;= 0 <b>then</b> 1 <b>else</b> <b>if</b> isHit <b>then</b> ~1 <b>else</b> dy
+  <b>in</b>
+    Screen.frame (screen, [bat, ball]);
+    <b>if</b> y &lt; 64 <b>then</b> play (screen, left, right, batX, (x + dx, y + dy), (dx, dy))
+    <b>else</b> play (screen, left, right, batX, (60, 0), (dx, dy))
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  play (Screen.create oled, left, right, 52, (60, 0), (2, 1))</pre>
+<p>Now you can play. A ball that you miss falls out of the screen, and the next one comes from the top.</p>
+<ul>
+<li><code>(dx, dy)</code> is how far the ball goes in each frame, to the right and down. <code>~2</code> is minus 2, so the
+ball goes to the left.</li>
+<li><code>Screen.overlap (ball, bat)</code> is true when the two things share a dot. It looks at the box around each
+picture, so the dark corners of the ball count too.</li>
+</ul>
+<h2 id="4-a-score-and-one-game-after-another">4. A score, and one game after another</h2>
+<pre><i>(* Keep the ball in the air.  Two buttons move the bat, and each hit is a point. *)</i>
+
+<b>val</b> white = Color.rgb (255, 255, 255)
+<b>val</b> ballPicture = Screen.picture [&quot;0110&quot;, &quot;1111&quot;, &quot;1111&quot;, &quot;0110&quot;]
+<b>val</b> batWidth = 24
+<b>val</b> batPicture = Screen.box (batWidth, 3, white)
+
+<i>(* One frame, and then the next.  Once the ball is lost, this gives the score. *)</i>
+<b>fun</b> play (screen, left, right, batX, (x, y), (dx, dy), score) =
+  <b>let</b>
+    <i>(* A button that is held moves the bat, as far as the edge. *)</i>
+    <b>val</b> batX = <b>if</b> Button.down left <b>then</b> Int.max (batX - 3, 0) <b>else</b> batX
+    <b>val</b> batX = <b>if</b> Button.down right <b>then</b> Int.min (batX + 3, 128 - batWidth) <b>else</b> batX
+    <b>val</b> ball = (x, y, ballPicture)
+    <b>val</b> bat = (batX, 60, batPicture)
+    <i>(* A ball on its way up may still touch the bat.  That is no second hit. *)</i>
+    <b>val</b> isHit = dy &gt; 0 <b>andalso</b> Screen.overlap (ball, bat)
+    <b>val</b> score = <b>if</b> isHit <b>then</b> score + 1 <b>else</b> score
+    <i>(* The ball is 4 dots wide, so at 124 it is at the right edge. *)</i>
+    <b>val</b> dx = <b>if</b> x &lt;= 0 <b>then</b> 2 <b>else</b> <b>if</b> x &gt;= 124 <b>then</b> ~2 <b>else</b> dx
+    <b>val</b> dy = <b>if</b> y &lt;= 0 <b>then</b> 1 <b>else</b> <b>if</b> isHit <b>then</b> ~1 <b>else</b> dy
+  <b>in</b>
+    Screen.frame (screen, [(0, 0, Screen.text (Screen.small, Int.toString score)), bat, ball]);
+    <b>if</b> y &lt; 64 <b>then</b> play (screen, left, right, batX, (x + dx, y + dy), (dx, dy), score)
+    <b>else</b> score
+  <b>end</b>
+
+<i>(* One game after another.  The ball comes from the top, at a place by chance. *)</i>
+<b>fun</b> games (screen, left, right) =
+  <b>let</b> <b>val</b> score = play (screen, left, right, 52, (Random.below 125, 0), (2, 1), 0) <b>in</b>
+    Screen.print (screen, &quot;Game over\nscore &quot; ^ Int.toString score);
+    Process.sleep (Time.fromSeconds 2);
+    games (screen, left, right)
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  games (Screen.create oled, left, right)</pre>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/catch/catch.sml"><code>examples/catch</code></a>. What is new:</p>
+<ul>
+<li>The score is a thing of the frame, as the bat and the ball are. <code>Screen.text</code> makes a picture of a
+text, and <code>Screen.small</code> are its letters, 5 dots wide.</li>
+<li><code>play</code> gives the score back when the ball is lost. <code>games</code> shows it for two seconds and begins again.
+<code>Screen.print</code> makes the whole screen a text, and the next frame takes the whole screen back.</li>
+<li><code>Random.below 125</code> is one of the numbers from 0 to 124, <a href="../../reference/chance/">by chance</a>. On a board it gives the
+same numbers after each start for now, so the first ball always falls from the same place.</li>
+</ul>
+<h2 id="what-makes-a-frame-dear">What makes a frame dear</h2>
+<p><code>Screen.frame</code> compares your things with those of the frame before. It sends the screen only the places
+where a thing came, went, moved or changed. The wires to the screen are slow, so what is sent is what
+costs time:</p>
+<div class="table"><table><thead><tr><th>In a frame</th><th>What it costs</th></tr></thead>
+<tbody><tr><td>A thing that stands still</td><td>Nothing is sent</td></tr>
+<tr><td>A small thing that moves a little: the ball, the bat</td><td>Little. A frame of this game takes about an eighth of its time, by our reckoning</td></tr>
+<tr><td>The whole screen</td><td>32 to 41 thousandths of a second, by what is on it, measured on a Pico W. A frame has 33</td></tr></tbody></table></div>
+<p>So keep what moves small, and as many small things as you like may stand still. A background that slides
+along is the whole screen in each frame, and is too slow. The first frame, and one behind a
+<code>Screen.print</code>, a <code>Screen.show</code> or a <code>Screen.clear</code>, sends the whole screen as well. That happens once,
+and nobody notices. On a T-Deck, whose screen is far larger, it takes about a quarter of a second for a
+wall of bricks, by our reckoning.</p>
+<p>Two more things that make it dear:</p>
+<ul>
+<li><b>A list that changes its order.</b> Things are compared one after the other, so hand them over in the
+same order each time. A new thing goes to the front or to the end. <code>List.map</code>, <code>List.filter</code> and
+<code>List.partition</code> keep the order. <code>List.foldl</code> with <code>::</code> gives a list back turned round. When the next frame
+starts from that list, the order changes in every frame, and things that did not move are sent again.</li>
+<li><b>A slow bus.</b> Without <code>speed = 400000</code> in the project file, sending takes four times as long.</li>
+</ul>
+<p>When a frame takes too long, the game runs slower. Nothing jumps and nothing is left out.</p>
+<p><b>How to see it.</b> This program counts its frames. It has no buttons, so its project file is that of the
+first step:</p>
+<pre>libraries = [&quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }</pre>
+<pre><i>(* How many frames does a second have? *)</i>
+<b>val</b> picture = Screen.box (8, 8, Color.rgb (255, 255, 255))
+
+<i>(* Counts frames until the second is over.  The picture moves by one dot, to and fro. *)</i>
+<b>fun</b> count (screen, second, frames) =
+  <b>if</b> Time.reached second <b>then</b> frames
+  <b>else</b>
+    ( Screen.frame (screen, [(frames mod 2, 0, picture)])
+    ; count (screen, second, frames + 1) )
+
+<b>fun</b> run screen =
+  <b>let</b> <b>val</b> frames = count (screen, Time.deadline (Time.fromSeconds 1), 0) <b>in</b>
+    Log.line (Int.toString frames ^ &quot; frames in this second&quot;);
+    run screen
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device} = run (Screen.create oled)</pre>
+<p><code>smlm run</code> shows a line each second. It says 30, or one or two less: that is the most, and the picture is
+cheap. Now write <code>Screen.box (128, 64, ...)</code> for <code>Screen.box (8, 8, ...)</code>. The whole screen moves, and by
+our reckoning 25 to 28 frames are left. Put your own picture there to see whether it is cheap enough.</p>
+<h2 id="change-it-for-fun">Change it for fun</h2>
+<p>Each of these is a change of the game of step 4. Take out the lines with a <code>-</code> and put in those with a
+<code>+</code>, without the sign. A line without a sign stays as it is, and shows you the place.</p>
+<p><b>A smaller bat.</b></p>
+<pre>-val batWidth = 24
++val batWidth = 12</pre>
+<p><b>A bat that aims.</b> The ball flies to the left from the left end of the bat, to the right from the
+right end, and straight up from the middle. <code>x + 2</code> is the middle of the ball. A ball that goes
+straight up comes down on the same place, so move the bat to send it elsewhere.</p>
+<pre>-    val dx = if x &lt;= 0 then 2 else if x &gt;= 124 then ~2 else dx
++    val dx =
++      if x &lt;= 0 then 2 else if x &gt;= 124 then ~2
++      else if isHit then 5 * (x + 2 - batX) div batWidth - 2 else dx</pre>
+<p><b>A thumb joystick</b> can take the place of the buttons: <a href="../../reference/analog/#a-thumb-joystick">how to wire one, and how far it is
+pushed</a>.</p>
+<p><b>A beep at each hit.</b> Put a passive piezo buzzer between <code>GP16</code>, pin 21, the bottom one of the right
+side, and <code>GND</code>. Read <a href="../../reference/tones/#what-to-wire">what to wire</a> first: another small black buzzer has a coil
+inside, and must not go straight on a pin. In the project file:</p>
+<pre>-libraries = [&quot;button&quot;, &quot;screen&quot;]
++libraries = [&quot;button&quot;, &quot;screen&quot;, &quot;tone&quot;]
+
+ right = { at = &quot;GP15&quot;, pull = &quot;up&quot; }
++speaker = { at = &quot;GP16&quot;, end = &quot;low&quot; }</pre>
+<p>And in the program, where <code>speaker</code> is handed on beside the buttons:</p>
+<pre>-fun play (screen, left, right, batX, (x, y), (dx, dy), score) =
++fun play (screen, left, right, speaker, batX, (x, y), (dx, dy), score) =
+
+   in
++    Tone.set (speaker, if isHit then 880 else 0);
+
+-    if y &lt; 64 then play (screen, left, right, batX, (x + dx, y + dy), (dx, dy), score)
++    if y &lt; 64 then play (screen, left, right, speaker, batX, (x + dx, y + dy), (dx, dy), score)
+
+-fun games (screen, left, right) =
+-  let val score = play (screen, left, right, 52, (Random.below 125, 0), (2, 1), 0) in
++fun games (screen, left, right, speaker) =
++  let val score = play (screen, left, right, speaker, 52, (Random.below 125, 0), (2, 1), 0) in
+
+-    games (screen, left, right)
++    games (screen, left, right, speaker)
+
+-fun main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+-  games (Screen.create oled, left, right)
++fun main {oled : I2c.device, left : Pin.input, right : Pin.input, speaker : Pwm.output} =
++  games (Screen.create oled, left, right, speaker)</pre>
+<p><code>Tone.set</code> starts a tone of 880 hertz, and the next frame makes it silent again.</p>
+<h2 id="a-snake">A snake</h2>
+<p>The snake goes on by itself, and each apple makes it longer. The left button turns it to its left and the
+right one to its right, as if you sat on its head. The wires are those of the game above. Make a
+project of its own for it with <code>smlm new snake</code>, whose project file is that of the game again:</p>
+<pre>libraries = [&quot;button&quot;, &quot;screen&quot;]
+
+<b>[devices]</b>
+oled = { at = &quot;I2C&quot;, address = 0x3C, speed = 400000 }
+left = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+right = { at = &quot;GP15&quot;, pull = &quot;up&quot; }</pre>
+<p>And the program:</p>
+<pre><i>(* A snake that grows with each apple.  It goes on by itself.  One button turns it to its</i>
+<i>   left and the other to its right.  The game ends when it bites itself</i>
+<i>   or fills the screen. *)</i>
+
+<b>val</b> white = Color.rgb (255, 255, 255)
+
+<i>(* The screen is 16 squares wide and 8 high, and a square has 8 by 8 dots.  The pictures</i>
+<i>   have 7 by 7, which leaves a gap between two squares. *)</i>
+<b>val</b> squarePicture = Screen.box (7, 7, white)
+<b>val</b> applePicture = Screen.picture
+  [&quot;0001000&quot;, &quot;0011100&quot;, &quot;0111110&quot;, &quot;1111111&quot;, &quot;0111110&quot;, &quot;0011100&quot;, &quot;0001000&quot;]
+
+<b>fun</b> isOn (snake, thing) = List.exists (<b>fn</b> part =&gt; Screen.overlap (part, thing)) snake
+
+<i>(* A new apple lies in a square by chance, but not on the snake. *)</i>
+<b>fun</b> newApple snake =
+  <b>let</b> <b>val</b> apple = (8 * Random.below 16, 8 * Random.below 8, applePicture) <b>in</b>
+    <b>if</b> isOn (snake, apple) <b>then</b> newApple snake <b>else</b> apple
+  <b>end</b>
+
+<i>(* One frame, and then the next.  The snake is a list of its squares, the head first.</i>
+<i>   When the game is over, this gives the whole snake. *)</i>
+<b>fun</b> play (screen, left, right, snake, (dx, dy), apple, frames, (wasLeft, wasRight)) =
+  <b>let</b>
+    <b>val</b> isLeft = Button.down left
+    <b>val</b> isRight = Button.down right
+    <i>(* One press is one turn, however long the button is held. *)</i>
+    <b>val</b> turnsLeft = isLeft <b>andalso</b> <b>not</b> wasLeft
+    <b>val</b> turnsRight = isRight <b>andalso</b> <b>not</b> wasRight
+    <b>val</b> (dx, dy) =
+      <b>if</b> turnsLeft <b>then</b> (dy, ~dx) <b>else</b> <b>if</b> turnsRight <b>then</b> (~dy, dx) <b>else</b> (dx, dy)
+  <b>in</b>
+    Screen.frame (screen, apple :: snake);
+    <i>(* The snake goes on after six frames, and at once when it turns. *)</i>
+    <b>if</b> frames &lt; 6 <b>andalso</b> <b>not</b> (turnsLeft <b>orelse</b> turnsRight) <b>then</b>
+      play (screen, left, right, snake, (dx, dy), apple, frames + 1, (isLeft, isRight))
+    <b>else</b>
+      <b>let</b>
+        <i>(* What leaves the screen on one side comes in on the other: that is mod. *)</i>
+        <b>val</b> (x, y, _) = List.hd snake
+        <b>val</b> head = ((x + dx) mod 128, (y + dy) mod 64, squarePicture)
+        <b>val</b> isEaten = Screen.overlap (head, apple)
+        <i>(* The last square goes away, but not when there was an apple: so the snake grows. *)</i>
+        <b>val</b> rest = <b>if</b> isEaten <b>then</b> snake <b>else</b> List.take (snake, List.length snake - 1)
+        <b>val</b> grown = head :: rest
+        <i>(* A snake on all 128 squares leaves no place for an apple. *)</i>
+        <b>val</b> isOver = isOn (rest, head) <b>orelse</b> List.length grown = 128
+      <b>in</b>
+        <b>if</b> isOver <b>then</b> grown
+        <b>else</b>
+          play (screen, left, right, grown, (dx, dy), <b>if</b> isEaten <b>then</b> newApple grown <b>else</b> apple,
+                1, (isLeft, isRight))
+      <b>end</b>
+  <b>end</b>
+
+<i>(* One game after another.  A snake begins with three squares and goes to the right.  Both</i>
+<i>   buttons count as held before, so one still held from the last game does not turn it. *)</i>
+<b>fun</b> games (screen, left, right) =
+  <b>let</b>
+    <b>val</b> snake = [(32, 32, squarePicture), (24, 32, squarePicture), (16, 32, squarePicture)]
+    <b>val</b> snake = play (screen, left, right, snake, (8, 0), newApple snake, 1, (true, true))
+  <b>in</b>
+    Screen.print (screen, &quot;Game over\n&quot; ^ Int.toString (List.length snake - 3) ^ &quot; apples&quot;);
+    Process.sleep (Time.fromSeconds 2);
+    games (screen, left, right)
+  <b>end</b>
+
+<b>fun</b> main {oled : I2c.device, left : Pin.input, right : Pin.input} =
+  games (Screen.create oled, left, right)</pre>
+<p>This is <a href="https://github.com/stass/sml-m/blob/master/examples/snake/snake.sml"><code>examples/snake</code></a>.</p>
+<ul>
+<li><b>The snake is a list of things</b>, and so is the frame: <code>apple :: snake</code> is the apple with the whole
+snake behind it. The snake moves by a new head at the front and a last square less at the end. Only
+these two places are sent, for a long snake as for a short one.</li>
+<li><b>A press counts once.</b> <code>wasLeft</code> and <code>wasRight</code> say whether each button was down in the frame before.
+Only a button that is down now, and was not then, turns the snake.</li>
+<li><b>The snake is slower than the frames.</b> It goes on after six of them, but the buttons are asked in each
+one. A press turns the snake at once. Only a tap that is over between two frames is missed.</li>
+</ul>
+<p>To change it: write a smaller number for the <code>6</code>, and the snake is faster.</p>
+<h3 id="the-snake-on-a-microbit">The snake on a micro:bit</h3>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/snake_leds/snake_leds.sml"><code>examples/snake_leds</code></a> is the same game on the 25 LEDs of a
+<a href="../../boards/microbit/">micro:bit V2</a>. Nothing is wired: button <code>A</code> turns the snake to its left and <code>B</code> to its right.
+<a href="https://github.com/stass/sml-m/blob/master/examples/snake_leds/snake_leds.toml">Its project file</a> names the LEDs and the buttons. The game has
+no sound, since programs cannot use that board's speaker yet.</p>
+<ul>
+<li><b>A square is one LED</b>, so the numbers are <code>5</code> and <code>1</code> where the other program has <code>128</code>, <code>64</code> and <code>8</code>.</li>
+<li><b>The apple blinks.</b> An LED is on or off and has one color, so an apple that stood still would look like
+a piece of the snake. The apple is in the list for three frames and left out for three.</li>
+<li><b>The snake is slower.</b> It goes on after twelve frames, since there are only five LEDs to a side.</li>
+<li><b><code>Grid.scroll</code> shows how many apples it ate.</b> The letters of <code>Screen.print</code> are too high for these LEDs.</li>
+</ul>
+<p><a href="../snake-on-a-microbit/">Snake on a micro:bit</a> makes this game from nothing, in five steps that run in the
+page.</p>
+<h2 id="a-game-with-one-button-and-a-buzzer">A game with one button and a buzzer</h2>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/gaps/gaps.sml"><code>examples/gaps</code></a> a flier falls, and each press of the one button lifts
+it. Walls come from the right, each with a gap somewhere, and each wall passed is a point and a beep. It
+is wired as the games above, with the button at <code>GP14</code>, no second one, and a passive piezo buzzer
+between <code>GP16</code> and <code>GND</code> (<a href="../../reference/tones/#what-to-wire">what to wire</a>).
+<a href="https://github.com/stass/sml-m/blob/master/examples/gaps/gaps.toml">Its project file</a> says the same.</p>
+<ul>
+<li><b>The height is in quarters of a dot.</b> A dot more in each frame is a fast fall. A quarter of a dot
+more is one that a finger can follow, and <code>div 4</code> gives the row for the picture.</li>
+<li><b>A wall is two boxes</b>, one above the gap and one below it. <code>Screen.overlap</code> with any of them ends
+the game.</li>
+</ul>
+<p>To change it: a larger <code>gapHeight</code> is an easier game and a larger <code>wallSpeed</code> a harder one. A <code>lift</code>
+further below 0 is a stronger lift.</p>
+<h2 id="a-ship-among-rocks">A ship among rocks</h2>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/rocks/rocks.sml"><code>examples/rocks</code></a> two buttons turn a ship, one pushes it and one
+shoots. A rock that is hit breaks into two smaller ones, and each hit is a point. When no rock is left,
+three faster ones come. The game ends when a rock hits the ship. The screen and the buzzer are wired as
+in the game above, and there are four buttons, each with its other leg on <code>GND</code>:</p>
+<div class="table"><table><thead><tr><th>Button</th><th>Raspberry Pi Pico</th></tr></thead>
+<tbody><tr><td>Turn left</td><td><code>GP14</code>, pin 19: left side, second from the bottom</td></tr>
+<tr><td>Turn right</td><td><code>GP15</code>, pin 20: left side, the bottom one</td></tr>
+<tr><td>Push</td><td><code>GP13</code>, pin 17: left side, fourth from the bottom</td></tr>
+<tr><td>Shoot</td><td><code>GP12</code>, pin 16: left side, fifth from the bottom</td></tr></tbody></table></div>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/rocks/rocks.toml">Its project file</a> says the same.</p>
+<ul>
+<li><b>The ship is sixteen pictures.</b> Each is made of lines (<a href="../../reference/screens/#a-picture-of-lines"><code>Screen.lines</code></a>)
+between the same corners, turned a little further. They are made before the game begins, and a frame
+takes the one of the ship's heading.</li>
+<li><b>The ship drifts.</b> Its speed is two numbers, to the right and down, and a shot has it too. A push adds a little to them
+toward the heading, so a ship that is turned round still flies on as before until it is pushed.</li>
+<li><b>A rock carries its smaller shapes.</b> <code>rockShapes</code> is a list of three. A rock is drawn with the first
+one, its two pieces get the rest of the list, and where nothing is left there are no pieces.</li>
+<li><b>The rocks keep their order.</b> <code>List.partition</code> and <code>List.map</code> keep it, and new rocks go to the front.
+Turned round in each frame, the same list costs a quarter more time.</li>
+<li><b>A sound is a row of pitches</b>, one for each frame: <code>Tone.next</code> sounds the first and gives back the
+rest (<a href="../../reference/tones/">how</a>).</li>
+</ul>
+<p>To change it: a larger number for the <code>20</code> in <code>newShot</code> lets a shot fly further, and a smaller one for
+the <code>3</code> in <code>newRock</code> makes slower rocks. With a <code>2</code> for the <code>1</code> in <code>flyShip</code> a push is twice as strong.</p>
+<h2 id="a-road-that-bends">A road that bends</h2>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/bends/bends.sml"><code>examples/bends</code></a> you drive a road that runs to the horizon. Each bend
+pushes the car to its outer side, and the two buttons steer against that. On the grass the car slows down
+until it stands. The score is the way made, and the game ends at a car ahead. It is wired as the game with
+the ball, with the buttons at <code>GP14</code> and <code>GP15</code>, and has the buzzer of the flier's game, at <code>GP16</code>.
+<a href="https://github.com/stass/sml-m/blob/master/examples/bends/bends.toml">Its project file</a> says the same.</p>
+<ul>
+<li><b>The road is one picture of lines</b>, made anew in each frame with
+<a href="../../reference/screens/#a-picture-of-lines"><code>Screen.lines</code></a>: two edges, and six short lines along the middle. The
+hills are such a picture too, but they are at the top of the program. So they are made when the program is
+built, and they are sent once for each game.</li>
+<li><b>What is far away is small and close together.</b> <code>rowOf</code> turns a distance into a row of the road, and a
+car ahead is drawn about a sixth as wide as the road in that row. The same car moves slowly at the horizon and
+fast near you.</li>
+<li><b>A bend moves the far rows most.</b> <code>middle</code> gives the middle of the road for each row. The number <code>bend</code>
+is how many dots the far end of the road is to the right, or to the left when it is below 0.</li>
+<li><b>The place is in sixteenths of a dot</b>, so that a bend can push the car by less than a dot in a frame.</li>
+<li><b>The road is the lower 24 rows of the screen.</b> All of it is sent in each frame. With 32 as the number
+<code>rows</code> it looks deeper, and by our count there are then a little fewer than thirty frames in a second.</li>
+</ul>
+<p>To change it: a larger <code>steer</code> moves the car faster to the side, and a smaller <code>fastest</code> is an easier
+game. A smaller <code>bendLength</code> brings the next bend sooner.</p>
+<h2 id="a-game-in-color-on-the-t-deck">A game in color, on the T-Deck</h2>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/wall/wall.sml"><code>examples/wall</code></a> a ball breaks a wall of forty colored bricks, and a bat
+keeps it in the air. A game has three balls. It runs on a <a href="../../boards/t-deck/">LilyGO T-Deck</a>, with that
+board's own screen, trackball and speaker, so nothing is wired.
+<a href="https://github.com/stass/sml-m/blob/master/examples/wall/wall.toml">Its project file</a> names the parts. It was played on a T-Deck, with its sounds.</p>
+<ul>
+<li><b>The trackball steers.</b> The sensor of a side changes its level, from high to low or back, once for
+each step of the ball to that side. <code>leftNow &lt;&gt; leftBefore</code> is such a step, and it moves the bat by 12
+dots. The program looks once in each frame, so of the steps of a fast roll some are lost.</li>
+<li><b>The wall is a list.</b> <code>List.partition</code> makes two lists of it: the bricks that the ball touches, and
+those that stay. The score is how many bricks are gone.</li>
+<li><b>The bat aims.</b> The middle of the bat sends the ball straight up, and its ends send it to the side.</li>
+<li><b>What happens has a name, and each name a sound.</b> In a frame the ball may meet the bat, a side or a
+brick, be lost, or break the last brick. <code>play</code> finds out which, and the function <code>noise</code> gives the sound
+for it, so all the game's sounds stand in one place. A brick's pop is higher the higher the brick lies.</li>
+<li><b>The game never waits for a sound.</b> <a href="../../reference/sounds/#two-ways-to-play-it-and-one-to-stop-it"><code>Sound.start</code></a>
+returns at once with a sound of up to a quarter of a second, and none here is longer. A new sound cuts
+off the one before it.</li>
+<li><b>The light comes on last.</b> The T-Deck's screen has a light behind it, which is dark until the first
+picture is there.</li>
+</ul>
+<p>To change it: a larger <code>batStep</code> is a faster bat, a larger <code>batWidth</code> an easier game, and the numbers in
+<code>noise</code> are other sounds.</p>
+<h2 id="a-game-that-you-tilt-on-the-microbit">A game that you tilt, on the micro:bit</h2>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/roll/roll.sml"><code>examples/roll</code></a> a marble rolls to the edge of the board that is lowest,
+and another LED blinks: roll the marble there. Each light reached is a point, and the next one waits for
+nine tenths of the time. When a light has waited in vain, the score moves over the LEDs and a new game
+begins. It runs on a <a href="../../boards/microbit/">BBC micro:bit V2</a>, with that board's own LEDs and motion sensor, so
+nothing is wired. The game has no sound, since programs cannot use that board's speaker yet.
+<a href="https://github.com/stass/sml-m/blob/master/examples/roll/roll.toml">Its project file</a> names the parts.</p>
+<ul>
+<li><b>The LEDs are a screen</b> of 5 by 5 dots (<a href="../../reference/screens/#leds-as-a-screen">LEDs as a screen</a>). The marble
+and the light are both boxes of one dot. The light blinks, so that you can tell them apart.</li>
+<li><b>The tilt is the speed.</b> <code>Lsm303agr.read</code> says how the earth pulls the board to its right edge and
+to its top edge, in thousandths. Each frame adds that to the marble's way, of which 2,000 are one LED,
+so a steeper board rolls it faster. <code>Int.max</code> and <code>Int.min</code> stop it at the edges.</li>
+<li><b>A new light is never under the marble.</b> <code>Random.below 24</code> counts on from the marble's LED, through
+the 24 others.</li>
+</ul>
+<p>To change it: a smaller <code>led</code> is a faster marble, and a smaller number for the <code>90</code> a harder game. If the
+marble rolls uphill on your board, please report it: no board has shown yet which way it goes.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to look at</th></tr></thead>
+<tbody><tr><td>A line such as <code>no screen answers: look at its four wires, then at its address</code></td><td><a href="../../reference/screens/#when-it-does-not-work">The page on screens</a> has each of these lines. The game waits, and goes on when the screen answers</td></tr>
+<tr><td>The bat or the snake never moves to one side</td><td>The wire of that button: one leg goes to its pin and the other to <code>GND</code></td></tr>
+<tr><td>The bat goes to one side by itself</td><td>The two legs of that button are always joined. Use two that stand cornerwise</td></tr>
+<tr><td>One press turns the snake twice</td><td>The button's contacts bounce for longer than a frame. Try another button</td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

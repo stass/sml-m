@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light a NeoPixel (WS2812B) strip or ring | SML/M</title>
+<meta name="description" content="Wire a strip, a ring or a panel of WS2812B color LEDs, often sold as NeoPixels, and give each LED its color.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/color-leds/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#lighting-a-strip-of-color-leds">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#with-the-library-strip">With the library <code>strip</code></a></li>
+<li><a href="#led-by-led">LED by LED</a></li>
+<li><a href="#which-boards">Which boards</a></li>
+<li><a href="#power">Power</a></li></ul></details></div>
+  <article>
+<h1 id="lighting-a-strip-of-color-leds">Lighting a strip of color LEDs</h1>
+<p>A strip is a row of color LEDs of the WS2812B's kind, often sold as NeoPixels: three
+wires go in, and each LED passes on what is meant for those behind it. A panel of such
+LEDs is a strip that is folded. The project file says on which pin it is and how many
+LEDs it has:</p>
+<pre><b>[devices]</b>
+strip = { at = &quot;D5&quot;, pixels = 30 }</pre>
+<p><code>D5</code> is a contact of a KB2040 or a Feather. On a Pico, a Pico W or a Pico 2 write one of theirs, such as <code>&quot;GP15&quot;</code>.</p>
+<h2 id="with-the-library-strip">With the library <code>strip</code></h2>
+<p>The library draws a whole picture with one call. Name it above the tables:</p>
+<pre>libraries = [&quot;strip&quot;]
+
+<b>[devices]</b>
+strip = { at = &quot;D5&quot;, pixels = 30 }</pre>
+<p>This program, <a href="https://github.com/stass/sml-m/blob/master/examples/rainbow/rainbow.sml"><code>examples/rainbow</code></a>, lets a rainbow run
+along the strip. It was seen on a ring of 16 such LEDs at a Raspberry Pi Pico W:</p>
+<pre><b>fun</b> run (strip, step) =
+  ( Strip.draw (strip, <b>fn</b> pixel =&gt; Color.dim (Strip.rainbow step pixel, 40))
+  ; Process.sleep (Time.fromMilliseconds 20)
+  ; run (strip, (step + 1) mod 256) )
+
+<b>fun</b> main {strip : ColorLed.strip} = run (strip, 0)</pre>
+<ul>
+<li><code>Strip.fill (strip, color)</code> gives every LED one color.</li>
+<li><code>Strip.draw (strip, picture)</code> asks the function <code>picture</code> for the color of each LED, by
+its number from 0, and shows them all at once.</li>
+<li><code>Strip.rainbow step</code> is such a function. It comes round every 32 LEDs, and at each step
+the colors move along a little. Write your own beside it:
+<code>fn pixel =&gt; if pixel mod 2 = 0 then Color.rgb (60, 0, 0) else Color.rgb (0, 0, 60)</code>.</li>
+</ul>
+<p>While the strip still sends the picture before, both wait, so the last picture that a
+program draws is the one that you see.</p>
+<h2 id="led-by-led">LED by LED</h2>
+<p>Without the library a program sets colors, and <code>ColorLed.show</code> puts them all on the strip at
+once. What it does not set keeps its color, so little changes cost little. This one lets a
+red dot run along the strip:</p>
+<pre><b>datatype</b> message = Tick
+
+<b>fun</b> run (strip, inbox : message Process.mailbox, dot) =
+  <b>case</b> Process.receive inbox <b>of</b>
+    Tick =&gt;
+      ( ColorLed.set (strip, dot, Color.rgb (0, 0, 0))
+      ; ColorLed.set (strip, (dot + 1) mod ColorLed.length strip, Color.rgb (60, 0, 0))
+      ; ColorLed.show strip
+      ; run (strip, inbox, (dot + 1) mod ColorLed.length strip) )
+
+<b>fun</b> main ({strip : ColorLed.strip}, inbox) : unit =
+  ( ignore (Process.sendEvery (inbox, Time.fromMilliseconds 50, Tick))
+  ; run (strip, inbox, 0) )</pre>
+<p>While a picture is on its way, 30 millionths of a second for each LED, <code>ColorLed.set</code>
+and <code>ColorLed.show</code> answer <code>Busy</code> and change nothing. This program draws at the next
+tick again; one that draws only when something happens uses the library or
+<a href="../watching/">watches the strip</a>.</p>
+<h2 id="which-boards">Which boards</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>A strip on</th><th>At most</th><th>The board's own color LED</th></tr></thead>
+<tbody><tr><td>KB2040</td><td>each pad of its edge</td><td>512 LEDs</td><td><code>NEOPIXEL</code>, also <code>LED</code></td></tr>
+<tr><td>Raspberry Pi Pico and Pico W</td><td>each contact of its edge that is a pin of the chip</td><td>512 LEDs</td><td>none</td></tr>
+<tr><td>Raspberry Pi Pico 2, not tried yet</td><td>the same contacts</td><td>512 LEDs</td><td>none</td></tr>
+<tr><td>Feather RP2040 DVI</td><td>each pad of its edge</td><td>512 LEDs</td><td><code>NEOPIXEL</code></td></tr></tbody></table></div>
+<ul>
+<li>One strip at a time, beside the board's own color LED. For a second one, wire it
+behind the first and count the LEDs of both.</li>
+<li>A Pimoroni Interstate 75 W drives a HUB75 panel of 64 by 32 LEDs as a strip of 2048,
+at <code>HUB75</code>, in test firmware only. The example <code>flames</code> has drawn on it, without the library <code>strip</code>.</li>
+<li>If red and green are exchanged, the strip wants its colors in another order: add
+<code>order = &quot;rgb&quot;</code>. A strip that has a white LED in each pixel takes <code>&quot;grbw&quot;</code> or
+<code>&quot;rgbw&quot;</code>.</li>
+<li>When the program ends, the strip goes dark. With <code>end = &quot;hold&quot;</code> it keeps its
+last picture.</li>
+</ul>
+<h2 id="power">Power</h2>
+<p>At full white an LED takes so much current that a board feeds a few dozen of them at
+best. On a Pico <code>VBUS</code>, pin 40, gives the 5 V for a ring or a short strip. Give a longer strip a supply of its own of 5 V, and join its ground to the
+board's. Fed with 5 V, a strip asks for a signal of 3.5 V at the least, and the board's
+pins give 3.3 V. That often works over a short wire; if colors flicker or are wrong,
+put a level shifter such as a 74AHCT125 between the pin and the strip.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

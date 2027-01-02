@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use libraries in a program: one part, two parts, and work beside | SML/M</title>
+<meta name="description" content="A program for one sensor with a ready-made library, then one for two parts, and then one with work that goes on beside the rest.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/programs-with-libraries/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#programs-with-libraries">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#one-part">One part</a></li>
+<li><a href="#two-parts">Two parts</a></li>
+<li><a href="#work-that-goes-on-apart">Work that goes on apart</a></li>
+<li><a href="#next">Next</a></li></ul></details></div>
+  <article>
+<h1 id="programs-with-libraries">Programs with libraries</h1>
+<p>A library is a ready-made part of a program: it knows a sensor, a motor or a speaker, so that your program need not.
+This page begins with a program for one part, goes on to two parts, and ends with work that goes on beside the rest.
+<a href="../libraries/">Libraries</a> has the list of them all.</p>
+<p>You need a board that runs your first program, as on <a href="../../tutorials/first-steps/first-blink/">the first page of the guide</a>. The
+pins here are those of a Raspberry Pi Pico, but for the last program, which is for a micro:bit. Each program is a
+project of its own: the first block goes into its <code>.toml</code> file and the second into its <code>.sml</code> file.</p>
+<p><b>These programs were run beside made-up parts, not on a board.</b> Join a part only while the USB cable is unplugged,
+and as the page about it shows.</p>
+<h2 id="one-part">One part</h2>
+<h3 id="a-tune-that-plays-to-its-end">A tune that plays to its end</h3>
+<p>The buzzer is a passive piezo one, between <code>GP18</code> and <code>GND</code>. <a href="../tones/#what-to-wire">Playing a tune</a> says which buzzer
+that is, and why no other may be joined to a pin.</p>
+<pre>libraries = [&quot;tone&quot;]
+
+<b>[devices]</b>
+speaker = { at = &quot;GP18&quot;, end = &quot;low&quot; }</pre>
+<pre><i>(* Each note is a pitch in hertz and a length in thousandths of a second. *)</i>
+<b>val</b> tune = [(262, 400), (330, 400), (392, 400), (523, 800)]
+
+<b>fun</b> main {speaker : Pwm.output} =
+  ( Log.line &quot;it begins&quot;
+  ; Tone.melody (speaker, tune)
+  ; Log.line &quot;it is over&quot; )</pre>
+<p><code>smlm run</code> shows <code>main: it begins</code>, and <code>main: it is over</code> two seconds later.</p>
+<ul>
+<li><code>libraries = [&quot;tone&quot;]</code> stands above every table. It gives the program the functions that begin with <code>Tone.</code>: the
+library's name, with a capital.</li>
+<li>The line <code>speaker = ...</code> says which pin is meant. The library names no pin. It gets what is joined there from you,
+as the first thing in the brackets: <code>Tone.melody (speaker, tune)</code>.</li>
+<li><code>Tone.melody</code> comes back when the last note is over. Until then this program does nothing else.</li>
+</ul>
+<h3 id="a-servo-that-turns">A servo that turns</h3>
+<p>A servo has three wires. The one for the signal goes to <code>GP16</code>, and it needs <a href="../motors/#a-servo">a supply of its own</a>.</p>
+<pre>libraries = [&quot;servo&quot;]
+
+<b>[devices]</b>
+servo = { at = &quot;GP16&quot;, end = &quot;low&quot; }</pre>
+<pre><i>(* The servo turns to one side and to the other, again and again. *)</i>
+<b>fun</b> wave servo =
+  ( Servo.set (servo, 45)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; Servo.set (servo, 135)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; wave servo )
+
+<b>fun</b> main {servo : Pwm.output} = wave servo</pre>
+<p><code>Servo.set</code> is not like <code>Tone.melody</code>: it comes back at once, while the servo still turns. So the program gives the
+servo a second. Without the two lines with <code>sleep</code> it would be sent back before it had got anywhere.</p>
+<p><code>servo</code> is the name of the library in the first line, and in the second place a name of yours for what is on <code>GP16</code>. A
+second servo is a second line, such as <code>arm = { at = &quot;GP18&quot;, end = &quot;low&quot; }</code>, and <code>Servo.set (arm, 90)</code>.</p>
+<p><b>Ask of every call what has happened when it comes back, and how long that can take.</b> The page of each library says
+it, and <a href="../writing-a-library/#what-a-call-has-done-when-it-comes-back">a table</a> has them side by side.</p>
+<h2 id="two-parts">Two parts</h2>
+<h3 id="a-pointer-that-follows-a-sensor">A pointer that follows a sensor</h3>
+<p>The servo again, and an MPU6050, a sensor that tells how it is tilted. It is wired <a href="../i2c/#wiring">by four wires</a>.</p>
+<pre>libraries = [&quot;mpu6050&quot;, &quot;servo&quot;]
+
+<b>[devices]</b>
+imu = { at = &quot;I2C&quot;, address = 0x68 }
+servo = { at = &quot;GP16&quot;, end = &quot;low&quot; }</pre>
+<pre><i>(* The angle for a pull along the sensor: 90, the middle, when it lies flat. *)</i>
+<b>fun</b> angle pull = 90 + pull * 45 div Mpu6050.g
+
+<b>fun</b> follow (imu, servo) =
+  <b>let</b>
+    <b>val</b> {x, ...} = Mpu6050.acceleration imu
+  <b>in</b>
+    Servo.set (servo, angle x);
+    follow (imu, servo)
+  <b>end</b>
+
+<b>fun</b> main {imu : Mpu6050.sensor, servo : Pwm.output} = follow (imu, servo)</pre>
+<p>Tilt the sensor and the servo leans with it.</p>
+<ul>
+<li><b>Two parts are two lines in the project file, two names in <code>libraries</code>, and two calls</b>: read the one, set the
+other, and again. Nothing else joins them.</li>
+<li><code>Mpu6050.acceleration</code> gives three numbers, and <code>{x, ...}</code> takes the first. They are whole numbers, in thousandths
+of the earth's pull, and <code>Mpu6050.g</code> is the earth's pull itself, 1000. Which unit goes with which library stands in
+<a href="../writing-a-library/#numbers-and-their-units">a table</a>.</li>
+<li>The arithmetic is a function of its own, <code>angle</code>. So you can change it without a look at the rest. It goes from 45
+degrees, with the sensor on one side, to 135 on the other. A servo that is sent <a href="../motors/#at-the-ends-of-its-travel">past its own
+stop</a> gets warm and wears out, and many stop before 0 and 180.</li>
+<li>There is no <code>sleep</code>, since each <code>acceleration</code> takes a fifth of a second.</li>
+<li>If a wire of the sensor comes loose, the program says a line such as <code>main: no motion sensor answers: look at its four wires, then at its address</code>, and the servo stays where it is. <code>acceleration</code> asks again each second, and the
+program goes on when the sensor is back. Unplug the USB cable and the servo's supply before you touch a wire.</li>
+</ul>
+<p>Sometimes a program must do something about a sensor that is away. Then use the two calls <code>Mpu6050.start</code> and
+<code>Mpu6050.read</code>. Each tries once, and gives <code>Err</code> where that fails. <a href="https://github.com/stass/sml-m/blob/master/examples/tilt/tilt.sml"><code>examples/tilt</code></a>
+colors a strip of LEDs in this way, and makes it red while the sensor is away.</p>
+<h3 id="a-robot-that-turns-at-a-wall">A robot that turns at a wall</h3>
+<p>This one drives ahead, and turns while something is nearer than 30 cm. It has two motors, on a DRV8833, and an HC-SR04
+in front, a sensor of distance. <a href="../motors/#a-robot">Servos, motors and a robot</a> and <a href="../distance/#the-wiring">Measuring a
+distance</a> show how each is joined. <b>Read both before you join a battery.</b></p>
+<pre>libraries = [&quot;hcsr04&quot;, &quot;robot&quot;]
+
+<b>[devices]</b>
+sonar = { at = &quot;PULSES&quot;, line = &quot;GP14&quot;, trigger = &quot;GP15&quot; }
+left_forward = { at = &quot;GP2&quot;, end = &quot;low&quot; }
+left_back = { at = &quot;GP4&quot;, end = &quot;low&quot; }
+right_forward = { at = &quot;GP6&quot;, end = &quot;low&quot; }
+right_back = { at = &quot;GP8&quot;, end = &quot;low&quot; }</pre>
+<pre><b>fun</b> run (sonar, robot) =
+  ( <b>case</b> Hcsr04.millimeters sonar <b>of</b>
+      SOME distance =&gt;
+        <b>if</b> distance &lt; 300 <b>then</b> Robot.drive (robot, 50, ~50)
+        <b>else</b> Robot.drive (robot, 50, 50)
+    | NONE =&gt; Robot.stop robot
+  ; run (sonar, robot) )
+
+<b>fun</b> main {sonar : Hcsr04.sensor,
+          left_forward : Pwm.output, left_back : Pwm.output,
+          right_forward : Pwm.output, right_back : Pwm.output} =
+  run (sonar, {left = {forward = left_forward, back = left_back},
+               right = {forward = right_forward, back = right_back}})</pre>
+<ul>
+<li><code>Robot.drive (robot, 50, ~50)</code> gives the left motor half its power ahead and the right one half back, so the robot
+turns on the spot. <code>~50</code> is minus 50.</li>
+<li><code>Hcsr04.millimeters</code> gives <code>SOME distance</code> or <code>NONE</code>. <b><code>NONE</code> stops the robot.</b> It can mean that nothing is within
+4 m, but a wire that came off looks the same. In a large room the robot may stand still for that reason.</li>
+<li><code>end = &quot;low&quot;</code> stops the motors when the program ends or makes a mistake. <b>It does nothing while a program hangs</b>,
+so put a switch into the battery's wire, and try the robot first with its wheels off the ground. <a href="../when-your-app-ends/">What a pin does
+when your app ends</a> has the rest.</li>
+</ul>
+<p>More with two parts:</p>
+<div class="table"><table><thead><tr><th>Example</th><th>What it joins</th></tr></thead>
+<tbody><tr><td><a href="https://github.com/stass/sml-m/blob/master/examples/tilt/tilt.sml"><code>examples/tilt</code></a></td><td>An MPU6050 and a strip of LEDs</td></tr>
+<tr><td><a href="https://github.com/stass/sml-m/blob/master/examples/robot/robot.sml"><code>examples/robot</code></a></td><td>A sensor that sees something move, and two motors</td></tr>
+<tr><td><a href="https://github.com/stass/sml-m/blob/master/examples/color_lamp/color_lamp.sml"><code>examples/color_lamp</code></a></td><td>A phone and a strip of LEDs on an nRF54L15-PDK. <b>Any phone nearby can set the color:</b> there is no password. Not tried: the board's firmware offers no strip yet</td></tr></tbody></table></div>
+<h2 id="work-that-goes-on-apart">Work that goes on apart</h2>
+<p>Let the pointer follow the sensor while a tune plays. In one line of work that cannot be: <code>Tone.melody</code> comes back
+after the last note, and until then nobody reads the sensor. So the tune gets a <b>process</b> of its own. <a href="../../tutorials/first-steps/two-things-at-once/">Two things at
+once</a> shows what that is.</p>
+<pre>libraries = [&quot;mpu6050&quot;, &quot;servo&quot;, &quot;tone&quot;]
+
+<b>[devices]</b>
+imu = { at = &quot;I2C&quot;, address = 0x68 }
+servo = { at = &quot;GP16&quot;, end = &quot;low&quot; }
+speaker = { at = &quot;GP18&quot;, end = &quot;low&quot; }
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;music&quot;</pre>
+<pre><b>fun</b> angle pull = 90 + pull * 45 div Mpu6050.g
+
+<b>fun</b> follow (imu, servo) =
+  <b>let</b>
+    <b>val</b> {x, ...} = Mpu6050.acceleration imu
+  <b>in</b>
+    Servo.set (servo, angle x);
+    follow (imu, servo)
+  <b>end</b>
+
+<b>fun</b> main {imu : Mpu6050.sensor, servo : Pwm.output} = follow (imu, servo)
+
+<b>val</b> tune = [(262, 400), (330, 400), (392, 400), (523, 800)]
+
+<b>fun</b> play speaker =
+  ( Tone.melody (speaker, tune)
+  ; Process.sleep (Time.fromSeconds 2)
+  ; play speaker )
+
+<b>fun</b> music {speaker : Pwm.output} = play speaker</pre>
+<ul>
+<li><code>main</code> is the program from above, and nothing in it has changed.</li>
+<li>Each <code>[[process]]</code> names a function to begin with, and each of the two takes the parts that it uses. A part belongs
+to one process.</li>
+<li>Write both tables. Without any, <code>main</code> runs by itself. With one for <code>music</code> alone, there would be no <code>main</code>.</li>
+<li>A process takes memory, so give one only to work that must go on by itself. Two parts in turn need none, as the
+pointer shows.</li>
+</ul>
+<p>In <a href="https://github.com/stass/sml-m/blob/master/examples/melody/melody.sml"><code>examples/melody</code></a> a tune plays beside a button that switches a lamp.</p>
+<h3 id="a-library-that-has-the-process">A library that has the process</h3>
+<p>The 25 LEDs of a micro:bit have to be lit row by row, hundreds of times a second, whatever else the program does. The
+library <code>grid</code> has the function for that, <code>Grid.scan</code>. Your project file makes a process of it:</p>
+<pre>libraries = [&quot;grid&quot;]
+
+<b>[devices]</b>
+row1 = &quot;ROW1&quot;
+row2 = &quot;ROW2&quot;
+row3 = &quot;ROW3&quot;
+row4 = &quot;ROW4&quot;
+row5 = &quot;ROW5&quot;
+col1 = &quot;COL1&quot;
+col2 = &quot;COL2&quot;
+col3 = &quot;COL3&quot;
+col4 = &quot;COL4&quot;
+col5 = &quot;COL5&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;Grid.scan&quot;
+name = &quot;screen&quot;
+heap_space_bytes = 2048</pre>
+<pre><i>(* HELLO! moves over the micro:bit's LEDs.  Then a heart stays on them, while this</i>
+<i>   process counts primes and never waits. *)</i>
+<b>val</b> heart = Grid.picture [&quot;01010&quot;,
+                          &quot;11111&quot;,
+                          &quot;11111&quot;,
+                          &quot;01110&quot;,
+                          &quot;00100&quot;]
+
+<b>fun</b> prime (n, d) = d * d &gt; n <b>orelse</b> (n mod d &lt;&gt; 0 <b>andalso</b> prime (n, d + 1))
+
+<i>(* Counts the primes below a million, again and again. *)</i>
+<b>fun</b> count (n, found) =
+  count (<b>if</b> n = 1000000 <b>then</b> (2, 0) <b>else</b> (n + 1, <b>if</b> prime (n, 2) <b>then</b> found + 1 <b>else</b> found))
+
+<b>fun</b> main () =
+  ( ignore (Grid.scroll (Services.screen, &quot;HELLO!&quot;))
+  ; <b>case</b> Grid.show (Services.screen, heart) <b>of</b>
+      Ok () =&gt; count (2, 0)
+    | Err _ =&gt; () )       <i>(* the picture was not taken *)</i></pre>
+<ul>
+<li><code>name = &quot;screen&quot;</code> gives the process a name, and <code>Services.screen</code> is where the program sends to it. <code>Grid.show</code>
+sends a picture there.</li>
+<li>The ten pins and the process stand in your project file. A library never brings any of its own, so this one file
+shows all that a program uses. To begin, copy the project <a href="https://github.com/stass/sml-m/blob/master/examples/heart/heart.toml"><code>examples/heart</code></a>.</li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+<li><a href="../libraries/">Libraries</a>: all that there are, each with its page.</li>
+<li><a href="../writing-a-library/">Writing a library</a>: your own, for a part that none of them knows.</li>
+</ul>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

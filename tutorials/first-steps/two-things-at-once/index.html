@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two things at once: blink a light and count presses | SML/M</title>
+<meta name="description" content="Run two processes side by side on a Raspberry Pi Pico: one blinks a light while the other counts the presses of a button.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/tutorials/first-steps/two-things-at-once/">
+<link rel="icon" type="image/svg+xml" href="../../../mark.svg">
+<link rel="stylesheet" href="../../../page.css">
+<link rel="stylesheet" href="../../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#5-two-things-at-once">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../../language/">Language</a><a href="../../../boards/">Boards</a><a href="../../" aria-current="true">Tutorials</a><a href="../../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#why-one-is-not-enough">Why one is not enough</a></li>
+<li><a href="#the-program">The program</a></li>
+<li><a href="#when-it-does-not-work">When it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="5-two-things-at-once">5. Two things at once</h1>
+<p>At the end of this page the light blinks, and at the same time the program counts how often you press the
+button. The wires stay as they are.</p>
+<h2 id="why-one-is-not-enough">Why one is not enough</h2>
+<p>While the blinking program waits, it does nothing else. If it also had to watch the button, it would miss a
+press during each wait. So we make two processes. <b>A process is a program of its own inside your program.</b>
+Each does its steps in its own time, and while one waits, the other goes on.</p>
+<h2 id="the-program">The program</h2>
+<pre>cd ~
+smlm new together
+cd together</pre>
+<p>The project file, <code>together.toml</code>, names the two processes at its end:</p>
+<pre>libraries = [&quot;button&quot;]
+
+<b>[devices]</b>
+button = { at = &quot;GP14&quot;, pull = &quot;up&quot; }
+led = &quot;GP15&quot;
+
+<b>[[process]]</b>
+entry = &quot;main&quot;
+
+<b>[[process]]</b>
+entry = &quot;listener&quot;</pre>
+<p><code>entry</code> is the name with which a process begins. Until now there was one, <code>main</code>, and nothing had to be said.
+Each process has a <code>[[process]]</code> of its own, with two brackets on each side.</p>
+<p>The program, <code>together.sml</code>:</p>
+<pre><i>(* The first process blinks. *)</i>
+<b>fun</b> blink led =
+  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds 250);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds 250);
+   blink led)
+
+<b>fun</b> main {led : Pin.output} = blink led
+
+<i>(* The second counts the presses.  n is the number of the next one. *)</i>
+<b>fun</b> count (button, state, n) =
+  <b>let</b>
+    <b>val</b> state = Button.step (state, Button.down button)
+  <b>in</b>
+    Process.sleep (Time.fromMilliseconds 10);
+    <b>if</b> Button.pressed state <b>then</b>
+      (Log.line (&quot;press &quot; ^ Int.toString n);
+       count (button, state, n + 1))
+    <b>else</b>
+      count (button, state, n)
+  <b>end</b>
+
+<b>fun</b> listener {button : Pin.input} = count (button, Button.released, 1)</pre>
+<pre>smlm run</pre>
+<p>The light blinks. Press the button twice, and the terminal shows a line for each press:</p>
+<pre>listener: press 1
+listener: press 2</pre>
+<p>Press as often as you like. The light does not lose its beat.</p>
+<p>What is new:</p>
+<ul>
+<li><code>Log.line</code> shows a line of text in the terminal, behind the name of the process that says it. It is the best
+way to find out what a program is doing.</li>
+<li>A text stands between <code>&quot;</code> and <code>&quot;</code>. <code>^</code> joins two texts.</li>
+<li><code>Int.toString n</code> makes a text of the number <code>n</code>. After a press <code>count</code> begins again with <code>n + 1</code>, one more.</li>
+<li>Each process names what it needs from the board: <code>main</code> the light, and <code>listener</code> the button. A device
+belongs to one process.</li>
+</ul>
+<p><code>smlm run</code> shows these lines until you press Control and C. The program goes on without anybody who reads
+them.</p>
+<h2 id="when-it-does-not-work">When it does not work</h2>
+<div class="table"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody><tr><td>The light blinks, and no line comes</td><td>The button: see the end of <a href="../a-button/#when-it-does-not-work">page 4</a></td></tr>
+<tr><td>A message with <code>names no value</code> in it</td><td>The name behind <code>entry</code> is not that of a <code>fun</code> in the program</td></tr></tbody></table></div>
+<p>Next: <a href="../a-sensor/">A sensor</a></p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../../">Run a program in the page</a></p>
+  <p><a href="../../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

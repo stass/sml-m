@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn SML/M, a small typed language for microcontroller boards | SML/M</title>
+<meta name="description" content="Where to begin with SML/M: with a language that you know already, with a Raspberry Pi Pico or another board in your hand, or with nothing at all.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/learn/">
+<link rel="icon" type="image/svg+xml" href="../mark.svg">
+<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#learn-smlm">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../language/">Language</a><a href="../boards/">Boards</a><a href="../tutorials/">Tutorials</a><a href="../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#you-can-program-already">You can program already</a></li>
+<li><a href="#you-have-a-board-on-the-desk">You have a board on the desk</a></li>
+<li><a href="#you-have-never-programmed">You have never programmed</a></li>
+<li><a href="#you-want-to-make-something">You want to make something</a></li>
+<li><a href="#you-look-for-one-thing">You look for one thing</a></li></ul></details></div>
+  <article>
+<h1 id="learn-smlm">Learn SML/M</h1>
+<p>SML/M is a small typed language for microcontroller boards: single chips with pins, to which you join lights,
+buttons, sensors and screens. You write a short program on your computer, and it runs by itself on the board.
+Where to begin depends on what you have.</p>
+<h2 id="you-can-program-already">You can program already</h2>
+<p>You know Python, JavaScript or what an Arduino is programmed in. <a href="../language/">SML/M for programmers</a> says
+what is different here, and what that is good for. You need no board to read it.</p>
+<h2 id="you-have-a-board-on-the-desk">You have a board on the desk</h2>
+<div class="table"><table><thead><tr><th>Board</th><th>Begin at</th></tr></thead>
+<tbody><tr><td>Raspberry Pi Pico, Pico W</td><td><a href="../tutorials/first-steps/first-blink/">The first blink</a>, and <a href="../boards/pico/">its pins</a></td></tr>
+<tr><td>Raspberry Pi Pico 2</td><td><a href="../boards/pico-2/">The Pico 2, its pins first</a></td></tr>
+<tr><td>BBC micro:bit V2</td><td><a href="../boards/microbit/">The micro:bit, its pins first</a></td></tr>
+<tr><td>LilyGO T-Deck</td><td><a href="../boards/t-deck/">The T-Deck, its parts first</a></td></tr>
+<tr><td>Nordic nRF52840 Dongle</td><td><a href="../boards/nrf52840-dongle/">The Dongle</a></td></tr>
+<tr><td>Nordic nRF54L15-PDK</td><td><a href="../boards/nrf54l15-pdk/">The nRF54L15-PDK</a></td></tr></tbody></table></div>
+<p><a href="../boards/">The boards</a> has them side by side, with what was tried on each.</p>
+<h2 id="you-have-never-programmed">You have never programmed</h2>
+<p><a href="../tutorials/first-steps/">First steps</a> takes you from a new Raspberry Pi Pico in its box to a small screen that shows the
+temperature of your room, in eight short pages. It begins with what to buy.</p>
+<h2 id="you-want-to-make-something">You want to make something</h2>
+<p><a href="../tutorials/raspberry-pi-pico-projects/">Raspberry Pi Pico projects</a> lists what to make with a kit of parts. <a href="../tutorials/">The tutorials</a> go from a first light to small games, and say for each which board and parts it needs.</p>
+<h2 id="you-look-for-one-thing">You look for one thing</h2>
+<p><a href="../reference/">The reference</a> has every page by what you want to do: a kind of number, a sensor, a line of the
+project file, a command of <code>smlm</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../">Run a program in the page</a></p>
+  <p><a href="./">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Random numbers | SML/M</title>
+<meta name="description" content="Throw a die, shuffle a deck or let a lamp flicker with Random.below in SML/M.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/chance/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#numbers-by-chance">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  
+  <article>
+<h1 id="numbers-by-chance">Numbers by chance</h1>
+<p><code>Random.below n</code> is one of the numbers from 0 to <code>n - 1</code>, each as likely as any other. It is for a
+die, a shuffled deck, a lamp that flickers, a ball that starts anywhere.</p>
+<p><b>This runs everywhere</b>, and the project file says nothing about it. For the program below, delete
+both lines that <code>smlm new</code> writes into the project file: it switches no pin.</p>
+<h2 id="the-program">The program</h2>
+<pre><b>fun</b> throw () = Random.below 6 + 1
+
+<b>fun</b> main () =
+  Log.line (&quot;you throw &quot; ^ Int.toString (throw ()) ^ &quot; and &quot; ^ Int.toString (throw ()))</pre>
+<p><code>smlm run</code> shows a line such as <code>main: you throw 2 and 5</code>.</p>
+<h2 id="what-to-know">What to know</h2>
+<ul>
+<li><b>Each run draws other numbers</b>, on a computer and on a board. SML/M asks the chip once, as the
+board starts, and there is nothing to set up. Only the Alif boards draw the same numbers at every
+start, and so does a chip whose source of chance does not answer: it runs your program all the same.
+There a game can draw one number at each look for the press that starts it, so that how long the
+player took decides what comes after.</li>
+<li><b>Never use it for a password or a key.</b> Whoever sees enough of the numbers can work out the
+ones that follow.</li>
+<li><b>Each process draws its own numbers.</b> Two processes that both throw dice do not disturb each
+other, and one that starts again after a fault draws other numbers than before.</li>
+<li>A count below 1 stops the process with the fault <code>Bounds</code>: there is no number below 0 to give.</li>
+<li>Draw where the number is used, in a function: <code>val die = Random.below 6</code> at the top of a
+program is refused, since that line is worked out once, when the program is built.</li>
+</ul>
+<div class="table"><table><thead><tr><th>You want</th><th>Write</th></tr></thead>
+<tbody><tr><td>A throw of a die</td><td><code>Random.below 6 + 1</code></td></tr>
+<tr><td>A coin</td><td><code>Random.below 2 = 0</code></td></tr>
+<tr><td>A number from <code>a</code> to <code>b</code></td><td><code>a + Random.below (b - a + 1)</code></td></tr>
+<tr><td>One of the pictures in a vector</td><td><code>Vector.sub (pictures, Random.below (Vector.length pictures))</code></td></tr></tbody></table></div>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

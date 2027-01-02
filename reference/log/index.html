@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print a line of text from a microcontroller | SML/M</title>
+<meta name="description" content="Let a program on a board say a line of text on your computer with Log.line, and see it with smlm run.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/log/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#saying-a-line-of-text">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#an-example">An example</a></li>
+<li><a href="#what-smlm-run-shows">What <code>smlm run</code> shows</a></li>
+<li><a href="#one-call-is-one-line">One call is one line</a></li>
+<li><a href="#a-line-is-cut-at-100-bytes">A line is cut at 100 bytes</a></li>
+<li><a href="#when-nobody-takes-the-lines">When nobody takes the lines</a></li>
+<li><a href="#only-while-the-program-runs">Only while the program runs</a></li></ul></details></div>
+  <article>
+<h1 id="saying-a-line-of-text">Saying a line of text</h1>
+<p><code>Log.line</code> lets a program say one line of text to the person who works on it: a value
+that a sensor gave, or that a certain place in the program was reached. <code>smlm run</code> puts
+the program on a board and shows each line as it comes
+(<a href="#what-smlm-run-shows">What <code>smlm run</code> shows</a>).</p>
+<pre>Log.line &quot;ready&quot;</pre>
+<p>It works in any function of the program, and needs no device and no line in the
+project file. For the programs of this page, delete both lines that <code>smlm new</code> writes into
+the project file: they switch no pin.</p>
+<h2 id="an-example">An example</h2>
+<p>This program counts, and says the count once a second:</p>
+<pre><b>fun</b> count n =
+  ( Log.line (&quot;count &quot; ^ Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (n + 1) )
+
+<b>fun</b> main () = count 1</pre>
+<p>In the directory of the project, <code>smlm run</code> then shows:</p>
+<pre>Running. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+main: count 1
+main: count 2
+main: count 3</pre>
+<ul>
+<li><code>(a; b; c)</code> does one thing after another.</li>
+<li><code>&quot;count &quot; ^ ...</code> joins two texts into one.</li>
+<li><code>Int.toString n</code> makes a text of the number <code>n</code>. A number below zero is written with
+<code>~</code>, as in a program: <code>~5</code>.</li>
+<li><code>count (n + 1)</code> begins again with the next number. This is how a loop is written.</li>
+</ul>
+<p><code>Log.line</code> takes a text and nothing else. <code>Log.line 5</code> is refused when the program is
+built; <code>Log.line (Int.toString 5)</code> says <code>5</code>.</p>
+<h2 id="what-smlm-run-shows">What <code>smlm run</code> shows</h2>
+<p>Each line stands behind the name of the process that said it. A program that you do not
+divide into processes has one, <code>main</code>. Where a project file gives a process several
+slots, the number of the slot is there too: <code>worker 3: ready</code>.</p>
+<p><code>smlm run</code> stays until one of these happens:</p>
+<ul>
+<li>You press Ctrl-C. That ends the command and not the program, which runs on without
+anybody who listens. <code>smlm stop</code> takes it off the board.</li>
+<li>The program ends or a fault stops it. <code>smlm run</code> shows what the program said until then,
+says which of the two it was, and ends.</li>
+<li>The board is unplugged, or whatever reads the output of <code>smlm run</code> has ended.</li>
+</ul>
+<p>Between the lines of the program <code>smlm run</code> says in lines of its own:</p>
+<ul>
+<li><code>3 lines that the program said are missing here.</code> The program said them, and they did not
+arrive: it said more than the board can send, or a line was damaged on the way. Say
+less, or wait between two lines.</li>
+<li><code>The program started again.</code> The board was reset, or lost its power for a moment.</li>
+</ul>
+<p>The output can go to a file or to another program, as in <code>smlm run &gt; log.txt</code>: the lines
+are the same, and the command still stays until the program ends. <code>smlm run blink.img</code>,
+with an image that is built already, only loads the program and ends. It shows no more
+than the lines that came until then, with the number of the process for a name.</p>
+<p>If you stop the output, with Ctrl-S in many terminals, the program does not wait. The
+lines collect in its queue, and those for which there is no room are counted as missing.</p>
+<p>A plain serial terminal shows the lines too, each behind some numbers that <code>smlm</code> reads.</p>
+<p>Characters outside English are shown as they are. One that would move the cursor, change
+colors or stay invisible is written as its bytes instead, such as <code>\x1b</code>.</p>
+<h2 id="one-call-is-one-line">One call is one line</h2>
+<ul>
+<li>A text needs no newline at its end, and the next call begins the next line.
+<code>Log.line &quot;&quot;</code> says an empty line.</li>
+<li>A newline inside a text does not start another line. It is a part of this one, written
+<code>\n</code>. To say two lines, call twice.</li>
+<li>To say several things in one line, join them with <code>^</code> first.</li>
+</ul>
+<h2 id="a-line-is-cut-at-100-bytes">A line is cut at 100 bytes</h2>
+<p>A line shows at most 100 bytes of its text. What is behind them is lost, and the line is
+marked with <code>[cut]</code> at its end. A letter from <code>a</code> to <code>z</code>, a digit, a blank or a sign such as <code>+</code> takes one
+byte. <code>é</code> takes two and <code>€</code> three. A character is never cut in two: one that would end
+behind the 100 bytes is left out whole.</p>
+<h2 id="when-nobody-takes-the-lines">When nobody takes the lines</h2>
+<p>A program never waits for a reader. <code>Log.line</code> puts the line into a small queue in the
+program's own memory and returns at once. Whatever runs the program can take the lines
+out of it: the ready-made firmware of a board does, and sends them over the board's
+serial console, for <code>smlm run</code> or a serial terminal. <code>smlm IMAGE</code>, which runs a program on
+the computer, does not show them yet. If and where the lines are shown is not decided by
+the program, and the program cannot find out.</p>
+<p>While nobody takes them, the lines stay in the queue until it is full. From then on:</p>
+<ul>
+<li>a line for which there is no room is dropped, and the ones that were said first stay;</li>
+<li>the dropped lines are counted, so whoever takes lines later learns how many are missing;</li>
+<li>the program goes on exactly as before.</li>
+</ul>
+<p>The queue has 512 bytes. A line takes the bytes of its text and at least 12 more, so
+some twenty lines as short as <code>count 1</code> fit, or four of the longest.</p>
+<p>The queue lies in the program's memory. Where the project file does not say how much
+memory the values of a process have, they have that much less. A program without
+<code>Log.line</code> has no queue and gives up nothing.</p>
+<h2 id="only-while-the-program-runs">Only while the program runs</h2>
+<p>A value that a program defines outside its functions is worked out when the program is
+built, on the computer. Nobody could be told anything then, so this is refused:</p>
+<pre><b>val</b> said = Log.line &quot;ready&quot;
+<b>fun</b> main () = ()</pre>
+<p>Put the call into a function that runs on the board, such as <code>main</code>:</p>
+<pre><b>fun</b> main () = Log.line &quot;ready&quot;</pre>
+<p><code>print</code>, which other languages have for this, is not offered. Its error names <code>Log.line</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

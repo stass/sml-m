@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read the keyboard of a T-Deck | SML/M</title>
+<meta name="description" content="Read each key that somebody types on the keyboard of a LilyGO T-Deck.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/keyboard/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#reading-a-keyboard">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-whole-line">A whole line</a></li>
+<li><a href="#what-each-part-does">What each part does</a></li>
+<li><a href="#keys-can-be-lost">Keys can be lost</a></li>
+<li><a href="#a-program-with-other-work">A program with other work</a></li></ul></details></div>
+  <article>
+<h1 id="reading-a-keyboard">Reading a keyboard</h1>
+<p>The LilyGO T-Deck has a small keyboard. This says on the computer each key that you type:</p>
+<pre><b>fun</b> echo keys =
+  ( Log.line (String.str (Keyboard.key keys))
+  ; echo keys )
+
+<b>fun</b> main {keys : Keyboard.tdeck} = echo keys</pre>
+<p>with this project file:</p>
+<pre>libraries = [&quot;keyboard&quot;]
+
+<b>[devices]</b>
+keys = { at = &quot;INTERNAL&quot;, address = 0x55 }</pre>
+<p>Start it with <code>smlm run</code>, and type <code>hello</code> on the T-Deck. The computer shows:</p>
+<pre>main: h
+main: e
+main: l
+main: l
+main: o</pre>
+<p><code>Keyboard.key keys</code> waits until you type, and is the character that you typed. <code>String.str</code> makes a
+text of it, and <code>echo</code> begins again.</p>
+<p><b>The call waits for you, and for the keyboard.</b> The next line of the program does not run before a
+key comes. If the keyboard does not answer, <code>smlm run</code> shows one line,
+<code>main: the keyboard does not answer: switch the board off and on</code>, and the program goes on when it
+answers again. For a program that has something else to do meanwhile, see
+<a href="#a-program-with-other-work">the last program</a>.</p>
+<p><b>This board can run this:</b> the <a href="../../boards/t-deck/">T-Deck and the T-Deck Plus</a>, with their own keyboard.
+There is nothing to wire. The library has read the keys of a T-Deck Plus, a line with two characters
+taken back among them; <code>Keyboard.key</code> itself has not run on a board.</p>
+<h2 id="a-whole-line">A whole line</h2>
+<p>This collects the keys and says the line when you press Enter. The key that deletes takes the last
+character away:</p>
+<pre><i>(* Says each line that is typed on the T-Deck's keyboard, once Enter is pressed. *)</i>
+
+<i>(* Eighty characters are kept, and the keys behind them do nothing. *)</i>
+<b>fun</b> longer (line, key) =
+  <b>if</b> String.size line &lt; 80 <b>andalso</b> Char.isPrint key <b>then</b> line ^ String.str key <b>else</b> line
+
+<b>fun</b> shorter line = String.substring (line, 0, Int.max (String.size line - 1, 0))
+
+<b>fun</b> run (keys, line) =
+  <b>case</b> Keyboard.key keys <b>of</b>
+    #&quot;\r&quot; =&gt; (Log.line line; run (keys, &quot;&quot;))
+  | #&quot;\b&quot; =&gt; run (keys, shorter line)
+  | key =&gt; run (keys, longer (line, key))
+
+<b>fun</b> main {keys : Keyboard.tdeck} =
+  ( Log.line &quot;type something, then press Enter&quot;
+  ; run (keys, &quot;&quot;) )</pre>
+<p>The project file is the same. This is <a href="https://github.com/stass/sml-m/blob/master/examples/keyboard/keyboard.sml"><code>examples/keyboard</code></a>. Type
+<code>hello there</code>, press the key that deletes twice, type <code>ok</code> and press Enter. The computer shows:</p>
+<pre>main: type something, then press Enter
+main: hello theok</pre>
+<h2 id="what-each-part-does">What each part does</h2>
+<p><b>The project file.</b> <code>libraries = [&quot;keyboard&quot;]</code> brings the library in. <code>INTERNAL</code> is the pair of wires
+inside the T-Deck, and <code>0x55</code> is the keyboard's address on them. <code>Keyboard.tdeck</code> is the keyboard's
+type.</p>
+<p><b>A key</b> is a character: <code>#&quot;a&quot;</code> is the letter a.</p>
+<div class="table"><table><thead><tr><th>You press</th><th><code>key</code> is</th></tr></thead>
+<tbody><tr><td>A letter</td><td>The small letter, <code>#&quot;a&quot;</code></td></tr>
+<tr><td>A letter with a shift key</td><td>The capital, <code>#&quot;A&quot;</code></td></tr>
+<tr><td>A key with the symbol key</td><td>The sign printed on it, such as <code>#&quot;1&quot;</code></td></tr>
+<tr><td>The space bar</td><td><code>#&quot; &quot;</code></td></tr>
+<tr><td>Enter</td><td><code>#&quot;\r&quot;</code></td></tr>
+<tr><td>The key that deletes</td><td><code>#&quot;\b&quot;</code></td></tr></tbody></table></div>
+<p>Enter and the key that deletes are characters that cannot be seen. The first program says them too,
+and <code>smlm run</code> shows them as <code>\x0d</code> and <code>\x08</code>. <code>Char.isPrint key</code> tells the characters that can be
+seen from the others.</p>
+<p><b>Remembering the line.</b> <code>run</code> calls itself with the line as it is after each key. <code>longer</code> adds a
+character, up to 80, and <code>shorter</code> takes one away.</p>
+<h2 id="keys-can-be-lost">Keys can be lost</h2>
+<p>The keyboard remembers one key. It forgets it when the program reads it, and a new key takes the place
+of one that was not read.</p>
+<ul>
+<li>A key that is typed while the program does something else is the next one that <code>Keyboard.key</code> gives.
+Of two, the first is lost. So a program that sleeps for a second loses all keys of that second but the
+last.</li>
+<li>A key that was typed before the program started can be the first one that it gets.</li>
+<li>Two keys that are pressed almost together can arrive as one. No program can change that. How many keys
+get lost when somebody types fast has not been counted.</li>
+<li>A few pairs of keys have no character, and the program gets nothing when you press them: a space with
+a shift key held is one, the microphone's key with a shift key another. One pair gives a sign that
+cannot be seen.</li>
+</ul>
+<h2 id="a-program-with-other-work">A program with other work</h2>
+<p><code>Keyboard.key</code> does nothing but wait. A program that has something else to do looks at the keyboard now
+and then instead. This one says every second how many seconds have passed since you typed:</p>
+<pre><b>fun</b> count (keyboard, seconds, next) =
+  <b>if</b> Time.reached next <b>then</b>
+    ( Log.line (Int.toString seconds)
+    ; count (keyboard, seconds + 1, Time.deadline (Time.fromSeconds 1)) )
+  <b>else</b>
+    <b>case</b> Keyboard.read keyboard <b>of</b>
+      Ok (SOME _) =&gt; count (keyboard, 1, Time.deadline (Time.fromSeconds 1))
+    | Ok NONE =&gt; (Process.sleep (Time.fromMilliseconds 20); count (keyboard, seconds, next))
+    | Err error =&gt; Log.line (Keyboard.explain error)
+
+<b>fun</b> main {keys : Keyboard.tdeck} =
+  <b>case</b> Keyboard.start keys <b>of</b>
+    Ok keyboard =&gt; count (keyboard, 1, Time.deadline (Time.fromSeconds 1))
+  | Err error =&gt; Log.line (Keyboard.explain error)</pre>
+<p>The project file is the same. Leave the keyboard alone for three seconds, then type a letter:</p>
+<pre>main: 1
+main: 2
+main: 3
+main: 1
+main: 2</pre>
+<ul>
+<li><code>Keyboard.start keys</code> gets the keyboard ready, once, and gives <code>keyboard</code>, which <code>Keyboard.read</code> takes.</li>
+<li><code>Keyboard.read keyboard</code> answers at once: <code>Ok (SOME key)</code> when a key was typed since the last look, and
+<code>Ok NONE</code> when none was, or a pair of keys that has no character. Look often, every 20 thousandths of a
+second as here, since the keyboard remembers one key.</li>
+<li><code>Err error</code> says that the keyboard failed, and <code>Keyboard.explain error</code> is a sentence for a person.
+This program says it and ends. One that should go on calls <code>Keyboard.start</code> again.</li>
+</ul>
+<div class="table"><table><thead><tr><th><code>error</code></th><th>What <code>Keyboard.explain</code> says</th></tr></thead>
+<tbody><tr><td><code>Keyboard.NoAnswer</code></td><td>the keyboard does not answer: switch the board off and on</td></tr>
+<tr><td><code>Keyboard.Bus</code></td><td>the wires to the keyboard fail: switch the board off and on</td></tr>
+<tr><td><code>Keyboard.Unexpected</code></td><td>the keyboard gives no whole answer: switch the board off and on</td></tr></tbody></table></div>
+<p>The keyboard needs half a second or more after the board is switched on; how long exactly has not been
+measured. <code>start</code> waits for it: it asks again and again for two seconds before it answers <code>Err</code>.
+<code>Keyboard.key</code> begins with the same start, and after an <code>Err</code> says the sentence once and starts again a
+second later, as often as it needs. The key of a look that failed is lost.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

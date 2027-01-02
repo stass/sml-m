@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servos, stepper motors, DC motors and a robot | SML/M</title>
+<meta name="description" content="Turn a hobby servo to an angle, drive a stepper motor or a motor behind a DRV8833, and steer a small robot with two wheels.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/motors/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#servos-motors-and-a-robot">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-servo">A servo</a></li>
+<li><a href="#a-motor">A motor</a></li>
+<li><a href="#a-robot">A robot</a></li>
+<li><a href="#a-stepper-motor">A stepper motor</a></li>
+<li><a href="#which-pins">Which pins</a></li>
+<li><a href="#if-a-program-stops-in-servosml-or-motorsml">If a program stops in <code>servo.sml</code> or <code>motor.sml</code></a></li></ul></details></div>
+  <article>
+<h1 id="servos-motors-and-a-robot">Servos, motors and a robot</h1>
+<p>Four libraries that ship with SML/M move things. <code>servo</code> turns a hobby servo to an
+angle. <code>motor</code> drives a motor both ways through a DRV8833, a small chip that people use for
+this. <code>robot</code> drives two such motors. <code>stepper</code> turns <a href="#a-stepper-motor">a stepper motor</a> by so
+many degrees. You name a library in the first line of your project
+file, and there is nothing to download.</p>
+<p>A kit's servo followed a knob on a Raspberry Pi Pico W, and was still while nobody turned it. That
+program kept the servo still in another way than the example below, which nobody has watched with a
+servo yet. Nobody has run <code>motor</code>, <code>robot</code> or <code>stepper</code> on a board yet. They were tested against a
+stand-in for the pins on a computer. Try yours with the wheels off the ground.</p>
+<p>The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico
+or a Feather RP2040. The pins of the nRF54L15-PDK give 1.8 V as delivered, which is too little
+for the DRV8833 to read.</p>
+<h2 id="a-servo">A servo</h2>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/knob/knob.sml">examples/knob</a> turns a servo as far as a knob is turned:</p>
+<pre>libraries = [&quot;servo&quot;]
+
+<b>[devices]</b>
+knob = &quot;A0&quot;
+servo = { at = &quot;D9&quot;, end = &quot;low&quot; }</pre>
+<p>These are pins of a KB2040. On a Raspberry Pi Pico write <code>&quot;GP26&quot;</code> for the knob and
+<code>at = &quot;GP16&quot;</code> for the servo.</p>
+<p><code>Servo.set (servo, 90)</code> turns the servo to 90 degrees. The angle goes from 0 to 180, and
+what lies past either end counts as that end. The call returns at once and the servo turns
+as fast as it can; nothing tells your program when it has arrived. A second servo is a second
+line in the project file, <code>arm = &quot;D7&quot;</code>, and the same function: <code>Servo.set (arm, 90)</code>.</p>
+<p>A servo has three wires: ground, its supply, and the signal, which goes to the pin. Give the
+servo a supply of its own, of the voltage that its data sheet names, and join that supply's
+ground to a <code>GND</code> of the board. The knob's middle leg goes to <code>A0</code> and its outer legs to <code>3V</code>
+and <code>GND</code>, never to the servo's supply. On a Pico the knob's supply is <code>3V3</code>, and that of one
+small servo can be <code>VBUS</code>, the 5 V of the USB cable.</p>
+<h3 id="a-servo-that-trembles">A servo that trembles</h3>
+<p>A knob that nobody turns does not <a href="../analog/#one-reading-may-be-off-by-two-hundredths">read the same each time</a>.
+On a Pico W its reading went up and down by some 3 degrees of the servo, and a servo that was
+turned to each reading trembled all the time. So the example goes only a quarter of the way to
+the knob, 50 times a second:</p>
+<pre><b>fun</b> follow (knob, servo, last) =
+  <b>let</b> <b>val</b> next = last + Int.quot (angle (Analog.read knob) - last, 4) <b>in</b>
+    Servo.set (servo, next);
+    Process.sleep (Time.fromMilliseconds 20);
+    follow (knob, servo, next)
+  <b>end</b></pre>
+<p><code>Int.quot</code> drops what is left over, so a quarter of 1, 2 or 3 degrees is 0, and the servo stays
+where it is. After a big turn of the knob it gets there in about a third of a second. It may
+stop up to 3 degrees beside the knob, so a full turn can end at 177. By the readings that were
+measured on that board the servo is still. The program that was tried there took the mean of 16
+readings, and turned the servo only for more than 2 degrees.</p>
+<h3 id="at-the-ends-of-its-travel">At the ends of its travel</h3>
+<p>A servo reads the length of a pulse. The library sends 0.5 ms for 0 degrees and 2.5 ms for
+180, and many servos turn less far than that:</p>
+<div class="table"><table><thead><tr><th>Servo</th><th>Its ends, as its sheet gives them</th><th>The same ends as angles of <code>Servo.set</code></th></tr></thead>
+<tbody><tr><td>SG90</td><td>0.5 ms and about 2.4 ms</td><td>0 and 171</td></tr>
+<tr><td>Parallax Standard Servo, digital</td><td>0.62 ms and 2.42 ms for 0 and 180 degrees</td><td>11 and 173</td></tr>
+<tr><td>a servo that is sold for 1 to 2 ms</td><td>1 ms and 2 ms</td><td>45 and 135</td></tr></tbody></table></div>
+<p>The numbers of the SG90 are from a sheet that shops pass on, which names no maker. Copies of it
+differ, and the maker says of its usual servos that they turn 150 degrees. So take the table
+as a hint and find the ends of the servo that you have.</p>
+<p><b>Past its end a servo pushes against its own stop.</b> It hums, takes more current, gets warm
+and wears out sooner. To find the ends:</p>
+<ol>
+<li>Start in the middle, at 90, and go outward in steps of 5 degrees.</li>
+<li>Where the servo stops turning or begins to hum, you are past its end. Go back a step at
+once.</li>
+<li>Keep your program between the two angles that you found. In <code>examples/knob</code> the function
+<code>angle</code> says them: <code>10 + reading * 160 div 65535</code> goes from 10 to 170.</li>
+</ol>
+<p>If you want 0 and 180 to be the two ends of your own servo, make a directory <code>servo</code> beside
+your project file and copy <code>libraries/servo/servo.sml</code> of SML/M into it. The build then
+takes yours. Change the two numbers, <code>least</code> and <code>most</code>, which are in millionths of a
+thousandth of a second: 0.62 ms is <code>620000</code>.</p>
+<h2 id="a-motor">A motor</h2>
+<p><b>Never connect a motor to a pin of the board.</b> A pin gives enough current for an LED. A motor
+takes many times that, and sends a jolt back when it is switched off; either can destroy the chip. A
+bridge stands between them: the pins tell it what to do, and it switches the motor's own
+supply.</p>
+<p>The library is for one bridge, Texas Instruments' DRV8833, which drives two motors. It is sold
+soldered to a small board with a row of pins. For one motor:</p>
+<div class="table"><table><thead><tr><th>The DRV8833's pin</th><th>Goes to</th></tr></thead>
+<tbody><tr><td><code>AIN1</code></td><td>the pin of the line <code>forward</code>, here <code>D2</code></td></tr>
+<tr><td><code>AIN2</code></td><td>the pin of the line <code>back</code>, here <code>D4</code></td></tr>
+<tr><td><code>AOUT1</code> and <code>AOUT2</code></td><td>the two wires of the motor</td></tr>
+<tr><td><code>nSLEEP</code> (some boards print <code>SLP</code> or <code>EEP</code>)</td><td><code>3V</code> of the board. Left open, the bridge sleeps and no motor turns</td></tr>
+<tr><td><code>VM</code></td><td>the plus of the motor's supply, 2.7 to 10.8 V</td></tr>
+<tr><td><code>GND</code></td><td>the minus of the motor's supply, <b>and</b> a <code>GND</code> of the board</td></tr></tbody></table></div>
+<ul>
+<li><b>Look at your small board's own drawing before you wire the sleep pin.</b> If the board joins
+that pin to <code>VM</code> itself, leave the pin alone: a wire from it to <code>3V</code> would put the motors'
+battery on the 3.3 V of your board and destroy it.</li>
+<li><b>The motor's supply is its own</b>: a battery pack that suits the motor. A motor pulls the
+voltage down when it starts, and a board on the same supply would start again each time.
+Never join <code>VM</code> to the board's <code>3V</code>.</li>
+<li><b>The grounds are joined.</b> Without that wire the bridge cannot tell high from low, and the
+motor jerks or does nothing.</li>
+<li>The bridge gives 1.5 A to a motor at the most. In one of its forms it gives 0.5 A, and from
+a battery under 5 V less again. Go by the number of your board, and take a motor that needs
+less than that when it is held still.</li>
+</ul>
+<pre>libraries = [&quot;motor&quot;]
+
+<b>[devices]</b>
+forward = { at = &quot;D2&quot;, end = &quot;low&quot; }
+back = { at = &quot;D4&quot;, end = &quot;low&quot; }</pre>
+<pre><i>(* Ahead at half its power for two seconds, back for two, and out. *)</i>
+<b>fun</b> main {forward : Pwm.output, back : Pwm.output} =
+  <b>let</b> <b>val</b> wheel = {forward = forward, back = back} <b>in</b>
+    Motor.set (wheel, 50);
+    Process.sleep (Time.fromSeconds 2);
+    Motor.set (wheel, ~50);
+    Process.sleep (Time.fromSeconds 2);
+    Motor.set (wheel, 0)
+  <b>end</b></pre>
+<p><code>Motor.set</code> takes a percent of the full power. Above 0 the motor turns forward, below 0 it
+turns back (a minus sign is written <code>~</code> here), and at 0 it coasts to a stop: nothing holds it.
+What lies past 100 or <code>~100</code> counts as that end. The number is a power and no speed: a motor
+that pulls a load turns slower for the same number, and at a low one it may not start at all.</p>
+<p>You may turn a motor round with no pause. For a moment both inputs of the bridge may be high,
+and on a DRV8833 that only brakes the motor. <b>On a bridge built of bare transistors it is a
+short circuit of the battery</b>, so do not use this library with one. Other bridges that
+you can buy, such as the L298N and the TB6612, have not been checked.</p>
+<p><code>end = &quot;low&quot;</code> stops the motor when your program ends or makes a mistake. When the board itself
+starts again its pins are let go, and the DRV8833 pulls its own inputs low, so the motor stops
+then too, until your program runs again and sets it.</p>
+<p><b>Nothing stops the motor when your program hangs</b>, for it has not ended. It can also go on
+when the firmware itself fails, or while you load new firmware, until the board is reset
+(<a href="../when-your-app-ends/">what a pin does when your app ends</a>). Put a switch in the wire from the motors'
+battery, where you can reach it while the robot drives.</p>
+<h2 id="a-robot">A robot</h2>
+<p><a href="https://github.com/stass/sml-m/blob/master/examples/robot/robot.sml">examples/robot</a> drives ahead while a sensor sees something
+move. It has two motors on the two halves of one DRV8833. The left one is wired as above; the
+right one has <code>D6</code> on <code>BIN1</code>, <code>D8</code> on <code>BIN2</code> and its wires on <code>BOUT1</code> and <code>BOUT2</code>.</p>
+<p>The motion sensor has three wires: its supply, of the voltage that its data sheet names, its
+ground to <code>GND</code>, and its signal to <code>D10</code>. <b>Its signal must not go above 3.3 V</b>, whatever its
+supply is; a signal of 5 V can destroy the chip.</p>
+<pre>libraries = [&quot;robot&quot;]
+
+<b>[devices]</b>
+eye = { at = &quot;D10&quot;, pull = &quot;down&quot; }
+left_forward = { at = &quot;D2&quot;, end = &quot;low&quot; }
+left_back = { at = &quot;D4&quot;, end = &quot;low&quot; }
+right_forward = { at = &quot;D6&quot;, end = &quot;low&quot; }
+right_back = { at = &quot;D8&quot;, end = &quot;low&quot; }</pre>
+<div class="table"><table><thead><tr><th>Call</th><th>What the robot does</th></tr></thead>
+<tbody><tr><td><code>Robot.forward robot</code>, <code>Robot.backward robot</code></td><td>drives, both motors at full power</td></tr>
+<tr><td><code>Robot.left robot</code>, <code>Robot.right robot</code></td><td>turns on the spot</td></tr>
+<tr><td><code>Robot.stop robot</code></td><td>lets both motors coast</td></tr>
+<tr><td><code>Robot.drive (robot, 100, 60)</code></td><td>the left motor at 100 percent and the right at 60: a curve to the right</td></tr></tbody></table></div>
+<p>The robot goes on with the last call until the next one. If a wheel turns the wrong way,
+exchange the names of its two pins in the project file, or its two wires at the bridge.</p>
+<p>Your program names <code>robot</code> alone. If it also calls <code>Motor.set</code> itself, write
+<code>libraries = [&quot;robot&quot;, &quot;motor&quot;]</code>.</p>
+<h2 id="a-stepper-motor">A stepper motor</h2>
+<p>A stepper motor goes on by small steps, and a program that counts them knows how far it has turned. The
+library <code>stepper</code> is for one of them: the 28BYJ-48, a small motor with gears, which is sold together
+with a board that has the chip ULN2003. In <a href="https://github.com/stass/sml-m/blob/master/examples/second_hand/second_hand.sml">examples/second_hand</a>
+it turns the second hand of a clock:</p>
+<pre>libraries = [&quot;stepper&quot;]
+
+<b>[devices]</b>
+in1 = { at = &quot;GP10&quot;, end = &quot;low&quot; }
+in2 = { at = &quot;GP11&quot;, end = &quot;low&quot; }
+in3 = { at = &quot;GP12&quot;, end = &quot;low&quot; }
+in4 = { at = &quot;GP13&quot;, end = &quot;low&quot; }</pre>
+<pre><i>(* The second hand of a clock: each second it goes on by 6 degrees, a sixtieth of a turn. *)</i>
+<b>datatype</b> message = Second
+
+<b>fun</b> run (hand, inbox) =
+  <b>case</b> Process.receive inbox <b>of</b>
+    Second =&gt; (Stepper.turn (hand, 6); run (hand, inbox))
+
+<b>fun</b> main (wires : Stepper.wires, inbox) =
+  ( Process.sendEvery (inbox, Time.fromSeconds 1, Second)
+  ; run (Stepper.create wires, inbox) )</pre>
+<div class="table"><table><thead><tr><th>The motor's board</th><th>Goes to</th></tr></thead>
+<tbody><tr><td><code>IN1</code>, <code>IN2</code>, <code>IN3</code>, <code>IN4</code></td><td>the pins of the lines <code>in1</code> to <code>in4</code>, on a Pico <code>GP10</code> to <code>GP13</code></td></tr>
+<tr><td>its plus, which may be printed <code>5-12V</code> or <code>VCC</code></td><td>5 V, and no more for this motor. A Pico has those of its USB cable at <code>VBUS</code></td></tr>
+<tr><td>its minus, or <code>GND</code></td><td><code>GND</code> of the Pico, and of the 5 V if they come from somewhere else</td></tr>
+<tr><td>its white socket</td><td>the motor's plug</td></tr></tbody></table></div>
+<ul>
+<li><b>The motor never goes to a pin.</b> The pins only tell the chip on its board what to do, and the chip switches the
+motor's own 5 V. Somebody who measured it found about 0.3 A, which is far too much for a pin, and too much for <code>3V3</code>.</li>
+<li>There is a pin for each of the motor's four <b>coils</b>, and any pin will do. Most of these boards have four small
+lights that show which coil is on.</li>
+</ul>
+<p><code>Stepper.create wires</code> makes a motor of the four pins, once, in <code>main</code>. <code>Stepper.turn (hand, 90)</code> turns
+it by 90 degrees, and <code>Stepper.turn (hand, ~90)</code> back. If it goes the other way round than you want, write the minus
+where there is none, or exchange the pins of <code>in1</code> and <code>in3</code> in the project file.</p>
+<ul>
+<li><b>The call comes back when the move is over.</b> The motor is slow: a whole turn takes between 8 and 9 seconds, and 6
+degrees take a seventh of a second. It is no fault of yours. Other processes run meanwhile, and a message waits until
+the move is over. Where they keep the board busy the motor turns slower, and loses no step by that.</li>
+<li><b>Small moves add up.</b> The motor has about 11 steps for a degree, and no whole number of them. What one move leaves
+over the next makes up for, so 60 moves of 6 degrees are one turn.</li>
+<li><b>Nothing tells whether the hand followed.</b> One that is too heavy, or held, is left behind, and the program does not
+learn of it. Nor does it know where the hand stands when it starts, so put it at 12 first.</li>
+</ul>
+<h3 id="no-coil-stays-on">No coil stays on</h3>
+<p>A coil that stays on warms the motor and uses the supply, also while nothing moves. So <code>Stepper.turn</code> turns all four
+off before it comes back, and <code>end = &quot;low&quot;</code> in the four lines does it when your program ends or makes a mistake in the
+middle of a move. When the board starts again its pins are let go, and the chip takes that for off.</p>
+<p>If the firmware itself fails in the middle of a move, or you load new firmware then, a coil can stay on until the board
+is reset (<a href="../when-your-app-ends/">what a pin does when your app ends</a>). If the motor gets warm while it stands, take its
+5 V away.</p>
+<p>With the coils off only the gears hold the hand. A weight on it may turn it.</p>
+<h3 id="if-a-turn-is-not-quite-a-turn">If a turn is not quite a turn</h3>
+<p>Shops say that the gears of this motor are 64 to 1, which makes 4096 steps in a turn. People who opened theirs found
+63.68 to 1 in some, which makes 4076 steps, and 64 to 1 in others. The library is made for 63.68. To see which yours is,
+mark where the hand stands and have it make ten turns, <code>Stepper.turn (hand, 3600)</code>. If it stops 18 degrees before the
+mark, it has 64 to 1. Then make a directory <code>stepper</code> beside your project file, copy
+<code>libraries/stepper/stepper.sml</code> of SML/M into it, and write 64 for <code>driven</code> and 1 for <code>driving</code>. A motor that makes
+about four turns for one is a third sort, with gears of 16 to 1: write 16 and 1.</p>
+<h3 id="if-it-hums-and-does-not-turn">If it hums and does not turn</h3>
+<ul>
+<li>Look at the four wires first: with two neighbors exchanged, such as <code>IN1</code> and <code>IN2</code>, the motor trembles where it
+stands. In some of these motors two wires lie the other way round in the plug, so try that exchange too.</li>
+<li>Take the load off. This motor is weak, and weaker the faster it goes. For a heavier hand, copy the library as above
+and make <code>pace</code>, the time of one step, 4 thousandths of a second or more.</li>
+</ul>
+<h2 id="which-pins">Which pins</h2>
+<p>A stepper motor takes any four pins. Each line of a servo, a motor or a robot needs a part
+of the chip that makes pulses, and two neighboring pins often share one. On the KB2040
+<code>D2</code> and <code>D3</code> are such a pair, and so are <code>D4</code> and <code>D5</code>, <code>D6</code> and <code>D7</code>, <code>D8</code> and <code>D9</code>.
+That is why the robot is on <code>D2</code>, <code>D4</code>, <code>D6</code> and <code>D8</code>. If you take two pins of a pair, the
+board refuses the program when you load it and says that the two &quot;share a part of the
+chip&quot;.</p>
+<h2 id="if-a-program-stops-in-servosml-or-motorsml">If a program stops in <code>servo.sml</code> or <code>motor.sml</code></h2>
+<p>A message that ends with <code>Unreachable</code> at a line of <code>servo/servo.sml</code> or <code>motor/motor.sml</code> says
+that the pin could not make the pulses that the library asked for. Every board that SML/M
+ships for makes them all, so you should not see it. If you changed the numbers of a copy, look
+at those first: a pulse cannot be longer than its period.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

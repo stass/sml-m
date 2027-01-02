@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write a library for a sensor of your own | SML/M</title>
+<meta name="description" content="Write a library in SML/M for a part that no library knows, beginning with a small one, with two that ship shown whole.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/writing-a-library/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#writing-a-library">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#a-first-library">A first library</a></li>
+<li><a href="#examples-that-the-build-tries">Examples that the build tries</a></li>
+<li><a href="#names">Names</a></li>
+<li><a href="#numbers-and-their-units">Numbers and their units</a></li>
+<li><a href="#what-a-call-has-done-when-it-comes-back">What a call has done when it comes back</a></li>
+<li><a href="#when-a-part-does-not-answer">When a part does not answer</a></li>
+<li><a href="#a-library-of-a-sensor-whole">A library of a sensor, whole</a></li>
+<li><a href="#the-directory">The directory</a></li>
+<li><a href="#bytes-that-are-only-lent-and-regions">Bytes that are only lent, and regions</a></li></ul></details></div>
+  <article>
+<h1 id="writing-a-library">Writing a library</h1>
+<p>For a part that <a href="../libraries/">no library</a> knows, or for something that several programs of yours do, write a library.
+It is a file like your program's. This page begins with a small one and shows two that come with SML/M whole.</p>
+<p>You should have written a program or two that <a href="../programs-with-libraries/">use a library</a>. The pins here are those of
+a Raspberry Pi Pico. The programs were run beside made-up parts, not on a board.</p>
+<div class="table"><table><thead><tr><th>Section</th><th>What it is about</th></tr></thead>
+<tbody><tr><td><a href="#a-first-library">A first library</a></td><td>A sensor on an analog pin, in 30 lines</td></tr>
+<tr><td><a href="#examples-that-the-build-tries">Examples that the build tries</a></td><td>How to test it with no board</td></tr>
+<tr><td><a href="#names">Names</a></td><td>What to call your functions, so that others guess them</td></tr>
+<tr><td><a href="#numbers-and-their-units">Numbers and their units</a></td><td>What a number says, and from where to where it goes</td></tr>
+<tr><td><a href="#what-a-call-has-done-when-it-comes-back">What a call has done when it comes back</a></td><td>And how long it can take</td></tr>
+<tr><td><a href="#when-a-part-does-not-answer">When a part does not answer</a></td><td>Wait, answer, or stop</td></tr>
+<tr><td><a href="#a-library-of-a-sensor-whole">A library of a sensor, whole</a></td><td><code>mpu6050</code></td></tr>
+<tr><td><a href="#the-directory">The directory</a></td><td>Its files, changing a library of SML/M, taking somebody else's</td></tr>
+<tr><td><a href="#bytes-that-are-only-lent-and-regions">Bytes that are only lent, and regions</a></td><td><code>registers</code>, whole</td></tr></tbody></table></div>
+<h2 id="a-first-library">A first library</h2>
+<p>A sensor of moisture is stuck into the soil of a flower pot. It is joined to <code>3V3</code>, to <code>GND</code> and to an analog pin, and
+the wetter the soil, the lower the voltage on that pin. Its library is to say how wet the soil is in percent.</p>
+<p>Make a directory <code>soil</code> beside your project file, by hand and not by <code>smlm new</code>, which makes a program. In it goes the
+file <code>soil.sml</code>:</p>
+<pre><i>(* Soil: a sensor that is stuck into the ground and says how wet that is, on an analog</i>
+<i>   input.  The wetter the ground, the lower its voltage. *)</i>
+<b>structure</b> Soil :&gt; <b>sig</b>
+  <i>(* The sensor on its pin, as main takes it. *)</i>
+  type sensor = Analog.input
+
+  <i>(* How wet the ground is now, in percent: 0 in dry air and 100 in water.  It waits for</i>
+<i>     nothing, and cannot tell a sensor that is not there. *)</i>
+  <b>val</b> percent : sensor -&gt; int
+
+  <i>(* The percent that a reading of the pin stands for. *)</i>
+  <b>val</b> wetness : int -&gt; int
+<b>end</b> = <b>struct</b>
+  type sensor = Analog.input
+
+  <i>(* What the pin reads in dry air and in a glass of water.  Yours has other numbers. *)</i>
+  <b>val</b> dry = 52000
+  <b>val</b> wet = 22000
+
+  <b>fun</b> wetness reading =
+    Int.max (0, Int.min (100, (dry - reading) * 100 div (dry - wet)))
+
+  <i>(* These hold, or no program with this library is built. *)</i>
+  <b>val</b> _ = <b>if</b> wetness dry = 0 <b>andalso</b> wetness wet = 100 <b>andalso</b> wetness 37000 = 50
+             <b>andalso</b> wetness 65535 = 0 <b>andalso</b> wetness 0 = 100
+          <b>then</b> () <b>else</b> General.unreachable ()
+
+  <b>fun</b> percent sensor = wetness (Analog.read sensor)
+<b>end</b></pre>
+<p>And a program that uses it, with its project file:</p>
+<pre>libraries = [&quot;soil&quot;]
+
+<b>[devices]</b>
+pot = &quot;GP26&quot;</pre>
+<pre><i>(* Says once a second how wet the flower pot is. *)</i>
+<b>fun</b> run pot =
+  ( Log.line (Int.toString (Soil.percent pot) ^ &quot; %&quot;)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; run pot )
+
+<b>fun</b> main {pot : Soil.sensor} = run pot</pre>
+<ul>
+<li><b>The library <code>soil</code> is the structure <code>Soil</code> in the file <code>soil/soil.sml</code>.</b> The name is lower-case letters and
+digits, and the structure has the same name with a capital.</li>
+<li>What stands between <code>sig</code> and <code>end</code> is what a program can use. Whatever else is in the file belongs to the library
+alone: a program that writes <code>Soil.dry</code> is told <code>`Soil` has no `dry`; it has `percent` and `wetness`</code>.</li>
+<li>The comments there are for whoever uses the library. Say what each function gives, in which unit, and what it cannot
+know.</li>
+<li><b>A library names no pin.</b> Its functions take the part as the first thing. So two flower pots are two lines in the
+project file, and <code>Soil.percent</code> serves both.</li>
+<li><code>type sensor = Analog.input</code> gives the pin's type a name that says what is joined there. For the compiler the two
+are the same type.</li>
+</ul>
+<p>The two numbers of <code>dry</code> and <code>wet</code> are made up. To find yours, have a program say <code>Int.toString (Analog.read pot)</code>,
+once with the sensor in the air and once with it in water up to its mark.</p>
+<h2 id="examples-that-the-build-tries">Examples that the build tries</h2>
+<p><code>wetness</code> is arithmetic and needs no sensor. <code>percent</code>, which does need one, only hands it the reading. Divide your
+library in this way: <b>what it decides goes into functions of numbers, and those that talk to the part are short.</b></p>
+<p>Such a function can be tested when the program is built, on your computer. The last value of the library, a <code>val _</code>,
+does it. If one of the examples is wrong, it comes to <code>General.unreachable ()</code>. Then there is no program, and the
+build says where that stands. This comes of a 51 in the place of the 50:</p>
+<pre>smlmc build: fault Unreachable at soil/soil.sml:26:24 (library of the project), in the declaration at soil/soil.sml:24:3 (library of the project)</pre>
+<ul>
+<li>Take the two ends, the middle, and something beyond each end.</li>
+<li>The examples add nothing to what goes on the board.</li>
+<li>They run in each build of each program that names the library. A few examples cost nothing, and a loop over a
+million numbers is too much: all of a program's values outside functions have <a href="../../language/from-standard-ml/#values-outside-every-function">ten million
+steps</a> together.</li>
+<li>An example can test only a function that talks to no part. One that reads a pin or says a line is refused there.</li>
+</ul>
+<h2 id="names">Names</h2>
+<p>The libraries of SML/M use the same words for the same things. Who knows one of them can guess the next, so use them
+too:</p>
+<div class="table"><table><thead><tr><th>What you have</th><th>Its name</th><th>As in</th></tr></thead>
+<tbody><tr><td>The part, as <code>main</code> takes it</td><td><code>type sensor</code>, or what it is, such as <code>clock</code></td><td><code>Mpu6050.sensor</code>, <code>Ds3231.clock</code></td></tr>
+<tr><td>Getting a part ready that has to be asked or told something first</td><td><code>start</code>, which gives a value of the type <code>started</code></td><td><code>Mpu6050.start</code></td></tr>
+<tr><td>One try at a measurement, with all that it gives</td><td><code>read</code>, which gives <code>Ok</code> or <code>Err</code>, or the numbers alone where nothing can fail</td><td><code>Bme280.read</code>, <code>Joystick.read</code></td></tr>
+<tr><td>A plain number, for a program that has nothing else to do</td><td>Its unit if it is a whole number of it, else what is measured</td><td><code>Dht22.celsius</code>, <code>Mpu6050.acceleration</code></td></tr>
+<tr><td>Telling a part what to be</td><td><code>set (part, value)</code></td><td><code>Servo.set</code>, <code>Ds3231.set</code></td></tr>
+<tr><td>What goes on for a while, or is done to many things</td><td>What it does</td><td><code>Tone.melody</code>, <code>Strip.fill</code></td></tr>
+<tr><td>Something to remember from one call to the next</td><td>A value that the program keeps: the first one, and <code>step</code>, which makes the next</td><td><code>Button.released</code>, <code>Button.step</code></td></tr>
+<tr><td>What went wrong, for a person</td><td><code>explain</code></td><td><code>Mpu6050.explain</code></td></tr>
+<tr><td>The end</td><td>Nothing. The line of the project file says it, by <code>end = &quot;low&quot;</code></td><td></td></tr></tbody></table></div>
+<ul>
+<li><b>The part comes first</b>: <code>Servo.set (servo, 90)</code>.</li>
+<li><b><code>read</code> wants what <code>start</code> gave.</b> Then nobody can read a part that was not started: the program is not built.</li>
+<li><b>A library remembers nothing by itself.</b> <code>Button.step</code> is given the old state and gives the new one, and the
+program keeps it. So one library serves two buttons.</li>
+<li><b>Take no mailbox.</b> A library that waits does it with <code>Process.sleep</code>, which leaves the messages of the program
+where they are. One that received from the program's mailbox would take messages that are not for it.</li>
+</ul>
+<h2 id="numbers-and-their-units">Numbers and their units</h2>
+<p>A number is an <code>int</code> in the unit that people say, or in thousandths of it where whole ones are too coarse. These are
+the units of the libraries of SML/M that measure or move something:</p>
+<div class="table"><table><thead><tr><th>What</th><th>Unit</th><th>From, to</th><th>In</th></tr></thead>
+<tbody><tr><td>Acceleration</td><td>Thousandths of the earth's pull</td><td><code>~2000</code>, <code>2000</code></td><td><code>Mpu6050</code>, <code>Lsm303agr</code></td></tr>
+<tr><td>Temperature, by <code>read</code></td><td>Thousandths of a degree Celsius</td><td><code>~40000</code>, <code>85000</code></td><td><code>Bme280</code></td></tr>
+<tr><td></td><td></td><td><code>~40000</code>, <code>80000</code></td><td><code>Dht22</code></td></tr>
+<tr><td></td><td></td><td><code>~20000</code>, <code>60000</code></td><td><code>Dht11</code></td></tr>
+<tr><td>Humidity, by <code>read</code></td><td>Thousandths of a percent</td><td><code>0</code>, <code>100000</code></td><td><code>Bme280</code>, <code>Dht22</code></td></tr>
+<tr><td></td><td></td><td><code>5000</code>, <code>100000</code></td><td><code>Dht11</code></td></tr>
+<tr><td>Pressure of the air, by <code>read</code></td><td>Thousandths of a hectopascal</td><td><code>300000</code>, <code>1100000</code></td><td><code>Bme280</code></td></tr>
+<tr><td>The same by <code>celsius</code>, <code>fahrenheit</code>, <code>percent</code>, <code>hectopascals</code></td><td>Whole ones</td><td></td><td>The three</td></tr>
+<tr><td>Light</td><td>Lux</td><td><code>0</code>, <code>140000</code></td><td><code>Veml7700</code></td></tr>
+<tr><td>Distance</td><td>Millimeters</td><td><code>19</code>, <code>4001</code></td><td><code>Hcsr04</code></td></tr>
+<tr><td>Angle</td><td>Degrees</td><td><code>0</code>, <code>180</code></td><td><code>Servo.set</code></td></tr>
+<tr><td></td><td>Below 0 for back</td><td>any</td><td><code>Stepper.turn</code></td></tr>
+<tr><td>Drive of a motor</td><td>Percent, below 0 for back</td><td><code>~100</code>, <code>100</code></td><td><code>Motor.set</code>, <code>Robot.drive</code></td></tr>
+<tr><td>Push of a stick</td><td>Percent, below 0 for the side of the lower voltage</td><td><code>~100</code>, <code>100</code></td><td><code>Joystick.read</code></td></tr>
+<tr><td>Pitch</td><td>Hertz. 0 and less is silence</td><td><code>20</code>, <code>20000</code></td><td><code>Tone.set</code>, <code>Tone.melody</code>, <code>Tone.next</code></td></tr>
+<tr><td>Length of a note</td><td>Thousandths of a second</td><td></td><td><code>Tone.melody</code></td></tr>
+<tr><td>Part of a color</td><td>None</td><td><code>0</code>, <code>255</code></td><td><code>Color.rgb</code></td></tr>
+<tr><td>Year</td><td>With its century</td><td><code>2000</code>, <code>2099</code></td><td><code>Ds3231</code></td></tr></tbody></table></div>
+<ul>
+<li><b>What a part measures</b> is between the two ends, or it is an <code>Err</code>. Never give a number that could be a measurement
+where there is none: not 0, and not -1.</li>
+<li><b>What a part is told</b> may lie beyond the ends, and counts as the end that is nearer: a servo told 200 degrees goes
+to 180. A year is not: <code>Ds3231.set</code> stops the program at a date that there is not.</li>
+<li><b>Round to the nearest</b>, with a half away from 0, so that <code>~21500</code> thousandths are <code>~22</code> as <code>21500</code> are <code>22</code>. <code>div</code>
+alone always goes down.</li>
+<li>If somebody could guess the unit wrong, put it into the name, as <code>Hcsr04.millimeters</code> does, or give the scale a
+name, as <code>Mpu6050.g</code> is 1000.</li>
+</ul>
+<h2 id="what-a-call-has-done-when-it-comes-back">What a call has done when it comes back</h2>
+<p>Often it is less than its name says. Write that sentence for each of your functions, and write how long the call can
+take. For most of those of SML/M, but for <a href="../screens/">the screen</a>:</p>
+<div class="table"><table><thead><tr><th>Call</th><th>When it comes back</th><th>How long that takes</th></tr></thead>
+<tbody><tr><td><code>Servo.set</code></td><td>The pin sends the new pulse. The servo is not there yet, and nothing tells when it is</td><td>No time</td></tr>
+<tr><td><code>Motor.set</code>, <code>Robot.drive</code></td><td>The pins are set, and stay so. Nothing tells whether the motor turns</td><td>No time</td></tr>
+<tr><td><code>Stepper.turn</code></td><td>The move is over, and no coil is on. Nothing tells whether the shaft followed</td><td>8 to 9 seconds for a whole turn</td></tr>
+<tr><td><code>Tone.set</code>, <code>Tone.next</code></td><td>The pitch sounds, until the next call</td><td>No time</td></tr>
+<tr><td><code>Tone.melody</code></td><td>All notes have sounded, and it is silent</td><td>All notes together</td></tr>
+<tr><td><code>Strip.fill</code>, <code>Strip.draw</code></td><td>The colors are on their way. An LED does not say that it has them</td><td>Until the picture before is sent</td></tr>
+<tr><td><code>Grid.show</code></td><td>The picture is with the process that lights the LEDs</td><td>No time</td></tr>
+<tr><td><code>Grid.scroll</code></td><td>The text has gone by</td><td>0.15 seconds for each column of LEDs</td></tr>
+<tr><td><code>Joystick.read</code></td><td>This is where the stick stands</td><td>No time</td></tr>
+<tr><td><code>Registers.read</code>, <code>Registers.write</code></td><td>The part has answered, or the call says why not</td><td>1 to 4 thousandths of a second. Longer where the two wires are stuck, on some boards for as long as they are</td></tr>
+<tr><td><code>Mpu6050.start</code></td><td>The sensor has said who it is, and measures</td><td>0.2 seconds</td></tr>
+<tr><td><code>Lsm303agr.start</code></td><td>The same</td><td>0.02 seconds</td></tr>
+<tr><td><code>Mpu6050.read</code>, <code>Lsm303agr.read</code></td><td>These are the numbers that it measured last</td><td>As <code>Registers.read</code>, once or twice</td></tr>
+<tr><td><code>Bme280.read</code></td><td>It has measured, just now</td><td>0.02 seconds</td></tr>
+<tr><td><code>Veml7700.read</code></td><td>It has measured, just now</td><td>0.25 seconds</td></tr>
+<tr><td><code>Lcd.print</code></td><td>The display has the text</td><td>0.1 seconds. <b>Without end</b> where no part answers</td></tr>
+<tr><td><code>Ds3231.read</code>, <code>Ds3231.set</code></td><td>The clock has said the time, or has it</td><td>As <code>Registers.read</code></td></tr>
+<tr><td><code>Hcsr04.millimeters</code></td><td>The echo is back, or none came</td><td>0.06 to 0.13 seconds</td></tr>
+<tr><td><code>Dht22.read</code>, <code>Dht11.read</code></td><td>The sensor has said what it measured before the call</td><td>Up to 0.07 seconds</td></tr>
+<tr><td><code>Mpu6050.acceleration</code>, <code>Lsm303agr.acceleration</code>, <code>Bme280.celsius</code>, <code>Veml7700.lux</code>, <code>Ds3231.time</code></td><td>There is a number</td><td>As <code>start</code> and <code>read</code>. <b>Without end</b> where no part answers</td></tr>
+<tr><td><code>Dht22.celsius</code>, <code>Dht11.celsius</code></td><td>There is a number</td><td>2 seconds and more. <b>Without end</b> where no part answers</td></tr>
+<tr><td><code>Keyboard.key</code></td><td>Somebody has typed</td><td><b>Without end</b> where nobody does</td></tr></tbody></table></div>
+<p>These are the times of the parts and the pauses. Other processes run meanwhile and can make each a little longer.</p>
+<p>&quot;Without end&quot; is right for a program with one part, which has nothing to do without it. Its author sees the line that
+the call says, and joins the wire. For all others there is <code>read</code>. So give a sensor both.</p>
+<h2 id="when-a-part-does-not-answer">When a part does not answer</h2>
+<p>A part can be unplugged, and a pin can refuse. There are three things that a function can do about it, and dropping it
+silently is none of them:</p>
+<ol>
+<li><b>Wait</b>, if waiting helps. A strip that still sends its last picture is free in a moment, so <code>Strip.fill</code> sleeps
+and tries again.</li>
+<li><b>Answer <code>Err</code></b>, if the reason is outside the program and may pass, such as a loose wire. The program then has to
+say what it does about that, or it is not built.</li>
+<li><b>Stop the program</b> by <code>General.unreachable ()</code>, if it cannot come on any board. <code>Servo.set</code> does so if a pin
+cannot make a servo's pulse. The message names the line in the library.</li>
+</ol>
+<p>A part on two wires fails in one of three ways, and <code>Registers.error</code> has a name for each. Use it for your own part:</p>
+<div class="table"><table><thead><tr><th>Error</th><th>What it says</th></tr></thead>
+<tbody><tr><td><code>Registers.NoAnswer</code></td><td>Nobody has that address: a loose wire, or another address</td></tr>
+<tr><td><code>Registers.Bus</code></td><td>The two wires fail: one touches something, or a part held them too long</td></tr>
+<tr><td><code>Registers.Unexpected</code></td><td>Something answers, and not as this part does</td></tr></tbody></table></div>
+<p>After each of them, start the part again. <code>datatype error = datatype Registers.error</code> gives your library the same
+three under its own name. Two libraries with the same errors can stand in one <code>let</code> with
+<a href="../waiting/#a-sequence"><code>val*</code></a>.</p>
+<h2 id="a-library-of-a-sensor-whole">A library of a sensor, whole</h2>
+<p>This is <code>mpu6050</code>, a sensor of motion on two wires, as it comes with SML/M. A part of that sort has numbered bytes,
+its <b>registers</b>. The maker's data sheet says which number has what. This library stands on another one, <code>registers</code>,
+which reads and writes them. So it has a project file of its own, <code>mpu6050/mpu6050.toml</code>, with one line:</p>
+<pre>libraries = [&quot;registers&quot;]</pre>
+<p>And <code>mpu6050/mpu6050.sml</code>:</p>
+<pre><i>(* Mpu6050: the motion sensor of that name, on an I2C bus.  Its address is 0x68, or 0x69</i>
+<i>   where its pad AD0 is high.  A board that is sold under that name may bear a relative,</i>
+<i>   and those that tell acceleration as it does serve as well. *)</i>
+<b>structure</b> Mpu6050 :&gt; <b>sig</b>
+  <i>(* The sensor on its bus, as main takes it. *)</i>
+  type sensor = I2c.device
+
+  <i>(* A sensor that was started. *)</i>
+  type started
+
+  <b>datatype</b> error = <b>datatype</b> Registers.error
+
+  <i>(* One g, as a reading counts it: 1000, so it counts in thousandths. *)</i>
+  <b>val</b> g : int
+
+  <i>(* Asks the part who it is, resets it, and wakes it, which takes a fifth of a second.</i>
+<i>     A part that is another is Unexpected and is left as it was.  A sensor that failed</i>
+<i>     is started again. *)</i>
+  <b>val</b> start : sensor -&gt; (started, error) result
+
+  <i>(* How the sensor is pulled along each of its axes, in thousandths of g, from ~2000 to</i>
+<i>     2000.  One that lies flat reads about 0, 0 and 1000.  A sensor that lost its power</i>
+<i>     since it was started is Unexpected. *)</i>
+  <b>val</b> read : started -&gt; ({x : int, y : int, z : int}, error) result
+
+  <i>(* The same for a program with nothing else to do: it starts the sensor and reads it, at</i>
+<i>     every call.  A sensor that fails is started again each second, without end, and the</i>
+<i>     call says the first failure with Log.line. *)</i>
+  <b>val</b> acceleration : sensor -&gt; {x : int, y : int, z : int}
+
+  <i>(* What to look at, as a line for a person. *)</i>
+  <b>val</b> explain : error -&gt; string
+<b>end</b> = <b>struct</b>
+  type sensor = I2c.device
+  <b>datatype</b> error = <b>datatype</b> Registers.error
+  <b>datatype</b> started = Started <b>of</b> I2c.device
+
+  <b>val</b> g = 1000
+
+  <i>(* A reset puts every register at its default, whatever an earlier program left there:</i>
+<i>     the range is 2 g each way, and the sensor sleeps. *)</i>
+  <b>val</b> identity = 0wx75 : u8
+
+  <i>(* The MPU-6050 and its relatives with the same registers and scale of acceleration:</i>
+<i>     MPU-6500, MPU-9250, MPU-9255, MPU-6515 and ICM-20689. *)</i>
+  <b>fun</b> known (who : u8) =
+    <b>case</b> who <b>of</b>
+      0wx68 =&gt; true | 0wx70 =&gt; true | 0wx71 =&gt; true | 0wx73 =&gt; true | 0wx74 =&gt; true
+    | 0wx98 =&gt; true
+    | _ =&gt; false
+
+  <b>val</b> power = 0wx6B : u8
+  <b>val</b> reset = 0wx80 : u8
+  <b>val</b> awake = 0wx01 : u8         <i>(* by the clock of a gyroscope, the steadier one *)</i>
+  <b>val</b> measured = 0wx3B : u8      <i>(* six bytes, two for each axis *)</i>
+  <b>val</b> countsInOneG = 16384       <i>(* in that range *)</i>
+
+  <b>fun</b> settle () = Process.sleep (Time.fromMilliseconds 100)
+
+  <b>fun</b> start part =
+    <b>let</b>
+      <b>val</b>* () = Registers.read (part, identity, 1, <b>fn</b> reply =&gt;
+        <b>case</b> reply <b>of</b> &lt;&lt;who:u8&gt;&gt; =&gt; <b>if</b> known who <b>then</b> SOME () <b>else</b> NONE | _ =&gt; NONE)
+      <b>val</b>* () = Registers.write (part, power, reset)
+      <b>val</b> () = settle ()
+      <b>val</b>* () = Registers.write (part, power, awake)
+      <b>val</b> () = settle ()
+    <b>in</b>
+      Ok (Started part)
+    <b>end</b>
+
+  <i>(* Counts as thousandths of g, to the nearest, a half away from 0. *)</i>
+  <b>fun</b> thousandths count =
+    <b>let</b> <b>val</b> half = countsInOneG div 2
+    <b>in</b> Int.quot (count * g + (<b>if</b> count &lt; 0 <b>then</b> ~half <b>else</b> half), countsInOneG) <b>end</b>
+
+  <i>(* Whether the sensor still wakes, as its start told it to. *)</i>
+  <b>fun</b> wakes part =
+    Registers.read (part, power, 1, <b>fn</b> reply =&gt;
+      <b>case</b> reply <b>of</b> &lt;&lt;byte:u8&gt;&gt; =&gt; <b>if</b> byte = awake <b>then</b> SOME () <b>else</b> NONE | _ =&gt; NONE)
+
+  <b>fun</b> read (Started part) =
+    <b>let</b>
+      <b>val</b>* pull = Registers.read (part, measured, 6, <b>fn</b> reply =&gt;
+        <b>case</b> reply <b>of</b>
+          &lt;&lt;x:i16be, y:i16be, z:i16be&gt;&gt; =&gt;
+            <b>let</b> <b>fun</b> axis count = thousandths (I16.toInt count)
+            <b>in</b> SOME {x = axis x, y = axis y, z = axis z} <b>end</b>
+        | _ =&gt; NONE)
+      <i>(* A sensor that lost its power sleeps, and what it answers is zeros. *)</i>
+      <b>val</b>* () = <b>case</b> pull <b>of</b> {x = 0, y = 0, z = 0} =&gt; wakes part | _ =&gt; Ok ()
+    <b>in</b>
+      Ok pull
+    <b>end</b>
+
+  <b>fun</b> explain NoAnswer = &quot;no motion sensor answers: look at its four wires, then at its address&quot;
+    | explain Bus = &quot;the motion sensor's wires fail: one is loose or touches another&quot;
+    | explain Unexpected =
+        &quot;the part that answers is no known motion sensor: look at the name on its chip, \
+        \<b>and</b> at its VCC wire&quot;
+
+  <b>fun</b> acceleration sensor =
+    Registers.wait
+      (sensor, <b>fn</b> sensor =&gt; <b>let</b> <b>val</b>* started = start sensor <b>in</b> read started <b>end</b>, explain)
+<b>end</b></pre>
+<p>From its top:</p>
+<ul>
+<li><b><code>type started</code> has nothing behind it</b> in the part that programs see. Below, it is <code>Started of I2c.device</code>. Nobody
+outside can make one, so <code>read</code> can be called only with what <code>start</code> gave.</li>
+<li><b><code>start</code> asks who is there before it writes anything.</b> Two makers may have chosen the same address, and a byte
+that is harmless here can do something in another part.</li>
+<li><b>Then it resets the part.</b> The board may have started again while the sensor went on, with the settings of the
+program before.</li>
+<li><b><code>val*</code> goes on where a step gives <code>Ok</code>.</b> Where one gives <code>Err</code>, that is what the whole function gives. So the
+steps stand below each other, and no failure is lost.</li>
+<li><code>case reply of &lt;&lt;who:u8&gt;&gt; =&gt; ... | _ =&gt; NONE</code> takes the answer apart. <a href="../bytes/">Bytes</a> shows how. <code>NONE</code> becomes
+<code>Err Unexpected</code>.</li>
+<li><b><code>read</code> doubts three zeros.</b> A sensor that lost its power for a moment answers again, but sleeps, and says 0 for
+everything. A falling one says that too. So the library asks whether it is awake. Look for this in your part's
+sheet: what does it say when it has not measured?</li>
+<li><b><code>acceleration</code> is <code>start</code> and <code>read</code> in one</b>, for a program with nothing else to do. <code>Registers.wait</code> calls the
+two until there is an <code>Ok</code>, and says the first failure in the words of <code>explain</code>.</li>
+<li><code>explain</code> says what to look at, and not what the program thinks of it.</li>
+</ul>
+<p><code>thousandths</code> is arithmetic and touches no part. You could try it as <code>wetness</code> was above.</p>
+<h2 id="the-directory">The directory</h2>
+<div class="table"><table><thead><tr><th>File</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>soil/soil.sml</code></td><td>The library. It must be there, with a structure <code>Soil</code></td></tr>
+<tr><td><code>soil/soil.toml</code></td><td>Only if the library uses others: the one line <code>libraries = [...]</code>, and nothing else</td></tr></tbody></table></div>
+<ul>
+<li><b>Pins and processes stand in the project file of the program</b>, never in that of a library. A library that needs a
+process gives the function that it runs, as <a href="../programs-with-libraries/#a-library-that-has-the-process"><code>Grid.scan</code></a>
+is.</li>
+<li><b>A library sees only the libraries that its own file names.</b> What the program names does not count. If <code>soil</code> uses
+<code>Registers</code> without the line, the build says what to write and where.</li>
+<li>A program sees only those that it names itself. One with <code>libraries = [&quot;robot&quot;]</code> that also calls <code>Motor.set</code> has to
+name <code>motor</code> too.</li>
+<li>A library that a program names and does not use adds nothing to what goes on the board.</li>
+<li>There is no list of libraries on the internet, and nothing is fetched when you build.</li>
+</ul>
+<h3 id="changing-a-library-of-smlm">Changing a library of SML/M</h3>
+<p>Your project's directory comes first. If it has a <code>servo/servo.sml</code>, that is the library <code>servo</code>, also for another
+library that uses it. So copy the directory <code>libraries/servo</code> of SML/M beside your project file, and change the copy.
+Copy the directory, not the file: a <code>servo.sml</code> beside your program is not looked at.</p>
+<h3 id="taking-a-library-from-somebody">Taking a library from somebody</h3>
+<p>Look at three things before you copy it:</p>
+<ul>
+<li><b>Links.</b> A file in a directory can be a link, a name that leads to another file somewhere on your computer. If
+somebody sends you a directory, its links come with it. The build follows them and reads what is there, and copying
+the directory can put the text of a file of yours into your project. On a Mac or on Linux this shows the links of
+the directory that you got, and nothing if there are none:
+<p><code>find Downloads/soil -type l</code></p>
+<p>A library needs none. Delete them, or ask why they are there.</p></li>
+<li><b>Its name.</b> Copy only the directory of the library that you want. Another one beside it, with the name of a
+library of SML/M such as <code>registers</code>, takes that one's place in your program and in every library that uses it, and
+the build does not say so.</li>
+<li><b>What it does.</b> A library is code that runs in your program. With the parts that you hand it, it can do what your
+program can, and it cannot reach the others. So read it.</li>
+</ul>
+<p>Then copy the directory beside your project file, and name it in <code>libraries</code>.</p>
+<h2 id="bytes-that-are-only-lent-and-regions">Bytes that are only lent, and regions</h2>
+<p>You can write a library for a part on two wires with <code>Registers.read</code> and <code>Registers.write</code> and never come here. This
+is for those who want to know how <code>registers</code> works, or whose part is not on two wires.</p>
+<h3 id="bytes-that-are-only-lent">Bytes that are only lent</h3>
+<p><code>Registers.read</code> does not give you the bytes that came. It gives them to <b>your function</b>, and gives you what that
+makes of them:</p>
+<pre>libraries = [&quot;registers&quot;]
+
+<b>[devices]</b>
+sensor = { at = &quot;I2C&quot;, address = 0x68 }</pre>
+<pre><i>(* The number that an MPU6050 has in its register 0x75, by which one knows it. *)</i>
+<b>fun</b> number sensor =
+  Registers.read (sensor, 0x75, 1, <b>fn</b> reply =&gt;
+    <b>case</b> reply <b>of</b>
+      &lt;&lt;who:u8&gt;&gt; =&gt; SOME (U8.toInt who)
+    | _ =&gt; NONE)
+
+<b>fun</b> main {sensor : I2c.device} =
+  <b>case</b> number sensor <b>of</b>
+    Ok who =&gt; Log.line (&quot;it is number &quot; ^ Int.toString who)
+  | Err _ =&gt; Log.line &quot;it does not answer&quot;</pre>
+<p>The bytes lie in the memory of the driver, the part of SML/M that talks to the two wires. There they are not copied,
+which saves time and memory. But the next answer goes to the same place. So they are lent to your function, until it
+comes back, and two things follow:</p>
+<ul>
+<li><b>Take out what you need</b>, a number or several. Whoever tries to give away the bytes themselves, <code>fn reply =&gt; SOME reply</code>, is told <code>copy the result to the heap before returning it</code>. That is <code>fn reply =&gt; SOME (Bytes.copyHeap reply)</code>.</li>
+<li><b>Do not wait in it.</b> <code>Process.sleep</code> in this function is refused, since <code>the driver lends its memory until the callback returns</code>.</li>
+</ul>
+<p>In a signature the word <code>local</code> says that something is lent. <code>local (local bytes -&gt; 'a option)</code> has it twice. The
+inner one: your function gets bytes that it must not keep. The outer one: <code>Registers.read</code> does not keep your function
+either.</p>
+<h3 id="registers-whole"><code>registers</code>, whole</h3>
+<pre><i>(* Registers: a part on an I2C bus, and its numbered bytes.  A library that knows such a</i>
+<i>   part stands on this one.</i>
+
+<i>   All its functions wait by sleeping, so a message to the process that calls stays in its</i>
+<i>   mailbox meanwhile.  They wait for the end of an exchange, which the bus bounds, and</i>
+<i>   before it for a bus that still has another one, for as long as it has. *)</i>
+<b>structure</b> Registers :&gt; <b>sig</b>
+  <i>(* NoAnswer: the part did not acknowledge: the wiring, or the address.</i>
+<i>     Bus: the bus failed, or did not end the exchange in its time.</i>
+<i>     Unexpected: something answers, and not as this part does.</i>
+<i>     Of a write that failed the part may have taken the byte, so after each of the</i>
+<i>     three the part is started again. *)</i>
+  <b>datatype</b> error = NoAnswer | Bus | Unexpected
+
+  <i>(* Reads so many bytes from a register on, in one exchange, and gives what the</i>
+<i>     function makes of them.  Where it makes nothing of them, they are Unexpected.  More</i>
+<i>     than the bus has room for end the process: that is 32, and 8 on a T-Deck. *)</i>
+  <b>val</b> read : I2c.device * u8 * int * local (local bytes -&gt; 'a option) -&gt; ('a, error) result
+
+  <i>(* Writes a byte into a register.  Once it returns Ok, the part has acknowledged it. *)</i>
+  <b>val</b> write : I2c.device * u8 * u8 -&gt; (unit, error) result
+
+  <i>(* exchange (part, count, send, take) sends the bytes that send puts together and reads</i>
+<i>     so many back, in one exchange, and gives what take makes of them, as read does: for</i>
+<i>     a part that is not told a register and one byte.  The room is that of read, each way. *)</i>
+  <b>val</b> exchange :
+    I2c.device * int * local (local Buffer.writer -&gt; (unit, Buffer.buildError) result)
+      * local (local bytes -&gt; 'a option) -&gt; ('a, error) result
+
+  <i>(* wait (part, read, explain) asks by read until there is a reading, without end, and</i>
+<i>     gives that: a plain reading.  It asks again a second after each failure.  Of the</i>
+<i>     first it says with Log.line what explain makes of it, and nothing of the later</i>
+<i>     ones. *)</i>
+  <b>val</b> wait : I2c.device * local (I2c.device -&gt; ('a, 'e) result) * local ('e -&gt; string) -&gt; 'a
+<b>end</b> = <b>struct</b>
+  <b>datatype</b> error = NoAnswer | Bus | Unexpected
+
+  <b>fun</b> pause () = Process.sleep (Time.fromMilliseconds 1)
+
+  <i>(* Takes the outcome of the exchange that was begun.  To give it up instead would leave</i>
+<i>     the bus busy for every later call. *)</i>
+  <b>fun</b> finish (part, take) =
+    <b>case</b> I2c.answer (part, take) <b>of</b>
+      Ok (SOME value) =&gt; Ok value
+    | Ok NONE =&gt; Err Unexpected
+    | Err I2c.Answer.Empty =&gt; (pause (); finish (part, take))
+    | Err I2c.Answer.NoAnswer =&gt; Err NoAnswer
+    | Err I2c.Answer.Timeout =&gt; Err Bus
+    | Err I2c.Answer.Unavailable =&gt; Err Bus
+
+  <i>(* Starts an exchange.  A bus is busy until it has let go of the last one, and until</i>
+<i>     the outcome of that is taken: one that the program left is dropped here. *)</i>
+  <b>fun</b> begin (part, count, send : local (local Buffer.writer -&gt; (unit, Buffer.buildError) result)) =
+    <b>case</b> I2c.exchange (part, count, send) <b>of</b>
+      Ok () =&gt; Ok ()
+    | Err I2c.Exchange.Busy =&gt;
+        ( ignore (I2c.answer (part, <b>fn</b> _ =&gt; ()))
+        ; pause ()
+        ; begin (part, count, send) )
+    | Err I2c.Exchange.Unavailable =&gt; Err Bus
+    | Err I2c.Exchange.TooLarge =&gt; General.unreachable ()
+    | Err (I2c.Exchange.Callback _) =&gt; General.unreachable ()
+
+  <b>fun</b> exchange (part, count, send, take) =
+    <b>case</b> begin (part, count, send) <b>of</b>
+      Ok () =&gt; finish (part, take)
+    | Err error =&gt; Err error
+
+  <b>fun</b> read (part, first, count, take) =
+    <b>region</b> r <b>limit</b> 32 <b>in</b>
+      <b>case</b> begin (part, count, (<b>fn</b> room =&gt; Buffer.buildInto (room, &lt;&lt;first:u8&gt;&gt;)) at r) <b>of</b>
+        Ok () =&gt; finish (part, take)
+      | Err error =&gt; Err error
+    <b>end</b>
+
+  <b>fun</b> write (part, register, value) =
+    <b>region</b> r <b>limit</b> 32 <b>in</b>
+      <b>case</b> begin (part, 0, (<b>fn</b> room =&gt; Buffer.buildInto (room, &lt;&lt;register:u8, value:u8&gt;&gt;)) at r) <b>of</b>
+        Ok () =&gt; finish (part, <b>fn</b> _ =&gt; SOME ())
+      | Err error =&gt; Err error
+    <b>end</b>
+
+  <b>fun</b> wait (part, read, explain) =
+    <b>let</b>
+      <b>fun</b> ask said =
+        <b>case</b> read part <b>of</b>
+          Ok reading =&gt; reading
+        | Err error =&gt;
+            ( <b>if</b> said <b>then</b> () <b>else</b> Log.line (explain error)
+            ; Process.sleep (Time.fromSeconds 1)
+            ; ask true )
+    <b>in</b>
+      ask false
+    <b>end</b>
+<b>end</b></pre>
+<ul>
+<li><b><code>begin</code> and <code>finish</code> belong together.</b> <code>begin</code> sends the question and <code>finish</code> takes the answer. Between the two
+the wires work, and the process sleeps for a thousandth of a second and looks again.</li>
+<li><b>An answer is always taken.</b> One that nobody takes keeps the part busy for every later question. So <code>finish</code> never
+gives up. It need not where the driver ends each exchange, also one that failed, as it does on a Pico. On a board
+whose two wires can hang for good, the call waits with them. And <code>begin</code> drops an answer that the program itself has
+left behind. It waits for as long as the wires are busy.</li>
+<li><code>I2c.Exchange.TooLarge</code> says that more bytes were asked for than there is room for. That is a mistake in the program
+and no loose wire, so it stops the program.</li>
+<li><code>wait</code> calls itself with <code>true</code> once it has said its line, so it says only one.</li>
+</ul>
+<h3 id="regions">Regions</h3>
+<p>What a program makes while it runs, such as a list, goes into its <b>heap</b>, and now and then the process stops for a
+moment to clean that up. A sensor that is read fifty times a second should add nothing to it. So <code>registers</code> uses a
+<b>region</b>: a piece of memory that is given back at its <code>end</code>. <a href="../../language/from-standard-ml/#regions">Regions</a> has all about them.
+In <code>Registers.read</code> above, <code>(fn room =&gt; ...) at r</code> needs it.</p>
+<p>The function <code>fn room =&gt; ...</code> puts together what is sent. It has to remember <code>first</code>, the number of the register, so
+it is itself something that is made. <code>at r</code> puts it into the region <code>r</code>, and <code>limit 32</code> is how many bytes there may be
+in it. Without the region the library would do the same, and leave a few bytes in the heap at each call.</p>
+<p>To have the compiler check that a function adds nothing to the heap, write <code>@noheap</code> in front of its <code>fun</code>.</p>
+<p>For a part on <a href="../spi/">SPI</a>, write the same two functions with <code>Spi.exchange</code> and <code>Spi.answer</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

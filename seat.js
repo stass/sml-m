@@ -14,15 +14,15 @@ export function madeSeat(first, around) {
         worker: () => (worker ??= around.made(board)),
         clear,
         change(name) {
-            hasAnyAnswered ||= around.player().hasAnswered();
+            hasAnyAnswered ||= around.runs().hasAnswered();
             clear();
-            around.player().another();
+            around.runs().another();
             board = name;
         },
         fell() {
-            const hasAnswered = around.player().hasAnswered();
+            const hasAnswered = around.runs().hasAnswered();
             clear();
-            around.player().renewed();
+            around.runs().renewed();
             return hasAnswered ? "failed" : hasAnyAnswered ? "not_come" : "none_runs";
         },
     };

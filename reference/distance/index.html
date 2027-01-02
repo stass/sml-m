@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure a distance with an HC-SR04 | SML/M</title>
+<meta name="description" content="Wire an HC-SR04 ultrasonic sensor to a Raspberry Pi Pico and read how many millimeters away the nearest thing is.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/distance/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#measuring-a-distance">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#the-program">The program</a></li>
+<li><a href="#the-wiring">The wiring</a></li>
+<li><a href="#when-it-finds-nothing">When it finds nothing</a></li></ul></details></div>
+  <article>
+<h1 id="measuring-a-distance">Measuring a distance</h1>
+<p>An HC-SR04 is the small board with two round metal eyes that many kits have. One eye sends
+a sound too high to hear and the other listens for its echo. The library <code>hcsr04</code> turns the
+time between the two into millimeters.</p>
+<p><b>Buy one that runs from 3.3 V.</b> Its shop page or data sheet says &quot;3.3V~5V&quot; (one sheet calls
+it HC-SR04-33). Whichever you have, wire it to 3.3 V only, as <a href="#the-wiring">the wiring</a> shows.</p>
+<p><b>These boards run this:</b> every board with an RP2040 or an RP2350, such as the Pico and the
+Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
+been tried with a real part on a Raspberry Pi Pico W: a kit's sensor on 3.3 V followed a hand
+from 11 to 35 cm, and at 3 cm half of its readings were <code>NONE</code>, so keep things well beyond that.</p>
+<h2 id="the-program">The program</h2>
+<pre><b>fun</b> main {sonar : Hcsr04.sensor} =
+  <b>case</b> Hcsr04.millimeters sonar <b>of</b>
+    SOME distance =&gt; Log.line (Int.toString distance ^ &quot; mm&quot;)
+  | NONE =&gt; Log.line &quot;no echo&quot;</pre>
+<p>The project file names the library, the pin for <code>Echo</code> (<code>line</code>) and the one for <code>Trig</code>:</p>
+<pre>libraries = [&quot;hcsr04&quot;]
+
+<b>[devices]</b>
+sonar = { at = &quot;PULSES&quot;, line = &quot;GP14&quot;, trigger = &quot;GP15&quot; }</pre>
+<p><code>smlm run</code> puts it on the board and shows what it says, such as <code>main: 200 mm</code> or
+<code>main: no echo</code>.</p>
+<ul>
+<li><code>Hcsr04.millimeters sonar</code> measures once. It gives <code>SOME distance</code>, from 19 to 4001
+millimeters (the part's 2 cm to 4 m, give or take one), or <code>NONE</code>.</li>
+<li>A call takes from 60 to about 130 thousandths of a second. The first 60 are a pause that
+lets the last sound die away, so you need none of your own. Other processes run meanwhile.</li>
+<li><code>NONE</code> does not say why. Nothing within 4 m, a thing closer than 2 cm, a soft or slanted
+thing and a loose wire all look the same. So the call does not wait for a sensor that is not
+there: it gives <code>NONE</code>, and the program goes on.</li>
+</ul>
+<p>To go on measuring, let a function call itself. This is
+<a href="https://github.com/stass/sml-m/blob/master/examples/sonar/sonar.sml"><code>examples/sonar</code></a>:</p>
+<pre><i>(* Says how far away the nearest thing is, about twice a second. *)</i>
+<b>fun</b> run sonar =
+  ( <b>case</b> Hcsr04.millimeters sonar <b>of</b>
+      SOME distance =&gt; Log.line (Int.toString distance ^ &quot; mm&quot;)
+    | NONE =&gt; Log.line &quot;nothing in range&quot;
+  ; Process.sleep (Time.fromMilliseconds 500)
+  ; run sonar )
+
+<b>fun</b> main {sonar : Hcsr04.sensor} = run sonar</pre>
+<h2 id="the-wiring">The wiring</h2>
+<p><b>Never join any of these parts to <code>VBUS</code> or another 5 V pin.</b> Its <code>Echo</code> can then send 5 V
+into the board's pin, and that can destroy the board. A part at 5 V needs a level shifter or
+two resistors, which this page does not teach.</p>
+<p>A Raspberry Pi Pico or Pico 2, seen from above, with its USB socket up:</p>
+<pre>                          USB
+                    +----[___]----+
+                    | 1        40 |   VBUS, 5 V: nothing here
+                    |          39 |   VSYS, 5 V: nothing here
+                    |          38 |------- GND --------&gt; Gnd  of the part
+                    |          37 |   3V3_EN: nothing here
+                    |          36 |------- 3V3 --------&gt; Vcc  of the part
+Echo &lt;------ GP14 --| 19          |
+Trig &lt;------ GP15 --| 20       21 |
+                    +-------------+</pre>
+<div class="table"><table><thead><tr><th>Leg of the part</th><th>Pin of the board</th><th>Where it is</th></tr></thead>
+<tbody><tr><td><code>Vcc</code></td><td><code>3V3</code>, pin 36</td><td>right side, fifth from the top</td></tr>
+<tr><td><code>Gnd</code></td><td><code>GND</code>, pin 38 (or 18)</td><td>right side, third from the top</td></tr>
+<tr><td><code>Echo</code></td><td><code>GP14</code>, pin 19</td><td>left side, second from the bottom</td></tr>
+<tr><td><code>Trig</code></td><td><code>GP15</code>, pin 20</td><td>left side, the bottom one</td></tr></tbody></table></div>
+<p><code>GP14</code> is a name, not a count: pin 14 is <code>GP10</code>. The names are printed under the board, so
+count. <code>3V3</code> (<code>3V3(OUT)</code> in drawings of the Pico) is not its neighbor <code>3V3_EN</code>. Other boards
+have these pins in other places.</p>
+<p>On a micro:bit V2 the four wires go to the four large holes at its edge, and the project file
+says <code>line = &quot;P1&quot;, trigger = &quot;P2&quot;</code>:</p>
+<div class="table"><table><thead><tr><th>Leg of the part</th><th>Hole of the micro:bit</th></tr></thead>
+<tbody><tr><td><code>Vcc</code></td><td><code>3V</code></td></tr>
+<tr><td><code>Gnd</code></td><td><code>GND</code></td></tr>
+<tr><td><code>Echo</code></td><td><code>1</code>, which the project file calls <code>P1</code></td></tr>
+<tr><td><code>Trig</code></td><td><code>2</code>, which the project file calls <code>P2</code></td></tr></tbody></table></div>
+<p>On an nRF54L15-PDK <code>line</code> and <code>trigger</code> are <code>P1.11</code> and <code>P1.12</code>: the chip times pulses on no
+other free pins, and <code>smlm run</code> says so of any that it refuses. As delivered that board's pins
+work at 1.8 V, and a part at 3.3 V would send its pins more than they bear: set the board to
+3.3 V first, with Nordic's program Board Configurator.</p>
+<p>On a breadboard, the five holes beside one number on one side of the gap are joined to each
+other and to nothing across the gap. A row that has a pin of the board in it belongs to that
+pin, so a wire in another hole of the row is joined to the pin. Put each leg of the part into
+a row of its own, one with no pin of the board in it.</p>
+<p>Change wires only with the USB cable unplugged. A board starts whatever program it already
+holds, which may drive these pins. So load this program with <code>smlm run</code> while no part is
+joined, unplug, join the four wires, count the pins once more, and plug in.</p>
+<p>A US-100 is another part for the same job. Wire its <code>Vcc</code> to <code>3V3</code> too, and pull off the
+jumper on its back: by <a href="https://learn.adafruit.com/ultrasonic-sonar-distance-sensors">Adafruit's description</a>,
+it then answers as an HC-SR04 does.</p>
+<p>No data sheet that was read gives the voltage at <code>Echo</code>: that it is no higher than <code>Vcc</code> is
+inferred from <code>Vcc</code> being the only supply. On a Pico W a kit's sensor has run so.</p>
+<h2 id="when-it-finds-nothing">When it finds nothing</h2>
+<ol>
+<li>Unplug and check the four wires against the table. <code>Trig</code> and <code>Echo</code> exchanged give the
+same <code>no echo</code>.</li>
+<li>Plug in, <code>smlm run</code> the second program, and hold a book flat 30 cm in front of the part: about 300 mm.</li>
+<li>Only then, if it still finds nothing or is far off: the part is probably the older sort
+that needs 5 V. Do not try it at 5 V; buy one that runs from 3.3 V.</li>
+</ol>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

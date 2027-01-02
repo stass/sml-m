@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nRF52840 Dongle: a color light that a phone sets by Bluetooth | SML/M</title>
+<meta name="description" content="From a new Nordic nRF52840 Dongle to a light whose color you set from your phone over Bluetooth, with nothing to wire.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/boards/nrf52840-dongle/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#the-nrf52840-dongle-and-a-lamp-that-a-phone-sets">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../" aria-current="true">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../../reference/">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#what-you-need">What you need</a></li>
+<li><a href="#1-install-the-firmware-once">1. Install the firmware, once</a></li>
+<li><a href="#2-put-the-lamp-on-the-board">2. Put the lamp on the board</a></li>
+<li><a href="#3-set-the-color-from-a-phone">3. Set the color from a phone</a></li>
+<li><a href="#when-the-phone-does-not-find-the-board">When the phone does not find the board</a></li>
+<li><a href="#write-your-own-program">Write your own program</a></li>
+<li><a href="#a-newer-firmware-without-the-button">A newer firmware, without the button</a></li>
+<li><a href="#reset-does-not-start-the-program">RESET does not start the program</a></li>
+<li><a href="#if-it-does-not-work">If it does not work</a></li></ul></details></div>
+  <article>
+<h1 id="the-nrf52840-dongle-and-a-lamp-that-a-phone-sets">The nRF52840 Dongle, and a lamp that a phone sets</h1>
+<p>This page takes you from a new Dongle to a light whose color you set from your phone,
+with nothing to wire. You need to know nothing about the language. The board gets
+SML/M's firmware once. After that <code>smlm run</code> loads a program over the Dongle's own USB
+plug, <code>smlm stop</code> removes it, and the program starts whenever the board gets power.</p>
+<p><b>Tried on the Nordic nRF52840 Dongle:</b> <code>blink</code> runs. Over Bluetooth a laptop read <code>battery</code> and set the color of <code>rgb_lamp</code>, whose light nobody has watched yet.</p>
+<p><code>rgb_lamp</code> is the lamp of this page. A laptop has connected to it, set colors and read them back. Not tried,
+or tried with no record of it: a phone, the colors by eye, and any step on Linux. <a href="../tried/">The list</a> has the rest.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li>A Nordic nRF52840 Dongle (PCA10059) and a USB port that it fits.</li>
+<li>Nordic's program <a href="https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-Desktop">nRF Connect for Desktop</a>
+on the computer, once, for the firmware.</li>
+<li>Nordic's app <a href="https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile">nRF Connect for Mobile</a>
+on a phone.</li>
+<li>SML/M's directory for your computer: <a href="../../tutorials/first-steps/first-blink/#1-get-smlm">Get SML/M</a>. In it is the file for the
+board, <code>firmware/smlmicro-0.1-dev-nrf52840-dongle.hex</code>. Open a terminal in the directory, and
+type this in every new window:</li>
+</ul>
+<pre>export PATH=&quot;$PWD/bin:$PATH&quot;</pre>
+<h2 id="1-install-the-firmware-once">1. Install the firmware, once</h2>
+<ol>
+<li>Plug the Dongle in and press its RESET button, not the button SW1. The colored light
+pulses red: the board is in the loader that Nordic put on it.</li>
+<li>In nRF Connect for Desktop open the Programmer, select the device, add the file
+<code>smlmicro-0.1-dev-nrf52840-dongle.hex</code> and press Write.</li>
+<li>The board starts by itself. The computer now has a serial port of a device named
+&quot;SML-M nrf52840dongle&quot;. No light of the board is on.</li>
+</ol>
+<p>Installing the firmware, the same one again included, removes the program that was on
+the board. So does a visit of Nordic's program to the board's loader that ends without a
+new firmware. If you pull the plug while Nordic's program still writes, install again, and
+run <code>smlm stop</code> once if you want to be sure that nothing old starts.</p>
+<h2 id="2-put-the-lamp-on-the-board">2. Put the lamp on the board</h2>
+<p>The lamp is a directory of two files, <a href="https://github.com/stass/sml-m/tree/master/examples/rgb_lamp"><code>examples/rgb_lamp</code></a>: the
+program and the project file, which names the three parts of the board's colored light and
+the name that a phone shows. Copy it, and run it from inside the copy:</p>
+<pre>cp -R examples/rgb_lamp my_lamp
+cd my_lamp
+smlm run</pre>
+<p>A few seconds later it has said this:</p>
+<pre>Built rgb_lamp, 1,884 bytes.
+Found: nRF52840-Dongle running SML/M 0.1-dev.
+Running. blue is LD2B, green is LD2G, red is LD2R. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+A phone finds the board as &quot;Color lamp&quot;.</pre>
+<p>The last line comes about a second after the others, once the radio has started. The light
+stays dark until a phone writes a color. To give the board a name of your own, change
+<code>name = &quot;Color lamp&quot;</code> in <code>rgb_lamp.toml</code> and run <code>smlm run</code> again.</p>
+<p>In place of the last line there can be another:</p>
+<ul>
+<li><code>A phone is connected to the board, whose name is &quot;Color lamp&quot;.</code> Somebody's phone was
+faster. While it stays connected no other phone finds the board.</li>
+<li><code>The board's radio did not start, so no phone finds the board.</code> or <code>The board's radio started, but the board does not advertise, so no phone finds it.</code> The program runs all the
+same. Do as the message says.</li>
+<li><code>The board has not said what became of its radio.</code> The board stopped answering, as when it
+was unplugged. Plug it in and run <code>smlm run</code> again.</li>
+</ul>
+<p>If the command says instead that <code>this board has no device of the kind Bluetooth.characteristic</code>, its firmware is an earlier one: install the newer one.</p>
+<h2 id="3-set-the-color-from-a-phone">3. Set the color from a phone</h2>
+<p>A color is three bytes, for red, green and blue, each from <code>00</code>, which is off, to <code>ff</code>. Written
+one behind the other as hexadecimal digits, <code>ff0000</code> is red, <code>00ff00</code> green, <code>0000ff</code> blue,
+<code>ff5000</code> orange and <code>000000</code> dark.</p>
+<ol>
+<li>Turn Bluetooth on and start nRF Connect. On an Android phone, from Android 6 on, the
+app needs the permission for the location to find anything, and the phone's location
+service has to be on.</li>
+<li>If the list of devices stays empty, tap the Play icon in the upper right corner. Look for
+<code>Color lamp</code>; the filter above the list finds it by its name.</li>
+<li>Connect to it. On an iPhone choose the tab <b>Client</b> then.</li>
+<li>The app shows the board's services. The lamp's has no name that the app could know, only
+a number: <code>321630de-24e1-5ba1-918f-d611654781c7</code>. Open it. The one value in it is the
+color, <code>a8678006-ffa2-5d1a-8ead-4d95cb616e23</code>, which can be read and written.</li>
+<li>Tap the arrow that points up, beside the value. The app asks what to write.</li>
+<li>Give it the three bytes of a color, as bytes and not as text. On an iPhone the app asks
+for the type of what you type; its button is <b>Write</b>. On Android the button is
+<b>SEND</b>.</li>
+</ol>
+<p>The light takes the color at once, and reading the value gives the three bytes back. Written
+as text, <code>ff5000</code> is six bytes, and the board refuses more than three. The lamp passes over
+fewer than three.</p>
+<p>These steps follow Nordic's pages for the app
+(<a href="https://github.com/NordicSemiconductor/Android-nRF-Connect/tree/main/documentation">Android</a>,
+<a href="https://nrfconnectdocs.nordicsemi.com/ncs/latest/nrf/samples/bluetooth/peripheral_uart/README.html">a sample for Android and iPhone</a>).
+Those pages show how text is written, and do not say how each app is told that the digits
+are bytes: look for a type with &quot;byte&quot; or &quot;hex&quot; in its name.</p>
+<p>The color is kept while the board has power and the program runs. Unplugged, the board forgets it:
+the light stays dark at the next start until a phone writes a color again. <b>Anybody nearby can do the
+same:</b> there is no password and no pairing.</p>
+<h2 id="when-the-phone-does-not-find-the-board">When the phone does not find the board</h2>
+<ul>
+<li>Did <code>smlm run</code> say <code>A phone finds the board as</code>? If not, the last section has what to do.</li>
+<li>Is another phone or computer connected? The board shows itself again when that one has
+let go. In nRF Connect, disconnect.</li>
+<li>Is the phone allowed to look? See step 1 above.</li>
+<li>Did you press RESET since? Then the light pulses red and no program runs: unplug the
+board and plug it in.</li>
+<li>Does the phone show an earlier program's name or values? Disconnect and connect again. The
+board tells every phone that its values can change from one program to the next. Nordic's
+pages do not say how the app is made to read them again, and it was not tried.</li>
+</ul>
+<h2 id="write-your-own-program">Write your own program</h2>
+<pre>smlm new blink
+cd blink</pre>
+<p>Change the pin in <code>blink.toml</code> from <code>&quot;D7&quot;</code> to <code>&quot;LD1&quot;</code>, the green light, and run it:</p>
+<pre>smlm run</pre>
+<p><code>smlm</code> finds the board, loads the program in the place of the one before, and says that it
+runs. Ctrl-C ends <code>smlm</code> and not the program. <code>smlm stop</code> removes the program. With several
+boards attached it asks which one you mean: see <a href="../../tutorials/first-steps/when-it-does-not-work/#more-than-one-board">More than one board</a>.</p>
+<p><code>examples/</code> has more programs with Bluetooth: <code>lamp</code> sets the brightness of one light, and
+runs here with <code>led = &quot;LD2B&quot;</code> in the place of <code>&quot;LED1&quot;</code>; <code>beacon</code> and <code>thermometer</code> tell a
+phone the temperature of the chip. Every pin at the edge can be an end of
+<a href="../../reference/serial/">a serial line</a>. Of a program without Bluetooth <code>smlm run</code> says nothing
+about a phone.</p>
+<h2 id="a-newer-firmware-without-the-button">A newer firmware, without the button</h2>
+<p>Once SML/M's firmware is on the board, the computer can open Nordic's loader itself:
+set the speed of the board's serial port to 1200 baud. On macOS:</p>
+<pre>stty -f /dev/cu.usbmodem1101 1200</pre>
+<p>On Linux, where it was not tried:</p>
+<pre>stty -F /dev/ttyACM0 1200</pre>
+<p>Put the name of your board's port there: <code>ls /dev/cu.usbmodem*</code> lists the ports on
+macOS, <code>ls -l /dev/serial/by-id/</code> on Linux with the names of their devices. Close any
+serial terminal that has the port open first, and end an <code>smlm run</code> with Ctrl-C. If Linux
+says &quot;Permission denied&quot;, your user may not open serial ports: see its group with
+<code>ls -l /dev/ttyACM0</code>, and join it. The port then goes away and the light pulses red; go on
+with step 2 of the installation. Any other speed does nothing.</p>
+<p>Your program stops at once. If you change your mind, unplug the board and plug it in
+before you open Nordic's program, and yours starts again. An installation removes it,
+and so does a visit of Nordic's program that ends without one.</p>
+<h2 id="reset-does-not-start-the-program">RESET does not start the program</h2>
+<p>On this board the RESET button opens Nordic's loader, which knows nothing of your
+program: the light pulses red and <code>smlm</code> finds no board. To start the program again,
+unplug the board and plug it in. <code>smlm run</code> and <code>smlm stop</code> need no button.</p>
+<h2 id="if-it-does-not-work">If it does not work</h2>
+<ul>
+<li><b>No board found.</b> If the light pulses red, unplug the board and plug it in. If a
+serial terminal has the port open, close it. A terminal that is set to 1200 baud opens
+Nordic's loader: choose another speed.</li>
+<li><b>The board does not answer.</b> Unplug it, plug it in and try again. If that does not
+help, install the firmware again.</li>
+<li><b><code>SML/M itself failed</code>.</b> Please report it. The board started again by itself
+and did not start your program. Type the same <code>smlm run</code> again.</li>
+<li><b>The radio did not start.</b> Unplug the board, plug it in and run <code>smlm run</code> again. The
+board gives no reason; if it stays so, please report it.</li>
+</ul>
+<p>Whoever can reach the Dongle's USB can replace its program, as with any board of a
+hobbyist's. So can any program on your computer that may open the serial port, and it
+can replace the firmware too, without a hand on the board. The serial port has the
+vendor and product numbers of Zephyr's samples, 0x2FE3 and 0x0004, until SML/M has
+numbers of its own, so <code>smlm</code> also opens the port of another board that runs such a
+sample. It writes nothing to a port that does not say SML/M.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>

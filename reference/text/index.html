@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- All that it has is the site's own.  Only a page with a board in it has a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text: strings, characters and every function for them | SML/M</title>
+<meta name="description" content="How a text is written, put together and taken apart in SML/M, how a number comes out of one, and every function for strings and characters.">
+<meta name="theme-color" content="#FFCE4A">
+<link rel="canonical" href="https://sml-m.org/reference/text/">
+<link rel="icon" type="image/svg+xml" href="../../mark.svg">
+<link rel="stylesheet" href="../../page.css">
+<link rel="stylesheet" href="../../guide.css">
+</head>
+<body class="guide">
+<a class="skip" href="#text">To the text</a>
+<svg class="shapes" aria-hidden="true">
+  <symbol id="s" viewBox="0 0 160 250"><path d="M0 0H160L140.6 54H62V98H160V250H0L19.4 196H98V152H0Z"/></symbol>
+  <symbol id="l" viewBox="0 0 150 250"><path d="M0 0H62V196H150L130.6 250H0Z"/></symbol>
+  <symbol id="slash" viewBox="0 0 152 250"><path d="M0 250L90 0H152L62 250Z"/></symbol>
+  <symbol id="m" viewBox="0 0 242 250"><path d="M43 0H242V250H180V54H152V250H90V54H62V250H0V119Z"/></symbol>
+  <symbol id="mark" viewBox="0 0 377 250"><use href="#slash" width="152" height="250"/><use href="#m" x="135" width="242" height="250"/></symbol>
+</svg>
+<header class="row">
+  <a class="name" href="../../"><svg class="wordmark" viewBox="0 0 976 250" role="img" aria-label="SML/M"><use href="#s" width="160" height="250"/><use href="#m" x="180" width="242" height="250"/><use href="#l" x="442" width="150" height="250"/><use class="red" href="#mark" x="599" width="377" height="250"/></svg></a>
+  <nav aria-label="Sections"><a href="../../language/">Language</a><a href="../../boards/">Boards</a><a href="../../tutorials/">Tutorials</a><a href="../" aria-current="true">Reference</a></nav>
+</header>
+<main class="row">
+  <div class="contents" role="navigation" aria-label="On this page"><details><summary>On this page</summary><ul><li><a href="#try-the-examples">Try the examples</a></li>
+<li><a href="#how-a-text-is-written">How a text is written</a></li>
+<li><a href="#texts-and-characters">Texts and characters</a></li>
+<li><a href="#letters-that-are-not-english">Letters that are not English</a></li>
+<li><a href="#putting-texts-together">Putting texts together</a></li>
+<li><a href="#taking-a-text-apart">Taking a text apart</a></li>
+<li><a href="#a-number-out-of-a-text">A number out of a text</a></li>
+<li><a href="#a-number-into-a-text">A number into a text</a></li>
+<li><a href="#every-function-of-string">Every function of <code>String</code></a></li>
+<li><a href="#every-function-of-char">Every function of <code>Char</code></a></li>
+<li><a href="#everything-in-stringcvt">Everything in <code>StringCvt</code></a></li>
+<li><a href="#what-the-compiler-refuses">What the compiler refuses</a></li></ul></details></div>
+  <article>
+<h1 id="text">Text</h1>
+<p>How a text is written, what one character of it holds, how a text is put together and taken apart, how a number comes
+out of one, and every function for texts and characters. This page follows
+<a href="../../language/piece-by-piece/">The language, piece by piece</a>, which explains <code>val</code>, <code>fun</code>, <code>case</code> and lists.</p>
+<div class="table"><table><thead><tr><th>Piece</th><th>For</th></tr></thead>
+<tbody><tr><td><a href="#how-a-text-is-written">How a text is written</a></td><td><code>&quot;warm&quot;</code>, and signs such as <code>&quot;</code> inside a text</td></tr>
+<tr><td><a href="#texts-and-characters">Texts and characters</a></td><td><code>&quot;w&quot;</code> is one kind of value, <code>#&quot;w&quot;</code> another</td></tr>
+<tr><td><a href="#letters-that-are-not-english">Letters that are not English</a></td><td><code>°</code>, <code>é</code>, <code>€</code>, and why each counts as more than one</td></tr>
+<tr><td><a href="#putting-texts-together">Putting texts together</a></td><td><code>^</code>, <code>String.concat</code>, <code>String.concatWith</code></td></tr>
+<tr><td><a href="#taking-a-text-apart">Taking a text apart</a></td><td>Words, pieces between commas, a command that somebody typed</td></tr>
+<tr><td><a href="#a-number-out-of-a-text">A number out of a text</a></td><td><code>Int.fromString</code>, and numbers with a point</td></tr>
+<tr><td><a href="#a-number-into-a-text">A number into a text</a></td><td>Two places behind the point, <code>05</code>, a <code>-</code> in the place of <code>~</code></td></tr>
+<tr><td><a href="#every-function-of-string">Every function of <code>String</code></a></td><td>Texts</td></tr>
+<tr><td><a href="#every-function-of-char">Every function of <code>Char</code></a></td><td>Characters</td></tr>
+<tr><td><a href="#everything-in-stringcvt">Everything in <code>StringCvt</code></a></td><td>How <code>Real.fmt</code> writes a number</td></tr>
+<tr><td><a href="#what-the-compiler-refuses">What the compiler refuses</a></td><td>What to write in its place</td></tr></tbody></table></div>
+<h2 id="try-the-examples">Try the examples</h2>
+<p>Each example is a whole program, and behind it stands what it says. To try one, make a project
+that needs no parts:</p>
+<pre>smlm new try
+cd try</pre>
+<p>Delete both lines of <code>try.toml</code>, put the example into <code>try.sml</code>, in the place of all that is there, and type
+<code>smlm run</code>. Each line that a program says comes behind <code>main:</code>, the name of the process, which this page leaves out.</p>
+<p>To try a row of a table, say what it gives with <code>Log.line</code>, which shows <a href="../log/#a-line-is-cut-at-100-bytes">100
+bytes</a> of it. A text goes there as it is, a character <code>c</code> as <code>str c</code>, and a number <code>n</code>
+as <code>Int.toString n</code>. For any other value ask with <code>case</code> whether it is the one you expect:</p>
+<pre><b>fun</b> main () =
+  ( Log.line (String.substring (&quot;kitchen&quot;, 0, 4))
+  ; Log.line (str (String.sub (&quot;kitchen&quot;, 1)))
+  ; Log.line (Int.toString (size &quot;kitchen&quot;))
+  ; Log.line (<b>case</b> explode &quot;hi&quot; <b>of</b> [#&quot;h&quot;, #&quot;i&quot;] =&gt; &quot;as expected&quot; | _ =&gt; &quot;something else&quot;) )</pre>
+<pre>kitc
+i
+7
+as expected</pre>
+<h2 id="how-a-text-is-written">How a text is written</h2>
+<p>A text stands between two <code>&quot;</code>, on one line. Some signs cannot stand there as themselves, and <code>\</code> begins the way to write
+them:</p>
+<pre><b>fun</b> main () =
+  ( Log.line &quot;She said \&quot;on\&quot;.&quot;
+  ; Log.line &quot;A long text goes on \
+             \<b>in</b> the next line.&quot;
+  ; Log.line &quot;Outside it is 21 \u00B0C.&quot; )</pre>
+<pre>She said &quot;on&quot;.
+A long text goes on in the next line.
+Outside it is 21 °C.</pre>
+<p>A <code>\</code> at the end of a line and another one in front of the rest leave out all that is between them.</p>
+<p><code>ord</code> gives the number of a character, so this table shows which one each of them is:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>ord #&quot;\&quot;&quot;</code></td><td><code>34</code></td><td>A quotation mark</td></tr>
+<tr><td><code>ord #&quot;\\&quot;</code></td><td><code>92</code></td><td>One <code>\</code></td></tr>
+<tr><td><code>ord #&quot;\n&quot;</code></td><td><code>10</code></td><td>A new line</td></tr>
+<tr><td><code>ord #&quot;\r&quot;</code></td><td><code>13</code></td><td>Back to the start of the line. Some parts want <code>\r\n</code> at the end of each line</td></tr>
+<tr><td><code>ord #&quot;\t&quot;</code></td><td><code>9</code></td><td>A tab</td></tr>
+<tr><td><code>ord #&quot;\a&quot;</code></td><td><code>7</code></td><td>A bell</td></tr>
+<tr><td><code>ord #&quot;\b&quot;</code></td><td><code>8</code></td><td>One step back</td></tr>
+<tr><td><code>ord #&quot;\v&quot;</code></td><td><code>11</code></td><td>A step down</td></tr>
+<tr><td><code>ord #&quot;\f&quot;</code></td><td><code>12</code></td><td>A new page</td></tr>
+<tr><td><code>ord #&quot;\065&quot;</code></td><td><code>65</code></td><td>The character with this number, always in three digits, up to 255</td></tr>
+<tr><td><code>ord #&quot;\^C&quot;</code></td><td><code>3</code></td><td>What a keyboard sends for Ctrl-C. So <code>\^A</code> is 1, and <code>\^Z</code> is 26</td></tr>
+<tr><td><code>&quot;\u00B0&quot;</code></td><td><code>&quot;°&quot;</code></td><td>The letter that Unicode calls U+00B0, always with four digits, in sixteens</td></tr>
+<tr><td><code>&quot;\194\176&quot;</code></td><td><code>&quot;°&quot;</code></td><td>The same letter by its two bytes</td></tr></tbody></table></div>
+<p><code>smlm run</code> shows a new line inside a text as <code>\n</code>, one <code>\</code> as <code>\\</code>, and a tab as <code>\x09</code>, so that each <code>Log.line</code> stays one
+line. The text itself has the one character.</p>
+<h2 id="texts-and-characters">Texts and characters</h2>
+<p>A text is a <code>string</code>. One piece of it is a <b>character</b>, a <code>char</code>, written with a <code>#</code> in front. The two are different kinds
+of values, and a text with one character is still a text:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>String.sub (&quot;warm&quot;, 0)</code></td><td><code>#&quot;w&quot;</code></td><td>The first character. Counting begins at 0</td></tr>
+<tr><td><code>str #&quot;w&quot;</code></td><td><code>&quot;w&quot;</code></td><td>A text of one character</td></tr>
+<tr><td><code>explode &quot;abc&quot;</code></td><td><code>[#&quot;a&quot;, #&quot;b&quot;, #&quot;c&quot;]</code></td><td>A list of the characters</td></tr>
+<tr><td><code>implode [#&quot;a&quot;, #&quot;b&quot;, #&quot;c&quot;]</code></td><td><code>&quot;abc&quot;</code></td><td>And back</td></tr>
+<tr><td><code>ord #&quot;A&quot;</code></td><td><code>65</code></td><td>The number of a character</td></tr>
+<tr><td><code>chr 65</code></td><td><code>#&quot;A&quot;</code></td><td>And back</td></tr>
+<tr><td><code>ord #&quot;7&quot; - ord #&quot;0&quot;</code></td><td><code>7</code></td><td>What a digit stands for</td></tr></tbody></table></div>
+<p>Nothing changes a text. A function gives a new one, and the old one stays as it is. To do something with every
+character, give the function for one to <code>String.map</code>:</p>
+<pre><i>(* Capitals, and a line in the place of each blank. *)</i>
+<b>fun</b> label c = <b>if</b> c = #&quot; &quot; <b>then</b> #&quot;_&quot; <b>else</b> Char.toUpper c
+
+<b>fun</b> main () = Log.line (String.map label &quot;desk lamp 2&quot;)</pre>
+<pre>DESK_LAMP_2</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>String.sub (&quot;warm&quot;, 4)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.sub (&quot;&quot;, 0)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>chr 256</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr></tbody></table></div>
+<h2 id="letters-that-are-not-english">Letters that are not English</h2>
+<p>A character holds <b>one byte</b>, a number from 0 to 255. The letters from <code>a</code> to <code>z</code>, the digits and the signs of
+an English keyboard take one each. Every other letter takes two, three or four, in the way called UTF-8:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it is</th></tr></thead>
+<tbody><tr><td><code>size &quot;warm&quot;</code></td><td><code>4</code></td><td>One byte for each letter</td></tr>
+<tr><td><code>size &quot;°&quot;</code></td><td><code>2</code></td><td>Two for <code>°</code>, <code>é</code>, <code>ü</code> or <code>ß</code></td></tr>
+<tr><td><code>size &quot;€&quot;</code></td><td><code>3</code></td><td>Three</td></tr>
+<tr><td><code>size &quot;😀&quot;</code></td><td><code>4</code></td><td>Four</td></tr>
+<tr><td><code>explode &quot;é&quot;</code></td><td><code>[#&quot;\195&quot;, #&quot;\169&quot;]</code></td><td>The two bytes of an <code>é</code></td></tr>
+<tr><td><code>String.map Char.toUpper &quot;été&quot;</code></td><td><code>&quot;éTé&quot;</code></td><td><code>toUpper</code> knows the letters from <code>a</code> to <code>z</code> only</td></tr></tbody></table></div>
+<p>So you may write such letters in every text, join them, look for them and say them. Only these need care:</p>
+<ul>
+<li><b><code>size</code> counts bytes.</b> The program below counts letters. A few, such as a flag, are made of several and count as so many.</li>
+<li><b><code>#&quot;é&quot;</code> is refused</b>, since it does not fit into one character. Write <code>&quot;é&quot;</code>, a text.</li>
+<li><b><code>str</code> takes characters below 128 only.</b> One byte of an <code>é</code> is no text, and <code>str</code> stops the program there.</li>
+<li><b>Do not cut a letter in two.</b> A text is always whole letters, and a function that would make another one stops the
+program.</li>
+<li>Which letters a screen can draw depends on its font. <a href="../screens/">Screens</a> says what the fonts have.</li>
+</ul>
+<p>The first byte of a letter is below 128 or above 191. The others are between, and that tells where a letter begins:</p>
+<pre><b>fun</b> begins c = ord c &lt; 128 <b>orelse</b> ord c &gt; 191
+
+<b>fun</b> letters text = length (List.filter (<b>fn</b> c =&gt; begins c) (explode text))
+
+<i>(* The front of a text, at most so many bytes, 0 or more, and never half a letter. *)</i>
+<b>fun</b> front (text, bytes) =
+  <b>if</b> bytes &gt;= size text <b>then</b> text
+  <b>else</b> <b>if</b> begins (String.sub (text, bytes)) <b>then</b> String.substring (text, 0, bytes)
+  <b>else</b> front (text, bytes - 1)
+
+<b>fun</b> main () =
+  ( Log.line (Int.toString (size &quot;21.5 °C&quot;))
+  ; Log.line (Int.toString (letters &quot;21.5 °C&quot;))
+  ; Log.line (front (&quot;café au lait&quot;, 5))
+  ; Log.line (front (&quot;café au lait&quot;, 4)) )</pre>
+<pre>8
+7
+café
+caf</pre>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>String.substring (&quot;café&quot;, 0, 4)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>str (String.sub (&quot;é&quot;, 0))</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>implode [#&quot;\195&quot;]</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.translate (fn c =&gt; str c) &quot;é&quot;</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="putting-texts-together">Putting texts together</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>&quot;desk&quot; ^ &quot; &quot; ^ &quot;lamp&quot;</code></td><td><code>&quot;desk lamp&quot;</code></td><td>Joins texts</td></tr>
+<tr><td><code>String.concat [&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]</code></td><td><code>&quot;abc&quot;</code></td><td>Joins a list of them</td></tr>
+<tr><td><code>String.concatWith &quot;, &quot; [&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]</code></td><td><code>&quot;a, b, c&quot;</code></td><td>With something between each two</td></tr></tbody></table></div>
+<p>Each <code>^</code> copies both of its texts. That is fine for a few. To build a long text in a loop, collect the pieces in a list and
+join them once:</p>
+<pre><b>fun</b> bar n = String.concat (List.tabulate (n, <b>fn</b> _ =&gt; &quot;#&quot;))
+
+<b>fun</b> row values = String.concatWith &quot;, &quot; (List.map Int.toString values)
+
+<b>fun</b> main () =
+  ( Log.line (bar 12)
+  ; Log.line (row [21, 24, 19]) )</pre>
+<pre>############
+21, 24, 19</pre>
+<p>A text takes one byte of memory for each of its bytes, and the list that <code>explode</code> makes takes several times as
+much. So do not <code>explode</code> a long text:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>length (explode (String.concat (List.tabulate (900, fn _ =&gt; &quot;0123456789&quot;))))</code></td><td><code>it ran out of memory (HeapLimit)</code></td></tr></tbody></table></div>
+<h2 id="taking-a-text-apart">Taking a text apart</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>String.substring (&quot;kitchen&quot;, 2, 3)</code></td><td><code>&quot;tch&quot;</code></td><td>From place 2, three bytes</td></tr>
+<tr><td><code>String.extract (&quot;kitchen&quot;, 4, NONE)</code></td><td><code>&quot;hen&quot;</code></td><td>From place 4 to the end</td></tr>
+<tr><td><code>String.tokens Char.isSpace &quot;  light   on &quot;</code></td><td><code>[&quot;light&quot;, &quot;on&quot;]</code></td><td>The words</td></tr>
+<tr><td><code>String.fields (fn c =&gt; c = #&quot;,&quot;) &quot;21,,40&quot;</code></td><td><code>[&quot;21&quot;, &quot;&quot;, &quot;40&quot;]</code></td><td>What is between the commas, an empty piece too</td></tr>
+<tr><td><code>String.concatWith &quot; &quot; (String.tokens Char.isSpace &quot; a  b &quot;)</code></td><td><code>&quot;a b&quot;</code></td><td>Without the blanks at both ends, and one between words</td></tr>
+<tr><td><code>String.concatWith &quot; and &quot; (String.fields (fn c =&gt; c = #&quot;&amp;&quot;) &quot;thé&amp;café&quot;)</code></td><td><code>&quot;thé and café&quot;</code></td><td>Another text in the place of each <code>&amp;</code></td></tr>
+<tr><td><code>String.isPrefix &quot;temp&quot; &quot;temp=21&quot;</code></td><td><code>true</code></td><td>Whether the second text begins with the first</td></tr>
+<tr><td><code>String.isSubstring &quot;=&quot; &quot;temp=21&quot;</code></td><td><code>true</code></td><td>Whether the first text is somewhere in the second</td></tr></tbody></table></div>
+<p><code>tokens</code> and <code>fields</code> take a function that says of a character whether it is one that separates. <code>Char.isSpace</code> is such a
+function: it says yes to a blank, a tab and the end of a line.</p>
+<p><code>case</code> compares texts, also inside a list. That is enough to understand what somebody typed:</p>
+<pre><b>fun</b> answer line =
+  <b>case</b> String.tokens Char.isSpace (String.map Char.toLower line) <b>of</b>
+    [&quot;light&quot;, &quot;on&quot;] =&gt; &quot;The light goes on.&quot;
+  | [&quot;light&quot;, &quot;off&quot;] =&gt; &quot;The light goes off.&quot;
+  | [&quot;say&quot;, word] =&gt; word
+  | _ =&gt; &quot;I know light on, light off, and say with one word.&quot;
+
+<b>fun</b> main () =
+  ( Log.line (answer &quot;light on&quot;)
+  ; Log.line (answer &quot;  Light   OFF\n&quot;)
+  ; Log.line (answer &quot;say hello&quot;)
+  ; Log.line (answer &quot;dance&quot;) )</pre>
+<pre>The light goes on.
+The light goes off.
+hello
+I know light on, light off, and say with one word.</pre>
+<p>The last line of such a <code>case</code>, with <code>_</code>, is needed, since a text can be anything.</p>
+<p><code>=</code> and <code>&lt;&gt;</code> ask whether two texts are the same. <code>&lt;</code> and <code>&gt;</code> put them in order by the numbers of their characters. There
+all capitals come before all small letters, and a letter such as <code>é</code> comes behind both:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>&quot;on&quot; = &quot;On&quot;</code></td><td><code>false</code></td><td>A capital is another character</td></tr>
+<tr><td><code>&quot;apple&quot; &lt; &quot;pear&quot;</code></td><td><code>true</code></td><td><code>a</code> comes before <code>p</code></td></tr>
+<tr><td><code>&quot;Zebra&quot; &lt; &quot;apple&quot;</code></td><td><code>true</code></td><td>Capitals come first</td></tr>
+<tr><td><code>&quot;10&quot; &lt; &quot;9&quot;</code></td><td><code>true</code></td><td>These are texts, not numbers</td></tr></tbody></table></div>
+<p>To compare without regard to capitals, send both through <code>String.map Char.toLower</code> first.</p>
+<h2 id="a-number-out-of-a-text">A number out of a text</h2>
+<p><code>Int.fromString</code> gives the number at the beginning of a text, as an <code>option</code>, since there may be none. It skips blanks in
+front, and does not mind what stands behind:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.fromString &quot;42 cm&quot;</code></td><td><code>SOME 42</code></td><td>The number at the beginning</td></tr>
+<tr><td><code>Int.fromString &quot; -5&quot;</code></td><td><code>SOME ~5</code></td><td><code>-</code>, <code>~</code> and <code>+</code> may stand in front</td></tr>
+<tr><td><code>Int.fromString &quot;- 5&quot;</code></td><td><code>NONE</code></td><td>But right in front</td></tr>
+<tr><td><code>Int.fromString &quot;2.9&quot;</code></td><td><code>SOME 2</code></td><td>It ends at the point</td></tr>
+<tr><td><code>Int.fromString &quot;a5&quot;</code></td><td><code>NONE</code></td><td>No number at the beginning</td></tr>
+<tr><td><code>Int.fromString &quot;&quot;</code></td><td><code>NONE</code></td><td>Nor here</td></tr>
+<tr><td><code>getOpt (Int.fromString &quot;a5&quot;, 0)</code></td><td><code>0</code></td><td>With a number to take in the place of <code>NONE</code></td></tr>
+<tr><td><code>U32.fromString &quot;ff&quot;</code></td><td><code>SOME 255</code></td><td>The types with a <code>u</code> read a number in sixteens</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Int.fromString &quot;3000000000&quot;</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr></tbody></table></div>
+<p>So look at the length first when the text comes from a person or from a part. An <code>int</code> holds every number of nine digits.</p>
+<p>This takes the number behind a name out of a line that a part sent:</p>
+<pre><b>fun</b> number (name, line) =
+  <b>let</b>
+    <b>fun</b> named piece = String.isPrefix (name ^ &quot;=&quot;) piece
+  <b>in</b>
+    <b>case</b> List.find (<b>fn</b> piece =&gt; named piece) (String.tokens (<b>fn</b> c =&gt; c = #&quot;;&quot;) line) <b>of</b>
+      SOME piece =&gt;
+        <b>let</b> <b>val</b> value = String.extract (piece, size name + 1, NONE) <b>in</b>
+          <b>if</b> size value &lt; 10 <b>then</b> Int.fromString value <b>else</b> NONE
+        <b>end</b>
+    | NONE =&gt; NONE
+  <b>end</b>
+
+<b>fun</b> say (name, line) =
+  <b>case</b> number (name, line) <b>of</b>
+    SOME n =&gt; Log.line (name ^ &quot; is &quot; ^ Int.toString n)
+  | NONE =&gt; Log.line (&quot;no &quot; ^ name)
+
+<b>fun</b> main () =
+  ( say (&quot;temp&quot;, &quot;temp=21;hum=40&quot;)
+  ; say (&quot;hum&quot;, &quot;temp=21;hum=40&quot;)
+  ; say (&quot;wind&quot;, &quot;temp=21;hum=40&quot;) )</pre>
+<pre>temp is 21
+hum is 40
+no wind</pre>
+<p>No function reads a number with a point yet. The <code>reading</code> below does. It reads the digits as one whole number, which is
+why there may be nine of them at the most, and then moves the point. It gives <code>NONE</code> for a text with more digits, or with
+anything else in it, a blank or the end of a line too. <code>String.tokens Char.isSpace</code> takes those away first.</p>
+<pre><b>fun</b> digits text = size text &lt; 10 <b>andalso</b> List.all Char.isDigit (explode text)
+
+<b>fun</b> above text =
+  <b>case</b> String.fields (<b>fn</b> c =&gt; c = #&quot;.&quot;) text <b>of</b>
+    [whole] =&gt; <b>if</b> digits whole <b>then</b> Option.map Real.fromInt (Int.fromString whole) <b>else</b> NONE
+  | [whole, behind] =&gt;
+      <b>if</b> digits (whole ^ behind) <b>then</b>
+        Option.map (<b>fn</b> n =&gt; Real.fromInt n / Math.pow (10.0, Real.fromInt (size behind)))
+          (Int.fromString (whole ^ behind))
+      <b>else</b> NONE
+  | _ =&gt; NONE
+
+<b>fun</b> reading text =
+  <b>if</b> String.isPrefix &quot;-&quot; text <b>then</b> Option.map Real.~ (above (String.extract (text, 1, NONE)))
+  <b>else</b> above text
+
+<b>fun</b> try text =
+  <b>case</b> reading text <b>of</b>
+    SOME x =&gt; Log.line (Real.toString x)
+  | NONE =&gt; Log.line (&quot;no number: &quot; ^ text)
+
+<b>fun</b> main () =
+  ( try &quot;21.5&quot;
+  ; try &quot;-0.25&quot;
+  ; try &quot;7&quot;
+  ; try &quot;7up&quot;
+  ; try &quot;1.2.3&quot; )</pre>
+<pre>21.5
+~0.25
+7
+no number: 7up
+no number: 1.2.3</pre>
+<h2 id="a-number-into-a-text">A number into a text</h2>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Int.toString 21</code></td><td><code>&quot;21&quot;</code></td><td>An <code>int</code></td></tr>
+<tr><td><code>Int.toString ~5</code></td><td><code>&quot;~5&quot;</code></td><td>Its sign is <code>~</code>, as in a program</td></tr>
+<tr><td><code>Real.toString 21.5</code></td><td><code>&quot;21.5&quot;</code></td><td>A <code>real</code>, as short as it can be: 100000.0 gives <code>1E5</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 21.46</code></td><td><code>&quot;21.5&quot;</code></td><td>With one place behind the point, <a href="../numbers/#numbers-with-a-point">rounded</a></td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 2)) 21.0</code></td><td><code>&quot;21.00&quot;</code></td><td>With two, zeros too</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX (SOME 0)) 21.46</code></td><td><code>&quot;21&quot;</code></td><td>With none, and no point</td></tr>
+<tr><td><code>U8.toString 60</code></td><td><code>&quot;3C&quot;</code></td><td>The types with a <code>u</code> write in sixteens</td></tr></tbody></table></div>
+<p><a href="../numbers/#from-one-type-to-another">Numbers</a> shows the way for the other types. The rest is a line or two of your own:</p>
+<pre><b>fun</b> two n = <b>if</b> n &lt; 10 <b>then</b> &quot;0&quot; ^ Int.toString n <b>else</b> Int.toString n
+
+<i>(* Minutes and seconds, for 0 seconds and more. *)</i>
+<b>fun</b> clock seconds = two (seconds div 60) ^ &quot;:&quot; ^ two (seconds mod 60)
+
+<i>(* For people, who write -5 and not ~5. *)</i>
+<b>fun</b> minus text = String.map (<b>fn</b> #&quot;~&quot; =&gt; #&quot;-&quot; | c =&gt; c) text
+
+<b>fun</b> degrees x = minus (Real.fmt (StringCvt.FIX (SOME 1)) x) ^ &quot; °C&quot;
+
+<i>(* Blanks in front, until the text is so many bytes wide. *)</i>
+<b>fun</b> wide (text, n) = <b>if</b> size text &lt; n <b>then</b> wide (&quot; &quot; ^ text, n) <b>else</b> text
+
+<b>fun</b> main () =
+  ( Log.line (clock 125)
+  ; Log.line (degrees ~5.26)
+  ; Log.line (&quot;[&quot; ^ wide (Int.toString 7, 4) ^ &quot;]&quot;)
+  ; Log.line (&quot;[&quot; ^ wide (Int.toString 1200, 4) ^ &quot;]&quot;) )</pre>
+<pre>02:05
+-5.3 °C
+[   7]
+[1200]</pre>
+<p>A number just below zero, such as <code>~0.04</code>, becomes <code>-0.0</code> in this way.</p>
+<h2 id="every-function-of-string">Every function of <code>String</code></h2>
+<p>A place and a size count bytes, and the first place is 0. <code>size</code>, <code>str</code>, <code>substring</code>, <code>concat</code>, <code>implode</code> and <code>explode</code> work
+without the <code>String.</code> too.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>String.size &quot;warm&quot;</code></td><td><code>4</code></td><td>How many bytes the text has</td></tr>
+<tr><td><code>String.sub (&quot;warm&quot;, 3)</code></td><td><code>#&quot;m&quot;</code></td><td>The character at a place. Stops the program where there is none</td></tr>
+<tr><td><code>String.substring (&quot;warm&quot;, 1, 2)</code></td><td><code>&quot;ar&quot;</code></td><td>From a place, so many bytes. Stops the program if they are not all there, or if a letter would be cut in two</td></tr>
+<tr><td><code>String.extract (&quot;warm&quot;, 1, NONE)</code></td><td><code>&quot;arm&quot;</code></td><td>From a place to the end. Stops as <code>substring</code> does</td></tr>
+<tr><td><code>String.extract (&quot;warm&quot;, 1, SOME 2)</code></td><td><code>&quot;ar&quot;</code></td><td>The same as <code>substring</code></td></tr>
+<tr><td><code>String.append (&quot;a&quot;, &quot;b&quot;)</code></td><td><code>&quot;ab&quot;</code></td><td>The same as <code>^</code></td></tr>
+<tr><td><code>String.concat [&quot;a&quot;, &quot;b&quot;]</code></td><td><code>&quot;ab&quot;</code></td><td>Joins all texts of a list</td></tr>
+<tr><td><code>String.concatWith &quot;-&quot; [&quot;a&quot;, &quot;b&quot;]</code></td><td><code>&quot;a-b&quot;</code></td><td>With a text between each two</td></tr>
+<tr><td><code>String.str #&quot;a&quot;</code></td><td><code>&quot;a&quot;</code></td><td>A text of one character. Stops the program at a character above 127</td></tr>
+<tr><td><code>String.implode [#&quot;a&quot;, #&quot;b&quot;]</code></td><td><code>&quot;ab&quot;</code></td><td>A text of a list of characters. Stops the program if they make no whole letters</td></tr>
+<tr><td><code>String.explode &quot;ab&quot;</code></td><td><code>[#&quot;a&quot;, #&quot;b&quot;]</code></td><td>A list of the characters</td></tr>
+<tr><td><code>String.map Char.toUpper &quot;ab&quot;</code></td><td><code>&quot;AB&quot;</code></td><td>Each character by a function. Stops as <code>implode</code> does</td></tr>
+<tr><td><code>String.translate (fn c =&gt; if c = #&quot;&amp;&quot; then &quot;and&quot; else str c) &quot;a &amp; b&quot;</code></td><td><code>&quot;a and b&quot;</code></td><td>Each character by a function that gives a text, and all of these joined. With <code>str</code> in it, it stops the program at a letter such as <code>é</code></td></tr>
+<tr><td><code>String.tokens Char.isSpace &quot; a  b&quot;</code></td><td><code>[&quot;a&quot;, &quot;b&quot;]</code></td><td>The pieces between the characters that the function says yes to, without the empty ones. Stops the program if a letter would be cut in two</td></tr>
+<tr><td><code>String.fields Char.isSpace &quot; a  b&quot;</code></td><td><code>[&quot;&quot;, &quot;a&quot;, &quot;&quot;, &quot;b&quot;]</code></td><td>And with the empty ones</td></tr>
+<tr><td><code>String.isPrefix &quot;wa&quot; &quot;warm&quot;</code></td><td><code>true</code></td><td>Whether the second text begins with the first</td></tr>
+<tr><td><code>String.isSuffix &quot;rm&quot; &quot;warm&quot;</code></td><td><code>true</code></td><td>Whether it ends with it</td></tr>
+<tr><td><code>String.isSubstring &quot;ar&quot; &quot;warm&quot;</code></td><td><code>true</code></td><td>Whether it has it anywhere</td></tr>
+<tr><td><code>String.compare (&quot;a&quot;, &quot;b&quot;)</code></td><td><code>LESS</code></td><td>Or <code>EQUAL</code>, or <code>GREATER</code>, for functions that sort</td></tr>
+<tr><td><code>String.collate Char.compare (&quot;a&quot;, &quot;b&quot;)</code></td><td><code>LESS</code></td><td>The same, with a function of your own that compares two characters</td></tr>
+<tr><td><code>Bytes.length (String.toBytes &quot;é&quot;)</code></td><td><code>2</code></td><td><code>toBytes</code> gives the bytes of the text, to send them to a part</td></tr>
+<tr><td><code>String.fromBytes (Bytes.buildHeap &lt;&lt;0x68:u8, 0x69:u8&gt;&gt;)</code></td><td><code>SOME &quot;hi&quot;</code></td><td>The text that the bytes hold</td></tr>
+<tr><td><code>String.fromBytes (Bytes.buildHeap &lt;&lt;0xFF:u8&gt;&gt;)</code></td><td><code>NONE</code></td><td>These bytes are no text</td></tr>
+<tr><td><code>String.maxSize</code></td><td><code>262136</code></td><td>The most bytes that a text can have. The memory of a small board ends long before</td></tr></tbody></table></div>
+<p>An empty text is at the beginning, at the end and inside of every text.</p>
+<p><code>substring</code>, <code>extract</code>, <code>str</code>, <code>tokens</code>, <code>fields</code>, <code>toBytes</code> and <code>fromBytes</code> copy nothing: what they give is a view of the
+text that is there already. The others that give a text make a new one. A new text needs room in the memory, and so does
+the list that <code>tokens</code>, <code>fields</code> and <code>explode</code> make. Where there is none the program stops.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>String.substring (&quot;warm&quot;, 2, 3)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.substring (&quot;warm&quot;, 2, ~1)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.extract (&quot;warm&quot;, 5, NONE)</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.str #&quot;\176&quot;</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.map (fn _ =&gt; #&quot;\200&quot;) &quot;ab&quot;</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>String.fields (fn c =&gt; c = #&quot;\195&quot;) &quot;é&quot;</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="every-function-of-char">Every function of <code>Char</code></h2>
+<p><code>ord</code> and <code>chr</code> work without the <code>Char.</code> too. <code>&lt;</code>, <code>&gt;</code>, <code>=</code> and the others compare characters by their numbers.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Char.ord #&quot;a&quot;</code></td><td><code>97</code></td><td>The number of the character, from 0 to 255</td></tr>
+<tr><td><code>Char.chr 97</code></td><td><code>#&quot;a&quot;</code></td><td>The character with a number. Stops the program below 0 and above 255</td></tr>
+<tr><td><code>Char.toU8 #&quot;a&quot;</code></td><td><code>97</code></td><td>The number as a <code>u8</code></td></tr>
+<tr><td><code>Char.fromU8 97</code></td><td><code>#&quot;a&quot;</code></td><td>The character of a <code>u8</code>. Every one fits</td></tr>
+<tr><td><code>Char.succ #&quot;a&quot;</code></td><td><code>#&quot;b&quot;</code></td><td>The next one. Stops the program at the last</td></tr>
+<tr><td><code>Char.pred #&quot;b&quot;</code></td><td><code>#&quot;a&quot;</code></td><td>The one before. Stops the program at the first</td></tr>
+<tr><td><code>Char.toUpper #&quot;a&quot;</code></td><td><code>#&quot;A&quot;</code></td><td>The capital of a letter from <code>a</code> to <code>z</code>. Any other character stays as it is</td></tr>
+<tr><td><code>Char.toLower #&quot;A&quot;</code></td><td><code>#&quot;a&quot;</code></td><td>The small letter of one from <code>A</code> to <code>Z</code></td></tr>
+<tr><td><code>Char.compare (#&quot;a&quot;, #&quot;b&quot;)</code></td><td><code>LESS</code></td><td>Or <code>EQUAL</code>, or <code>GREATER</code></td></tr>
+<tr><td><code>Char.contains &quot;aeiou&quot; #&quot;e&quot;</code></td><td><code>true</code></td><td>Whether the text has the character</td></tr>
+<tr><td><code>Char.notContains &quot;aeiou&quot; #&quot;e&quot;</code></td><td><code>false</code></td><td>Whether it has it not</td></tr>
+<tr><td><code>Char.minChar</code></td><td><code>#&quot;\000&quot;</code></td><td>The first character</td></tr>
+<tr><td><code>Char.maxChar</code></td><td><code>#&quot;\255&quot;</code></td><td>The last one</td></tr>
+<tr><td><code>Char.maxOrd</code></td><td><code>255</code></td><td>Its number</td></tr></tbody></table></div>
+<p>These ask what kind of character it is. To every byte of a letter such as <code>é</code> all of them say no:</p>
+<div class="table"><table><thead><tr><th>You write</th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Char.isDigit #&quot;7&quot;</code></td><td><code>true</code></td><td><code>0</code> to <code>9</code></td></tr>
+<tr><td><code>Char.isHexDigit #&quot;F&quot;</code></td><td><code>true</code></td><td><code>0</code> to <code>9</code>, <code>a</code> to <code>f</code>, <code>A</code> to <code>F</code></td></tr>
+<tr><td><code>Char.isAlpha #&quot;w&quot;</code></td><td><code>true</code></td><td><code>a</code> to <code>z</code>, <code>A</code> to <code>Z</code></td></tr>
+<tr><td><code>Char.isAlphaNum #&quot;7&quot;</code></td><td><code>true</code></td><td>A letter or a digit</td></tr>
+<tr><td><code>Char.isUpper #&quot;W&quot;</code></td><td><code>true</code></td><td><code>A</code> to <code>Z</code></td></tr>
+<tr><td><code>Char.isLower #&quot;W&quot;</code></td><td><code>false</code></td><td><code>a</code> to <code>z</code></td></tr>
+<tr><td><code>Char.isSpace #&quot;\t&quot;</code></td><td><code>true</code></td><td>A blank, <code>\t</code>, <code>\n</code>, <code>\v</code>, <code>\f</code> and <code>\r</code></td></tr>
+<tr><td><code>Char.isPunct #&quot;?&quot;</code></td><td><code>true</code></td><td>A sign that you see, neither letter nor digit</td></tr>
+<tr><td><code>Char.isGraph #&quot; &quot;</code></td><td><code>false</code></td><td>All that you see: letters, digits and signs</td></tr>
+<tr><td><code>Char.isPrint #&quot; &quot;</code></td><td><code>true</code></td><td>The same, and the blank</td></tr>
+<tr><td><code>Char.isCntrl #&quot;\n&quot;</code></td><td><code>true</code></td><td>What you do not see: 0 to 31, and 127</td></tr>
+<tr><td><code>Char.isAscii #&quot;\127&quot;</code></td><td><code>true</code></td><td>0 to 127, all that take one byte in a text</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Char.chr ~1</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Char.succ Char.maxChar</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr>
+<tr><td><code>Char.pred Char.minChar</code></td><td><code>a number left the range of its type (Overflow)</code></td></tr></tbody></table></div>
+<h2 id="everything-in-stringcvt">Everything in <code>StringCvt</code></h2>
+<p><code>StringCvt</code> has no functions. It has the four ways in which <code>Real.fmt</code> and <code>F32.fmt</code> can write a number:</p>
+<div class="table"><table><thead><tr><th>With <code>Real</code> or <code>F32</code></th><th>It gives</th><th>What it does</th></tr></thead>
+<tbody><tr><td><code>Real.fmt (StringCvt.FIX (SOME 2)) 2.5</code></td><td><code>&quot;2.50&quot;</code></td><td>So many places behind the point</td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX NONE) 2.5</code></td><td><code>&quot;2.500000&quot;</code></td><td>Six</td></tr>
+<tr><td><code>Real.fmt (StringCvt.SCI (SOME 2)) 2500.0</code></td><td><code>&quot;2.50E3&quot;</code></td><td>One digit in front of the point, so many behind, and how far to move the point</td></tr>
+<tr><td><code>Real.fmt (StringCvt.SCI NONE) 2500.0</code></td><td><code>&quot;2.500000E3&quot;</code></td><td>Six</td></tr>
+<tr><td><code>Real.fmt (StringCvt.GEN (SOME 3)) 1234.0</code></td><td><code>&quot;1230&quot;</code></td><td>So many digits in all at the most, without zeros at the end behind the point</td></tr>
+<tr><td><code>Real.fmt (StringCvt.GEN (SOME 3)) 25000000.0</code></td><td><code>&quot;2.5E7&quot;</code></td><td>It takes the way with an <code>E</code> where that is shorter</td></tr>
+<tr><td><code>Real.fmt (StringCvt.GEN NONE) 2.5</code></td><td><code>&quot;2.5&quot;</code></td><td>The same as <code>Real.toString</code></td></tr>
+<tr><td><code>Real.fmt StringCvt.EXACT 2500.0</code></td><td><code>&quot;0.25E4&quot;</code></td><td>All the digits that tell the number from every other, behind <code>0.</code></td></tr></tbody></table></div>
+<p>A <code>nan</code>, an <code>inf</code> and a <code>~inf</code> are written so by each of the four.</p>
+<div class="table"><table><thead><tr><th>You write</th><th>The program stops, since</th></tr></thead>
+<tbody><tr><td><code>Real.fmt (StringCvt.FIX (SOME ~1)) 2.5</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.SCI (SOME ~1)) 2.5</code></td><td><code>it went past the end of something (Bounds)</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.GEN (SOME 0)) 2.5</code></td><td><code>it went past the end of something (Bounds)</code></td></tr></tbody></table></div>
+<h2 id="what-the-compiler-refuses">What the compiler refuses</h2>
+<div class="table"><table><thead><tr><th>You wrote</th><th>The compiler says</th><th>Write</th></tr></thead>
+<tbody><tr><td><code>&quot;C:\data&quot;</code></td><td><code>an escape that SML does not define</code></td><td><code>&quot;C:\\data&quot;</code></td></tr>
+<tr><td><code>&quot;\65&quot;</code></td><td><code>an escape that SML does not define</code></td><td><code>&quot;\065&quot;</code></td></tr>
+<tr><td><code>&quot;21 \176C&quot;</code></td><td><code>the escapes of this literal spell no UTF-8 text</code></td><td><code>&quot;21 °C&quot;</code></td></tr>
+<tr><td><code>#&quot;°&quot;</code></td><td><code>a character literal holds one 8-bit character, and this one takes more than one byte in UTF-8</code></td><td><code>&quot;°&quot;</code></td></tr>
+<tr><td><code>#&quot;on&quot;</code></td><td><code>a character literal must hold exactly one character</code></td><td><code>&quot;on&quot;</code></td></tr>
+<tr><td><code>#&quot;a&quot; ^ &quot;b&quot;</code></td><td><code>the left side of `^` is a char, where a string belongs</code></td><td><code>str #&quot;a&quot; ^ &quot;b&quot;</code></td></tr>
+<tr><td><code>&quot;warm&quot; = #&quot;w&quot;</code></td><td><code>the right side of `=` is a char, where a string belongs</code></td><td><code>&quot;warm&quot; = &quot;w&quot;</code></td></tr>
+<tr><td><code>Char.isDigit &quot;5&quot;</code></td><td><code>expected char, found string</code></td><td><code>Char.isDigit #&quot;5&quot;</code></td></tr>
+<tr><td><code>&quot;warm&quot;[0]</code></td><td><code>what stands here is no function but a value of type string</code></td><td><code>String.sub (&quot;warm&quot;, 0)</code></td></tr>
+<tr><td><code>String.sub &quot;warm&quot; 0</code></td><td><code>`String.sub` takes 2 values together, as in `String.sub (a, b)`</code></td><td><code>String.sub (&quot;warm&quot;, 0)</code></td></tr>
+<tr><td><code>String.isPrefix (&quot;a&quot;, b)</code></td><td><code>`String.isPrefix` takes its values one after the other</code></td><td><code>String.isPrefix &quot;a&quot; b</code></td></tr>
+<tr><td><code>String.length a</code></td><td><code>`String` has no `length`; there is `String.size`</code></td><td><code>String.size a</code></td></tr>
+<tr><td><code>String.toUpper a</code></td><td><code>`String` has no `toUpper`; there is `Char.toUpper`</code></td><td><code>String.map Char.toUpper a</code></td></tr>
+<tr><td><code>String.contains a #&quot;x&quot;</code></td><td><code>`String` has no `contains`; there is `Char.contains`</code></td><td><code>Char.contains a #&quot;x&quot;</code></td></tr>
+<tr><td><code>String.split a</code></td><td><code>`String` has no `split`</code></td><td><code>String.fields (fn c =&gt; c = #&quot;,&quot;) a</code></td></tr>
+<tr><td><code>String.tokens #&quot;,&quot; a</code></td><td><code>expected char -&gt; bool, found char</code></td><td><code>String.tokens (fn c =&gt; c = #&quot;,&quot;) a</code></td></tr>
+<tr><td><code>String.toInt a</code></td><td><code>`String` has no `toInt`</code></td><td><code>Int.fromString a</code></td></tr>
+<tr><td><code>Int.fromString a + 1</code></td><td><code>`+` does not apply to int option</code></td><td><code>getOpt (Int.fromString a, 0) + 1</code></td></tr>
+<tr><td><code>StringCvt.padLeft #&quot;0&quot; 2 a</code></td><td><code>`StringCvt` has no `padLeft`</code></td><td><code>if size a &lt; 2 then &quot;0&quot; ^ a else a</code></td></tr>
+<tr><td><code>Bool.toString a</code></td><td><code>`Bool` has no `toString`</code></td><td><code>if a then &quot;yes&quot; else &quot;no&quot;</code></td></tr>
+<tr><td><code>Real.fmt (FIX (SOME 1)) 2.5</code></td><td><code>there is no name `FIX` here; there is `StringCvt.FIX`</code></td><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 2.5</code></td></tr>
+<tr><td><code>Real.fmt (StringCvt.FIX 1) 2.5</code></td><td><code>expected int option, found int</code></td><td><code>Real.fmt (StringCvt.FIX (SOME 1)) 2.5</code></td></tr></tbody></table></div>
+<p>Take care with a <code>\</code> that you did not mean: <code>&quot;C:\temp&quot;</code> is not refused, and has a tab in the place of <code>\t</code>.</p>
+<p>There is nothing that puts a value into the middle of a text, as <code>{x}</code> or <code>%d</code> do in other languages. Join the pieces
+with <code>^</code>.</p>
+  </article>
+</main>
+<footer class="row">
+  <p><a href="../../">Run a program in the page</a></p>
+  <p><a href="../../learn/">Where to begin</a></p>
+  <p><a href="https://github.com/stass/sml-m/tree/master">The source</a></p>
+  <p><a href="../../license.txt">BSD 2-Clause license</a></p>
+</footer>
+</body>
+</html>
