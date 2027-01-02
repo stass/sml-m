@@ -48,6 +48,7 @@ static const char *const kind_names[] = {
 	[SMLM_KINDS_KIND_Stream_reader] = "Stream.reader",
 	[SMLM_KINDS_KIND_Stream_writer] = "Stream.writer",
 	[SMLM_KINDS_KIND_Temperature_sensor] = "Temperature.sensor",
+	[SMLM_KINDS_KIND_Touch_pad] = "Touch.pad",
 };
 static_assert(sizeof(kind_names) / sizeof(kind_names[0]) == SMLM_KINDS_COUNT,
     "each kind has its name here");

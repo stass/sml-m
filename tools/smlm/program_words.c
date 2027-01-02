@@ -216,7 +216,8 @@ say_kind(sink_t to, const project_need_t *need)
 	    { "Samples.input", "microphone" },
 	    { "Samples.output", "speaker" },
 	    { "Stream.reader", "serial input" },
-	    { "Stream.writer", "serial output" } };
+	    { "Stream.writer", "serial output" },
+	    { "Touch.pad", "pad that feels a finger" } };
 	const char *noun = NULL;
 
 	for (size_t i = 0; i < sizeof(nouns) / sizeof(nouns[0]); i++)

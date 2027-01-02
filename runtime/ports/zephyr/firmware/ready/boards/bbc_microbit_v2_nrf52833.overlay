@@ -134,6 +134,11 @@ smlm_console: &uart0 {
 	interrupts = <7 5>;
 };
 
+/* The counter that times a pad which feels a finger. */
+&rtc2 {
+	status = "reserved";
+};
+
 /* What this firmware leaves alone: the sensors' drivers and the chip's own USB. */
 &lsm303agr_magn {
 	status = "disabled";

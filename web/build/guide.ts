@@ -353,6 +353,16 @@ const reference: readonly Page[] = [
     description: "Hold a button, speak, and the other BBC micro:bit V2 says it, by Bluetooth with no wire and no phone, with the library voice.",
   },
   {
+    file: "docs/language/compass.md", at: "reference/compass/",
+    title: "A compass on a micro:bit: which way its top edge points",
+    description: "Show a needle that stays with the north on the LEDs of a BBC micro:bit V2, and read the heading in degrees, with the library compass.",
+  },
+  {
+    file: "docs/language/touch.md", at: "reference/touch/",
+    title: "Feel a finger on a micro:bit's logo and rings",
+    description: "Turn a lamp on and off by a touch of the gold logo of a BBC micro:bit V2, and wait for a finger, a wire or a fruit at a ring.",
+  },
+  {
     file: "docs/language/motors.md", at: "reference/motors/",
     title: "Servos, stepper motors, DC motors and a robot",
     description: "Turn a hobby servo to an angle, drive a stepper motor or a motor behind a DRV8833, and steer a small robot with two wheels.",

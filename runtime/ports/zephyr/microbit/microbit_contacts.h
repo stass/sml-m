@@ -70,6 +70,16 @@
 	ROW(P2, "P2", 0 * 32 + 4)	\
 	ROW(SPEAKER, "SPEAKER", 0 * 32 + 0)
 
+/*
+ * What feels a finger: the logo, whose pad no contact has, and the rings.  Each has a resistor
+ * of 10 megohms to the supply, and nothing else here has.
+ */
+#define	SMLM_MICROBIT_TOUCHES(ROW)	\
+	ROW(LOGO, "LOGO", 1 * 32 + 4)	\
+	ROW(TOUCH0, "TOUCH0", 0 * 32 + 2)	\
+	ROW(TOUCH1, "TOUCH1", 0 * 32 + 3)	\
+	ROW(TOUCH2, "TOUCH2", 0 * 32 + 4)
+
 /* The contacts that the board holds high. */
 #define	SMLM_MICROBIT_HELD_HIGH(ROW)	\
 	ROW(P19, "P19", 0 * 32 + 26)	\

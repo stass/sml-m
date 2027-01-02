@@ -37,7 +37,7 @@ LEFT_OUT = Regexp.union(*[(/^\[bluetooth/ unless HAS_RADIO), (/^\[store/ unless 
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
 # A contact of a project file, and one that no board has.
-CONTACT = /"(?:G?P\d+|P\d\.\d+|A\d?|LED\d?|LD\d[RGB]?|SW\d|RADIO|ROW\d|INTERNAL|TRACKBALL_\w+|SCREEN_\w+|BACKLIGHT|SPEAKER|TEMPERATURE|PULSES|I2C|SPI|MICROPHONE)"/
+CONTACT = /"(?:G?P\d+|P\d\.\d+|A\d?|LED\d?|LD\d[RGB]?|SW\d|RADIO|ROW\d|INTERNAL|TRACKBALL_\w+|SCREEN_\w+|BACKLIGHT|SPEAKER|LOGO|TOUCH\d|TEMPERATURE|PULSES|I2C|SPI|MICROPHONE)"/
 NO_CONTACT = '"GP99"'
 REFUSED = /: no such entry$/
 REFUSED_BY_CHECK = /: a unit's check refuses it$/

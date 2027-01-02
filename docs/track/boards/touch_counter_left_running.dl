@@ -1,0 +1,10 @@
+item(id: :touch_counter_left_running, title: "The counter of touches can run on when no pad is asked for", severity: :low) {
+  body(text: """
+    The glue of pads that feel a finger (runtime/ports/zephyr/glue/boards/nrf_touch.c) stops its
+    counter as the last pad ends. A stop that comes within a step of the clock of the pad's own
+    start may lose against it, and then the counter runs until the next time that the last pad
+    ends. No look is wrong by it, since each begins with what the counter has; it costs the
+    current of one counter of the slow clock. A second stop a turn later would end it. Worth
+    doing only where the current of a board at rest is measured and this shows in it.
+  """).
+}

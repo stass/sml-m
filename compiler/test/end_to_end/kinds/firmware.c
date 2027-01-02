@@ -107,6 +107,7 @@ test_table(void)
 		{ DEVICE(Stream_writer),
 		    .scopes = smlm_kinds_fakescopes_Stream_writer },
 		{ DEVICE(Temperature_sensor) },
+		{ DEVICE(Touch_pad) },
 	};
 	const smlm_board_t board = { .devices = devices, .units = &unit,
 	    .device_count = sizeof(devices) / sizeof(devices[0]),

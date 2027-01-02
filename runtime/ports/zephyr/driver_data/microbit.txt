@@ -34,6 +34,8 @@ speaker         16  speaker.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c
+touch           74  nrf_touch.c
+touch           36  touch_driver.c
 
 firmware        72  clock.c
 firmware         1  fatal.c

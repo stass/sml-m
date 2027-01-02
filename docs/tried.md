@@ -80,6 +80,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `sonar` | Raspberry Pi Pico W | A kit's sensor: 297 mm in 46 of 51 lines, else up to 311; nobody measured the distance | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9` |
 | `sparks` | Adafruit Feather RP2040 DVI | Changing colors on the board's own LED, by eye | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `switch` | not tried | | |
+| `touch` | not tried | | |
 | `thermometer` | BBC micro:bit V2 | A Dongle with a firmware of its own connected to it, 19 times | `records:measurements/2026-12-28-links-that-bluetooth-does-not-allow.md@81b38ef` |
 | `tilt` | not tried | | |
 | `trackball` | LilyGO T-Deck | Each way of the ball and its press, by hand | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |

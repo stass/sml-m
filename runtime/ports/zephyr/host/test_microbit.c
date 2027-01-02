@@ -589,7 +589,7 @@ static void
 test_table(void)
 {
 	uint32_t buses = 0, spi = 0, recorders = 0, waves = 0, voltages = 0,
-	    microphones = 0;
+	    microphones = 0, touches = 0;
 	uint32_t receivers[CONTACTS] = { 0 }, senders[CONTACTS] = { 0 };
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
@@ -624,6 +624,12 @@ test_table(void)
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Samples_input]) {
 			test_converter(unit, 5, 0, CONVERTER_INPUTS);
 			microphones++;
+			continue;
+		}
+		/* test_touch.c has what these feel, and each one's pad. */
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Touch_pad]) {
+			CHECK(unit->pin_count == 1 && !unit->firmware);
+			touches++;
 			continue;
 		}
 		contact = contact_of(entry->name);
@@ -665,7 +671,7 @@ test_table(void)
 		CHECK(senders[i] == inputs[i] * outputs[i]);
 	}
 	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1 && recorders == 1 &&
-	    waves == 4 && voltages == 6 && microphones == 1);
+	    waves == 4 && voltages == 6 && microphones == 1 && touches == 4);
 	puts("the table");
 }
 

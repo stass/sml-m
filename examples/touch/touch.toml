@@ -1,0 +1,8 @@
+# A lamp on a BBC micro:bit V2 that a finger on the gold logo turns on, and the next touch
+# off: an LED with its resistor between ring 0 and GND.
+
+libraries = ["button"]
+
+[devices]
+logo = "LOGO"
+lamp = "P0"

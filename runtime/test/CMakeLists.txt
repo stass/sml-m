@@ -3677,6 +3677,49 @@ foreach(seed_case IN ITEMS "latest|test_loudest" "answered_again|test_loudest"
 	endif()
 endforeach()
 
+# The driver of pads that feel a finger (ports/pins/touch_driver.c) over pads that the test
+# plays, and its seeded faults, each written by touch_pads_seeds.rb, which passes only if the
+# named case fails.
+function(smlm_touch_pads_test name source)
+	add_executable(${name} touch_pads.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE SMLM_TOUCH_SOURCE="${source}")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+endfunction()
+set(touch_driver ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c)
+smlm_touch_pads_test(test_touch_pads ${touch_driver})
+add_test(NAME test_touch_pads COMMAND test_touch_pads)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_touch_pads PROPERTIES ENVIRONMENT "${sanitizer_env}")
+endif()
+foreach(seed_case IN ITEMS "longest|test_hum" "gone_at_once|test_hum"
+    "never_longer|test_drift" "told_each_look|test_touch" "untold|test_touch"
+    "left_low|test_end" "remembered|test_end" "turns_go_on|test_end"
+    "begun_at_configure|test_rests_until_asked" "two_at_once|test_touch"
+    "stale|test_engine_gone" "unknown_touched|test_held"
+    "one_limit|test_unsteady" "never_whole|test_held_for_hours"
+    "crosses_slowly|test_unsteady" "cut_short|test_stall" "not_ready|test_any_finger"
+    "held_down|test_clipped_on" "left_by_the_last|test_engine_gone")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_touch_pads_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/touch_pads_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/touch_pads_seeds.rb
+	        ${touch_driver} ${seeded} ${seed}
+	    DEPENDS ${touch_driver} touch_pads_seeds.rb seeded_source.rb VERBATIM)
+	smlm_touch_pads_test(${name} ${seeded})
+	target_sources(${name} PRIVATE ${seeded})
+	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*touch_pads\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # What that driver records, and the voice's level (ports/pins/voice.c), with the seeded
 # faults of both.
 set(voice ${PROJECT_SOURCE_DIR}/ports/pins/voice.c)

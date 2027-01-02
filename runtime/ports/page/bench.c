@@ -56,6 +56,8 @@ number_of(smlm_page_kind_t kind)
 		return (SMLM_KINDS_KIND_Stream_writer);
 	case SMLM_PAGE_KIND_TEMPERATURE_SENSOR:
 		return (SMLM_KINDS_KIND_Temperature_sensor);
+	case SMLM_PAGE_KIND_TOUCH_PAD:
+		return (SMLM_KINDS_KIND_Touch_pad);
 	}
 	return (SMLM_KINDS_COUNT);
 }

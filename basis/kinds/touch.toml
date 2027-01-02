@@ -1,0 +1,14 @@
+# The kind of a bare piece of metal that feels a finger.
+
+structure = "Touch"
+
+# down answers true while a finger is there.  The pad rests until the first down, which
+# answers false, as each does until the pad was seen to come up by itself: so a finger
+# that is there from the start is told once it has gone and come again.  A watch tells
+# of an answer that changed.
+[kind.pad]
+ends = ["release"]
+default_end = "release"
+
+[kind.pad.operations]
+down = { form = "call", results = ["bool"], price = 1 }

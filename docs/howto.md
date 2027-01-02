@@ -5024,6 +5024,14 @@ Run from repo root.
   board facts = `SMLM_ZEPHYR_MICROPHONE_*` in `microbit/board.h`; `CONFIG_SMLMICRO_MICROPHONE`. Each input of the converter = a pin
   (`SMLM_ZEPHYR_FIRST_ANALOG + n`): a voltage has its own, the microphone all eight, hence their refusal together. Host test `zephyr_microphone`
   (`host/test_microphone.c`, model `host/fake_microphone.h`); a test that links the micro:bit's table w/o it: `host/no_microphone.c`.
+* **Touch** (`Touch.pad`, `basis/kinds/touch.toml`, design 13 + 53): the driver `ports/pins/touch_driver.c`; `touch_port.h` = a port's contract
+  (`smlm_touch_rest`, `pull`, `let_go`, `is_up`, `is_ready`, `take_turns`; `smlm_touch_pins[4]` = a turn for each pad), `touch.h` = the row macros. **No look is timed by the
+  processor**: its counters stand in sleep, and its handlers come late beside the radio. The micro:bit's port =
+  `zephyr/glue/boards/nrf_touch.c`: RTC2 stopped by the pad's own edge (a GPIOTE channel, a wire of the PPI); RTC tasks take effect up to 1.5 steps
+  late, so the counter is never cleared, only compared. `CONFIG_SMLMICRO_TOUCH`; a test that links the micro:bit's table w/o it: `host/no_touch.c`.
+  Tests: `test_touch_pads` (`runtime/test/touch_pads.c`, a made-up port: hum, late turns, drift) + `touch_pads_seeds.rb`; `zephyr_touch`
+  (`host/test_touch.c`, model of the chip `host/fake_touch.h`; what may be together) + `touch_seeds.rb`. A finger of the app runner = the hand of a
+  button (`HANDS`). Board program `board_programs/touches.sml`; page `docs/language/touch.md` in `parts.rb`.
 * Games: `examples/catch`, `snake`, `gaps` (one button + buzzer; its pitches = calls of the PWM output), `rocks` (four buttons + buzzer), `wall` + `roll`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
   a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by

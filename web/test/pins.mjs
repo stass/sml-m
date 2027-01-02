@@ -187,7 +187,7 @@ function typedOn(edge) {
 }
 
 test("a page's table of lines has lines that the pins have, and the Pico's is for the Pico 2 too", () => {
-  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 13]]) {
+  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 15]]) {
     assert.equal(typed.length, count);
     const lines = new Map(offered(edge).map(({ line, type }) => [line, type]));
     for (const [line, type] of typed) assert.equal(lines.get(line), type, `${edge.name}: ${line}`);

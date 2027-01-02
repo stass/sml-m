@@ -26,6 +26,8 @@
 #include "../fake_waves.h"
 #elif defined(SMLM_FAKE_MICROPHONE)
 #include "../fake_microphone.h"
+#elif defined(SMLM_FAKE_TOUCH)
+#include "../fake_touch.h"
 #elif defined(SMLM_FAKE_CONVERTER)
 #include "../fake_converter.h"
 #elif defined(SMLM_FAKE_SPIM)

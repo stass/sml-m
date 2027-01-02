@@ -462,7 +462,8 @@ let kinds_written () =
       "out/smlm_kind_Samples_input.h"; "out/smlm_kind_Samples_output.h";
       "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Store_bytes.h";
       "out/smlm_kind_Store_number.h"; "out/smlm_kind_Stream_reader.h";
-      "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h" ]
+      "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h";
+      "out/smlm_kind_Touch_pad.h" ]
   in
   let paths = Alcotest.(pair (list string) (list string)) in
   Alcotest.check paths "the release's" ([], released @ shared) (names [ "out" ]);

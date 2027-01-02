@@ -1,10 +1,16 @@
 item(id: :microbit_touch_unfelt, title: "How much later a touched pad of the micro:bit rises", severity: :medium) {
   serves(criterion: "0.1: every part of the micro:bit").
   body(text: """
-    Design 53 measures the time that the logo and the rings need to rise through 10 megohms. To see
-    on the board in plan row I1.6: that time with and without a finger, on a cable and on a battery,
-    with a wire and a fruit at a ring; how far it drifts in an hour; how often the supply's hum is
-    taken for a finger; what an interrupt beside Bluetooth adds to one look;
-    whether a touch is known within 30 ms there; and a pad that never rises.
+    Design 53 times how long the logo and the rings need to rise through 10 megohms, in steps of
+    31 microseconds, and believes three looks in a row, 9 ms apart. To see on the board in plan
+    row I1.6: by how many steps the looks at a finger that stays differ, since up to 4 are told
+    once and 6 or more came and went some hundred times in 25 minutes, by a simulation; how often
+    a look at a clipped wire is lifted, since above one in 65 the wire is never learned; the time
+    that a pad needs with and without a finger, on a cable and on a battery, with a wire and a
+    fruit at a ring; how far it drifts in an hour; how often the hum of the supply spoils a look,
+    and whether ever three in a row, which would be a touch that nobody made: looks
+    9 ms apart fall on the two halves of a mains wave by turns; whether a touch is
+    known within 30 ms; and whether a pad whose touch is watched makes the radio or the LEDs
+    late, each turn being a handler.
   """).
 }

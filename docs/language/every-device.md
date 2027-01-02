@@ -21,6 +21,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Every function of `Color`](#every-function-of-color) | The colors for them |
 | [LEDs in rows and columns](#leds-in-rows-and-columns) | The 25 LEDs of a micro:bit |
 | [The temperature of the chip](#the-temperature-of-the-chip) | `Temperature.sensor` |
+| [A pad that feels a finger](#a-pad-that-feels-a-finger) | `Touch.pad`: the logo and the rings of a micro:bit |
 | [A number that stays without power](#a-number-that-stays-without-power) | `Store.number`: a best score, a setting |
 | [Bytes that stay without power](#bytes-that-stay-without-power) | `Store.bytes`: a color, two numbers that belong together |
 | [Every function of `Bluetooth`](#every-function-of-bluetooth) | Values that a phone reads and writes |
@@ -705,6 +706,19 @@ process of its own that runs `Grid.scan`:
   Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.
 
 **Lesson:** [Reading the chip's temperature](temperature.md).
+
+## A pad that feels a finger
+
+A `Touch.pad` is a bare piece of metal that the board made for a finger. Its line has the pad's name alone, `logo = "LOGO"`.
+
+- `Touch.down logo` is `true` while a finger is there. It cannot fail. The first call begins the looks and is `false`, and so
+  is every call until the pad was seen without a finger.
+- A watch tells once at the start, and from the first call on at each change of the answer.
+- When the process ends, the looks stop, nothing drives the pad, and what was learned of it is forgotten (`"release"`).
+- **Boards:** the micro:bit V2, as `LOGO`, `TOUCH0`, `TOUCH1` and `TOUCH2`. Nobody has tried one yet. A ring that is a
+  touch is nothing else in the same program, and `smlm run` says so.
+
+**Lesson:** [A touch on the micro:bit](touch.md).
 
 ## A number that stays without power
 

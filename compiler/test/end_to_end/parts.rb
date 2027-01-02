@@ -260,6 +260,15 @@ PLAYS = {
       "the lamp is set #{turns}" unless right
     end)
   ],
+  # A finger that comes and goes twice, each time for longer than the button's two looks; and one
+  # that is there at every second look.
+  "touch.md" => [
+    all(example("touch"), does(hands: { 1 => [3, 4, 4, 4, 9999] }) do |acts|
+      lit = acts.levels(0).map(&:last).chunk_while { _1 == _2 }.map(&:first)
+      "the lamp is set #{lit}" unless lit == [false, true, false]
+    end),
+    says("let go", "touched", "let go", hands: { 0 => [1, 1, 9999] })
+  ],
   # The other board says what it heard once more.
   "radio.md" => [
     says("hello", "hello", "hello"),

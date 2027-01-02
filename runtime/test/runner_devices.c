@@ -48,12 +48,13 @@
 #define	SPI_DEVICE_ID	{ 0x3c, 0xda, 0xe8, 0x13, 0x4c, 0x52, 0xcf, 0x55 }
 #define	TEMPERATURE_SENSOR_ID						\
 	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
+#define	TOUCH_PAD_ID	{ 0x3f, 0x75, 0xe9, 0x8d, 0x02, 0xf4, 0x85, 0x99 }
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 	COLOR_LED_STRIP, I2C_DEVICE, PACKET_MESSAGES, PACKET_VOICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
 	PROBE, PULSE_LINE, SAMPLES_INPUT, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
-	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
+	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, TOUCH_PAD, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
 static const smlm_operation_t analog_operations[] = {
@@ -143,7 +144,9 @@ static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .end_count = 1, .identification = TAG_ID },
 	[TEMPERATURE_SENSOR] = { .operations = temperature_operations,
 	    .operation_count = 1, .end_count = 1,
-	    .identification = TEMPERATURE_SENSOR_ID } };
+	    .identification = TEMPERATURE_SENSOR_ID },
+	[TOUCH_PAD] = { .operations = input_operations, .operation_count = 1,
+	    .end_count = 1, .identification = TOUCH_PAD_ID } };
 
 static uint64_t
 words(uint32_t first, uint32_t second)
@@ -334,6 +337,24 @@ input_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 	if (is_held(counts, device->serial) != held)
 		smlm_device_ready(device->ready);
 	return (!held);
+}
+
+/* A finger on a pad, as a hand on a button. */
+static uint64_t
+touch_down(void *state, uint32_t a, uint32_t b, uint32_t c)
+{
+	runner_device_state_t *device = state;
+	const char *counts = counts_of(device);
+	const bool held = is_held(counts, device->serial++);
+
+	(void)a;
+	(void)b;
+	(void)c;
+	print_call(state, 0);
+	printf(" = %d\n", held);
+	if (is_held(counts, device->serial) != held)
+		smlm_device_ready(device->ready);
+	return (held);
 }
 
 /*
@@ -711,6 +732,7 @@ static smlm_device_call_t *const pwm_calls[] = { pwm_set };
 static smlm_device_call_t *const probe_calls[] = { probe_drop, never,
 	probe_read, probe_ready, never, probe_named, never, probe_wide };
 static smlm_device_call_t *const temperature_calls[] = { temperature_read };
+static smlm_device_call_t *const touch_calls[] = { touch_down };
 #define	NEVER_LENDS							\
 	{ .open = open_never, .close = close_never, .discard = discard_never }
 static const smlm_scope_t probe_scopes[] = { [1] = NEVER_LENDS,
@@ -723,7 +745,7 @@ static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[SPI_DEVICE] = runner_bus_calls,
 	[STREAM_READER] = runner_reader_calls,
 	[STREAM_WRITER] = runner_writer_calls, [TAG] = runner_tag_calls,
-	[TEMPERATURE_SENSOR] = temperature_calls };
+	[TEMPERATURE_SENSOR] = temperature_calls, [TOUCH_PAD] = touch_calls };
 static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[I2C_DEVICE] = runner_bus_scopes, [PROBE] = probe_scopes,
 	[PULSE_LINE] = runner_pulse_scopes, [SPI_DEVICE] = runner_spi_scopes,

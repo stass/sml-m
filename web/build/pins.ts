@@ -45,6 +45,8 @@ export type Facts = {
   readonly hasPulses: boolean;
   readonly isStrip: boolean;
   readonly isAnalog: boolean;
+  // The name by which it feels a finger.
+  readonly touch: string | undefined;
   // The name of its pair, what it is there, the contact beside it, and the short name of
   // the pair that has one.
   readonly pair: { readonly name: string; readonly is: string; readonly other: string; readonly short: string | undefined } | undefined;
@@ -90,7 +92,7 @@ export type Edge<C extends Contact = Contact> = {
 
 // The kinds of which a pin's card, or the page of every board, tells by itself.
 const TOLD = ["Pin.output", "Pin.input", "Pwm.output", "ColorLed.strip", "Analog.input", "I2c.device", "Spi.device",
-  "Stream.reader", "Stream.writer", "Pulse.line", "Store.bytes", "Store.number", "Temperature.sensor"];
+  "Stream.reader", "Stream.writer", "Pulse.line", "Store.bytes", "Store.number", "Temperature.sensor", "Touch.pad"];
 const PAIR = ["SDA", "SCL"];
 const SPI = ["clock", "data out", "data in"];
 
@@ -162,6 +164,7 @@ export function factsOf(table: Table, { contacts, lights, every }: Pick<Edge, "c
       hasPulses: isOutput && table.some(({ kind }) => kind === "Pulse.line"),
       isStrip: named("ColorLed.strip", name) !== undefined,
       isAnalog: named("Analog.input", name) !== undefined,
+      touch: table.find((entry) => entry.kind === "Touch.pad" && entry.pins[0] === number)?.name,
       pair: full && { name: full.name, is: PAIR[place]!, other: nameAt(full.pins[1 - place]!),
         short: inPair.find((entry) => entry !== full && !entry.name.includes("/"))?.name },
       spi: SPI[buses[0]?.pins.indexOf(number) ?? -1],

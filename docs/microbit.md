@@ -71,7 +71,7 @@ that lights them the knob is on a ring. A ring with nothing joined to it reads s
 | **A** | `button = { at = "A", pull = "up" }` | It reads false while it is pressed. P5 at the edge is the same pin |
 | **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
 | **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
-| **logo** | | It can feel a finger, and SML/M does not use it yet |
+| **logo** | `logo = "LOGO"` | It feels a finger, and nothing has to be wired. The rings 0, 1 and 2 do too, as `TOUCH0`, `TOUCH1` and `TOUCH2` |
 | **microphone** | `microphone = "MICROPHONE"` | It says how loud it is, by the library microphone, and nothing has to be wired. Its red light is on while it listens. Beside it no contact measures a voltage |
 | **speaker** | `speaker = "SPEAKER"` | It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave |
 
@@ -90,6 +90,8 @@ is yours.
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
 | Nothing: the board's own microphone | `microphone = "MICROPHONE"` | `Samples.input` | [How loud it is](language/microphone.md) |
+| Nothing: a finger on the gold logo | `logo = "LOGO"` | `Touch.pad` | [A touch](language/touch.md) |
+| A finger, or a wire or a fruit, at a ring | `ring = "TOUCH1"` | `Touch.pad` | The same page |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
@@ -356,6 +358,15 @@ loud it is around the board, and one whose lamp at ring 0 follows your claps. No
 - A program that listens cannot measure a voltage at a contact too. The chip has one part for both, and `smlm run` refuses
   such a program.
 
+## A touch that turns on a lamp
+
+The gold logo and the rings feel a finger. [A touch on the micro:bit](language/touch.md) has a program whose lamp at ring 0
+goes on with one touch of the logo and off with the next, `examples/touch`, and one that waits for a finger at ring 1. Nobody
+has tried either on a board yet.
+
+- A ring that feels a finger is nothing else in the same program: `TOUCH0` and `P0` are one piece of gold.
+- Everything that is not on that ring goes on beside a touch: the microphone, the speaker, the LEDs, a radio.
+
 ## The board says what you said
 
 With nothing wired, `examples/say_again` listens for four seconds, and then button A says it again.
@@ -433,7 +444,6 @@ heap_space_bytes = 4096
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
 | A speaker | Notes, sweeps, rows of them, and what the microphone recorded |
 | A microphone | How loud it is, and recordings of some seconds |
-| Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |
 | Messages from one micro:bit to another, by the maker's radio | Bluetooth alone |
 

@@ -68,7 +68,8 @@
    %{workspace_root}/basis/kinds/spi.toml
    %{workspace_root}/basis/kinds/store.toml
    %{workspace_root}/basis/kinds/stream.toml
-   %{workspace_root}/basis/kinds/temperature.toml))
+   %{workspace_root}/basis/kinds/temperature.toml
+   %{workspace_root}/basis/kinds/touch.toml))
  (action
   (with-stdout-to
    %{target}

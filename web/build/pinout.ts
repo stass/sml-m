@@ -36,6 +36,7 @@ const ways: readonly ((pin: Pin) => Way | false | undefined | readonly Way[])[] 
   ({ name, hasPulses }) => hasPulses && { what: "A sensor that answers in pulses", line: `sensor = { at = "PULSES", line = "${name}" }`, type: "Pulse.line" },
   ({ name, isAnalog, also }) => isAnalog && { what: "A knob, a joystick", line: `knob = "${name}"`, type: "Analog.input",
     note: `From 0 to 3.3 V${also === undefined ? "" : `. ${also} is another name for it`}` },
+  ({ name, touch }) => touch !== undefined && { what: "A finger on the ring itself", line: `ring = "${touch}"`, type: "Touch.pad", note: `${touch} and ${name} are one pad: one of them in a program` },
   ({ name, pair }) => pair && { what: "A screen or a sensor on I2C", line: `screen = { at = "${pair.name}", address = 0x3C }`, type: "I2c.device",
     note: `${name} is ${pair.is}, and ${pair.other} is ${pair.is === "SDA" ? "SCL" : "SDA"}. One pair in a program, with many parts on it` +
       (pair.short ? `. "${pair.short}" means this pair too` : "") },

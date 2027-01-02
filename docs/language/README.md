@@ -38,6 +38,7 @@ real board has run.
 | Play a tune | [Playing a tune](tones.md) |
 | Play sounds on a T-Deck's or a micro:bit's own speaker | [Sounds from a board's own speaker](sounds.md) |
 | Hear a clap, or how loud it is | [How loud it is](microphone.md) |
+| Feel a finger on a micro:bit's logo or rings | [A touch on the micro:bit](touch.md) |
 | Record what you say, and play it | [Record what you say](recording.md) |
 | Send texts and numbers from board to board | [Messages from board to board](radio.md) |
 | Send what you say from board to board | [Your voice on the other board](voice.md) |

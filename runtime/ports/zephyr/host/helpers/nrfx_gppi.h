@@ -8,6 +8,8 @@
 
 #ifdef SMLM_FAKE_MICROPHONE
 #include "../fake_microphone.h"
+#elif defined(SMLM_FAKE_TOUCH)
+#include "../fake_touch.h"
 #else
 #include "../fake_uarte.h"
 #endif

@@ -31,14 +31,17 @@
  * MICROPHONE is the board's own, at a pad that no contact has.  The pad that feeds it has no
  * entry and no name, so no program lights its LED without listening, or listens without it.
  *
+ * LOGO, TOUCH0, TOUCH1 and TOUCH2 feel a finger.  A ring's touch has the ring's pad alone, so
+ * beside it a program has nothing else on that ring, and everything that does not need it.
+ *
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
  * PULSES times pulses on any two of the contacts.  Its controller has a pad for its clock,
  * P0.27, that nothing on the board is wired to.
  *
- * Left out: P17 and P18, which are the supply; the logo; and the
- * two lines to the interface chip, which are the console.
+ * Left out: P17 and P18, which are the supply; and the two lines to the interface chip,
+ * which are the console.
  */
 
 #include "analog.h"
@@ -54,6 +57,7 @@
 #include "speaker.h"
 #include "spi_bus.h"
 #include "temperature.h"
+#include "touch.h"
 
 #define	BUSES(ROW)	\
 	ROW(INTERNAL, "INTERNAL", 0, SMLM_ZEPHYR_INTERNAL_DATA,	\
@@ -80,6 +84,11 @@ SMLM_MICROBIT_WAVES(HAS_COUNTER)
 static_assert(SMLM_ZEPHYR_FIRST_ANALOG == SMLM_ZEPHYR_FIRST_HALF + SMLM_ZEPHYR_HALVES,
     "the converter's inputs are behind the halves");
 
+enum { SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_NUMBER) };
+const uint8_t smlm_touch_pins[SMLM_TOUCH_TURNS] = {
+	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_PIN)
+};
+
 const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
 
 enum {
@@ -94,6 +103,7 @@ enum {
 	PULSES,
 	THERMOMETER,
 	MICROPHONE,
+	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_UNIT_NUMBER)
 	RADIO,
 	MESSAGES
 };
@@ -110,6 +120,7 @@ static const smlm_unit_t units[] = {
 	[PULSES] = SMLM_ZEPHYR_RECORDER_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[MICROPHONE] = SMLM_ZEPHYR_MICROPHONE_UNIT,
+	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_UNIT)
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 	[MESSAGES] = SMLM_ZEPHYR_MESSAGES_UNIT,
 };
@@ -126,6 +137,7 @@ static const smlm_device_t devices[] = {
 	SMLM_ZEPHYR_RECORDER_ENTRY(PULSES)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
+	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_ENTRY)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 	SMLM_ZEPHYR_MESSAGES_ENTRIES(MESSAGES)
 };
