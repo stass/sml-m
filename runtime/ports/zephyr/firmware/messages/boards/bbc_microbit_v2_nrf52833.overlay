@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The board as its ready-made firmware has it, with the test's lines on the console. */
+#include "../../ready/boards/bbc_microbit_v2_nrf52833.overlay"
+
+/ {
+	chosen {
+		zephyr,console = &uart0;
+	};
+};

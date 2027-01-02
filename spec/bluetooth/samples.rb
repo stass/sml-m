@@ -95,7 +95,7 @@ module BluetoothSamples
   # would break too.
   def bare(name)
     return "" unless name
-    return CASES.fetch(name) if %i[identifiers requests].include?(name)
+    return CASES.fetch(name) if %i[identifiers messages requests].include?(name)
 
     CASES.fetch(name).gsub(/^(expected_\w+|advertised|address_end)\(.*\n/, "")
   end

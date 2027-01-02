@@ -10,6 +10,7 @@
 #include <stddef.h>
 
 #include "bluetooth.h"
+#include "board_messages.h"
 #include "identifier.h"
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 #include "radio_console.h"
@@ -204,7 +205,7 @@ static struct {
 void
 smlm_bluetooth_start(void)
 {
-	if (!is_bound() && !has_console())
+	if (!is_bound() && !has_console() && !smlm_messages_held())
 		return;
 	smlm_advertising_begin(&advertising, stated.advertisement == NULL ? NULL :
 	    &stated.advertisement->store);
@@ -221,6 +222,7 @@ forget(void)
 	__builtin_memset(smlm_bluetooth_written, 0,
 	    sizeof(smlm_bluetooth_written));
 	__builtin_memset(&phone, 0, sizeof(phone));
+	smlm_messages_forget();
 	atomic_store_explicit(&refused, 0, memory_order_relaxed);
 }
 
@@ -575,6 +577,8 @@ smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
 		told = smlm_zephyr_bluetooth_tell(link, rows, bytes, count);
 		if (told != SMLM_ZEPHYR_TOLD_LATER)
 			return (told == SMLM_ZEPHYR_TOLD);
+		/* A phone that takes nothing holds up no message. */
+		(void)smlm_messages_work();
 		smlm_zephyr_bluetooth_pause();
 	}
 }
@@ -700,7 +704,7 @@ start_radio(void)
 		return (false);
 	atomic_store_explicit(&address_number,
 	    (uint32_t)address_end[0] << 8 | address_end[1], memory_order_relaxed);
-	if (!set_name())
+	if (!set_name() || !smlm_messages_begin())
 		return (false);
 	atomic_store_explicit(&started, true, memory_order_release);
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
@@ -758,6 +762,13 @@ retire(void)
 	smlm_bluetooth_ring();
 }
 
+static inline uint64_t
+sooner(uint64_t a, uint64_t b)
+{
+	return (a < b ? a : b);
+}
+
+/* A board that holds messages alone offers a phone nothing and does not advertise. */
 void
 smlm_zephyr_bluetooth_main(void)
 {
@@ -776,7 +787,9 @@ smlm_zephyr_bluetooth_main(void)
 			smlm_radio_console_tell();
 #endif
 			send_debts();
-			again = update_advertising();
+			if (is_bound() || has_console())
+				again = update_advertising();
+			again = sooner(again, smlm_messages_work());
 		}
 #ifdef SMLM_ZEPHYR_SEED_WAITS_FOR_ENGINE
 		/* Seeded fault: a refused update waits for the program's next. */

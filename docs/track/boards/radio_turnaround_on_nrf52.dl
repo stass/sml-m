@@ -12,5 +12,9 @@ item(id: :radio_turnaround_on_nrf52, title: "How near the nRF52 firmwares come t
     taken there. Estimated from the code: the longest stretch of ours is the copy of one line of 160
     bytes to the console with interrupts masked (glue/uart.c, glue/usb.c), some 36 us at 64 MHz, and
     some 82 us with the handler's own work. If the measurement comes near 145, the copy leaves the lock.
-    """).
+
+    The firmwares of messages measure the handler's end beside an advertisement that a phone can
+    connect to (make zephyr-messages-boards, the command v, the field turn). They have not run on a
+    board, and the longest masked stretch is not in them.
+  """).
 }

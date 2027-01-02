@@ -4806,6 +4806,18 @@ Run from repo root.
   controller's data out is low whenever its unit is on + no transfer runs; a controller without a pad for its clock never ends on the
   nRF52833, works on the nRF54L15; its first sample = some us behind START, and a pulse begins at one sample or the next
   (`smlm_pulse_samples_first`). DWT's counter reads 0 on the nRF54L15: times by a timer.
+* Messages between boards (design 53, plan I1.3; no kind + no library yet): data, repeats, room =
+  `ports/bluetooth/messages.{h,c}` (bytes of `spec/bluetooth`, case `messages`; ctest `test_radio_message`, source
+  `runtime/test/radio_messages.c`; soak's `fuzz_radio_message`); the driver's part `zephyr/messages.c` +
+  `zephyr/board_messages.h`, run by the radio's thread in `bluetooth.c`; glue `glue/messages.c`; archive
+  `smlm_zephyr_with_messages`; Kconfig `SMLMICRO_MESSAGES`; options `firmware/messages.conf`, + `firmware/messages_small.conf`
+  where RAM is short (micro:bit). Host test `zephyr_board_messages` (`host/test_board_messages.c`, a scripted radio).
+  Board test `test_messages.c` over `test_message_pad.h` (`firmware/messages/`): `make zephyr-messages-boards` ->
+  `zephyr/{microbit,dongle}_messages.hex`, `zephyr/nrf54l15_messages.elf`, `zephyr/dongle_flood.hex`; text at 115200, single
+  bytes typed are commands (`?` lists them), a line a second w/ counts + what was kept from the engine's thread
+  (`lost`, `piece`, `row`, `fifty`). `dongle_flood` (`firmware/flood/flood.c`) = a stranger's advertisements w/o a pause, by
+  the chip's radio alone: whole, damaged, cut. Trap: w/ Zephyr's `BT_EXT_ADV` a plain advertiser that is silent refuses
+  an update w/ `EINVAL`, not `EAGAIN`.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

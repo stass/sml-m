@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The board as the firmware that holds a program has it. */
+#include "../../app/boards/nrf52840dongle_nrf52840.overlay"
+
+/* The serial line that the board's file has on pads of the edge. */
+&uart0 {
+	status = "disabled";
+};

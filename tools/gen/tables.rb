@@ -247,7 +247,9 @@ module Gen
             EnumSource.new(relation: :sort, name: :name),
             EnumSource.new(relation: :check_rule, name: :name, key: :number),
             EnumSource.new(relation: :row_kind, name: :name),
-            EnumSource.new(relation: :answer, name: :name)],
+            EnumSource.new(relation: :answer, name: :name),
+            EnumSource.new(relation: :header_field, name: :name, key: :offset),
+            EnumSource.new(relation: :message_form, name: :name, key: :code)],
     layouts: false
   )
   # The same with the identifiers of the console that is a service of the

@@ -22,4 +22,18 @@
  */
 bool	smlm_bluetooth_is_short(const uint8_t identifier[]);
 
+static inline uint8_t
+smlm_bluetooth_digit(char digit)
+{
+	return ((uint8_t)(digit <= '9' ? digit - '0' : digit - 'a' + 10));
+}
+
+/* The byte at a place of an identifier that lower-case hexadecimal digits write. */
+static inline uint8_t
+smlm_bluetooth_identifier_byte(const char *digits, uint32_t at)
+{
+	return ((uint8_t)(smlm_bluetooth_digit(digits[2 * at]) << 4 |
+	    smlm_bluetooth_digit(digits[2 * at + 1])));
+}
+
 #endif /* !SMLM_BLUETOOTH_IDENTIFIER_H */

@@ -663,3 +663,119 @@ relation expected_answer(request: symbol, answer: answer) lone per request.
 forbid answer_differs if expected_answer(request: r, answer: a), not answered(request: r, answer: a).
 forbid answer_not_one if phone_read(name: r), n = count { answered(request: r) }, n != 1.
 forbid answer_not_one if phone_write(name: r), n = count { answered(request: r) }, n != 1.
+
+# ---------------------------------------------------------------- messages between boards
+#
+# A message is an advertisement of the longer form, sent several times over.
+# Its data is one field: the type of data under a long identifier, the
+# identifier of messages, which was drawn once and no name derives, a header and
+# the content. A number goes low byte first.
+
+constant(name: :message_content_bytes, value: 124).
+
+# The header, one place behind the other, the parts last.
+relation header_field(name: symbol, offset: integer, bytes: 1..4) lone per name, lone per offset.
+
+header_field(name: :form, offset: 0, bytes: 1).
+header_field(name: :group, offset: 1, bytes: 1).
+header_field(name: :number, offset: 2, bytes: 4).   # drawn by chance for each message, and the same in each repeat
+header_field(name: :part, offset: 6, bytes: 1).
+header_field(name: :parts, offset: 7, bytes: 1).
+
+constant(name: :message_header_at, value: n) if
+  constant(name: :field_header_bytes, value: f), constant(name: :identifier_bytes, value: i), n = f + i.
+constant(name: :message_content_at, value: n) if
+  constant(name: :message_header_at, value: h), header_field(name: :parts, offset: o, bytes: b), n = h + o + b.
+constant(name: :message_bytes, value: n) if
+  constant(name: :message_content_at, value: c), constant(name: :message_content_bytes, value: m), n = c + m.
+
+# A text is sent so many times, each at a moment of its own that is drawn by
+# chance within an equal part of the spread. One that the radio refuses for the
+# last time here is given up.
+constant(name: :message_times, value: 6).
+constant(name: :message_spread_ms, value: 200).
+constant(name: :message_refused_ms, value: 1000).
+# The pause before a start that the radio refused is tried again.
+constant(name: :message_pause_ms, value: 10).
+# The numbers of messages by which a repeat is known, and the messages that wait
+# to be taken and to be sent.
+constant(name: :messages_remembered, value: 16).
+constant(name: :messages_in, value: 8).
+constant(name: :messages_out, value: 2).
+# The interval after which a listener takes the next of the three channels, in
+# units of 625 microseconds: 200 ms.
+constant(name: :listen_interval, value: 320).
+
+text_constant(name: :message_identifier, value: "552a6c38d0ab45dc9e352019b9e953f3").
+
+# What a message is, and the most parts that one of the form has.
+relation message_form(name: symbol, code: 0x00..0xFF, parts: 1..255) lone per name, lone per code.
+
+message_form(name: :text, code: 1, parts: 1).
+
+relation message(name: symbol, form: message_form, group: 0..255, number: 0..4294967295, part: 0..254,
+                 parts: 1..255, content: string)
+  lone per name.
+
+string_of(bytes: c) if message(content: c).
+
+# What stands in a message's data before its header, but for the length.
+relation message_start(bytes: string) lone.
+
+identifier(digits: i) if text_constant(name: :message_identifier, value: i), message().
+message_start(bytes: cat(hex(t, 2), s)) if
+  packet_field(name: :data_of_long, code: t), text_constant(name: :message_identifier, value: i),
+  sent(identifier: i, bytes: s).
+
+relation message_data(message: message, bytes: string) lone per message.
+
+message_data(message: m, bytes: cat(hex(h - 1 + length(c) / 2, 2), s, hex(f, 2), hex(g, 2), hex(n mod 256, 2),
+                                    hex(n / 256 mod 256, 2), hex(n / 65536 mod 256, 2), hex(n / 16777216, 2),
+                                    hex(p, 2), hex(q, 2), c)) if
+  message(name: m, form: o, group: g, number: n, part: p, parts: q, content: c), message_form(name: o, code: f),
+  message_start(bytes: s), constant(name: :message_content_at, value: h).
+
+# The data of an advertisement that a listener hears, and what it is read as:
+# the one field of a message, whole, or nothing. A message that a board sends is
+# read as itself, and a case states bytes that are none.
+relation no_message(bytes: string).
+relation heard(bytes: string).
+
+heard(bytes: b) if message_data(bytes: b).
+heard(bytes: b) if no_message(bytes: b).
+string_of(bytes: b) if heard(bytes: b).
+
+relation read_message(bytes: string, form: message_form, group: 0..255, number: 0..4294967295, part: 0..255,
+                      parts: 0..255, content: string)
+  lone per bytes.
+
+relation header_byte(bytes: string, offset: integer, value: byte) lone per (bytes, offset).
+relation header_value(bytes: string, field: header_field, value: integer) lone per (bytes, field).
+
+header_byte(bytes: b, offset: o, value: v) if
+  heard(bytes: b), byte_at(bytes: b, at: i, value: v), constant(name: :message_header_at, value: h), o = i - h, o >= 0.
+header_value(bytes: b, field: f, value: v) if
+  header_field(name: f, offset: o, bytes: 1), header_byte(bytes: b, offset: o, value: v).
+header_value(bytes: b, field: f, value: n) if
+  header_field(name: f, offset: o, bytes: 4), header_byte(bytes: b, offset: o, value: v), o1 = o + 1, o2 = o + 2,
+  o3 = o + 3, header_byte(bytes: b, offset: o1, value: v1), header_byte(bytes: b, offset: o2, value: v2),
+  header_byte(bytes: b, offset: o3, value: v3), n = v + 256 * v1 + 65536 * v2 + 16777216 * v3.
+
+read_message(bytes: b, form: o, group: g, number: n, part: p, parts: q, content: c) if
+  heard(bytes: b), constant(name: :message_content_at, value: h), constant(name: :message_bytes, value: m),
+  length(b) >= 2 * h, length(b) <= 2 * m, byte_at(bytes: b, at: 0, value: l), 2 * l + 2 = length(b),
+  message_start(bytes: s), substr(b, 3, length(s)) = s,
+  header_value(bytes: b, field: :form, value: f), message_form(name: o, code: f, parts: w),
+  header_value(bytes: b, field: :group, value: g), header_value(bytes: b, field: :number, value: n),
+  header_value(bytes: b, field: :part, value: p), header_value(bytes: b, field: :parts, value: q), p < q, q <= w,
+  c = substr(b, 2 * h + 1, length(b) - 2 * h).
+
+forbid message_unread if
+  message(name: m, form: o, group: g, number: n, part: p, parts: q, content: c), message_data(message: m, bytes: b),
+  not read_message(bytes: b, form: o, group: g, number: n, part: p, parts: q, content: c).
+forbid message_read if no_message(bytes: b), read_message(bytes: b).
+
+# The bytes that a case expects of a message.
+relation expected_message(message: message, bytes: string) lone per message.
+
+forbid message_differs if expected_message(message: m, bytes: b), not message_data(message: m, bytes: b).

@@ -23,12 +23,18 @@ class TestBluetooth < Minitest::Test
     not_bytes: %i[b], reading_differs: %i[t], separator_in_name: %i[s c],
     derived_not_by_name: %i[i], kept_nothing: %i[k], not_loaded: %i[b], case_disordered: %i[b],
     default_name_long: [], case_advertises: [], packet_differs: %i[p m], refused: %i[r b], row_not_kept: %i[r],
-    table_differs: %i[i], answer_differs: %i[r], answer_not_one: %i[r]
+    table_differs: %i[i], answer_differs: %i[r], answer_not_one: %i[r], message_unread: %i[m], message_read: %i[b],
+    message_differs: %i[m]
   }.freeze
 
   # Each other constraint's samples: the case, or nil, the edits of it or of
   # the specification, and every finding.
   SAMPLES = {
+    message_past_its_parts: [:messages, [["number: 258, part: 0", "number: 258, part: 1"]], [[:message_unread, :longest]]],
+    message_among_none: [:messages, [["no_message(bytes: \"1d21", "no_message(bytes: \"1e21"]],
+                         [[:message_read, "1e21f353e9b91920359edc45abd0386c2a5501000000000000016865617274"]]],
+    message_of_another_group: [:messages, [["bytes: \"1e21f353e9b91920359edc45abd0386c2a550107", "bytes: \"1e21f353e9b91920359edc45abd0386c2a550108"]],
+                               [[:message_differs, :heart]]],
     not_bytes: [:battery, [['first: "64"', 'first: "6G"']], [[:not_bytes, "6G"]]],
     odd_digits: [:battery, [['first: "64"', 'first: "6"']], [[:not_bytes, "6"]]],
     read_as_another: [:identifiers, [["text: \"180F\", identifier: \"0000180f", "text: \"180F\", identifier: \"0000180e"]],
@@ -225,9 +231,10 @@ class TestBluetooth < Minitest::Test
   end
 
   # A case states no identifier but one that the names give, one that
-  # Bluetooth assigned, or the one of 32 bits.
+  # Bluetooth assigned, the one of 32 bits, or that of messages.
   def test_cases_state_derived_or_short_identifiers
-    stated = ["1234180f#{BASE}", BATTERY.sub(/b\z/, "a")]
+    messages = PROGRAM.database(text: "").rows(:text_constant, name: :message_identifier).first.value
+    stated = ["1234180f#{BASE}", BATTERY.sub(/b\z/, "a"), messages]
     derived = database(CASES.fetch(:identifiers)).check!.rows(:derived).map(&:identifier) + stated
     CASES.each do |name, facts|
       next if name == :identifiers

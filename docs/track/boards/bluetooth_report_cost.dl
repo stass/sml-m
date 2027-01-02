@@ -11,6 +11,17 @@ item(id: :bluetooth_report_cost, title: "That listening to Bluetooth takes a bou
     minute each of whole, damaged and partial packets without a pause from the nRF52840 Dongle, and in a
     room of phones; what stopping and starting to listen costs; and picks between the two ways below.
     Until one holds, no ready-made firmware offers RADIO.
+    The two firmwares for it are built (make zephyr-messages-boards) and neither has run on a board:
+    microbit_messages says each second and each minute what was kept from the engine's thread, in all,
+    in one piece, in one row of 3 ms and in some 48 ms, with the receiver on always, for half and for
+    a quarter of each 50 ms; dongle_flood sends six sorts of a stranger's advertisements. It sends on
+    one of the three channels, so a listener has it a third of the time: the most in 48 ms shows the
+    worst, and a second's share does not. A listener that stays on one channel, or three Dongles, would
+    show the worst for longer.
+    A flood could do worse than slow the board. Zephyr's receiving threads stand above the one that
+    sends the host's commands, and a command that has no answer for 10 s stops the firmware. Whether
+    the air can keep those threads busy for so long while a message is sent is read from the source and
+    not measured.
   """).
   idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, looked at every 50 ms from a clock that stands above Zephyr's threads, is seen cheaply enough to stop listening on it before the share is passed; the three floods settle it", verdict: :untested, evidence: "").
   idea(name: :listen_less, claim: "A receiver that is on for a part of each 50 ms bounds the work by the hardware; it loses packets in proportion, which the repeats of a text bear and two rounds of a voice do not without a third; the measured cost settles which part is enough", verdict: :untested, evidence: "").

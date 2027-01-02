@@ -482,6 +482,23 @@ uint32_t	smlm_zephyr_bluetooth_room(uint32_t link);
 #endif
 
 /*
+ * Messages between boards, for the driver's thread while Zephyr's host runs.  begin
+ * makes what sends them, once for each start of the host.  lay hands over the data of
+ * one, which is a field of an advertisement and is copied, and start then sends its
+ * longer packet once, behind which Zephyr's thread calls smlm_zephyr_messages_sent;
+ * stop gives up a start that it was not called for.  listen has the receiver on for a
+ * window of each interval, both in units of 625 microseconds, and deaf ends that.
+ * False is Zephyr's refusal.  chance is 32 bits of the chip's.
+ */
+bool		smlm_zephyr_messages_begin(void);
+bool		smlm_zephyr_messages_lay(const uint8_t *data, uint32_t bytes);
+bool		smlm_zephyr_messages_start(void);
+void		smlm_zephyr_messages_stop(void);
+bool		smlm_zephyr_messages_listen(uint16_t interval, uint16_t window);
+bool		smlm_zephyr_messages_deaf(void);
+uint32_t	smlm_zephyr_messages_chance(void);
+
+/*
  * The chip's temperature, in thousandths of a degree Celsius: one measurement,
  * for whose time the call holds the processor.  False for one that has not ended
  * then, or failed, and at once until it has ended.
@@ -595,6 +612,15 @@ uint32_t	smlm_zephyr_bluetooth_write(void *characteristic,
 		    bool asks, bool part);
 void		smlm_zephyr_bluetooth_listens(void *characteristic,
 		    uint32_t link);
+
+/*
+ * Messages between boards, in threads of Zephyr's: a start of a message has ended with
+ * so many packets sent; and the receiver heard the data of an advertisement of the
+ * longer form, which is a stranger's and is lent for the call, or one of the older.
+ */
+void	smlm_zephyr_messages_sent(uint32_t packets);
+void	smlm_zephyr_messages_heard(const uint8_t *data, uint32_t bytes);
+void	smlm_zephyr_messages_heard_older(void);
 
 /* The time of smlm_zephyr_pwm_later, in a thread of the kernel's. */
 void	smlm_zephyr_pwm_due(uint32_t output);

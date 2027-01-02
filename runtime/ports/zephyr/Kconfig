@@ -246,6 +246,14 @@ config SMLMICRO_BLUETOOTH
 	  The radio driver: its thread, which starts Zephyr's Bluetooth host and
 	  makes every call of it that waits, and the table of what a phone finds.
 
+config SMLMICRO_MESSAGES
+	bool "Messages between boards over Bluetooth"
+	depends on SMLMICRO_BLUETOOTH
+	help
+	  Advertisements of the longer form, which any board in reach hears: a
+	  second set of advertising, and a receiver that is on while anybody
+	  holds messages.
+
 config SMLMICRO_BLUETOOTH_STACK_BYTES
 	int "Bytes of the stack of the radio driver's thread"
 	depends on SMLMICRO_BLUETOOTH

@@ -150,6 +150,10 @@ endforeach()
 smlm_zephyr_pulse_board_test(microbit_pulses microbit 42 3 4 "micro:bit V2")
 smlm_zephyr_pulse_board_test(dongle_pulses nrf52840dongle 64 13 15 "nRF52840 Dongle")
 
+# The test of messages between two boards, on each.
+smlm_zephyr_messages_board_test(microbit_messages "micro:bit V2")
+smlm_zephyr_messages_board_test(dongle_messages "nRF52840 Dongle")
+
 # What looks at twelve pads cost on the micro:bit, whose own part is in the firmware.
 add_library(smlm_zephyr_microbit_looks STATIC EXCLUDE_FROM_ALL
     ${PROJECT_SOURCE_DIR}/ports/pins/looks.c ${PROJECT_SOURCE_DIR}/ports/pins/measure_looks.c

@@ -341,6 +341,24 @@ add_library(smlm_chance_vectors INTERFACE
 target_include_directories(smlm_chance_vectors INTERFACE
     ${smlm_chance_vectors_dir})
 
+# The messages of spec/bluetooth (smlm_radio_message_vectors.h), for test_radio_message and
+# the seeds of its fuzz target.
+set(smlm_radio_message_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/radio_message)
+add_custom_command(
+    OUTPUT ${smlm_radio_message_vectors_dir}/smlm_radio_message_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/radio_message_vectors.rb
+        ${smlm_radio_message_vectors_dir}
+    DEPENDS ${smlm_root}/tools/gen/radio_message_vectors.rb
+        ${smlm_root}/tools/gen/gen.rb ${smlm_root}/spec/bluetooth/bluetooth.dl
+        ${smlm_root}/spec/bluetooth/cases/messages.dl
+    COMMENT "Generating the messages of spec/bluetooth"
+    VERBATIM)
+add_library(smlm_radio_message_vectors INTERFACE
+    ${smlm_radio_message_vectors_dir}/smlm_radio_message_vectors.h)
+target_include_directories(smlm_radio_message_vectors INTERFACE
+    ${smlm_radio_message_vectors_dir} ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+target_link_libraries(smlm_radio_message_vectors INTERFACE smlm_tables)
+
 # The blocks of spec/speech (smlm_speech_vectors.h), for test_speech and the seeds of its
 # fuzz target.
 set(smlm_speech_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/speech)
@@ -3440,6 +3458,34 @@ foreach(seed_case IN ITEMS "run_repeated|test_lengths" "no_fade|test_lengths"
 	endif()
 endforeach()
 
+# What a board hears of messages between boards against the data of spec/bluetooth, with
+# its fuzz target (fuzz_radio_message.h) and that one's committed findings; and its
+# seeded faults, each of which passes only if the named case fails.
+set(radio_message fuzz_radio_message.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+add_executable(fuzz_radio_message_seeds fuzz_radio_message_seeds.c)
+target_link_libraries(fuzz_radio_message_seeds PRIVATE smlm_radio_message_vectors)
+function(smlm_radio_message_test name)
+	add_executable(${name} radio_messages.c ${radio_message})
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_FUZZ_RADIO_MESSAGE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/radio_message\"")
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_radio_message_vectors)
+	add_test(NAME ${name} COMMAND ${name} ${ARGN})
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES ENVIRONMENT "${sanitizer_env}")
+	endif()
+endfunction()
+smlm_radio_message_test(test_radio_message)
+foreach(seed_case IN ITEMS "repeat_is_new|test_repeat" "noted_before_room|test_no_room")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed case)
+	set(name test_radio_message_seed_${seed})
+	smlm_radio_message_test(${name} ${case})
+	string(TOUPPER ${seed} seed)
+	target_compile_definitions(${name} PRIVATE SMLM_MESSAGES_SEED_${seed})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*radio_messages\\.c:[0-9]+")
+endforeach()
+
 # The codec of recorded speech against the blocks of others, with the promises of its
 # fuzz target (fuzz_speech.h) and its committed findings; and its seeded faults, each
 # written by speech_seeds.rb, which passes only if the named case fails.
@@ -5335,6 +5381,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_characteristic PRIVATE smlmicro smlm_tables)
 	target_link_options(fuzz_characteristic PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_radio_message ${radio_message})
+	target_link_libraries(fuzz_radio_message PRIVATE smlm_radio_message_vectors)
+	target_link_options(fuzz_radio_message PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_bluetooth_check)
 	target_link_libraries(fuzz_bluetooth_check PRIVATE
 	    smlm_fuzz_bluetooth_check)
@@ -5366,6 +5416,7 @@ if(SMLM_FUZZER)
 	        --fuzz messages:$<TARGET_FILE:fuzz_messages>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_messages_seeds
 	        --fuzz decode:$<TARGET_FILE:fuzz_decode>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_decode_seeds
 	        --fuzz characteristic:$<TARGET_FILE:fuzz_characteristic>:$<TARGET_FILE:fuzz_characteristic_seeds>
+	        --fuzz radio_message:$<TARGET_FILE:fuzz_radio_message>:$<TARGET_FILE:fuzz_radio_message_seeds>
 	        --fuzz bluetooth_check:$<TARGET_FILE:fuzz_bluetooth_check>:$<TARGET_FILE:fuzz_bluetooth_check_seeds>
 	        --schedules $<TARGET_FILE:test_schedules>
 	        --dir ${CMAKE_CURRENT_BINARY_DIR}/soak
@@ -5387,7 +5438,8 @@ if(SMLM_FUZZER)
 	    fuzz_tables
 	    fuzz_messages fuzz_decode fuzz_characteristic
 	    fuzz_characteristic_seeds fuzz_bluetooth_check
-	    fuzz_bluetooth_check_seeds test_schedules)
+	    fuzz_bluetooth_check_seeds fuzz_radio_message fuzz_radio_message_seeds
+	    test_schedules)
 endif()
 
 # interp.h declares smlm_interpret_by and the strategies only with

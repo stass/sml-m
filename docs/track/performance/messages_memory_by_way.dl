@@ -18,6 +18,18 @@ item(id: :messages_memory_by_way, title: "What messages between boards take of t
     buffers for events, three chains. The older form's listener has fewer buffers than the base.
     So design 36's arena with Bluetooth is 82 KiB in the place of 86. Plan row I1.3 links the real
     one and replaces the figure.
+
+    Linked since, as the real firmwares are and with the driver's part (messages.conf and
+    messages_small.conf beside bluetooth.conf), none of them run:
+
+      the micro:bit's ready-made firmware, its arena 82 KiB   130,024 of 131,072   323,548 of 327,680
+      the test of messages alone, without an engine, micro:bit 43,352              154,872
+        nRF52840 Dongle, with the digest and USB               57,616              196,076
+        nRF54L15-PDK, with the digest                          46,648              181,116
+
+    So 82 KiB fit and leave 1,048 bytes of RAM, less than the 1.5 KB that the Makefile keeps for the
+    board's next drivers, and 4,132 bytes of flash. 81 KiB keep that rule. The build of a ready-made
+    firmware with messages also needs the driver's line in the list of memory figures.
   """).
   idea(name: :no_cipher_for_links, claim: "Without the link's encryption, which a firmware that pairs with nobody cannot use, the coded range and two procedures of a link, 5 KB of flash and 440 bytes of RAM are free and every phone connects as before; the phones of the lamp's page settle it", verdict: :untested, evidence: "Built: 119,044 bytes of flash and 30,680 of RAM. No phone was tried.").
 }

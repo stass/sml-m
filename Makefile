@@ -2141,6 +2141,45 @@ zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio: zephyr-nrf54l15_%: configur
 	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_pulses libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
 	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
 
+# The test of messages between two boards with a Nordic chip, by hand and counted: it says
+# what it heard and sent on the board's console, a line a second, and is told what to do there.
+ZEPHYR_MESSAGES_M4F = microbit_messages dongle_messages
+ZEPHYR_MESSAGES_CONF = $(subst $(space),;,$(addprefix $(abspath runtime/ports/zephyr/firmware)/,bluetooth.conf messages.conf $(1)))
+.PHONY: zephyr-messages-boards zephyr-messages-archives zephyr-nrf54l15_messages \
+	$(ZEPHYR_MESSAGES_M4F:%=zephyr-%)
+zephyr-messages-boards: $(ZEPHYR_MESSAGES_M4F:%=zephyr-%) zephyr-nrf54l15_messages \
+	zephyr-dongle_flood
+
+zephyr-messages-archives: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds \
+	    $(ZEPHYR_MESSAGES_M4F:%=smlm_zephyr_%)
+
+$(ZEPHYR_MESSAGES_M4F:%=zephyr-%): zephyr-%: zephyr-messages-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/messages,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlmicro) \
+	    '-DEXTRA_CONF_FILE=$(call ZEPHYR_MESSAGES_CONF,$(if $(filter microbit_%,$*),messages_small.conf))' \
+	    -DCONFIG_SYSTEM_WORKQUEUE_STACK_SIZE=4096
+	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
+zephyr-nrf54l15_messages: configure-nrf54l15
+	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_zephyr_messages
+	$(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/messages --module runtime/ports/zephyr \
+	    --out '$(abspath $(BUILD))/zephyr/nrf54l15_messages' -- \
+	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_messages libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
+	    '-DEXTRA_CONF_FILE=$(call ZEPHYR_MESSAGES_CONF)' -DCONFIG_SYSTEM_WORKQUEUE_STACK_SIZE=4096
+
+# Advertisements of a stranger without a pause, from the Dongle, for what listening costs a
+# board that runs the test above.
+.PHONY: zephyr-dongle_flood
+zephyr-dongle_flood:
+	rm -f '$(BUILD)/zephyr/dongle_flood.hex'
+	$(RUBY) tools/zephyr/build.rb --external '$(abspath $(BUILD))/external' \
+	    --board nrf52840dongle/nrf52840 --app runtime/ports/zephyr/firmware/flood \
+	    --out '$(abspath $(BUILD))/zephyr/dongle_flood'
+	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_flood/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/dongle_flood/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_flood.hex'
+
 # What looks at twelve pads cost on the micro:bit V2, alone and beside the radio, said on the
 # board's console run behind run.
 .PHONY: zephyr-looks-archive zephyr-microbit_looks zephyr-microbit_looks_radio

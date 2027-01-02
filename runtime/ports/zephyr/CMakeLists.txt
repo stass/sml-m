@@ -205,15 +205,37 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/boards/nrf_waves.c)
 	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
-		# Its calls are those of Zephyr's one plain advertiser and not of the
-		# extended ones, under the address that the controller reads from the
-		# chip.  A phone connects, and finds a table and a name that are made
-		# while the firmware runs, the characteristic that says that a table can
-		# change, and the table's digest, for which one board's flash has no room.
+		# A phone's calls are those of Zephyr's one plain advertiser and not of the
+		# extended ones, which messages between boards have, under the address
+		# that the controller reads from the chip.  A phone connects, and finds a
+		# table and a name that are made while the firmware runs, the characteristic that says that a table can
+		# change, and the table's digest, for which one board's flash has no room and
+		# another's RAM none beside messages.
 		set(needed BROADCASTER HCI_VS PERIPHERAL DEVICE_NAME_DYNAMIC
 		    GATT_SERVICE_CHANGED GATT_DYNAMIC_DB)
-		if(NOT CONFIG_BOARD_BANGLEJS2)
+		if(NOT CONFIG_BOARD_BANGLEJS2 AND
+		    NOT (CONFIG_SMLMICRO_MESSAGES AND CONFIG_SOC_NRF52833))
 			list(APPEND needed GATT_CACHING)
+		endif()
+		# A longer packet is one and never a chain of them, and each that is heard is
+		# told: the driver knows a repeat by its number, and a filter of Zephyr's would
+		# keep a message from it that found no room before.
+		set(excluded EXT_ADV OBSERVER)
+		if(CONFIG_SMLMICRO_MESSAGES)
+			list(APPEND needed EXT_ADV OBSERVER)
+			set(excluded)
+			if(CONFIG_BT_EXT_ADV_MAX_ADV_SET LESS 2 OR
+			    CONFIG_BT_CTLR_ADV_DATA_LEN_MAX LESS 150 OR
+			    CONFIG_BT_CTLR_ADV_DATA_LEN_MAX GREATER 191 OR
+			    CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX LESS 150 OR
+			    CONFIG_BT_EXT_SCAN_BUF_SIZE LESS 150)
+				message(FATAL_ERROR "SML/M's messages need two sets of "
+				    "advertising and packets of 150 bytes, which are "
+				    "CONFIG_BT_EXT_ADV_MAX_ADV_SET, "
+				    "CONFIG_BT_CTLR_ADV_DATA_LEN_MAX, "
+				    "CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX and "
+				    "CONFIG_BT_EXT_SCAN_BUF_SIZE")
+			endif()
 		endif()
 		foreach(option IN LISTS needed)
 			if(NOT CONFIG_BT_${option})
@@ -225,9 +247,9 @@ if(CONFIG_SMLMICRO)
 		# With an identity from the settings the host's start would end before
 		# it has one.  Nothing is paired and nothing kept of a phone, which
 		# writes neither the name nor what the board looks like; and the board
-		# looks for no other.
-		foreach(option IN ITEMS EXT_ADV SETTINGS SMP DEVICE_NAME_GATT_WRITABLE
-		    DEVICE_APPEARANCE_GATT_WRITABLE CENTRAL OBSERVER)
+		# connects to no other.
+		foreach(option IN ITEMS SETTINGS SMP DEVICE_NAME_GATT_WRITABLE
+		    DEVICE_APPEARANCE_GATT_WRITABLE CENTRAL LISTS excluded)
 			if(CONFIG_BT_${option})
 				message(FATAL_ERROR "SML/M's Bluetooth excludes "
 				    "CONFIG_BT_${option}, which the resolved "
@@ -260,6 +282,9 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/bluetooth.c)
 		zephyr_library_include_directories(
 		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
+		if(CONFIG_SMLMICRO_MESSAGES)
+			zephyr_library_sources(glue/messages.c)
+		endif()
 		if(SMLMICRO_SEED_CLOSES_AT_ONCE)
 			set_property(SOURCE glue/bluetooth.c APPEND PROPERTY
 			    COMPILE_DEFINITIONS SMLM_ZEPHYR_SEED_CLOSES_AT_ONCE)

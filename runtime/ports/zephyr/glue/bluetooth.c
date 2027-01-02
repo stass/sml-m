@@ -143,8 +143,15 @@ fields_of(const uint8_t *packet, uint32_t bytes, struct bt_data *fields)
 
 /*
  * Zephyr itself tells whether the board advertises: a call for the data of one that
- * does not is refused with EAGAIN and with nothing changed.
+ * does not is refused with EAGAIN and with nothing changed, or with EINVAL where it has
+ * sets of advertising, of which the board's is there only while it advertises.
  */
+#ifdef CONFIG_BT_EXT_ADV
+#define	IS_SILENT(error)	((error) == -EAGAIN || (error) == -EINVAL)
+#else
+#define	IS_SILENT(error)	((error) == -EAGAIN)
+#endif
+
 bool
 smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update)
 {
@@ -165,7 +172,7 @@ smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update)
 #endif
 	error = bt_le_adv_update_data(packet, packet_fields, answer,
 	    answer_fields);
-	if (error == -EAGAIN)
+	if (IS_SILENT(error))
 		error = bt_le_adv_start(&advertising, packet, packet_fields,
 		    answer, answer_fields);
 	return (error == 0);

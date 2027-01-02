@@ -181,6 +181,27 @@ function(smlm_zephyr_with_bluetooth target)
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/src)
 	target_link_libraries(${target} PRIVATE smlm_kinds)
 endfunction()
+# Messages between boards, for an archive that has the radio's driver.
+function(smlm_zephyr_with_messages target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_MESSAGES)
+endfunction()
+# The test of messages between two boards, which needs neither an engine nor a runner: the
+# firmware's name, and what the test says that it runs on.
+function(smlm_zephyr_messages_board_test name says)
+	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
+	    ${smlm_zephyr}/test_messages.c ${smlm_zephyr}/test_says.c)
+	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE
+	    "SMLM_ZEPHYR_MESSAGES_SAYS=\"${says}\"")
+	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr})
+	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_tables)
+	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
+	smlm_zephyr_with_messages(smlm_zephyr_${name})
+endfunction()
+smlm_zephyr_messages_board_test(messages "nRF54L15-PDK")
 foreach(name IN ITEMS radio_sleep radio_seed_domain)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/measure/test_sleep.c)
 endforeach()
