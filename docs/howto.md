@@ -4970,6 +4970,11 @@ Run from repo root.
   `spec/speech/vectors.txt` -> `tools/gen/speech_vectors.rb`. Tests: `runtime/test/speech_blocks.c` (`test_speech`), seeds
   `speech_seeds.rb`, `fuzz_speech` (`make soak`; findings `test/fuzz/speech/`), instructions a block = `ports/arm-m/speech_work.c`
   (`qemu_speech_work` of `make check-cortex-m4f`: QEMU's clock counts instructions; bounds stated there).
+* **The denser codec of speech**, GSM 06.10 (design 53): `ports/pins/speech_gsm.{h,c}`, library `smlm_speech_gsm` (freestanding; no driver links it yet). Coded
+  frame by frame (160 levels; a block = 33 or 65 bytes, its length = which codec made it: `spec/speech` `length_of_two_codecs`), built for size at every level by
+  a pragma in the source. Expected bytes + digests by libgsm = `runtime/test/speech_gsm_made.h`, of the sounds computed in `speech_gsm_sounds.h` (another sound
+  -> run libgsm in its WAV form over that header outside the tree, write the file anew). Tests `speech_gsm_blocks.c` (`test_speech_gsm`), seeds
+  `speech_gsm_seeds.rb`, `fuzz_speech_gsm`; instructions a frame = `speech_work.c` too.
 * **Sound** (`Samples.output`, `basis/kinds/samples.toml`, design 49): the one driver
   `ports/pins/samples.{h,c}`; `samples.h` = a port's contract (`smlm_samples_port_t`: `silent_runs`,
   `open`, `stopped`, `start`, `stop`, `lock`, `unlock`; one `smlm_samples_ended (output)` per start), a board's

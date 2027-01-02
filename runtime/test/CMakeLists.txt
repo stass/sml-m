@@ -3529,6 +3529,44 @@ foreach(seed_case IN ITEMS "rounded_once|test_played_as_others"
 	    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*speech_blocks\\.c:[0-9]+")
 endforeach()
 
+# The denser codec of the same against what libgsm makes and plays (speech_gsm_made.h),
+# with its fuzz target's promises and findings, and its seeded faults.
+add_executable(fuzz_speech_gsm_seeds fuzz_speech_gsm_seeds.c)
+target_link_libraries(fuzz_speech_gsm_seeds PRIVATE smlm_tables)
+function(smlm_speech_gsm_test name source)
+	add_executable(${name} speech_gsm_blocks.c fuzz_speech_gsm.c ${source})
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_FUZZ_SPEECH_GSM_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/speech_gsm\"")
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables)
+	add_test(NAME ${name} COMMAND ${name} ${ARGN})
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endfunction()
+set(gsm_codec ${PROJECT_SOURCE_DIR}/ports/pins/speech_gsm.c)
+smlm_speech_gsm_test(test_speech_gsm ${gsm_codec})
+foreach(seed_case IN ITEMS "lag_left_out|test_made_as_others"
+    "ratios_at_once|test_played_as_others" "scale_left|test_played_as_others"
+    "lag_moved|test_strangers_block"
+    "first_lag_longest|test_strangers_block" "residual_wraps|test_strangers_block" "half_byte_lost|test_made_as_others"
+    "end_unfilled|test_lengths" "count_taken|test_no_frame"
+    "length_taken|test_no_block")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/speech_gsm_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/speech_gsm_seeds.rb
+	        ${gsm_codec} ${seeded} ${seed}
+	    DEPENDS ${gsm_codec} speech_gsm_seeds.rb seeded_source.rb VERBATIM)
+	smlm_speech_gsm_test(test_speech_gsm_seed_${seed} ${seeded} ${case})
+	set_tests_properties(test_speech_gsm_seed_${seed} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*speech_gsm_blocks\\.c:[0-9]+")
+endforeach()
+
 # What an output of sound takes of an arena, and its entry under an engine.
 add_executable(test_samples_load samples_load.c place_load.c ${driver})
 target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
@@ -5362,6 +5400,9 @@ if(SMLM_FUZZER)
 	add_executable(fuzz_speech fuzz_speech.c)
 	target_link_libraries(fuzz_speech PRIVATE smlm_speech)
 	target_link_options(fuzz_speech PRIVATE -fsanitize=fuzzer)
+	add_executable(fuzz_speech_gsm fuzz_speech_gsm.c)
+	target_link_libraries(fuzz_speech_gsm PRIVATE smlm_speech_gsm)
+	target_link_options(fuzz_speech_gsm PRIVATE -fsanitize=fuzzer)
 
 	add_executable(fuzz_slot fuzz_slot.c line_checks.c)
 	target_link_libraries(fuzz_slot PRIVATE smlm_slot)
@@ -5461,6 +5502,7 @@ if(SMLM_FUZZER)
 	        --fuzz shapes:$<TARGET_FILE:fuzz_shapes>:$<TARGET_FILE:fuzz_shapes_seeds>
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
 	        --fuzz speech:$<TARGET_FILE:fuzz_speech>:$<TARGET_FILE:fuzz_speech_seeds>
+	        --fuzz speech_gsm:$<TARGET_FILE:fuzz_speech_gsm>:$<TARGET_FILE:fuzz_speech_gsm_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
 	        --fuzz store:$<TARGET_FILE:fuzz_store>:$<TARGET_FILE:fuzz_store_seeds>
 	        --fuzz rows:$<TARGET_FILE:fuzz_rows>:$<TARGET_FILE:fuzz_rows_seeds>
@@ -5487,7 +5529,7 @@ if(SMLM_FUZZER)
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_collector fuzz_collector_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
-	    fuzz_speech fuzz_speech_seeds
+	    fuzz_speech fuzz_speech_seeds fuzz_speech_gsm fuzz_speech_gsm_seeds
 	    fuzz_slot fuzz_slot_seeds fuzz_store fuzz_store_seeds fuzz_loader fuzz_loader_seeds fuzz_rows fuzz_rows_seeds
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds

@@ -13,4 +13,5 @@ item(id: :codec_denser_standard, title: "A standard codec behind the seam that h
   """).
   idea(name: :quiet_blocks_left_out, claim: "To keep a quiet block as its length alone, beside the codec and not in it, saves a fifth of a recording's bytes and is not heard; the same gate saved 18 % with the record's own codec on sentences that hardly pause, and ten sentences recorded on a board settle it here", verdict: :untested, evidence: "Not tried with IMA ADPCM.").
   tag(name: :design).
+  closed(as: :done, note: "GSM 06.10, by codec = \"gsm\" in the microphone's line, beside IMA ADPCM (design 53, The denser codec, and how a program asks for it): the owner's yes of 1 January 2027 to ADPCM and GSM in 0.1, then Opus. How small each codec gets is measured in records:research/2027-01-01-lc3-and-opus-made-small.md@d9b842f. The codec is runtime/ports/pins/speech_gsm.c; plan row I1.17 puts it behind the two drivers. What it sounds like goes on in gsm_unheard, Opus in opus_for_recordings. Leaving out quiet blocks was not tried: with twice the seconds nobody has asked for more.").
 }

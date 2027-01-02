@@ -14,4 +14,5 @@ item(id: :microbit_microphone_unheard, title: "What the micro:bit's microphone g
     (Samples.input, the library microphone, examples/clap), and no board has run it.
   """).
   idea(name: :raw_samples_settle_the_level, claim: "Ten seconds of raw samples from a board, a voice at half a meter and at a hand's width, show the level and the noise that records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3 assumed (a voice at 8 steps of the converter, noise 30 dB under it), and with them which codec and how many bits are worth their bytes", verdict: :untested, evidence: "Both figures were assumed for the measurements of the codecs.").
+  idea(name: :a_voice_above_four_kilohertz, claim: "The microphone gives something of a voice from 4 to 8 kilohertz that the loudspeaker lets through, so that a recording at 16,000 samples a second would be clearer for twice the bytes; ten seconds of raw samples at that rate and an ear settle it", verdict: :untested, evidence: "ViSQOL puts LC3 at 16,000 above every codec at 8,000, for a microphone that is assumed to hear evenly (records:research/2027-01-01-lc3-and-opus-made-small.md@d9b842f).").
 }

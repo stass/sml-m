@@ -10,7 +10,8 @@
  * uses what is declared here and three figures: SMLM_SPEECH_A_SECOND, how many
  * samples a second has, SMLM_SPEECH_BLOCK_SAMPLES, how many every block has but
  * the last one, which may have fewer, and SMLM_SPEECH_BLOCK_BYTES, the most
- * bytes of a block.  Every other name of the tables is the codec's own.
+ * bytes of a block.  Every other name of the tables is a codec's own, this one's
+ * or the denser one's (speech_gsm.h).
  *
  * The codec is IMA ADPCM, 4 bits a sample, and a block is one of the WAV
  * format's form 0x11, byte for byte, so that a file of them is a head, the

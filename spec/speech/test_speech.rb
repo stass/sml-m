@@ -17,9 +17,11 @@ class TestSpeech < Minitest::Test
 
   # Each broken text of the rules, and the one finding it gives.
   SAMPLES = {
-    "a packet of fewer bytes" => [["packet(bytes: 244)", "packet(bytes: 123)"], [:block_over_a_packet]],
+    "a packet of fewer bytes" => [["packet(bytes: 124)", "packet(bytes: 123)"], [:block_over_a_packet]],
     "a block that ends within a group" => [["block_samples, value: 241", "block_samples, value: 239"], [:block_not_of_whole_groups]],
     "two steps of one size" => [["step_size(step: 5, size: 12).", "step_size(step: 5, size: 11)."], [:step_no_wider]],
+    "a value of a frame with a bit more" => [["gsm_ratio_bits(at: 7, bits: 3).", "gsm_ratio_bits(at: 7, bits: 4)."], [:frame_of_other_bits]],
+    "blocks of ADPCM in groups of one byte" => [["group_bytes, value: 4", "group_bytes, value: 1"], [:length_of_two_codecs]],
     "a code that moves by nothing stated" => [["move(low: 7, by: 8).", ""], [:move_left_out]]
   }.freeze
 
@@ -62,6 +64,11 @@ class TestSpeech < Minitest::Test
     end
     whole = PROGRAM.database(text: blocks.join("\n")).check!.rows(:whole)
     assert_equal (4..124).step(4).to_h { ["b#{_1}", 1 + (_1 - 4) * 2] }, whole.to_h { [_1.block.to_s, _1.samples] }
+  end
+
+  # The WAV format's block of 65 bytes, and its first frame alone.
+  def test_blocks_of_the_denser_codec
+    assert_equal({ 33 => 160, 65 => 320 }, PROGRAM.database.check!.rows(:gsm_block).to_h { [_1.bytes, _1.samples] })
   end
 
   def test_every_constraint_fires

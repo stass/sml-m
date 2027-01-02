@@ -1,6 +1,7 @@
-# spec/speech: a recording of speech as its bytes: IMA ADPCM, 4 bits a sample, in
-# the blocks that the WAV format calls its form 0x11. The rules of the form are a
-# standard's; the rate and the length of a block are our choice within it.
+# spec/speech: a recording of speech as its bytes, in one of two standards: IMA ADPCM,
+# 4 bits a sample, in the blocks that the WAV format calls its form 0x11, or GSM 06.10 in
+# those of its form 0x31. The rules of the forms are the standards'; the rate and the
+# length of a block of ADPCM are our choice within its form.
 
 # ------------------------------------------------------------------ the figures
 
@@ -26,12 +27,15 @@ constant(name: :group_samples, value: g * 8 / b) if
 
 constant(name: :last_step, value: m) if m = max(s) { step_size(step: s) }.
 
-# What one packet between two boards carries of a block.
+# What one packet between two boards carries: a whole block of either codec.
 relation packet(bytes: 1..255) lone.
-packet(bytes: 244).
+packet(bytes: 124).
 
-forbid block_over_a_packet if
-  constant(name: :block_bytes, value: n), packet(bytes: p), n > p.
+relation longest(codec: symbol, bytes: 1..65535) lone per codec.
+longest(codec: :adpcm, bytes: n) if constant(name: :block_bytes, value: n).
+longest(codec: :gsm, bytes: n) if constant(name: :gsm_block_bytes, value: n).
+
+forbid block_over_a_packet if longest(bytes: n), packet(bytes: p), n > p.
 
 forbid block_not_of_whole_groups if
   constant(name: :block_bytes, value: n), constant(name: :group_bytes, value: g), n mod g != 0.
@@ -89,12 +93,16 @@ relation byte(block: block, at: 0..255, value: 0..255) lone per (block, at).
 relation size(block: block, bytes: 0..256) one per block.
 size(block: b, bytes: n) if block(id: b), n = count { byte(block: b) }.
 
-# Bytes of another length than these are no block, and have no sample.
+# The lengths of a block, each a group longer than the one before. Bytes of another
+# length are no block, and have no sample.
+relation adpcm_block(bytes: 0..255, samples: 1..65535) lone per bytes.
+adpcm_block(bytes: h, samples: 1) if constant(name: :head_bytes, value: h).
+adpcm_block(bytes: n + g, samples: s + v) if
+  adpcm_block(bytes: n, samples: s), constant(name: :group_bytes, value: g),
+  constant(name: :group_samples, value: v), constant(name: :block_bytes, value: m), n + g <= m.
+
 relation whole(block: block, samples: 1..65535) lone per block.
-whole(block: b, samples: 1 + (n - h) * 8 / c) if
-  size(block: b, bytes: n), constant(name: :head_bytes, value: h), n >= h,
-  constant(name: :block_bytes, value: m), n <= m,
-  constant(name: :group_bytes, value: g), n mod g = 0, constant(name: :code_bits, value: c).
+whole(block: b, samples: s) if size(block: b, bytes: n), adpcm_block(bytes: n, samples: s).
 
 # The codes lie two in a byte, the earlier one in its low half. Each leads on from
 # the sample at behind to the next one: its high bit is the sign of the way, and the
@@ -162,3 +170,47 @@ forbid made_otherwise if
 
 forbid begun_otherwise if
   given(block: b, at: 0, sample: v), not head(block: b, sample: v).
+
+# ------------------------------------------------------- the denser codec, GSM 06.10
+
+# A frame is 20 ms. Its 76 values lie one behind the other, each with its lowest bit
+# first: eight of the filter, and then those of four quarters, each of which has a lag, a
+# gain, the place of its pulses, the loudest one, and the thirteen.
+constant(name: :gsm_frame_samples, value: 160).
+constant(name: :gsm_quarters, value: 4).
+
+relation gsm_ratio_bits(at: 0..7, bits: 1..8) lone per at.
+gsm_ratio_bits(at: 0, bits: 6). gsm_ratio_bits(at: 1, bits: 6). gsm_ratio_bits(at: 2, bits: 5). gsm_ratio_bits(at: 3, bits: 5).
+gsm_ratio_bits(at: 4, bits: 4). gsm_ratio_bits(at: 5, bits: 4). gsm_ratio_bits(at: 6, bits: 3). gsm_ratio_bits(at: 7, bits: 3).
+
+relation gsm_quarter_bits(at: 0..16, bits: 1..8) lone per at.
+gsm_quarter_bits(at: 0, bits: 7). gsm_quarter_bits(at: 1, bits: 2). gsm_quarter_bits(at: 2, bits: 2). gsm_quarter_bits(at: 3, bits: 6).
+gsm_quarter_bits(at: 4, bits: 3).  gsm_quarter_bits(at: 5, bits: 3).  gsm_quarter_bits(at: 6, bits: 3).  gsm_quarter_bits(at: 7, bits: 3).
+gsm_quarter_bits(at: 8, bits: 3).  gsm_quarter_bits(at: 9, bits: 3).  gsm_quarter_bits(at: 10, bits: 3). gsm_quarter_bits(at: 11, bits: 3).
+gsm_quarter_bits(at: 12, bits: 3). gsm_quarter_bits(at: 13, bits: 3). gsm_quarter_bits(at: 14, bits: 3). gsm_quarter_bits(at: 15, bits: 3).
+gsm_quarter_bits(at: 16, bits: 3).
+
+constant(name: :gsm_frame_bits, value: f + q * n) if
+  f = sum(b) { gsm_ratio_bits(bits: b) }, n = sum(b) { gsm_quarter_bits(bits: b) },
+  constant(name: :gsm_quarters, value: q).
+
+# A block is two frames with no bit between them, and the last one of a recording may be
+# the first of them alone, whose last byte is then half empty.
+constant(name: :gsm_frame_bytes, value: (b + 7) / 8) if constant(name: :gsm_frame_bits, value: b).
+constant(name: :gsm_block_bytes, value: (2 * b + 7) / 8) if constant(name: :gsm_frame_bits, value: b).
+constant(name: :gsm_block_samples, value: 2 * n) if constant(name: :gsm_frame_samples, value: n).
+
+# The standard's own count.
+forbid frame_of_other_bits if constant(name: :gsm_frame_bits, value: b), b != 260.
+
+# ------------------------------------------------------------- which codec made a block
+
+# A block says it by its length, wherever it comes from, and by nothing else. So no
+# length of GSM's is one that a block of ADPCM has.
+relation gsm_block(bytes: 0..255, samples: 1..65535) lone per bytes.
+gsm_block(bytes: n, samples: s) if
+  constant(name: :gsm_frame_bytes, value: n), constant(name: :gsm_frame_samples, value: s).
+gsm_block(bytes: n, samples: s) if
+  constant(name: :gsm_block_bytes, value: n), constant(name: :gsm_block_samples, value: s).
+
+forbid length_of_two_codecs if adpcm_block(bytes: n), gsm_block(bytes: n).

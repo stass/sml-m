@@ -391,6 +391,12 @@ target_include_directories(smlm_speech PUBLIC ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_speech PUBLIC smlm_tables)
 target_compile_options(smlm_speech PRIVATE ${SMLM_FREESTANDING}
     -ffunction-sections -fdata-sections)
+# The denser codec of the same.
+add_library(smlm_speech_gsm STATIC ${PROJECT_SOURCE_DIR}/ports/pins/speech_gsm.c)
+target_include_directories(smlm_speech_gsm PUBLIC ${PROJECT_SOURCE_DIR}/ports/pins)
+target_link_libraries(smlm_speech_gsm PUBLIC smlm_tables)
+target_compile_options(smlm_speech_gsm PRIVATE ${SMLM_FREESTANDING}
+    -ffunction-sections -fdata-sections)
 
 # The check of a page that is kept without power (src/kept_page.h), for the store and for
 # the log of rows.  Freestanding, as both are.

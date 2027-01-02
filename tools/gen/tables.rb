@@ -443,10 +443,10 @@ module Gen
       constants: :slot_bound, enums: [], layouts: false
     ),
     RAM_SLOT,
-    # The form of a recording of speech, for the driver's codec.
+    # The two forms of a recording of speech, for the drivers' codecs.
     Source.new(
       spec: :speech, path: "spec/speech/speech.dl", uses: [], languages: %w[c],
-      constants: :constant, enums: [], layouts: false, rows: %i[step_size move]
+      constants: :constant, enums: [], layouts: false, rows: %i[step_size move gsm_ratio_bits gsm_quarter_bits]
     ),
     # The values kept without power: the board and the host's file write and read
     # a snapshot, and the build makes keys and holds a program's values to one.

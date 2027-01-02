@@ -49,8 +49,9 @@ set(memory ${CMAKE_CURRENT_SOURCE_DIR}/an386.ld)
 add_executable(speech_work ${arm_m}/speech_work.c ${arm_m}/qualify_m_profile.c
     ${vectors}/smlm_speech_vectors.h)
 target_compile_options(speech_work PRIVATE ${SMLM_FREESTANDING})
-target_include_directories(speech_work PRIVATE ${vectors})
-target_link_libraries(speech_work PRIVATE smlm_speech
+target_include_directories(speech_work PRIVATE ${vectors}
+    ${PROJECT_SOURCE_DIR}/test)
+target_link_libraries(speech_work PRIVATE smlm_speech smlm_speech_gsm
     ${SMLM_ARM_RUNTIMES}/lib/libc.a
     ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
 target_link_options(speech_work PRIVATE -nostdlib --ld-path=${SMLM_LLD}

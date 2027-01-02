@@ -1,0 +1,15 @@
+item(id: :opus_for_recordings, title: "Opus for recordings, after 0.1: clearer than GSM in two thirds of its bytes, and it opens everywhere", severity: :low) {
+  body(text: """
+    The owner, 1 January 2027: ADPCM and GSM in 0.1, then Opus. Its speech half at 8,000 samples a
+    second was cut from upstream's source to 23 KB of code for both ways, 8 KB of RAM to record and 3.7
+    to play, and about 39 % of the micro:bit's processor while it records, 51 % in its worst frame, by an
+    estimate; its streams are the standard's (records:research/2027-01-01-lc3-and-opus-made-small.md@d9b842f).
+    At 8 kbit/s it is as clear as GSM at 13, and browsers, phones and messengers play it from an Ogg file
+    that a few dozen lines write around its packets. To take it in: a stack and a turn of its own below
+    the engine; a mark in its blocks, whose length says nothing (design 53); a refusal of packets whose
+    first byte names a mode that we do not have; a fuzz target before it reads a stream from outside;
+    upstream's license in the source and with a firmware; the patent statements that it names, read.
+  """).
+  idea(name: :encoder_written_anew, claim: "An encoder and a decoder written from RFC 6716 in place of upstream's cut source come to under 15 KB together with the same sound; written anew LC3 came to a quarter of what trimming gave", verdict: :untested, evidence: "Upstream's source is some 6,500 lines in 76 files before dead branches are taken out.").
+  idea(name: :a_worst_frame_in_time, claim: "The worst frame of 20 ms takes under 12 on the nRF52833 with the code in flash; the cycle counter on a micro:bit settles it", verdict: :untested, evidence: "51 % by the instruction timings, without the flash's wait states.").
+}
