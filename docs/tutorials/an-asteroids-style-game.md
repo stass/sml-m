@@ -769,7 +769,7 @@ the board.
 **The download of SML/M 0.1 keeps that panel dark for now.** For whoever builds the firmware from SML/M's source there
 is a test build that draws on the panel, `make firmware-rp2350-panel-test`. Before you hold the button BOOT to load any
 firmware, take the panel off: while the board waits for a file, the panel can light up with whatever it holds. [The
-board's page](../rp2350.md) says more on loading.
+board's page](../interstate75w.md) says more on loading.
 
 Nobody has played this game on a real panel yet. If your rocks are not brown there, and the ship's tail is green, your
 panel has its colors in another order: write `order = "rbg"` after `pixels = 2048`, as [a page of its
