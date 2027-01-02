@@ -36,6 +36,8 @@ number_of(smlm_page_kind_t kind)
 		return (SMLM_KINDS_KIND_Pulse_line);
 	case SMLM_PAGE_KIND_PWM_OUTPUT:
 		return (SMLM_KINDS_KIND_Pwm_output);
+	case SMLM_PAGE_KIND_SAMPLES_INPUT:
+		return (SMLM_KINDS_KIND_Samples_input);
 	case SMLM_PAGE_KIND_SAMPLES_OUTPUT:
 		return (SMLM_KINDS_KIND_Samples_output);
 	case SMLM_PAGE_KIND_SPI_DEVICE:

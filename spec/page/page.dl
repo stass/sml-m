@@ -83,6 +83,7 @@ kind(name: :pin_input, text: "Pin.input", part: :button).
 kind(name: :pin_output, text: "Pin.output", part: :light).
 kind(name: :pulse_line, text: "Pulse.line", part: :none).
 kind(name: :pwm_output, text: "Pwm.output", part: :light).
+kind(name: :samples_input, text: "Samples.input", part: :none).
 kind(name: :samples_output, text: "Samples.output", part: :none).
 kind(name: :spi_device, text: "Spi.device", part: :none).
 kind(name: :store_bytes, text: "Store.bytes", part: :none).

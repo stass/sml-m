@@ -1,4 +1,5 @@
-# The kind of an output of sound: a loudspeaker behind an amplifier.
+# The kinds of sound: an output, a loudspeaker behind an amplifier, and an input, a
+# microphone.
 
 structure = "Samples"
 
@@ -26,3 +27,22 @@ default_end = "finish"
 send = { form = "fill", price = 4, errors = { Busy = [] } }
 cut = { form = "call", price = 1, errors = { Busy = [] } }
 over = { form = "call", price = 1, errors = { Busy = [] } }
+
+# An input that listens to a microphone.  It rests until its holder asks, and a microphone
+# that has a supply of its own has none while it rests.
+#
+# listen says what the input does from now on: 0, it rests; 1, it measures.  Range: the
+# number is another.  What was heard before a rest is gone.
+#
+# loudness answers the loudest moment since it was last answered, of some thousandths of a
+# second, in decibels of sound pressure: 60 is a person who speaks nearby.  Empty: nothing
+# was measured since.  A watch tells a holder that was answered so when something was.
+#
+# Under drop the input rests, and the next holder gets nothing that it heard.
+[kind.input]
+ends = ["drop"]
+default_end = "drop"
+
+[kind.input.operations]
+listen = { form = "call", arguments = ["i32"], price = 1, errors = { Range = [] } }
+loudness = { form = "call", results = ["i32"], price = 1, errors = { Empty = [] } }

@@ -100,6 +100,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `keyboard` | LilyGO T-Deck | An earlier form: its calls `start` and `read`, and not `Keyboard.key` | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `lcd` | not tried | | |
 | `lsm303agr` | BBC micro:bit V2 | In `marble`, and in a program that says its numbers: as the board lay they made up 1.01 of the earth's pull | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
+| `microphone` | not tried | | |
 | `motor` | not tried | | |
 | `mpu6050` | Raspberry Pi Pico W | A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `registers` | Raspberry Pi Pico W | Under `mpu6050` | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |

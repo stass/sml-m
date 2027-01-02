@@ -244,7 +244,8 @@ let release () =
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");
-      ("Pwm.output", "4c63ee040962afcc"); ("Samples.output", "674fea5b6207aa29");
+      ("Pwm.output", "4c63ee040962afcc"); ("Samples.input", "630139ac92bbeaf1");
+      ("Samples.output", "674fea5b6207aa29");
       ("Spi.device", "3cdae8134c52cf55"); ("Store.bytes", "10026e9963145626");
       ("Store.number", "0000838de656102f");
       ("Stream.reader", "3764550f262411cc");

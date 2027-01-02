@@ -11,6 +11,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Waves](#waves) | `Pwm.output`: the brightness of an LED, a servo, a tone |
 | [Voltages](#voltages) | `Analog.input`: a knob, a sensor that gives a voltage |
 | [A speaker](#a-speaker) | `Samples.output`: sound, sample by sample |
+| [A microphone](#a-microphone) | `Samples.input`: how loud it is |
 | [Timed pulses](#timed-pulses) | `Pulse.line`: a distance sensor, a DHT22 |
 | [Parts on two wires](#parts-on-two-wires) | `I2c.device`: most sensors, small screens |
 | [Parts on an SPI bus](#parts-on-an-spi-bus) | `Spi.device`: converters, screens |
@@ -254,6 +255,22 @@ to its end. A watch tells when to ask again.
   `Pwm.output` as well, and a program has one of the two.
 
 **Lesson:** [Sounds from a board's own speaker](sounds.md), with a library that makes the samples.
+
+## A microphone
+
+A `Samples.input` hears how loud it is. It rests until the program asks it to listen. Then it measures how loud each 8
+thousandths of a second were.
+
+- `Samples.listen (microphone, 1)` begins to measure, and `Samples.listen (microphone, 0)` rests. What it does already goes
+  on. Any other number is `Err Samples.Listen.Range`.
+- `Samples.loudness microphone` is `Ok` with the loudest moment since the last such call, in decibels, or
+  `Err Samples.Loudness.Empty` where nothing was measured since. That is so at rest, for some hundredths of a second from the
+  beginning on, and for up to 8 thousandths behind each answer. A watch tells when there is something again.
+
+- When the process ends, the microphone rests, and nothing that it heard is left (`"drop"`).
+- **Boards:** none yet.
+
+**Lesson:** [How loud it is](microphone.md), with a library that waits for you.
 
 ## Timed pulses
 

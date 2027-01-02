@@ -18,6 +18,7 @@
 #include "runner_color_screen.h"
 #include "runner_devices.h"
 #include "runner_light.h"
+#include "runner_microphone.h"
 #include "runner_pulse.h"
 #include "runner_sensor.h"
 #include "runner_sound.h"
@@ -28,6 +29,7 @@
 #include "smlm_kind_Pin_output.h"
 #include "smlm_kind_Pulse_line.h"
 #include "smlm_kind_Pwm_output.h"
+#include "smlm_kind_Samples_input.h"
 #include "smlm_kind_Samples_output.h"
 #include "smlm_kind_Spi_device.h"
 #include "smlm_kind_Store_number.h"
@@ -48,7 +50,7 @@
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 	COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
-	PROBE, PULSE_LINE, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
+	PROBE, PULSE_LINE, SAMPLES_INPUT, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
 	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
@@ -109,8 +111,8 @@ static const smlm_parameter_t spi_parameters[SMLM_KINDS_PARAMETERS_Spi_device] =
 static smlm_parameter_t pulse_parameters[SMLM_KINDS_PARAMETERS_Pulse_line];
 
 /*
- * Those of Bluetooth, of a strip, of a line of pulses, of a loudspeaker, of a kept
- * value and of a stream are the release's own rows, copied when devices are made.
+ * Those of Bluetooth, of a strip, of a line of pulses, of a microphone, of a
+ * loudspeaker, of a kept value and of a stream are the release's own rows, copied when devices are made.
  */
 static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
@@ -913,7 +915,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_refusal_t refusal;
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0, values = 0;
 	bool select_held = false, pulse_held = false;
-	bool screen_held = false, sound_held = false;
+	bool screen_held = false, sound_held = false, microphone_held = false;
 
 	memset(sensor_values, 0, sizeof(sensor_values));
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
@@ -923,6 +925,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	runner_kinds[COLOR_LED_STRIP] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip];
 	add_pulse_line();
+	runner_kinds[SAMPLES_INPUT] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Samples_input];
 	runner_kinds[SAMPLES_OUTPUT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Samples_output];
 	runner_kinds[STORE_BYTES] =
@@ -974,11 +978,13 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			is_screen = is_color_screen(&need, of);
 			if ((of == SPI_DEVICE && (is_screen ? screen_held : select_held)) ||
 			    (of == PULSE_LINE && pulse_held) ||
+			    (of == SAMPLES_INPUT && microphone_held) ||
 			    (of == SAMPLES_OUTPUT && sound_held))
 				return (false);
 			screen_held = screen_held || is_screen;
 			select_held = select_held || (of == SPI_DEVICE && !is_screen);
 			pulse_held = pulse_held || of == PULSE_LINE;
+			microphone_held = microphone_held || of == SAMPLES_INPUT;
 			sound_held = sound_held || of == SAMPLES_OUTPUT;
 			memset(d->fields[at], 0, sizeof(d->fields[at]));
 			memcpy(d->fields[at], need.name, need.name_bytes);
@@ -1006,6 +1012,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .device = at, .end = end_of(&need, of) };
 			if (of == COLOR_LED_STRIP)
 				bind_strip(d, at, &need);
+			if (of == SAMPLES_INPUT)
+				runner_microphone_of(&held, &d->devices[at]);
 			if (of == SAMPLES_OUTPUT)
 				runner_sound_of(&held, &d->devices[at]);
 			address = sensor_address(&need, of);

@@ -1535,11 +1535,13 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_air.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_lcd.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_microphone.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sound.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_store.c
     ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_streams.c
     ${PROJECT_SOURCE_DIR}/ports/page/ssd1306.c)
 target_include_directories(smlm_runner_devices INTERFACE
@@ -3484,6 +3486,50 @@ target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
 target_link_libraries(test_samples_load PRIVATE smlm_test_base smlmicro
     smlm_tables smlm_kinds smlm_container_samples)
 add_test(NAME test_samples_load COMMAND test_samples_load)
+
+# The driver of a microphone (ports/pins/samples_input.c) over hardware that the test
+# plays, and its seeded faults, each written by samples_input_seeds.rb, which passes only
+# if the named case fails.
+function(smlm_samples_input_test name source)
+	add_executable(${name} samples_input.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_SAMPLES_SOURCE="${source}")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds m)
+endfunction()
+set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c)
+smlm_samples_input_test(test_samples_input ${driver})
+add_test(NAME test_samples_input COMMAND test_samples_input)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_samples_input PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+foreach(seed_case IN ITEMS "latest|test_loudest" "answered_again|test_loudest"
+    "middle_heard|test_decibels" "unsettled|test_settling" "left_on|test_end"
+    "kept|test_rest" "untold|test_told" "always_told|test_told"
+    "told_for_another|test_end" "begun_again|test_rests_until_asked"
+    "left_figure|test_end" "loudness_unlocked|test_loudest" "unlocked|test_rest")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_samples_input_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/samples_input_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/samples_input_seeds.rb
+	        ${driver} ${seeded} ${seed}
+	    DEPENDS ${driver} samples_input_seeds.rb seeded_source.rb VERBATIM)
+	smlm_samples_input_test(${name} ${seeded})
+	target_sources(${name} PRIVATE ${seeded})
+	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*samples_input\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
 
 # The driver of a HUB75 panel (ports/pins/hub75.c) under the driver of color LEDs
 # and over a stand-in of the block and the panel, for each DMA that the stand-in has,

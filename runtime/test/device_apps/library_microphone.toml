@@ -1,0 +1,8 @@
+libraries = ["microphone"]
+
+[devices]
+microphone = "MICROPHONE"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

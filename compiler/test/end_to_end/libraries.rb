@@ -48,7 +48,9 @@
 #   - the samples of each sound of the program of PROGRAMS that plays effects are those that the
 #     pitches and lengths make one by one, in whole blocks, none of them late; a play returns
 #     when its sound is over and a start at once, or when a long sound has found room; a
-#     process that starts waits for the sound of the one before it; and the steps are few.
+#     process that starts waits for the sound of the one before it; and the steps are few;
+#   - the program of PROGRAMS that listens says how loud the runners' room is, and waits for
+#     each clap in it once.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -1468,6 +1470,28 @@ class ShippedLibraries
     end
   end
 
+  # The room of the runners (runtime/test/runner_microphone.h) has a clap in each second, from its
+  # 200th thousandth on, and an echo until the 384th.
+  def claps_are_heard
+    source = File.join(@programs, "library_microphone")
+    holds("claps", acts_of(source)) { heard?(_1) }
+    { "a figure asked for of a microphone that rests" => ["(listen (microphone, measuring); next microphone)", "next microphone"],
+      "a rest that goes on listening" => ["listen (microphone, resting)", "()"],
+      "a wait that one loud moment ends twice" => ["; until (microphone, fn heard => heard <= decibels)\n", ""],
+      "a wait for what is as quiet as before" => ["heard > decibels", "heard >= 54"] }.each do |what, change|
+      caught("claps, #{what}", acts_of(source, libraries: { "microphone" => [change] })) { heard?(_1) }
+    end
+  end
+
+  def heard?(acts)
+    words = acts.timed_words
+    claps = words.last(3).map(&:first)
+    words.map(&:last) == ["first 54", "loudest of a while 100", "now 84", "behind a rest 54", *["clap"] * 3] &&
+      claps.each_with_index.all? { |moment, n| (1200 + 1000 * n..1250 + 1000 * n).cover?(moment) } &&
+      acts.on_the_desk.calls(0, 0).count([[0], [0]]) == 1 &&
+      acts.ending == ["returned"] && acts.ends == { "microphone" => "drop" }
+  end
+
   # The samples of each sound of library_sound, in its order.
   EFFECTS = [[[1000, 1000, 100]], [[440, 440, 250]], [[600, 150, 200]], [[150, 600, 1000]], [], [[440, 440, 257]],
              [[523, 523, 100], [0, 0, 50], [659, 659, 7], [20, 4000, 30], [0, 0, 3], [4000, 4000, 20]]].freeze
@@ -1788,6 +1812,7 @@ checked.the_light_is_measured
 checked.letters_are_printed
 checked.a_clock_is_set_and_read
 checked.effects_are_played
+checked.claps_are_heard
 checked.a_sound_is_waited_for_by_the_next_process
 checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process

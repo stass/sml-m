@@ -459,7 +459,8 @@ let kinds_written () =
       "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_I2c_device.h";
       "out/smlm_kind_Pin_input.h";
       "out/smlm_kind_Pin_output.h"; "out/smlm_kind_Pulse_line.h"; "out/smlm_kind_Pwm_output.h";
-      "out/smlm_kind_Samples_output.h"; "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Store_bytes.h";
+      "out/smlm_kind_Samples_input.h"; "out/smlm_kind_Samples_output.h";
+      "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Store_bytes.h";
       "out/smlm_kind_Store_number.h"; "out/smlm_kind_Stream_reader.h";
       "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h" ]
   in

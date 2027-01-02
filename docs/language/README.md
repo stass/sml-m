@@ -37,6 +37,7 @@ real board has run.
 | Put its colors right, when red comes out green | [When a light shows the wrong colors](color-lights.md) |
 | Play a tune | [Playing a tune](tones.md) |
 | Play sounds on a T-Deck's or a micro:bit's own speaker | [Sounds from a board's own speaker](sounds.md) |
+| Hear a clap, or how loud it is | [How loud it is](microphone.md) |
 | Turn a servo or a stepper motor, or drive a motor or a robot | [Servos, motors and a robot](motors.md) |
 | Show text and pictures | [Text and pictures on a small screen](screens.md) |
 | Show letters on a display of two lines, as many kits have | [Letters on a character display](lcd.md) |

@@ -237,6 +237,7 @@ PLAYS = {
   ],
   # 0 back, 1 forward, each by the time in thousandths of a second and the part of a wave of
   # 50000 that is high.
+  "microphone.md" => [says("54 decibels", "100 decibels", "54 decibels", every: 500)],
   "motors.md" => [
     does do |acts|
       back, forward = [0, 1].map do |output|

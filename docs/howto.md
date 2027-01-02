@@ -4970,6 +4970,13 @@ Run from repo root.
   `{from, to, count}`, a place in it = a record handed from block to block by a `ref` (a fill's callback returns no value); samples only
   `0wxAF`, `0wx2F`, `0wxFF`. Tests: `libraries.rb` (`effects_are_played` = each sample against `wave`, `an_effect_takes_few_steps`,
   `sounds/again` = restart), `library_sound.sml`, `sound_costs` in `app_differential.ml`; page `sounds.md` in `parts.rb`.
+* **Microphone** (`Samples.input`, same toml, design 13 "An input of samples" + 53): the one driver `ports/pins/samples_input.{h,c}`; the
+  header = a port's contract (`smlm_samples_source_t`: `settling_runs`, `least_decibels`, `open`, `start`, `stop`, `lock`,
+  `unlock`). Rate = `SMLM_SAMPLES_HEARD_A_SECOND` alone; run of 8 ms, timers, sums follow. **Every run enters at
+  `smlm_samples_heard`**, under the lock: a new use of samples (a recorded block) = one more consumer there, never another way in. Tests:
+  `runtime/test/samples_input.c` (`test_samples_input`), seeds `samples_input_seeds.rb`. App runner:
+  `runtime/test/runner_microphone.{h,c}` (a clap each second, by the clock's readings). Library `libraries/microphone`, `library_microphone.sml`,
+  `claps_are_heard` of `libraries.rb`; page `docs/language/microphone.md` in `parts.rb`.
 * Games: `examples/catch`, `snake`, `gaps` (one button + buzzer; its pitches = calls of the PWM output), `rocks` (four buttons + buzzer), `wall` + `roll`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
   a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by
