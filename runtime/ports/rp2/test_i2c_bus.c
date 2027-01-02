@@ -20,6 +20,7 @@
 #include "i2c_model.h"
 #include "i2c_pads.h"
 #include "unit.h"
+#include "unit_turn.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
@@ -519,6 +520,45 @@ test_data_freed_for_nothing(smlm_unit_t *unit)
 	SMLM_CHECK(unit, i2c_model_quiet());
 }
 
+/*
+ * For an erase of the flash no handler runs, for longer than a part may take to answer:
+ * that time is none of the part's, so the exchange at the wire and the one behind it are
+ * as without it, and a part that then says nothing has its own time and no more.
+ */
+static void
+test_flash_erased_meanwhile(smlm_unit_t *unit)
+{
+	enum { ERASE = 400000 };
+
+	for (uint32_t before = 0; before < TURN; before += TURN / 5) {
+		for (uint32_t answers = 0; answers <= 1; answers++) {
+			renew();
+			SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+			SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
+			send();
+			i2c_model_pass(1 + before);
+			smlm_rp2_held_us += ERASE;
+			i2c_model_leap(i2c_model.now + ERASE);
+			i2c_model_pass(ERASE + TURN);
+			SMLM_CHECK_EQ(unit, answer(0, 1), EMPTY);
+			if (answers == 0) {
+				i2c_model_pass(1 + ERASE + TURN);
+				SMLM_CHECK_EQ(unit, answer(0, 1), TIMEOUT);
+				i2c_model_stop();
+			} else {
+				reply(200);
+				i2c_model_stop();
+				SMLM_CHECK_EQ(unit, answer(0, 1), 0);
+			}
+			send();
+			reply(200);
+			i2c_model_stop();
+			SMLM_CHECK_EQ(unit, answer(1, 1), 0);
+			SMLM_CHECK(unit, i2c_model_quiet());
+		}
+	}
+}
+
 /* Nothing frees a clock that is held: it is told at once, and nothing is tried. */
 static void
 test_clock_held(smlm_unit_t *unit)
@@ -683,6 +723,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_send_in_turn),
 	SMLM_UNIT_CASE(test_read_in_turn),
 	SMLM_UNIT_CASE(test_left),
+	SMLM_UNIT_CASE(test_flash_erased_meanwhile),
 };
 
 int

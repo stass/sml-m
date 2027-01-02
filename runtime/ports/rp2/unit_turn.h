@@ -6,9 +6,10 @@
 
 /*
  * What the port's drivers of a shared unit (bus.h) have in common: the unit's lock, which
- * masks every interrupt; and, for hardware whose turns end by themselves, when the turn
- * at it began.  Such a turn is only ever as old as the longest, so one that stands is a
- * failure of the firmware or of the chip, which the port's feed answers with the reset.
+ * masks every interrupt; for hardware whose turns end by themselves, when the turn at it
+ * began; and for hardware that handlers feed, how long nothing could feed it.  A turn of
+ * the first sort is only ever as old as the longest, so one that stands is a failure of the
+ * firmware or of the chip, which the port's feed answers with the reset.
  */
 
 #ifndef SMLM_RP2_UNIT_TURN_H
@@ -18,6 +19,7 @@
 #include <stdint.h>
 
 #include "rp2.h"
+#include "smlmicro.h"
 
 typedef struct smlm_bus smlm_bus_t;
 
@@ -54,5 +56,44 @@ smlm_rp2_turn_ends(uint32_t unit)
 
 /* Whether a turn stands. */
 bool		smlm_rp2_turn_stands(void);
+
+/*
+ * The microseconds since the start for which the flash was erased or written and no
+ * handler ran (flash.c).  Changed by the thread alone, with every interrupt masked.
+ */
+extern uint64_t	smlm_rp2_held_us;
+
+/* What of that time a bound leaves out. */
+static inline uint64_t
+smlm_rp2_left_out_us(void)
+{
+#ifndef SMLM_RP2_SEED_HELD_COUNTS
+	return (smlm_rp2_held_us);
+#else
+	/* Seeded fault: the time of an operation on the flash is the part's. */
+	return (0);
+#endif
+}
+
+/*
+ * The clock for a bound that a handler settles, as the one on a part's answer: it stands
+ * while no handler can run, since that time says nothing of the part.
+ */
+static inline uint64_t
+smlm_rp2_served_us(void)
+{
+	return (smlm_rp2_now_us() - smlm_rp2_left_out_us());
+}
+
+/*
+ * The instant for an alarm at an instant of that clock, or SMLM_NEVER.  Where the clock
+ * stands meanwhile the alarm comes early, and whoever armed it arms it again.
+ */
+static inline uint64_t
+smlm_rp2_alarm_for(uint64_t served_us)
+{
+	return (served_us == SMLM_NEVER ? SMLM_NEVER :
+	    served_us + smlm_rp2_left_out_us());
+}
 
 #endif /* !SMLM_RP2_UNIT_TURN_H */

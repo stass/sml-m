@@ -23,6 +23,7 @@
 #include <stdint.h>
 
 #include "hardware/regs/addressmap.h"
+#include "hardware/structs/dma.h"
 #include "hardware/structs/timer.h"
 
 #include "smlm_slot.h"
@@ -158,6 +159,18 @@ static inline bool
 flash_block_lasts(const void *memory)
 {
 	return ((uintptr_t)memory >= SRAM_BASE);
+}
+
+/* Whether a channel of the DMA is at work that reads below SRAM, where the flash lies. */
+[[gnu::always_inline]] static inline bool
+flash_block_is_read_by_dma(void)
+{
+	for (uint32_t i = 0; i < NUM_DMA_CHANNELS; i++)
+		if ((dma_hw->ch[i].ctrl_trig &
+		    DMA_CH0_CTRL_TRIG_BUSY_BITS) != 0 &&
+		    dma_hw->ch[i].read_addr < SRAM_BASE)
+			return (true);
+	return (false);
 }
 
 #endif /* !SMLM_RP2_FLASH_BLOCK_H */

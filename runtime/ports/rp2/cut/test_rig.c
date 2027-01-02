@@ -344,6 +344,12 @@ flash_block_lasts(const void *)
 	return (true);
 }
 
+bool
+flash_block_is_read_by_dma(void)
+{
+	return (false);
+}
+
 const volatile void *
 pico_block_past_cache(uint32_t offset)
 {

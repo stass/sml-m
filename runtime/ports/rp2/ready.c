@@ -8,7 +8,9 @@
  * The ready-made firmware: it runs the program in the app slot of the board's
  * flash and says on the console how the program fares.  At its start it decides
  * from the slot's bytes, and nothing it does changes them; a board whose slot
- * holds no program that runs is as healthy as one that has it.
+ * holds no program that runs is as healthy as one that has it.  With SMLM_READY_KEEPS
+ * it also keeps the program's values without power, in a range of the flash that is
+ * none of the slot's: an operation on it takes its turn between two runs (keep.h).
  *
  * It has no run deadline, so each pass of its loop feeds the watchdog, and the
  * mark that startup leaves goes on standing: a failure of the firmware itself
@@ -35,6 +37,9 @@
 #include "chance.h"
 #include "drivers.h"
 #include "image_kinds.h"
+#ifdef SMLM_READY_KEEPS
+#include "keep.h"
+#endif
 #include "pin_level.h"
 #include "pins.h"
 #include "report.h"
@@ -189,7 +194,21 @@ smlm_rp2_device_irq(void)
 }
 #endif
 
-/* One pass: a grant of the program, if one runs, and what there is to say. */
+/*
+ * A grant of the program, and in front of it an operation on what it keeps, if one is due;
+ * the instant at which either has more to do.
+ */
+static uint64_t
+run(smlm_engine_t *engine)
+{
+#ifdef SMLM_READY_KEEPS
+	return (smlm_rp2_keep_run(&smlm_rp2_kept, engine, GRANT).wake);
+#else
+	return (smlm_run(engine, GRANT, SMLM_NEVER).wake);
+#endif
+}
+
+/* One pass: what the program has to do, if one runs, and what there is to say. */
 static void
 pass(smlm_engine_t *engine)
 {
@@ -198,7 +217,7 @@ pass(smlm_engine_t *engine)
 	smlm_rp2_feed();
 	smlm_rp2_doorbell_clear();
 	if (engine != NULL)
-		wake = smlm_run(engine, GRANT, SMLM_NEVER).wake;
+		wake = run(engine);
 #ifdef SMLM_READY_WATCH_PIN
 	watch();
 #endif
@@ -245,7 +264,15 @@ begin(void)
 #endif
 	if (start.image.bytes != NULL) {
 		engine = engine_of(&arena, &config);
+#ifdef SMLM_READY_KEEPS
+		smlm_store_begin(&smlm_rp2_kept, NULL, 0, SMLM_RP2_TICK_HZ,
+		    SMLM_STORE_RP2040_PACE_MS);
+#endif
 		err = smlm_ready_load(engine, &start.image);
+#ifdef SMLM_READY_KEEPS
+		if (err == SMLM_OK)
+			smlm_rp2_keep_start(&smlm_rp2_kept);
+#endif
 	}
 	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,
 	    engine, err);

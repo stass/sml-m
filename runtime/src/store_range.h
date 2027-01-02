@@ -47,10 +47,11 @@ enum {
 };
 
 typedef enum smlm_store_state {
+	/* The first: a store of zeros, which never began, asks for no operation. */
+	SMLM_STORE_ENDED,	/* no change is saved any more in this start */
 	SMLM_STORE_READING,	/* the start's read of the range is not over */
 	SMLM_STORE_SAVING,	/* the program has its values, and a change owes a save */
 	SMLM_STORE_UNREAD,	/* a slot could not be read: nothing is kept in this start */
-	SMLM_STORE_ENDED,	/* no change is saved any more in this start */
 } smlm_store_state_t;
 
 /*

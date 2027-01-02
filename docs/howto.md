@@ -5946,10 +5946,16 @@ Run from repo root.
   address they pop.
 * Erase + write of the RP2040's range for kept values: `runtime/ports/rp2/flash.{h,c}` over the chip's
   `rp2040/flash_block.h` (ROM routines, stage 2 from a copy); host tests `rp2_flash_range*`
-  (`test_flash_range.c` over `flash_model.h`, flash = memory); board firmware `rp2040_flash`
+  (`test_flash_range.c` over `flash_model.{h,c}`, flash = memory); board firmware `rp2040_flash`
   (`test_flash.c`). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
-  (`smlm_rp2040_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
+  (`smlm_rp2_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
   span + all it calls in SRAM. Range = `store_range` in `spec/slot`.
+* Kept values on a Pico: `runtime/ports/rp2/keep.{h,c}` carries out what `store_range.h` names;
+  `ready.c` runs the engine through its `smlm_rp2_keep_run`, if built w/ `SMLM_READY_KEEPS` (the Pico's
+  firmware; `smlm_rp2_may_keep` links it all). Host test `rp2_keep` (`test_keep.c`), board firmware
+  `rp2040_keep` (`test_keep_board.c`: nothing wired, overwrites the range, 20 s, says spans + stack).
+  A driver's bound that a handler settles counts no time of a span: take `smlm_rp2_served_us` +
+  `smlm_rp2_alarm_for` (`unit_turn.h`) for it, never `smlm_rp2_now_us`.
 * An image unreadable between runs: engine suites `test_*_over_span` (`runtime/test/over_span.c`:
   the engine's functions that may look at an image, each w/ mprotect around it; another that comes to
   read one is added there + to `smlm_engine_own`, and no host may call it in an operation).

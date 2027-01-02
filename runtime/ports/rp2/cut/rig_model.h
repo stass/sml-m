@@ -57,6 +57,7 @@ void		flash_block_flush(const flash_block_t *block);
 void		flash_block_enter(const flash_block_t *block);
 const void	*flash_block_uncached(uint32_t offset);
 bool		flash_block_lasts(const void *memory);
+bool		flash_block_is_read_by_dma(void);
 const volatile void	*pico_block_past_cache(uint32_t offset);
 bool		pico_block_had_power_on(void);
 

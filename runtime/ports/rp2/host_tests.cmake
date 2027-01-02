@@ -100,29 +100,39 @@ foreach(seed_case IN ITEMS "" "SEED_CHANCE_UNBOUNDED|a wait past the limit"
 	endif()
 endforeach()
 
-# The operations on the range of the flash that keeps values (flash.c) over a flash that
-# is memory.  Its seeds leave the interrupts on, let one unit more through, feed no
-# watchdog, keep what the cache held, go on without the way back to reading in place, and
-# compare nothing behind a write.
-foreach(seed_case IN ITEMS "" "SEED_FLASH_UNMASKED|an interrupt is on in the span"
-    "SEED_FLASH_UNIT_BEYOND|a place outside the range"
-    "SEED_FLASH_UNFED|the watchdog ends an operation"
-    "SEED_FLASH_CACHE_KEPT|the cache holds what the flash held"
-    "SEED_FLASH_NO_RETURN|interrupts are on before the flash is read in place"
-    "SEED_FLASH_NOT_COMPARED|a write that the flash did not take passes for done")
+# Over a flash that is memory (flash_model.c): the operations on the range that keeps
+# values (flash.c), with seeds that leave the interrupts on, let one unit more through,
+# feed no watchdog, keep what the cache held, go on without the way back to reading in
+# place, compare nothing behind a write, and begin beside a transfer of the DMA that reads
+# the flash; and the store's operations in the passes of a loop (keep.c), with a seed that
+# takes a write that reads back otherwise for done.
+foreach(seed_case IN ITEMS "flash_range" "keep"
+    "flash_range|SEED_FLASH_UNMASKED|an interrupt is on in the span"
+    "flash_range|SEED_FLASH_UNIT_BEYOND|a place outside the range"
+    "flash_range|SEED_FLASH_UNFED|the watchdog ends an operation"
+    "flash_range|SEED_FLASH_CACHE_KEPT|the cache holds what the flash held"
+    "flash_range|SEED_FLASH_NO_RETURN|interrupts are on before the flash is read in place"
+    "flash_range|SEED_FLASH_NOT_COMPARED|a write that the flash did not take passes for done"
+    "flash_range|SEED_FLASH_BESIDE_DMA|the DMA reads a flash that does not answer"
+    "keep|SEED_KEEP_DIFFERENT|a write that reads back otherwise passes for done")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
-	list(POP_FRONT seed_case seed)
-	set(name rp2_flash_range)
+	list(POP_FRONT seed_case test seed)
+	set(name rp2_${test})
 	if(seed)
-		string(TOLOWER "rp2_flash_range_${seed}" name)
+		string(TOLOWER "rp2_${test}_${seed}" name)
 	endif()
-	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_flash_range.c
-	    ${CMAKE_CURRENT_LIST_DIR}/flash.c)
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_${test}.c
+	    ${CMAKE_CURRENT_LIST_DIR}/flash.c ${CMAKE_CURRENT_LIST_DIR}/flash_model.c
+	    ${CMAKE_CURRENT_LIST_DIR}/held.c)
+	if(test STREQUAL "keep")
+		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c)
+	endif()
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/flash_model.h)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host
-	    ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/rp2040)
-	target_link_libraries(${name} PRIVATE smlmicro smlm_run_lines)
+	    ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/rp2040
+	    ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${name} PRIVATE smlm_store smlmicro smlm_tables)
 	add_test(NAME ${name} COMMAND ${name})
 	if(seed)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${seed})
@@ -151,7 +161,7 @@ foreach(seed_case IN ITEMS "|no breach" "_seed_spills|breach: confined")
 	target_compile_definitions(${name}_board PRIVATE
 	    smlm_rp2_main=smlm_cut_board_main)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/cut/test_rig.c
-	    ${CMAKE_CURRENT_LIST_DIR}/flash.c)
+	    ${CMAKE_CURRENT_LIST_DIR}/flash.c ${CMAKE_CURRENT_LIST_DIR}/held.c)
 	foreach(part IN ITEMS ${name}_pico ${name}_board ${name})
 		target_compile_options(${part} PRIVATE
 		    -include ${CMAKE_CURRENT_LIST_DIR}/cut/rig_model.h)
@@ -262,7 +272,7 @@ add_test(NAME rp2040_other_chip_refused COMMAND ${CMAKE_COMMAND}
 function(smlm_rp2_i2c_test_on chip name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_i2c_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/i2c_model.c
-	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c
+	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c ${CMAKE_CURRENT_LIST_DIR}/held.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
@@ -301,6 +311,7 @@ smlm_rp2_i2c_test(rp2_i2c_bus_seed_quiet_unrung SMLM_RP2_SEED_QUIET_UNRUNG)
 set_tests_properties(rp2_i2c_bus_seed_quiet_unrung PROPERTIES
     PASS_REGULAR_EXPRESSION "no ring told of the quiet")
 foreach(seed IN ITEMS SMLM_RP2_SEED_CLOCK_KEPT:test_clock
+    SMLM_RP2_SEED_HELD_COUNTS:test_flash_erased_meanwhile
     SMLM_I2C_SEED_LAST_SPEED:test_clock
     SMLM_I2C_SEED_ANY_SPEED:test_speeds_refused)
 	string(REGEX REPLACE "^(SMLM_[A-Z0-9]+_SEED_([^:]+)):(.*)$" "\\1;\\2;\\3"

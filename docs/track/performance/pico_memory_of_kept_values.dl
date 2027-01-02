@@ -1,0 +1,11 @@
+item(id: :pico_memory_of_kept_values, title: "The state of kept values takes a kilobyte from every program on a Pico, and nearly all that the ready-made firmware may still grow", severity: :medium) {
+  serves(criterion: "0.1: values kept without power").
+  body(text: """
+    The store's state is static, so a program that keeps nothing pays for it. The Pico's ready-made
+    firmware takes 1,032 bytes of RAM more than without the store's operations, 624 of them state,
+    and leaves the arena 720 bytes above its floor of 163 KiB. With the kind Store.number on its
+    board's table, whose state of 18 values is 1,080 bytes, 16 bytes are left (figures of
+    `rp2040_ready_pico.elf.memory`): the next addition to the firmware fails its memory figures.
+  """).
+  idea(name: :state_given_back, claim: "The state lies in front of the arena, in a part that no startup fills, and the arena takes it when the program names no kept value, as it takes the drivers' code: a program without one then pays for code alone, and the firmware is some 1,000 bytes above its floor; the memory figures of a build settle it", verdict: :untested, evidence: "").
+}

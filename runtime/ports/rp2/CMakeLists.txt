@@ -78,6 +78,7 @@ include(${smlm_chip_dir}/chip.cmake)
 # size, here and as the IR that the stack bound reads.
 get_target_property(smlm_rp2_small smlmicro SOURCES)
 list(FILTER smlm_rp2_small EXCLUDE REGEX "/interp\\.c$")
+list(APPEND smlm_rp2_small ${SMLM_STORE_SOURCES})
 foreach(directory IN ITEMS ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 	set_property(SOURCE ${smlm_rp2_small} DIRECTORY ${directory}
 	    APPEND PROPERTY COMPILE_OPTIONS -Os)
@@ -141,7 +142,7 @@ set_source_files_properties(${smlm_rp2_sdk_sources} PROPERTIES
 # them all in a link by coming with it: a memory function of the core's own, in the engine's
 # library, is found before the C library's, whichever start the engine stands on.
 function(smlm_rp2_start variant)
-	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c unit_turn.c
+	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c unit_turn.c held.c
 	    ${SMLM_CORE_ENTRY} ${smlm_rp2_sdk_sources})
 	target_compile_options(smlm_rp2_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
@@ -355,6 +356,22 @@ target_include_directories(smlm_readymade PUBLIC
     ${PROJECT_SOURCE_DIR}/ports/readymade)
 target_link_libraries(smlm_readymade PUBLIC smlm_slot smlmicro)
 
+# The firmwares that write flash, each named so, for its link check.
+function(smlm_rp2_writes_flash name)
+	target_sources(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/flash.c)
+	set_target_properties(${name} PROPERTIES SMLM_WRITES_FLASH ON)
+endfunction()
+
+# What a ready-made firmware links that keeps values without power, which the definition
+# SMLM_READY_KEEPS among its others says: the store and its operations on the flash.
+function(smlm_rp2_may_keep name)
+	if("SMLM_READY_KEEPS" IN_LIST ARGN)
+		smlm_rp2_writes_flash(${name})
+		target_sources(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/keep.c)
+		target_link_libraries(${name} PRIVATE smlm_store)
+	endif()
+endfunction()
+
 # The ready-made firmware (ready.c) of a board, over the port's engine: the one
 # firmware with an app slot, and with no run deadline.  A board whose start is not the
 # plain one names the engine over it in SMLM_READY_ENGINE.
@@ -368,6 +385,7 @@ function(smlm_rp2_ready name tables board)
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${SMLM_CHIP}_${name} PRIVATE ${tables})
 	target_link_libraries(${SMLM_CHIP}_${name} PRIVATE smlm_readymade)
+	smlm_rp2_may_keep(${SMLM_CHIP}_${name} ${ARGN})
 	# The stack is no more than the greatest bound of the chip's ready-made firmwares,
 	# and the arena's floor is the memory that a program may count on: a build that
 	# goes deeper or leaves less is refused.
@@ -422,6 +440,7 @@ function(smlm_rp2_ready_for_check name engine tables board)
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${name} PRIVATE ${tables})
 	target_link_libraries(${name} PRIVATE smlm_readymade)
+	smlm_rp2_may_keep(${name} ${ARGN})
 	set_target_properties(${name} PROPERTIES
 	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
 endfunction()
@@ -753,20 +772,15 @@ smlm_rp2_link(rp2040_console test_console.c console 30000000)
 smlm_rp2_bound(rp2040_console)
 smlm_rp2_looks_figures(rp2040_looks engine)
 
-# The firmwares that write flash, each named so, for its link check: the operations on
-# the range that keeps values, on the board.
-function(smlm_rp2040_writes_flash name)
-	target_sources(${name} PRIVATE flash.c)
-	set_target_properties(${name} PROPERTIES SMLM_WRITES_FLASH ON)
-endfunction()
+# The operations on the range that keeps values, on the board.
 smlm_rp2_link(rp2040_flash test_flash.c console 30000000)
-smlm_rp2040_writes_flash(rp2040_flash)
+smlm_rp2_writes_flash(rp2040_flash)
 smlm_rp2_bound(rp2040_flash)
 # The Pico's half of the rig that cuts its power (cut/README.md), and its seed, which writes
 # a byte more than it was asked for.
 foreach(name IN ITEMS cut_pico seed_cut_spills)
 	smlm_rp2_link(rp2040_${name} cut/cut_pico.c plain SMLM_NEVER)
-	smlm_rp2040_writes_flash(rp2040_${name})
+	smlm_rp2_writes_flash(rp2040_${name})
 	smlm_rp2_bound(rp2040_${name})
 endforeach()
 target_compile_definitions(rp2040_seed_cut_spills PRIVATE SMLM_RP2_SEED_CUT_SPILLS)
@@ -930,6 +944,19 @@ if(SMLM_APP_IMAGES)
 	    color_led_tests)
 endif()
 
+# The store's operations between the runs of a program that has a strip at work, on a Pico.
+if(SMLM_APP_IMAGES)
+	smlm_rp2_link(rp2040_keep test_keep_board.c engine 60000000)
+	smlm_rp2_writes_flash(rp2040_keep)
+	target_sources(rp2040_keep PRIVATE keep.c board_pico.c)
+	target_compile_options(rp2040_keep PRIVATE --embed-dir=${images}/edge_strip)
+	target_link_libraries(rp2040_keep PRIVATE smlm_store smlm_readymade)
+	set_target_properties(rp2040_keep PROPERTIES SMLM_ARENA_BYTES 98304)
+	smlm_rp2_bound(rp2040_keep)
+	set_property(SOURCE test_keep_board.c APPEND PROPERTY OBJECT_DEPENDS
+	    ${images}/edge_strip/rainbow.img)
+endif()
+
 # The two boards of the Pico's name, which the firmware tells apart at its start.
 set(smlm_rp2040_picos board_pico.c which_pico.c)
 set(smlm_rp2040_picos_name "Raspberry Pi Pico")
@@ -943,7 +970,7 @@ set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 # identity line, one that reaches the slot, one that keeps the slot's header, and a
 # test firmware that has the start decision.
 smlm_rp2_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
-    SMLM_READY_PICOS SMLM_READY_TAKES_DRIVERS)
+    SMLM_READY_PICOS SMLM_READY_KEEPS SMLM_READY_TAKES_DRIVERS)
 
 # One order of the kinds' code for every board of the chip, and in it the chip's
 # temperature, which the Picos alone list.
@@ -951,7 +978,8 @@ set(smlm_rp2040_row ROW inputs analog spi i2c pwm color_leds pulses serial)
 set(smlm_rp2040_picos_row ROW inputs analog temperature spi i2c pwm color_leds pulses
     serial)
 smlm_rp2_ready_taking_drivers(ready_pico board_pico.c which_pico.c
-    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS ${smlm_rp2040_picos_row})
+    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS SMLM_READY_KEEPS
+    ${smlm_rp2040_picos_row})
 smlm_rp2_ready_taking_drivers(ready_feather_dvi board_feather_dvi.c ""
     "Feather RP2040 DVI" ${smlm_rp2040_row})
 smlm_rp2_ready_taking_drivers(ready board_kb2040.c "" "KB2040" ${smlm_rp2040_row})
@@ -1140,12 +1168,12 @@ smlm_rp2040_refused(rp2040_seed_flash_unnamed
     "no_flash_routine: the firmware links smlm_rp2_flash_erase")
 smlm_rp2_link(rp2040_seed_flash_span test_flash.c console 30000000
     SMLM_RP2_SEED_FLASH_SPAN_IN_FLASH)
-smlm_rp2040_writes_flash(rp2040_seed_flash_span)
+smlm_rp2_writes_flash(rp2040_seed_flash_span)
 smlm_rp2040_refused(rp2040_seed_flash_span
     "flash_span: flash_span lies in .boot")
 smlm_rp2_link(rp2040_seed_flash_word test_flash.c console 30000000
     SMLM_RP2_SEED_FLASH_WORD)
-smlm_rp2040_writes_flash(rp2040_seed_flash_word)
+smlm_rp2_writes_flash(rp2040_seed_flash_word)
 smlm_rp2040_refused(rp2040_seed_flash_word
     "flash_span: flash_span holds the address 0x10100234")
 # One more definition of a qualified helper, which the link takes before the

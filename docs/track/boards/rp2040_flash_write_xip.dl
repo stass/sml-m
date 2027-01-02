@@ -2,14 +2,11 @@ item(id: :rp2040_flash_write_xip, title: "Writing the RP2040's flash at run time
   tag(name: :residual).
   body(text: """
     Design 23 ("Erasing and writing flash") has the contract of the port's operations on the
-    range for kept values, and how each reader of flash is held off. Plan V1.3f makes them, for
-    firmwares that are named as writing flash; V1.3a joins them to the engine and keeps this
-    item open until then. What is left for that row: where the bytes lie that the SPI bus's DMA
-    sends, the one transfer of a driver's that could read an image in flash; that the one writer
-    is linked into the ready-made firmware with its code in SRAM, where the derived list would
-    leave it in flash; the stack that the boot ROM's flash routines take below the span, which
-    the stack bound does not count and the ready-made firmware's stack has no room for beyond
-    its bound; and the blemish of each kind of unit whose work an operation breaks.
+    range for kept values, how each reader of flash is held off, and what an operation does to
+    each kind of device at work. The Pico's ready-made firmware has them. What is left is the
+    board's to show: USB beside an erase (the idea below), and the stack that the boot ROM's flash
+    routines take below the span, which the stack bound does not count: the firmware rp2040_keep
+    measures it, and the way to the span leaves 1,900 bytes of the ready-made firmware's stack.
     The W25Q080 stage 2 is not read-only: it reads status register 2 and, unless it holds exactly
     0x02, writes 0x00 to status register 1 and 0x02 to status register 2, which clears block
     protection and every other writable status bit, and repeats on every boot on a part whose

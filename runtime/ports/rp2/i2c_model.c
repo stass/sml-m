@@ -12,6 +12,7 @@
 
 #include "i2c_model.h"
 #include "i2c_pads.h"
+#include "unit_turn.h"
 
 /* What the pads' pull-ups alone take to bring the clock up. */
 enum { RISE_US = 8 };
@@ -115,7 +116,7 @@ restore_interrupts(uint32_t before)
 uint64_t
 smlm_rp2_now_us(void)
 {
-	return (i2c_model.now);
+	return (I2C_MODEL_HELD_US + i2c_model.now);
 }
 
 void (*i2c_model_rung)(void);
@@ -332,7 +333,12 @@ smlm_pin_release(uint32_t pin)
 void
 i2c_block_alarm(uint64_t at)
 {
-	i2c_model.alarm = at;
+	if (at == SMLM_NEVER)
+		i2c_model.alarm = SMLM_NEVER;
+	else
+		/* An instant that has passed is due at once. */
+		i2c_model.alarm = at < I2C_MODEL_HELD_US ? 0 :
+		    at - I2C_MODEL_HELD_US;
 }
 
 /* --------------------------------------------------------- what a test plays */
@@ -342,6 +348,7 @@ i2c_model_reset(void)
 {
 	const uint32_t data = i2c_model.data;
 
+	smlm_rp2_held_us = I2C_MODEL_HELD_US;
 	i2c_model = (i2c_model_t){ .now = 1, .data = data, .alarm = SMLM_NEVER };
 	memset(&block, 0, sizeof(block));
 }

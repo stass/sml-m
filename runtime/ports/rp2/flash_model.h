@@ -36,5 +36,32 @@ void		flash_block_flush(const flash_block_t *block);
 void		flash_block_enter(const flash_block_t *block);
 const void	*flash_block_uncached(uint32_t offset);
 bool		flash_block_lasts(const void *memory);
+bool		flash_block_is_read_by_dma(void);
+
+/* The longest that the chip may take, which every operation of the model does. */
+enum {
+	FLASH_MODEL_ERASE_US = 400000,
+	FLASH_MODEL_PAGE_US = 3000,
+};
+
+/* What a test sets and looks at. */
+typedef struct flash_model {
+	uint64_t	now;
+	uint64_t	fed;		/* when the watchdog was last */
+	uint32_t	reads;		/* of the flash itself, past the cache */
+	uint32_t	sent;		/* the erases and writes that reached the flash */
+	uint8_t		sticks;		/* the bits of a byte that no write clears */
+	bool		masked;		/* every interrupt is */
+	bool		dma_reads;	/* a transfer at work reads the flash */
+} flash_model_t;
+
+extern flash_model_t	flash_model;
+
+/* Fills what lies outside the range, and says whether that is as it was. */
+void		flash_model_begin(void);
+void		flash_model_need_rest_untouched(void);
+
+/* Ends the process with what, unless holds. */
+void		need(bool holds, const char *what);
 
 #endif /* !SMLM_RP2_FLASH_BLOCK_H */

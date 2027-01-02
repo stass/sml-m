@@ -16,8 +16,8 @@
  *
  * A write and an erase mask every interrupt while the flash cannot be read, USB's too,
  * and feed the watchdog before; behind the firmware's run deadline, where no feed counts,
- * they are refused.  They are called from thread mode, and with no transfer of the DMA at
- * work that reads flash.
+ * they are refused.  They are called from thread mode.  No driver has the DMA read flash,
+ * so a transfer that does is the firmware's mistake, and beside it they are refused too.
  *
  * Only a firmware that its build names as writing flash may link them, which its link
  * check holds it to (firmware_check.rb).
@@ -45,8 +45,9 @@ typedef struct smlm_rp2_page {
 
 /*
  * REFUSED is an operation of which the flash was told nothing: there is no such place, the
- * pages to write do not lie in SRAM, or the run deadline has passed.  DIFFERS is a write
- * that the flash has ended and whose pages read otherwise than they were handed over.
+ * pages to write do not lie in SRAM, the run deadline has passed, or a transfer of the DMA
+ * reads flash.  DIFFERS is a write that the flash has ended and whose pages read otherwise
+ * than they were handed over.
  */
 typedef enum smlm_rp2_flash_end {
 	SMLM_RP2_FLASH_DONE,

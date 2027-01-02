@@ -140,7 +140,7 @@ module FirmwareCheck
 
   # The flash routines that the firmware links and may not.
   def self.flash_routines(names, writes)
-    names = names.grep(FLASH_ROUTINE).uniq
+    names = names.grep(FLASH_ROUTINE).map { _1[THUNK, 1] || _1 }.uniq
     names = names.grep_v(FLASH_OPERATION) - [FLASH_SPAN] if writes
     names.map { "no_flash_routine: the firmware links #{_1}" }
   end

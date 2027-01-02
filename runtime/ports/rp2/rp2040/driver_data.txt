@@ -12,6 +12,7 @@ color_leds      44  board_pico.c:*_generator*
 color_leds      88  board_*.c:*_generator*
 color_leds       8  color_led.c
 i2c            116  i2c.c
+i2c              8  held.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c
@@ -35,6 +36,7 @@ firmware        40  clocks.c
 firmware         5  console.c
 firmware       197  dcd_rp2040.c
 firmware         4  idle.c
+firmware       624  keep.c
 firmware         0  pin.c
 firmware       592  ready.c
 firmware         4  shared_alarm.c

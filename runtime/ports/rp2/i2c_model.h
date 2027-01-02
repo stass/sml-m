@@ -63,6 +63,7 @@ typedef enum { I2C_MODEL_UNACKNOWLEDGED, I2C_MODEL_LOST } i2c_loss_t;
  * model ends the program where the driver does what the hardware cannot.
  */
 typedef struct {
+	/* The time of a test and its alarm, which begin behind I2C_MODEL_HELD_US. */
 	uint64_t	now;
 	uint32_t	data;		/* the pair that was claimed */
 	bool		clock_held;
@@ -114,6 +115,13 @@ void	i2c_model_end_late(uint8_t byte);
 
 /* The controller gives the transfer up, and drops what waits in its queues. */
 void	i2c_model_lose(i2c_loss_t loss);
+
+/*
+ * For how long the flash was erased and written before a test, with no handler running:
+ * the chip's clock and the sum of the spans are both that far on, so that every bound that
+ * leaves the sum out on one side alone is off by it.
+ */
+#define	I2C_MODEL_HELD_US	((uint64_t)100000000)
 
 /* Time comes to at in one leap, or alarm by alarm. */
 void	i2c_model_leap(uint64_t at);

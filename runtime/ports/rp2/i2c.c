@@ -72,6 +72,7 @@ static struct {
 	uint32_t	 data;		/* the pair, by its data line */
 	uint32_t	 clock;		/* of the bus in hertz, 0 without a part */
 	phase_t		 phase;
+	/* By the clock that stands while no handler can run (unit_turn.h): */
 	uint64_t	 bus_at;	/* the bus's alarm */
 	uint64_t	 step_at;	/* the next half clock, or a stop's bound */
 } work = {
@@ -94,7 +95,7 @@ due(void)
 static void
 arm_alarm(void)
 {
-	i2c_block_alarm(due());
+	i2c_block_alarm(smlm_rp2_alarm_for(due()));
 }
 
 /* The one report: the hardware has let go of the lines and of the bytes. */
@@ -104,7 +105,7 @@ report(void)
 	i2c_block_end(work.data);
 	work.step_at = SMLM_NEVER;
 	work.phase = NONE;
-	smlm_i2c_report(&work.bus, work.error, smlm_rp2_now_us());
+	smlm_i2c_report(&work.bus, work.error, smlm_rp2_served_us());
 #ifndef SMLM_RP2_SEED_QUIET_UNRUNG
 	/* Left out by a seeded fault: a host that waits for the quiet sleeps on. */
 	smlm_rp2_doorbell_ring();
@@ -200,7 +201,7 @@ i2c_abort(smlm_bus_t *b)
 #endif
 #ifndef SMLM_RP2_SEED_STOP_UNBOUNDED
 	/* Left out by a seeded fault: the end of a transfer that cannot stop. */
-	work.step_at = smlm_rp2_now_us() + STOP_US;
+	work.step_at = smlm_rp2_served_us() + STOP_US;
 #endif
 }
 
@@ -278,7 +279,7 @@ step(void)
 			work.freeing = 0;
 #endif
 		/* The clock rises, slowly by the pads' own pull-ups, before a start. */
-		work.step_at = smlm_rp2_now_us() + HALF_CLOCK_US;
+		work.step_at = smlm_rp2_served_us() + HALF_CLOCK_US;
 		return;
 	}
 	if (work.phase == FREEING) {
@@ -294,7 +295,7 @@ step(void)
 void
 smlm_rp2_bus_due(void)
 {
-	const uint64_t now = smlm_rp2_now_us();
+	const uint64_t now = smlm_rp2_served_us();
 
 	if (now >= work.step_at)
 		step();
@@ -317,7 +318,7 @@ smlm_rp2_bus_ends(void)
 uint64_t
 smlm_i2c_now(void)
 {
-	return (smlm_rp2_now_us());
+	return (smlm_rp2_served_us());
 }
 
 /*

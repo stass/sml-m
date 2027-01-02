@@ -1,0 +1,13 @@
+item(id: :i2c_part_bounds_a_low_clock, title: "An I2C part with a bound of its own on a low clock can let go of an exchange that an erase of the flash falls into", severity: :low) {
+  serves(criterion: "0.1: values kept without power").
+  body(text: """
+    While the RP2040 erases its flash for a kept value no handler feeds the I2C controller, which
+    holds the clock low once its queue is empty, for 45 ms typically and 400 ms at the longest
+    (design 23, "Work under way in an operation"). The bus's own bounds count no time of the span, so
+    a part that waits answers as ever. A part that resets its interface when the clock stays low, as
+    SMBus parts do after some tens of milliseconds, acknowledges no further byte, or leaves the data
+    line high, and a reply that is being read then ends in ones, which the program takes for the
+    part's. A first save of a start and every sixteenth behind it have an erase.
+  """).
+  idea(name: :no_erase_beside_an_exchange, claim: "An erase that waits for the end of the exchange at the wire, and no longer than a turn of the bus, 50 ms, keeps every part's answer whole and holds no save off for ever; a loop that reads an SMBus part without pause beside saves, with and without the wait, settles whether any part of ours needs it", verdict: :untested, evidence: "").
+}
