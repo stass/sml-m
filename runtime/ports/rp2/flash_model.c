@@ -8,7 +8,7 @@
  * A flash that is memory (flash_model.h).  It holds each step to what the chip asks: no
  * read while the flash does not answer, by the DMA neither, every interrupt masked for
  * that time, the watchdog fed so that its period covers it, the cache emptied before
- * reading in place goes on, and no byte outside the range touched.
+ * reading in place goes on, and no byte outside the two ranges touched.
  */
 
 #include <stdio.h>
@@ -22,8 +22,11 @@
 
 enum {
 	UNIT_BYTES = SMLM_RP2_FLASH_PAGES * SMLM_RP2_FLASH_PAGE_BYTES,
-	RANGE_BYTES = SMLM_RP2_FLASH_UNITS * UNIT_BYTES,
-	FLASH_BYTES = FLASH_BLOCK_RANGE + RANGE_BYTES + FLASH_BLOCK_RANGE,
+	/* Of the store's range and the rows' behind it, and of what lies on either side. */
+	KEPT_BYTES = FLASH_BLOCK_ROWS - FLASH_BLOCK_STORE +
+	    SMLM_RP2_FLASH_ROWS_UNITS * UNIT_BYTES,
+	SIDE_BYTES = FLASH_BLOCK_STORE,
+	FLASH_BYTES = SIDE_BYTES + KEPT_BYTES + SIDE_BYTES,
 };
 
 /* The flash, and what its cache holds of it. */
@@ -37,7 +40,7 @@ flash_model_t flash_model;
 void
 flash_model_begin(void)
 {
-	for (uint32_t i = 0; i < FLASH_BLOCK_RANGE; i++)
+	for (uint32_t i = 0; i < SIDE_BYTES; i++)
 		flash[i] = flash[FLASH_BYTES - 1 - i] = (uint8_t)(i % 253);
 	memcpy(cache, flash, sizeof(cache));
 }
@@ -45,10 +48,10 @@ flash_model_begin(void)
 void
 flash_model_need_rest_untouched(void)
 {
-	for (uint32_t i = 0; i < FLASH_BLOCK_RANGE; i++)
+	for (uint32_t i = 0; i < SIDE_BYTES; i++)
 		need(flash[i] == (uint8_t)(i % 253) &&
 		    flash[FLASH_BYTES - 1 - i] == (uint8_t)(i % 253),
-		    "a byte outside the range has changed");
+		    "a byte outside the ranges has changed");
 }
 
 void
@@ -119,9 +122,9 @@ take(uint32_t offset, uint32_t bytes, uint32_t unit, uint32_t us)
 	need(!answers, "a command to a flash that is read in place");
 	need(flash_model.masked, "an interrupt is on in the span");
 	need(offset % unit == 0 && bytes % unit == 0, "a part of a unit");
-	need(offset >= FLASH_BLOCK_RANGE && bytes <= RANGE_BYTES &&
-	    offset - FLASH_BLOCK_RANGE <= RANGE_BYTES - bytes,
-	    "a place outside the range");
+	need(offset >= SIDE_BYTES && bytes <= KEPT_BYTES &&
+	    offset - SIDE_BYTES <= KEPT_BYTES - bytes,
+	    "a place outside the ranges");
 	flash_model.now += us;
 	need(flash_model.now - flash_model.fed < SMLM_CHIP_FEED_PERIOD_US,
 	    "the watchdog ends an operation");

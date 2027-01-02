@@ -10,7 +10,8 @@
 #   fetched.  The stage 2's setup stays the only flash command, so a loaded
 #   image's bytes never change while the firmware runs.  One that its build names
 #   as writing flash (--writes-flash) links the port's own operations (flash.h), whose
-#   places all lie in the range that keeps values, and still no other.
+#   places all lie in the two ranges that the board keeps without power, and still no
+#   other.
 #
 # flash_span  In such a firmware the function that runs while the flash answers no
 #   read lies in SRAM, with every function that it calls by name, theirs too, and no

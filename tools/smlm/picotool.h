@@ -6,9 +6,10 @@
 
 /*
  * The commands that smlm gives picotool, and the readers of what it answers.
- * picotool_command() is the only maker of such a command: every one that
- * erases or writes names an explicit range inside the chip's app slot, none names the
- * memory that is written once, and
+ * picotool_command(), and for the chip's range for rows picotool_read_rows() and
+ * picotool_erase_rows(), are the only makers of such a command: every one that
+ * erases or writes names an explicit range inside the chip's app slot or a unit of the
+ * rows' range, none names the memory that is written once, and
  * every one that touches a device names that device alone.
  */
 
@@ -63,6 +64,17 @@ struct picotool_command {
  */
 bool	picotool_command(picotool_command_t *out, picotool_act_t act,
     const usb_device_t *device, const char *path, size_t size);
+
+/*
+ * The commands on the range in which an RP2040 keeps rows, whose units are counted from
+ * 0: the read of count units from first on into the file at path, which then has as many
+ * bytes, and the erase of one unit.  False, and no command, for a unit that is not in the
+ * range, for a device that is no RP2040 in its loader, and for a path that is too long.
+ */
+bool	picotool_read_rows(picotool_command_t *c, const usb_device_t *device,
+    uint32_t first, uint32_t count, const char *path);
+bool	picotool_erase_rows(picotool_command_t *c, const usb_device_t *device,
+    uint32_t unit);
 
 /* Whether the answer to PICOTOOL_VERSION names PICOTOOL_FLOOR or later. */
 bool	picotool_version_fits(const tool_output_t *answer);

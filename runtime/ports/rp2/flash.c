@@ -5,7 +5,7 @@
  */
 
 /*
- * Erases and writes the range of the flash that keeps values (flash.h).
+ * Erases and writes the ranges of the flash that a board keeps without power (flash.h).
  *
  * While the chip works, the flash answers no read, so nothing may read it from the way
  * out of reading in place to the way back.  That is one function, flash_span, which lies
@@ -43,23 +43,39 @@ typedef struct work {
 } work_t;
 
 /*
- * The one function that makes an offset in the flash of a unit's and a page's number:
- * false, with nothing said, for pages that are not all in one unit of the range.
+ * The one function that makes an offset in the flash of a range and of a unit's and a
+ * page's number in it: false, with nothing said, for pages that are not all in one unit
+ * of that range.
  */
 static bool
-place(uint32_t unit, uint32_t page, uint32_t count, uint32_t *offset)
+place(smlm_rp2_flash_range_t range, uint32_t unit, uint32_t page,
+    uint32_t count, uint32_t *offset)
 {
-#ifndef SMLM_RP2_SEED_FLASH_UNIT_BEYOND
-	if (unit >= SMLM_RP2_FLASH_UNITS)
-		return (false);
+	uint32_t from = 0, units = 0;
+
+	switch (range) {
+	case SMLM_RP2_FLASH_STORE:
+		from = FLASH_BLOCK_STORE;
+#ifndef SMLM_RP2_SEED_FLASH_OTHER_BOUND
+		units = SMLM_RP2_FLASH_STORE_UNITS;
 #else
-	if (unit > SMLM_RP2_FLASH_UNITS)
-		return (false);
+		/* Seeded fault: the store is held to the rows' bound. */
+		units = SMLM_RP2_FLASH_ROWS_UNITS;
 #endif
-	if (page >= SMLM_RP2_FLASH_PAGES || count == 0 ||
+		break;
+	case SMLM_RP2_FLASH_ROWS:
+		from = FLASH_BLOCK_ROWS;
+		units = SMLM_RP2_FLASH_ROWS_UNITS;
+		break;
+	}
+#ifdef SMLM_RP2_SEED_FLASH_UNIT_BEYOND
+	/* Seeded fault: a unit behind the range's last passes for one of it. */
+	units++;
+#endif
+	if (unit >= units || page >= SMLM_RP2_FLASH_PAGES || count == 0 ||
 	    count > SMLM_RP2_FLASH_PAGES - page)
 		return (false);
-	*offset = FLASH_BLOCK_RANGE + (unit * SMLM_RP2_FLASH_PAGES + page) *
+	*offset = from + (unit * SMLM_RP2_FLASH_PAGES + page) *
 	    SMLM_RP2_FLASH_PAGE_BYTES;
 	return (true);
 }
@@ -128,20 +144,20 @@ carry_out(const work_t *work, uint32_t *masked_us)
 }
 
 bool
-smlm_rp2_flash_read(uint32_t unit, uint32_t page, smlm_rp2_page_t *to,
-    uint32_t count)
+smlm_rp2_flash_read(smlm_rp2_flash_range_t range, uint32_t unit, uint32_t page,
+    smlm_rp2_page_t *to, uint32_t count)
 {
 	uint32_t offset;
 
-	if (!place(unit, page, count, &offset))
+	if (!place(range, unit, page, count, &offset))
 		return (false);
 	memcpy(to, flash_block_uncached(offset), count * sizeof(*to));
 	return (true);
 }
 
 smlm_rp2_flash_done_t
-smlm_rp2_flash_write(uint32_t unit, uint32_t page, const smlm_rp2_page_t *from,
-    uint32_t count)
+smlm_rp2_flash_write(smlm_rp2_flash_range_t range, uint32_t unit, uint32_t page,
+    const smlm_rp2_page_t *from, uint32_t count)
 {
 	smlm_rp2_flash_done_t done = { .end = SMLM_RP2_FLASH_REFUSED };
 	work_t work = {
@@ -149,7 +165,7 @@ smlm_rp2_flash_write(uint32_t unit, uint32_t page, const smlm_rp2_page_t *from,
 		.source = (const uint8_t *)from,
 	};
 
-	if (!place(unit, page, count, &work.offset) ||
+	if (!place(range, unit, page, count, &work.offset) ||
 	    !flash_block_lasts(from) || !carry_out(&work, &done.masked_us))
 		return (done);
 #ifndef SMLM_RP2_SEED_FLASH_NOT_COMPARED
@@ -163,7 +179,7 @@ smlm_rp2_flash_write(uint32_t unit, uint32_t page, const smlm_rp2_page_t *from,
 }
 
 smlm_rp2_flash_done_t
-smlm_rp2_flash_erase(uint32_t unit)
+smlm_rp2_flash_erase(smlm_rp2_flash_range_t range, uint32_t unit)
 {
 	smlm_rp2_flash_done_t done = { .end = SMLM_RP2_FLASH_REFUSED };
 	work_t work = {
@@ -171,7 +187,7 @@ smlm_rp2_flash_erase(uint32_t unit)
 		.bytes = SMLM_RP2_FLASH_PAGES * SMLM_RP2_FLASH_PAGE_BYTES,
 	};
 
-	if (!place(unit, 0, SMLM_RP2_FLASH_PAGES, &work.offset) ||
+	if (!place(range, unit, 0, SMLM_RP2_FLASH_PAGES, &work.offset) ||
 	    !carry_out(&work, &done.masked_us))
 		return (done);
 	done.end = SMLM_RP2_FLASH_DONE;

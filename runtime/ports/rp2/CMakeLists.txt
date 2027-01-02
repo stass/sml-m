@@ -773,10 +773,15 @@ smlm_rp2_link(rp2040_console test_console.c console 30000000)
 smlm_rp2_bound(rp2040_console)
 smlm_rp2_looks_figures(rp2040_looks engine)
 
-# The operations on the range that keeps values, on the board.
+# The operations on each of the ranges that the board keeps without power, on the board.  The
+# rows' has units enough for more than a minute of erases at the flash's longest.
 smlm_rp2_link(rp2040_flash test_flash.c console 30000000)
-smlm_rp2_writes_flash(rp2040_flash)
-smlm_rp2_bound(rp2040_flash)
+smlm_rp2_link(rp2040_flash_rows test_flash.c console 120000000
+    SMLM_TEST_FLASH_ROWS)
+foreach(name IN ITEMS flash flash_rows)
+	smlm_rp2_writes_flash(rp2040_${name})
+	smlm_rp2_bound(rp2040_${name})
+endforeach()
 # The Pico's half of the rig that cuts its power (cut/README.md), and its seed, which writes
 # a byte more than it was asked for.
 foreach(name IN ITEMS cut_pico seed_cut_spills)

@@ -88,7 +88,7 @@ static uint64_t sent_by_pico, damaged;
 static uint8_t flash[PICO_FLASH_BYTES];
 static uint32_t noise = 1;
 /* The pages of a unit whose erase was cut read anew at each look. */
-static bool loose[SMLM_RP2_FLASH_UNITS];
+static bool loose[SMLM_RP2_FLASH_STORE_UNITS];
 
 static uint32_t
 chance(void)
@@ -301,7 +301,7 @@ flash_block_erase(const flash_block_t *, uint32_t offset, uint32_t bytes)
 
 	if (done == 0)
 		return;
-	loose[(offset - FLASH_BLOCK_RANGE) / bytes] = done < 1024;
+	loose[(offset - FLASH_BLOCK_STORE) / bytes] = done < 1024;
 	for (uint32_t i = 0; i < bytes; i++)
 		flash[offset + i] |= done == 1024 ? 0xff : (uint8_t)chance();
 }
@@ -329,11 +329,11 @@ flash_block_enter(const flash_block_t *)
 const void *
 flash_block_uncached(uint32_t offset)
 {
-	const uint32_t unit = (offset - FLASH_BLOCK_RANGE) / 4096;
+	const uint32_t unit = (offset - FLASH_BLOCK_STORE) / 4096;
 
 	look();
 	if (loose[unit])
-		flash[FLASH_BLOCK_RANGE + unit * 4096 + chance() % 4096] =
+		flash[FLASH_BLOCK_STORE + unit * 4096 + chance() % 4096] =
 		    (uint8_t)chance();
 	return (flash + offset);
 }

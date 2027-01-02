@@ -89,8 +89,8 @@ depth(bool erases)
 	memset(&page, 0xff, sizeof(page));
 	for (volatile uint8_t *p = smlm_rp2_stack_limit; p < end; p++)
 		*p = PAINT;
-	done = erases ? smlm_rp2_flash_erase(0) :
-	    smlm_rp2_flash_write(0, 0, &page, 1);
+	done = erases ? smlm_rp2_flash_erase(SMLM_RP2_FLASH_STORE, 0) :
+	    smlm_rp2_flash_write(SMLM_RP2_FLASH_STORE, 0, 0, &page, 1);
 	while (deepest < end && *deepest == PAINT)
 		deepest++;
 	return (done.end == SMLM_RP2_FLASH_DONE ?

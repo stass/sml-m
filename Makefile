@@ -74,7 +74,7 @@ comma = ,
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-ocaml archive-begun check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts check-tried page-module page-compiler page-node page-parts page-notices web check-page-compiler board-entries check-pins check-web fetch fetch-web fetch-browsers fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-writers zephyr-nrf54l15-programs \
-	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load cut-pico board-host-smlm \
+	board-nrf54l15 board-alif-hp board-rp2040 board-rp2040-load board-rp2040-rows cut-pico board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
 
@@ -222,6 +222,8 @@ help:
 	@echo '                           CUTTER_CONFIG=)'
 	@echo 'make board-rp2040-load     the slowest load of a full slot on a board'
 	@echo '                           (RP2040_BOARD=kb2040 or pico, RP2040_CONFIG=)'
+	@echo 'make board-rp2040-rows     the range for rows, through the loader of an'
+	@echo '                           RP2040 (RP2040_CONFIG=)'
 	@echo 'Build output: $(BUILD) (set BUILD= to move it)'
 
 check:
@@ -2476,6 +2478,17 @@ rp2040_load = \
 board-rp2040-load: build-rp2040 board-host-smlm
 	mkdir -p '$(BOARD_LOGS)'
 	$(call rp2040_load,$(RP2040_BOARD))
+
+# The range in which an RP2040 keeps rows, written by a test's firmware and then read and
+# erased through the chip's loader by the commands that smlm makes: with no wire.  What the
+# range held is lost.
+board-rp2040-rows: build-rp2040 board-host-smlm
+	mkdir -p '$(BOARD_LOGS)'
+	$(CMAKE) --build '$(BUILD)/runtime/board-host' --target rows_board
+	$(RUBY) tools/board/rp2040_rows.rb --config '$(RP2040_CONFIG)' \
+	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2' --logs '$(BOARD_LOGS)' \
+	    --rows-board '$(BUILD)/runtime/board-host/rows_board' \
+	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h'
 
 # Cycles of compiled benchmark programs on a board, under each dispatch
 # strategy: ROUNDS runs of each strategy's firmware, the strategies

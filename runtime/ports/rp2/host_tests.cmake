@@ -100,15 +100,16 @@ foreach(seed_case IN ITEMS "" "SEED_CHANCE_UNBOUNDED|a wait past the limit"
 	endif()
 endforeach()
 
-# Over a flash that is memory (flash_model.c): the operations on the range that keeps
-# values (flash.c), with seeds that leave the interrupts on, let one unit more through,
-# feed no watchdog, keep what the cache held, go on without the way back to reading in
-# place, compare nothing behind a write, and begin beside a transfer of the DMA that reads
-# the flash; and the store's operations in the passes of a loop (keep.c), with a seed that
-# takes a write that reads back otherwise for done.
+# Over a flash that is memory (flash_model.c): the operations on the ranges that a board
+# keeps (flash.c), with seeds that leave the interrupts on, let one unit more through, hold
+# the store's range to the rows' bound, feed no watchdog, keep what the cache held, go on
+# without the way back to reading in place, compare nothing behind a write, and begin beside
+# a transfer of the DMA that reads the flash; and the store's operations in the passes of a
+# loop (keep.c), with a seed that takes a write that reads back otherwise for done.
 foreach(seed_case IN ITEMS "flash_range" "keep"
     "flash_range|SEED_FLASH_UNMASKED|an interrupt is on in the span"
-    "flash_range|SEED_FLASH_UNIT_BEYOND|a place outside the range"
+    "flash_range|SEED_FLASH_UNIT_BEYOND|a place outside the ranges"
+    "flash_range|SEED_FLASH_OTHER_BOUND|an erase past the range is not refused"
     "flash_range|SEED_FLASH_UNFED|the watchdog ends an operation"
     "flash_range|SEED_FLASH_CACHE_KEPT|the cache holds what the flash held"
     "flash_range|SEED_FLASH_NO_RETURN|interrupts are on before the flash is read in place"

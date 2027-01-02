@@ -41,13 +41,13 @@ const uint64_t smlm_rp2_run_deadline_us = SMLM_RP2_RUN_DEADLINE_US;
 enum {
 	UNIT_BYTES = SMLM_RP2_FLASH_PAGES * SMLM_RP2_FLASH_PAGE_BYTES,
 	BLOCK_BYTES = 0x10000,
-	RANGE_END = PICO_RANGE + SMLM_RP2_FLASH_UNITS * UNIT_BYTES,
+	RANGE_END = PICO_RANGE + SMLM_RP2_FLASH_STORE_UNITS * UNIT_BYTES,
 };
 
 /* The pages to write, and what a unit reads as. */
 static smlm_rp2_page_t loaded[SMLM_RP2_FLASH_PAGES];
 static smlm_rp2_page_t seen[SMLM_RP2_FLASH_PAGES];
-static uint32_t first[SMLM_RP2_FLASH_UNITS][SMLM_RP2_FLASH_PAGES];
+static uint32_t first[SMLM_RP2_FLASH_STORE_UNITS][SMLM_RP2_FLASH_PAGES];
 
 /* The lines of the answer that is being given. */
 static uint32_t said;
@@ -163,13 +163,15 @@ operate(bool erases, uint32_t unit, uint32_t page, uint32_t count)
 	memset(seen, 0xff, sizeof(seen[0]));
 	seen[0].bytes[0] = 0;
 	if (!erases)
-		(void)smlm_rp2_flash_write(unit, page + count, seen, 1);
+		(void)smlm_rp2_flash_write(SMLM_RP2_FLASH_STORE, unit,
+		    page + count, seen, 1);
 #endif
 	mark(CUT_MARK_LEAD);
 	cut_wait(CUT_LEAD_US);
 	mark(CUT_MARK_BEGINS);
-	done = erases ? smlm_rp2_flash_erase(unit) :
-	    smlm_rp2_flash_write(unit, page, loaded, count);
+	done = erases ? smlm_rp2_flash_erase(SMLM_RP2_FLASH_STORE, unit) :
+	    smlm_rp2_flash_write(SMLM_RP2_FLASH_STORE, unit, page, loaded,
+	    count);
 	mark(CUT_MARK_ENDED);
 	end = cut_put_text(line, ends[done.end]);
 	end = cut_put_hex(end, done.masked_us, 8);
@@ -183,7 +185,8 @@ tell_unit(uint32_t unit, bool is_first)
 	char line[8 + SMLM_RP2_FLASH_PAGES * 9], *end;
 	uint32_t *const known = first[unit];
 
-	(void)smlm_rp2_flash_read(unit, 0, seen, SMLM_RP2_FLASH_PAGES);
+	(void)smlm_rp2_flash_read(SMLM_RP2_FLASH_STORE, unit, 0, seen,
+	    SMLM_RP2_FLASH_PAGES);
 	end = cut_put_text(line, "t ");
 	end = cut_put_hex(end, unit, 2);
 	for (uint32_t page = 0; page < SMLM_RP2_FLASH_PAGES; page++) {
@@ -227,7 +230,7 @@ tell_range(uint32_t readings)
 {
 	said = 0;
 	for (uint32_t i = 0; i < readings; i++)
-		for (uint32_t unit = 0; unit < SMLM_RP2_FLASH_UNITS; unit++) {
+		for (uint32_t unit = 0; unit < SMLM_RP2_FLASH_STORE_UNITS; unit++) {
 			smlm_rp2_feed();
 			tell_unit(unit, i == 0);
 		}
@@ -261,7 +264,7 @@ tell_page(uint32_t unit, uint32_t page)
 {
 	char line[2 * SMLM_RP2_FLASH_PAGE_BYTES + 8], *end;
 
-	if (!smlm_rp2_flash_read(unit, page, seen, 1)) {
+	if (!smlm_rp2_flash_read(SMLM_RP2_FLASH_STORE, unit, page, seen, 1)) {
 		say_text("refused");
 		return;
 	}

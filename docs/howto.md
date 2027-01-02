@@ -5951,12 +5951,17 @@ Run from repo root.
   board. Armv6-M in the bound: 36-byte exception frame, `add pc, rN` = a
   switch, `bl` into its own function = a long jump, thunks followed by the
   address they pop.
-* Erase + write of the RP2040's range for kept values: `runtime/ports/rp2/flash.{h,c}` over the chip's
+* Erase + write of the RP2040's two kept ranges (store, rows; a caller names one + a unit's number): `runtime/ports/rp2/flash.{h,c}` over the chip's
   `rp2040/flash_block.h` (ROM routines, stage 2 from a copy); host tests `rp2_flash_range*`
-  (`test_flash_range.c` over `flash_model.{h,c}`, flash = memory); board firmware `rp2040_flash`
-  (`test_flash.c`). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
+  (`test_flash_range.c` over `flash_model.{h,c}`, flash = memory); board firmwares `rp2040_flash`,
+  `rp2040_flash_rows` (`test_flash.c`, one range each). A firmware links them only w/ CMake property `SMLM_WRITES_FLASH`
   (`smlm_rp2_writes_flash`), else link check says `no_flash_routine`; w/ it `flash_span` wants the
-  span + all it calls in SRAM. Range = `store_range` in `spec/slot`.
+  span + all it calls in SRAM. Ranges = `store_range`, `rows_range` in `spec/slot`.
+* Rows' range through the loader: `tools/smlm/picotool.c` `picotool_read_rows` / `picotool_erase_rows`,
+  both over `rows_range`, the one place w/ its addresses (seed `rows_beyond`). On a board: `make
+  board-rp2040-rows RP2040_CONFIG=F BOARD_LOGS=DIR` = `tools/board/rp2040_rows.rb` (runs a test
+  firmware, then reads + erases w/ the commands of `tools/smlm/test/rows_board.c`, and holds the
+  slot, the keys' units + the store's range to what they were); host test `rows_board_check`.
 * Kept values on a Pico: `runtime/ports/rp2/keep.{h,c}` carries out what `store_range.h` names;
   `ready.c` runs the engine through its `smlm_rp2_keep_run`, if built w/ `SMLM_READY_KEEPS` (the Pico's
   firmware; `smlm_rp2_may_keep` links it all). Host test `rp2_keep` (`test_keep.c`), board firmware

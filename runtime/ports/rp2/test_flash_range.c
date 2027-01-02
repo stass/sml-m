@@ -5,7 +5,7 @@
  */
 
 /*
- * The operations on the range that keeps values (flash.c) over a flash that is memory
+ * The operations on the ranges that a board keeps (flash.c) over a flash that is memory
  * (flash_model.h), which holds each step to what the chip asks.
  */
 
@@ -27,6 +27,18 @@ enum {
 	PAGE_US = FLASH_MODEL_PAGE_US,
 };
 
+/* Each range with the count of its units. */
+static const struct {
+	smlm_rp2_flash_range_t	range;
+	uint32_t		units;
+} ranges[] = {
+	/* A unit past the last of the rows' is none that the board keeps. */
+	{ SMLM_RP2_FLASH_ROWS, SMLM_RP2_FLASH_ROWS_UNITS },
+	{ SMLM_RP2_FLASH_STORE, SMLM_RP2_FLASH_STORE_UNITS },
+};
+
+enum { RANGES = sizeof(ranges) / sizeof(ranges[0]) };
+
 /* The byte i of the page page of unit in the turn turn of this test. */
 static uint8_t
 byte_of(uint32_t turn, uint32_t unit, uint32_t page, uint32_t i)
@@ -43,21 +55,38 @@ fill(smlm_rp2_page_t *pages, uint32_t count, uint32_t turn, uint32_t unit,
 			pages[p].bytes[i] = byte_of(turn, unit, page + p, i);
 }
 
-/* Each unit erased and filled in writes of count pages, and read back. */
+/* The range at index in ranges has what the turn turn wrote. */
 static void
-check_range(uint32_t turn, uint32_t count)
+check_holds(uint32_t index, uint32_t turn)
 {
 	static smlm_rp2_page_t pages[SMLM_RP2_FLASH_PAGES];
 	static smlm_rp2_page_t read[SMLM_RP2_FLASH_PAGES];
 
-	for (uint32_t unit = 0; unit < SMLM_RP2_FLASH_UNITS; unit++) {
-		smlm_rp2_flash_done_t done = smlm_rp2_flash_erase(unit);
+	for (uint32_t unit = 0; unit < ranges[index].units; unit++) {
+		fill(pages, SMLM_RP2_FLASH_PAGES, turn, unit, 0);
+		need(smlm_rp2_flash_read(ranges[index].range, unit, 0, read,
+		    SMLM_RP2_FLASH_PAGES) &&
+		    memcmp(read, pages, sizeof(read)) == 0,
+		    "a unit does not hold what was written");
+	}
+}
+
+/* Each unit of the range at index erased and filled in writes of count pages. */
+static void
+check_range(uint32_t index, uint32_t turn, uint32_t count)
+{
+	static smlm_rp2_page_t pages[SMLM_RP2_FLASH_PAGES];
+	static smlm_rp2_page_t read[SMLM_RP2_FLASH_PAGES];
+	const smlm_rp2_flash_range_t range = ranges[index].range;
+
+	for (uint32_t unit = 0; unit < ranges[index].units; unit++) {
+		smlm_rp2_flash_done_t done = smlm_rp2_flash_erase(range, unit);
 
 		need(done.end == SMLM_RP2_FLASH_DONE, "an erase did not end");
 		need(done.masked_us == ERASE_US,
 		    "the length of an erase's span is not counted");
-		need(smlm_rp2_flash_read(unit, 0, read, SMLM_RP2_FLASH_PAGES),
-		    "a unit of the range is not read");
+		need(smlm_rp2_flash_read(range, unit, 0, read,
+		    SMLM_RP2_FLASH_PAGES), "a unit of the range is not read");
 		for (uint32_t i = 0; i < UNIT_BYTES; i++)
 			need(read[i / SMLM_RP2_FLASH_PAGE_BYTES]
 			    .bytes[i % SMLM_RP2_FLASH_PAGE_BYTES] == 0xff,
@@ -65,7 +94,8 @@ check_range(uint32_t turn, uint32_t count)
 		for (uint32_t page = 0; page < SMLM_RP2_FLASH_PAGES;
 		    page += count) {
 			fill(pages, count, turn, unit, page);
-			done = smlm_rp2_flash_write(unit, page, pages, count);
+			done = smlm_rp2_flash_write(range, unit, page, pages,
+			    count);
 			need(done.end == SMLM_RP2_FLASH_DONE,
 			    "a write did not end");
 			need(done.masked_us == count * PAGE_US,
@@ -73,23 +103,23 @@ check_range(uint32_t turn, uint32_t count)
 			need(!flash_model.masked, "interrupts stay masked");
 		}
 	}
-	for (uint32_t unit = 0; unit < SMLM_RP2_FLASH_UNITS; unit++) {
-		fill(pages, SMLM_RP2_FLASH_PAGES, turn, unit, 0);
-		need(smlm_rp2_flash_read(unit, 0, read, SMLM_RP2_FLASH_PAGES) &&
-		    memcmp(read, pages, sizeof(read)) == 0,
-		    "a unit does not hold what was written");
-	}
+	check_holds(index, turn);
 	flash_model_need_rest_untouched();
 }
 
-/* A place past the range is refused, and the flash is asked for nothing. */
+/*
+ * A place past the range at index is refused, and the flash is asked for nothing: also one
+ * that lies in the other range.
+ */
 static void
-check_refusals(void)
+check_refusals(uint32_t index)
 {
-	static const struct {
+	const smlm_rp2_flash_range_t range = ranges[index].range;
+	const uint32_t units = ranges[index].units;
+	const struct {
 		uint32_t	unit, page, count;
 	} past[] = {
-		{ SMLM_RP2_FLASH_UNITS, 0, 1 },
+		{ units, 0, 1 },
 		{ UINT32_MAX, 0, 1 },
 		{ UINT32_MAX / UNIT_BYTES + 1, 0, 1 },
 		{ 0, SMLM_RP2_FLASH_PAGES, 1 },
@@ -97,48 +127,62 @@ check_refusals(void)
 		{ 0, 0, 0 },
 		{ 0, 0, SMLM_RP2_FLASH_PAGES + 1 },
 		{ 0, SMLM_RP2_FLASH_PAGES - 1, 2 },
+		{ units - 1, SMLM_RP2_FLASH_PAGES - 1, 2 },
 		{ 0, 1, UINT32_MAX },
 		{ 1, 0, UINT32_MAX / SMLM_RP2_FLASH_PAGE_BYTES + 2 },
 	};
 	static smlm_rp2_page_t page;
 	const uint32_t before = flash_model.sent;
 
-	need(smlm_rp2_flash_erase(SMLM_RP2_FLASH_UNITS).end ==
-	    SMLM_RP2_FLASH_REFUSED, "an erase past the range is not refused");
+	need(smlm_rp2_flash_erase(range, units).end == SMLM_RP2_FLASH_REFUSED,
+	    "an erase past the range is not refused");
 	for (size_t i = 0; i < sizeof(past) / sizeof(past[0]); i++) {
-		need(!smlm_rp2_flash_read(past[i].unit, past[i].page, &page,
-		    past[i].count), "a read past the range is not refused");
-		need(smlm_rp2_flash_write(past[i].unit, past[i].page, &page,
-		    past[i].count).end == SMLM_RP2_FLASH_REFUSED,
+		need(!smlm_rp2_flash_read(range, past[i].unit, past[i].page,
+		    &page, past[i].count), "a read past the range is not refused");
+		need(smlm_rp2_flash_write(range, past[i].unit, past[i].page,
+		    &page, past[i].count).end == SMLM_RP2_FLASH_REFUSED,
 		    "a write past the range is not refused");
 	}
-	need(smlm_rp2_flash_erase(UINT32_MAX).end == SMLM_RP2_FLASH_REFUSED,
-	    "an erase past the range is not refused");
-	need(smlm_rp2_flash_write(0, 0,
-	    (const smlm_rp2_page_t *)flash_block_uncached(FLASH_BLOCK_RANGE),
+	need(smlm_rp2_flash_erase(range, UINT32_MAX).end ==
+	    SMLM_RP2_FLASH_REFUSED, "an erase past the range is not refused");
+	need(smlm_rp2_flash_write(range, 0, 0,
+	    (const smlm_rp2_page_t *)flash_block_uncached(FLASH_BLOCK_STORE),
 	    1).end == SMLM_RP2_FLASH_REFUSED,
 	    "pages that lie in flash are not refused");
-	need(smlm_rp2_flash_write(0, 0, nullptr, 1).end ==
+	need(smlm_rp2_flash_write(range, 0, 0, nullptr, 1).end ==
 	    SMLM_RP2_FLASH_REFUSED, "a write of no pages is not refused");
 	need(flash_model.sent == before, "a refused operation reached the flash");
+}
+
+/* How an erase of a unit of the store's range ends, and a write of a page of it. */
+static smlm_rp2_flash_end_t
+erase_unit(uint32_t unit)
+{
+	return (smlm_rp2_flash_erase(SMLM_RP2_FLASH_STORE, unit).end);
+}
+
+static smlm_rp2_flash_end_t
+write_page(uint32_t unit, uint32_t page)
+{
+	static const smlm_rp2_page_t zeros;
+
+	return (smlm_rp2_flash_write(SMLM_RP2_FLASH_STORE, unit, page, &zeros,
+	    1).end);
 }
 
 /* A bit that no write clears, and a mask that the caller had. */
 static void
 check_comparison_and_mask(void)
 {
-	static smlm_rp2_page_t page;
 	uint32_t before;
 
-	need(smlm_rp2_flash_erase(3).end == SMLM_RP2_FLASH_DONE,
-	    "an erase did not end");
+	need(erase_unit(3) == SMLM_RP2_FLASH_DONE, "an erase did not end");
 	flash_model.sticks = 0x10;
-	need(smlm_rp2_flash_write(3, 0, &page, 1).end == SMLM_RP2_FLASH_DIFFERS,
+	need(write_page(3, 0) == SMLM_RP2_FLASH_DIFFERS,
 	    "a write that the flash did not take passes for done");
 	flash_model.sticks = 0;
 	before = save_and_disable_interrupts();
-	need(smlm_rp2_flash_write(3, 1, &page, 1).end == SMLM_RP2_FLASH_DONE,
-	    "a write did not end");
+	need(write_page(3, 1) == SMLM_RP2_FLASH_DONE, "a write did not end");
 	need(flash_model.masked, "an operation let on the interrupts that its caller masked");
 	restore_interrupts(before);
 }
@@ -147,17 +191,14 @@ check_comparison_and_mask(void)
 static void
 check_beside_dma(void)
 {
-	static smlm_rp2_page_t page;
 	const uint32_t before = flash_model.sent;
 
 	flash_model.dma_reads = true;
-	need(smlm_rp2_flash_erase(3).end == SMLM_RP2_FLASH_REFUSED &&
-	    smlm_rp2_flash_write(3, 2, &page, 1).end ==
-	    SMLM_RP2_FLASH_REFUSED && flash_model.sent == before,
+	need(erase_unit(3) == SMLM_RP2_FLASH_REFUSED &&
+	    write_page(3, 2) == SMLM_RP2_FLASH_REFUSED && flash_model.sent == before,
 	    "an operation beside a reading transfer is not refused");
 	flash_model.dma_reads = false;
-	need(smlm_rp2_flash_write(3, 2, &page, 1).end == SMLM_RP2_FLASH_DONE,
-	    "a write did not end");
+	need(write_page(3, 2) == SMLM_RP2_FLASH_DONE, "a write did not end");
 }
 
 int
@@ -167,23 +208,28 @@ main(void)
 
 	flash_model_begin();
 
-	check_range(1, 1);
-	need(smlm_rp2_held_us == flash_model.now,
-	    "the time in which no handler ran is not counted");
-	check_range(2, 4);
-	check_range(3, SMLM_RP2_FLASH_PAGES);
-	check_refusals();
+	for (uint32_t i = 0; i < RANGES; i++) {
+		check_range(i, 1, 1);
+		need(smlm_rp2_held_us == flash_model.now,
+		    "the time in which no handler ran is not counted");
+		check_range(i, 2, 4);
+		check_range(i, 3 + i, SMLM_RP2_FLASH_PAGES);
+	}
+	for (uint32_t i = 0; i < RANGES; i++)
+		check_refusals(i);
+	/* What one range was given is where it was, behind all that the other was. */
+	for (uint32_t i = 0; i < RANGES; i++)
+		check_holds(i, 3 + i);
 	check_comparison_and_mask();
 	check_beside_dma();
 	flash_model_need_rest_untouched();
 	/* The loop that fed the watchdog last did so most of a period ago. */
 	flash_model.now = flash_model.fed + SMLM_CHIP_FEED_PERIOD_US - ERASE_US / 2;
-	need(smlm_rp2_flash_erase(0).end == SMLM_RP2_FLASH_DONE,
-	    "an erase did not end");
+	need(erase_unit(0) == SMLM_RP2_FLASH_DONE, "an erase did not end");
 
 	flash_model.now = smlm_rp2_run_deadline_us;
 	before = flash_model.sent;
-	need(smlm_rp2_flash_erase(0).end == SMLM_RP2_FLASH_REFUSED &&
+	need(erase_unit(0) == SMLM_RP2_FLASH_REFUSED &&
 	    flash_model.sent == before, "an erase that no feed covers is not refused");
 	return (0);
 }

@@ -111,14 +111,11 @@ add_write(picotool_command_t *c, const usb_device_t *device, uint32_t from,
 	    add_address(c, range.from) && add_device(c, device));
 }
 
+/* The erase of range, which slot_range() or rows_range() made. */
 static bool
-add_erase(picotool_command_t *c, const usb_device_t *device, uint32_t from,
-    size_t size, unsigned seconds)
+add_erase(picotool_command_t *c, const usb_device_t *device, range_t range)
 {
-	range_t range;
-
-	return (slot_range(from, size, &range) &&
-	    begin(c, "erase", seconds) && add(c, "-r") &&
+	return (begin(c, "erase", 15) && add(c, "-r") &&
 	    add_address(c, range.from) && add_address(c, range.to) &&
 	    add_device(c, device));
 }
@@ -128,6 +125,7 @@ picotool_command(picotool_command_t *out, picotool_act_t act,
     const usb_device_t *device, const char *path, size_t size)
 {
 	picotool_command_t *const c = out;
+	range_t range;
 
 	c->count = c->used = 0;
 	switch (act) {
@@ -144,8 +142,9 @@ picotool_command(picotool_command_t *out, picotool_act_t act,
 		    SMLM_SLOT_LINE_BYTES) && add(c, path) &&
 		    add_device(c, device));
 	case PICOTOOL_ERASE_HEADER:
-		return (add_erase(c, device, SMLM_SLOT_RP2040_HEADER_ADDRESS,
-		    SMLM_SLOT_RP2040_ERASE_BYTES, 15));
+		return (slot_range(SMLM_SLOT_RP2040_HEADER_ADDRESS,
+		    SMLM_SLOT_RP2040_ERASE_BYTES, &range) &&
+		    add_erase(c, device, range));
 	case PICOTOOL_WRITE_IMAGE:
 		return (add_write(c, device, SMLM_SLOT_RP2040_IMAGE_ADDRESS,
 		    path, size, 60));
@@ -161,6 +160,56 @@ picotool_command(picotool_command_t *out, picotool_act_t act,
 		return (begin(c, "reboot", 10) && add_device(c, device));
 	}
 	return (false);
+}
+
+/*
+ * The bytes of count units of the rows' range from first on: the one place that makes
+ * an address of a unit's number.  False for a unit that is not in the range, and for a
+ * device whose chip has none, which the loader's product number tells.
+ */
+static bool
+rows_range(const usb_device_t *device, uint32_t first, uint32_t count,
+    range_t *out)
+{
+#ifndef SMLM_BOARD_SEED_ROWS_BEYOND
+	const uint32_t units = SMLM_SLOT_RP2040_ROWS_UNITS;
+#else
+	/* Seeded fault: a unit more, where a Pico W's Bluetooth keys lie. */
+	const uint32_t units = SMLM_SLOT_RP2040_ROWS_UNITS + 1;
+#endif
+
+	if (device->product != USB_PRODUCT_LOADER || count == 0 ||
+	    first >= units || count > units - first)
+		return (false);
+	out->from = SMLM_SLOT_RP2040_ROWS_ADDRESS +
+	    first * SMLM_SLOT_RP2040_ERASE_BYTES;
+	out->to = out->from + count * SMLM_SLOT_RP2040_ERASE_BYTES;
+	return (true);
+}
+
+bool
+picotool_read_rows(picotool_command_t *c, const usb_device_t *device,
+    uint32_t first, uint32_t count, const char *path)
+{
+	range_t range;
+
+	c->count = c->used = 0;
+	return (rows_range(device, first, count, &range) &&
+	    begin(c, "save", 60) && add(c, "-r") &&
+	    add_address(c, range.from) && add_address(c, range.to) &&
+	    add(c, path) && add(c, "-t") && add(c, "bin") &&
+	    add_device(c, device));
+}
+
+bool
+picotool_erase_rows(picotool_command_t *c, const usb_device_t *device,
+    uint32_t unit)
+{
+	range_t range;
+
+	c->count = c->used = 0;
+	return (rows_range(device, unit, 1, &range) &&
+	    add_erase(c, device, range));
 }
 
 /* A number of at most four digits at *at, which it passes over. */

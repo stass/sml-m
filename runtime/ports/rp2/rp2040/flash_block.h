@@ -38,8 +38,9 @@
 #define	FLASH_BLOCK_IN_SRAM	gnu::section(".time_critical.flash")
 #endif
 
-/* The offset in the flash of the range that keeps values. */
-#define	FLASH_BLOCK_RANGE	(SMLM_SLOT_RP2040_STORE_ADDRESS - XIP_BASE)
+/* The offsets in the flash of the two ranges that a board keeps without power. */
+#define	FLASH_BLOCK_STORE	(SMLM_SLOT_RP2040_STORE_ADDRESS - XIP_BASE)
+#define	FLASH_BLOCK_ROWS	(SMLM_SLOT_RP2040_ROWS_ADDRESS - XIP_BASE)
 
 /*
  * What the boot ROM erases by where the range is large and lies on its boundary: a block

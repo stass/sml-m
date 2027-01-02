@@ -2339,6 +2339,72 @@ test_command_ranges(smlm_unit_t *unit)
 	}
 }
 
+/* A word of a command is an address of the flash. */
+static bool
+is_address(const char *word, uint32_t address)
+{
+	char text[16];
+
+	snprintf(text, sizeof(text), "0x%08x", (unsigned)address);
+	return (strcmp(word, text) == 0);
+}
+
+/*
+ * The commands on the rows' range (spec/slot, cases/rows_requests.dl): whole units of it
+ * to read, one to erase, and nothing for a unit outside it or for another chip.
+ */
+static void
+test_rows_commands(smlm_unit_t *unit)
+{
+	enum {
+		FROM = SMLM_SLOT_RP2040_ROWS_ADDRESS,
+		UNITS = SMLM_SLOT_RP2040_ROWS_UNITS,
+		END = FROM + UNITS * ERASE_BYTES,
+	};
+	static const struct {
+		uint32_t	first, count;
+	} past[] = { { 0, UNITS + 1 }, { UNITS, 1 }, { UNITS - 1, 2 }, { 1, UNITS },
+	    { 0, 0 }, { UNITS, 0 }, { UINT32_MAX, 1 }, { 1, UINT32_MAX },
+	    { UINT32_MAX / ERASE_BYTES + 1, 1 } };
+	static const uint32_t products[] = { USB_PRODUCT_RP2350_LOADER,
+	    USB_PRODUCT_RUNNING };
+	usb_device_t device = { .bus = 2, .address = 5,
+	    .product = USB_PRODUCT_LOADER };
+	picotool_command_t c;
+	char path[PICOTOOL_TEXT];
+
+	SMLM_CHECK(unit, picotool_read_rows(&c, &device, 0, UNITS, "/x"));
+	SMLM_CHECK(unit, c.count == 12 && c.argv[12] == NULL &&
+	    strcmp(c.argv[1], "save") == 0 && is_address(c.argv[3], FROM) &&
+	    is_address(c.argv[4], END) && strcmp(c.argv[5], "/x") == 0 &&
+	    strcmp(after(c.argv, "--bus"), "2") == 0 &&
+	    strcmp(after(c.argv, "--address"), "5") == 0);
+	SMLM_CHECK(unit, picotool_read_rows(&c, &device, UNITS - 1, 1, "/x") &&
+	    is_address(c.argv[3], END - ERASE_BYTES) &&
+	    is_address(c.argv[4], END));
+	SMLM_CHECK(unit, picotool_erase_rows(&c, &device, UNITS - 1) &&
+	    strcmp(c.argv[1], "erase") == 0 &&
+	    is_address(c.argv[3], END - ERASE_BYTES) &&
+	    is_address(c.argv[4], END));
+	SMLM_CHECK(unit, picotool_erase_rows(&c, &device, 0) &&
+	    is_address(c.argv[3], FROM) &&
+	    is_address(c.argv[4], FROM + ERASE_BYTES));
+
+	for (size_t i = 0; i < sizeof(past) / sizeof(past[0]); i++)
+		SMLM_CHECK(unit, !picotool_read_rows(&c, &device,
+		    past[i].first, past[i].count, "/x"));
+	SMLM_CHECK(unit, !picotool_erase_rows(&c, &device, UNITS));
+	SMLM_CHECK(unit, !picotool_erase_rows(&c, &device, UINT32_MAX));
+	memset(path, 'x', sizeof(path) - 1);
+	path[sizeof(path) - 1] = '\0';
+	SMLM_CHECK(unit, !picotool_read_rows(&c, &device, 0, UNITS, path));
+	for (size_t i = 0; i < 2; i++) {
+		device.product = (uint16_t)products[i];
+		SMLM_CHECK(unit, !picotool_read_rows(&c, &device, 0, 1, "/x"));
+		SMLM_CHECK(unit, !picotool_erase_rows(&c, &device, 0));
+	}
+}
+
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_load),
 	SMLM_UNIT_CASE(test_load_from_loader),
@@ -2381,6 +2447,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_found_words),
 	SMLM_UNIT_CASE(test_command_names),
 	SMLM_UNIT_CASE(test_command_ranges),
+	SMLM_UNIT_CASE(test_rows_commands),
 };
 
 int

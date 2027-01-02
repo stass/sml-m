@@ -5,11 +5,12 @@
  */
 
 /*
- * The port's operations on the range of the flash that keeps values without power
- * (flash.c): a read, a write of a run of whole pages within one erase unit, and an erase
- * of a unit.  A place is a unit's and a page's number, never an address, and a place past
- * the range is refused before the flash is asked for anything.  What the pages hold, and
- * how many of them belong together, is the caller's alone.
+ * The port's operations on the two ranges of the flash that a board keeps without power
+ * (flash.c), the store's and the rows': a read, a write of a run of whole pages within one
+ * erase unit, and an erase of a unit.  A place is a range, a unit of it and a page by their
+ * numbers, never an address, and a place past its range is refused before the flash is
+ * asked for anything.  What the pages hold, and how many of them belong together, is the
+ * caller's alone.
  *
  * An erase turns every bit of a unit to one.  A page takes one write behind an erase of
  * its unit; that no page is written twice is the caller's to keep.
@@ -36,8 +37,14 @@ enum {
 	SMLM_RP2_FLASH_PAGE_BYTES = SMLM_CHIP_SLOT(WRITE_BYTES),
 	SMLM_RP2_FLASH_PAGES = SMLM_CHIP_SLOT(ERASE_BYTES) /
 	    SMLM_RP2_FLASH_PAGE_BYTES,		/* in a unit */
-	SMLM_RP2_FLASH_UNITS = SMLM_CHIP_SLOT(STORE_UNITS),
+	SMLM_RP2_FLASH_STORE_UNITS = SMLM_CHIP_SLOT(STORE_UNITS),
+	SMLM_RP2_FLASH_ROWS_UNITS = SMLM_CHIP_SLOT(ROWS_UNITS),
 };
+
+typedef enum smlm_rp2_flash_range {
+	SMLM_RP2_FLASH_STORE,
+	SMLM_RP2_FLASH_ROWS,
+} smlm_rp2_flash_range_t;
 
 typedef struct smlm_rp2_page {
 	uint8_t	bytes[SMLM_RP2_FLASH_PAGE_BYTES];
@@ -63,14 +70,16 @@ typedef struct smlm_rp2_flash_done {
 
 /*
  * Reads count pages from page on, each from the flash itself and not from its cache, so
- * that two reads are two looks at the memory.  False for a place past the range.
+ * that two reads are two looks at the memory.  False for a place past its range.
  */
-bool	smlm_rp2_flash_read(uint32_t unit, uint32_t page, smlm_rp2_page_t *to,
-	    uint32_t count);
+bool	smlm_rp2_flash_read(smlm_rp2_flash_range_t range, uint32_t unit,
+	    uint32_t page, smlm_rp2_page_t *to, uint32_t count);
 
-smlm_rp2_flash_done_t	smlm_rp2_flash_write(uint32_t unit, uint32_t page,
+smlm_rp2_flash_done_t	smlm_rp2_flash_write(smlm_rp2_flash_range_t range,
+			    uint32_t unit, uint32_t page,
 			    const smlm_rp2_page_t *from, uint32_t count);
 
-smlm_rp2_flash_done_t	smlm_rp2_flash_erase(uint32_t unit);
+smlm_rp2_flash_done_t	smlm_rp2_flash_erase(smlm_rp2_flash_range_t range,
+			    uint32_t unit);
 
 #endif /* !SMLM_RP2_FLASH_H */

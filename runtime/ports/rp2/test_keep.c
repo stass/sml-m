@@ -191,9 +191,10 @@ main(void)
 	static smlm_rp2_page_t unit[SMLM_RP2_FLASH_PAGES];
 
 	flash_model_begin();
-	for (uint32_t i = 0; i < SMLM_RP2_FLASH_UNITS; i++)
-		need(smlm_rp2_flash_erase(i).end == SMLM_RP2_FLASH_DONE &&
-		    smlm_rp2_flash_read(i, 0, unit, SMLM_RP2_FLASH_PAGES),
+	for (uint32_t i = 0; i < SMLM_RP2_FLASH_STORE_UNITS; i++)
+		need(smlm_rp2_flash_erase(SMLM_RP2_FLASH_STORE, i).end ==
+		    SMLM_RP2_FLASH_DONE && smlm_rp2_flash_read(
+		    SMLM_RP2_FLASH_STORE, i, 0, unit, SMLM_RP2_FLASH_PAGES),
 		    "an erase did not end");
 	flash_model.sent = flash_model.reads = 0;
 	check_a_start(&board);

@@ -36,12 +36,16 @@ bool		uart_block_room(uint32_t uart);
 void		uart_block_send(uint32_t uart, uint8_t byte);
 bool		uart_block_busy(uint32_t uart);
 
-/* The Pico's flash, smaller than a real one, with the range inside. */
+/*
+ * The Pico's flash, smaller than a real one, with the store's range inside.  The rows' lies
+ * past it: the rig has no operation on that one.
+ */
 #define	FLASH_BLOCK_IN_SRAM	gnu::cold
 enum {
-	FLASH_BLOCK_RANGE = 2 * 4096,
-	PICO_RANGE = FLASH_BLOCK_RANGE,
+	FLASH_BLOCK_STORE = 2 * 4096,
+	PICO_RANGE = FLASH_BLOCK_STORE,
 	PICO_FLASH_BYTES = 0x20000,
+	FLASH_BLOCK_ROWS = PICO_FLASH_BYTES,
 };
 typedef struct flash_block {
 	bool	is_fetched;
