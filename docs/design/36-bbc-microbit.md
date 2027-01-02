@@ -47,7 +47,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **`MICROPHONE` is the board's own microphone**, a `Samples.input` at the pad 0.05 (section 53). The pad that feeds it and lights the red LED beside it is the driver's, and no entry names it.
 
-**Left out**: the logo.
+**`LOGO`, `TOUCH0`, `TOUCH1` and `TOUCH2` feel a finger**, each a `Touch.pad` (sections 13 and 53): the logo at the pad 1.04, which no contact has, and the three rings. The board has a resistor of 10 megohms to the supply at each of the four, and at no other contact [H80], so no other is one. Each is one pad and no more, so that the table refuses a ring's touch beside whatever else is bound there, with both names, and nothing else beside it: no look takes the converter, a unit of waves or one of the five timers. The touch has the third counter of the slow clock, which neither the kernel nor the radio's controller has [H53, `dts/arm/nordic/nrf52833.dtsi`, `rtc2`], one wire inside the chip and one of its eight watchers of a pad's edge.
 
 ## The I2C buses
 

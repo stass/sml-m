@@ -543,11 +543,16 @@ A word that a group shares could lock others out of it. Bluetooth has a field fo
 
 **The entries are `LOGO`, `TOUCH0`, `TOUCH1` and `TOUCH2`, of the kind `Touch.pad`**, which has one operation: `Touch.down` answers whether a finger is there. Its watch tells of a change. It is no `Pin.input`: an input reads a level, drives nothing and interrupts once for each read (section 13), and this pad is pulled low by the board again and again, and what it answers is a judgment. A program loses nothing by that, since `Button.step` and `Button.pressed` take a yes or a no from whoever gives it.
 
-`TOUCH0` and `P0` are two names of one pad, so a program has one of them, and a wave, a voltage and a serial line on a ring exclude its touch in the same way. A ring that is felt is for a finger, a wire or a fruit, and not for a part that drives it: the board pulls against such a part for some microseconds at each look. At a holder's end the looks stop and the pad is let go.
+`TOUCH0` and `P0` are two names of one pad, so a program has one of them, and a wave, a voltage and a serial line on a ring exclude its touch in the same way. A ring that is felt is for a finger, a wire or a fruit, and not for a part that drives it: the board pulls against such a part for two thousandths of a second at each look. At a holder's end the looks stop and the pad is let go.
 
-- **The port looks at each bound pad a hundred times a second**, and a program that names none pays nothing. A look needs no timer of the chip, of which none is free: an interrupt notes the processor's own count of cycles. A pad that has not risen within the look's time counts as touched, and as unknown if it never has.
-- **A late interrupt only makes a time longer, so the shortest of three looks is believed.** That is meant against the radio's handler. A touch is to be known within 30 ms, which the board has to show.
-- **The pad's own time is learned and never asked for.** It is the shortest that was seen, and rises slowly where the air grows damp. So a finger that is there at the start is seen once it has left and come again.
+- **The pads have their turns**, four in a round of 9 ms, one for each, also where fewer are felt. A pad is held low for the turn before its own, in which a finger on it is emptied too, and let go at the start of its own. So one pad at a time is timed. A pad that nobody asks for has no turn, and a program that names none pays nothing.
+- **The chip times a look by itself**: a wire inside it stops a counter as the pad comes up, and a handler reads the counter when the turn is over. No timer is free for that, and none is needed. The slow clock has a third counter beside the kernel's and the radio's, with steps of 31 µs, and it goes on while the processor sleeps, as the processor's own count of cycles does not [H87, 4.1 and 6.20]. The makers take an untouched logo to be up within 219 µs, by a figure that is the same for every board [A4], so a pad's own time is some steps, and a finger has to add five at the least, or half of it and two where that is more.
+- **An interrupt as the pad comes up would not do.** A handler of the radio's may hold it up for a thousandth of a second, which looks like a finger. Of three looks the shortest is then right only while such handlers are rare: in a flood that takes a quarter of the processor, three in a row are late once in some seconds.
+- **The shortest of three looks is believed all the same**, against the hum of the supply, which a person brings to the pad: it can hold one down for a look, or lift one. So a finger is there once three looks in a row say so, and gone once three in a row say that. By that count a touch is known within 30 ms, which the board has to show. A handler that is late adds its lateness, and a look that the hum spoils a round.
+- **What begins a touch is two steps more than what ends one.** Two looks at a steady pad differ by a step, so with one limit for both, a finger whose time lies at it would come and go by turns. As a touch ends, the pad's own time is no shorter than the looks that ended it, so a finger that stayed until it was taken for the pad is told once.
+- **A pad that is not up by the end of its turn counts as touched** where it had a finger's time, and as unknown if it never was up: `down` answers `false` of it. In a turn that late handlers cut short it may have had less, and then it is not looked at: nothing is learned and nothing told. A person who holds `GND` and touches a ring keeps it low for as long as that.
+- **The next pad waits a turn longer where the last one came up as its turn ended**, since the wire's stop takes effect up to a step and a half later, and would undo the start of the next one's time. That adds a turn to the round.
+- **The pad's own time is learned and never asked for.** It is the shortest that three looks in a row did not pass, and grows by a step where the looks of 37 seconds were longer, as in air that grows damp, or behind a banana that was clipped on. A look that was not counts against 64 of them and no more, so that one which the hum lifts now and then does not keep the time too short for good. So a finger that is there at the start is seen once it has left and come again, and one that stays is taken for a part of the pad in the end, behind two minutes to half an hour, by how much it adds. A pad whose own time is above 1.5 ms feels nothing.
 
 How much longer a finger makes it, through a banana plug or an orange too, and what the supply's hum does on a cable, is for the board to say (tracker `microbit_touch_unfelt`).
 
@@ -585,7 +590,9 @@ The number has no unit, and which one is a room in the evening has to be tried. 
 | The speaker for sounds and a wave on `P2`, or the speaker for tones | No: one unit of the chip (section 36). Refused at the load, with both names |
 | `RADIO` and `BLUETOOTH` | Yes: one radio, whose controller puts them in turn |
 | Texts and voice messages in one program | Yes: two lines and two fields |
-| A touch on a ring and anything else on it | No: one pad |
+| A touch on a ring and anything else on it: a level, a wave, a voltage, a serial line, a part's select, pulses | No: one pad. Refused at the load, with both names |
+| A touch on one ring and anything on the other two, or on `P2` and the speaker | Yes: a look takes nothing of the converter's, of the recorder's or of the units of waves |
+| The logo and the rings | Yes, all four: each has its turn |
 | Light and the LEDs | Only so: it is the LEDs' process that measures |
 
 None of the six takes a timer of the chip, of which the console, the serial line and the radio's controller have all five (section 36).
@@ -608,6 +615,7 @@ None of the six takes a timer of the chip, of which the console, the serial line
 
 ## Failure handling
 
+- **A pad that something holds** is no fault that can be told. Held high, it is not touched, and counts as touched for a minute or two once it is let go. Held low from the start, it is not touched, since it never was up; held low from some later moment on, it is, for up to half an hour.
 - **No microphone answers**, since none can: silence is the lowest figure. A recording of a dead one is silence.
 - **A process that is late for longer than its free room lasts** loses samples. The recording is shorter by them, `take` says how many, and `record` says it with a line of the log.
 - **A message that is lost** is told to nobody. Whoever needs an answer sends one.
@@ -659,7 +667,8 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | The firmware, for both, on this board | 3.4 KB of RAM and 9 KB of flash more than before, with what section 36 leaves out for it; without that 8.2 and 28 |
 | A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board, and 21,600 on the one that hears it while it comes; 0.5 s on the air in 2.7 s. By the denser codec 100 blocks, 8,800 bytes, 2 s |
 | A block of a voice | One copy into the room, one into the data of the advertisement and one into Zephyr, each time that it is sent; on the other side one from Zephyr's report into the room, and one into the heap the first time alone |
-| Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
+| Arena, for a touched pad, a compass | 24 bytes; 88 bytes for each part on the bus |
+| A touched pad | While a program feels one or more: 440 interrupts of the kernel's clock in a second, and none of the pad's |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
 | The denser codec | 3.3 KB of flash, in every firmware with a microphone or a loudspeaker. Arena: 180 bytes with a microphone and 350 with a speaker, also in a program that does not name it. While a frame is coded some 610 bytes of the handlers' stack, 320 more than by IMA ADPCM; with the radio's two ranks above it, each at its deepest, some 1,630 of that stack's 2,048, by the firmware's machine code and not by a board |
 | A message | Of ours, one copy into the room, one into the data of the advertisement and one into Zephyr, for all six together; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |
