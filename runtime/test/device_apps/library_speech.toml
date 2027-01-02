@@ -1,0 +1,5 @@
+libraries = ["sound"]
+
+[[process]]
+entry = "main"
+heap_space_bytes = 8192

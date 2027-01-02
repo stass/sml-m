@@ -10,7 +10,9 @@ structure = "Samples"
 # send lends the room of one block, and what its callback wrote is accepted as a block,
 # however short it is, and plays behind what was accepted before.  Busy: no block is
 # free.  sendRecorded does so for one block of recorded speech, as the input's take lends
-# it, which plays for as long as it was spoken; any other bytes are accepted as nothing.
+# it, which plays for as long as it was spoken; any other bytes, none among them, are accepted
+# as nothing.  A block by gsm is played on from the one before it, and as the first of a
+# recording behind a cut, samples, and bytes that are no such block.
 # cut drops every accepted sample that the hardware does not have yet.  over
 # answers Ok when all that was accepted has left the chip and the output is at rest, with
 # the count of gaps that the sound had since the last cut, and Busy until then.  Each of them is Busy too from the end of a holder until its end
@@ -27,7 +29,7 @@ default_end = "finish"
 
 [kind.output.operations]
 send = { form = "fill", price = 4, errors = { Busy = [] } }
-sendRecorded = { form = "fill", price = 9, errors = { Busy = [] } }
+sendRecorded = { form = "fill", price = 13, errors = { Busy = [] } }
 cut = { form = "call", price = 1, errors = { Busy = [] } }
 over = { form = "call", results = ["i32"], price = 1, errors = { Busy = [] } }
 
@@ -45,8 +47,12 @@ over = { form = "call", results = ["i32"], price = 1, errors = { Busy = [] } }
 # record begins a recording of so many thousandths of a second, in the place of one before,
 # and behind its end the input rests by itself.  Range: the number is below zero.
 #
-# take lends the oldest block of the recording, some hundredths of a second of speech in the
-# form that an output's sendRecorded takes.  The input has room for eight.  Empty: the next
+# The codec makes the recording's blocks, each of some hundredths of a second: adpcm, whose
+# blocks stand alone, or gsm, which holds a good twice as much speech in the same bytes, a
+# little rougher, and is played from the first block of a recording on.
+#
+# take lends the oldest block of the recording, which an output's sendRecorded takes as it is,
+# by either codec.  The input has room for eight.  Empty: the next
 # one is not there yet, and a watch tells when it is.  Lost: so many samples, 8,000 to a
 # second, are missing here, as the room was full or the hardware was not served in time.
 # Over: the recording is at its end and all of it was taken, or none was begun.
@@ -55,6 +61,9 @@ over = { form = "call", results = ["i32"], price = 1, errors = { Busy = [] } }
 [kind.input]
 ends = ["drop"]
 default_end = "drop"
+
+[kind.input.parameters]
+codec = { words = ["adpcm", "gsm"], default = "adpcm" }
 
 [kind.input.operations]
 listen = { form = "call", arguments = ["i32"], price = 1, errors = { Range = [] } }

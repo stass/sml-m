@@ -1,0 +1,9 @@
+libraries = ["microphone", "sound"]
+
+[devices]
+microphone = { at = "MICROPHONE", codec = "gsm" }
+speaker = "SPEAKER"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 50000

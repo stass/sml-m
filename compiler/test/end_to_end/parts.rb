@@ -346,7 +346,9 @@ PLAYS = {
   # Four seconds are 132 blocks and a part of one.
   "recording.md" => [
     all(example("say_again"), says_it_again(2, 3, 133, lines: 60_000)),
-    says_it_again(1, 2, 1, lines: 60_000)
+    says_it_again(1, 2, 1, lines: 60_000),
+    # Twenty seconds by the denser codec.
+    says_it_again(0, 1, 500, lines: 200_000)
   ],
   "sounds.md" => [
     RUNS,

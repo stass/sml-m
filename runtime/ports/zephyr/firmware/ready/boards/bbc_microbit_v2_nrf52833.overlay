@@ -122,9 +122,16 @@ smlm_console: &uart0 {
 	status = "reserved";
 };
 
-/* The converter of the contacts that measure a voltage, and of the microphone. */
+/*
+ * The converter of the contacts that measure a voltage, and of the microphone, whose handler
+ * works for a thousandth of a second at a time while it records, so the others go first: the
+ * radio's among them, which plans its next packet in one.  Only the handler of the contacts'
+ * edges waits for it, whose rank it has: a rank of its own below that one would let one more
+ * handler stand on the handlers' stack.
+ */
 &adc {
 	status = "reserved";
+	interrupts = <7 5>;
 };
 
 /* What this firmware leaves alone: the sensors' drivers and the chip's own USB. */

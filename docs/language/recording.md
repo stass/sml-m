@@ -85,7 +85,8 @@ you can do with a [sound](sounds.md) you can do with what was said:
 
 To send it elsewhere, take it apart: `Sound.blocks said` is the list of its blocks, each up to 124 bytes with up to 30
 thousandths of a second of speech, and `Sound.ofBlocks` makes a sound of such a list again. Each block can be heard by
-itself, so one that got lost on its way costs no more than its own piece.
+itself, so one that got lost on its way costs no more than its own piece. `Sound.samplesOf block` says how long one lasts, in
+samples of which a second has 8,000.
 
 It is meant to be as clear as a telephone, which has as many samples in a second.
 
@@ -116,14 +117,46 @@ a = { at = "A", pull = "up" }
 The function is asked some thirty times a second. What was heard in the last hundredths of a second before you let go is
 left out.
 
+## Twice as long
+
+One word in the project file makes a recording take less than half of the memory: `codec = "gsm"`, in the microphone's line.
+This program listens for 20 seconds and says them again:
+
+```toml
+libraries = ["microphone", "sound"]
+
+[devices]
+microphone = { at = "MICROPHONE", codec = "gsm" }
+speaker = "SPEAKER"
+```
+
+```sml
+fun main {microphone : Microphone.microphone, speaker : Sound.speaker} =
+  Sound.play (speaker, Microphone.record (microphone, 20000))
+```
+
+Nothing else changes, neither in the program nor in the speaker's line. GSM is what mobile phones used for many years. It is
+made for voices: speech is somewhat rougher than without the word, and music or a whistle much. Write no `codec`, or
+`codec = "adpcm"`, if what you record is short or no voice. The board also works harder for it, about an eighth of its time
+while it listens. If the lights of the LEDs tremble meanwhile, that is why.
+
+A sound may have recordings of both sorts in it, and each is played as it was made. A block by `gsm` is 65 bytes and lasts 40
+thousandths of a second. It is not heard by itself: it says what is new behind the block before it, so keep the blocks of a
+recording together and in their order. If one is missing, put a `Sound.tone (0, 40)` in its place. The voice is right again
+some hundredths of a second behind it.
+
+Nobody has heard such a recording from a board yet.
+
 ## How much fits
 
-A second of speech takes about 4,800 bytes of the memory of the process that keeps it. When a program with a microphone and
+A second of speech takes about 4,800 bytes of the memory of the process that keeps it, or 2,200 with `codec = "gsm"`. When a program with a microphone and
 a speaker starts, `smlm run` says how much that would be in all:
 
 ```text
 Its memory would hold about 12 seconds of recorded speech, if nothing else were in it.
 ```
+
+With `codec = "gsm"` it says about 26, and a recording of 24 fits beside what else the program needs.
 
 - **Everything else takes of it too**: an older recording above all. In `say_again` the last one is still there while the
   new one is recorded, so each can be half as long.

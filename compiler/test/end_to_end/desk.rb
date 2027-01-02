@@ -1110,7 +1110,7 @@ end
 cost = lambda do |program|
   early, late = [1_000, 17_000].map { |stop| games.play("wall", program:, **rolled, stop:) }
   frames = [late, early].map { _1.color_glasses(bus: 0, line: 1).size }.reduce(:-)
-  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_170, bytes: 395, exchanges: 7.7)
+  dear(frames, taken(late, 0).zip(taken(early, 0)).map { _1 - _2 }, steps: 10_160, bytes: 395, exchanges: 7.7)
 end
 cost.call(nil)&.then { games.wrong("wall", _1) }
 turned = { "bat :: ball :: wall)" => "bat :: ball :: (if y mod 8 = 0 then List.rev wall else wall))" }
@@ -1135,7 +1135,7 @@ games.holds("wall", program: one_brick, **won, &wins)
 end
 breaking = games.play("wall", program: one_brick, **won).sounds(5).last.first.first
 before, behind = [breaking - 18, breaking + 18].map { |stop| games.play("wall", program: one_brick, **won, stop:).steps }
-games.wrong("wall, the frame in which it is broken", "it takes #{behind - before} steps") unless (behind - before).between?(1, 28_110)
+games.wrong("wall, the frame in which it is broken", "it takes #{behind - before} steps") unless (behind - before).between?(1, 26_580)
 
 # Hands that hold the board level for two readings of the sensor behind the one of its start, tilt it
 # until the marble is at each of six lights, and then hold it at the top edge until the seventh has

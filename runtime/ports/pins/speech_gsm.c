@@ -31,6 +31,7 @@ enum {
 	EMPHASIS = 28180		/* 0.86 */
 };
 
+/* The values of a quarter in the order of the stream, each in a byte. */
 typedef struct {
 	uint8_t	lag;
 	uint8_t	gain;
@@ -38,12 +39,6 @@ typedef struct {
 	uint8_t	loudest;
 	uint8_t	pulses[PULSES];
 } quarter_t;
-
-/* A frame's values in the order of the stream, each in a byte. */
-typedef struct {
-	uint8_t		ratios[RATIOS];
-	quarter_t	quarters[QUARTERS];
-} frame_t;
 
 /* How a coded loudest pulse scales its quarter. */
 typedef struct {
@@ -72,16 +67,17 @@ static const int16_t mantissa_inverse[] = {
 	29128, 26215, 23832, 21846, 20165, 18725, 17476, 16384
 };
 
-static_assert(sizeof(frame_t) == RATIOS + QUARTERS * sizeof(quarter_t));
 static_assert(sizeof(ratio_bits) == RATIOS &&
     sizeof(quarter_bits) == sizeof(quarter_t));
 static_assert(SMLM_SPEECH_GSM_BLOCK_SAMPLES == 2 * FRAME &&
+    SMLM_SPEECH_GSM_PARTS == 1 + QUARTERS &&
     SMLM_SPEECH_GSM_FRAME_BITS == 8 * (SMLM_SPEECH_GSM_FRAME_BYTES - 1) + 4 &&
     SMLM_SPEECH_GSM_BLOCK_BYTES == 2 * SMLM_SPEECH_GSM_FRAME_BYTES - 1);
 
 /*
- * For size at every level of optimization: at the one for speed it is four times the code
- * for a third less work.
+ * For size at every level of optimization, but for the loops in which the work is: these are
+ * unrolled, which is a fifth more code for a sixth less work to make a frame and a quarter less
+ * to play one.
  */
 #pragma clang attribute push([[clang::minsize]], apply_to = function)
 
@@ -180,6 +176,7 @@ analyzed(int16_t delays[RATIOS], const int16_t reflections[RATIOS], int16_t samp
 {
 	int16_t passed = sample;
 
+#pragma clang loop unroll(full)
 	for (int i = 0; i < RATIOS; i++) {
 		int16_t next = held(delays[i] + times(reflections[i], sample));
 
@@ -194,6 +191,7 @@ analyzed(int16_t delays[RATIOS], const int16_t reflections[RATIOS], int16_t samp
 static int16_t
 synthesized(int16_t delays[RATIOS], const int16_t reflections[RATIOS], int16_t sample)
 {
+#pragma clang loop unroll(full)
 	for (int i = RATIOS - 1; i >= 0; i--) {
 		sample = held(sample - times(reflections[i], delays[i]));
 		if (i < RATIOS - 1)
@@ -270,12 +268,12 @@ add_pulses(smlm_speech_gsm_past_t *past, const quarter_t *coded)
 	    LONGEST_LAG * sizeof(past->residual[0]));
 }
 
-/* The values lie in the stream one behind the other, each with its lowest bit first. */
-static unsigned
-bits_at(size_t at)
+/* Where a part of a frame begins in its block: the filter is part 0, and a quarter each other. */
+static size_t
+bit_of(bool is_second, unsigned part)
 {
-	return (at < RATIOS ? ratio_bits[at] :
-	    quarter_bits[(at - RATIOS) % sizeof(quarter_bits)]);
+	return ((is_second ? SMLM_SPEECH_GSM_FRAME_BITS : 0) + (part == 0 ? 0 :
+	    SMLM_SPEECH_GSM_FILTER_BITS + (part - 1) * SMLM_SPEECH_GSM_A_QUARTER_BITS));
 }
 
 /* ------------------------------------------------------------------ to make a frame */
@@ -313,9 +311,12 @@ correlate(int16_t samples[FRAME], int32_t sums[RATIOS + 1])
 	for (int i = 0; i < FRAME; i++)
 		samples[i] = (int16_t)((samples[i] + ((1 << shift) >> 1)) >> shift);
 	for (int lag = 0; lag <= RATIOS; lag++) {
-		sums[lag] = 0;
+		int32_t sum = 0;
+
+#pragma clang loop unroll_count(4)
 		for (int i = lag; i < FRAME; i++)
-			sums[lag] += samples[i] * samples[i - lag];
+			sum += samples[i] * samples[i - lag];
+		sums[lag] = sum;
 	}
 	/* The loudest sample may come out as the lowest level, as the standard has it. */
 	for (int i = 0; i < FRAME; i++)
@@ -440,6 +441,7 @@ weigh(const int16_t repeated[QUARTER], int16_t quarter[QUARTER])
 	for (int i = 0; i < QUARTER; i++) {
 		int32_t sum = 1 << 12;
 
+#pragma clang loop unroll(full)
 		for (int k = 0; k < TAPS; k++)
 			sum += left[i + k] * weights[k];
 		quarter[i] = held(sum >> 13);
@@ -487,22 +489,21 @@ code_pulses(const int16_t *pulses, quarter_t *coded)
 	}
 }
 
+/*
+ * Puts values into the block from a bit on, one behind the other and each with its lowest bit
+ * first.  What a byte held that it begins is gone.
+ */
 static void
-pack(const frame_t *frame, bool is_second, uint8_t block[SMLM_SPEECH_GSM_BLOCK_BYTES])
+pack(const uint8_t *values, const uint8_t *bits, size_t count, uint8_t *block, size_t at)
 {
-	const uint8_t *values = (const uint8_t *)frame;
-	uint8_t *to = is_second ? &block[SMLM_SPEECH_GSM_FRAME_BYTES - 1] : block;
-	unsigned bits = is_second ? *to & 0xfu : 0;
-	unsigned count = is_second ? 4 : 0;
+	for (size_t i = 0; i < count; at += bits[i++]) {
+		uint8_t *to = &block[at / 8];
+		unsigned value = (unsigned)values[i] << at % 8;
 
-	for (size_t i = 0; i < sizeof(*frame); i++) {
-		bits |= (unsigned)values[i] << count;
-		count += bits_at(i);
-		for (; count >= 8; count -= 8, bits >>= 8)
-			*to++ = (uint8_t)bits;
+		*to = (uint8_t)(at % 8 == 0 ? value : *to | value);
+		if (at % 8 + bits[i] > 8)
+			to[1] = (uint8_t)(value >> 8);
 	}
-	if (count > 0)
-		*to = (uint8_t)bits;
 }
 
 void
@@ -511,56 +512,67 @@ smlm_speech_gsm_encoder_begin(smlm_speech_gsm_encoder_t *encoder)
 	*encoder = (smlm_speech_gsm_encoder_t){ 0 };
 }
 
-size_t
-smlm_speech_gsm_encode(smlm_speech_gsm_encoder_t *encoder, int16_t samples[static FRAME],
-    size_t count, uint8_t block[static SMLM_SPEECH_GSM_BLOCK_BYTES], size_t size)
+/* The filter of a frame, and the residual that it leaves in the place of the samples. */
+static void
+code_filter(smlm_speech_gsm_encoder_t *encoder, int16_t samples[FRAME], uint8_t *block,
+    bool is_second)
 {
-	smlm_speech_gsm_past_t *past = &encoder->past;
+	uint8_t ratios[RATIOS];
+
+	prepare(encoder, samples);
+	find_filter(samples, ratios);
+	filter(&encoder->past, ratios, samples, false);
+	pack(ratios, ratio_bits, RATIOS, block, bit_of(is_second, 0));
+}
+
+static void
+code_quarter(smlm_speech_gsm_past_t *past, int16_t quarter[QUARTER], uint8_t *block, size_t at)
+{
+	quarter_t coded;
+
+	find_lag(past->residual, quarter, &coded);
+	repeat(past, coded.lag, coded.gain);
+	weigh(&past->residual[LONGEST_LAG], quarter);
+	coded.grid = (uint8_t)find_grid(quarter);
+	code_pulses(&quarter[coded.grid], &coded);
+	add_pulses(past, &coded);
+	pack((const uint8_t *)&coded, quarter_bits, sizeof(coded), block, at);
+}
+
+size_t
+smlm_speech_gsm_encode(smlm_speech_gsm_encoder_t *encoder, unsigned part,
+    int16_t samples[static FRAME], size_t count,
+    uint8_t block[static SMLM_SPEECH_GSM_BLOCK_BYTES], size_t size)
+{
 	bool is_second = size == SMLM_SPEECH_GSM_FRAME_BYTES;
-	frame_t frame;
 
 	if (count == 0 || count > FRAME || (size != 0 && !is_second))
 		return (0);
-	for (size_t i = count; i < FRAME; i++)
-		samples[i] = samples[count - 1];
-	prepare(encoder, samples);
-	find_filter(samples, frame.ratios);
-	filter(past, frame.ratios, samples, false);
-	for (int q = 0; q < QUARTERS; q++) {
-		quarter_t *coded = &frame.quarters[q];
-		int16_t *quarter = &samples[q * QUARTER];
-
-		find_lag(past->residual, quarter, coded);
-		repeat(past, coded->lag, coded->gain);
-		weigh(&past->residual[LONGEST_LAG], quarter);
-		coded->grid = (uint8_t)find_grid(quarter);
-		code_pulses(&quarter[coded->grid], coded);
-		add_pulses(past, coded);
+	if (part == 0) {
+		for (size_t i = count; i < FRAME; i++)
+			samples[i] = samples[count - 1];
+		code_filter(encoder, samples, block, is_second);
+		return (0);
 	}
-	pack(&frame, is_second, block);
+	code_quarter(&encoder->past, &samples[(part - 1) * QUARTER], block,
+	    bit_of(is_second, part));
+	if (part < QUARTERS)
+		return (0);
 	return (is_second ? SMLM_SPEECH_GSM_BLOCK_BYTES : SMLM_SPEECH_GSM_FRAME_BYTES);
 }
 
 /* ------------------------------------------------------------------ to play a frame */
 
+/* The values that pack() put there. */
 static void
-unpack(const uint8_t *block, bool is_second, frame_t *frame)
+unpack(const uint8_t *block, size_t at, const uint8_t *bits, size_t count, uint8_t *values)
 {
-	const uint8_t *from = is_second ? &block[SMLM_SPEECH_GSM_FRAME_BYTES - 1] : block;
-	uint8_t *values = (uint8_t *)frame;
-	unsigned bits = is_second ? (unsigned)*from++ >> 4 : 0;
-	unsigned count = is_second ? 4 : 0;
+	for (size_t i = 0; i < count; at += bits[i++]) {
+		unsigned value = block[at / 8];
 
-	for (size_t i = 0; i < sizeof(*frame); i++) {
-		unsigned width = bits_at(i);
-
-		if (count < width) {
-			bits |= (unsigned)*from++ << count;
-			count += 8;
-		}
-		values[i] = (uint8_t)(bits & ((1u << width) - 1));
-		bits >>= width;
-		count -= width;
+		if (at % 8 + bits[i] > 8)
+			value |= (unsigned)block[at / 8 + 1] << 8;
+		values[i] = (uint8_t)(value >> at % 8 & ((1u << bits[i]) - 1));
 	}
 }
 
@@ -578,43 +590,44 @@ smlm_speech_gsm_decoder_begin(smlm_speech_gsm_decoder_t *decoder)
 	*decoder = (smlm_speech_gsm_decoder_t){ .lag = SHORTEST_LAG };
 }
 
-/* 5.3.  A lag that is none, which only a stranger's frame has, is the one before it. */
+/* 5.3.2.  A lag that is none, which only a stranger's frame has, is the one before it. */
 static void
-play(smlm_speech_gsm_decoder_t *decoder, const frame_t *frame, int16_t samples[FRAME])
+play_quarter(smlm_speech_gsm_decoder_t *decoder, const quarter_t *coded,
+    int16_t quarter[QUARTER])
 {
 	smlm_speech_gsm_past_t *past = &decoder->past;
 
-	for (int q = 0; q < QUARTERS; q++) {
-		const quarter_t *coded = &frame->quarters[q];
-
-		if (coded->lag >= SHORTEST_LAG && coded->lag <= LONGEST_LAG)
-			decoder->lag = coded->lag;
-		repeat(past, decoder->lag, coded->gain);
-		add_pulses(past, coded);
-		__builtin_memcpy(&samples[q * QUARTER],
-		    &past->residual[LONGEST_LAG - QUARTER],
-		    QUARTER * sizeof(samples[0]));
-	}
-	filter(past, frame->ratios, samples, true);
-	for (int i = 0; i < FRAME; i++) {
-		past->emphasis = held(samples[i] + times(past->emphasis, EMPHASIS));
-		samples[i] = (int16_t)(held(2 * past->emphasis) & ~7);
-	}
+	if (coded->lag >= SHORTEST_LAG && coded->lag <= LONGEST_LAG)
+		decoder->lag = coded->lag;
+	repeat(past, decoder->lag, coded->gain);
+	add_pulses(past, coded);
+	__builtin_memcpy(quarter, &past->residual[LONGEST_LAG - QUARTER],
+	    QUARTER * sizeof(quarter[0]));
 }
 
 size_t
 smlm_speech_gsm_decode(smlm_speech_gsm_decoder_t *decoder, const uint8_t *block, size_t size,
-    int16_t samples[static SMLM_SPEECH_GSM_BLOCK_SAMPLES])
+    bool is_second, int16_t samples[static FRAME])
 {
-	size_t count = smlm_speech_gsm_samples(size);
+	smlm_speech_gsm_past_t *past = &decoder->past;
+	uint8_t ratios[RATIOS];
 
-	for (size_t at = 0; at < count; at += FRAME) {
-		frame_t frame;
+	if (smlm_speech_gsm_samples(size) <= (is_second ? FRAME : 0))
+		return (0);
+	for (unsigned q = 0; q < QUARTERS; q++) {
+		quarter_t coded;
 
-		unpack(block, at > 0, &frame);
-		play(decoder, &frame, &samples[at]);
+		unpack(block, bit_of(is_second, q + 1), quarter_bits, sizeof(coded),
+		    (uint8_t *)&coded);
+		play_quarter(decoder, &coded, &samples[q * QUARTER]);
 	}
-	return (count);
+	unpack(block, bit_of(is_second, 0), ratio_bits, RATIOS, ratios);
+	filter(past, ratios, samples, true);
+	for (int i = 0; i < FRAME; i++) {
+		past->emphasis = held(samples[i] + times(past->emphasis, EMPHASIS));
+		samples[i] = (int16_t)(held(2 * past->emphasis) & ~7);
+	}
+	return (FRAME);
 }
 
 #pragma clang attribute pop

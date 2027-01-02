@@ -24,6 +24,7 @@
 #include "pins.h"
 #include "refusal_text.h"
 #include "smlm_kind_I2c_device.h"
+#include "smlm_kind_Samples_input.h"
 #include "unit.h"
 
 #ifndef BOARD
@@ -105,7 +106,8 @@ static smlm_err
 smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t other,
     const char *second, char line[], size_t size)
 {
-	/* The kinds of these with parameters: an input, a part of a bus, a strip. */
+	/* The kinds of these with parameters: an input, a part of a bus, a strip, a
+	 * microphone. */
 	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
 	static const int64_t parts[][SMLM_KINDS_PARAMETERS_I2c_device] = {
 		{ 0x48, SMLM_KINDS_DEFAULT_I2c_device_speed },
@@ -114,6 +116,7 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1 };
+	static const int64_t codec[] = { SMLM_KINDS_DEFAULT_Samples_input_codec };
 	const uint32_t kinds[] = { kind, other };
 	smlm_sample_need_t needs[] = {
 		{ .field = "red", .asked = first },
@@ -122,7 +125,7 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	for (uint32_t i = 0; i < sizeof(needs) / sizeof(needs[0]); i++)
 		needs[i].values = kinds[i] == SMLM_KINDS_KIND_ColorLed_strip ?
 		    strip : kinds[i] == SMLM_KINDS_KIND_I2c_device ? parts[i] :
-		    pull;
+		    kinds[i] == SMLM_KINDS_KIND_Samples_input ? codec : pull;
 	return (smlm_load_needs(unit, needs, kinds, 2, line, size));
 }
 

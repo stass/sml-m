@@ -23,7 +23,8 @@ structure Microphone :> sig
   (* Listens for so many thousandths of a second and answers what it heard, which Sound.play
      plays.  The microphone rests behind it.  It begins some hundredths of a second late
      where the microphone was off.  A second takes about 4,800 bytes of the heap of the
-     process, and where it has no more room the process ends with a fault.  If the process
+     process, or 2,200 where the microphone's line of the project file has codec = "gsm", and
+     where it has no more room the process ends with a fault.  If the process
      was kept from its work for a quarter of a second, a piece is missing, and it says so
      with Log.line. *)
   val record : microphone * int -> Sound.sound
@@ -77,7 +78,7 @@ end = struct
         Log.line ("the recording lacks " ^ Int.toString milliseconds ^ " ms: the program was late")
 
   (* Takes what there is of a recording, the newest block first in what it gives, until it
-     is over or is wanted no more.  A block comes every 30 thousandths of a second, and what
+     is over or is wanted no more.  A block comes every 30 or 40 thousandths of a second, and what
      was lost is added up in thousandths too, eight samples each. *)
   fun gather (microphone, isWanted, newest, lost) =
     case Samples.take (microphone, Bytes.copyHeap) of

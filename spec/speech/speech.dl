@@ -190,8 +190,10 @@ gsm_quarter_bits(at: 8, bits: 3).  gsm_quarter_bits(at: 9, bits: 3).  gsm_quarte
 gsm_quarter_bits(at: 12, bits: 3). gsm_quarter_bits(at: 13, bits: 3). gsm_quarter_bits(at: 14, bits: 3). gsm_quarter_bits(at: 15, bits: 3).
 gsm_quarter_bits(at: 16, bits: 3).
 
+constant(name: :gsm_filter_bits, value: f) if f = sum(b) { gsm_ratio_bits(bits: b) }.
+constant(name: :gsm_a_quarter_bits, value: n) if n = sum(b) { gsm_quarter_bits(bits: b) }.
 constant(name: :gsm_frame_bits, value: f + q * n) if
-  f = sum(b) { gsm_ratio_bits(bits: b) }, n = sum(b) { gsm_quarter_bits(bits: b) },
+  constant(name: :gsm_filter_bits, value: f), constant(name: :gsm_a_quarter_bits, value: n),
   constant(name: :gsm_quarters, value: q).
 
 # A block is two frames with no bit between them, and the last one of a recording may be

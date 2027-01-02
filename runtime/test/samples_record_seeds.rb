@@ -16,15 +16,19 @@ SEEDS = {
   # A block that finds room again behind a loss that was not told.
   "loss_passed_over" => { "if (input->lost > 0 || input->kept" => "if (input->kept" },
   "loss_untold" => { "if (input->kept > 0 || input->lost > 0 || input->left == 0)" => "if (input->kept > 0)" },
-  "end_untold" => { "rest(input);\n\ttell_taker(input);" => "rest(input);",
-                    "\tinput->gathered = 0;\n\ttell_taker(input);\n}" => "\tinput->gathered = 0;\n\tif (input->left > 0)\n\t\ttell_taker(input);\n}",
-                    "input->lost > 0 || input->left == 0)" => "input->lost > 0)" },
+  "end_untold" => { "input->lost > 0 || input->left == 0)" => "input->lost > 0)" },
   "drop_untold" => { "forget(input);\n\t\ttell_taker(input);" => "forget(input);" },
   "gathered_uncounted" => { "lose(input, input->gathered + count);" => "lose(input, count);" },
-  "missed_untold" => { "input->gathered = 0;\n\ttell_taker(input);\n\tpass" => "input->gathered = 0;\n\tpass" },
+  "missed_untold" => { ": INT32_MAX;\n\ttell_taker(input);" => ": INT32_MAX;" },
   # A last block that is not full, left out.
-  "end_dropped" => { "if (input->gathered > 0)" => "if (input->gathered == SMLM_SPEECH_BLOCK_SAMPLES)" },
-  "goes_on" => { "\trest(input);\n\ttell_taker(input);" => "\ttell_taker(input);" },
+  "end_dropped" => { "if (input->gathered > 0)" => "if (input->gathered == codec_of(input)->frame)" },
+  "goes_on" => { "finish_work(input);\n\trest(input);" => "finish_work(input);" },
+  # The denser codec: a block that is lost with its second frame, a frame's work in one piece,
+  # and a recording that begins with what the one before left.
+  "frame_dropped" => { "\tfinish_work(input);\n\tlose(" => "\tinput->made = 0;\n\tlose(" },
+  "work_at_once" => { "PARTS_A_RUN = 2" => "PARTS_A_RUN = SMLM_SPEECH_GSM_PARTS" },
+  "encoder_goes_on" => { "smlm_speech_gsm_encoder_begin(&input->speech.dense.encoder)" => "(void)0" },
+  "work_goes_on" => { "\tinput->made = 0;\n\tinput->parts = 0;\n" => "" },
   "loan_lost" => { "input->kept = input->lent ? 1 : 0;" => "input->kept = 0;" },
   "left_blocks" => { "input->kept = input->lent ? 1 : 0;" => "" },
   # The level at which the hardware rests, recorded with a voice until it is known.

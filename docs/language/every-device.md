@@ -241,7 +241,8 @@ of a second in all.
 - `Samples.send (speaker, write)` gives `write` the room of one block. What it wrote plays behind what was sent before. It
   is `Err Samples.Send.Busy` while no block is free.
 - `Samples.sendRecorded (speaker, write)` does the same for one block of recorded speech, as a [microphone](#a-microphone)
-  gives it. Bytes that are no such block are silent and take no time.
+  gives it. Bytes that are no such block are silent and take no time. A block of the microphone's `codec = "gsm"` goes on
+  from the one before it, so send a block of no bytes between two recordings, if nothing else stands there.
 - `Samples.cut speaker` drops what was sent. Up to 16 thousandths of a second of it are still heard.
 - `Samples.over speaker` is `Ok n` when all that was sent has been heard and the speaker is silent, and
   `Err Samples.Over.Busy` until then. `n` counts the gaps since the last `Samples.cut`: how often the speaker had nothing to
@@ -272,10 +273,12 @@ how loud each 8 thousandths of a second were.
   beginning on, and for up to 8 thousandths behind each answer. A watch tells when there is something again.
 - `Samples.record (microphone, 4000)` records for 4,000 thousandths of a second, and then the microphone rests by itself.
   A recording that was still going on is dropped. A number below 0 is `Err Samples.Record.Range`.
-- `Samples.take (microphone, use)` lends `use` the oldest block of the recording that was not taken: up to 124 bytes, which
-  are 30 thousandths of a second. To keep it, copy it: `Samples.take (microphone, Bytes.copyHeap)`. The microphone has room
-  for eight. `Err Samples.Take.Empty` says that the next one is not there yet, and a watch tells when it is.
-  `Err (Samples.Take.Lost n)` says that `n` samples are missing here, of 8,000 in a second: nobody took the blocks in time.
+- `Samples.take (microphone, use)` lends `use` the oldest block of the recording that was not taken: up to 124 bytes,
+  which are 30 thousandths of a second. With `microphone = { at = "MICROPHONE", codec = "gsm" }` it is 65 bytes at the
+  most, which are 40: a good twice as much speech in the same memory, a little rougher. To keep it, copy it:
+  `Samples.take (microphone, Bytes.copyHeap)`. The microphone has room for eight. `Err Samples.Take.Empty` says that
+  the next one is not there yet, and a watch tells when it is. `Err (Samples.Take.Lost n)` says that `n` samples are
+  missing here, of 8,000 in a second: nobody took the blocks in time.
   `Err Samples.Take.Over` says that there is no more.
 
 - When the process ends, the microphone rests, and nothing that it heard is left (`"drop"`).

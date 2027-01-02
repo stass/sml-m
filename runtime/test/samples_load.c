@@ -131,7 +131,7 @@ test_no_speaker_no_byte(smlm_unit_t *unit)
 static void
 test_speaker_takes_its_place(smlm_unit_t *unit)
 {
-	SMLM_CHECK(unit, sizeof(smlm_samples_output_t) < 4096 + 1024 + 180);
+	SMLM_CHECK(unit, sizeof(smlm_samples_output_t) < 4096 + 1024 + 540);
 	smlm_place_each_takes_one(unit, &with_speaker, &lines, COUNT(needs), 0,
 	    sizeof(smlm_samples_output_t));
 }

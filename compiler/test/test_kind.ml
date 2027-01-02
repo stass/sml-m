@@ -244,8 +244,8 @@ let release () =
       ("Packet.messages", "67c728eb148aaeea"); ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");
-      ("Pwm.output", "4c63ee040962afcc"); ("Samples.input", "aa7c0737e2b22049");
-      ("Samples.output", "595f3cfff51c8a36");
+      ("Pwm.output", "4c63ee040962afcc"); ("Samples.input", "1ab0d77b8593f669");
+      ("Samples.output", "4a3d2647438569fa");
       ("Spi.device", "3cdae8134c52cf55"); ("Store.bytes", "10026e9963145626");
       ("Store.number", "0000838de656102f");
       ("Stream.reader", "3764550f262411cc");

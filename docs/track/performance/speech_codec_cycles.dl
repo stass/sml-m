@@ -4,9 +4,9 @@ item(id: :speech_codec_cycles, title: "What a block of speech costs on a micro:b
     processor, about 1 % at 64 MHz, is an estimate from the instruction timings of Arm's manual: the
     flash's wait states and the chip's small cache are not in it
     (records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3). The same holds for the
-    figures of GSM 06.10, whose frame of 20 ms takes some 135,440 instructions to make and 39,960 to
+    figures of GSM 06.10, whose frame of 20 ms takes some 112,280 instructions to make, 33,000 of them in its longest part, and 28,240 to
     play, and of Opus (opus_for_recordings).
   """).
   idea(name: :block_within_a_percent, claim: "To make a block and to play one each take under 1.5 % of a block's 30 ms on the nRF52833, code in flash; the cycle counter around both on a micro:bit settles it", verdict: :untested, evidence: "No board was used.").
-  idea(name: :gsm_frame_within_four_ms, claim: "To make a frame of GSM 06.10 takes under 4 ms of its 20 on the nRF52833, code in flash, so that the converter's next run of 8 ms is fetched in time; the cycle counter around smlm_speech_gsm_encode on a micro:bit settles it. If not, the filter and the search built for speed take a third off for 8 KB of flash", verdict: :untested, evidence: "Counted on QEMU in instructions; some 3 ms by the instruction timings.").
+  idea(name: :gsm_handler_within_a_row, claim: "The handler of a run takes under 1.5 ms on the nRF52833 while it records by GSM 06.10, code in flash, so that a row of the LEDs is lit for no more than half as long again; the cycle counter around smlm_samples_heard on a micro:bit settles it. If not, the search for the lag in two halves makes the parts shorter", verdict: :untested, evidence: "Counted on QEMU: 60,720 instructions at the most; some 1.35 ms by the instruction timings.").
 }

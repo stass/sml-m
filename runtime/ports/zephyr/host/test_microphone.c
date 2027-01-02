@@ -412,8 +412,10 @@ static const smlm_device_t	*microphone;
 static void
 configure(void)
 {
+	static const int64_t codec = SMLM_KINDS_DEFAULT_Samples_input_codec;
+
 	memset(&place, 0, sizeof(place));
-	microphone->configure(microphone->state, microphone->ready, &place, NULL, NULL,
+	microphone->configure(microphone->state, microphone->ready, &place, &codec, NULL,
 	    SMLM_KINDS_END_Samples_input_drop);
 }
 

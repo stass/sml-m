@@ -37,6 +37,12 @@
 /* A driver of Zephyr's for it would take it too. */
 BUILD_ASSERT(DT_NODE_HAS_STATUS(CONVERTER, reserved),
     "the converter is reserved in the devicetree");
+BUILD_ASSERT(DT_IRQ(CONVERTER, priority) == DT_IRQ(DT_NODELABEL(gpiote), priority),
+    "a handler that codes speech has the lowest rank that another one has");
+#ifdef CONFIG_BT_CTLR_ULL_LOW_PRIO
+BUILD_ASSERT(DT_IRQ(CONVERTER, priority) > CONFIG_BT_CTLR_ULL_LOW_PRIO,
+    "a handler that codes speech lets the radio's in");
+#endif
 
 static NRF_SAADC_Type *const converter = (NRF_SAADC_Type *)DT_REG_ADDR(CONVERTER);
 

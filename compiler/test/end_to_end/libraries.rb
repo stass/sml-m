@@ -52,7 +52,8 @@
 #   - the program of PROGRAMS that listens says how loud the runners' room is, and waits for
 #     each clap in it once;
 #   - what the program of PROGRAMS that records was lent is what the loudspeaker is sent, block by
-#     block and in time, as long as it was asked for, and what it lacks is said.
+#     block and in time, as long as it was asked for, by either codec, and what it lacks is said;
+#     and a recorded block is said to play for as long as the specification has it.
 #   - the one with a radio hears what the runners' other board says, each message once, and
 #     nothing of what is no message or no text.
 #
@@ -61,8 +62,10 @@
 #
 # Prints a line for each failure and exits 1 if there was any.
 
+$LOAD_PATH.unshift(File.expand_path("../../../tools/strata/lib", __dir__))
 require "fileutils"
 require "open3"
+require "strata"
 require "timeout"
 require_relative "acts"
 require_relative "pictures"
@@ -1574,7 +1577,10 @@ class ShippedLibraries
 
   def recordings_are_played
     source = File.join(@programs, "library_record")
-    holds("recordings", acts_of(source, lines: SHOWN_LINES)) { said_again?(_1) }
+    holds("recordings", acts_of(source, lines: SHOWN_LINES)) { said_again?(_1, **ADPCM) }
+    dense = { lines: SHOWN_LINES, project: [["\"MICROPHONE\"", '{ at = "MICROPHONE", codec = "gsm" }']] }
+    holds("recordings by the denser codec", acts_of(source, **dense)) { said_again?(_1, **GSM) }
+    caught("two recordings with nothing between them", acts_of(source, **dense, libraries: { "sound" => [BETWEEN] })) { said_again?(_1, **GSM) }
     { "the newest block first" => ["microphone", "List.rev newest", "newest"],
       "a microphone that is left on" => ["microphone", "rest microphone;\n", "();\n"],
       "a wait for the loudness that outlives its recording" =>
@@ -1584,35 +1590,54 @@ class ShippedLibraries
       "the first block alone" => ["sound", "Ok () => handSpeech (speaker, later)", "Ok () => ()"],
       "a block that finds no room and is left out" => ["sound", "handSpeech (speaker, blocks))\n", "handSpeech (speaker, later))\n"],
       "a room that is empty before the library comes back" => ["sound", "= 128\n    | restForSpeech", "= 400\n    | restForSpeech"],
-      "what stands behind speech left out" => ["sound", "(handSpeech (speaker, blocks); hand (speaker, beginning rest))", "handSpeech (speaker, blocks)"] }
+      "what stands behind speech left out" => ["sound", "| _ => ()\n        ; hand (speaker, beginning rest) )", "| _ => () )"] }
       .each do |what, (library, *change)|
-      caught("#{what}, of a recording", acts_of(source, lines: SHOWN_LINES, libraries: { library => [change] })) { said_again?(_1) }
+      caught("#{what}, of a recording", acts_of(source, lines: SHOWN_LINES, libraries: { library => [change] })) { said_again?(_1, **ADPCM) }
     end
   end
+
+  # Twenty seconds are 500 blocks, in the memory that the program states.
+  def twenty_seconds_fit
+    holds("twenty seconds by the denser codec", acts_of(File.join(@programs, "library_record_long"), lines: 200_000)) do |acts|
+      said, played = acts.recordings(0).first.last, acts.sounds(1).first.map(&:last)
+      acts.ending == ["returned"] && acts.said.empty? && said.map(&:size) == [65] * 500 && played == said
+    end
+  end
+
+  BETWEEN = ["Speech _ :: _ => handSpeech (speaker, [nothing]) | _ => ()", "_ => ()"].freeze
+
+  # The bytes of a full block by each codec, the samples that are coded at once, how many
+  # thousandths of a second the program that was away lacks, and how loud its room is at the end:
+  # in the quiet, or while a clap's echo lasts.
+  ADPCM = { full: 124, step: 8, lacking: 355..365, loud: 84 }.freeze
+  GSM = { full: 65, step: 160, lacking: 290..310, loud: 54 }.freeze
 
   # The recordings of that program in their order, in thousandths of a second: one, two, the one
   # that a function ends at its sixth question, ten, none, one with a gap, and one of a single run.
   RECORDED = [500, 100, 130, 2000, *[30] * 10, 0, 1000, 8].freeze
 
-  def said_again?(acts)
+  def said_again?(acts, full:, step:, lacking:, loud:)
     heard = acts.recordings(0)
     one, first, second, held, *short, none, late, asked = heard.map(&:last)
     lacks = acts.said.filter_map { _1[/\Athe recording lacks (\d+) ms: the program was late\z/, 1]&.to_i }
     heard.map(&:first) == RECORDED && none.empty? &&
-      [one, first, second, *short, asked].zip([500, 100, 130, *[30] * 10, 8]).all? { |blocks, length| lasts?(blocks, length) } &&
-      held.all? { _1.size == 124 } && (100..200).cover?(held.sum { spoken(_1) } / 8) &&
-      lacks.one? && (355..365).cover?(lacks.first) && (late.sum { spoken(_1) } + lacks.first * 8 - 8000).abs <= 8 &&
+      [one, first, second, *short, asked].zip([500, 100, 130, *[30] * 10, 8]).all? { |blocks, length| lasts?(blocks, length, step) } &&
+      held.all? { _1.size == full } && (100..200).cover?(held.sum { spoken(_1) } / 8) &&
+      lacks.one? && lacking.cover?(lacks.first) && (late.sum { spoken(_1) } + lacks.first * 8 - 8000).abs <= step &&
       acts.sounds(1).map { |blocks| blocks.map(&:last) } ==
-        [one, one, [*first, *wave(1000, 1000, 50).each_slice(512), *second], held, short.flatten(1), [], late, asked] &&
+        [one, one, [*first, *wave(1000, 1000, 50).each_slice(512), *second], held, in_a_row(short), [], late, asked] &&
       acts.sounds(1).all? { heard_through?(_1) } && acts.rests(0) == RECORDED.size + 1 &&
       (acts.said - ["the recording lacks #{lacks.first} ms: the program was late"]) ==
-        ["recorded", "played", "again", "two", "held", "short", "nothing", "late", "asked", "loud 84"]
+        ["recorded", "played", "again", "two", "held", "short", "nothing", "late", "asked", "loud #{loud}"]
   end
 
   # How many samples a recorded block is played as, and whether blocks last so many thousandths of
-  # a second, up to the next step of eight samples.
-  def spoken(block) = (block.size - 4) * 2 + 1
-  def lasts?(blocks, length) = (length * 8..length * 8 + 8).cover?(blocks.sum { spoken(_1) })
+  # a second, up to the next step of so many samples.
+  def spoken(block) = { 0 => 0, 33 => 160, 65 => 320 }[block.size] || (block.size - 4) * 2 + 1
+  def lasts?(blocks, length, step) = (length * 8..length * 8 + step).cover?(blocks.sum { spoken(_1) })
+
+  # Recordings one behind the other, with a block of no bytes between each two.
+  def in_a_row(recordings) = recordings.flat_map { [[], *_1] }.drop(1)
 
   # Each block of a sound, recorded or not, is there before those ahead of it have been heard.
   def heard_through?(blocks)
@@ -1623,6 +1648,24 @@ class ShippedLibraries
       ahead += bytes.size > 124 ? bytes.size : 2 * spoken(bytes)
       is_in_time
     end
+  end
+
+  # Sound says of a block of each length what the specification says, and takes a row apart with a
+  # block of no bytes between two recordings, whatever stands there.
+  def blocks_say_how_long
+    source = File.join(@programs, "library_speech")
+    holds("recorded blocks", acts_of(source)) { told_of_blocks?(_1) }
+    { "a whole block by the denser codec taken for half of one" => ["65 => 320", "65 => 160"],
+      "a length of no codec" => ["length mod 4 <> 0", "length mod 2 <> 0"],
+      "two recordings as one" => ["speech @ nothing :: later", "speech @ later"] }.each do |what, change|
+      caught("#{what}, of recorded blocks", acts_of(source, libraries: { "sound" => [change] }), acted: / said /) { told_of_blocks?(_1) }
+    end
+  end
+
+  def told_of_blocks?(acts)
+    speech = Strata.program(files: [File.join(__dir__, "../../../spec/speech/speech.dl")]).database.check!
+    spoken = [:adpcm_block, :gsm_block].flat_map { |codec| speech.rows(codec).map { [_1.bytes, _1.samples] } }.to_h
+    acts.said == [*(0...140).map { spoken.fetch(_1, 0) }.each_slice(10), [65, 33, 0, 124, 0, 65, 33]].map { _1.join(" ") }
   end
 
   def a_sound_is_waited_for_by_the_next_process
@@ -1908,6 +1951,8 @@ checked.effects_are_played
 checked.claps_are_heard
 checked.recordings_are_played
 checked.messages_are_sent_and_heard
+checked.twenty_seconds_fit
+checked.blocks_say_how_long
 checked.a_sound_is_waited_for_by_the_next_process
 checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process

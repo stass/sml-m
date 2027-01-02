@@ -39,11 +39,17 @@ structure Sound :> sig
   val stop : speaker -> unit
 
   (* For a library that records or sends speech: a sound of recorded blocks, as Samples.take
-     lends them, in their order.  What is no such block is silent and takes no time. *)
+     lends them, in their order, by either codec.  What is no such block is silent and takes
+     no time.  One of no bytes stands between two recordings. *)
   val ofBlocks : bytes list -> sound
 
-  (* The recorded blocks of a sound in their order, without the tones in it. *)
+  (* The recorded blocks of a sound in their order, without the tones in it, and with one of
+     no bytes between two recordings. *)
   val blocks : sound -> bytes list
+
+  (* How many samples a recorded block is played as, 8,000 to a second, or 0 for what is no
+     such block.  Its length says it, whatever its bytes are. *)
+  val samplesOf : bytes -> int
 end = struct
   type speaker = Samples.output
 
@@ -69,13 +75,27 @@ end = struct
 
   val row = List.concat
 
+  (* What stands between two recordings: the speaker plays a block by the codec gsm on from the
+     one before it, and behind this one as the first of a recording. *)
+  val nothing = Bytes.empty
+
   fun ofBlocks [] = []
     | ofBlocks blocks = [Speech blocks]
 
   fun blocks [] = []
     | blocks (Wave _ :: rest) = blocks rest
     | blocks (Speech speech :: rest) =
-        case blocks rest of [] => speech | later => speech @ later
+        case blocks rest of [] => speech | later => speech @ nothing :: later
+
+  (* A block by the codec gsm is 65 bytes, or 33 with the first half of it.  One by adpcm has
+     a first sample in 4 bytes, and two in each byte behind them. *)
+  fun samplesOf block =
+    case Bytes.length block of
+      65 => 320
+    | 33 => 160
+    | length =>
+        if length < 4 orelse length > 124 orelse length mod 4 <> 0 then 0
+        else 1 + 2 * (length - 4)
 
   (* Samples of one level, as the telephone's law writes them.  A wave goes an eighth of the
      full scale up and as much down: at the full scale a small loudspeaker would get far more
@@ -107,17 +127,22 @@ end = struct
      with and goes on across the end of a room, so no room's size is heard. *)
   fun write (_, _, [], _, _, _, _) = beginning []
     | write (_, _, left as Speech _ :: _, _, _, _, _) = beginning left
-    | write (_, 0, left, done, up, still, sum) =
+    | write (room, free, left as Wave first :: rest, done, up, still, sum) =
+        wave (room, free, first, left, rest, done, up, still, sum)
+
+  (* The same within the first piece, which is taken apart once and not for each half wave. *)
+  and wave (_, 0, _, left, _, done, up, still, sum) =
         {left = left, done = done, up = up, still = still, sum = sum}
-    | write (room, free, left as Wave (first as {from, count, ...}) :: rest, done, up, still, sum) =
+    | wave (room, free, first as {from, count, ...}, left, rest, done, up, still, sum) =
         if still = 0 then
-          if from = 0 then write (room, free, left, done, up, count, 0)
+          if from = 0 then wave (room, free, first, left, rest, done, up, count, 0)
           else
             let
               val pitch = pitchAt (first, done)
               val samples = (half - sum + pitch - 1) div pitch
             in
-              write (room, free, left, done, not up, samples, sum + samples * pitch - half)
+              wave (room, free, first, left, rest, done, not up, samples,
+                    sum + samples * pitch - half)
             end
         else
           let
@@ -129,7 +154,7 @@ end = struct
               Err _ => General.unreachable ()
             | Ok () =>
                 if done + now = count then write (room, free - now, rest, 0, false, 0, 0)
-                else write (room, free - now, left, done + now, up, still - now, sum)
+                else wave (room, free - now, first, left, rest, done + now, up, still - now, sum)
           end
 
   val block = 512               (* samples: the room that is lent at once *)
@@ -155,8 +180,9 @@ end = struct
       (samples (left, ~done) + block - 1) div block * 32
     end
 
-  (* As restFor, of blocks of speech, which last as long at the most.  No more than half of
-     the room is waited for. *)
+  (* As restFor, of blocks of speech, which last 30 to 40 thousandths of a second: where the
+     rest was too short, the speaker is asked again.  No more than half of the room is waited
+     for. *)
   fun restForSpeech (_, 4) = 128
     | restForSpeech ([], known) = known * 32
     | restForSpeech (_ :: rest, known) = restForSpeech (rest, known + 1)
@@ -174,7 +200,9 @@ end = struct
      fills a room can give no value back. *)
   fun hand (_, {left = [], ...} : place) = ()
     | hand (speaker, {left = Speech blocks :: rest, ...}) =
-        (handSpeech (speaker, blocks); hand (speaker, beginning rest))
+        ( handSpeech (speaker, blocks)
+        ; case rest of Speech _ :: _ => handSpeech (speaker, [nothing]) | _ => ()
+        ; hand (speaker, beginning rest) )
     | hand (speaker, place as {left, done, up, still, sum}) =
       let val behind = ref place in
         case Samples.send (speaker, fn room =>

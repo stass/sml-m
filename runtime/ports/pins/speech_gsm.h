@@ -31,10 +31,14 @@
 #ifndef SMLM_SPEECH_GSM_H
 #define	SMLM_SPEECH_GSM_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "smlm_speech.h"
+
+/* A frame is coded in so many parts, of about the same work: its filter, and its quarters. */
+#define	SMLM_SPEECH_GSM_PARTS	(1 + SMLM_SPEECH_GSM_QUARTERS)
 
 /* The codec's own: what either way keeps from a frame to the next. */
 typedef struct {
@@ -60,16 +64,19 @@ typedef struct {
 void	smlm_speech_gsm_encoder_begin(smlm_speech_gsm_encoder_t *encoder);
 
 /*
- * Codes the next frame of encoder's recording into block, which has size bytes already:
- * none, or SMLM_SPEECH_GSM_FRAME_BYTES with its first frame.  Gives the bytes that it has
- * then, with which it may end.  The frames behind it are coded from this one, so it has to
- * be kept: a block whose second frame does not come is kept with the first alone, or the
- * encoder is begun again.  count is SMLM_SPEECH_GSM_FRAME_SAMPLES, or fewer for the
- * last frame, which is played to its full length with the last one of them again.
- * samples is the room that it works in.  For another size, and for a count of 0 or of
+ * Does a part of coding the next frame of encoder's recording into block, which has size bytes
+ * already: none, or SMLM_SPEECH_GSM_FRAME_BYTES with its first frame.  A frame is coded by its
+ * parts from 0 to SMLM_SPEECH_GSM_PARTS - 1 in their order, each with the same samples and the
+ * same block, in which nobody else writes meanwhile; other work may come between two of them.
+ * Gives, for the last part, the bytes that the block then has, with which it may end, and 0 for
+ * the others.  The frames behind it are coded from this one, so it has to be kept: a block whose
+ * second frame does not come is kept with the first alone, or the encoder is begun again.
+ *
+ * count is SMLM_SPEECH_GSM_FRAME_SAMPLES, or fewer for the last frame, which is played to its
+ * full length with the last one of them again.  For another size, and for a count of 0 or of
  * more than a frame has, it does nothing and gives 0.
  */
-size_t	smlm_speech_gsm_encode(smlm_speech_gsm_encoder_t *encoder,
+size_t	smlm_speech_gsm_encode(smlm_speech_gsm_encoder_t *encoder, unsigned part,
     int16_t samples[static SMLM_SPEECH_GSM_FRAME_SAMPLES], size_t count,
     uint8_t block[static SMLM_SPEECH_GSM_BLOCK_BYTES], size_t size);
 
@@ -80,12 +87,13 @@ size_t	smlm_speech_gsm_samples(size_t size);
 void	smlm_speech_gsm_decoder_begin(smlm_speech_gsm_decoder_t *decoder);
 
 /*
- * Writes the samples of the size bytes of block and gives their number, which is
- * smlm_speech_gsm_samples() of size.  The bytes may be a stranger's: whatever they are,
- * no more is read than size and no more written than the block's samples.
+ * Writes the samples of a frame of the size bytes of block, its first or its second, and gives
+ * their number, or 0 and does nothing where the block has no such frame.  The frames of a block
+ * are played in their order.  The bytes may be a stranger's: whatever they are, no more is read
+ * than size and no more written than a frame's samples.
  */
 size_t	smlm_speech_gsm_decode(smlm_speech_gsm_decoder_t *decoder,
-    const uint8_t *block, size_t size,
-    int16_t samples[static SMLM_SPEECH_GSM_BLOCK_SAMPLES]);
+    const uint8_t *block, size_t size, bool is_second,
+    int16_t samples[static SMLM_SPEECH_GSM_FRAME_SAMPLES]);
 
 #endif /* !SMLM_SPEECH_GSM_H */

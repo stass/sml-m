@@ -17,6 +17,7 @@
 
 #include "fuzz_speech_gsm.h"
 #include "speech_gsm.h"
+#include "speech_gsm_whole.h"
 #include "speech_gsm_made.h"
 #include "unit.h"
 
@@ -54,10 +55,10 @@ test_made_as_others(smlm_unit_t *unit)
 		uint8_t block[BYTES];
 
 		say(said, b * SAMPLES, FRAME);
-		CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said, FRAME,
+		CHECK_SIZE(unit, smlm_gsm_code(&encoder, said, FRAME,
 		    block, 0), HALF);
 		say(said, b * SAMPLES + FRAME, FRAME);
-		CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said, FRAME,
+		CHECK_SIZE(unit, smlm_gsm_code(&encoder, said, FRAME,
 		    block, HALF), BYTES);
 		SMLM_CHECK(unit, memcmp(block, smlm_gsm_made[b], BYTES) == 0);
 	}
@@ -70,7 +71,7 @@ check_played(smlm_unit_t *unit, smlm_speech_gsm_decoder_t *decoder,
 {
 	int16_t samples[SAMPLES];
 
-	CHECK_SIZE(unit, smlm_speech_gsm_decode(decoder, block, BYTES, samples),
+	CHECK_SIZE(unit, smlm_gsm_play(decoder, block, BYTES, samples),
 	    SAMPLES);
 	SMLM_CHECK_EQ(unit, smlm_gsm_digest(samples, FRAME), digests[0]);
 	SMLM_CHECK_EQ(unit, smlm_gsm_digest(&samples[FRAME], FRAME), digests[1]);
@@ -127,19 +128,19 @@ test_lengths(smlm_unit_t *unit)
 			say(padded, 900, count);
 			for (size_t i = count; i < FRAME; i++)
 				padded[i] = smlm_gsm_sound(900 + count - 1);
-			CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said,
+			CHECK_SIZE(unit, smlm_gsm_code(&encoder, said,
 			    count, block, size == HALF ? 0 : HALF), size);
-			smlm_speech_gsm_encode(&padding, padded, FRAME, whole,
+			smlm_gsm_code(&padding, padded, FRAME, whole,
 			    size == HALF ? 0 : HALF);
 			SMLM_CHECK(unit, memcmp(block, whole, size) == 0);
 			for (size_t at = size; at < BYTES; at++)
 				SMLM_CHECK_EQ(unit, block[at], 0xA5);
 		}
 		smlm_speech_gsm_decoder_begin(&decoder);
-		smlm_speech_gsm_decode(&decoder, block, BYTES, heard);
+		smlm_gsm_play(&decoder, block, BYTES, heard);
 		alone[FRAME] = 12345;
 		smlm_speech_gsm_decoder_begin(&decoder);
-		CHECK_SIZE(unit, smlm_speech_gsm_decode(&decoder, block, HALF,
+		CHECK_SIZE(unit, smlm_gsm_play(&decoder, block, HALF,
 		    alone), FRAME);
 		SMLM_CHECK(unit, memcmp(heard, alone, sizeof(heard) / 2) == 0);
 		SMLM_CHECK_EQ(unit, alone[FRAME], 12345);
@@ -158,10 +159,10 @@ test_missing_block(smlm_unit_t *unit)
 	for (size_t b = 0; b < SMLM_GSM_SOUNDS_VOICE; b++) {
 		int16_t right[SAMPLES], heard[SAMPLES];
 
-		smlm_speech_gsm_decode(&whole, smlm_gsm_made[b], BYTES, right);
+		smlm_gsm_play(&whole, smlm_gsm_made[b], BYTES, right);
 		if (b < 2)
 			continue;
-		smlm_speech_gsm_decode(&torn, smlm_gsm_made[b], BYTES, heard);
+		smlm_gsm_play(&torn, smlm_gsm_made[b], BYTES, heard);
 		for (size_t i = 0; i < SAMPLES && b >= 4; i++) {
 			int64_t off = heard[i] - right[i];
 
@@ -181,12 +182,12 @@ test_no_frame(smlm_unit_t *unit)
 	uint8_t block[BYTES] = { 7 };
 
 	smlm_speech_gsm_encoder_begin(&encoder);
-	CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said, 0, block, 0), 0);
-	CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said, FRAME + 1, block,
+	CHECK_SIZE(unit, smlm_gsm_code(&encoder, said, 0, block, 0), 0);
+	CHECK_SIZE(unit, smlm_gsm_code(&encoder, said, FRAME + 1, block,
 	    0), 0);
 	for (size_t size = 1; size <= BYTES; size++)
 		if (size != HALF)
-			CHECK_SIZE(unit, smlm_speech_gsm_encode(&encoder, said,
+			CHECK_SIZE(unit, smlm_gsm_code(&encoder, said,
 			    FRAME, block, size), 0);
 	SMLM_CHECK_EQ(unit, block[0], 7);
 }
@@ -207,11 +208,11 @@ test_short_block_between(smlm_unit_t *unit)
 		size_t size;
 
 		say(said, frame * FRAME, FRAME);
-		size = smlm_speech_gsm_encode(&encoder, said, FRAME, block,
+		size = smlm_gsm_code(&encoder, said, FRAME, block,
 		    is_second ? HALF : 0);
 		if (frame == 1 || frame == 3)
 			continue;
-		smlm_speech_gsm_decode(&decoder, block, size, heard);
+		smlm_gsm_play(&decoder, block, size, heard);
 		SMLM_CHECK_EQ(unit,
 		    smlm_gsm_digest(&heard[is_second ? FRAME : 0], FRAME),
 		    smlm_gsm_played[frame]);
@@ -230,7 +231,7 @@ test_no_block(smlm_unit_t *unit)
 		if (size == HALF || size == BYTES)
 			continue;
 		CHECK_SIZE(unit, smlm_speech_gsm_samples(size), 0);
-		CHECK_SIZE(unit, smlm_speech_gsm_decode(&decoder, bytes, size,
+		CHECK_SIZE(unit, smlm_gsm_play(&decoder, bytes, size,
 		    samples), 0);
 	}
 	SMLM_CHECK_EQ(unit, samples[0], 7);

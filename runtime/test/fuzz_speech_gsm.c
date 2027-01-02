@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "speech_gsm.h"
+#include "speech_gsm_whole.h"
 
 enum {
 	FRAME = SMLM_SPEECH_GSM_FRAME_SAMPLES,
@@ -33,7 +34,7 @@ play(smlm_speech_gsm_decoder_t *decoder, const uint8_t *data, size_t size)
 		memcpy(block, data, size);
 	for (size_t i = 0; i <= SAMPLES; i++)
 		samples[i] = MARK;
-	count = smlm_speech_gsm_decode(decoder, block, size, samples);
+	count = smlm_gsm_play(decoder, block, size, samples);
 	if (count != smlm_speech_gsm_samples(size) ||
 	    count != (size == BYTES ? SAMPLES : size == HALF ? FRAME : 0))
 		abort();
@@ -71,12 +72,12 @@ make_and_play(const uint8_t *data, size_t size)
 		memcpy(samples, data, count * sizeof(samples[0]));
 		data += count * sizeof(samples[0]);
 		size -= count * sizeof(samples[0]);
-		if (smlm_speech_gsm_encode(&encoder, samples, count, block,
+		if (smlm_gsm_code(&encoder, samples, count, block,
 		    is_second ? HALF : 0) != (size_t)(is_second ? BYTES : HALF))
 			abort();
 		/* The block so far, from where it began. */
 		decoder = before;
-		smlm_speech_gsm_decode(&decoder, block, is_second ? BYTES : HALF,
+		smlm_gsm_play(&decoder, block, is_second ? BYTES : HALF,
 		    played);
 		if (memcmp(decoder.past.residual, encoder.past.residual,
 		    sizeof(decoder.past.residual) - 40 * sizeof(int16_t)) != 0 ||

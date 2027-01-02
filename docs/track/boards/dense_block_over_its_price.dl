@@ -1,0 +1,13 @@
+item(id: :dense_block_over_its_price, title: "A block of GSM that is handed to the loudspeaker is some three times the work that its price stands for", severity: :medium) {
+  body(text: """
+    Samples.sendRecorded makes the samples of a block at its close, in one step of the program. For GSM
+    06.10 that is some 62,000 instructions, and 76,600 for the block that begins a sound (counted on
+    QEMU by speech_work.c), 1.4 and 1.7 ms of a micro:bit by the instruction timings. The greatest price
+    of an operation is 13, which it has; with the crossing's that is 16 units, some 28,000 cycles at what
+    a unit is worth on the nRF54L15 (design 24). So a program that plays is charged a third of what it
+    takes, some 4 % of the processor, the stop bound of section 11 does not hold in that step, and a row
+    of the LEDs that ends meanwhile stays lit for as much longer. A block of IMA ADPCM fits.
+  """).
+  idea(name: :a_frame_a_step, claim: "An operation that plays a block in two steps, a frame each, halves the longest one and is charged twice; it needs a form of operation that the engine runs again, or a library that hands each frame over, whose first half then ends in the middle of a byte", verdict: :untested, evidence: "Not tried.").
+  idea(name: :decoded_by_the_handler, claim: "The room keeps the 65 bytes, and the loudspeaker's handler decodes a quarter of a frame, some 7,000 instructions, where a run needs it, with its lock let go; no step is long then and the price is a block's copy. The decoder has two callers then, a close that begins a sound and the handler, which one of them has to own", verdict: :untested, evidence: "Not tried. The lock keeps the radio's handlers out on the micro:bit, so nothing may be decoded under it.").
+}

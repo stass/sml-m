@@ -21,6 +21,29 @@ static_assert(SMLM_SAMPLES_HEARD_RUN == 2 * SMLM_VOICE_RUN &&
     SMLM_SAMPLES_HEARD_A_SECOND == 2 * SMLM_SPEECH_A_SECOND,
     "two samples of the microphone are one level of speech");
 
+enum {
+	PLAIN = SMLM_KINDS_WORD_Samples_input_codec_adpcm,
+	DENSE = SMLM_KINDS_WORD_Samples_input_codec_gsm
+};
+
+/* How a codec is fed. */
+typedef struct {
+	uint32_t	frame;		/* levels */
+	uint32_t	parts;		/* of the work on a frame */
+	uint32_t	block;		/* bytes of a full one */
+} codec_t;
+
+static const codec_t codecs[] = {
+	[PLAIN] = { .frame = SMLM_SPEECH_BLOCK_SAMPLES, .parts = 1,
+	    .block = SMLM_SPEECH_BLOCK_BYTES },
+	[DENSE] = { .frame = SMLM_SPEECH_GSM_FRAME_SAMPLES, .parts = SMLM_SPEECH_GSM_PARTS,
+	    .block = SMLM_SPEECH_GSM_BLOCK_BYTES } };
+
+/* The parts that are done behind a run. */
+enum { PARTS_A_RUN = 2 };
+static_assert(PARTS_A_RUN * SMLM_SPEECH_GSM_FRAME_SAMPLES >=
+    SMLM_SPEECH_GSM_PARTS * SMLM_VOICE_RUN, "a frame is done before the next is there");
+
 /* What listen is asked for. */
 enum { REST, MEASURE, DOINGS };
 
@@ -115,33 +138,111 @@ tell_taker(smlm_samples_input_t *input)
 	smlm_device_ready(input->ready);
 }
 
-/* Counts levels that the recording lacks: the greatest count, which an int holds, stays. */
+/*
+ * Counts levels that the recording lacks, and tells whoever waits: the greatest count, which
+ * an int holds, stays.
+ */
 static void
 lose(smlm_samples_input_t *input, uint32_t count)
 {
 	const uint64_t lost = (uint64_t)input->lost + count;
 
 	input->lost = lost < INT32_MAX ? (uint32_t)lost : INT32_MAX;
-}
-
-/* Makes a block of the levels that are gathered, or loses them. */
-static void
-finish_block(smlm_samples_input_t *input)
-{
-	const uint32_t at = (input->first + input->kept) % SMLM_SAMPLES_HEARD_BLOCKS;
-
-	if (input->lost > 0 || input->kept == SMLM_SAMPLES_HEARD_BLOCKS) {
-		lose(input, input->gathered);
-	} else {
-		input->lengths[at] = (uint8_t)smlm_speech_encode(&input->encoder,
-		    input->levels, input->gathered, input->room[at]);
-		input->kept++;
-	}
-	input->gathered = 0;
 	tell_taker(input);
 }
 
-/* Takes count levels off what the recording still wants, with the last of which it ends. */
+static const codec_t *
+codec_of(const smlm_samples_input_t *input)
+{
+	return (&codecs[input->is_dense ? DENSE : PLAIN]);
+}
+
+static uint8_t *
+block_at(smlm_samples_input_t *input, uint32_t at)
+{
+	return (input->is_dense ? input->speech.dense.room[at] : input->speech.plain.room[at]);
+}
+
+/* Keeps the block in the making with the bytes that it has, if it has any. */
+static void
+keep_block(smlm_samples_input_t *input)
+{
+	if (input->made == 0)
+		return;
+	input->lengths[(input->first + input->kept) % SMLM_SAMPLES_HEARD_BLOCKS] =
+	    (uint8_t)input->made;
+	input->made = 0;
+	input->kept++;
+	tell_taker(input);
+}
+
+/* Does the next part of the frame at work, with the last of which its bytes are there. */
+static void
+work_part(smlm_samples_input_t *input)
+{
+	const codec_t *const codec = codec_of(input);
+	uint8_t *const block = block_at(input,
+	    (input->first + input->kept) % SMLM_SAMPLES_HEARD_BLOCKS);
+	int16_t *const levels = &input->levels[input->works];
+	const uint32_t part = codec->parts - input->parts;
+	size_t bytes;
+
+	bytes = input->is_dense ?
+	    smlm_speech_gsm_encode(&input->speech.dense.encoder, part, levels, input->worked,
+		block, input->made) :
+	    smlm_speech_encode(&input->speech.plain.encoder, levels, input->worked, block);
+	input->parts--;
+	if (input->parts > 0)
+		return;
+	input->made = (uint32_t)bytes;
+	if (input->made == codec->block)
+		keep_block(input);
+}
+
+/* Does so many parts at the most, and gives how many of them were not needed. */
+static uint32_t
+work(smlm_samples_input_t *input, uint32_t most)
+{
+	for (; most > 0 && input->parts > 0; most--)
+		work_part(input);
+	return (most);
+}
+
+/* Ends the work on what is there, as nothing will be gathered behind it. */
+static void
+finish_work(smlm_samples_input_t *input)
+{
+	(void)work(input, UINT32_MAX);
+	keep_block(input);
+}
+
+/*
+ * Puts the levels that are gathered to work, or loses them where no block can be made of them.
+ * The frame before is done by then, but for the last one of a recording, which may be short.
+ */
+static void
+hand_over(smlm_samples_input_t *input)
+{
+	const codec_t *const codec = codec_of(input);
+	const uint32_t behind = input->gathers + codec->frame;
+
+	(void)work(input, UINT32_MAX);
+	if (input->lost > 0 || input->kept == SMLM_SAMPLES_HEARD_BLOCKS) {
+		lose(input, input->gathered);
+	} else {
+		input->works = input->gathers;
+		input->worked = input->gathered;
+		input->parts = codec->parts;
+		input->gathers = behind + codec->frame <= SMLM_SAMPLES_HEARD_LEVELS ? behind : 0;
+	}
+	input->gathered = 0;
+}
+
+/*
+ * Takes count levels off what the recording still wants, with the last of which it ends.  The
+ * hardware rests then, so what is left of the work has the time, and the last block or loss has
+ * told whoever waits.
+ */
 static void
 pass(smlm_samples_input_t *input, uint32_t count)
 {
@@ -149,9 +250,9 @@ pass(smlm_samples_input_t *input, uint32_t count)
 	if (input->left > 0)
 		return;
 	if (input->gathered > 0)
-		finish_block(input);
+		hand_over(input);
+	finish_work(input);
 	rest(input);
-	tell_taker(input);
 }
 
 static void
@@ -159,13 +260,17 @@ record(smlm_samples_input_t *input, const int16_t run[SMLM_SAMPLES_HEARD_RUN])
 {
 	const uint32_t count = input->left < SMLM_VOICE_RUN ?
 	    (uint32_t)input->left : SMLM_VOICE_RUN;
+	const uint32_t frame = codec_of(input)->frame;
+	uint32_t most = work(input, PARTS_A_RUN);
 	int16_t levels[SMLM_VOICE_RUN];
 
 	smlm_voice_make(&input->voice, input->source->greatest_factor, run, levels);
 	for (uint32_t i = 0; i < count; i++) {
-		input->levels[input->gathered++] = levels[i];
-		if (input->gathered == SMLM_SPEECH_BLOCK_SAMPLES)
-			finish_block(input);
+		input->levels[input->gathers + input->gathered++] = levels[i];
+		if (input->gathered < frame)
+			continue;
+		hand_over(input);
+		most = work(input, most);
 	}
 	pass(input, count);
 }
@@ -182,7 +287,10 @@ smlm_samples_heard(smlm_samples_input_t *input, const int16_t run[SMLM_SAMPLES_H
 		record(input, run);
 }
 
-/* What was gathered lies before what is missing, so it is lost with it. */
+/*
+ * What was gathered lies before what is missing, so it is lost with it, and a block that has a
+ * frame already is kept before both.
+ */
 void
 smlm_samples_missed(smlm_samples_input_t *input, uint32_t runs)
 {
@@ -192,9 +300,9 @@ smlm_samples_missed(smlm_samples_input_t *input, uint32_t runs)
 	if (input->settling > 0 || input->left == 0)
 		return;
 	count = (uint32_t)(input->left < missing ? input->left : missing);
+	finish_work(input);
 	lose(input, input->gathered + count);
 	input->gathered = 0;
-	tell_taker(input);
 	pass(input, count);
 }
 
@@ -203,6 +311,9 @@ static void
 forget(smlm_samples_input_t *input)
 {
 	input->kept = input->lent ? 1 : 0;
+	input->made = 0;
+	input->parts = 0;
+	input->gathers = 0;
 	input->gathered = 0;
 	input->lost = 0;
 	input->left = 0;
@@ -265,7 +376,10 @@ input_record(void *state, uint32_t length, uint32_t second, uint32_t third)
 	forget(input);
 	input->left = (uint64_t)length * SMLM_SPEECH_A_SECOND / 1000;
 	smlm_voice_begin(&input->voice, input->source->greatest_factor);
-	smlm_speech_encoder_begin(&input->encoder);
+	if (input->is_dense)
+		smlm_speech_gsm_encoder_begin(&input->speech.dense.encoder);
+	else
+		smlm_speech_encoder_begin(&input->speech.plain.encoder);
 	if (input->left > 0) {
 		start_listening(input);
 	} else {
@@ -310,7 +424,7 @@ lend_heard(void *state, uint32_t first, uint32_t second, uint32_t third,
 	(void)third;
 	if (!input->lent && input->kept > 0) {
 		input->lent = true;
-		*lent = (smlm_lent_t){ .bytes = input->room[input->first],
+		*lent = (smlm_lent_t){ .bytes = block_at(input, input->first),
 		    .length = input->lengths[input->first] };
 	} else {
 		status = nothing_to_lend(input);
@@ -341,9 +455,9 @@ smlm_samples_input_configure(void *state, smlm_ready_t *ready, void *storage,
 {
 	smlm_samples_input_t *const input = storage;
 
-	(void)parameters;
 	(void)strings;
 	(void)end;
+	input->is_dense = parameters[SMLM_KINDS_PARAMETER_Samples_input_codec] == DENSE;
 	input->source = state;
 	input->ready = ready;
 	input->source->open(input);
@@ -373,3 +487,6 @@ const smlm_scope_t
 		[TAKE] = { .open = lend_heard, .close = take_heard } };
 const uint8_t smlm_samples_input_ends[SMLM_KINDS_ENDS_Samples_input] = {
 	SMLM_KINDS_END_Samples_input_drop };
+const smlm_range_t smlm_samples_input_codecs[SMLM_KINDS_PARAMETERS_Samples_input] = {
+	[SMLM_KINDS_PARAMETER_Samples_input_codec] = {
+		SMLM_KINDS_LEAST_Samples_input_codec, SMLM_KINDS_GREATEST_Samples_input_codec } };

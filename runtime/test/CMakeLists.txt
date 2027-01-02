@@ -3421,7 +3421,7 @@ function(smlm_samples_test name source)
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_SAMPLES_SOURCE="${source}")
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech smlm_speech_gsm)
 endfunction()
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 smlm_samples_test(test_samples ${driver})
@@ -3439,7 +3439,9 @@ foreach(seed_case IN ITEMS "run_repeated|test_lengths" "no_fade|test_lengths"
     "rest_in_the_middle|test_lengths" "no_zeros_behind|test_lengths" "no_zeros_before|test_lengths"
     "speech_hurried|test_recorded" "speech_in_steps|test_recorded"
     "speech_at_once|test_recorded" "speech_as_samples|test_recorded"
-    "speech_goes_on|test_recorded" "gap_unseen|test_gaps" "gap_kept|test_gaps"
+    "speech_goes_on|test_recorded" "dense_over_a_cut|test_dense_late"
+    "dense_over_samples|test_dense" "dense_over_nothing|test_dense" "dense_alone|test_dense"
+    "dense_overwritten|test_dense" "gap_unseen|test_gaps" "gap_kept|test_gaps"
     "gap_passed_on|test_gaps_of_a_holder"
     "stop_unnoticed|test_late_reports"
     "close_on_a_stop|test_close_on_a_stop" "touched_last|test_end"
@@ -3625,7 +3627,7 @@ add_executable(test_samples_load samples_load.c place_load.c ${driver})
 target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(test_samples_load PRIVATE smlm_test_base smlmicro
-    smlm_tables smlm_kinds smlm_speech smlm_container_samples)
+    smlm_tables smlm_kinds smlm_speech smlm_speech_gsm smlm_container_samples)
 add_test(NAME test_samples_load COMMAND test_samples_load)
 
 # The driver of a microphone (ports/pins/samples_input.c) over hardware that the test
@@ -3637,7 +3639,7 @@ function(smlm_samples_input_test name source)
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_SAMPLES_SOURCE="${source}")
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech m)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech smlm_speech_gsm m)
 endfunction()
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c)
 smlm_samples_input_test(test_samples_input ${driver})
@@ -3681,7 +3683,7 @@ function(smlm_samples_record_test name source voice)
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_SAMPLES_SOURCE="${source}")
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech m)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech smlm_speech_gsm m)
 endfunction()
 smlm_samples_record_test(test_samples_record ${driver} ${voice})
 add_test(NAME test_samples_record COMMAND test_samples_record)
@@ -3697,7 +3699,9 @@ foreach(seed_case IN ITEMS "one_block|test_late" "loss_passed_over|test_lost"
     "left_blocks|test_forgotten" "voice_middle|test_rest_is_silent"
     "voice_too_loud|test_factor" "voice_stays_low|test_factor_returns"
     "voice_hums|test_hum_is_taken_off" "voice_behind|test_factor_returns"
-    "voice_hisses|test_hiss_is_taken_off")
+    "voice_hisses|test_hiss_is_taken_off"
+    "frame_dropped|test_cut_short" "work_at_once|test_work_is_shared_out"
+    "encoder_goes_on|test_forgotten" "work_goes_on|test_forgotten")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 case)

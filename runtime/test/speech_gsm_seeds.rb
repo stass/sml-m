@@ -18,14 +18,14 @@ SEEDS = {
   # A level beyond the scale that comes in at its other end.
   "scale_left" => { "if (value > INT16_MAX)\n\t\treturn (INT16_MAX);" => "" },
   # A stranger's lag taken for the nearest that is one, and not for the one before.
-  "lag_moved" => { "if (coded->lag >= SHORTEST_LAG && coded->lag <= LONGEST_LAG)\n\t\t\tdecoder->lag = coded->lag;" =>
+  "lag_moved" => { "if (coded->lag >= SHORTEST_LAG && coded->lag <= LONGEST_LAG)\n\t\tdecoder->lag = coded->lag;" =>
                      "decoder->lag = coded->lag < SHORTEST_LAG ? SHORTEST_LAG : coded->lag > LONGEST_LAG ? LONGEST_LAG : coded->lag;" },
   # A first lag that is another than the standard's.
   "first_lag_longest" => { ".lag = SHORTEST_LAG" => ".lag = LONGEST_LAG" },
   # A residual beyond the scale that comes in at its other end.
   "residual_wraps" => { "*to = held(*to +" => "*to = (int16_t)(*to +" },
   # The second frame over the first one's last bits.
-  "half_byte_lost" => { "is_second ? *to & 0xfu : 0" => "0" },
+  "half_byte_lost" => { "(uint8_t)(at % 8 == 0 ? value : *to | value)" => "(uint8_t)value" },
   # A last frame that is silent behind its samples.
   "end_unfilled" => { "samples[i] = samples[count - 1];" => "samples[i] = 0;" },
   # A count that no frame has, taken as it came.

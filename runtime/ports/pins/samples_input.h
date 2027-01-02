@@ -22,12 +22,18 @@
  * is the mean of the squares of its levels around their own mean, so a level at which the
  * hardware rests is nothing heard.
  *
- * While it records it also makes the levels of speech of each run (voice.h), gathers them,
- * and writes a block of them (speech.h) into its room once it has enough.  A block is the
- * driver's until it is taken, the program's while it is lent, and keeps its place then
- * whatever the program asks for meanwhile.  Where the room is full the levels are counted
- * and dropped, and so are all behind them until the program was told how many: so what is
- * missing is always behind every block that the room has.
+ * While it records it also makes the levels of speech of each run (voice.h) and gathers
+ * them to a frame, which is what a codec makes bytes of at once: a whole block of the one that
+ * every program gets (speech.h), half a block of the denser one (speech_gsm.h), which a
+ * binding's parameter asks for.  The work on a frame has parts, and a run is followed by so few
+ * of them that a handler is short and a frame is still done before the next one is there.  So
+ * there are two frames at the most, one that is gathered and one at work.
+ *
+ * A block is the driver's until it is taken, the program's while it is lent, and keeps its
+ * place then whatever the program asks for meanwhile.  Where the room is full the levels are
+ * counted and dropped before they are coded, and so are all behind them until the program was
+ * told how many: so what is missing is always behind every block that the room has.  A block
+ * that a loss or the end cuts short is kept with the frames that it has.
  */
 
 #ifndef SMLM_SAMPLES_INPUT_H
@@ -40,13 +46,16 @@
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 #include "speech.h"
+#include "speech_gsm.h"
 #include "voice.h"
 
 /* The rate, from which a port takes its clocks, and a run of 8 ms of it. */
 #define	SMLM_SAMPLES_HEARD_A_SECOND	16000
 #define	SMLM_SAMPLES_HEARD_RUN		(SMLM_SAMPLES_HEARD_A_SECOND / 125)
 #define	SMLM_SAMPLES_HEARD_RUNS		2
-#define	SMLM_SAMPLES_HEARD_BLOCKS	8	/* of speech, a quarter of a second */
+#define	SMLM_SAMPLES_HEARD_BLOCKS	8	/* of speech, a quarter of a second or more */
+/* Room for two frames of the denser codec, which is more than one of the other. */
+#define	SMLM_SAMPLES_HEARD_LEVELS	(2 * SMLM_SPEECH_GSM_FRAME_SAMPLES)
 
 typedef struct smlm_samples_input smlm_samples_input_t;
 
@@ -75,11 +84,12 @@ typedef struct smlm_samples_input smlm_samples_input_t;
  *
  * The port reports each run once, in their order, by smlm_samples_heard, when the hardware
  * writes nothing of it any more.  It calls that under the lock, or from the handler that the
- * lock keeps out.  The work on a whole run is done in the call, so a port states what that
- * makes its other handlers wait: every fourth run of a recording has a block's.  It hands on
- * no run that is written again meanwhile: where a report is later than the run behind it
- * bears, the port says how many runs are missing behind it, by smlm_samples_missed under the
- * same lock, and begins anew with the first run.
+ * lock keeps out.  The work on a whole run is done in the call, and with it a share of a
+ * frame's, which for the denser codec is the most of it: so a port lets other handlers in
+ * meanwhile, or states what that makes them wait.  The end of a recording and a loss do up to
+ * two frames' at once.  It hands on no run that is written again meanwhile: where a report is
+ * later than the run behind it bears, the port says how many runs are missing behind it, by
+ * smlm_samples_missed under the same lock, and begins anew with the first run.
  *
  * stop ends the hardware's work and takes the supply.  It may be called in a report, whose
  * run is the last of a recording.  When it returns no run is written any more, and no report
@@ -101,13 +111,36 @@ typedef struct smlm_samples_source {
 } smlm_samples_source_t;
 
 /*
+ * The blocks, and what a codec carries from a frame to the next.  The denser codec's blocks are
+ * so much smaller that what it carries has room beside them.
+ */
+typedef union smlm_samples_heard_speech {
+	struct {
+		uint8_t			room[SMLM_SAMPLES_HEARD_BLOCKS][SMLM_SPEECH_BLOCK_BYTES];
+		smlm_speech_encoder_t	encoder;
+	} plain;
+	struct {
+		uint8_t	room[SMLM_SAMPLES_HEARD_BLOCKS][SMLM_SPEECH_GSM_BLOCK_BYTES];
+		smlm_speech_gsm_encoder_t encoder;
+	} dense;
+} smlm_samples_heard_speech_t;
+
+static_assert(SMLM_SPEECH_BLOCK_SAMPLES <= SMLM_SAMPLES_HEARD_LEVELS &&
+    sizeof(((smlm_samples_heard_speech_t *)0)->dense) <=
+    sizeof(((smlm_samples_heard_speech_t *)0)->plain),
+    "a recording by the denser codec takes no more room");
+
+/*
  * An input's place.  The configuration writes the first group, and the others are 0 then.
  * The second means nothing at rest but for refused.  The input records while left is not 0.
- * Of the blocks of the room, kept from first on are there, of which the first may be lent.
+ * Of the blocks of the room, kept from first on are there, of which the first may be lent, and
+ * the one behind them is in the making where it has bytes.  Of the levels, gathered from
+ * gathers on are of the next frame, and the frame at works is at work while it has parts.
  */
 struct smlm_samples_input {
 	const smlm_samples_source_t *source;
 	smlm_ready_t	*ready;
+	bool		 is_dense;	/* the codec of its recordings */
 
 	bool		 listens;
 	bool		 is_measured;	/* loudest is a run's, which nobody was told of */
@@ -117,16 +150,20 @@ struct smlm_samples_input {
 
 	uint64_t	 left;		/* levels that the recording still wants */
 	uint32_t	 lost;		/* levels behind the blocks that are there */
-	uint32_t	 gathered;	/* levels for the next block */
+	uint32_t	 gathers;
+	uint32_t	 gathered;
+	uint32_t	 works;
+	uint32_t	 worked;	/* the levels of the frame at work */
+	uint32_t	 parts;		/* of its work, still to be done */
 	uint32_t	 first;
 	uint32_t	 kept;
+	uint32_t	 made;		/* bytes of the block in the making */
 	bool		 lent;
 	bool		 refused_take;	/* Empty was answered, and no signal since */
 	smlm_voice_t	 voice;
-	smlm_speech_encoder_t encoder;
-	int16_t		 levels[SMLM_SPEECH_BLOCK_SAMPLES];
+	int16_t		 levels[SMLM_SAMPLES_HEARD_LEVELS];
 	uint8_t		 lengths[SMLM_SAMPLES_HEARD_BLOCKS];
-	uint8_t		 room[SMLM_SAMPLES_HEARD_BLOCKS][SMLM_SPEECH_BLOCK_BYTES];
+	smlm_samples_heard_speech_t speech;
 
 	int16_t		 runs[SMLM_SAMPLES_HEARD_RUNS][SMLM_SAMPLES_HEARD_RUN];
 };
@@ -147,12 +184,15 @@ extern smlm_device_call_t *const
 extern const smlm_scope_t
     smlm_samples_input_scopes[SMLM_KINDS_OPERATIONS_Samples_input];
 extern const uint8_t smlm_samples_input_ends[SMLM_KINDS_ENDS_Samples_input];
+/* Every port has both codecs. */
+extern const smlm_range_t smlm_samples_input_codecs[SMLM_KINDS_PARAMETERS_Samples_input];
 smlm_device_configure_t	smlm_samples_input_configure;
 smlm_device_reset_t	smlm_samples_input_reset;
 
 /* The entry of the unit in, whose hardware is by, a smlm_samples_source_t. */
 #define	SMLM_SAMPLES_INPUT_ENTRY(in, printed, by, flag)			\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Samples_input],	\
+	    .admits = smlm_samples_input_codecs,			\
 	    .calls = smlm_samples_input_calls,				\
 	    .scopes = smlm_samples_input_scopes,			\
 	    .reset = smlm_samples_input_reset,				\

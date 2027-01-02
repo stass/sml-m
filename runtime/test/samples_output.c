@@ -12,8 +12,11 @@
  * SMLM_SAMPLES_SOURCE is the driver's source, or one with a fault planted in it.
  */
 
+#include <stdlib.h>
 #include <string.h>
 
+#include "speech_gsm_made.h"
+#include "speech_gsm_whole.h"
 #include "unit.h"
 
 #include SMLM_SAMPLES_SOURCE
@@ -21,7 +24,8 @@
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 /* What the contract says, stated apart from the driver's own figures. */
-enum { RUN = 128, BLOCK = 512, BLOCKS = 8, STEP = 256, LOUDEST = 32124, RECORDED = 124 };
+enum { RUN = 128, BLOCK = 512, BLOCKS = 8, STEP = 256, LOUDEST = 32124, RECORDED = 124,
+	MOST = 2 * SMLM_SPEECH_GSM_BLOCK_SAMPLES };
 
 /* A sample of each: silence, and the two levels that are furthest apart. */
 enum { SILENT = 0xff, HIGHEST = 0x80, LOWEST = 0x00 };
@@ -302,24 +306,71 @@ push(int32_t last[8], int32_t level)
 }
 
 /*
+ * The level of the sample that the law has for another one: beside the 132 that it adds, a
+ * segment begins at 128 and at each double of it, and has 16 even steps.
+ */
+static int32_t
+by_law(int32_t level)
+{
+	const int32_t size = (abs(level) > LOUDEST + 511 ? LOUDEST + 511 : abs(level)) + 132;
+	int32_t begins = 128, played;
+
+	while (size >= 2 * begins)
+		begins *= 2;
+	played = begins + (size - begins) / (begins / 16) * (begins / 16) + begins / 32 - 132;
+	return (level < 0 ? -played : played);
+}
+
+/* The denser codec's recording as the test follows it: whether its next block goes on. */
+static struct {
+	smlm_speech_gsm_decoder_t decoder;
+	bool	goes_on;
+} dense;
+
+/* The levels of a block of recorded speech by either codec, and how many they are. */
+static uint32_t
+spoken_by(const uint8_t block[], uint32_t count, int32_t levels[SMLM_SPEECH_GSM_BLOCK_SAMPLES])
+{
+	int16_t spoken[SMLM_SPEECH_GSM_BLOCK_SAMPLES];
+	smlm_speech_decoder_t decoder;
+	uint32_t samples;
+
+	if (smlm_speech_gsm_samples(count) > 0) {
+		if (!dense.goes_on)
+			smlm_speech_gsm_decoder_begin(&dense.decoder);
+		dense.goes_on = true;
+		samples = (uint32_t)smlm_gsm_play(&dense.decoder, block, count, spoken);
+	} else {
+		dense.goes_on = false;
+		smlm_speech_decoder_begin(&decoder);
+		samples = (uint32_t)smlm_speech_decode(&decoder, block, count, spoken);
+	}
+	for (uint32_t i = 0; i < samples; i++)
+		levels[i] = by_law(spoken[i]);
+	return (samples);
+}
+
+/*
  * A recorded block behind what is wanted already, where last has the eight levels of speech
  * before it: for each of its levels the one in the middle of the last eight and the one
  * behind that.
  */
 static void
-want_recorded(int32_t last[8], const uint8_t block[], uint32_t count)
+want_spoken(int32_t last[8], const int32_t speech[], uint32_t samples)
 {
-	int16_t speech[SMLM_SPEECH_BLOCK_SAMPLES];
-	smlm_speech_decoder_t decoder;
-	uint32_t samples;
-
-	smlm_speech_decoder_begin(&decoder);
-	samples = (uint32_t)smlm_speech_decode(&decoder, block, count, speech);
 	for (uint32_t i = 0; i < samples; i++) {
 		push(last, speech[i]);
 		want(middle_of(last));
 		want(last[4]);
 	}
+}
+
+static void
+want_recorded(int32_t last[8], const uint8_t block[], uint32_t count)
+{
+	int32_t speech[SMLM_SPEECH_GSM_BLOCK_SAMPLES];
+
+	want_spoken(last, speech, spoken_by(block, count, speech));
 }
 
 /* The way to rest, and a whole run of it behind the one where it ends. */
@@ -351,7 +402,7 @@ guards_stand(void)
 /* ------------------------------------------------------------- the program */
 
 static smlm_lent_t lent;
-static uint8_t sound[BLOCKS * BLOCK];
+static uint8_t sound[BLOCKS * MOST];
 
 static uint32_t
 open_block(void)
@@ -477,8 +528,8 @@ signaled(void)
  */
 static struct {
 	bool		on;
-	int16_t		levels[BLOCKS * BLOCK];
-	enum { A_SAMPLE, SPEECH_COMES, SPEECH_GOES } what[BLOCKS * BLOCK];
+	int16_t		levels[BLOCKS * MOST];
+	enum { A_SAMPLE, SPEECH_COMES, SPEECH_GOES } what[BLOCKS * MOST];
 	uint32_t	count;
 	uint32_t	lengths[BLOCKS];	/* of the blocks they are of */
 	uint32_t	blocks;
@@ -601,6 +652,7 @@ model_cut(void)
 {
 	model.count = model.blocks = 0;
 	model.joined = false;
+	dense.goes_on = false;
 	model_leave();
 	model_count_anew();
 }
@@ -621,6 +673,7 @@ renew_over(uint32_t silent_runs)
 	memset(&place, GUARDED, sizeof(place));
 	memset(&place.output, 0, sizeof(place.output));
 	heard_count = wanted_count = 0;
+	dense.goes_on = false;
 	ready.signaled = 0;
 	memset(&model, 0, sizeof(model));
 	port.silent_runs = silent_runs;
@@ -1018,7 +1071,10 @@ open_at_random(void)
 static bool
 close_at_random(void)
 {
-	const uint32_t count = drawn(2) == 0 ? lent.length : drawn(lent.length + 1);
+	static const uint32_t dense_ones[] = { SMLM_SPEECH_GSM_FRAME_BYTES,
+	    SMLM_SPEECH_GSM_BLOCK_BYTES };
+	const uint32_t any = drawn(2) == 0 ? lent.length : drawn(lent.length + 1);
+	const uint32_t count = model.recorded && drawn(2) == 0 ? dense_ones[drawn(2)] : any;
 	const uint32_t before = model.count;
 
 	if (!model.lent)
@@ -1027,15 +1083,13 @@ close_at_random(void)
 		return (false);
 	model.lent = false;
 	if (model.recorded) {
-		int16_t speech[SMLM_SPEECH_BLOCK_SAMPLES];
-		smlm_speech_decoder_t decoder;
-		uint32_t samples;
+		int32_t speech[SMLM_SPEECH_GSM_BLOCK_SAMPLES];
+		const uint32_t samples = spoken_by(sound, count, speech);
 
-		smlm_speech_decoder_begin(&decoder);
-		samples = (uint32_t)smlm_speech_decode(&decoder, sound, count, speech);
 		for (uint32_t i = 0; i < 2 * samples; i++)
 			model_add(speech[i / 2], i % 2 == 0 ? SPEECH_COMES : SPEECH_GOES);
 	} else {
+		dense.goes_on = false;
 		for (uint32_t i = 0; i < count; i++)
 			model_add(law(sound[i]), A_SAMPLE);
 	}
@@ -1068,6 +1122,7 @@ end_at_random(void)
 		model_cut();
 	model.lent = false;
 	model.ended = !hardware.still;
+	dense.goes_on = false;
 	model_count_anew();
 	reset(cuts ?
 	    SMLM_KINDS_END_Samples_output_cut :
@@ -1155,7 +1210,7 @@ test_recorded(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, lent.length, RECORDED);
 	SMLM_CHECK_EQ(unit, send(sound, 100), 0);
 	SMLM_CHECK_EQ(unit, send_recorded(blocks[0], RECORDED), 0);
-	push(anew, (int16_t)(blocks[0][0] | blocks[0][1] << 8));
+	push(anew, by_law((int16_t)(blocks[0][0] | blocks[0][1] << 8)));
 	want_way_to(middle_of(anew));
 	memset(anew, 0, sizeof(anew));
 	for (uint32_t i = 0; i < COUNT(lengths); i++)
@@ -1166,6 +1221,80 @@ test_recorded(smlm_unit_t *unit)
 	want_rest();
 	play_to_rest();
 	SMLM_CHECK(unit, heard_as_wanted());
+}
+
+/* The way to the first level of a recording by the denser codec that begins with the block. */
+static void
+want_way_to_dense(const uint8_t block[])
+{
+	int32_t speech[SMLM_SPEECH_GSM_BLOCK_SAMPLES], last[8] = { 0 };
+
+	dense.goes_on = false;
+	(void)spoken_by(block, SMLM_SPEECH_GSM_BLOCK_BYTES, speech);
+	push(last, speech[0]);
+	want_way_to(middle_of(last));
+	dense.goes_on = false;
+}
+
+/* A block of the denser codec goes on from the one before, and from nothing behind all else. */
+static void
+test_dense(smlm_unit_t *unit)
+{
+	enum { DENSE = SMLM_SPEECH_GSM_BLOCK_BYTES, HALF = SMLM_SPEECH_GSM_FRAME_BYTES };
+	static const struct {
+		uint32_t	block, bytes;
+	} sent[] = { { 0, DENSE }, { 1, DENSE }, { 2, 0 }, { 2, DENSE }, { 3, HALF },
+	    { 4, 64 }, { 4, DENSE } };
+	int32_t last[8] = { 0 }, anew[8] = { 0 };
+
+	renew(0x90);
+	want_way_to_dense(smlm_gsm_made[0]);
+	for (uint32_t i = 0; i < COUNT(sent); i++) {
+		const uint8_t *const block = smlm_gsm_made[sent[i].block];
+
+		SMLM_CHECK_EQ(unit, send_recorded(block, sent[i].bytes), 0);
+		want_recorded(last, block, sent[i].bytes);
+	}
+	SMLM_CHECK_EQ(unit, send(sound, 100), 0);
+	SMLM_CHECK_EQ(unit, send_recorded(smlm_gsm_made[6], DENSE), 0);
+	for (uint32_t i = 0; i < 100; i++)
+		want(law(0x90));
+	dense.goes_on = false;
+	want_recorded(anew, smlm_gsm_made[6], DENSE);
+	want_rest();
+	play_to_rest();
+	SMLM_CHECK(unit, heard_as_wanted());
+}
+
+/* A program that is late lost no block, so its recording goes on, and behind a cut another
+ * begins. */
+static void
+test_dense_late(smlm_unit_t *unit)
+{
+	for (uint32_t is_cut = 0; is_cut < 2; is_cut++) {
+		int32_t speech[SMLM_SPEECH_GSM_BLOCK_SAMPLES], last[8] = { 0 };
+
+		renew(0x90);
+		SMLM_CHECK_EQ(unit, send_recorded(smlm_gsm_made[0], sizeof(smlm_gsm_made[0])), 0);
+		(void)spoken_by(smlm_gsm_made[0], sizeof(smlm_gsm_made[0]), speech);
+		play_to_rest();
+		if (is_cut > 0) {
+			SMLM_CHECK_EQ(unit, cut(), 0);
+			dense.goes_on = false;
+		}
+		heard_count = wanted_count = 0;
+		want_silence(RUN);
+		SMLM_CHECK_EQ(unit, send_recorded(smlm_gsm_made[1], sizeof(smlm_gsm_made[1])), 0);
+		(void)spoken_by(smlm_gsm_made[1], sizeof(smlm_gsm_made[1]), speech);
+		push(last, speech[0]);
+		want_way_to(middle_of(last));
+		memset(last, 0, sizeof(last));
+		want_spoken(last, speech, SMLM_SPEECH_GSM_BLOCK_SAMPLES);
+		want_rest();
+		play_to_rest();
+		SMLM_CHECK(unit, heard_as_wanted());
+		SMLM_CHECK_EQ(unit, gaps(), is_cut > 0 ? 0 : 1);
+	}
 }
 
 /* Bytes that are no block are nothing, and leave their place free. */
@@ -1261,6 +1390,8 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_cut_before_a_report),
 		SMLM_UNIT_CASE(test_recorded),
 		SMLM_UNIT_CASE(test_recorded_nothing),
+		SMLM_UNIT_CASE(test_dense),
+		SMLM_UNIT_CASE(test_dense_late),
 		SMLM_UNIT_CASE(test_gaps),
 		SMLM_UNIT_CASE(test_gaps_of_a_holder),
 		SMLM_UNIT_CASE(test_at_random),

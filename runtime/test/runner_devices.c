@@ -812,6 +812,22 @@ bind_strip(runner_devices_t *d, uint32_t at, const smlm_need_t *need)
 	d->bindings[at].parameters = values;
 }
 
+/* The one microphone records by the codec that the need's line names, or by the kind's own. */
+static void
+bind_microphone(runner_devices_t *d, uint32_t at, const smlm_need_t *need)
+{
+	static int64_t values[SMLM_KINDS_PARAMETERS_Samples_input];
+	smlm_request_t request;
+
+	values[SMLM_KINDS_PARAMETER_Samples_input_codec] = SMLM_KINDS_DEFAULT_Samples_input_codec;
+	if (smlm_request_of(need, &request) &&
+	    request.value_count == SMLM_KINDS_PARAMETERS_Samples_input)
+		values[SMLM_KINDS_PARAMETER_Samples_input_codec] = (int64_t)smlm_load_le(
+		    request.values + SMLM_IMAGE_REQUEST_VALUE_SIZE *
+		    SMLM_KINDS_PARAMETER_Samples_input_codec, SMLM_IMAGE_REQUEST_VALUE_SIZE);
+	d->bindings[at].parameters = values;
+}
+
 /* Whether the need's line of pulses states a trigger, whose name then has bytes. */
 static bool
 states_trigger(const smlm_need_t *need)
@@ -1026,8 +1042,10 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				bind_strip(d, at, &need);
 			if (of == PACKET_MESSAGES)
 				runner_radio_of(&held, &d->devices[at]);
-			if (of == SAMPLES_INPUT)
+			if (of == SAMPLES_INPUT) {
+				bind_microphone(d, at, &need);
 				runner_microphone_of(&held, &d->devices[at]);
+			}
 			if (of == SAMPLES_OUTPUT)
 				runner_sound_of(&held, &d->devices[at]);
 			address = sensor_address(&need, of);

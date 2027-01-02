@@ -8,7 +8,9 @@
  * What the driver of a microphone (ports/pins/samples_input.c) records, over hardware that
  * the test plays, and what it makes of a voice (voice.c).  The test hears each run as the
  * driver does and keeps the levels that a recording has of them, by their place in it, so
- * it knows of each block and each loss what it must be.
+ * it knows of each block and each loss what it must be.  What holds of a recording holds by
+ * either codec, and the blocks of the denser one are those that the codec makes of the same
+ * levels, a frame at once.
  * SMLM_SAMPLES_SOURCE is the driver's source, or one with a fault planted in it.
  */
 
@@ -16,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "speech_gsm_whole.h"
 #include "unit.h"
 
 #include SMLM_SAMPLES_SOURCE
@@ -23,7 +26,7 @@
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 enum { RUN = SMLM_SAMPLES_HEARD_RUN, HALF = SMLM_VOICE_RUN, SETTLING = 2, FACTOR = 8,
-	BLOCK = SMLM_SPEECH_BLOCK_SAMPLES, BYTES = SMLM_SPEECH_BLOCK_BYTES,
+	BYTES = SMLM_SPEECH_BLOCK_BYTES, FRAME = SMLM_SPEECH_GSM_FRAME_SAMPLES,
 	BLOCKS = SMLM_SAMPLES_HEARD_BLOCKS, A_MILLISECOND = SMLM_SPEECH_A_SECOND / 1000,
 	LONGEST = 64 * 1024 };
 
@@ -40,8 +43,22 @@ static struct {
 static smlm_samples_input_t	input;
 static smlm_ready_t		ready;
 
+/* The codec that records: its number, and the levels of a full block and of what is coded at
+ * once, which is lost whole where the room is full. */
+typedef struct {
+	int64_t		codec;
+	uint32_t	block, frame;
+} form_t;
+
+static const form_t forms[] = {
+	{ PLAIN, SMLM_SPEECH_BLOCK_SAMPLES, SMLM_SPEECH_BLOCK_SAMPLES },
+	{ DENSE, SMLM_SPEECH_GSM_BLOCK_SAMPLES, FRAME },
+};
+static const form_t		*form = &forms[0];
+
 /* The recording as the test hears it, and how much of it the program has. */
 static struct {
+	smlm_speech_gsm_encoder_t encoder;
 	smlm_voice_t	voice;
 	int16_t		levels[LONGEST];
 	bool		is_missing[LONGEST];
@@ -107,6 +124,7 @@ record_for(uint32_t length)
 	known.heard = 0;
 	known.taken = 0;
 	smlm_voice_begin(&known.voice, FACTOR);
+	smlm_speech_gsm_encoder_begin(&known.encoder);
 	return ((uint32_t)smlm_samples_input_calls[RECORD](&input, length, 0, 0));
 }
 
@@ -194,11 +212,47 @@ take(void)
 	return (taken);
 }
 
+/* Whether all of the count levels from there on were heard. */
+static bool
+is_whole(uint32_t from, uint32_t count)
+{
+	for (uint32_t i = from; i < from + count; i++)
+		if (i >= known.heard || known.is_missing[i])
+			return (false);
+	return (true);
+}
+
+/*
+ * Whether the block is what the codec makes of the next levels: two frames, or the first alone
+ * where the recording ends behind it or some of the second's levels are missing.
+ */
+static bool
+is_next_dense(void)
+{
+	const uint32_t frames = block_bytes == SMLM_SPEECH_GSM_BLOCK_BYTES ? 2 : 1;
+	uint8_t coded[SMLM_SPEECH_GSM_BLOCK_BYTES] = { 0 };
+	size_t bytes = 0;
+
+	for (uint32_t i = 0; i < frames; i++) {
+		const uint32_t left = known.length - known.taken;
+		const uint32_t count = left < FRAME ? left : FRAME;
+		int16_t levels[FRAME];
+
+		if (!is_whole(known.taken, count))
+			return (false);
+		memcpy(levels, &known.levels[known.taken], count * sizeof(levels[0]));
+		bytes = smlm_gsm_code(&known.encoder, levels, count, coded, bytes);
+		known.taken += count;
+	}
+	return (bytes == block_bytes && memcmp(block, coded, bytes) == 0 &&
+	    (frames == 2 || known.taken == known.length || !is_whole(known.taken, FRAME)));
+}
+
 /* How many levels the recording has from there on, up to a whole block or to its end. */
 static uint32_t
 levels_from(uint32_t from)
 {
-	return (known.length - from < BLOCK ? known.length - from : BLOCK);
+	return (known.length - from < form->block ? known.length - from : form->block);
 }
 
 /*
@@ -207,11 +261,11 @@ levels_from(uint32_t from)
  * as near as its form has them.
  */
 static bool
-is_next(void)
+is_next_plain(void)
 {
 	const uint32_t count = levels_from(known.taken);
 	const int16_t *const levels = &known.levels[known.taken];
-	int16_t played[BLOCK];
+	int16_t played[SMLM_SPEECH_BLOCK_SAMPLES];
 	smlm_speech_decoder_t decoder;
 	uint32_t has;
 	double off = 0, strong = 1;
@@ -232,6 +286,12 @@ is_next(void)
 }
 
 static bool
+is_next(void)
+{
+	return (form->codec == DENSE ? is_next_dense() : is_next_plain());
+}
+
+static bool
 was_told(void)
 {
 	const bool was = ready.signaled != 0;
@@ -247,7 +307,7 @@ renew(void)
 	memset(&input, 0, sizeof(input));
 	ready.signaled = 0;
 	srand(1);
-	smlm_samples_input_configure((void *)(uintptr_t)&source, &ready, &input, NULL, NULL,
+	smlm_samples_input_configure((void *)(uintptr_t)&source, &ready, &input, &form->codec, NULL,
 	    SMLM_KINDS_END_Samples_input_drop);
 }
 
@@ -387,7 +447,7 @@ test_any_samples(smlm_unit_t *unit)
 
 /* A recording of each length is as long as it was asked for, and then the input rests. */
 static void
-test_lengths(smlm_unit_t *unit)
+lengths_are_kept(smlm_unit_t *unit)
 {
 	static const uint32_t lengths[] = { 1, 8, 9, 30, 31, 241, 1000, 4000 };
 
@@ -422,14 +482,14 @@ test_lengths(smlm_unit_t *unit)
 
 /* A program that is away for as long as the room lasts loses nothing. */
 static void
-test_late(smlm_unit_t *unit)
+late_loses_nothing(smlm_unit_t *unit)
 {
 	uint32_t blocks = 0;
 
 	renew();
 	(void)record_for(1000);
 	settle();
-	while (known.heard + HALF < (BLOCKS + 1) * BLOCK)
+	while (known.heard + HALF < BLOCKS * form->block + form->frame)
 		hear_anything();
 	while (take() == A_BLOCK) {
 		SMLM_CHECK(unit, is_next());
@@ -441,12 +501,12 @@ test_late(smlm_unit_t *unit)
 
 /* One that is away for longer is told what it lacks behind what it has, and goes on. */
 static void
-test_lost(smlm_unit_t *unit)
+loss_is_told(smlm_unit_t *unit)
 {
 	renew();
 	(void)record_for(1000);
 	settle();
-	while (known.heard < (BLOCKS + 3) * BLOCK)
+	while (known.heard < (BLOCKS + 3) * form->block)
 		hear_anything();
 	for (uint32_t i = 0; i < BLOCKS; i++) {
 		SMLM_CHECK_EQ(unit, take(), A_BLOCK);
@@ -455,7 +515,8 @@ test_lost(smlm_unit_t *unit)
 			hear_anything();
 	}
 	SMLM_CHECK_EQ(unit, take(), A_LOSS);
-	SMLM_CHECK_EQ(unit, lost, 4 * BLOCK);
+	SMLM_CHECK_EQ(unit, lost,
+	    (known.heard - BLOCKS * form->block) / form->frame * form->frame);
 	known.taken += lost;
 	while (take() == NONE_YET)
 		hear_anything();
@@ -464,10 +525,10 @@ test_lost(smlm_unit_t *unit)
 
 /* A recording that ends while the program is away ends in a loss, and then it is over. */
 static void
-test_lost_at_the_end(smlm_unit_t *unit)
+loss_at_the_end(smlm_unit_t *unit)
 {
 	renew();
-	(void)record_for(300);
+	(void)record_for(500);
 	while (hardware.runs)
 		hear_anything();
 	(void)was_told();
@@ -476,53 +537,52 @@ test_lost_at_the_end(smlm_unit_t *unit)
 		SMLM_CHECK(unit, was_told());
 	}
 	SMLM_CHECK_EQ(unit, take(), A_LOSS);
-	SMLM_CHECK_EQ(unit, lost, 300 * A_MILLISECOND - BLOCKS * BLOCK);
+	SMLM_CHECK_EQ(unit, lost, 500 * A_MILLISECOND - BLOCKS * form->block);
 	SMLM_CHECK(unit, was_told());
 	SMLM_CHECK_EQ(unit, take(), NO_MORE);
 }
 
 /* What the hardware lost is told in its place, with what had not become a block yet. */
 static void
-test_missed(smlm_unit_t *unit)
+runs_are_missed(smlm_unit_t *unit)
 {
 	renew();
-	(void)record_for(100);
+	(void)record_for(200);
 	settle();
-	for (uint32_t i = 0; i < 5; i++)
+	for (uint32_t i = 0; i < 4; i++)
 		hear_anything();
 	miss(2);
 	SMLM_CHECK_EQ(unit, take(), A_BLOCK);
 	SMLM_CHECK(unit, is_next());
 	SMLM_CHECK_EQ(unit, take(), A_LOSS);
-	SMLM_CHECK_EQ(unit, lost, 7 * HALF - BLOCK);
+	SMLM_CHECK_EQ(unit, lost, 6 * HALF - form->frame);
 	known.taken += lost;
-	for (uint32_t i = 0; i < 4; i++)
+	while (take() == NONE_YET)
 		hear_anything();
-	SMLM_CHECK_EQ(unit, take(), A_BLOCK);
 	SMLM_CHECK(unit, is_next());
 	miss(100);
 	SMLM_CHECK(unit, !hardware.runs);
 	SMLM_CHECK_EQ(unit, take(), A_LOSS);
-	SMLM_CHECK_EQ(unit, known.taken + lost, 100 * A_MILLISECOND);
+	SMLM_CHECK_EQ(unit, known.taken + lost, 200 * A_MILLISECOND);
 	SMLM_CHECK_EQ(unit, take(), NO_MORE);
 }
 
 /* A lent block stays as it is while others are made, and while another recording begins. */
 static void
-test_lent(smlm_unit_t *unit)
+lent_stays(smlm_unit_t *unit)
 {
 	smlm_lent_t lent, another;
 
 	renew();
 	(void)record_for(2000);
 	settle();
-	while (known.heard < 2 * BLOCK)
+	while (known.heard < 2 * form->block)
 		hear_anything();
 	SMLM_CHECK_EQ(unit, open_take(&lent), A_BLOCK);
 	memcpy(block, lent.bytes, lent.length);
 	SMLM_CHECK_EQ(unit, open_take(&another), NONE_YET);
 	for (uint32_t i = 0; i < 2; i++) {
-		for (uint32_t run = 0; run < 2 * BLOCKS * BLOCK / HALF; run++)
+		for (uint32_t run = 0; run < 2 * BLOCKS * form->block / HALF; run++)
 			hear_anything();
 		SMLM_CHECK_EQ(unit, memcmp(block, lent.bytes, lent.length), 0);
 		(void)listen(REST);
@@ -538,15 +598,19 @@ test_lent(smlm_unit_t *unit)
 
 /* A rest, an end and a new recording each leave nothing of the one before. */
 static void
-test_forgotten(smlm_unit_t *unit)
+nothing_is_left(smlm_unit_t *unit)
 {
-	for (uint32_t way = 0; way < 3; way++) {
+	for (uint32_t i = 0; i < 6; i++) {
+		const uint32_t way = i / 2;
+		/* With a full room, and in the middle of a block. */
+		const uint32_t heard = i % 2 == 0 ? (BLOCKS + 2) * form->block :
+		    2 * (form->block + form->frame);
 		smlm_lent_t lent;
 
 		renew();
 		(void)record_for(1000);
 		settle();
-		while (known.heard < (BLOCKS + 2) * BLOCK)
+		while (known.heard < heard)
 			hear_anything();
 		(void)take();
 		if (way == 0) {
@@ -604,7 +668,7 @@ test_told_of_blocks(smlm_unit_t *unit)
 
 /* A rest and a recording of no length end another, and who waited for that is told. */
 static void
-test_told_of_a_drop(smlm_unit_t *unit)
+drop_is_told(smlm_unit_t *unit)
 {
 	for (uint32_t is_rest = 0; is_rest < 2; is_rest++) {
 		renew();
@@ -621,7 +685,7 @@ test_told_of_a_drop(smlm_unit_t *unit)
 
 /* It measures while it records, and being asked to measure takes nothing of a recording. */
 static void
-test_measures_too(smlm_unit_t *unit)
+measures_too(smlm_unit_t *unit)
 {
 	renew();
 	(void)record_for(200);
@@ -637,7 +701,7 @@ test_measures_too(smlm_unit_t *unit)
 
 /* Takes at random times, runs lost at random times: each level is in a block or a loss. */
 static void
-test_record_at_random(smlm_unit_t *unit)
+records_at_random(smlm_unit_t *unit)
 {
 	uint32_t losses = 0;
 
@@ -665,6 +729,125 @@ test_record_at_random(smlm_unit_t *unit)
 	SMLM_CHECK(unit, losses > 50);
 }
 
+/* The first frame of a block whose second one the hardware lost in part is kept alone. */
+static void
+test_cut_short(smlm_unit_t *unit)
+{
+	form = &forms[1];
+	renew();
+	(void)record_for(1000);
+	settle();
+	while (known.heard < 5 * FRAME + HALF)
+		hear_anything();
+	miss(1);
+	for (uint32_t i = 0; i < 3; i++) {
+		SMLM_CHECK_EQ(unit, take(), A_BLOCK);
+		SMLM_CHECK_EQ(unit, block_bytes, i < 2 ? SMLM_SPEECH_GSM_BLOCK_BYTES :
+		    SMLM_SPEECH_GSM_FRAME_BYTES);
+		SMLM_CHECK(unit, is_next());
+	}
+	SMLM_CHECK_EQ(unit, take(), A_LOSS);
+	form = &forms[0];
+}
+
+/* No run but the last is followed by more than two parts of a frame's work. */
+static void
+test_work_is_shared_out(smlm_unit_t *unit)
+{
+	uint32_t before = 0, done = 0;
+
+	form = &forms[1];
+	renew();
+	(void)record_for(1000);
+	settle();
+	while (known.heard + HALF < known.length) {
+		const uint32_t handed = known.heard / FRAME;
+		uint32_t is;
+
+		hear_anything();
+		is = known.heard / FRAME * SMLM_SPEECH_GSM_PARTS - input.parts;
+		SMLM_CHECK(unit, is - before <= 2);
+		SMLM_CHECK(unit, known.heard / FRAME == handed || is > before);
+		before = is;
+		done++;
+		if (take() == A_BLOCK)
+			SMLM_CHECK(unit, is_next());
+	}
+	SMLM_CHECK_EQ(unit, done, known.length / HALF - 1);
+	form = &forms[0];
+}
+
+/* A recording by each codec, of which the same holds. */
+static void
+by_both(smlm_unit_t *unit, void (*test)(smlm_unit_t *unit))
+{
+	for (uint32_t i = 0; i < COUNT(forms); i++) {
+		form = &forms[i];
+		test(unit);
+	}
+	form = &forms[0];
+}
+
+static void
+test_lengths(smlm_unit_t *unit)
+{
+	by_both(unit, lengths_are_kept);
+}
+
+static void
+test_late(smlm_unit_t *unit)
+{
+	by_both(unit, late_loses_nothing);
+}
+
+static void
+test_lost(smlm_unit_t *unit)
+{
+	by_both(unit, loss_is_told);
+}
+
+static void
+test_lost_at_the_end(smlm_unit_t *unit)
+{
+	by_both(unit, loss_at_the_end);
+}
+
+static void
+test_missed(smlm_unit_t *unit)
+{
+	by_both(unit, runs_are_missed);
+}
+
+static void
+test_lent(smlm_unit_t *unit)
+{
+	by_both(unit, lent_stays);
+}
+
+static void
+test_forgotten(smlm_unit_t *unit)
+{
+	by_both(unit, nothing_is_left);
+}
+
+static void
+test_told_of_a_drop(smlm_unit_t *unit)
+{
+	by_both(unit, drop_is_told);
+}
+
+static void
+test_measures_too(smlm_unit_t *unit)
+{
+	by_both(unit, measures_too);
+}
+
+static void
+test_record_at_random(smlm_unit_t *unit)
+{
+	by_both(unit, records_at_random);
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -675,6 +858,9 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_hum_is_taken_off),
 		SMLM_UNIT_CASE(test_hiss_is_taken_off),
 		SMLM_UNIT_CASE(test_any_samples),
+		SMLM_UNIT_CASE(test_told_of_blocks),
+		SMLM_UNIT_CASE(test_cut_short),
+		SMLM_UNIT_CASE(test_work_is_shared_out),
 		SMLM_UNIT_CASE(test_lengths),
 		SMLM_UNIT_CASE(test_late),
 		SMLM_UNIT_CASE(test_lost),
@@ -682,7 +868,6 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_missed),
 		SMLM_UNIT_CASE(test_lent),
 		SMLM_UNIT_CASE(test_forgotten),
-		SMLM_UNIT_CASE(test_told_of_blocks),
 		SMLM_UNIT_CASE(test_told_of_a_drop),
 		SMLM_UNIT_CASE(test_measures_too),
 		SMLM_UNIT_CASE(test_record_at_random),

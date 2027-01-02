@@ -155,7 +155,7 @@ renew(void)
 	memset(&hardware, 0, sizeof(hardware));
 	memset(&input, 0, sizeof(input));
 	ready.signaled = 0;
-	smlm_samples_input_configure((void *)(uintptr_t)&source, &ready, &input, NULL, NULL,
+	smlm_samples_input_configure((void *)(uintptr_t)&source, &ready, &input, &(int64_t){ PLAIN }, NULL,
 	    SMLM_KINDS_END_Samples_input_drop);
 }
 

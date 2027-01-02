@@ -10,6 +10,9 @@
 
 #include "admission.h"
 #include "container.h"
+#include "load.h"
+#include "smlm_image.h"
+#include "smlm_kind_Samples_input.h"
 #include "smlm_kinds.h"
 #include "smlm_speech.h"
 
@@ -21,6 +24,19 @@ is_of_kind(const smlm_need_t *need, uint32_t kind)
 {
 	return (memcmp(need->kind, smlm_kinds_table[kind].identification,
 	    sizeof(smlm_kinds_table[kind].identification)) == 0);
+}
+
+/* Whether the need of a microphone asks for the denser codec. */
+static bool
+asks_for_gsm(const smlm_need_t *need)
+{
+	smlm_request_t request;
+
+	return (smlm_request_of(need, &request) &&
+	    request.value_count > SMLM_KINDS_PARAMETER_Samples_input_codec &&
+	    smlm_load_le(request.values + SMLM_KINDS_PARAMETER_Samples_input_codec *
+	    SMLM_IMAGE_REQUEST_VALUE_SIZE + SMLM_IMAGE_REQUEST_VALUE_LOW_OFFSET,
+	    SMLM_IMAGE_REQUEST_VALUE_LOW_SIZE) == SMLM_KINDS_WORD_Samples_input_codec_gsm);
 }
 
 void
@@ -52,16 +68,20 @@ recording_image_read(recording_image_t *out, const uint8_t *image, size_t size)
 				continue;
 			hears = true;
 			out->heap_bytes = class.shares_heap ? 0 : class.heap_space_bytes;
+			out->is_gsm = asks_for_gsm(&need);
 		}
 	}
 	out->records = hears && plays;
 }
 
 uint32_t
-recording_fits_ms(uint32_t heap_bytes)
+recording_fits_ms(bool is_gsm, uint32_t heap_bytes)
 {
-	const uint64_t samples = (uint64_t)heap_bytes * SMLM_SPEECH_BLOCK_SAMPLES /
-	    (SMLM_SPEECH_BLOCK_BYTES + BESIDE_A_BLOCK);
+	const uint32_t block = is_gsm ? SMLM_SPEECH_GSM_BLOCK_BYTES : SMLM_SPEECH_BLOCK_BYTES;
+	const uint32_t spoken = is_gsm ? SMLM_SPEECH_GSM_BLOCK_SAMPLES : SMLM_SPEECH_BLOCK_SAMPLES;
+	/* An object of the heap is whole words. */
+	const uint32_t bytes = (block + 3) / 4 * 4 + BESIDE_A_BLOCK;
+	const uint64_t samples = (uint64_t)heap_bytes * spoken / bytes;
 
 	return ((uint32_t)(samples * 1000 / SMLM_SPEECH_A_SECOND));
 }
@@ -76,6 +96,6 @@ recording_say(sink_t to, const recording_image_t *image, const smlm_slot_report_
 	if (!image->records || was->process_count != 0 || report->process_count == 0)
 		return;
 	sink_numbered(to, "Its memory would hold about ",
-	    recording_fits_ms(heap_bytes) / 1000,
+	    recording_fits_ms(image->is_gsm, heap_bytes) / 1000,
 	    " seconds of recorded speech, if nothing else were in it.\n");
 }

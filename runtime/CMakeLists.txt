@@ -375,13 +375,13 @@ target_link_libraries(smlm_run_lines PUBLIC smlm_tables)
 target_compile_options(smlm_run_lines PRIVATE ${SMLM_FREESTANDING})
 
 # The drivers of a loudspeaker and of a microphone, as sources of whatever has an entry of
-# one.  Both have the codec of recorded speech.
+# one.  Both have the codecs of recorded speech.
 set(smlm_samples_output_sources ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
     ${PROJECT_SOURCE_DIR}/ports/pins/half_band.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c ${PROJECT_SOURCE_DIR}/ports/pins/speech_gsm.c)
 set(smlm_samples_input_sources ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
     ${PROJECT_SOURCE_DIR}/ports/pins/half_band.c ${PROJECT_SOURCE_DIR}/ports/pins/voice.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c ${PROJECT_SOURCE_DIR}/ports/pins/speech_gsm.c)
 # The codec of recorded speech and the filter between its rate and a sound's, for the
 # drivers of a microphone and of a loudspeaker.  Freestanding, for the firmware, and built
 # for the host too, for its tests and fuzz target.

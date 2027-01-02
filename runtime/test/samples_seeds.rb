@@ -61,10 +61,19 @@ SEEDS = {
   },
   "cut_unlocked" => { "const uint32_t before = o->port->lock();\n\tconst uint64_t status = answer(o, o->ended," => "const uint32_t before = 0;\n\tconst uint64_t status = answer(o, o->ended," },
   # Speech that is played in half its time, with each sample twice, or with no way to it.
-  "speech_hurried" => { "accept(o, 2 * samples, true);" => "accept(o, samples, true);" },
+  "speech_hurried" => { "accept(o, 2 * decode(o, block, count), true);" => "accept(o, decode(o, block, count), true);" },
   "speech_in_steps" => { "return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));" => "return (held(spoken[SMLM_HALF_BAND_LEVELS / 2]));" },
-  "speech_at_once" => { "? speech_level(spoken, block->speech, o->used) :" => "? speech_level(spoken, block->speech, o->used) * 0 + o->level :" },
+  "speech_at_once" => { "? speech_level(spoken, samples, o->used) :" => "? speech_level(spoken, samples, o->used) * 0 + o->level :" },
   "speech_goes_on" => { "\tif (!is_speech)\n\t\tend_speech(o);\n" => "" },
+  # The denser codec: a recording that goes on over a cut, over samples or over bytes that are
+  # no block, and one that begins with each block.
+  "dense_over_a_cut" => { "\to->speaks = false;\n\tcount_anew(o);" => "\tcount_anew(o);" },
+  "dense_over_samples" => { "\to->speaks = false;\n\taccept(o, count, false);" => "\taccept(o, count, false);" },
+  "dense_over_nothing" => { "o->speaks = smlm_speech_gsm_samples(size) != 0;" => "o->speaks = o->speaks || smlm_speech_gsm_samples(size) != 0;",
+                            "if (!o->speaks) {" => "if (smlm_speech_gsm_samples(size) == 0) {" },
+  "dense_alone" => { "if (!goes_on)" => "(void)goes_on;" },
+  # Levels of the second frame over the samples of the first.
+  "dense_overwritten" => { "&block->levels[count / 2]" => "&block->levels[count / 4]" },
   "gap_unseen" => { "\t\tend_gap(o);\n\t\ttop_up(o);" => "\t\ttop_up(o);" },
   "gap_kept" => { "\to->gaps = 0;\n" => "" },
   "gap_passed_on" => { "\t\tif (o->ended)\n\t\t\tcount_anew(o);\n" => "" },

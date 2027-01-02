@@ -37,8 +37,9 @@ smlm_qualify_float_helpers(MACHINE mps2-an386
     MEMORY ${CMAKE_CURRENT_SOURCE_DIR}/an386.ld
     MULTILIB armv7m_hard_fpv4_sp_d16_unaligned_size)
 
-# The instructions that a block of recorded speech takes (speech_work.c), counted by a
-# machine whose clock is its instructions, in the firmware of the qualification above.
+# The instructions that a block of recorded speech takes and the drivers' work beside it
+# (speech_work.c), counted by a machine whose clock is its instructions, in the firmware of
+# the qualification above.
 set(vectors ${CMAKE_CURRENT_BINARY_DIR}/gen/speech)
 add_custom_command(OUTPUT ${vectors}/smlm_speech_vectors.h
     COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/speech_vectors.rb ${vectors}
@@ -47,11 +48,13 @@ add_custom_command(OUTPUT ${vectors}/smlm_speech_vectors.h
 set(arm_m ${PROJECT_SOURCE_DIR}/ports/arm-m)
 set(memory ${CMAKE_CURRENT_SOURCE_DIR}/an386.ld)
 add_executable(speech_work ${arm_m}/speech_work.c ${arm_m}/qualify_m_profile.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c ${PROJECT_SOURCE_DIR}/ports/pins/voice.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
     ${vectors}/smlm_speech_vectors.h)
 target_compile_options(speech_work PRIVATE ${SMLM_FREESTANDING})
 target_include_directories(speech_work PRIVATE ${vectors}
     ${PROJECT_SOURCE_DIR}/test)
-target_link_libraries(speech_work PRIVATE smlm_speech smlm_speech_gsm
+target_link_libraries(speech_work PRIVATE smlm_speech smlm_speech_gsm smlm_kinds
     ${SMLM_ARM_RUNTIMES}/lib/libc.a
     ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
 target_link_options(speech_work PRIVATE -nostdlib --ld-path=${SMLM_LLD}

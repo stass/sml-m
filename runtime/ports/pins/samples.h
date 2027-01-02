@@ -10,9 +10,10 @@
  * of a board's table.
  *
  * The program writes blocks of samples into the output's room, or blocks of recorded speech,
- * of which the driver makes levels at once, in the same place.  The driver makes runs
- * of levels of them all, and the hardware plays one run while it has the next, so that it
- * goes from one to the other with no work of the processor between two samples.
+ * of which the driver makes samples at once, in the same place and by the same law.  The
+ * driver makes runs of levels of them all, and the hardware plays one run while it has the
+ * next, so that it goes from one to the other with no work of the processor between two
+ * samples.
  *
  * All of that memory lies in the output's place, and each piece of it has one owner.
  * A block is the program's while it is lent, the driver's from its close until the last
@@ -30,6 +31,11 @@
  * sample's, as the law or the speech has it: no driver and no port makes a sound louder or
  * softer.  Only a port whose loudspeaker is part of the board holds each level to the most
  * that this loudspeaker may have, where there is such a level.
+ *
+ * Recorded speech comes by one of two codecs (speech.h, speech_gsm.h), and a block says by its
+ * length by which.  One of the denser codec is played on from the one before it.  Where the last
+ * that the program handed over was another thing, or a cut or an end came between, it begins a
+ * recording.  A program that is late lost no block, so what it sends then goes on.
  *
  * Recorded speech has half as many levels as are played.  Between each two goes one that
  * the filter of half_band.h finds from four on each side, so speech is heard half a
@@ -50,6 +56,7 @@
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 #include "speech.h"
+#include "speech_gsm.h"
 
 #define	SMLM_SAMPLES_A_SECOND		16000
 #define	SMLM_SAMPLES_BLOCK		512	/* bytes, a sample each */
@@ -70,18 +77,21 @@ typedef union smlm_samples_run {
 } smlm_samples_run_t;
 
 /*
- * What a block of the room holds: samples by the law, or the levels of recorded speech, of
- * which a second has half as many as the output plays.
+ * What a block of the room holds: samples, of which a second of recorded speech has half as
+ * many as the output plays.  While they are made of a recorded block their levels lie there.
  */
 typedef union smlm_samples_block {
 	uint8_t		samples[SMLM_SAMPLES_BLOCK];
-	int16_t		speech[SMLM_SAMPLES_BLOCK / sizeof(int16_t)];
+	int16_t		levels[SMLM_SAMPLES_BLOCK / sizeof(int16_t)];
 } smlm_samples_block_t;
 
 static_assert(2 * SMLM_SPEECH_A_SECOND == SMLM_SAMPLES_A_SECOND &&
     SMLM_SPEECH_BLOCK_BYTES <= SMLM_SAMPLES_BLOCK &&
-    SMLM_SPEECH_BLOCK_SAMPLES <= SMLM_SAMPLES_BLOCK / sizeof(int16_t),
-    "a block of speech and its levels have room");
+    SMLM_SPEECH_BLOCK_SAMPLES <= SMLM_SAMPLES_BLOCK / sizeof(int16_t) &&
+    SMLM_SPEECH_GSM_BLOCK_BYTES <= SMLM_SPEECH_BLOCK_BYTES &&
+    SMLM_SPEECH_GSM_FRAME_SAMPLES +
+    SMLM_SPEECH_GSM_FRAME_SAMPLES * sizeof(int16_t) <= SMLM_SAMPLES_BLOCK,
+    "a block of speech has room, and its levels while samples are made of them");
 
 /*
  * The port's side: the functions of one output, a constant that its entry names.  None
@@ -167,7 +177,8 @@ struct smlm_samples_output {
 	bool		 refused;	/* Busy was answered, and no signal since */
 	bool		 ended;		/* a holder, whose end goes on */
 
-	smlm_speech_decoder_t decoder;
+	smlm_speech_gsm_decoder_t decoder;
+	bool		 speaks;	/* the last block accepted was the decoder's */
 	/* The last levels of speech, the newest last, and 0 where there was none. */
 	int16_t		 spoken[SMLM_HALF_BAND_LEVELS];
 	uint16_t	 lengths[SMLM_SAMPLES_BLOCKS];

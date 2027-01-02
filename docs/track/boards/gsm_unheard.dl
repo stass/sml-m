@@ -1,11 +1,15 @@
 item(id: :gsm_unheard, title: "Nobody has heard a recording by the denser codec, and nobody has seen the LEDs while one is made", severity: :medium) {
   serves(criterion: "0.1: every part of the micro:bit").
   body(text: """
-    GSM 06.10 is a codec with its tests and no driver has it yet: plan row I1.17. Then, on the board: a
-    sentence by codec = "gsm" beside the same one by IMA ADPCM, understood by a person who did not say
-    it; twenty seconds in one piece, with no sample lost; whether the LEDs are seen to flicker while it
-    records, since a handler takes some 3 ms of every 20; a voice message with every tenth block left
-    out, whose decoder begins again behind each.
+    codec = "gsm" in the microphone's line makes recordings by GSM 06.10, and the loudspeaker plays them,
+    in the firmware and over models on a host (plan row I1.17). To hear and to see on the board: a
+    sentence by it beside the same one by IMA ADPCM, understood by a person who did not say it; twenty
+    seconds in one piece, with no sample lost; whether the LEDs are seen to flicker while it records,
+    since a handler takes some 1.35 ms of every 8 by an estimate from 60,720 counted instructions, and
+    while it plays (dense_block_over_its_price); whether a phone stays connected meanwhile. The
+    handlers' stack has 2,048 bytes, of which the firmware's machine code asks some 1,630 at the worst:
+    how much of it was ever written can be read after a recording beside a connection. And later a
+    voice message with every tenth block left out, whose decoder begins again behind each.
   """).
   idea(name: :lost_frame_said_again, claim: "To say the last frame of GSM again, more quietly, in the place of a block that the radio lost is better to hear than 40 ms of silence; the same sentence both ways to a person settles it", verdict: :untested, evidence: "GSM 06.11 suggests it. It took 32 bytes of code in the codec as it was measured first, and there are sounds of both in that measurement's directory. Nobody has listened.").
 }

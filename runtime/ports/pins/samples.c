@@ -35,6 +35,19 @@ level_of(uint8_t sample)
 	return ((bits & 0x80) != 0 ? -magnitude : magnitude);
 }
 
+/* The sample of a level by the law: its level is less than a step away. */
+static uint8_t
+sample_of(int32_t level)
+{
+	const uint32_t size = (uint32_t)(level < 0 ? -level : level);
+	const uint32_t most = 0x7fff - 0x84;
+	const uint32_t magnitude = (size < most ? size : most) + 0x84;
+	const uint32_t power = 24 - (uint32_t)__builtin_clz(magnitude);
+
+	return ((uint8_t)~((level < 0 ? 0x80u : 0) | power << 4 |
+	    (magnitude >> (power + 3) & 0xf)));
+}
+
 /* Signals, where the holder was refused since the last time. */
 static void
 tell(smlm_samples_output_t *o)
@@ -91,18 +104,18 @@ held(int32_t level)
 }
 
 /*
- * The level of speech at a sample of the output.  An even one takes the next level of the
- * block in and is in the middle of the last eight, and an odd one is the level behind it.
+ * The level of speech at a sample of the output.  An even one takes the level of the block's
+ * next sample in and is in the middle of the last eight, and an odd one is the level behind it.
  */
 static int16_t
-speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const int16_t speech[], uint32_t at)
+speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const uint8_t speech[], uint32_t at)
 {
 	enum { LAST = SMLM_HALF_BAND_LEVELS - 1 };
 
 	if (at % 2 != 0)
 		return (spoken[SMLM_HALF_BAND_LEVELS / 2]);
 	__builtin_memmove(spoken, spoken + 1, LAST * sizeof(spoken[0]));
-	spoken[LAST] = speech[at / 2];
+	spoken[LAST] = (int16_t)level_of(speech[at / 2]);
 	return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));
 }
 
@@ -110,25 +123,25 @@ speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const int16_t speech[], uint
 static int32_t
 next_level(const smlm_samples_output_t *o)
 {
-	const smlm_samples_block_t *const block = &o->room[o->first];
+	const uint8_t *const samples = o->room[o->first].samples;
 	int16_t spoken[SMLM_HALF_BAND_LEVELS] = { 0 };
 
-	return (o->is_speech[o->first] ? speech_level(spoken, block->speech, o->used) :
-	    level_of(block->samples[o->used]));
+	return (o->is_speech[o->first] ? speech_level(spoken, samples, o->used) :
+	    level_of(samples[o->used]));
 }
 
 /* Writes count levels of the first block from its sample used on. */
 static void
 write_levels(smlm_samples_output_t *o, int16_t levels[], uint32_t count)
 {
-	const smlm_samples_block_t *const block = &o->room[o->first];
+	const uint8_t *const samples = o->room[o->first].samples;
 	const bool is_speech = o->is_speech[o->first];
 
 	if (!is_speech)
 		end_speech(o);
 	for (uint32_t i = 0; i < count; i++)
-		levels[i] = is_speech ? speech_level(o->spoken, block->speech, o->used + i) :
-		    (int16_t)level_of(block->samples[o->used + i]);
+		levels[i] = is_speech ? speech_level(o->spoken, samples, o->used + i) :
+		    (int16_t)level_of(samples[o->used + i]);
 }
 
 /*
@@ -284,6 +297,7 @@ drop(smlm_samples_output_t *o)
 	o->first = (o->first + o->accepted) % SMLM_SAMPLES_BLOCKS;
 	o->accepted = 0;
 	o->used = 0;
+	o->speaks = false;
 	count_anew(o);
 	leave_sound(o);
 }
@@ -354,7 +368,10 @@ lend_block(void *state, uint32_t first, uint32_t second, uint32_t third,
 static void
 accept_block(void *state, uint32_t count)
 {
-	accept(state, count, false);
+	smlm_samples_output_t *const o = state;
+
+	o->speaks = false;
+	accept(o, count, false);
 }
 
 static uint64_t
@@ -368,28 +385,62 @@ lend_recorded(void *state, uint32_t first, uint32_t second, uint32_t third,
 	    SMLM_KINDS_ERROR_Samples_output_sendRecorded_Busy, lent));
 }
 
+/* Puts a sample for each of the count levels that begin at the sample from, or behind it. */
+static void
+write_samples(smlm_samples_block_t *block, uint32_t from, const int16_t levels[], uint32_t count)
+{
+	for (uint32_t i = 0; i < count; i++)
+		block->samples[from + i] = sample_of(levels[i]);
+}
+
 /*
- * Makes levels of the block that was lent, over its bytes.  Nobody else has it before it is
- * accepted, so that is done with the handler let in; a report meanwhile frees blocks in
- * front of it and moves it nowhere.
+ * Makes the samples of a recorded block over its bytes, a frame of its codec at a time, and
+ * gives how many they are.  The levels of a second frame lie behind the samples of the first.
+ */
+static uint32_t
+decode(smlm_samples_output_t *o, smlm_samples_block_t *block, uint32_t size)
+{
+	enum { FRAME = SMLM_SPEECH_GSM_FRAME_SAMPLES };
+	uint8_t bytes[SMLM_SPEECH_BLOCK_BYTES];
+	smlm_speech_decoder_t decoder;
+	const bool goes_on = o->speaks;
+	uint32_t count;
+
+	__builtin_memcpy(bytes, block->samples, size);
+	o->speaks = smlm_speech_gsm_samples(size) != 0;
+	if (!o->speaks) {
+		smlm_speech_decoder_begin(&decoder);
+		count = (uint32_t)smlm_speech_decode(&decoder, bytes, size, block->levels);
+		write_samples(block, 0, block->levels, count);
+		return (count);
+	}
+	if (!goes_on)
+		smlm_speech_gsm_decoder_begin(&o->decoder);
+	count = 0;
+	for (uint32_t frame = 0; frame < 2; frame++) {
+		int16_t *const levels = &block->levels[count / 2];
+		const uint32_t more = (uint32_t)smlm_speech_gsm_decode(&o->decoder, bytes, size,
+		    frame > 0, levels);
+
+		write_samples(block, count, levels, more);
+		count += more;
+	}
+	return (count);
+}
+
+/*
+ * Nobody else has the block that was lent before it is accepted, so its samples are made with
+ * the handler let in; a report meanwhile frees blocks in front of it and moves it nowhere.
  */
 static void
 accept_recorded(void *state, uint32_t count)
 {
 	smlm_samples_output_t *const o = state;
-	uint8_t bytes[SMLM_SPEECH_BLOCK_BYTES];
-	smlm_samples_block_t *block;
-	uint32_t before = o->port->lock();
-	uint32_t samples;
+	const uint32_t before = o->port->lock();
+	smlm_samples_block_t *const block = &o->room[next_block(o)];
 
-	block = &o->room[next_block(o)];
-	if (o->accepted == 0)
-		smlm_speech_decoder_begin(&o->decoder);
 	o->port->unlock(before);
-	__builtin_memcpy(bytes, block->samples, count);
-	samples = (uint32_t)smlm_speech_decode(&o->decoder, bytes, count,
-	    block->speech);
-	accept(o, 2 * samples, true);
+	accept(o, 2 * decode(o, block, count), true);
 }
 
 static void
@@ -452,6 +503,7 @@ smlm_samples_reset(void *state, uint32_t end)
 	const uint32_t before = o->port->lock();
 
 	o->lent = false;
+	o->speaks = false;
 	if (end == SMLM_KINDS_END_Samples_output_cut)
 		drop(o);
 	o->ended = o->playing > 0;
