@@ -47,6 +47,18 @@ run an example; for another one, write its name in the place of `heart`.
 | Bluetooth, to boards | Send your voice | `voice_messages`, on two boards | Hold A, speak, let go. B says the last message again | [Your voice](language/voice.md), [tutorial](tutorials/voice-messages-on-a-microbit.md) |
 | Rings 0, 1, 2 | Blink or dim an LED, read a knob, turn a servo | `blink`, `dimmer`, `knob` | Clip the parts to the rings | [Blink](#blink-an-led-at-ring-0), [knobs and servos](#a-knob-that-dims-a-light-or-turns-a-servo) |
 
+### The board's own parts
+
+| Part | The line for it | What to know |
+|---|---|---|
+| **25 LEDs** | `row = "ROW2"` and `column = "COL4"` and `row1 = "ROW1"` | An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten, and tells how bright it is |
+| **A** | `button = { at = "A", pull = "up" }` | It reads false while it is pressed. P5 at the edge is the same pin |
+| **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
+| **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
+| **logo** | `logo = "LOGO"` | It feels a finger, and nothing has to be wired. The rings 0, 1 and 2 do too, as `TOUCH0`, `TOUCH1` and `TOUCH2` |
+| **microphone** | `microphone = "MICROPHONE"` | It says how loud it is, by the library microphone, and nothing has to be wired. Its red light is on while it listens. Beside it no contact measures a voltage |
+| **speaker** | `speaker = "SPEAKER"` | It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave |
+
 ## Who can hear you, and the red light
 
 **Anybody nearby with such a board can hear your messages and voices, keep them, and send you their own.** There is no
@@ -108,22 +120,16 @@ is yours.
 | You join | The line, under `[devices]` | Its type in the program | More |
 |---|---|---|---|
 | A light, a relay module made for 3.3 V | `light = "P0"` | `Pin.output` | [Every device](language/every-device.md#pins) |
-| Nothing: button A or B, false while pressed | `button = { at = "A", pull = "up" }`, or `at = "B"` | `Pin.input` | [Buttons](language/buttons.md) |
+| The button A, and nothing | `button = { at = "A", pull = "up" }` | `Pin.input` | [Buttons](language/buttons.md) |
 | A button of your own | `button = { at = "P1", pull = "up" }` | `Pin.input` | The same page |
 | A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
 | A knob (a potentiometer), a joystick | `knob = "P1"` | `Analog.input` | [Reading a voltage](language/analog.md) |
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
-| Nothing: the 25 LEDs | `row1 = "ROW1"` to `row5`, and `col1 = "COL1"` to `col5` | `Pin.output` | [A heart on the LEDs](#a-heart-on-the-leds) |
-| Nothing: the motion sensor | `imu = { at = "INTERNAL", address = 0x19 }` | `I2c.device` | [A marble that rolls](#a-marble-that-rolls) |
-| Nothing: the compass, with the motion sensor | `magnet = { at = "INTERNAL", address = 0x1E }` | `I2c.device` | [Where north is](language/compass.md) |
-| Nothing: the chip's temperature | `sensor = "TEMPERATURE"` | `Temperature.sensor` | [Temperature](language/temperature.md) |
-| Nothing: messages from board to board | `radio = "RADIO"` | `Radio.radio` | [Messages](language/radio.md) |
-| Nothing: voices from board to board | `voice = "RADIO"` | `Voice.radio` | [Your voice](language/voice.md) |
 | Nothing: the board's own microphone | `microphone = "MICROPHONE"` | `Samples.input` | [How loud it is](language/microphone.md) |
 | Nothing: a finger on the gold logo | `logo = "LOGO"` | `Touch.pad` | [A touch](language/touch.md) |
+| Nothing: how bright it is, by the LEDs | `row1 = "ROW1"` | `Light.row` | [How bright it is](language/light-level.md), with the other nine pins of the LEDs |
 | A finger, or a wire or a fruit, at a ring | `ring = "TOUCH1"` | `Touch.pad` | The same page |
-| Nothing: how bright it is, by the LEDs | `row1 = "ROW1"` | `Light.row` | [How bright it is](language/light-level.md) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
