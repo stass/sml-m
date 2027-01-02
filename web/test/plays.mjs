@@ -17,10 +17,11 @@ export const sees = "sees";
 export const says = "says";
 export const pictured = "pictured";
 
-// The colors of the game on a panel: the ship, its flame, a rock, a shot, the score.
+// The colors of the game on a panel: the ship and its wings, its flame, a rock, a shot, the score.
 const WHITE = [140, 140, 140];
+const BLUE = [0, 80, 160];
 const ORANGE = [160, 50, 0];
-const BROWN = [100, 60, 25];
+const BROWN = [90, 32, 4];
 const YELLOW = [160, 130, 0];
 const GREEN = [0, 110, 0];
 const DARK = [0, 0, 0];
@@ -210,13 +211,13 @@ export const plays = {
     [500, pictured],
   ],
   "tutorials/asteroids-style-game/1/game": [
-    [200, sees, { panel: { "32 13": WHITE, "32 19": DARK } }],
+    [200, sees, { panel: { "32 14": WHITE, "31 16": BLUE, "33 16": BLUE, "32 17": DARK } }],
     [300, does, "turn", "pressed", 1],
-    [700, sees, { panel: { "34 18": WHITE, "32 13": DARK } }],
+    [700, sees, { panel: { "34 18": WHITE, "32 14": BLUE } }],
     [700, pictured],
     [800, does, "turn", "pressed", 0],
-    [1000, sees, { panel: { "33 19": WHITE } }],
-    [1400, sees, { panel: { "33 19": WHITE } }],
+    [1000, sees, { panel: { "32 18": WHITE } }],
+    [1400, sees, { panel: { "32 18": WHITE } }],
   ],
   // It drifts on when the button is let go, and comes back at the lower edge.
   "tutorials/asteroids-style-game/2/game": [
@@ -231,50 +232,52 @@ export const plays = {
   ],
   // One rock flies over the lower edge.
   "tutorials/asteroids-style-game/3/game": [
-    [200, sees, { panel: { "10 2": BROWN, "51 19": BROWN } }],
+    [200, sees, { panel: { "10 5": BROWN, "11 7": DARK, "50 22": BROWN } }],
     [300, does, "turn", "pressed", 1],
     [430, does, "turn", "pressed", 0],
     [900, does, "push", "pressed", 1],
     [1250, does, "push", "pressed", 0],
-    [1700, sees, { panel: { "14 4": BROWN, "48 24": BROWN, "48 2": BROWN, "38 9": WHITE } }],
-    [1700, pictured],
-    [8000, sees, { panel: { "32 24": BROWN } }],
+    [2100, sees, { panel: { "15 8": BROWN, "46 29": BROWN, "47 1": BROWN, "41 6": WHITE } }],
+    [2100, pictured],
+    [8000, sees, { panel: { "32 17": BROWN } }],
   ],
-  // The first shot went up from 32 6, and is gone after twelve frames.
+  // The first shot went up from 32 16, and does not come back at the lower edge.  The flame is
+  // long in one frame and short in the next.
   "tutorials/asteroids-style-game/4/game": [
     [200, sees, { panel: { "32 6": YELLOW } }],
-    [300, does, "turn", "pressed", 1],
-    [430, does, "turn", "pressed", 0],
+    [370, sees, { panel: { "32 14": WHITE, "32 30": DARK, "32 28": DARK, "32 26": DARK } }],
+    [400, does, "turn", "pressed", 1],
+    [530, does, "turn", "pressed", 0],
     [900, does, "push", "pressed", 1],
-    [1225, sees, { panel: { "39 8": YELLOW, "32 15": ORANGE } }],
+    [1225, sees, { panel: { "39 8": YELLOW, "32 15": ORANGE, "31 16": ORANGE } }],
     [1225, pictured],
+    [1245, sees, { panel: { "32 15": ORANGE, "31 16": DARK } }],
     [1250, does, "push", "pressed", 0],
-    [2600, sees, { panel: { "49 30": YELLOW, "32 26": DARK } }],
+    [2600, sees, { panel: { "44 3": WHITE, "32 15": DARK } }],
   ],
   // A rock of each size is there, and when the last one is hit the two of the start come again.
   "tutorials/asteroids-style-game/5/game": [
     [200, sees, { panel: { "0 0": DARK } }],
-    [2900, does, "turn", "pressed", 1],
-    [3400, does, "turn", "pressed", 0],
-    [5000, sees, { panel: { "2 0": GREEN, "3 0": DARK, "24 10": BROWN, "46 10": BROWN, "35 9": BROWN } }],
+    [2298, does, "turn", "pressed", 1],
+    [2540, does, "turn", "pressed", 0],
+    [5000, sees, { panel: { "2 0": GREEN, "3 0": DARK, "23 13": BROWN, "32 2": BROWN, "51 13": BROWN } }],
     [5000, pictured],
-    [7400, does, "turn", "pressed", 1],
-    [9300, does, "turn", "pressed", 0],
-    [24000, sees, { panel: { "13 0": GREEN, "14 0": DARK, "14 4": BROWN, "48 24": BROWN } }],
-    [25000, does, "turn", "pressed", 1],
-    [25800, does, "turn", "pressed", 0],
     // A program that measures no way over an edge has not hit this one.
-    [27000, sees, { panel: { "14 0": GREEN, "15 0": DARK } }],
+    [10500, sees, { panel: { "6 0": GREEN, "7 0": DARK } }],
+    [23800, sees, { panel: { "13 0": GREEN, "14 0": DARK, "10 5": BROWN, "49 23": BROWN } }],
   ],
-  // The second wave has three rocks.  One hits the ship, and the next game begins.
+  // The second wave has five rocks, each on a way of its own, and four of them are whole when one
+  // hits the ship.  Then the next game begins.
   "tutorials/asteroids-style-game/6/game": [
-    [200, sees, { panel: { "32 13": WHITE } }],
-    [2300, does, "turn", "pressed", 1],
-    [5300, does, "turn", "pressed", 0],
-    [29000, sees, { panel: { "13 0": GREEN, "14 0": DARK, "4 2": BROWN, "56 9": BROWN, "7 22": BROWN } }],
-    [34400, sees, { panel: { "20 0": GREEN, "32 16": DARK } }],
-    [34400, pictured],
-    [37000, sees, { panel: { "32 13": WHITE, "0 0": DARK } }],
-    [37000, says, "score 21"],
+    [200, sees, { panel: { "32 14": WHITE } }],
+    [604, does, "turn", "pressed", 1],
+    [1585, does, "turn", "pressed", 0],
+    [7028, does, "turn", "pressed", 1],
+    [8421, does, "turn", "pressed", 0],
+    [30260, sees, { panel: { "29 0": GREEN, "30 0": DARK, "4 1": BROWN, "0 28": BROWN, "62 29": BROWN, "59 3": BROWN, "58 0": BROWN } }],
+    [33950, sees, { panel: { "30 0": GREEN, "31 0": DARK, "32 6": ORANGE, "32 16": DARK, "15 9": BROWN, "10 13": BROWN, "46 19": BROWN, "18 26": BROWN } }],
+    [33950, pictured],
+    [37000, sees, { panel: { "32 14": WHITE, "7 0": DARK } }],
+    [37000, says, "score 31"],
   ],
 };

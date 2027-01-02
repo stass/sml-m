@@ -534,7 +534,7 @@ async function highBoard(visitor) {
   await visitor.until("another picture", (before) => document.querySelector(".dots").getAttribute("d") !== before, before);
 }
 
-// A program of some 150 lines is higher than any window: Run is in sight at its first line, and
+// A program of some 200 lines is higher than any window: Run is in sight at its first line, and
 // so is why it ran nothing; the wide board comes into view, and so does a mistake at the other
 // end of the text, from either end; and the line that one types in is never under Run.
 const GAME = pages.find(({ at }) => at === "tutorials/asteroids-style-game/");

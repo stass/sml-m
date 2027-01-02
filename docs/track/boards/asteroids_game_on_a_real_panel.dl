@@ -1,12 +1,13 @@
-item(id: :asteroids_game_on_a_real_panel, title: "The tutorial's game has not been played on a real Interstate 75 W", severity: :low) {
+item(id: :asteroids_game_on_a_real_panel, title: "The frames a second of the tutorial's game on a real Interstate 75 W are not measured", severity: :low) {
   serves(criterion: "0.1: a guide on the website").
   tag(name: :hypothesis).
   body(text: """
-    docs/tutorials/an-asteroids-style-game.md says so. Its six programs run on the drawn board
-    alone. The panel test firmware (make firmware-rp2350-panel-test) draws on a real one. To look
-    at there: whether the ship reads at arm's length, whether the colors are too bright or too
-    dim, and how long a frame takes.
+    The owner played an earlier form of the last step of
+    docs/tutorials/an-asteroids-style-game.md on an Interstate 75 W with a panel of 64 by 32
+    LEDs, over the panel test firmware (make firmware-rp2350-panel-test), with order = "rbg". It
+    runs and looks right. In that form the fifth to the seventh rock of a wave lay over the first
+    three, and nothing else differs. What is open is how long a frame takes there.
     """).
   idea(name: :frames_a_second, claim: "Above 20 frames a second on the RP2350 at 150 MHz in every wave, by the time from one ColorLed.show to the next", verdict: :untested,
-    evidence: "Counted on the host: 14,100 steps and 2,150 LEDs set in a mean frame of the last step, and 17,700 and 2,310 from the fourth wave on with a ship that nothing ends. By section 50's ratios (31 cycles a step, 420 a set) the mean is some 9 ms and the worst frame, 17 rings, some 14 ms, beside the 30 ms of sleep: 23 to 26 a second, estimated.").
+    evidence: "Counted on the host: 14,100 steps and 2,150 LEDs set in a mean frame of the last step, and 17,700 and 2,310 from the fourth wave on with a ship that nothing ends. By section 50's ratios (31 cycles a step, 420 a set) the mean is some 9 ms and the worst frame, 17 rings, some 14 ms, beside the 30 ms of sleep: 23 to 26 a second, estimated. That was counted of rocks that were rings of 32 dots; a rock of the program in the tutorial sets 10, 5 or 3 LEDs, and is not counted yet.").
 }
