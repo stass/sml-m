@@ -18,8 +18,8 @@
  * own name.
  *
  * INTERNAL is the I2C bus inside the board, which no contact has: it admits the keyboard's
- * address alone, and neither the touch panel's nor the microphones'.  The clock is the
- * slow one, at which the keyboard's own firmware sets up its side.
+ * address alone, and neither the touch panel's nor that of the microphones' converter.  The
+ * clock is the slow one, at which the keyboard's own firmware sets up its side.
  *
  * SPI is the bus of the screen, the radio and the card.  SCREEN_CS is the screen's select, and
  * a part's select is all that it can be: a program that held it as an output could keep the
@@ -27,7 +27,8 @@
  * command line, which holds its level behind a program for the exchange that is still on the
  * wire, and BACKLIGHT its light, which goes dark behind one.
  *
- * SPEAKER is the loudspeaker behind its amplifier, which takes samples (speaker.h).
+ * SPEAKER is the loudspeaker behind its amplifier, which takes samples (speaker.h), and
+ * MICROPHONE one of the microphones behind their converter (microphone.h).
  *
  * One unit has the pads that are the firmware's: the parts' supply, the card's select and
  * the USB port's.  No entry can take one of them.
@@ -41,6 +42,7 @@
 #include "board.h"
 #include "i2c_buses.h"
 #include "input.h"
+#include "microphone.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
 #include "speaker.h"
@@ -135,6 +137,7 @@ enum {
 	SMLM_PIN_UNIT_BACKLIGHT,
 	SPI_BUS,
 	SPEAKER,
+	MICROPHONE,
 	FIRMWARE
 };
 
@@ -150,6 +153,7 @@ static const smlm_device_t	devices[] = {
 	    light_end, 1)
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_ZEPHYR_SPEAKER_ENTRY(SPEAKER)
+	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
 };
 
 static const smlm_unit_t	units[] = {
@@ -164,6 +168,9 @@ static const smlm_unit_t	units[] = {
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[SPEAKER] = { .pins = (const uint16_t[]){ SMLM_ZEPHYR_SPEAKER_CLOCK,
 	    SMLM_ZEPHYR_SPEAKER_WORD, SMLM_ZEPHYR_SPEAKER_DATA }, .pin_count = 3 },
+	[MICROPHONE] = { .pins = (const uint16_t[]){ SMLM_ZEPHYR_MICROPHONE_MASTER,
+	    SMLM_ZEPHYR_MICROPHONE_CLOCK, SMLM_ZEPHYR_MICROPHONE_WORD,
+	    SMLM_ZEPHYR_MICROPHONE_DATA }, .pin_count = 4 },
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

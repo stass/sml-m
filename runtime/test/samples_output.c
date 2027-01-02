@@ -298,6 +298,13 @@ middle_of(const int32_t last[8])
 	return (sum > INT16_MAX ? INT16_MAX : sum < INT16_MIN ? INT16_MIN : sum);
 }
 
+/* A level of speech as it leaves the driver over the port as it is. */
+static int32_t
+softly(int32_t level)
+{
+	return (level - level * port.softer / 256);
+}
+
 static void
 push(int32_t last[8], int32_t level)
 {
@@ -360,8 +367,8 @@ want_spoken(int32_t last[8], const int32_t speech[], uint32_t samples)
 {
 	for (uint32_t i = 0; i < samples; i++) {
 		push(last, speech[i]);
-		want(middle_of(last));
-		want(last[4]);
+		want(softly(middle_of(last)));
+		want(softly(last[4]));
 	}
 }
 
@@ -558,9 +565,9 @@ model_take(void)
 		memset(model.last, 0, sizeof(model.last));
 	} else if (model.what[0] == SPEECH_COMES) {
 		push(model.last, level);
-		level = middle_of(model.last);
+		level = softly(middle_of(model.last));
 	} else {
-		level = model.last[4];
+		level = softly(model.last[4]);
 	}
 	memmove(model.what, model.what + 1, --model.count * sizeof(model.what[0]));
 	memmove(model.levels, model.levels + 1, model.count * sizeof(model.levels[0]));
@@ -601,7 +608,7 @@ model_first(void)
 		return (model.levels[0]);
 	if (model.what[0] == SPEECH_COMES)
 		push(last, model.levels[0]);
-	return (middle_of(last));
+	return (softly(middle_of(last)));
 }
 
 static void
@@ -1211,7 +1218,7 @@ test_recorded(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, send(sound, 100), 0);
 	SMLM_CHECK_EQ(unit, send_recorded(blocks[0], RECORDED), 0);
 	push(anew, by_law((int16_t)(blocks[0][0] | blocks[0][1] << 8)));
-	want_way_to(middle_of(anew));
+	want_way_to(softly(middle_of(anew)));
 	memset(anew, 0, sizeof(anew));
 	for (uint32_t i = 0; i < COUNT(lengths); i++)
 		want_recorded(last, blocks[i], lengths[i]);
@@ -1232,7 +1239,7 @@ want_way_to_dense(const uint8_t block[])
 	dense.goes_on = false;
 	(void)spoken_by(block, SMLM_SPEECH_GSM_BLOCK_BYTES, speech);
 	push(last, speech[0]);
-	want_way_to(middle_of(last));
+	want_way_to(softly(middle_of(last)));
 	dense.goes_on = false;
 }
 
@@ -1266,6 +1273,23 @@ test_dense(smlm_unit_t *unit)
 	SMLM_CHECK(unit, heard_as_wanted());
 }
 
+/*
+ * Where a port says so, speech by either codec is softer, from the way to its first level on,
+ * and the samples among it are as loud as ever.
+ */
+static void
+test_softer(smlm_unit_t *unit)
+{
+	static const int32_t parts[] = { 1, 128, 171, 255 };
+
+	for (uint32_t i = 0; i < COUNT(parts); i++) {
+		port.softer = parts[i];
+		test_recorded(unit);
+		test_dense(unit);
+	}
+	port.softer = 0;
+}
+
 /* A program that is late lost no block, so its recording goes on, and behind a cut another
  * begins. */
 static void
@@ -1287,7 +1311,7 @@ test_dense_late(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, send_recorded(smlm_gsm_made[1], sizeof(smlm_gsm_made[1])), 0);
 		(void)spoken_by(smlm_gsm_made[1], sizeof(smlm_gsm_made[1]), speech);
 		push(last, speech[0]);
-		want_way_to(middle_of(last));
+		want_way_to(softly(middle_of(last)));
 		memset(last, 0, sizeof(last));
 		want_spoken(last, speech, SMLM_SPEECH_GSM_BLOCK_SAMPLES);
 		want_rest();
@@ -1391,6 +1415,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_recorded),
 		SMLM_UNIT_CASE(test_recorded_nothing),
 		SMLM_UNIT_CASE(test_dense),
+		SMLM_UNIT_CASE(test_softer),
 		SMLM_UNIT_CASE(test_dense_late),
 		SMLM_UNIT_CASE(test_gaps),
 		SMLM_UNIT_CASE(test_gaps_of_a_holder),

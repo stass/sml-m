@@ -1,0 +1,18 @@
+item(id: :tdeck_microphone_unheard, title: "What the T-Deck's microphones give beside a voice that is heard: the first moments, the loudness in decibels, and both with the speaker", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
+  body(text: """
+    A probe on a T-Deck Plus showed that the converter is an ES7210 at address 0x40, that its
+    registers read back as they are written, that its clocks are as design 41 has them, that it is
+    at work 107 ms after its clocks begin, and that it sends; and that the chip's DMA goes round two
+    runs as design 33 has it, and halts at a run that was not given back. Then a person recorded their
+    voice with the program echo of docs/t-deck.md and heard it, on 2 January 2027: it "works well,
+    although might want to do a bit of cleanup too". So the first place of a frame has a microphone,
+    and the gain of 30 dB, the factor of 29 and the speaker's share for speech stay.
+    Still to see: whether the 16 runs that are passed
+    over at a start are enough or too many, since a word that is said in them is lost
+    (SMLM_ZEPHYR_MICROPHONE_SETTLING); the loudness of a quiet room, and how far a figure is from a
+    meter's (SMLM_ZEPHYR_MICROPHONE_LEAST); what noise is under a voice, and of which
+    pitches; and whether the speaker is heard by the microphones while both are at work.
+  """).
+  idea(name: :a_shorter_start, claim: "With the converter's two times of its start at 0x0a in the place of 0x30 it is at work after 36 ms and not 107, and its first samples are as clean, so that five or six runs are passed over and not 16; the rms of each 8 ms from a start on, with both values, settles it", verdict: :untested, evidence: "The probe read the converter's state at both values: 107 ms and 36 ms. Its samples were not looked at.").
+}

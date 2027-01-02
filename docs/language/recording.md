@@ -1,6 +1,8 @@
 # Record what you say
 
-A BBC micro:bit V2 has a microphone and a speaker of its own, so it can say what you said. Nothing is wired. This program
+A BBC micro:bit V2 has a microphone and a speaker of its own, so it can say what you said. Nothing is wired. A
+[LilyGO T-Deck](../t-deck.md#the-microphones) has both too, and its screen and keys take the place of the LEDs and buttons
+here. This program
 listens for four seconds, and an ear is on the LEDs meanwhile. Then button A says it again, as often as you press it, and
 button B listens anew. It is [`examples/say_again`](../../examples/say_again/say_again.sml):
 
@@ -72,7 +74,8 @@ The red light beside the microphone is on for as long as the board listens. Spea
 before your mouth: a loud voice is made softer by itself, and a soft one louder, within about a second.
 
 **Tried:** this program was run beside a made-up microphone and a made-up speaker, and the board's own code has recorded and
-played a sentence on a computer. No board has run it yet.
+played a sentence on a computer. No board has run it yet. A [T-Deck's program](../t-deck.md#the-microphones) has recorded a
+person's voice and played it.
 
 ## A recording is a sound
 

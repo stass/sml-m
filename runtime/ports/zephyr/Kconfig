@@ -232,12 +232,16 @@ config SMLMICRO_VOLTAGES
 
 config SMLMICRO_MICROPHONE
 	bool "The board's own microphone for programs"
-	depends on SOC_SERIES_NRF52
-	select NRFX_GPPI
+	depends on SOC_SERIES_NRF52 || (SOC_ESP32S3 && SMLMICRO_SPI)
+	select NRFX_GPPI if SOC_SERIES_NRF52
 	help
-	  The glue of the microphone of the board's table, over the registers of
-	  the chip's converter, which no driver of Zephyr's may have, and one
-	  channel of the chip's wires from an event to a task.
+	  The glue of the microphone of the board's table.  On an nRF52 it is over
+	  the registers of the chip's converter, which no driver of Zephyr's may
+	  have, and one channel of the chip's wires from an event to a task.  On the
+	  ESP32-S3 it is over the I2S unit that the property microphone of the
+	  devicetree's node zephyr,user names, which has the status reserved there,
+	  and the second channel into the DMA controller, which the glue of the SPI
+	  bus starts.
 
 config SMLMICRO_TOUCH
 	bool "The board's pads that feel a finger, and its row that measures light"

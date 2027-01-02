@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "board.h"
 #include "pins.h"
 #include "smlm_kinds.h"
 #include "smlm_zephyr.h"
@@ -95,6 +96,12 @@ smlm_zephyr_idle_until(uint64_t wake)
 {
 	(void)wake;
 	spi_model_pass(1000000);
+}
+
+/* The converter's lines are on the bus of I2C, which the picture leaves alone. */
+void
+smlm_tdeck_converter_off(void)
+{
 }
 
 /* A pad that is none of the controller's three. */

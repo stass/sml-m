@@ -5,8 +5,8 @@
  */
 
 /*
- * The LilyGO T-Deck: the pads of the trackball, of the screen, of the speaker and of the two
- * buses, which a program uses, and those that the firmware uses itself.
+ * The LilyGO T-Deck: the pads of the trackball, of the screen, of the speaker, of the
+ * microphones and of the two buses, which a program uses, and those that the firmware uses itself.
  */
 
 #ifndef SMLM_ZEPHYR_TDECK_BOARD_H
@@ -109,6 +109,8 @@ enum {
  * amplifier's gain is wired, and the loudspeaker's power is stated nowhere: at this level a
  * square wave, or a level that stands, is 1.8 V, 0.4 W at 8 ohms and 0.8 W at 4, and at
  * full scale it would be all that the supply has, at least four times as much.
+ * Recorded speech reaches three quarters of the full scale, so it is played softer, by what
+ * brings its loudest to that level.
  */
 enum {
 	SMLM_ZEPHYR_SPEAKER_CLOCK = 7,
@@ -117,6 +119,41 @@ enum {
 	SMLM_ZEPHYR_SPEAKER_SILENT_RUNS = 1,
 	SMLM_ZEPHYR_SPEAKER_REST = 0,
 	SMLM_ZEPHYR_SPEAKER_MOST = 32768 / 4,
+	SMLM_ZEPHYR_SPEAKER_SOFTER = 256 - 256 / 3,
 };
+
+/*
+ * The microphones, behind their converter, an ES7210, at its address on the bus inside the
+ * board: the clock that it works by, the clock of the bits, that of the words, and its data.
+ *
+ * It sends its four inputs in turn, the microphones 1, 3, 2 and 4, and one of them is heard:
+ * the place in that order.  Its amplifier is at 30 decibels, by which a sine wave as large
+ * as its levels go is 2 V / 31.6.  A microphone gives 12.6 mV at 94 decibels of sound, so the
+ * mean square of 1 is 94 - 73 decibels.
+ *
+ * The factor is the greatest by which a recording is louder than that (voice.h): a voice of
+ * 65 decibels has some 160 of its steps, and some 620 in its loudest moments, which it makes
+ * 18,000 of 32,768.  The runs in which the converter settles are a guess, and a large one.
+ */
+enum {
+	SMLM_ZEPHYR_MICROPHONE_MASTER = 48,
+	SMLM_ZEPHYR_MICROPHONE_CLOCK = 47,
+	SMLM_ZEPHYR_MICROPHONE_WORD = 21,
+	SMLM_ZEPHYR_MICROPHONE_DATA = 14,
+	SMLM_ZEPHYR_MICROPHONE_PLACE = 0,
+	SMLM_ZEPHYR_MICROPHONE_BITS = 16,
+	SMLM_ZEPHYR_MICROPHONE_LEAST = 94 - 73,
+	SMLM_ZEPHYR_MICROPHONE_SETTLING = 16,
+	SMLM_ZEPHYR_MICROPHONE_FACTOR = 29,
+	SMLM_TDECK_CONVERTER = 0x40,
+};
+
+/*
+ * The converter's registers, written over the bus inside the board, whose two lines are let go
+ * behind it (converter.c).  Only for a time at which nobody else uses the bus: off for the
+ * firmware's start, and smlm_zephyr_microphone_wake of smlm_zephyr.h for an engine's
+ * configuration.
+ */
+void	smlm_tdeck_converter_off(void);
 
 #endif /* !SMLM_ZEPHYR_TDECK_BOARD_H */

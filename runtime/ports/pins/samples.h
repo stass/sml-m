@@ -28,9 +28,10 @@
  * Hardware that begins anew first plays as many runs of rest as its port states, in which
  * an amplifier wakes that slept without its clocks.  A whole run of rest goes behind the
  * last sound, so that hardware which stops then cuts nothing else.  Every other level is a
- * sample's, as the law or the speech has it: no driver and no port makes a sound louder or
- * softer.  Only a port whose loudspeaker is part of the board holds each level to the most
- * that this loudspeaker may have, where there is such a level.
+ * sample's, as the law or the speech has it, and no driver and no port makes a sound louder
+ * or softer, but for speech by the share that a port states.  Only a port whose loudspeaker is
+ * part of the board holds each level to the most that this loudspeaker may have, where there is
+ * such a level.
  *
  * Recorded speech comes by one of two codecs (speech.h, speech_gsm.h), and a block says by its
  * length by which.  One of the denser codec is played on from the one before it.  Where the last
@@ -101,6 +102,9 @@ static_assert(2 * SMLM_SPEECH_A_SECOND == SMLM_SAMPLES_A_SECOND &&
  * rest is the level at which the hardware rests: what its pads are without a run.
  * silent_runs is the count of runs of that level that it needs before a sound, whenever
  * it begins anew.
+ * softer is by how many parts of 256 recorded speech is played softer than it was made.  A
+ * microphone makes it up to three quarters of the full scale, so this is 0 but where the
+ * loudspeaker is held to less than that.
  *
  * open brings the hardware to its first state: it stands still and drives none of its
  * pads, whatever an engine before left there.  It is called once, as an engine
@@ -143,6 +147,7 @@ static_assert(2 * SMLM_SPEECH_A_SECOND == SMLM_SAMPLES_A_SECOND &&
 typedef struct smlm_samples_port {
 	int32_t		rest;
 	uint32_t	silent_runs;
+	int32_t		softer;
 	void		(*open)(smlm_samples_output_t *output);
 	bool		(*stopped)(smlm_samples_output_t *output);
 	void		(*start)(smlm_samples_output_t *output,

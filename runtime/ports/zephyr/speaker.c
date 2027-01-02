@@ -51,7 +51,8 @@ speaker_stop(smlm_samples_output_t *output)
 
 const smlm_samples_port_t smlm_zephyr_speaker_port = {
 	.rest = SMLM_ZEPHYR_SPEAKER_REST,
-	.silent_runs = SMLM_ZEPHYR_SPEAKER_SILENT_RUNS, .open = speaker_open,
+	.silent_runs = SMLM_ZEPHYR_SPEAKER_SILENT_RUNS,
+	.softer = SMLM_ZEPHYR_SPEAKER_SOFTER, .open = speaker_open,
 	.stopped = speaker_stopped, .start = speaker_start, .stop = speaker_stop,
 	.lock = smlm_zephyr_player_lock, .unlock = smlm_zephyr_player_unlock };
 

@@ -114,6 +114,11 @@ function(smlm_zephyr_without_spi target)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
 	target_link_libraries(${target} PRIVATE smlm_bus)
 endfunction()
+# The T-Deck's table with its microphones, in a test that leaves them alone.
+function(smlm_tdeck_without_microphone target)
+	target_sources(${target} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/microphone.c
+	    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/host/no_microphone.c ${smlm_samples_input_sources})
+endfunction()
 
 # The T-Deck's start over recorded pads, and its table.  The seeds: the card's select
 # driven high before the supply is on, the same left as the reset leaves it, the radio's
@@ -146,6 +151,7 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds
 	    smlm_bus smlm_slot)
 	smlm_zephyr_without_spi(${name})
+	smlm_tdeck_without_microphone(${name})
 	add_test(NAME ${name} COMMAND ${name})
 	if(seed)
 		string(TOUPPER "SMLM_TDECK${seed}" seed)
@@ -171,6 +177,7 @@ target_include_directories(zephyr_trackball PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 target_link_libraries(zephyr_trackball PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_slot)
 smlm_zephyr_without_spi(zephyr_trackball)
+smlm_tdeck_without_microphone(zephyr_trackball)
 # A room in which the frame fits that opens an update of the keyboard's firmware does not
 # compile, nor the least that holds it with what the keyboard keeps, and the board's own
 # room does.
@@ -715,6 +722,7 @@ target_compile_definitions(zephyr_tdeck_keyboard PRIVATE SMLM_FAKE_ESP32S3_I2C
 target_link_libraries(zephyr_tdeck_keyboard PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_slot)
 smlm_zephyr_without_spi(zephyr_tdeck_keyboard)
+smlm_tdeck_without_microphone(zephyr_tdeck_keyboard)
 
 # A picture on the T-Deck's screen, over the board's start and the model of its SPI
 # controller.  Its images are the compiler's, so make app-images runs it.  The seeds: the
@@ -741,6 +749,7 @@ foreach(seed IN ITEMS "" _seed_select_left _seed_select_pulled _seed_select_driv
 	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_ROM_LOADER)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds smlm_bus
 	    smlm_slot)
+	smlm_tdeck_without_microphone(${name})
 	if(seed)
 		string(TOUPPER "SMLM_TDECK${seed}" seed)
 		target_compile_definitions(${name} PRIVATE ${seed})
@@ -755,7 +764,7 @@ function(smlm_zephyr_speaker_test name glue driver player)
 	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${glue} ${driver} ${player}
 	    ${smlm_samples_output_sources})
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
-	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
+	    ${smlm_zephyr_dir}/glue/boards ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
 	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_I2S SMLM_ZEPHYR_SPEAKER)
 	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds)
@@ -816,11 +825,52 @@ foreach(seed IN ITEMS "" _seed_speaker_forgotten)
 	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_ROM_LOADER)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds smlm_bus
 	    smlm_slot)
+	smlm_tdeck_without_microphone(${name})
 	smlm_zephyr_without_spi(${name})
 	if(seed)
 		string(TOUPPER "SMLM_ZEPHYR${seed}" seed)
 		target_compile_definitions(${name} PRIVATE ${seed})
 	endif()
+endforeach()
+
+# The T-Deck's microphones: the glue of the chip's receiver and the set-up of the converter, over
+# a model of both.  The seeds, by microphone_seeds.rb: a fault planted in one of the two, which
+# the named case must fail over.
+function(smlm_tdeck_microphone_test name glue converter)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_esp32s3_microphone.c
+	    ${smlm_zephyr_dir}/host/esp32s3_microphone_model.c ${glue} ${converter})
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/glue/boards ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_MICROPHONE)
+	target_link_libraries(${name} PRIVATE smlm_unit)
+endfunction()
+set(smlm_microphone_glue ${smlm_zephyr_dir}/glue/boards/esp32s3_microphone.c)
+set(smlm_microphone_converter ${smlm_zephyr_dir}/tdeck/converter.c)
+smlm_tdeck_microphone_test(zephyr_tdeck_microphone ${smlm_microphone_glue}
+    ${smlm_microphone_converter})
+add_test(NAME zephyr_tdeck_microphone COMMAND zephyr_tdeck_microphone)
+foreach(seed_case IN ITEMS "glue|given_early|test_slow" "glue|halt_unheard|test_late"
+    "glue|long_tail|test_late" "glue|runs_on|test_stop" "glue|clocks_left|test_sound"
+    "glue|unchecked|test_hang" "converter|no_end|test_converter"
+    "converter|held|test_line" "converter|lines_kept|test_converter")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 part)
+	list(GET seed_case 1 seed)
+	list(GET seed_case 2 case)
+	set(name zephyr_tdeck_microphone_seed_${seed})
+	set(glue ${smlm_microphone_glue})
+	set(converter ${smlm_microphone_converter})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/tdeck_microphone_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/microphone_seeds.rb
+	        ${${part}} ${seeded} ${seed}
+	    DEPENDS ${${part}} ${smlm_zephyr_dir}/host/microphone_seeds.rb
+	        ${PROJECT_SOURCE_DIR}/test/seeded_source.rb VERBATIM)
+	set(${part} ${seeded})
+	smlm_tdeck_microphone_test(${name} ${glue} ${converter})
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "FAIL ${case}:")
 endforeach()
 
 # The serial line, from its entries' state to Nordic's controller: the cases of every
@@ -1530,7 +1580,9 @@ set(table_drivers_nrf54l15 ${smlm_zephyr_dir}/recorder.c ${smlm_zephyr_dir}/puls
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_no_temperature})
 set(table_switches_nrf54l15 SMLM_ZEPHYR_PULSES)
 set(table_drivers_tdeck ${table_buses} ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_i2s.c
-    ${smlm_zephyr_dir}/host/no_i2s.c ${smlm_samples_output_sources})
+    ${smlm_zephyr_dir}/host/no_i2s.c ${smlm_samples_output_sources}
+    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
+    ${smlm_samples_input_sources})
 set(table_switches_tdeck SMLM_ZEPHYR_SPEAKER)
 function(smlm_zephyr_table_program name board)
 	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}

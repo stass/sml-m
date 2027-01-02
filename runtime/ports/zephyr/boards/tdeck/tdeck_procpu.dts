@@ -25,6 +25,7 @@
 		buses = <&i2c0>;
 		spi-bus = <&spi2>;
 		speaker = <&i2s0>;
+		microphone = <&i2s1>;
 	};
 };
 
@@ -68,8 +69,12 @@
 	status = "reserved";
 };
 
-/* What the speaker's amplifier listens to, for programs as well. */
+/* What the speaker's amplifier listens to, and what hears the microphones' converter. */
 &i2s0 {
+	status = "reserved";
+};
+
+&i2s1 {
 	status = "reserved";
 };
 

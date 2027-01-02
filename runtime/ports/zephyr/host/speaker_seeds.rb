@@ -27,10 +27,10 @@ SEEDS = {
   # A stop that leaves the DMA its runs.
   "reads_on" => { "\ti2s_ll_tx_stop(unit);\n\thalt();\n}" => "\ti2s_ll_tx_stop(unit);\n}" },
   # A stop that leaves the data's pad to the unit.
-  "data_left" => { "\tshow(i2s.data, SIG_GPIO_OUT_IDX);\n" => "" },
+  "data_left" => { "\tsmlm_esp32s3_show(i2s.data, SIG_GPIO_OUT_IDX);\n" => "" },
   # The word clock taken away under the bit clock.
-  "word_first" => { "\tshow(i2s.clock, SIG_GPIO_OUT_IDX);\n\tshow(i2s.word, SIG_GPIO_OUT_IDX);" =>
-                    "\tshow(i2s.word, SIG_GPIO_OUT_IDX);\n\tshow(i2s.clock, SIG_GPIO_OUT_IDX);" },
+  "word_first" => { "\tsmlm_esp32s3_show(i2s.clock, SIG_GPIO_OUT_IDX);\n\tsmlm_esp32s3_show(i2s.word, SIG_GPIO_OUT_IDX);" =>
+                    "\tsmlm_esp32s3_show(i2s.word, SIG_GPIO_OUT_IDX);\n\tsmlm_esp32s3_show(i2s.clock, SIG_GPIO_OUT_IDX);" },
   # An empty unit that sends its last frame over and over.
   "never_still" => { "tx_stop_en = 1;" => "tx_stop_en = 0;" },
   # A beginning over what the unit's queue still holds.

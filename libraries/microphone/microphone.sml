@@ -21,8 +21,8 @@ structure Microphone :> sig
   val waitFor : microphone * int -> unit
 
   (* Listens for so many thousandths of a second and answers what it heard, which Sound.play
-     plays.  The microphone rests behind it.  It begins some hundredths of a second late
-     where the microphone was off.  A second takes about 4,800 bytes of the heap of the
+     plays.  The microphone rests behind it.  It begins late where the microphone was off: by
+     some hundredths of a second, or by about an eighth on a T-Deck.  A second takes about 4,800 bytes of the heap of the
      process, or 2,200 where the microphone's line of the project file has codec = "gsm", and
      where it has no more room the process ends with a fault.  If the process
      was kept from its work for a quarter of a second, a piece is missing, and it says so
@@ -35,8 +35,8 @@ structure Microphone :> sig
      loudness. *)
   val recordWhile : microphone * int * (unit -> bool) -> Sound.sound
 
-  (* Stops listening, and the light goes out.  The next call of another function listens
-     again. *)
+  (* Stops listening, and the light goes out on a board that has one.  The next call of another
+     function listens again. *)
   val rest : microphone -> unit
 end = struct
   type microphone = Samples.input

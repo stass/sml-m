@@ -140,22 +140,23 @@ void	smlm_zephyr_pin_forget(uint32_t pin);
 uint32_t	smlm_zephyr_analog_count(uint32_t input, bool in_volts);
 
 /*
- * The microphone of a board: a pad that gives it its supply, and the chip's converter,
- * which takes samples by its own timer and writes them as runs into memory.  The board's
- * board.h states the pad and the input.
+ * The microphone of a board: the chip's converter, which takes samples by its own timer, or
+ * the chip's receiver, which makes the clocks of a converter beside it, and writes them as
+ * runs into memory.  The board's board.h states the pads.  Where one of them gives the
+ * microphone its supply, it has that from a start to a stop alone.
  *
- * open leaves the converter off and the microphone without its supply.  start gives it that
- * and has the converter fill the two runs in turn, the first one first, each of count
- * levels, rate of them in a second, with none missing between two runs.  Every level is a
- * count of a converter of SMLM_ZEPHYR_MICROPHONE_BITS, the mean of several conversions.
- * stop turns the converter off within the time of a conversion and takes the supply, and the
- * runs are nobody's from then on.
+ * open leaves the converter at rest: off, or without a clock.  start has it fill the two runs
+ * in turn, the first one first, each of count levels, rate of them in a second, with none
+ * missing between two runs.  Every level is a count of a converter of
+ * SMLM_ZEPHYR_MICROPHONE_BITS.  stop has the converter at rest within the time of a conversion,
+ * and the runs are nobody's from then on.
  *
  * Between the two smlm_zephyr_microphone_full is called from a handler, which the lock keeps
  * out, for each run that is full, by its place.  The converter writes into that run again
- * once the call has returned.  Where a call comes so late that the other run is full as
- * well, smlm_zephyr_microphone_missed follows it in the handler, and the converter begins
- * anew with the first run behind it: what it took meanwhile is lost.  Both may call stop.
+ * once the call has returned.  Where a call comes so late that a level had no run to go
+ * into, or went into one that was full, smlm_zephyr_microphone_missed follows it in the
+ * handler, and the converter begins anew with the first run behind it: what it took
+ * meanwhile is lost.  Both may call stop.
  *
  * The handler's own work is a run's loudness, some thousand of the processor's clocks, and
  * while speech is recorded its levels, some thousand more, and for every fourth run a block
@@ -168,6 +169,11 @@ void		smlm_zephyr_microphone_start(int16_t *first, int16_t *second,
 void		smlm_zephyr_microphone_stop(void);
 void		smlm_zephyr_microphone_full(uint32_t run);
 void		smlm_zephyr_microphone_missed(void);
+/*
+ * Sets up the converter beside the chip, where a board has one.  It is called by open, on the
+ * engine's thread before a program runs, and holds it for some ten milliseconds.
+ */
+void		smlm_zephyr_microphone_wake(void);
 /* Keeps that handler out until the unlock, which takes what the lock gave. */
 uint32_t	smlm_zephyr_microphone_lock(void);
 void		smlm_zephyr_microphone_unlock(uint32_t before);

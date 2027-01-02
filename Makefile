@@ -1579,7 +1579,7 @@ zephyr-tdeck: firmware-esp32s3 firmware-esp32s3-watchdog-test zephyr-esp32s3-tde
 # The files that install the ready-made firmware on the boards with the chip, read back
 # before each gets its name.
 firmware-esp32s3: zephyr-esp32s3-tdeck
-	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt)
+	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt)
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck)
 	$(call esp32s3_files,tdeck)
 

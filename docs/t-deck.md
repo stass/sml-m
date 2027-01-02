@@ -1,4 +1,4 @@
-# LilyGO T-Deck pinout: its screen, trackball, keyboard and speaker
+# LilyGO T-Deck pinout: its screen, trackball, keyboard, speaker and microphones
 
 Nearly everything of a LilyGO T-Deck is on the board already, so you begin with no wire at all. This page has each part, and
 the line with which a program gets it. **No pin is left for a part of your own yet.** It is for the T-Deck and the
@@ -14,7 +14,7 @@ T-Deck Plus, which hides the same board in a case, and [not for the T-Deck Pro](
 A program can also say lines on the computer with [`Log.line`](language/log.md), and it can wait and compute. The screen
 is dark until a program lights it; that is no fault.
 
-**Tried on the LilyGO T-Deck:** `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it.
+**Tried on the LilyGO T-Deck:** `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, the game `wall` was played on it, and it recorded a person's voice and played it back.
 
 More of it, [with the records](tried.md): on one T-Deck Plus, from a Mac, this firmware was installed
 by `smlm` and by `esptool`, and `smlm install`, `smlm run` and `smlm stop` worked without a hand
@@ -48,6 +48,7 @@ This is a plain T-Deck, as it comes out of its box. On a T-Deck Plus the case hi
 | **trackball** | A press | `press = { at = "TRACKBALL_PRESS", pull = "up" }` | `Pin.input` | Low while the ball is pressed. No other pull is taken |
 | **keyboard** | The keys | `keys = { at = "INTERNAL", address = 0x55 }` | `I2c.device` | The bus inside the board takes no other address |
 | **speaker** | Sounds | `speaker = "SPEAKER"` | `Samples.output` | |
+| **microphones** | How loud it is, and speech | `microphone = "MICROPHONE"` | `Samples.input` | One of the two is heard. No light says that the board listens: have your program say it on the screen |
 
 ### What is for your hand, and what SML/M does not use yet
 
@@ -60,7 +61,6 @@ This is a plain T-Deck, as it comes out of its box. On a T-Deck Plus the case hi
 | **USB** | The lower edge | The cable to your computer: smlm puts SML/M and your programs on the board through it |
 | **radio** | Inside | LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi and Bluetooth |
 | **battery** | Inside. A plain T-Deck has a socket for one | No program can ask yet how full it is. A lithium battery joined the wrong way round can burn, and the socket BAT has no sign for plus that we could find: ask LilyGO which side it is before you join one of your own |
-| **microphones** | Inside, two of them | SML/M does not use them yet |
 | **touch** | The glass of the screen | The glass can feel a finger. SML/M does not use that yet |
 
 ## Which T-Deck
@@ -264,7 +264,70 @@ where red and blue have changed places, `blueFirst`; where the picture stands on
 It keeps one key: one that is typed before the last was read takes its place. A program that uses
 [`I2c`](language/i2c.md) itself has room for 8 bytes each way there.
 
-**The speaker** plays [notes and effects](language/sounds.md). The piano and the sounds of `wall` were heard from it.
+**The speaker** plays [notes and effects](language/sounds.md). The piano and the sounds of `wall` were heard from it. It also
+plays what a microphone recorded, a little softer than the micro:bit does.
+
+## The microphones
+
+The T-Deck has two microphones, and a program hears one of them, as `MICROPHONE`. It can ask
+[how loud it is](language/microphone.md) and [record what you say](language/recording.md). It is off until a
+program asks it something, and off again once the program rests it or ends. It needs about an eighth of a second to begin,
+so speak a moment after the word is there.
+
+**No light says that it listens.** The micro:bit has one beside its microphone, and the T-Deck has none. So have your program
+say it on the screen, before it begins and until it has ended. This one does, and says what you said. In `echo.toml`:
+
+```toml
+# A LilyGO T-Deck that says what you said.  Nothing is wired.
+libraries = ["microphone", "sound", "button", "screen"]
+
+[devices]
+microphone = "MICROPHONE"
+speaker = "SPEAKER"
+ball = { at = "TRACKBALL_PRESS", pull = "up" }
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+light = { at = "BACKLIGHT", end = "low" }
+```
+
+and in `echo.sml`:
+
+```sml
+(* Hold the trackball down and speak; let go, and the board says it.  The microphone is asked
+   for something only while the ball is held, and the screen says "Listening" for as long. *)
+val longest = 4000
+
+fun show (screen, word) =
+  let val letters = Screen.text (Screen.large, word)
+  in Screen.frame (screen, [((Screen.width screen - #1 (Screen.size letters)) div 2, 104, letters)]) end
+
+fun rest screen = show (screen, "Hold the ball")
+
+fun run (given as {microphone, speaker, ball, screen}) =
+  ( if Button.down ball then
+      let
+        val () = show (screen, "Listening")
+        val said = Microphone.recordWhile (microphone, longest, fn () => Button.down ball)
+      in
+        show (screen, "Playing");
+        Sound.play (speaker, said);
+        rest screen
+      end
+    else Process.sleep (Time.fromMilliseconds 10)
+  ; run given )
+
+fun main {microphone : Microphone.microphone, speaker : Sound.speaker, ball : Pin.input,
+          bus : Spi.device, command : Pin.output, light : Pin.output} =
+  let val screen = Screen.createColor (Screen.tdeck, {bus = bus, command = command})
+  in
+    rest screen;
+    Pin.set (light, true);
+    run {microphone = microphone, speaker = speaker, ball = ball, screen = screen}
+  end
+```
+
+**Tried:** with `echo` a person recorded their voice on a T-Deck Plus, on 2 January 2027, and heard it from the speaker. By
+ear it "works well", and could do with less noise. Loudness in decibels was not asked for.
 
 ## If the computer does not reach the board
 

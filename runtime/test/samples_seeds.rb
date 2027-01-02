@@ -63,7 +63,7 @@ SEEDS = {
   # Speech that is played in half its time, with each sample twice, or with no way to it.
   "speech_hurried" => { "accept(o, 2 * decode(o, block, count), true);" => "accept(o, decode(o, block, count), true);" },
   "speech_in_steps" => { "return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));" => "return (held(spoken[SMLM_HALF_BAND_LEVELS / 2]));" },
-  "speech_at_once" => { "? speech_level(spoken, samples, o->used) :" => "? speech_level(spoken, samples, o->used) * 0 + o->level :" },
+  "speech_at_once" => { "softened(o, speech_level(spoken, samples, o->used)) :" => "speech_level(spoken, samples, o->used) * 0 + o->level :" },
   "speech_goes_on" => { "\tif (!is_speech)\n\t\tend_speech(o);\n" => "" },
   # The denser codec: a recording that goes on over a cut, over samples or over bytes that are
   # no block, and one that begins with each block.
@@ -77,6 +77,10 @@ SEEDS = {
   "gap_unseen" => { "\t\tend_gap(o);\n\t\ttop_up(o);" => "\t\ttop_up(o);" },
   "gap_kept" => { "\to->gaps = 0;\n" => "" },
   "gap_passed_on" => { "\t\tif (o->ended)\n\t\t\tcount_anew(o);\n" => "" },
+  # Speech as loud as it was made, over a loudspeaker that does not bear it.
+  "never_softer" => { "return (level - level * o->port->softer / 256);" => "(void)o;\n\treturn (level);" },
+  # A way that ends above the first level of softer speech.
+  "way_too_high" => { "\t    softened(o, speech_level(spoken, samples, o->used)) :" => "\t    speech_level(spoken, samples, o->used) :" },
   # A block of speech taken for samples.
   "speech_as_samples" => { "o->is_speech[next_block(o)] = is_speech;" => "o->is_speech[next_block(o)] = false;\n\t\t(void)is_speech;" },
 }.freeze

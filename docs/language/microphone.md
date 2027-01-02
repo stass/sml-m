@@ -1,6 +1,6 @@
 # How loud it is
 
-A BBC micro:bit V2 has a microphone of its own. This program says how loud it is around the board, twice a second:
+A BBC micro:bit V2 has a microphone of its own, and so has a [LilyGO T-Deck](../t-deck.md#the-microphones). This program says how loud it is around the board, twice a second:
 
 ```toml
 libraries = ["microphone"]
@@ -19,7 +19,8 @@ fun main {microphone : Microphone.microphone} = say microphone
 ```
 
 `Microphone.loudness microphone` is the loudest moment since you last asked, in decibels. So a clap between two calls is not
-missed: the next call answers it. There is nothing to wire. A red light beside the microphone is on while the board listens.
+missed: the next call answers it. There is nothing to wire. On the micro:bit a red light beside the microphone is on while the board listens. The T-Deck has
+no such light: if others are in the room, have your program say on the screen that it listens.
 
 | About | It is |
 |---|---|
@@ -81,10 +82,12 @@ fun main {microphone : Microphone.microphone, lamp : Pin.output} =
 
 ## When it listens
 
-- The microphone is off until your program first asks. Then it stays on, and so does its light. The light and the
-  microphone have one supply, so no program listens in the dark.
+- The microphone is off until your program first asks. Then it stays on until your program rests it or ends.
+- On the micro:bit its light stays on as long. The light and the microphone have one supply, so no program listens in the dark.
+- **On a T-Deck nothing shows it.** One call of `Microphone.loudness` is enough to have it on from then on. So leave the word on
+  the screen until `Microphone.rest`.
 - `Microphone.rest microphone` turns it off. The next call of another function turns it on again.
-- When the process ends it is off too, and nothing that it heard is left for the next one.
+- When the process ends the microphone is off too, and nothing that it heard is left for the next one.
 - What was heard comes to your program only where it asks for it: [Record what you say](recording.md).
 
 **What it stands on:** a `Samples.input`, which a program can also use [without the library](every-device.md#a-microphone).

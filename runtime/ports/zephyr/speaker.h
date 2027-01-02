@@ -10,7 +10,8 @@
  * links one: an I2S transmitter with an amplifier behind it (speaker_i2s.c), or a unit that
  * makes waves on the loudspeaker's own pad (speaker_wave.c).  The board's board.h states
  * the runs of rest in which the player wakes, SMLM_ZEPHYR_SPEAKER_SILENT_RUNS, the level
- * at which it rests, SMLM_ZEPHYR_SPEAKER_REST, and what its own player asks beside them.
+ * at which it rests, SMLM_ZEPHYR_SPEAKER_REST, by how much recorded speech is softer there,
+ * SMLM_ZEPHYR_SPEAKER_SOFTER, and what its own player asks beside them.
  * Only a firmware with the speaker's driver, SMLM_ZEPHYR_SPEAKER, has the entry.
  */
 

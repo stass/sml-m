@@ -258,7 +258,8 @@ to its end. A watch tells when to ask again.
 - **Nothing clicks.** The device goes from silence to your first sample and back in small steps of its own.
 - When the process ends, what was sent is still played (`"finish"`), or dropped with `end = "cut"`.
 - **Boards:** the T-Deck, whose own loudspeaker is `SPEAKER`. To spare it, no level goes beyond a quarter of the highest:
-  160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound. The micro:bit V2 too, under
+  160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound. Recorded speech is made
+  softer there, so that no peak of it is cut. The micro:bit V2 too, under
   the same name, with every level as it is and in 500 steps. There `SPEAKER` is a
   `Pwm.output` as well, and a program has one of the two.
 
@@ -285,8 +286,10 @@ how loud each 8 thousandths of a second were.
   `Err Samples.Take.Over` says that there is no more.
 
 - When the process ends, the microphone rests, and nothing that it heard is left (`"drop"`).
-- **Boards:** the micro:bit V2, whose own microphone is `MICROPHONE`, where nobody has tried it yet. A program that has it
-  cannot measure a voltage with `Analog.input` too: both need one part of the chip, and `smlm run` says so.
+- **Boards:** the micro:bit V2 and the T-Deck, whose own microphone is `MICROPHONE`. A T-Deck Plus recorded a person's voice
+  and played it; nobody has asked either board for a loudness yet. On the micro:bit a light beside it is on while it listens. On the T-Deck nothing is, so have your program say it on the screen.
+  A program on the micro:bit that has it cannot measure a voltage with `Analog.input` too: both need one part of the chip, and
+  `smlm run` says so.
 
 **Lessons:** [How loud it is](microphone.md) and [Record what you say](recording.md), with a library that waits for you.
 

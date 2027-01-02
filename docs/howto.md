@@ -5026,6 +5026,14 @@ Run from repo root.
   board facts = `SMLM_ZEPHYR_MICROPHONE_*` in `microbit/board.h`; `CONFIG_SMLMICRO_MICROPHONE`. Each input of the converter = a pin
   (`SMLM_ZEPHYR_FIRST_ANALOG + n`): a voltage has its own, the microphone all eight, hence their refusal together. Host test `zephyr_microphone`
   (`host/test_microphone.c`, model `host/fake_microphone.h`); a test that links the micro:bit's table w/o it: `host/no_microphone.c`.
+  The T-Deck's (design 33 "The receiver", 41 "The microphones"): the same `zephyr/microphone.{h,c}` over `glue/boards/esp32s3_microphone.c` = unit I2S1
+  (`microphone = <&i2s1>`, `reserved`) + channel 1 into the DMA, which writes the driver's two runs itself; clock + pads shared w/ the speaker's glue in
+  `esp32s3_i2s.h`; the converter ES7210 = `tdeck/converter.c`, its registers over the pads of the bus `INTERNAL` by hand, off in the board's start and on as an engine
+  opens, then the bus is claimed back. Host test `zephyr_tdeck_microphone` (`host/test_esp32s3_microphone.c`; `host/esp32s3_microphone_model.{h,c}` behind
+  `host/fake_esp32s3_microphone.h`, `SMLM_FAKE_ESP32S3_MICROPHONE`; seeds `host/microphone_seeds.rb`); a test that links the T-Deck's table w/o it:
+  `smlm_tdeck_without_microphone`. Recorded speech is softer by a port's `softer` (`samples.h`; case `test_softer`).
+  Trap: a faked vendor function has the vendor's order of arguments only if it was copied: `gpio_ll_set_input_signal_matrix_source` takes the signal and then the pad, `..._output_...`
+  the pad and then the signal; both are numbers, so neither compiler nor host test objects. Compare a fake's prototypes w/ the pinned headers.
 * **Touch** (`Touch.pad`, `basis/kinds/touch.toml`, design 13 + 53): the driver `ports/pins/touch_driver.c`; `touch_port.h` = a port's contract
   (`smlm_touch_rest`, `pull`, `let_go`, `is_up`, `is_ready`, `take_turns`; `smlm_touch_pins[4]` = a turn for each pad), `touch.h` = the row macros. **No look is timed by the
   processor**: its counters stand in sleep, and its handlers come late beside the radio. The micro:bit's port =

@@ -107,7 +107,7 @@ held(int32_t level)
  * The level of speech at a sample of the output.  An even one takes the level of the block's
  * next sample in and is in the middle of the last eight, and an odd one is the level behind it.
  */
-static int16_t
+static int32_t
 speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const uint8_t speech[], uint32_t at)
 {
 	enum { LAST = SMLM_HALF_BAND_LEVELS - 1 };
@@ -119,6 +119,13 @@ speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const uint8_t speech[], uint
 	return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));
 }
 
+/* A level of speech as loud as the loudspeaker bears it. */
+static int32_t
+softened(const smlm_samples_output_t *o, int32_t level)
+{
+	return (level - level * o->port->softer / 256);
+}
+
 /* The level that a sound begins with, where the output is not in it. */
 static int32_t
 next_level(const smlm_samples_output_t *o)
@@ -126,7 +133,8 @@ next_level(const smlm_samples_output_t *o)
 	const uint8_t *const samples = o->room[o->first].samples;
 	int16_t spoken[SMLM_HALF_BAND_LEVELS] = { 0 };
 
-	return (o->is_speech[o->first] ? speech_level(spoken, samples, o->used) :
+	return (o->is_speech[o->first] ?
+	    softened(o, speech_level(spoken, samples, o->used)) :
 	    level_of(samples[o->used]));
 }
 
@@ -140,8 +148,9 @@ write_levels(smlm_samples_output_t *o, int16_t levels[], uint32_t count)
 	if (!is_speech)
 		end_speech(o);
 	for (uint32_t i = 0; i < count; i++)
-		levels[i] = is_speech ? speech_level(o->spoken, samples, o->used + i) :
-		    (int16_t)level_of(samples[o->used + i]);
+		levels[i] = (int16_t)(is_speech ?
+		    softened(o, speech_level(o->spoken, samples, o->used + i)) :
+		    level_of(samples[o->used + i]));
 }
 
 /*

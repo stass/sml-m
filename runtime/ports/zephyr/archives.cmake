@@ -311,6 +311,8 @@ if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
 	smlm_zephyr_with_i2c(smlm_zephyr_tdeck)
 	smlm_zephyr_with_spi(smlm_zephyr_tdeck)
 	smlm_zephyr_with_speaker(smlm_zephyr_tdeck i2s)
+	target_sources(smlm_zephyr_tdeck PRIVATE ${smlm_zephyr}/microphone.c
+	    ${smlm_zephyr}/tdeck/converter.c ${smlm_samples_input_sources})
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

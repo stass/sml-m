@@ -13,7 +13,7 @@
 #include "smlm_zephyr.h"
 
 static_assert(SMLM_SAMPLES_HEARD_RUNS == 2, "the converter fills two runs in turn");
-static_assert(SMLM_ZEPHYR_MICROPHONE_BITS < 16, "a count is a level");
+static_assert(SMLM_ZEPHYR_MICROPHONE_BITS <= 16, "a count is a level");
 
 /* The one that the converter fills the runs of, or null. */
 static smlm_samples_input_t *listener;

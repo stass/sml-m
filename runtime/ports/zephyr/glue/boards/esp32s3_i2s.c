@@ -31,15 +31,13 @@
 #include <hal/dma_types.h>
 #include <hal/gdma_channel.h>
 #include <hal/gdma_ll.h>
-#include <hal/gpio_ll.h>
-#include <hal/i2s_ll.h>
-#include <soc/gpio_sig_map.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/interrupt_controller/intc_esp32.h>
 #include <zephyr/init.h>
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 
+#include "esp32s3_i2s.h"
 #include "smlm_zephyr.h"
 
 #define	SPEAKER	DT_PHANDLE(DT_PATH(zephyr_user), speaker)
@@ -88,42 +86,29 @@ static struct {
 
 /* ---- the pads ------------------------------------------------------------ */
 
-static void
-show(uint32_t pad, uint32_t signal)
-{
-	gpio_ll_set_output_signal_matrix_source(&GPIO, pad, signal, false);
-}
-
 /* The bit clock goes first and comes last: it is never there without the other. */
 static void
 rest(void)
 {
 	if (!i2s.taken)
 		return;
-	show(i2s.clock, SIG_GPIO_OUT_IDX);
-	show(i2s.word, SIG_GPIO_OUT_IDX);
-	show(i2s.data, SIG_GPIO_OUT_IDX);
-}
-
-static void
-take(uint32_t pad)
-{
-	smlm_zephyr_pin_drive(pad, false);
-	gpio_ll_set_output_enable_ctrl(&GPIO, (uint8_t)pad, false, false);
+	smlm_esp32s3_show(i2s.clock, SIG_GPIO_OUT_IDX);
+	smlm_esp32s3_show(i2s.word, SIG_GPIO_OUT_IDX);
+	smlm_esp32s3_show(i2s.data, SIG_GPIO_OUT_IDX);
 }
 
 static void
 connect(void)
 {
 	if (!i2s.taken) {
-		take(i2s.clock);
-		take(i2s.word);
-		take(i2s.data);
+		smlm_esp32s3_take(i2s.clock);
+		smlm_esp32s3_take(i2s.word);
+		smlm_esp32s3_take(i2s.data);
 		i2s.taken = true;
 	}
-	show(i2s.data, I2S0O_SD_OUT_IDX);
-	show(i2s.word, I2S0O_WS_OUT_IDX);
-	show(i2s.clock, I2S0O_BCK_OUT_IDX);
+	smlm_esp32s3_show(i2s.data, I2S0O_SD_OUT_IDX);
+	smlm_esp32s3_show(i2s.word, I2S0O_WS_OUT_IDX);
+	smlm_esp32s3_show(i2s.clock, I2S0O_BCK_OUT_IDX);
 }
 
 /* ---- the DMA ------------------------------------------------------------- */
@@ -199,17 +184,15 @@ handler(void *unused)
 
 /* ---- the transmitter ----------------------------------------------------- */
 
-/* 160 MHz / (39 + 1/16) / 8 is 512 kHz, 32 bits for each of 16,000 frames a second. */
+/* An eighth of the clock is 512 kHz, 32 bits for each of 16,000 frames a second. */
 static void
 set_form(void)
 {
-	static const hal_utils_clk_div_t divisor = { .integer = 39, .denominator = 16,
-		.numerator = 1 };
 	enum { CLOCKS_A_BIT = 8 };
 
 	i2s_ll_tx_enable_clock(unit);
 	i2s_ll_tx_clk_set_src(unit, I2S_CLK_SRC_PLL_160M);
-	i2s_ll_tx_set_mclk(unit, &divisor);
+	i2s_ll_tx_set_mclk(unit, &smlm_esp32s3_i2s_clock);
 	i2s_ll_tx_set_bck_div_num(unit, CLOCKS_A_BIT);
 	i2s_ll_tx_set_slave_mod(unit, false);
 	i2s_ll_tx_enable_std(unit);

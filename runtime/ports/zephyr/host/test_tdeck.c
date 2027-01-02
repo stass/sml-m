@@ -11,6 +11,7 @@
 
 #include <string.h>
 
+#include "board.h"
 #include "i2c.h"
 #include "input.h"
 #include "pins.h"
@@ -23,6 +24,8 @@
 enum { SUPPLY = 10, SCREEN = 12, CARD = 39, RADIO = 9, LIGHT = 42, PADS = 49 };
 /* The amplifier's: the clock of the bits, that of the words, and the data. */
 static const uint16_t amplifier[] = { 7, 5, 6 };
+/* The microphones' converter's: its own clock, that of the bits, that of the words, the data. */
+static const uint16_t converter[] = { 48, 47, 21, 14 };
 /* Of the supply alone, before the first part is driven. */
 enum { SETTLED_MS = 100, TICKS_IN_MS = 10 };
 
@@ -51,6 +54,7 @@ static struct {
 	int		early;		/* pads high before the supply had settled */
 	int		strange;	/* uses that no start has */
 	bool		dark;		/* the light was off as the supply came on */
+	int		turned_off;	/* the converter, with its supply settled */
 } board;
 
 const uint32_t	smlm_zephyr_tick_hz = 1000 * TICKS_IN_MS;
@@ -106,6 +110,12 @@ smlm_zephyr_pin_claim(uint32_t pin, bool up, bool down)
 	set(pin, PULLED_UP);
 }
 
+void
+smlm_tdeck_converter_off(void)
+{
+	board.turned_off += is_settled() ? 1 : 0;
+}
+
 /* An engine that runs nothing has the port call none of these. */
 void		smlm_zephyr_alarm(uint64_t at)		{ (void)at; }
 void		smlm_zephyr_doorbell_ring(void)		{ }
@@ -129,6 +139,7 @@ test_start(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, board.early, 0);
 	SMLM_CHECK_EQ(unit, board.strange, 0);
 	SMLM_CHECK(unit, board.dark);
+	SMLM_CHECK_EQ(unit, board.turned_off, 1);
 	for (uint32_t pin = 0; pin < PADS; pin++) {
 		const pad_t want = pin == SUPPLY || pin == SCREEN || pin == CARD ||
 		    pin == RADIO ? HIGH : pin == LIGHT ? LOW : UNTOUCHED;
@@ -259,11 +270,11 @@ test_internal(smlm_unit_t *unit)
 	SMLM_CHECK(unit, bus->storage.fixed + MEMORY < sizeof(smlm_bus_client_t) + UPDATE_BYTES);
 }
 
-/* The amplifier's three pads are the speaker's, and nothing else's. */
+/* The pads are one entry's, in their order, and nothing else's. */
 static void
-test_speaker(smlm_unit_t *unit)
+check_pads(smlm_unit_t *unit, const uint16_t pads[], uint32_t count, const char *name,
+    uint32_t kind)
 {
-	enum { PINS = sizeof(amplifier) / sizeof(amplifier[0]) };
 	uint32_t found = 0;
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
@@ -272,18 +283,31 @@ test_speaker(smlm_unit_t *unit)
 		uint32_t same = 0;
 
 		for (uint32_t j = 0; j < of->pin_count; j++)
-			for (size_t k = 0; k < PINS; k++)
-				same += of->pins[j] == amplifier[k];
+			for (uint32_t k = 0; k < count; k++)
+				same += of->pins[j] == pads[k];
 		if (same == 0)
 			continue;
 		found++;
-		SMLM_CHECK(unit, strcmp(entry->name, "SPEAKER") == 0);
-		SMLM_CHECK(unit, entry->kind ==
-		    &smlm_kinds_table[SMLM_KINDS_KIND_Samples_output]);
-		SMLM_CHECK_EQ(unit, of->pin_count, PINS);
-		SMLM_CHECK(unit, memcmp(of->pins, amplifier, sizeof(amplifier)) == 0);
+		SMLM_CHECK(unit, strcmp(entry->name, name) == 0);
+		SMLM_CHECK(unit, entry->kind == &smlm_kinds_table[kind]);
+		SMLM_CHECK_EQ(unit, of->pin_count, count);
+		SMLM_CHECK(unit, memcmp(of->pins, pads, count * sizeof(pads[0])) == 0);
 	}
 	SMLM_CHECK_EQ(unit, found, 1);
+}
+
+static void
+test_speaker(smlm_unit_t *unit)
+{
+	check_pads(unit, amplifier, sizeof(amplifier) / sizeof(amplifier[0]), "SPEAKER",
+	    SMLM_KINDS_KIND_Samples_output);
+}
+
+static void
+test_microphone(smlm_unit_t *unit)
+{
+	check_pads(unit, converter, sizeof(converter) / sizeof(converter[0]), "MICROPHONE",
+	    SMLM_KINDS_KIND_Samples_input);
 }
 
 static const smlm_unit_case_t cases[] = {
@@ -293,6 +317,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_screen),
 	SMLM_UNIT_CASE(test_internal),
 	SMLM_UNIT_CASE(test_speaker),
+	SMLM_UNIT_CASE(test_microphone),
 };
 
 int

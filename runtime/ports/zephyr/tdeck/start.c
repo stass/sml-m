@@ -9,7 +9,8 @@
  * rules make the order.  No pad is driven high toward a part that has no supply, which
  * would feed the part through its input.  And of the two buses only the selects are
  * configured here: the engine configures the lines for a program's devices, once this has
- * returned.
+ * returned.  The two lines of I2C are moved and let go: the converter of the microphones keeps
+ * its supply through a reset of the chip, and with it what an earlier program set up.
  *
  * SMLM_TDECK_SEED_SELECT_FIRST drives the card's select before the supply is on,
  * SMLM_TDECK_SEED_SELECT_LEFT leaves it as the reset does, and
@@ -44,6 +45,7 @@ smlm_zephyr_start_parts(void)
 	smlm_zephyr_pin_drive(SMLM_TDECK_BACKLIGHT, false);
 	smlm_zephyr_pin_drive(SMLM_TDECK_SUPPLY, true);
 	settle();
+	smlm_tdeck_converter_off();
 	smlm_zephyr_pin_drive(SMLM_TDECK_SCREEN_SELECT, true);
 #ifndef SMLM_TDECK_SEED_SELECT_LEFT
 	smlm_zephyr_pin_drive(SMLM_TDECK_CARD_SELECT, true);

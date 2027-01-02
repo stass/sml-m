@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#if defined(SMLM_FAKE_ESP32S3_I2S)
+#if defined(SMLM_FAKE_ESP32S3_MICROPHONE)
+#include "../fake_esp32s3_microphone.h"
+#elif defined(SMLM_FAKE_ESP32S3_I2S)
 #include "../fake_esp32s3_i2s.h"
 #elif defined(SMLM_FAKE_ESP32S3_SPI)
 #include "../fake_esp32s3_spi.h"
