@@ -1,4 +1,4 @@
-item(id: :bluetooth_report_cost, title: "The bound of what a flood of Bluetooth packets costs was seen to pass the quarter a little, and its correction has not run on a board", severity: :medium) {
+item(id: :bluetooth_report_cost, title: "The bound of what a flood of Bluetooth packets costs is measured for one Dongle on one channel, and not for three", severity: :low) {
   serves(criterion: "0.1: every part of the micro:bit").
   tag(name: :security).
   body(text: """
@@ -10,11 +10,8 @@ item(id: :bluetooth_report_cost, title: "The bound of what a flood of Bluetooth 
     second over 27.8 % (records:measurements/2027-01-02-a-flood-of-packets-on-a-micro-bit.md@82d5b12).
     What is over the quarter is likely what the processor spends on an interrupt or a change of thread
     outside Zephyr's calls: divided by the packets of a second it is 19 us at 560 and 26 us at 907, by the
-    logs. Since then a fifth is paid off, which leaves 5 % of the time for it. That is computed and held on
-    a host (test_time_kept), and no board ran it.
-
-    One run settles the release: r4e of the record with a microbit_messages that has the fifth. No second
-    over 25 % and no row over 4,000 us, then a firmware with RADIO may go out. Until then none does.
+    logs. So a fifth is paid off. The same run with that: no second over 22.1 % and no row over 2,741 us
+    (the same record@5a76dbc). That was the condition for a firmware with RADIO to go out.
 
     Behind a release: floods on all three channels, by three Dongles; a row at the radio's start, which
     was 4,178 us once; and the turn of the channels. Zephyr starts the receiver on channel 37 each time
@@ -22,7 +19,7 @@ item(id: :bluetooth_report_cost, title: "The bound of what a flood of Bluetooth 
     comes to the other two. That is likely why packets of 31 bytes on 37 took 27.5 % and not the 13.1 of
     a receiver without a bound, and it leaves what others say on 38 and 39 unheard.
   """).
-  idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, counted at each interrupt and change of thread, is seen cheaply enough to stop listening on it before the share is passed; the floods settle it", verdict: :inconclusive, evidence: "records:measurements/2027-01-02-a-flood-of-packets-on-a-micro-bit.md@82d5b12: with a quarter paid off 27.8 % at the most, so over the share by an eighth, a longest row of 2,982 us, and the driver's thread came to run in each of the six sorts. With a fifth: not run.").
+  idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, counted at each interrupt and change of thread, is seen cheaply enough to stop listening on it before the share is passed; the floods settle it", verdict: :confirmed, evidence: "records:measurements/2027-01-02-a-flood-of-packets-on-a-micro-bit.md@82d5b12: with a quarter paid off 27.8 % at the most, so over the share by an eighth, a longest row of 2,982 us, and the driver's thread came to run in each of the six sorts. With a fifth, the same record@5a76dbc: 22.1 % and 2,741 us at the most.").
   idea(name: :a_start_in_two_rows, claim: "A start is two commands of Zephyr's host, another address and the start itself, and its end an event; with the address set when the last start ended, no row has all three, and a row beside listening stays under a millisecond; the field row of the test firmware at the command 1 settles it", verdict: :refuted, evidence: "The same record: with one address for a message and its orders 4 ms apart the longest row was 1,537 us (r3-m.log), lower than the 1,978 before and not under a millisecond.").
   idea(name: :shorter_turn_of_a_channel, claim: "With a turn of each channel of some 20 ms in the place of 200 (listen_interval of spec/bluetooth) a receiver that a flood on one channel stops comes to the others between two stops, hears what others say there, and has the flood for less of the time; r4e's second sort and a message a second beside it settle it, and the loss without a flood", verdict: :untested, evidence: "").
   idea(name: :listen_less, claim: "A receiver that is on for a part of each 50 ms bounds the work by the hardware; it loses packets in proportion, which the repeats of a text bear and two rounds of a voice do not without a third; the measured cost settles which part is enough", verdict: :untested, evidence: "").
