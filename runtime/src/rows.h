@@ -31,11 +31,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "kept_page.h"
 #include "smlm_rows.h"
 
-typedef struct smlm_rows_page {
-	uint8_t	bytes[SMLM_ROWS_PAGE_BYTES];
-} smlm_rows_page_t;
+typedef smlm_kept_page_t smlm_rows_page_t;
 
 /* The units behind one another from pages on, where they lie: in flash or in a copy. */
 typedef struct smlm_rows_range {
@@ -68,9 +67,6 @@ typedef struct smlm_rows_row {
 	uint32_t	start;		/* of the table's that left rows, counted from 1 */
 	int32_t		numbers[SMLM_ROWS_COLUMNS_MOST];	/* one for each column */
 } smlm_rows_row_t;
-
-/* Whether page passes its check, whatever it says.  An erased page does not. */
-bool	smlm_rows_is_whole(const smlm_rows_page_t *page);
 
 /*
  * Whether page is a head: it is whole, states the layout of one, and keeps the bounds and

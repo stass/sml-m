@@ -8,8 +8,6 @@
 
 #include <stddef.h>
 
-#include "run_line.h"
-
 /* An entry, and its value where it lies. */
 typedef struct entry {
 	smlm_store_entry_fields_t	 states;
@@ -45,14 +43,6 @@ entry_at(const smlm_store_sequence_t *sequence, uint32_t at, entry_t *entry)
 #endif
 }
 
-static uint32_t
-check_of(const smlm_store_slot_t *slot)
-{
-	return (smlm_run_crc_end(smlm_run_crc_add(smlm_run_crc_begin(),
-	    &slot->bytes[SMLM_STORE_CHECKED_FROM],
-	    SMLM_STORE_SLOT_BYTES - SMLM_STORE_CHECKED_FROM)));
-}
-
 bool
 smlm_store_read(const smlm_store_slot_t *slot, smlm_store_sequence_t *sequence)
 {
@@ -63,7 +53,7 @@ smlm_store_read(const smlm_store_slot_t *slot, smlm_store_sequence_t *sequence)
 
 	smlm_store_get_head(slot->bytes, &head);
 	/* An erased slot states no format, and costs no pass over its bytes. */
-	if (head.format != SMLM_STORE_FORMAT || head.check != check_of(slot))
+	if (head.format != SMLM_STORE_FORMAT || !smlm_kept_page_is_whole(slot))
 		return (false);
 	if (head.used > SMLM_STORE_ENTRIES_BYTES)
 		return (false);
@@ -233,8 +223,7 @@ smlm_store_make(smlm_store_slot_t *slot, const smlm_store_sequence_t *before,
 		.turn = turn,
 	};
 	smlm_store_put_head(slot->bytes, &head);
-	head.check = check_of(slot);
-	smlm_store_put_head(slot->bytes, &head);
+	smlm_kept_page_seal(slot);
 	return ((smlm_store_sequence_t){
 		.slot = slot,
 		.used = used,

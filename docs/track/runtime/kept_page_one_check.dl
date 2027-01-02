@@ -8,4 +8,5 @@ item(id: :kept_page_one_check, title: "A slot of the store and a page of rows ha
     the writer of rows (plan Q1.7) is the third to need it. The tests' own copies
     (runtime/test/rows_bytes.c and the store's) can become one likewise.
   """).
+  closed(as: :done, note: "runtime/src/kept_page.c makes and judges the check for the store and the rows, and runtime/test/kept_bytes.c for their tests.").
 }

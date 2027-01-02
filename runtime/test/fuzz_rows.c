@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "kept_bytes.h"
 #include "rows.h"
 #include "rows_bytes.h"
 
@@ -53,7 +54,7 @@ is_whole(const smlm_rows_page_t *page)
 {
 	smlm_rows_page_t sealed = *page;
 
-	rows_bytes_seal(&sealed);
+	kept_bytes_seal(&sealed);
 	return (memcmp(&sealed, page, sizeof(sealed)) == 0);
 }
 
@@ -297,7 +298,7 @@ smlm_fuzz_rows(const uint8_t *data, size_t size)
 			continue;
 		if (data[0] != SMLM_FUZZ_ROWS_CHECKED)
 			page->bytes[4] = place % PAGES == 0 ? 1 : 2;
-		rows_bytes_seal(page);
+		kept_bytes_seal(page);
 	}
 	check_range(pages);
 	free(pages);

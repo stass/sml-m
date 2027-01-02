@@ -6135,7 +6135,8 @@ Run from repo root.
   range: its row in `spec/slot` `store_range` + its erases in `unit_erases`.
   One snapshot as bytes: `spec/store/cases/example.dl`. What a slot shares w/ a
   page of rows (256 bytes, fill, check, widths, offsets from the order of fields)
-  = `spec/store/kept_page.dl`, loaded below both.
+  = `spec/store/kept_page.dl`, loaded below both. C: `runtime/src/kept_page.{h,c}` (library
+  `smlm_kept_page`: erased, whole, seal) under both; the tests' own check `test/kept_bytes.c`.
 * Log of rows: `spec/rows/rows.dl` over the same two files (head + rows page,
   names, `page_rows` by columns, due). C `smlm_rows.h` (`SMLM_ROWS_*`), OCaml
   `Rows`. Pages as bytes for a reader + a writer: `spec/rows/cases/heads.dl`,

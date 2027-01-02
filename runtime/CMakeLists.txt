@@ -374,6 +374,13 @@ target_include_directories(smlm_run_lines INTERFACE
 target_link_libraries(smlm_run_lines PUBLIC smlm_tables)
 target_compile_options(smlm_run_lines PRIVATE ${SMLM_FREESTANDING})
 
+# The check of a page that is kept without power (src/kept_page.h), for the store and for
+# the log of rows.  Freestanding, as both are.
+add_library(smlm_kept_page STATIC ${PROJECT_SOURCE_DIR}/src/kept_page.c)
+target_include_directories(smlm_kept_page INTERFACE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_kept_page PUBLIC smlm_run_lines smlm_tables)
+target_compile_options(smlm_kept_page PRIVATE ${SMLM_FREESTANDING})
+
 # The values kept without power: a snapshot's reader and writer (src/store.h), when a
 # save begins (src/store_times.h), and the order of the operations on a range of flash
 # (src/store_range.h), which a port carries out.  Freestanding, for the firmware, and
@@ -385,14 +392,14 @@ add_library(smlm_store STATIC ${SMLM_STORE_SOURCES})
 target_include_directories(smlm_store INTERFACE
     ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
 target_include_directories(smlm_store PRIVATE ${PROJECT_SOURCE_DIR}/include)
-target_link_libraries(smlm_store PUBLIC smlm_run_lines smlm_tables)
+target_link_libraries(smlm_store PUBLIC smlm_kept_page smlm_tables)
 target_compile_options(smlm_store PRIVATE ${SMLM_FREESTANDING})
 
 # The reader of the log of rows (src/rows.h).  Freestanding, for the firmware and for
 # smlm alike, and built for the host for its tests.
 add_library(smlm_rows STATIC ${PROJECT_SOURCE_DIR}/src/rows.c)
 target_include_directories(smlm_rows INTERFACE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(smlm_rows PUBLIC smlm_run_lines smlm_tables)
+target_link_libraries(smlm_rows PUBLIC smlm_kept_page smlm_tables)
 target_compile_options(smlm_rows PRIVATE ${SMLM_FREESTANDING})
 
 # The readers of the app slot's header and of the ready-made firmware's report,

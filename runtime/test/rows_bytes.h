@@ -16,9 +16,6 @@
 
 #include "rows.h"
 
-/* Makes page's check that of its other bytes. */
-void	rows_bytes_seal(smlm_rows_page_t *page);
-
 /* A head of count names: the project's, the table's and the columns'. */
 void	rows_bytes_head(smlm_rows_page_t *page, uint32_t number,
 	    const char *const *names, uint32_t count);

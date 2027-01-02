@@ -8,42 +8,9 @@
 
 #include <stddef.h>
 
-#include "run_line.h"
-
-/* One check serves both layouts. */
-static_assert(SMLM_ROWS_HEAD_CHECK_OFFSET == SMLM_ROWS_ROWS_CHECK_OFFSET);
-
 /* A head has room for the most names, all of the greatest length. */
 static_assert(SMLM_ROWS_HEAD_SIZE + (2 + SMLM_ROWS_COLUMNS_MOST) *
     (1 + SMLM_ROWS_NAME_BYTES) <= SMLM_ROWS_PAGE_BYTES);
-
-/* ---- a page ---- */
-
-/* Ends at the first byte that was written, so a written page costs one or a few. */
-static bool
-is_erased(const smlm_rows_page_t *page)
-{
-	for (uint32_t i = 0; i < SMLM_ROWS_PAGE_BYTES; i++)
-		if (page->bytes[i] != SMLM_ROWS_FILL_BYTE)
-			return (false);
-	return (true);
-}
-
-bool
-smlm_rows_is_whole(const smlm_rows_page_t *page)
-{
-	uint32_t check;
-
-	/* Its check would not hold, and most of a range is erased for most of its life. */
-	if (is_erased(page))
-		return (false);
-
-	check = smlm_run_crc_end(smlm_run_crc_add(smlm_run_crc_begin(),
-	    &page->bytes[SMLM_ROWS_CHECKED_FROM],
-	    SMLM_ROWS_PAGE_BYTES - SMLM_ROWS_CHECKED_FROM));
-	return (check == smlm_rows_get_le(
-	    &page->bytes[SMLM_ROWS_HEAD_CHECK_OFFSET], SMLM_ROWS_HEAD_CHECK_SIZE));
-}
 
 /* ---- a head ---- */
 
@@ -140,7 +107,7 @@ smlm_rows_read_head(const smlm_rows_page_t *page, smlm_rows_head_t *head)
 
 	smlm_rows_get_head(page->bytes, &states);
 	if (states.layout != SMLM_ROWS_PAGE_LAYOUT_HEAD ||
-	    !smlm_rows_is_whole(page))
+	    !smlm_kept_page_is_whole(page))
 		return (false);
 	if (states.columns == 0 || states.columns > SMLM_ROWS_COLUMNS_MOST)
 		return (false);
@@ -189,7 +156,7 @@ smlm_rows_read_rows(const smlm_rows_page_t *page, smlm_rows_rows_fields_t *state
 	smlm_rows_rows_fields_t found;
 
 	smlm_rows_get_rows(page->bytes, &found);
-	if (found.layout != SMLM_ROWS_PAGE_LAYOUT_ROWS || !smlm_rows_is_whole(page))
+	if (found.layout != SMLM_ROWS_PAGE_LAYOUT_ROWS || !smlm_kept_page_is_whole(page))
 		return (false);
 	if (!smlm_rows_full_page_lookup(found.columns, &full))
 		return (false);
@@ -239,7 +206,7 @@ static bool
 holds_whole_page(const smlm_rows_page_t *unit)
 {
 	for (uint32_t i = 0; i < SMLM_ROWS_UNIT_PAGES; i++)
-		if (smlm_rows_is_whole(&unit[i]))
+		if (smlm_kept_page_is_whole(&unit[i]))
 			return (true);
 	return (false);
 }
@@ -260,10 +227,10 @@ passed_over_in(const smlm_rows_page_t *unit)
 	smlm_rows_rows_fields_t states;
 	smlm_rows_head_t head;
 	const bool has_head = smlm_rows_read_head(&unit[0], &head);
-	uint32_t count = has_head || is_erased(&unit[0]) ? 0 : 1;
+	uint32_t count = has_head || smlm_kept_page_is_erased(&unit[0]) ? 0 : 1;
 
 	for (uint32_t i = 1; i < SMLM_ROWS_UNIT_PAGES; i++) {
-		if (is_erased(&unit[i]))
+		if (smlm_kept_page_is_erased(&unit[i]))
 			continue;
 		if (!has_head || !read_under(&head, &unit[i], &states))
 			count++;

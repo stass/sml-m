@@ -22,11 +22,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "kept_page.h"
 #include "smlm_store.h"
 
-typedef struct smlm_store_slot {
-	uint8_t	bytes[SMLM_STORE_SLOT_BYTES];
-} smlm_store_slot_t;
+typedef smlm_kept_page_t smlm_store_slot_t;
 
 /*
  * The entries of a whole snapshot, where they lie, and its turn.  Nothing kept is no slot,

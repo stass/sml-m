@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "fuzz_rows.h"
+#include "kept_bytes.h"
 #include "rows.h"
 #include "rows_bytes.h"
 #include "smlm_rows_vectors.h"
@@ -173,7 +174,7 @@ check_reading(smlm_unit_t *unit, const smlm_rows_page_case_t *want)
 	smlm_rows_head_t head = { 0 };
 
 	memcpy(page->bytes, want->bytes, sizeof(page->bytes));
-	SMLM_CHECK_EQ(unit, smlm_rows_is_whole(page),
+	SMLM_CHECK_EQ(unit, smlm_kept_page_is_whole(page),
 	    want->reading != SMLM_ROWS_READS_AS_BROKEN);
 	SMLM_CHECK_EQ(unit, smlm_rows_read_head(page, &head),
 	    want->reading == SMLM_ROWS_READS_AS_HEAD);
@@ -266,8 +267,8 @@ test_length_past_the_page(smlm_unit_t *unit)
 	memset(page->bytes + SMLM_ROWS_HEAD_SIZE, 'a',
 	    sizeof(page->bytes) - SMLM_ROWS_HEAD_SIZE);
 	page->bytes[SMLM_ROWS_HEAD_SIZE] = UINT8_MAX;
-	rows_bytes_seal(page);
-	SMLM_CHECK(unit, smlm_rows_is_whole(page));
+	kept_bytes_seal(page);
+	SMLM_CHECK(unit, smlm_kept_page_is_whole(page));
 	SMLM_CHECK(unit, !smlm_rows_read_head(page, &head));
 }
 
@@ -280,7 +281,7 @@ test_count_past_the_range(smlm_unit_t *unit)
 	PUT_HEAD(pages, 0, 1, climate);
 	put_rows(page_at(pages, 0, 15), 2, 0, 7, 1);
 	page_at(pages, 0, 15)->bytes[SMLM_ROWS_ROWS_COUNT_OFFSET + 1] = UINT8_MAX;
-	rows_bytes_seal(page_at(pages, 0, 15));
+	kept_bytes_seal(page_at(pages, 0, 15));
 	CHECK_TABLES(unit, pages, 1, "");
 	SMLM_CHECK_EQ(unit, passed_over(pages, 1), 1);
 }
@@ -295,8 +296,8 @@ test_zero_in_a_name(smlm_unit_t *unit)
 	for (uint32_t i = 1; i <= 2; i++) {
 		rows_bytes_head(page, 1, climate, 4);
 		page->bytes[SMLM_ROWS_HEAD_SIZE + i] = 0;
-		rows_bytes_seal(page);
-		SMLM_CHECK(unit, smlm_rows_is_whole(page));
+		kept_bytes_seal(page);
+		SMLM_CHECK(unit, smlm_kept_page_is_whole(page));
 		SMLM_CHECK(unit, !smlm_rows_read_head(page, &head));
 	}
 }
@@ -466,7 +467,7 @@ test_units_used(smlm_unit_t *unit)
 	page_at(pages, 2, 0)->bytes[9] = 0;
 	SMLM_CHECK_EQ(unit, units_used(pages, 3), 0);
 	memset(page_at(pages, 1, 15)->bytes, 0x5a, SMLM_ROWS_PAGE_BYTES);
-	rows_bytes_seal(page_at(pages, 1, 15));
+	kept_bytes_seal(page_at(pages, 1, 15));
 	SMLM_CHECK_EQ(unit, units_used(pages, 3), 2);
 	SMLM_CHECK_EQ(unit, passed_over(pages, 3), 2);
 	PUT_HEAD(pages, 2, 3, climate);

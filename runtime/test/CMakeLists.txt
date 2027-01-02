@@ -2786,7 +2786,7 @@ add_library(smlm_store_vectors INTERFACE
 target_include_directories(smlm_store_vectors INTERFACE
     ${smlm_store_vectors_dir})
 add_library(smlm_fuzz_store STATIC fuzz_store.c store_board.c store_bytes.c
-    store_memory.c)
+    kept_bytes.c store_memory.c)
 target_include_directories(smlm_fuzz_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_store PUBLIC smlm_store)
 target_link_libraries(test_store PRIVATE smlm_fuzz_store smlm_store_vectors)
@@ -2799,11 +2799,11 @@ target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
 # The store through every order of events up to a bound, over a range of units units of two
 # slots, as name; what follows are the sources' definitions.
 function(smlm_add_store_cut name units)
-	add_executable(${name} test_store_cut.c store_bytes.c store_memory.c
+	add_executable(${name} test_store_cut.c store_bytes.c kept_bytes.c store_memory.c
 	    ${SMLM_STORE_SOURCES})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/include)
-	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page
 	    smlm_tables)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_STORE_TEST_UNITS=${units} ${ARGN})
@@ -2899,10 +2899,10 @@ foreach(seed_case IN ITEMS
 	set(name ${test}_seed_${seed})
 	if(NOT TARGET ${name})
 		add_executable(${name} ${test}.c fuzz_store.c store_board.c
-		    store_bytes.c store_memory.c ${SMLM_STORE_SOURCES})
+		    store_bytes.c kept_bytes.c store_memory.c ${SMLM_STORE_SOURCES})
 		target_include_directories(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
-		target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+		target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page
 		    smlm_store_vectors smlm_tables)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_STORE_SEED_${seed_macro}
@@ -2937,7 +2937,7 @@ add_library(smlm_rows_vectors INTERFACE
     ${smlm_rows_vectors_dir}/smlm_rows_vectors.h)
 target_include_directories(smlm_rows_vectors INTERFACE
     ${smlm_rows_vectors_dir})
-add_library(smlm_fuzz_rows STATIC fuzz_rows.c rows_bytes.c)
+add_library(smlm_fuzz_rows STATIC fuzz_rows.c rows_bytes.c kept_bytes.c)
 target_include_directories(smlm_fuzz_rows PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_rows PUBLIC smlm_rows)
 target_link_libraries(test_rows PRIVATE smlm_fuzz_rows smlm_rows_vectors)
@@ -2947,12 +2947,13 @@ add_executable(fuzz_rows_seeds fuzz_rows_seeds.c)
 target_link_libraries(fuzz_rows_seeds PRIVATE smlm_fuzz_rows)
 
 # What a start's pass reads, by a reader whose check test_rows_pass counts.
-add_library(smlm_rows_counted STATIC ${PROJECT_SOURCE_DIR}/src/rows.c)
+add_library(smlm_rows_counted STATIC ${PROJECT_SOURCE_DIR}/src/rows.c
+    ${PROJECT_SOURCE_DIR}/src/kept_page.c)
 target_include_directories(smlm_rows_counted INTERFACE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(smlm_rows_counted PUBLIC smlm_run_lines smlm_tables)
 target_compile_definitions(smlm_rows_counted PRIVATE
     smlm_run_crc_add=count_check_add)
-add_executable(test_rows_pass test_rows_pass.c rows_bytes.c)
+add_executable(test_rows_pass test_rows_pass.c rows_bytes.c kept_bytes.c)
 target_link_libraries(test_rows_pass PRIVATE smlm_unit smlm_rows_counted)
 add_test(NAME test_rows_pass COMMAND test_rows_pass)
 if(SMLM_SANITIZE)
@@ -2990,10 +2991,10 @@ foreach(seed_case IN ITEMS
 	set(name test_rows_seed_${seed})
 	if(NOT TARGET ${name})
 		add_executable(${name} test_rows.c fuzz_rows.c rows_bytes.c
-		    ${PROJECT_SOURCE_DIR}/src/rows.c)
+		    kept_bytes.c ${PROJECT_SOURCE_DIR}/src/rows.c)
 		target_include_directories(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/src)
-		target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines
+		target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page
 		    smlm_rows_vectors smlm_tables)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_ROWS_SEED_${seed_macro}
@@ -4998,11 +4999,11 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_slot PRIVATE smlm_slot)
 	target_link_options(fuzz_slot PRIVATE -fsanitize=fuzzer)
 
-	add_executable(fuzz_store fuzz_store.c store_bytes.c)
+	add_executable(fuzz_store fuzz_store.c store_bytes.c kept_bytes.c)
 	target_link_libraries(fuzz_store PRIVATE smlm_store)
 	target_link_options(fuzz_store PRIVATE -fsanitize=fuzzer)
 
-	add_executable(fuzz_rows fuzz_rows.c rows_bytes.c)
+	add_executable(fuzz_rows fuzz_rows.c rows_bytes.c kept_bytes.c)
 	target_link_libraries(fuzz_rows PRIVATE smlm_rows)
 	target_link_options(fuzz_rows PRIVATE -fsanitize=fuzzer)
 

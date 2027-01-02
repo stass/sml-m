@@ -34,9 +34,6 @@ typedef struct store_content {
 	uint32_t	turn;
 } store_content_t;
 
-/* Makes slot's check that of its other bytes. */
-void	store_bytes_seal(smlm_store_slot_t *slot);
-
 /* A snapshot without an entry, and then entries behind one another, which must have room. */
 void	store_bytes_begin(smlm_store_slot_t *slot, uint32_t turn);
 void	store_bytes_add(smlm_store_slot_t *slot, const store_entry_t *entry);

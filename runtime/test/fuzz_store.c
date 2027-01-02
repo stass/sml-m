@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "kept_bytes.h"
 #include "smlmicro.h"
 #include "store_bytes.h"
 #include "store_range.h"
@@ -227,7 +228,7 @@ smlm_fuzz_store(const uint8_t *data, size_t size)
 		if (data[0] != SMLM_FUZZ_STORE_AS_IT_IS) {
 			range[i].bytes[4] = 1;
 			range[i].bytes[5] = 0;
-			store_bytes_seal(&range[i]);
+			kept_bytes_seal(&range[i]);
 		}
 		*slot = range[i];
 		check_slot(slot, most);

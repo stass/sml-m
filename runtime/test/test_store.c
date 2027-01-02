@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "fuzz_store.h"
+#include "kept_bytes.h"
 #include "smlm_store_vectors.h"
 #include "store_board.h"
 #include "store_bytes.h"
@@ -115,7 +116,7 @@ test_slots_judged(smlm_unit_t *unit)
 			entry[KIND] = SMLM_STORE_VALUE_KIND_BYTES;
 			entry[LENGTH] = (uint8_t)found->lengths[k].length;
 		}
-		store_bytes_seal(slot);
+		kept_bytes_seal(slot);
 		if (found->check_holds == 0)
 			slot->bytes[SMLM_STORE_SLOT_BYTES - 1] ^= 0x80;
 		if (smlm_store_read(slot, &sequence) != (found->whole != 0))
