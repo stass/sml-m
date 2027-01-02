@@ -47,7 +47,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **`MICROPHONE` is the board's own microphone**, a `Samples.input` at the pad 0.05 (section 53). The pad that feeds it and lights the red LED beside it is the driver's, and no entry names it.
 
-**`LOGO`, `TOUCH0`, `TOUCH1` and `TOUCH2` feel a finger**, each a `Touch.pad` (sections 13 and 53): the logo at the pad 1.04, which no contact has, and the three rings. The board has a resistor of 10 megohms to the supply at each of the four, and at no other contact [H80], so no other is one. Each is one pad and no more, so that the table refuses a ring's touch beside whatever else is bound there, with both names, and nothing else beside it: no look takes the converter, a unit of waves or one of the five timers. The touch has the third counter of the slow clock, which neither the kernel nor the radio's controller has [H53, `dts/arm/nordic/nrf52833.dtsi`, `rtc2`], one wire inside the chip and one of its eight watchers of a pad's edge.
+**`LOGO`, `TOUCH0`, `TOUCH1` and `TOUCH2` feel a finger**, each a `Touch.pad` (sections 13 and 53): the logo at the pad 1.04, which no contact has, and the three rings. The board has a resistor of 10 megohms to the supply at each of the four, and at no other contact [H80], so no other is one. Each is one pad and no more, so that the table refuses a ring's touch beside whatever else is bound there, with both names, and nothing else beside it: no look takes the converter, a unit of waves or one of the five timers. The touch has the third counter of the slow clock, which neither the kernel nor the radio's controller has [H53, `dts/arm/nordic/nrf52833.dtsi`, `rtc2`], one wire inside the chip and one of its eight watchers of a pad's edge. The measurement of light has them in turn with it ("The LEDs").
 
 ## The I2C buses
 
@@ -248,6 +248,8 @@ An LED stands between each of five rows and each of five columns, and is lit whi
 **The table offers the pads and no screen.** They are the outputs `ROW1` to `ROW5` from the top and `COL1` to `COL5` from the left, the names that CircuitPython gives them. That is the owner's decision of 26 December 2026: the base is the raw pads, and what makes a screen of them is a library.
 
 **One pad has one holder, whatever its name.** `COL1` and `P4` are two entries on one pad, as a button's two are, so a program that asks for both is refused at its load, with both names said.
+
+**`ROW1` is a `Light.row` too** (sections 13 and 53), and as one or the other a program has it. Its pad is no input of the converter, and none of the rows' is, while the columns 1, 3 and 5 are [H87, 7.1]. So light is not a voltage here: the pad's own edge stops the counter that times a touch, and a voltage, the microphone and its converter go on beside it. Before the row is let go of the processor waits twice 62 µs, two steps of the slow clock each, for a stop and a start of the counter to take effect, which is 124 µs at each measurement and 720 of its clocks for each unit of fuel that the call costs. The firmware keeps 12 bytes of RAM for it.
 
 **A row is driven with the chip's greater strength.** It feeds up to five LEDs at a time, more than the ordinary strength gives, and a pad that gives less makes a full row darker than one with a single LED. With the greater strength some of that difference is left. Zephyr's own driver of these LEDs does the same [H53, `drivers/display/display_nrf_led_matrix.c:476`]. Which pads are strong is stated in the firmware's devicetree, beside its ports.
 

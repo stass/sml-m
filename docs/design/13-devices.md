@@ -227,6 +227,21 @@ An entry whose pad has no interrupt in its port names no ready flag: its watch g
 
 **The driver is portable C, and a port has no decision to make.** It pulls a pad low, lets it go, tells behind the turn how long the pad needed to come up, leaves it alone, and calls the driver at each turn. Its hardware has to time the pad by itself, since any handler can be late. The driver holds who has which turn and the judgment.
 
+### A row of LEDs that measures light
+
+`Light.row` is an output that a row of LEDs hangs on, and that can be let go of and timed: LEDs that were charged backwards lose the charge the sooner, the more light falls on them (section 53).
+
+- **`set` is the one of `Pin.output`.** So the process that lights the rows uses the row as it uses the others.
+- **`measure` makes the row low and lets go of it**, and returns at once but for the eighth of a thousandth of a second that the chip takes to start its timer. It is the caller that has set every column high before, since the columns are its own outputs and the kind knows nothing of them.
+- **`level` answers the light of the last measurement**, from 0, as in the dark, to 255, where the row was up at once. It answers `Empty` while there is none to tell: nothing was measured since the last answer or `set`, or 6 thousandths of a second are not over and the row is not up. Once it has answered a level the row is low again and the next answer is `Empty`.
+- **`measure` has the price of its wait**, eight units where any other call has one (section 11).
+- **It has no watch and no handler.** The chip notes when the row was up, and `level` reads it, however late it is asked.
+- **Its one end is `release`**: a measurement is given up and the row is not driven.
+
+An entry of this kind has the pad of an output's entry and the same name, and a unit of its own, so a program has one of the two: an output that drove the row in the midst of a measurement would be taken for light.
+
+**The port times, and the driver makes the number.** A time is the port's in steps of the chip's slow clock, and a row that is not up within 6 thousandths of a second is dark. The chip may have one timer for this and for pads that feel a finger. Light then goes first, since the whole picture waits for it, and the pad is looked at again a round later. So a process that measures without a pause keeps every pad of its board from being felt. `Grid.scanWithLight` leaves a round of the rows between two, and the page of the kind says it to who measures by himself.
+
 ### An input of samples
 
 `Samples.input` is a microphone: an input whose hardware takes samples by itself, at a rate that the kind has once for every board, and hands the driver one short run of them after the other. What it feeds is as private as what a serial line brought, and a room is always being heard, so the kind says when the device listens and when it does not.

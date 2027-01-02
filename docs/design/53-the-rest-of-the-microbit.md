@@ -547,11 +547,17 @@ The heading is that of the board as it is held, flat or not, by the direction do
 
 ## The brightness of the room
 
-**An LED that is not driven is a poor light cell.** The makers charge the LEDs of a row backwards, let go of the row, and measure how soon light has emptied it, for 11 ms in each picture [A2]. It takes the row's pad and all columns, in the dark.
+**An LED that is not driven is a poor light cell.** The makers charge the LEDs of a row backwards, let go of the row, and measure how soon light has emptied it, for 11 ms in each picture [A2]. It takes the row's pad and all columns, in the dark. Ours has 6 ms, a picture is put off by no more, and nothing is put off until somebody asks.
 
 **Only the process that lights the rows can do it**, since it holds these pins. `ROW1` is an entry of a second kind too, `Light.row`: an output as before, whose row can be asked how soon it empties. The kind reaches that one pad. The columns stay that process's own outputs, and it is the one that sets them before it asks. `Grid.scanWithLight` takes its first row as a `Light.row`, and is `Grid.scan` in everything else.
 
-`Grid.light (screen, self)` asks that process and waits for its answer, by a reply target of section 12, so its caller has a mailbox of numbers. The process measures between two pictures and answers a number from 0, dark, to 255. A picture is then 6 ms later, once for each question and not once for each picture. A process that runs `Grid.scan` cannot measure, and the answer is `NONE`.
+`Grid.light (screen, self)` asks that process and waits for its answer, by a reply target of section 12, so its caller has a mailbox of numbers. The process measures between two rounds of the rows and answers a number from 0, dark, to 255. A round is then 6 ms later, once for all who asked meanwhile. A process that runs `Grid.scan` cannot measure, and the answer is `NONE`, as it is where that process has ended or does not answer within a quarter of a second. Every other message that the caller's mailbox has or gets before the answer is lost, so the mailbox is best one for answers alone.
+
+**What the eye gets.** Each row is lit for 3 ms of 15, so it is dark for 12. Around a measurement it is once dark for 18.2 ms, and a program that asks without a pause has 47 rounds in a second in the place of 66. The makers' own has 40 as soon as light was asked for once [A2]. Whether a single late round each second is seen, as a wink of a full picture, only the board tells.
+
+**No late handler makes darkness of light.** The chip notes the moment at which the row is up (section 36), so an interrupt of the radio changes nothing in the number. What it can do is to make the process late, and then the round is later by that and the number is still right. The counter runs before the row is let go of: a row in the sun is up within one step of it, and an edge that met the start could be lost. Left over is what the air does to a bare row: the hum of a supply nearby, and a radio's wave, move a number by some steps. Dark for light comes of three things alone, and the page names them: a column that was not set high, something that shades the board, and a room that is darker than the 6 ms tell.
+
+**A finger is felt a round later.** The logo and the rings have the same counter. A measurement takes it from the pad that is looked at and keeps it for 6 ms, so a finger that comes meanwhile is told a round of the pads later, 9.2 ms and at times a turn of 2.3 more, than section "Touch" says.
 
 The number has no unit, and which one is a room in the evening has to be tried. It is the least certain and the least asked for of the six, so it is the last, and the one to leave out if something has to be.
 
@@ -568,6 +574,8 @@ The number has no unit, and which one is a room in the evening has to be tried. 
 | A touch on one ring and anything on the other two, or on `P2` and the speaker | Yes: a look takes nothing of the converter's, of the recorder's or of the units of waves |
 | The logo and the rings | Yes, all four: each has its turn |
 | Light and the LEDs | Only so: it is the LEDs' process that measures |
+| Light and a touch | Yes: one counter, which light takes first. A finger is told a round of the pads later for each measurement |
+| Light and the microphone, or a voltage on a contact | Yes: it takes nothing of the converter |
 
 None of the six takes a timer of the chip, of which the console, the serial line and the radio's controller have all five (section 36).
 
@@ -642,6 +650,7 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board, and 21,600 on the one that hears it while it comes; 0.5 s on the air in 2.7 s. By the denser codec 100 blocks, 8,800 bytes, 2 s |
 | A block of a voice | One copy into the room, one into the data of the advertisement and one into Zephyr, each time that it is sent; on the other side one from Zephyr's report into the room, and one into the heap the first time alone |
 | Arena, for a touched pad, a compass | 24 bytes; 88 bytes for each part on the bus |
+| A measurement of light | One for each round in which somebody asked: 6.1 ms in which no row is lit, 0.12 ms of them the processor's wait for the counter; no interrupt; two messages for each who asks |
 | A touched pad | While a program feels one or more: 440 interrupts of the kernel's clock in a second, and none of the pad's |
 | A heading | Two exchanges and four small objects of the heap |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
@@ -683,6 +692,7 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 | A lost block | The second time, and then silence | *Asked for again*: a way back, and a memory of it on both sides. *The block before it once more*: a buzz where two are lost. *A sum of several blocks, sent once more in the place of each*: fewer packets for one loss in a group, and none for two; the second time mends either |
 | The makers' packet, or ESP-NOW, as the way between boards | Bluetooth's advertisements | *The makers'*: see "Later: the makers' own radio". *ESP-NOW*: one maker's chips alone |
 | Repeats for a text | Six, with no answer | *An answer from each who hears*: nobody knows how many there are, and ten answers fall together |
+| Light by the converter, at the columns | The rows are none of its inputs and three columns are (section 36). It would tell of less light in the same time, as it need not wait until the charge is half gone; how much less nobody has measured. But it would be refused beside the microphone and a voltage, as they refuse each other, and the makers' way is known to work on this board. It is the next to try if a room in the evening is beyond the 6 ms |
 | A driver for the LEDs that also measures light | The row's second kind | It is the owner's decision that the base is the pads (section 36) |
 
 ## Risks and open questions

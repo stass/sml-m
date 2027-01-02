@@ -294,9 +294,9 @@ That is some 210 steps for each of 272 dots, and on the modeled processor nearly
 
 | One frame of | Steps | Dots put | Handed over | Turn and drawing, computed |
 |---|---|---|---|---|
-| 25 LEDs: three things that stand still | 234 | 0 | Once | 0.1 ms |
-| A dot and a bar of three that both move | 3,688 | 5 to 10 | Once | 1.3 ms |
-| All 25, three things, with a small `show` before it that made it so | 2,402 | 26 | Twice | 0.9 ms |
+| 25 LEDs: three things that stand still | 237 | 0 | Once | 0.1 ms |
+| A dot and a bar of three that both move | 3,696 | 5 to 10 | Once | 1.3 ms |
+| All 25, three things, with a small `show` before it that made it so | 2,411 | 26 | Twice | 0.9 ms |
 | A panel of 64 by 32: three things that stand still | 216 | 0 | Not | 0.1 ms |
 | A ball, a bat and a score, all but the score moving | 5,171 | 53 | Once | 1.9 ms |
 | The whole panel, three things, with a small `show` before it | 43,091 | 2,112 | Twice | 16 ms |
