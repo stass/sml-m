@@ -1,0 +1,6 @@
+libraries = ["radio", "button"]
+
+[devices]
+radio = "RADIO"
+button = { at = "SW1", pull = "up" }
+lamp = { at = "LD1", end = "high" }

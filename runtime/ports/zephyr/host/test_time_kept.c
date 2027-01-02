@@ -9,7 +9,7 @@
  * thread to the wake of the driver's thread and the time that it is answered.
  */
 
-#include <zephyr/kernel.h>
+#include "fake_traced.h"
 
 #include "smlm_zephyr.h"
 #include "unit.h"

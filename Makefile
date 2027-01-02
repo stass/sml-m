@@ -466,11 +466,15 @@ stage-smlmc: kinds-c
 # docs/language/games.md prints, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), the games held to one list and to their pictures
 # (compiler/test/end_to_end/games.rb), each program that the pages about parts print
-# (compiler/test/end_to_end/parts.rb), what the pages offer to a Pico and to a Pico 2 over that
-# board's table (compiler/test/end_to_end/board_pages.rb), and the programs of the libraries that set
+# (compiler/test/end_to_end/parts.rb), what the pages offer to each board, and programs with
+# a radio, over that board's table (compiler/test/end_to_end/board_pages.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
 # Then every cell of the fonts against its file, and the images of programs that
 # use one (compiler/test/end_to_end/fonts.rb).
+BOARD_PROGRAMS = compiler/test/end_to_end/board_programs
+# The boards with a radio, each with the seeded fault of its table.
+BOARD_TAKES_RADIO = $(foreach board,microbit nrf52840dongle nrf54l15,board_takes_$(board) \
+    board_takes_$(board)_seed_messages_in_radio)
 check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \
@@ -480,7 +484,7 @@ check-end-to-end: stage-smlmc
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
 	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch \
-	    board_takes_pico board_takes_pico2 board_takes_microbit board_takes_tdeck $(PAGE_RUNNERS)
+	    board_takes_pico board_takes_pico2 board_takes_tdeck $(BOARD_TAKES_RADIO) $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -541,7 +545,14 @@ check-end-to-end: stage-smlmc
 	    docs/pico2.md docs/language/every-device.md docs/language/temperature.md
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
-	    docs/microbit.md docs/language/recording.md
+	    docs/microbit.md docs/language/recording.md $(BOARD_PROGRAMS)/count.toml \
+	    $(patsubst %,examples/%.toml,hearts/hearts battery/battery beacon/beacon thermometer/thermometer)
+	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/board_takes_nrf52840dongle' examples '$(abspath $(BUILD))/dongle-pages' \
+	    docs/dongle.md $(BOARD_PROGRAMS)/count.toml $(BOARD_PROGRAMS)/radio_lamp.toml
+	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/board_takes_nrf54l15' examples '$(abspath $(BUILD))/nrf54l15-pages' \
+	    docs/nrf54l15.md $(BOARD_PROGRAMS)/count.toml
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
 	    docs/t-deck.md

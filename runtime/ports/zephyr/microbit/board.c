@@ -94,7 +94,8 @@ enum {
 	PULSES,
 	THERMOMETER,
 	MICROPHONE,
-	RADIO
+	RADIO,
+	MESSAGES
 };
 
 static const smlm_unit_t units[] = {
@@ -110,6 +111,7 @@ static const smlm_unit_t units[] = {
 	[THERMOMETER] = { .pin_count = 0 },
 	[MICROPHONE] = SMLM_ZEPHYR_MICROPHONE_UNIT,
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
+	[MESSAGES] = SMLM_ZEPHYR_MESSAGES_UNIT,
 };
 
 static const smlm_device_t devices[] = {
@@ -125,6 +127,7 @@ static const smlm_device_t devices[] = {
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
+	SMLM_ZEPHYR_MESSAGES_ENTRIES(MESSAGES)
 };
 
 const smlm_board_t smlm_board = {

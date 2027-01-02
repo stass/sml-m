@@ -6460,12 +6460,15 @@ Run from repo root.
   the table's names it is for), `ways` in `pinout.ts` = the lines of any pin. Another board: such a file, a row in `edges` (`pinout.ts`), what prints its table +
   loads over it (`smlm_board_entries` + `smlm_pico_program` in `runtime/test/CMakeLists.txt`; a board of the Zephyr port: its name in the last `foreach` of
   `runtime/ports/zephyr/host_tests.cmake`), its names in `ENTRIES_OF` + `check-pins` (Makefile), the maker's pinout + sentences in `web/test/pins.mjs`.
-* What a page offers to a Pico, a Pico 2, a micro:bit or a T-Deck (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/board_pages.rb SMLMC
-  .../test/board_takes_BOARD examples WORK PAGE...`, 2 s): each program that `docs/pico.md`, `docs/microbit.md`, `docs/t-deck.md`, and for the Pico 2
+* What a page offers to a board with a table on the host (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/board_pages.rb SMLMC
+  .../test/board_takes_BOARD examples WORK PAGE|PROJECT.toml...`, 2 s): each program that `docs/pico.md`, `docs/microbit.md`, `docs/t-deck.md`, `docs/dongle.md`, `docs/nrf54l15.md`, and for the Pico 2
   `docs/pico2.md`, `every-device.md` + `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
   it), is loaded over that board's table on the host by `board_takes_BOARD IMAGE...` (`runtime/test/board_takes.c`), since
   `smlmc` takes any pin; so is an output on each `GPn` + `LED` that their text names. Its seed = `"GP99"` for the first
-  contact of each. Left out: programs w/ `[bluetooth]`. `rule N` =
+  contact of each. The takers of the micro:bit, the Dongle + the PDK have the radio (`host/no_radio.c`), as their firmware: a
+  program w/ `RADIO` or `[bluetooth]` is judged by the board's real table, only there. Its seed = `board_takes_BOARD_seed_messages_in_radio`:
+  the radio's unit has a check, which refuses every program once another kind's entry stands in that unit. More programs =
+  `compiler/test/end_to_end/board_programs/`. Left out elsewhere: programs w/ `[bluetooth]`. `rule N` =
   `SMLM_RULE_*` of `smlmicro.h`. Another board:
   what loads over its table, as for its pins above.
 * Trap: `smlm run` on a board shows the program's first lines and ends, which is no stall: later lines = `cat` of the port

@@ -6,8 +6,9 @@
 
 /*
  * The radio in a board's table: one entry for each of its kinds, by the two names that a
- * build writes, with the places of the specification, on a unit that has the radio's
- * check, no pad and nothing else.
+ * build writes, with the places of the specification, on a unit without a pad.  The
+ * characteristics and the advertisement are on one that has the radio's check, and
+ * messages on one that has none.
  */
 
 #include <string.h>
@@ -26,13 +27,15 @@ test_entries(uint32_t unused)
 		const smlm_device_t *device = &smlm_board.devices[i];
 		const smlm_unit_t *unit = &smlm_board.units[device->unit];
 
-		if (strcmp(device->name, "BLUETOOTH") != 0 &&
-		    strcmp(device->name, "RADIO") != 0) {
+		if (strcmp(device->name, "RADIO") == 0) {
+			CHECK(unit->check == NULL);
+		} else if (strcmp(device->name, "BLUETOOTH") == 0) {
+			CHECK(unit->check == smlm_bluetooth_check);
+		} else {
 			CHECK((unit->check == NULL) ==
 			    (strcmp(device->name, "SPI") != 0));
 			continue;
 		}
-		CHECK(unit->check == smlm_bluetooth_check);
 		CHECK(unit->pin_count == 0 && unit->firmware == 0);
 		check(device->storage.fixed > 0 && device->state == NULL,
 		    "a device that is not all in its place", __LINE__);

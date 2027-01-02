@@ -1456,7 +1456,9 @@ set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES
 # for the Pico's (runtime/test/CMakeLists.txt): what prints the table as text, and what
 # loads a program over it.  Both have the drivers of the board's firmware: those that each
 # board has here, and its own in table_drivers_BOARD, with table_switches_BOARD.
-set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/recorder.c
+set(table_buses ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/host/no_buses.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+set(table_drivers_microbit ${table_buses} ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/recorder.c
     ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/host/no_line.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_dir}/analog.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
@@ -1466,15 +1468,24 @@ set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/r
     ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_wave.c
     ${smlm_zephyr_dir}/host/no_lists.c ${smlm_samples_output_sources})
 set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES SMLM_ZEPHYR_SPEAKER)
-set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_i2s.c
+set(table_drivers_nrf52840dongle ${smlm_zephyr_dir}/serial_line.c
+    ${smlm_zephyr_dir}/host/no_line.c ${smlm_zephyr_dir}/recorder.c
+    ${smlm_zephyr_dir}/pulse_samples.c ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_no_temperature})
+set(table_switches_nrf52840dongle SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES)
+set(table_drivers_nrf54l15 ${smlm_zephyr_dir}/recorder.c ${smlm_zephyr_dir}/pulse_samples.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_dir}/analog.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_no_temperature})
+set(table_switches_nrf54l15 SMLM_ZEPHYR_PULSES)
+set(table_drivers_tdeck ${table_buses} ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_i2s.c
     ${smlm_zephyr_dir}/host/no_i2s.c ${smlm_samples_output_sources})
 set(table_switches_tdeck SMLM_ZEPHYR_SPEAKER)
 function(smlm_zephyr_table_program name board)
 	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}
-	    ${smlm_zephyr_dir}/${board}/board.c ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/i2c.c
+	    ${smlm_zephyr_dir}/${board}/board.c ${smlm_zephyr_dir}/pins.c
 	    ${smlm_zephyr_dir}/spi.c ${smlm_zephyr_dir}/host/no_controllers.c
-	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/host/no_pads.c
-	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+	    ${smlm_zephyr_dir}/host/no_pads.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c ${table_drivers_${board}})
@@ -1487,10 +1498,35 @@ function(smlm_zephyr_table_program name board)
 	    smlm_serial smlm_slot)
 	set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/test)
 endfunction()
+# A table with the radio's entries, as the firmware with Bluetooth and messages has it.
+function(smlm_zephyr_table_with_radio name)
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_radio.c
+	    ${smlm_zephyr_dir}/host/messages_script.c ${smlm_zephyr_dir}/bluetooth.c ${smlm_zephyr_dir}/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}/host
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH SMLM_ZEPHYR_MESSAGES
+	    ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_advertisement)
+endfunction()
 foreach(board IN ITEMS microbit tdeck)
 	smlm_zephyr_table_program(board_entries_${board} ${board}
 	    ${PROJECT_SOURCE_DIR}/test/board_entries.c)
+endforeach()
+foreach(board IN ITEMS microbit tdeck nrf52840dongle nrf54l15)
 	smlm_zephyr_table_program(board_takes_${board} ${board}
 	    ${PROJECT_SOURCE_DIR}/test/board_takes.c)
 	target_link_libraries(board_takes_${board} PRIVATE smlm_section_file)
+endforeach()
+# The seeded fault is a board whose every program with the entry RADIO is refused.
+foreach(board IN ITEMS microbit nrf52840dongle nrf54l15)
+	smlm_zephyr_table_with_radio(board_takes_${board})
+	set(seed board_takes_${board}_seed_messages_in_radio)
+	smlm_zephyr_table_program(${seed} ${board} ${PROJECT_SOURCE_DIR}/test/board_takes.c)
+	target_link_libraries(${seed} PRIVATE smlm_section_file)
+	smlm_zephyr_table_with_radio(${seed} SMLM_ZEPHYR_SEED_MESSAGES_IN_RADIO)
 endforeach()

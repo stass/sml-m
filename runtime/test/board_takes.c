@@ -78,6 +78,9 @@ board_takes(untrusted_text_t path, const section_file_t *image)
 		if (report.refusal.rule == SMLM_RULE_REQUEST_FINDS_NO_ENTRY)
 			fprintf(stderr, ": need %u: no such entry\n",
 			    (unsigned)report.refusal.need);
+		else if (report.refusal.rule == SMLM_RULE_UNIT_CHECK_REFUSED)
+			fprintf(stderr, ": need %u: a unit's check refuses it\n",
+			    (unsigned)report.refusal.need);
 		else
 			fprintf(stderr, ": need %u: error %u, rule %u\n",
 			    (unsigned)report.refusal.need, (unsigned)error,
