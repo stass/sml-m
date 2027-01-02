@@ -29,7 +29,8 @@ fun main (given : {microphone : Microphone.microphone, speaker : Sound.speaker,
                    voice : Voice.radio, a : Pin.input}) = run given
 ```
 
-**Tried:** this page's programs were run beside a made-up radio. Nobody has heard a voice from another board yet.
+**Tried:** this page's programs were run beside a made-up radio. On a micro:bit V2
+a person heard their own voice come back from another board, quiet and noisy.
 
 ## With a button to hear it again
 

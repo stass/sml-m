@@ -411,8 +411,9 @@ voice = { at = "RADIO", group = 7 }
 
 That keeps neighbors from disturbing each other. It keeps nobody from listening, so say nothing that a stranger must not hear.
 
-**Tried:** every program of this page ran on the drawn board, where a check plays each step. Nobody has heard a voice from
-another real board yet, and nobody has listened to the made-up voice. [What was tried](../tried.md) says what has been
+**Tried:** every program of this page ran on the drawn board, where a check plays each step. On a real
+micro:bit a person heard their own voice come back from another board, quiet and noisy. Nobody has listened to the
+made-up voice. [What was tried](../tried.md) says what has been
 seen on a real micro:bit.
 
 ## Where to go next
