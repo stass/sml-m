@@ -154,18 +154,20 @@ uint32_t	smlm_zephyr_analog_count(uint32_t input, bool in_volts);
  * Between the two smlm_zephyr_microphone_full is called from a handler, which the lock keeps
  * out, for each run that is full, by its place.  The converter writes into that run again
  * once the call has returned.  Where a call comes so late that the other run is full as
- * well, the converter begins anew with the first run behind it, and what it took meanwhile
- * is lost.
+ * well, smlm_zephyr_microphone_missed follows it in the handler, and the converter begins
+ * anew with the first run behind it: what it took meanwhile is lost.  Both may call stop.
  *
- * The handler's own work is a run's loudness, some thousand of the processor's clocks.  A
- * stop and a start, which a late handler does too, look for three events together, each of
- * which comes within a conversion of 5 microseconds.
+ * The handler's own work is a run's loudness, some thousand of the processor's clocks, and
+ * while speech is recorded its levels, some thousand more, and for every fourth run a block
+ * of them, some fifteen thousand.  A stop and a start, which a late handler does too, look
+ * for three events together, each of which comes within a conversion of 5 microseconds.
  */
 void		smlm_zephyr_microphone_open(void);
 void		smlm_zephyr_microphone_start(int16_t *first, int16_t *second,
 		    uint32_t count, uint32_t rate);
 void		smlm_zephyr_microphone_stop(void);
 void		smlm_zephyr_microphone_full(uint32_t run);
+void		smlm_zephyr_microphone_missed(void);
 /* Keeps that handler out until the unlock, which takes what the lock gave. */
 uint32_t	smlm_zephyr_microphone_lock(void);
 void		smlm_zephyr_microphone_unlock(uint32_t before);

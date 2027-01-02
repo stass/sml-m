@@ -12,6 +12,9 @@
 #include "runner_streams.h"
 #include "samples_input.h"
 
+enum { RECORD = SMLM_KINDS_OPERATION_Samples_input_record,
+	TAKE = SMLM_KINDS_OPERATION_Samples_input_take };
+
 enum { RUN_TICKS = SMLM_SAMPLES_HEARD_RUN * 1000 / SMLM_SAMPLES_HEARD_A_SECOND };
 
 /* The one that holds the microphone. */
@@ -70,7 +73,7 @@ hardware_unlock(uint32_t before)
 }
 
 static const smlm_samples_source_t hardware = {
-	.settling_runs = 1, .least_decibels = 34, .open = hardware_open,
+	.settling_runs = 1, .least_decibels = 34, .greatest_factor = 8, .open = hardware_open,
 	.start = hardware_start, .stop = hardware_stop, .lock = hardware_lock,
 	.unlock = hardware_unlock
 };
@@ -82,7 +85,7 @@ runner_microphone_until(uint64_t now)
 		const int32_t strength = strength_at(ends_at - 1);
 
 		for (uint32_t i = 0; i < SMLM_SAMPLES_HEARD_RUN; i++)
-			hearing->runs[0][i] = (int16_t)(i % 2 == 0 ?
+			hearing->runs[0][i] = (int16_t)(i % 4 < 2 ?
 			    strength : -strength);
 		ends_at += RUN_TICKS;
 		smlm_samples_heard(hearing, hearing->runs[0]);
@@ -112,6 +115,43 @@ loudness(void *state, uint32_t first, uint32_t second, uint32_t third)
 	return (answer);
 }
 
+static uint64_t
+record(void *state, uint32_t length, uint32_t second, uint32_t third)
+{
+	const uint64_t status = smlm_samples_input_calls[RECORD](state, length,
+	    second, third);
+
+	runner_print_act(&holder, "called", RECORD);
+	printf(" %" PRId32 " = %" PRIu64 "\n", (int32_t)length, status);
+	return (status);
+}
+
+static uint64_t
+take_open(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	const uint64_t status = smlm_samples_input_scopes[TAKE].open(state,
+	    first, second, third, lent);
+
+	if (status == 0) {
+		runner_print_opening(&holder, TAKE, status, lent);
+	} else {
+		/* An error beside what is lost, which a Lost alone says. */
+		runner_print_act(&holder, "opened", TAKE);
+		printf(" = declined %" PRIu32 " %" PRIu32 "\n", (uint32_t)status,
+		    (uint32_t)(status >> 32));
+	}
+	return (status);
+}
+
+static void
+take_close(void *state, uint32_t count)
+{
+	runner_print_act(&holder, "closed", TAKE);
+	puts(" whole");
+	smlm_samples_input_scopes[TAKE].close(state, count);
+}
+
 static void
 reset(void *state, uint32_t end)
 {
@@ -121,7 +161,10 @@ reset(void *state, uint32_t end)
 
 static smlm_device_call_t *const calls[SMLM_KINDS_OPERATIONS_Samples_input] = {
 	[SMLM_KINDS_OPERATION_Samples_input_listen] = listen,
-	[SMLM_KINDS_OPERATION_Samples_input_loudness] = loudness };
+	[SMLM_KINDS_OPERATION_Samples_input_loudness] = loudness,
+	[RECORD] = record };
+static const smlm_scope_t scopes[SMLM_KINDS_OPERATIONS_Samples_input] = {
+	[TAKE] = { .open = take_open, .close = take_close } };
 
 void
 runner_microphone_of(const runner_device_state_t *held, smlm_device_t *device)
@@ -135,5 +178,6 @@ runner_microphone_of(const runner_device_state_t *held, smlm_device_t *device)
 	    ready);
 	device->kind = kind;
 	device->calls = calls;
+	device->scopes = scopes;
 	device->reset = reset;
 }

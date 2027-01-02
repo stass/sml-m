@@ -110,7 +110,7 @@ endfunction()
 # board's transmitter, and the port's wait for the runs that it has.
 function(smlm_zephyr_with_speaker target player)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/speaker.c
-	    ${smlm_zephyr}/speaker_${player}.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	    ${smlm_zephyr}/speaker_${player}.c ${smlm_samples_output_sources})
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPEAKER)
 endfunction()
 # The I2C buses, for an archive whose board's table lists them.

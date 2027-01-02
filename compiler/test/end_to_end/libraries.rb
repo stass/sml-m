@@ -50,7 +50,9 @@
 #     when its sound is over and a start at once, or when a long sound has found room; a
 #     process that starts waits for the sound of the one before it; and the steps are few;
 #   - the program of PROGRAMS that listens says how loud the runners' room is, and waits for
-#     each clap in it once.
+#     each clap in it once;
+#   - what the program of PROGRAMS that records was lent is what the loudspeaker is sent, block by
+#     block and in time, as long as it was asked for, and what it lacks is said.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -172,8 +174,21 @@ class LibraryActs
     sent.join(" ").match?(/dots( turn)+ dots/)
   end
 
-  # What the loudspeaker, the one device, is told of each sound.
-  def sounds = on_the_desk.sounds(0)
+  # What the loudspeaker is told of each sound.
+  def sounds(device = 0) = on_the_desk.sounds(device)
+
+  # Each recording that a microphone is asked for, its length with the blocks that were taken.
+  def recordings(device)
+    asked = /\A0 0 called #{device} 2 (\d+) = 0\z/
+    @lines.slice_before(asked).filter_map do |first, *behind|
+      next unless first =~ asked
+
+      [$1.to_i, behind.filter_map { [$1].pack("H*").bytes if _1 =~ /\A0 0 opened #{device} 3 = lent (\h+)\z/ }]
+    end
+  end
+
+  # How often a microphone was told to rest.
+  def rests(device) = @lines.count("0 0 called #{device} 0 0 = 0")
 
   # How the process ended, and the end policy that each output went to.
   def ending = found(/\A0 0 (returned|halted|faulted \w+)\z/).flatten
@@ -1462,9 +1477,9 @@ class ShippedLibraries
       "a pitch that is too high" => ["Int.min (4000, pitch)", "pitch"],
       "a block for each part of a row" => ["write (room, free - now, rest, 0, false, 0, 0)", "beginning rest"],
       "a sound behind the one before it" => ["until (Samples.cut, speaker)", "()"],
-      "a play that does not wait for the end" => ["until (Samples.over, speaker)", "()"],
+      "a play that does not wait for the end" => ["sayGaps (until (Samples.over, speaker))", "()"],
       "a room that is empty before the library comes back" => ["rest (restFor place)", "rest 300"],
-      "a start that waits for the end" => ["hand (speaker, beginning sound) )", "hand (speaker, beginning sound); until (Samples.over, speaker) )"],
+      "a start that waits for the end" => ["hand (speaker, beginning sound) )", "hand (speaker, beginning sound); ignore (until (Samples.over, speaker)) )"],
       "a rest that is longer than the sound needs" => ["rest (restFor place)", "rest 128"] }.each do |what, change|
       caught("#{what}, of an effect", acts_of(source, libraries: { "sound" => [change] })) { played?(_1) }
     end
@@ -1475,9 +1490,9 @@ class ShippedLibraries
   def claps_are_heard
     source = File.join(@programs, "library_microphone")
     holds("claps", acts_of(source)) { heard?(_1) }
-    { "a figure asked for of a microphone that rests" => ["(listen (microphone, measuring); next microphone)", "next microphone"],
+    { "a figure asked for of a microphone that rests" => ["(listen (microphone, measuring); pause 8; next microphone)", "(pause 8; next microphone)"],
       "a rest that goes on listening" => ["listen (microphone, resting)", "()"],
-      "a wait that one loud moment ends twice" => ["; until (microphone, fn heard => heard <= decibels)\n", ""],
+      "a wait that one loud moment ends twice" => ["until (microphone, fn heard => heard <= decibels)\n", "()\n"],
       "a wait for what is as quiet as before" => ["heard > decibels", "heard >= 54"] }.each do |what, change|
       caught("claps, #{what}", acts_of(source, libraries: { "microphone" => [change] })) { heard?(_1) }
     end
@@ -1532,6 +1547,59 @@ class ShippedLibraries
     blocks.all? { |clock, samples| (ahead += samples.size) && clock - blocks.first.first <= (ahead - samples.size) / 16 }
   end
 
+  def recordings_are_played
+    source = File.join(@programs, "library_record")
+    holds("recordings", acts_of(source, lines: SHOWN_LINES)) { said_again?(_1) }
+    { "the newest block first" => ["microphone", "List.rev newest", "newest"],
+      "a microphone that is left on" => ["microphone", "rest microphone;\n", "();\n"],
+      "a wait for the loudness that outlives its recording" =>
+        ["microphone", "(listen (microphone, measuring); pause 8; next microphone)", "(pause 8; next microphone)"],
+      "a loss that nobody is told of" => ["microphone", "Log.line (\"the recording lacks", "ignore (\"the recording lacks"],
+      "a function that is never asked" => ["microphone", "if isWanted () then", "if true then"],
+      "the first block alone" => ["sound", "Ok () => handSpeech (speaker, later)", "Ok () => ()"],
+      "a block that finds no room and is left out" => ["sound", "handSpeech (speaker, blocks))\n", "handSpeech (speaker, later))\n"],
+      "a room that is empty before the library comes back" => ["sound", "= 128\n    | restForSpeech", "= 400\n    | restForSpeech"],
+      "what stands behind speech left out" => ["sound", "(handSpeech (speaker, blocks); hand (speaker, beginning rest))", "handSpeech (speaker, blocks)"] }
+      .each do |what, (library, *change)|
+      caught("#{what}, of a recording", acts_of(source, lines: SHOWN_LINES, libraries: { library => [change] })) { said_again?(_1) }
+    end
+  end
+
+  # The recordings of that program in their order, in thousandths of a second: one, two, the one
+  # that a function ends at its sixth question, ten, none, one with a gap, and one of a single run.
+  RECORDED = [500, 100, 130, 2000, *[30] * 10, 0, 1000, 8].freeze
+
+  def said_again?(acts)
+    heard = acts.recordings(0)
+    one, first, second, held, *short, none, late, asked = heard.map(&:last)
+    lacks = acts.said.filter_map { _1[/\Athe recording lacks (\d+) ms: the program was late\z/, 1]&.to_i }
+    heard.map(&:first) == RECORDED && none.empty? &&
+      [one, first, second, *short, asked].zip([500, 100, 130, *[30] * 10, 8]).all? { |blocks, length| lasts?(blocks, length) } &&
+      held.all? { _1.size == 124 } && (100..200).cover?(held.sum { spoken(_1) } / 8) &&
+      lacks.one? && (355..365).cover?(lacks.first) && (late.sum { spoken(_1) } + lacks.first * 8 - 8000).abs <= 8 &&
+      acts.sounds(1).map { |blocks| blocks.map(&:last) } ==
+        [one, one, [*first, *wave(1000, 1000, 50).each_slice(512), *second], held, short.flatten(1), [], late, asked] &&
+      acts.sounds(1).all? { heard_through?(_1) } && acts.rests(0) == RECORDED.size + 1 &&
+      (acts.said - ["the recording lacks #{lacks.first} ms: the program was late"]) ==
+        ["recorded", "played", "again", "two", "held", "short", "nothing", "late", "asked", "loud 84"]
+  end
+
+  # How many samples a recorded block is played as, and whether blocks last so many thousandths of
+  # a second, up to the next step of eight samples.
+  def spoken(block) = (block.size - 4) * 2 + 1
+  def lasts?(blocks, length) = (length * 8..length * 8 + 8).cover?(blocks.sum { spoken(_1) })
+
+  # Each block of a sound, recorded or not, is there before those ahead of it have been heard.
+  def heard_through?(blocks)
+    ahead = 0
+    blocks.all? do |clock, bytes|
+      comes = clock - blocks.first.first
+      is_in_time = comes <= ahead / 16
+      ahead += bytes.size > 124 ? bytes.size : 2 * spoken(bytes)
+      is_in_time
+    end
+  end
+
   def a_sound_is_waited_for_by_the_next_process
     source = File.join(__dir__, "sounds/again")
     begun = lambda do |acts, moments|
@@ -1541,10 +1609,10 @@ class ShippedLibraries
     cut = [["end = \"finish\"", "end = \"cut\""]]
     holds("a sound behind one that is cut with its process", acts_of(source, project: cut)) { begun.(_1, 8..50) }
     caught("a cut that was refused and is not made again",
-           acts_of(source, libraries: { "sound" => [["(rest 8; until (ask, speaker))", "()"]] })) { begun.(_1, 200..240) }
+           acts_of(source, libraries: { "sound" => [["fun stop speaker = until (Samples.cut, speaker)", "fun stop speaker = ignore (Samples.cut speaker)"]] })) { begun.(_1, 200..240) }
   end
 
-  # The steps of a second, waits included: 60 for each half wave of a tone, 75 of a sweep, and few
+  # The steps of a second, waits included: 66 for each half wave of a tone, 80 of a sweep, and few
   # where nothing sounds.
   def an_effect_takes_few_steps
     source = File.join(__dir__, "sounds/again")
@@ -1554,7 +1622,7 @@ class ShippedLibraries
       program = [["Sound.start (speaker, Sound.tone (440, 200))", "Sound.play (speaker, #{sound})"]]
       acts_of(source, runner:, project: once, program:, lines: SHOWN_LINES, **changes).on_the_desk.steps
     end
-    { "Sound.tone (880, 1000)" => 1760 * 60, "Sound.sweep (600, 150, 1000)" => 750 * 75, "Sound.tone (0, 1000)" => 11_000 }.each do |sound, most|
+    { "Sound.tone (880, 1000)" => 1760 * 66, "Sound.sweep (600, 150, 1000)" => 750 * 80, "Sound.tone (0, 1000)" => 12_000 }.each do |sound, most|
       taken = steps.(sound)
       wrong(sound, "it takes #{taken} steps, more than #{most}") unless taken.between?(1, most)
       wrong("#{sound}, sample by sample", "it is not found out") if steps.(sound, libraries: { "sound" => [["val run = 64", "val run = 1"]] }) <= most
@@ -1813,6 +1881,7 @@ checked.letters_are_printed
 checked.a_clock_is_set_and_read
 checked.effects_are_played
 checked.claps_are_heard
+checked.recordings_are_played
 checked.a_sound_is_waited_for_by_the_next_process
 checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process

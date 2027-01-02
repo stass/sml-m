@@ -128,6 +128,8 @@ converter_handler(const void *which)
 		return;
 	nrf_saadc_event_clear(converter, NRF_SAADC_EVENT_END);
 	smlm_zephyr_microphone_full(full);
+	if (microphone.runs[0] == NULL)
+		return;
 	is_in_time = has_come(NRF_SAADC_EVENT_STARTED);
 #ifdef SMLM_ZEPHYR_SEED_LATE_UNSEEN
 	*last_of(1 - full) = MARK;
@@ -135,10 +137,13 @@ converter_handler(const void *which)
 	hand(full);
 	if (is_in_time && *last_of(1 - full) == MARK) {
 		microphone.filling = 1 - full;
-	} else {
-		halt();
-		begin();
+		return;
 	}
+	smlm_zephyr_microphone_missed();
+	if (microphone.runs[0] == NULL)
+		return;
+	halt();
+	begin();
 }
 
 static void

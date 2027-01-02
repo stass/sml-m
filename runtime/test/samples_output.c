@@ -21,7 +21,7 @@
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 /* What the contract says, stated apart from the driver's own figures. */
-enum { RUN = 128, BLOCK = 512, BLOCKS = 8, STEP = 256, LOUDEST = 32124 };
+enum { RUN = 128, BLOCK = 512, BLOCKS = 8, STEP = 256, LOUDEST = 32124, RECORDED = 124 };
 
 /* A sample of each: silence, and the two levels that are furthest apart. */
 enum { SILENT = 0xff, HIGHEST = 0x80, LOWEST = 0x00 };
@@ -278,6 +278,50 @@ want_sound(const uint8_t samples[], uint32_t count)
 		want(law(samples[i]));
 }
 
+/*
+ * The level in the middle of eight, by a half-band of 15 places whose even ones are 0: what
+ * the driver's filter is to answer.
+ */
+static int32_t
+middle_of(const int32_t last[8])
+{
+	static const int32_t places[8] = { -286, 630, -1462, 5214, 5214, -1462, 630, -286 };
+	int32_t sum = 0;
+
+	for (uint32_t i = 0; i < COUNT(places); i++)
+		sum += places[i] * last[i];
+	sum /= 8192;
+	return (sum > INT16_MAX ? INT16_MAX : sum < INT16_MIN ? INT16_MIN : sum);
+}
+
+static void
+push(int32_t last[8], int32_t level)
+{
+	memmove(last, last + 1, 7 * sizeof(last[0]));
+	last[7] = level;
+}
+
+/*
+ * A recorded block behind what is wanted already, where last has the eight levels of speech
+ * before it: for each of its levels the one in the middle of the last eight and the one
+ * behind that.
+ */
+static void
+want_recorded(int32_t last[8], const uint8_t block[], uint32_t count)
+{
+	int16_t speech[SMLM_SPEECH_BLOCK_SAMPLES];
+	smlm_speech_decoder_t decoder;
+	uint32_t samples;
+
+	smlm_speech_decoder_begin(&decoder);
+	samples = (uint32_t)smlm_speech_decode(&decoder, block, count, speech);
+	for (uint32_t i = 0; i < samples; i++) {
+		push(last, speech[i]);
+		want(middle_of(last));
+		want(last[4]);
+	}
+}
+
 /* The way to rest, and a whole run of it behind the one where it ends. */
 static void
 want_rest(void)
@@ -343,14 +387,46 @@ send(const uint8_t samples[], uint32_t count)
 }
 
 static uint32_t
-call(uint32_t operation)
+open_recorded(void)
+{
+	return ((uint32_t)smlm_samples_scopes[SEND_RECORDED].open(&place.output, 0, 0, 0,
+	    &lent));
+}
+
+static void
+close_recorded(uint32_t count)
+{
+	smlm_samples_scopes[SEND_RECORDED].close(&place.output, count);
+	hold(hardware.locked == 0, "a lock that is left");
+}
+
+/* Sends a recorded block, or answers the number of Busy. */
+static uint32_t
+send_recorded(const uint8_t block[], uint32_t count)
+{
+	const uint32_t status = open_recorded();
+
+	if (status == 0) {
+		memcpy(lent.room, block, count);
+		close_recorded(count);
+	}
+	return (status);
+}
+
+static uint64_t
+answer_of(uint32_t operation)
 {
 	const uint32_t locks = hardware.locks;
-	const uint32_t status = (uint32_t)smlm_samples_calls[operation](
-	    &place.output, 0, 0, 0);
+	const uint64_t answered = smlm_samples_calls[operation](&place.output, 0, 0, 0);
 
 	hold_locked(locks);
-	return (status);
+	return (answered);
+}
+
+static uint32_t
+call(uint32_t operation)
+{
+	return ((uint32_t)answer_of(operation));
 }
 
 static uint32_t
@@ -363,6 +439,15 @@ static uint32_t
 over(void)
 {
 	return (call(OVER));
+}
+
+/* The gaps of a sound that is over, or a number that no count is. */
+static uint32_t
+gaps(void)
+{
+	const uint64_t answered = answer_of(OVER);
+
+	return ((uint32_t)answered == 0 ? (uint32_t)(answered >> 32) : UINT32_MAX);
 }
 
 /* Ends the holder under an end policy. */
@@ -392,14 +477,18 @@ signaled(void)
  */
 static struct {
 	bool		on;
-	uint8_t		samples[BLOCKS * BLOCK];
+	int16_t		levels[BLOCKS * BLOCK];
+	enum { A_SAMPLE, SPEECH_COMES, SPEECH_GOES } what[BLOCKS * BLOCK];
 	uint32_t	count;
 	uint32_t	lengths[BLOCKS];	/* of the blocks they are of */
 	uint32_t	blocks;
 	uint32_t	silent;			/* runs still to come */
 	int32_t		level;
 	bool		joined;
-	bool		lent, refused, signal, ended;
+	int32_t		last[8];		/* levels of speech */
+	uint32_t	gaps;
+	bool		ran_dry;
+	bool		lent, recorded, refused, signal, ended;
 } model;
 
 static void
@@ -412,15 +501,56 @@ model_tell(void)
 static int32_t
 model_take(void)
 {
-	const int32_t level = law(model.samples[0]);
+	int32_t level = model.levels[0];
 
-	memmove(model.samples, model.samples + 1, --model.count);
+	if (model.what[0] == A_SAMPLE) {
+		memset(model.last, 0, sizeof(model.last));
+	} else if (model.what[0] == SPEECH_COMES) {
+		push(model.last, level);
+		level = middle_of(model.last);
+	} else {
+		level = model.last[4];
+	}
+	memmove(model.what, model.what + 1, --model.count * sizeof(model.what[0]));
+	memmove(model.levels, model.levels + 1, model.count * sizeof(model.levels[0]));
 	if (--model.lengths[0] == 0) {
 		memmove(model.lengths, model.lengths + 1,
 		    --model.blocks * sizeof(model.lengths[0]));
 		model_tell();
 	}
 	return (level);
+}
+
+static void
+model_add(int32_t level, uint32_t what)
+{
+	model.levels[model.count] = (int16_t)level;
+	model.what[model.count++] = what;
+}
+
+/* The output leaves a sound, if it was in one, of which there is more or comes none. */
+static void
+model_leave(void)
+{
+	if (model.joined && model.count > 0)
+		model.gaps++;
+	else if (model.joined)
+		model.ran_dry = true;
+	model.joined = false;
+	memset(model.last, 0, sizeof(model.last));
+}
+
+/* The level that a sound begins with, behind no other level of speech. */
+static int32_t
+model_first(void)
+{
+	int32_t last[8] = { 0 };
+
+	if (model.what[0] == A_SAMPLE)
+		return (model.levels[0]);
+	if (model.what[0] == SPEECH_COMES)
+		push(last, model.levels[0]);
+	return (middle_of(last));
 }
 
 static void
@@ -432,17 +562,19 @@ model_made(const int16_t levels[RUN])
 		return;
 	if (hardware.has == 0) {
 		model.level = at_rest;
-		model.joined = false;
+		model_leave();
 		model.silent = port.silent_runs;
 	}
 	samples = model.silent == 0;
 	for (uint32_t i = 0; i < RUN; i++) {
 		const bool sample = samples && model.count > 0;
-		const int32_t to = sample ? law(model.samples[0]) : at_rest;
+		const int32_t to = sample ? model_first() : at_rest;
 		const int32_t away = to - model.level;
 
-		model.joined = sample &&
-		    (model.joined || (away >= -STEP && away <= STEP));
+		if (!sample)
+			model_leave();
+		else if (!model.joined)
+			model.joined = away >= -STEP && away <= STEP;
 		if (model.joined)
 			model.level = model_take();
 		else if (away > STEP)
@@ -458,10 +590,19 @@ model_made(const int16_t levels[RUN])
 }
 
 static void
+model_count_anew(void)
+{
+	model.gaps = 0;
+	model.ran_dry = false;
+}
+
+static void
 model_cut(void)
 {
 	model.count = model.blocks = 0;
 	model.joined = false;
+	model_leave();
+	model_count_anew();
 }
 
 static uint32_t
@@ -860,11 +1001,14 @@ open_at_random(void)
 {
 	const bool busy = model.lent || model.ended || model.blocks == BLOCKS;
 
-	if (open_block() != model_refuse(busy))
+	const bool recorded = drawn(2) == 0;
+
+	if ((recorded ? open_recorded() : open_block()) != model_refuse(busy))
 		return (false);
 	if (!busy) {
 		model.lent = true;
-		for (uint32_t i = 0; i < BLOCK; i++)
+		model.recorded = recorded;
+		for (uint32_t i = 0; i < lent.length; i++)
 			lent.room[i] = sound[i] = (uint8_t)drawn(256);
 	}
 	return (true);
@@ -874,19 +1018,36 @@ open_at_random(void)
 static bool
 close_at_random(void)
 {
-	const uint32_t count = drawn(2) == 0 ? BLOCK : drawn(BLOCK + 1);
+	const uint32_t count = drawn(2) == 0 ? lent.length : drawn(lent.length + 1);
+	const uint32_t before = model.count;
 
 	if (!model.lent)
 		return (true);
-	if (memcmp(lent.room, sound, BLOCK) != 0)
+	if (memcmp(lent.room, sound, lent.length) != 0)
 		return (false);
 	model.lent = false;
-	if (count > 0) {
-		memcpy(model.samples + model.count, sound, count);
-		model.count += count;
-		model.lengths[model.blocks++] = count;
+	if (model.recorded) {
+		int16_t speech[SMLM_SPEECH_BLOCK_SAMPLES];
+		smlm_speech_decoder_t decoder;
+		uint32_t samples;
+
+		smlm_speech_decoder_begin(&decoder);
+		samples = (uint32_t)smlm_speech_decode(&decoder, sound, count, speech);
+		for (uint32_t i = 0; i < 2 * samples; i++)
+			model_add(speech[i / 2], i % 2 == 0 ? SPEECH_COMES : SPEECH_GOES);
+	} else {
+		for (uint32_t i = 0; i < count; i++)
+			model_add(law(sound[i]), A_SAMPLE);
 	}
-	close_block(count);
+	if (model.count > before) {
+		model.lengths[model.blocks++] = model.count - before;
+		model.gaps += model.ran_dry ? 1 : 0;
+		model.ran_dry = false;
+	}
+	if (model.recorded)
+		close_recorded(count);
+	else
+		close_block(count);
 	return (true);
 }
 
@@ -907,6 +1068,7 @@ end_at_random(void)
 		model_cut();
 	model.lent = false;
 	model.ended = !hardware.still;
+	model_count_anew();
 	reset(cuts ?
 	    SMLM_KINDS_END_Samples_output_cut :
 	    SMLM_KINDS_END_Samples_output_finish);
@@ -919,6 +1081,8 @@ report_at_random(void)
 		return;
 	report();
 	if (hardware.still) {
+		if (model.ended)
+			model_count_anew();
 		model.ended = false;
 		model_tell();
 	}
@@ -940,7 +1104,8 @@ step_at_random(void)
 	else if (what < 31)
 		end_at_random();
 	else if (what < 36)
-		same = over() == model_refuse(!hardware.still);
+		same = over() == model_refuse(!hardware.still) &&
+		    (!hardware.still || gaps() == model.gaps);
 	else if (what < 50 && hardware.has > 0)
 		play_unreported();
 	else if (what >= 50)
@@ -971,6 +1136,111 @@ test_at_random(smlm_unit_t *unit)
 	}
 }
 
+/* Recorded blocks among others, in their order and with no gap. */
+static void
+test_recorded(smlm_unit_t *unit)
+{
+	static const uint32_t lengths[] = { RECORDED, RECORDED, 40, 4 };
+	int32_t last[8] = { 0 }, anew[8] = { 0 };
+	uint8_t blocks[COUNT(lengths)][RECORDED];
+
+	renew(0x90);
+	for (uint32_t i = 0; i < COUNT(lengths); i++) {
+		for (uint32_t at = 0; at < RECORDED; at++)
+			blocks[i][at] = (uint8_t)(at * 37 + i * 11);
+		blocks[i][2] = 50;
+		blocks[i][3] = 0;
+		SMLM_CHECK_EQ(unit, send_recorded(blocks[i], lengths[i]), 0);
+	}
+	SMLM_CHECK_EQ(unit, lent.length, RECORDED);
+	SMLM_CHECK_EQ(unit, send(sound, 100), 0);
+	SMLM_CHECK_EQ(unit, send_recorded(blocks[0], RECORDED), 0);
+	push(anew, (int16_t)(blocks[0][0] | blocks[0][1] << 8));
+	want_way_to(middle_of(anew));
+	memset(anew, 0, sizeof(anew));
+	for (uint32_t i = 0; i < COUNT(lengths); i++)
+		want_recorded(last, blocks[i], lengths[i]);
+	for (uint32_t i = 0; i < 100; i++)
+		want(law(0x90));
+	want_recorded(anew, blocks[0], RECORDED);
+	want_rest();
+	play_to_rest();
+	SMLM_CHECK(unit, heard_as_wanted());
+}
+
+/* Bytes that are no block are nothing, and leave their place free. */
+static void
+test_recorded_nothing(smlm_unit_t *unit)
+{
+	static const uint32_t lengths[] = { 0, 1, 3, 5, 123 };
+
+	renew_over(1);
+	memset(sound, 0x55, sizeof(sound));
+	for (uint32_t i = 0; i < 4 * COUNT(lengths); i++)
+		SMLM_CHECK_EQ(unit, send_recorded(sound, lengths[i % COUNT(lengths)]), 0);
+	SMLM_CHECK_EQ(unit, over(), 0);
+	SMLM_CHECK(unit, hardware.still);
+	for (uint32_t i = 0; i < BLOCKS; i++)
+		SMLM_CHECK_EQ(unit, send_recorded(sound, RECORDED), 0);
+	SMLM_CHECK_EQ(unit, send_recorded(sound, RECORDED),
+	    SMLM_KINDS_ERROR_Samples_output_sendRecorded_Busy);
+	SMLM_CHECK_EQ(unit, open_block(), SMLM_KINDS_ERROR_Samples_output_send_Busy);
+}
+
+/*
+ * A gap is counted where more comes behind a sound that ran out, whether the hardware
+ * plays on or not, and where it stopped in the middle; a sound that only ends has none, and
+ * a cut forgets them.
+ */
+static void
+test_gaps(smlm_unit_t *unit)
+{
+	renew(HIGHEST);
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	play_to_rest();
+	SMLM_CHECK_EQ(unit, gaps(), 0);
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	play_run();
+	play_unreported();
+	play_unreported();
+	report();
+	report();
+	play_to_rest();
+	SMLM_CHECK_EQ(unit, gaps(), 2);
+	SMLM_CHECK_EQ(unit, cut(), 0);
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	while (hardware.has > 1 && hardware.fault == NULL)
+		play_run();
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	play_to_rest();
+	SMLM_CHECK_EQ(unit, gaps(), 1);
+	SMLM_CHECK_EQ(unit, cut(), 0);
+	SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+	play_to_rest();
+	SMLM_CHECK_EQ(unit, gaps(), 0);
+}
+
+/* Gaps stay with the holder who made them, whose sound plays to its end or not. */
+static void
+test_gaps_of_a_holder(smlm_unit_t *unit)
+{
+	for (uint32_t plays_on = 0; plays_on < 2; plays_on++) {
+		renew(HIGHEST);
+		for (uint32_t i = 0; i < 2; i++) {
+			SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+			if (i == 0 || plays_on == 0)
+				play_to_rest();
+		}
+		reset(SMLM_KINDS_END_Samples_output_finish);
+		play_to_rest();
+		SMLM_CHECK_EQ(unit, gaps(), 0);
+		SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
+		play_to_rest();
+		SMLM_CHECK_EQ(unit, gaps(), 0);
+	}
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -989,6 +1259,10 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_late_reports),
 		SMLM_UNIT_CASE(test_close_on_a_stop),
 		SMLM_UNIT_CASE(test_cut_before_a_report),
+		SMLM_UNIT_CASE(test_recorded),
+		SMLM_UNIT_CASE(test_recorded_nothing),
+		SMLM_UNIT_CASE(test_gaps),
+		SMLM_UNIT_CASE(test_gaps_of_a_holder),
 		SMLM_UNIT_CASE(test_at_random),
 	};
 

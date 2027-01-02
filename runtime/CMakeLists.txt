@@ -374,10 +374,19 @@ target_include_directories(smlm_run_lines INTERFACE
 target_link_libraries(smlm_run_lines PUBLIC smlm_tables)
 target_compile_options(smlm_run_lines PRIVATE ${SMLM_FREESTANDING})
 
-# The codec of recorded speech, for the drivers of a microphone and of a
-# loudspeaker.  Freestanding, for the firmware, and built for the host too, for
-# its tests and fuzz target.
-add_library(smlm_speech STATIC ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+# The drivers of a loudspeaker and of a microphone, as sources of whatever has an entry of
+# one.  Both have the codec of recorded speech.
+set(smlm_samples_output_sources ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/half_band.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+set(smlm_samples_input_sources ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/half_band.c ${PROJECT_SOURCE_DIR}/ports/pins/voice.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/speech.c)
+# The codec of recorded speech and the filter between its rate and a sound's, for the
+# drivers of a microphone and of a loudspeaker.  Freestanding, for the firmware, and built
+# for the host too, for its tests and fuzz target.
+add_library(smlm_speech STATIC ${PROJECT_SOURCE_DIR}/ports/pins/speech.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/half_band.c)
 target_include_directories(smlm_speech PUBLIC ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_speech PUBLIC smlm_tables)
 target_compile_options(smlm_speech PRIVATE ${SMLM_FREESTANDING}
@@ -541,7 +550,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
 	    board_console.c board_find.c board_lines.c board_lock.c board_words.c
 	    console.c fault_words.c firmware_file.c heap_words.c new_project.c output.c own_path.c
-	    md5.c picotool.c places.c program_words.c project.c rom_answer.c rom_board.c
+	    md5.c picotool.c places.c program_words.c project.c recording_words.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
 	    ${smlm_usb_devices})
@@ -773,6 +782,13 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_link_libraries(test_bluetooth_words PRIVATE smlm_board
 	    smlm_container_samples smlm_test_base smlm_kinds smlm_unit)
 	add_test(NAME test_bluetooth_words COMMAND test_bluetooth_words)
+	# How long a program can record, on such images and on reports.
+	add_executable(test_recording_words
+	    ${smlm_root}/tools/smlm/test/test_recording_words.c)
+	target_include_directories(test_recording_words PRIVATE src test)
+	target_link_libraries(test_recording_words PRIVATE smlm_board
+	    smlm_container_samples smlm_test_base smlm_kinds smlm_unit)
+	add_test(NAME test_recording_words COMMAND test_recording_words)
 	add_executable(test_board_tools
 	    ${smlm_root}/tools/smlm/test/test_board_tools.c)
 	target_include_directories(test_board_tools PRIVATE test)
@@ -782,7 +798,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "SMLM_FUZZ_BOARD_TEXT_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/board_text\"")
 	add_test(NAME test_board_tools COMMAND test_board_tools)
 	if(SMLM_SANITIZE)
-		set_tests_properties(test_bluetooth_words test_board
+		set_tests_properties(test_bluetooth_words test_recording_words test_board
 		    test_board_tools test_project test_rom_board test_serial_board PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()

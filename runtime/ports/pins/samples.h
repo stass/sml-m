@@ -9,8 +9,9 @@
  * port gives it for the hardware that plays and the report that it takes, and the row
  * of a board's table.
  *
- * The program writes blocks of samples into the output's room.  The driver makes runs
- * of levels of them, and the hardware plays one run while it has the next, so that it
+ * The program writes blocks of samples into the output's room, or blocks of recorded speech,
+ * of which the driver makes levels at once, in the same place.  The driver makes runs
+ * of levels of them all, and the hardware plays one run while it has the next, so that it
  * goes from one to the other with no work of the processor between two samples.
  *
  * All of that memory lies in the output's place, and each piece of it has one owner.
@@ -26,9 +27,16 @@
  * Hardware that begins anew first plays as many runs of rest as its port states, in which
  * an amplifier wakes that slept without its clocks.  A whole run of rest goes behind the
  * last sound, so that hardware which stops then cuts nothing else.  Every other level is a
- * sample's, as the law has it: no driver and no port makes a sound louder or softer.  Only
- * a port whose loudspeaker is part of the board holds each level to the most that this
- * loudspeaker may have, where there is such a level.
+ * sample's, as the law or the speech has it: no driver and no port makes a sound louder or
+ * softer.  Only a port whose loudspeaker is part of the board holds each level to the most
+ * that this loudspeaker may have, where there is such a level.
+ *
+ * Recorded speech has half as many levels as are played.  Between each two goes one that
+ * the filter of half_band.h finds from four on each side, so speech is heard half a
+ * thousandth of a second later, and the last three of its levels in a sound are not.
+ *
+ * A gap is a place where a sound went to rest, or the hardware stopped in it, and more was
+ * accepted behind that with no cut between.  Each holder has a count of its own.
  */
 
 #ifndef SMLM_SAMPLES_H
@@ -37,9 +45,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "half_band.h"
 #include "smlm_kind_Samples_output.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
+#include "speech.h"
 
 #define	SMLM_SAMPLES_A_SECOND		16000
 #define	SMLM_SAMPLES_BLOCK		512	/* bytes, a sample each */
@@ -58,6 +68,20 @@ typedef union smlm_samples_run {
 	int16_t		levels[SMLM_SAMPLES_RUN];
 	uint32_t	frames[SMLM_SAMPLES_RUN];
 } smlm_samples_run_t;
+
+/*
+ * What a block of the room holds: samples by the law, or the levels of recorded speech, of
+ * which a second has half as many as the output plays.
+ */
+typedef union smlm_samples_block {
+	uint8_t		samples[SMLM_SAMPLES_BLOCK];
+	int16_t		speech[SMLM_SAMPLES_BLOCK / sizeof(int16_t)];
+} smlm_samples_block_t;
+
+static_assert(2 * SMLM_SPEECH_A_SECOND == SMLM_SAMPLES_A_SECOND &&
+    SMLM_SPEECH_BLOCK_BYTES <= SMLM_SAMPLES_BLOCK &&
+    SMLM_SPEECH_BLOCK_SAMPLES <= SMLM_SAMPLES_BLOCK / sizeof(int16_t),
+    "a block of speech and its levels have room");
 
 /*
  * The port's side: the functions of one output, a constant that its entry names.  None
@@ -121,7 +145,8 @@ typedef struct smlm_samples_port {
 /*
  * An output's place.  The configuration writes the first group, and the rest is 0 for an
  * output that has not played.  The blocks from first on are accepted, used samples of the
- * first are in runs already, and the one behind them is the next to be lent.
+ * first are in runs already, and the one behind them is the next to be lent.  A length is
+ * in the samples that the output plays.
  */
 struct smlm_samples_output {
 	const smlm_samples_port_t *port;
@@ -134,14 +159,20 @@ struct smlm_samples_output {
 	uint32_t	 playing;	/* runs without a report */
 	uint32_t	 silent;	/* runs of rest that it still needs */
 	int32_t		 level;		/* the last of the last run */
+	uint32_t	 gaps;		/* since the last cut */
 	bool		 in_a_sound;	/* that level is a sound's */
 	bool		 owes_rest;	/* a run of it behind the last one */
+	bool		 ran_dry;	/* a sound came to its end, if nothing follows */
 	bool		 lent;
 	bool		 refused;	/* Busy was answered, and no signal since */
 	bool		 ended;		/* a holder, whose end goes on */
 
+	smlm_speech_decoder_t decoder;
+	/* The last levels of speech, the newest last, and 0 where there was none. */
+	int16_t		 spoken[SMLM_HALF_BAND_LEVELS];
 	uint16_t	 lengths[SMLM_SAMPLES_BLOCKS];
-	uint8_t		 room[SMLM_SAMPLES_BLOCKS][SMLM_SAMPLES_BLOCK];
+	bool		 is_speech[SMLM_SAMPLES_BLOCKS];
+	smlm_samples_block_t room[SMLM_SAMPLES_BLOCKS];
 	smlm_samples_run_t runs[SMLM_SAMPLES_RUNS];
 };
 

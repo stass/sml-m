@@ -1558,8 +1558,8 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sound.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_store.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+    ${smlm_samples_output_sources}
+    ${smlm_samples_input_sources}
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_streams.c
     ${PROJECT_SOURCE_DIR}/ports/page/ssd1306.c)
 target_include_directories(smlm_runner_devices INTERFACE
@@ -3417,7 +3417,7 @@ function(smlm_samples_test name source)
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_SAMPLES_SOURCE="${source}")
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech)
 endfunction()
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 smlm_samples_test(test_samples ${driver})
@@ -3433,6 +3433,10 @@ foreach(seed_case IN ITEMS "run_repeated|test_lengths" "no_fade|test_lengths"
     "cut_finishes|test_end" "end_at_once|test_end"
     "end_unplayed_waits|test_end_unplayed" "over_early|test_over"
     "rest_in_the_middle|test_lengths" "no_zeros_behind|test_lengths" "no_zeros_before|test_lengths"
+    "speech_hurried|test_recorded" "speech_in_steps|test_recorded"
+    "speech_at_once|test_recorded" "speech_as_samples|test_recorded"
+    "speech_goes_on|test_recorded" "gap_unseen|test_gaps" "gap_kept|test_gaps"
+    "gap_passed_on|test_gaps_of_a_holder"
     "stop_unnoticed|test_late_reports"
     "close_on_a_stop|test_close_on_a_stop" "touched_last|test_end"
     "one_run|test_lengths" "untold|test_over" "always_told|test_room"
@@ -3530,19 +3534,19 @@ add_executable(test_samples_load samples_load.c place_load.c ${driver})
 target_include_directories(test_samples_load PRIVATE ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(test_samples_load PRIVATE smlm_test_base smlmicro
-    smlm_tables smlm_kinds smlm_container_samples)
+    smlm_tables smlm_kinds smlm_speech smlm_container_samples)
 add_test(NAME test_samples_load COMMAND test_samples_load)
 
 # The driver of a microphone (ports/pins/samples_input.c) over hardware that the test
 # plays, and its seeded faults, each written by samples_input_seeds.rb, which passes only
 # if the named case fails.
 function(smlm_samples_input_test name source)
-	add_executable(${name} samples_input.c)
+	add_executable(${name} samples_input.c ${PROJECT_SOURCE_DIR}/ports/pins/voice.c)
 	target_include_directories(${name} PRIVATE
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_compile_definitions(${name} PRIVATE
 	    SMLM_SAMPLES_SOURCE="${source}")
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds m)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech m)
 endfunction()
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c)
 smlm_samples_input_test(test_samples_input ${driver})
@@ -3571,6 +3575,63 @@ foreach(seed_case IN ITEMS "latest|test_loudest" "answered_again|test_loudest"
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*samples_input\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# What that driver records, and the voice's level (ports/pins/voice.c), with the seeded
+# faults of both.
+set(voice ${PROJECT_SOURCE_DIR}/ports/pins/voice.c)
+function(smlm_samples_record_test name source voice)
+	add_executable(${name} samples_record.c ${voice})
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_SAMPLES_SOURCE="${source}")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds smlm_speech m)
+endfunction()
+smlm_samples_record_test(test_samples_record ${driver} ${voice})
+add_test(NAME test_samples_record COMMAND test_samples_record)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_samples_record PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+foreach(seed_case IN ITEMS "one_block|test_late" "loss_passed_over|test_lost"
+    "loss_untold|test_lost_at_the_end" "end_untold|test_told_of_blocks"
+    "drop_untold|test_told_of_a_drop"
+    "gathered_uncounted|test_missed" "missed_untold|test_told_of_blocks"
+    "end_dropped|test_lengths" "goes_on|test_lengths" "loan_lost|test_lent"
+    "left_blocks|test_forgotten" "voice_middle|test_rest_is_silent"
+    "voice_too_loud|test_factor" "voice_stays_low|test_factor_returns"
+    "voice_hums|test_hum_is_taken_off" "voice_behind|test_factor_returns"
+    "voice_hisses|test_hiss_is_taken_off")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_samples_record_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/samples_record_${seed}.c)
+	set(sources ${driver} ${voice})
+	if(seed MATCHES "^voice_")
+		set(faulty ${voice})
+		list(TRANSFORM sources REPLACE "^.*/voice\\.c$" ${seeded})
+	else()
+		set(faulty ${driver})
+		list(TRANSFORM sources REPLACE "^.*/samples_input\\.c$" ${seeded})
+	endif()
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/samples_record_seeds.rb
+	        ${faulty} ${seeded} ${seed}
+	    DEPENDS ${faulty} samples_record_seeds.rb seeded_source.rb VERBATIM)
+	smlm_samples_record_test(${name} ${sources})
+	if(NOT seed MATCHES "^voice_")
+		target_sources(${name} PRIVATE ${seeded})
+		set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	endif()
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*samples_record\\.c:[0-9]+")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")

@@ -623,6 +623,73 @@ test_end(void)
 	}
 }
 
+static uint64_t
+take_block(smlm_lent_t *lent)
+{
+	const smlm_scope_t *const take_of =
+	    &microphone->scopes[SMLM_KINDS_OPERATION_Samples_input_take];
+	const uint64_t answer = take_of->open(&place, 0, 0, 0, lent);
+
+	if (answer == 0)
+		take_of->close(&place, lent->length);
+	return (answer);
+}
+
+static void
+record(uint32_t milliseconds)
+{
+	CHECK(microphone->calls[SMLM_KINDS_OPERATION_Samples_input_record](&place,
+	    milliseconds, 0, 0) == 0);
+	for (uint32_t i = 0; i < SETTLING; i++)
+		hear(1000);
+}
+
+/*
+ * A recording ends in the handler of its last run, also of one that is late: the converter
+ * is off and the light out behind it.  Runs that the converter took for itself are told.
+ */
+static void
+test_recorded(void)
+{
+	static const uint32_t lates[] = { 0, RUN / 2, RUN, 3 * RUN };
+	smlm_lent_t lent;
+
+	configure();
+	for (uint32_t i = 0; i < sizeof(lates) / sizeof(lates[0]); i++) {
+		record(20);
+		hear(1000);
+		hear(1000);
+		CHECK(is_lit() && (uint32_t)take_block(&lent) ==
+		    SMLM_KINDS_ERROR_Samples_input_take_Empty);
+		take(1000, RUN);
+		take(1000, lates[i]);
+		interrupt();
+		CHECK(!is_lit() && !fake_microphone.enabled && !wire_on);
+		CHECK(take_block(&lent) == 0 &&
+		    smlm_speech_samples(lent.bytes, lent.length) == 161);
+		CHECK((uint32_t)take_block(&lent) == SMLM_KINDS_ERROR_Samples_input_take_Over);
+	}
+	record(40);
+	take(1000, RUN);
+	take(1000, RUN);
+	interrupt();
+	CHECK(is_lit() && take_block(&lent) == ((uint64_t)RUN << 32 |
+	    SMLM_KINDS_ERROR_Samples_input_take_Lost));
+	for (uint32_t i = 0; i < 3; i++)
+		hear(1000);
+	CHECK(!is_lit() && take_block(&lent) == 0 &&
+	    smlm_speech_samples(lent.bytes, lent.length) == 193);
+	/* What is lost is the end of it. */
+	record(16);
+	take(1000, RUN);
+	take(1000, RUN);
+	interrupt();
+	CHECK(!is_lit() && !fake_microphone.enabled);
+	CHECK((uint32_t)take_block(&lent) == SMLM_KINDS_ERROR_Samples_input_take_Lost);
+	CHECK((uint32_t)take_block(&lent) == SMLM_KINDS_ERROR_Samples_input_take_Over);
+	end();
+}
+
 /* A chip that stands still holds no call for good, and its light is out at the end. */
 static void
 test_stuck(void)
@@ -670,6 +737,7 @@ main(void)
 	test_runs();
 	test_late();
 	test_end();
+	test_recorded();
 	test_stuck();
 	test_holders();
 	return (0);

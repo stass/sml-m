@@ -35,7 +35,7 @@ fun tone (speaker, n, level) =
 
 fun rest speaker =
   case Samples.over speaker of
-    Ok () => ()
+    Ok _ => ()
   | Err _ => (Process.sleep (Time.fromMilliseconds 8); rest speaker)
 
 fun play (speaker, (name, high, low)) =

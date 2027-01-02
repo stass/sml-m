@@ -70,6 +70,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `robot` | not tried | | |
 | `rocks` | not tried | | |
 | `roll` | not tried | | |
+| `say_again` | not tried | | |
 | `screen` | Raspberry Pi Pico W | The temperature on a kit's SSD1306, by eye, from its DHT11 | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |
 | `second_hand` | not tried | | |
 | `snake` | not tried | | |

@@ -396,6 +396,7 @@ fares(void *context, const board_program_t *program,
 	words_t w;
 
 	begin_words(&w, stdout);
+	recording_say(file_sink(w.to), &program->recording, was, report);
 	board_say_changes(file_sink(w.to), &program->faults, program->project,
 	    was, report);
 	end_words(context, &w, stdout);

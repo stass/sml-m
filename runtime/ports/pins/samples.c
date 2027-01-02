@@ -18,6 +18,7 @@ enum {
 	CUT = SMLM_KINDS_OPERATION_Samples_output_cut,
 	OVER = SMLM_KINDS_OPERATION_Samples_output_over,
 	SEND = SMLM_KINDS_OPERATION_Samples_output_send,
+	SEND_RECORDED = SMLM_KINDS_OPERATION_Samples_output_sendRecorded,
 };
 
 static_assert(sizeof(smlm_samples_run_t) ==
@@ -64,6 +65,72 @@ fade(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN], uint32_t made,
 	return (made);
 }
 
+/* Forgets the speech that was played: what follows begins at 0. */
+static void
+end_speech(smlm_samples_output_t *o)
+{
+	__builtin_memset(o->spoken, 0, sizeof(o->spoken));
+}
+
+/* The output is no longer in a sound, and speech that goes on begins anew. */
+static void
+leave_sound(smlm_samples_output_t *o)
+{
+	o->in_a_sound = false;
+	end_speech(o);
+}
+
+static int16_t
+held(int32_t level)
+{
+	if (level > INT16_MAX)
+		return (INT16_MAX);
+	if (level < INT16_MIN)
+		return (INT16_MIN);
+	return ((int16_t)level);
+}
+
+/*
+ * The level of speech at a sample of the output.  An even one takes the next level of the
+ * block in and is in the middle of the last eight, and an odd one is the level behind it.
+ */
+static int16_t
+speech_level(int16_t spoken[SMLM_HALF_BAND_LEVELS], const int16_t speech[], uint32_t at)
+{
+	enum { LAST = SMLM_HALF_BAND_LEVELS - 1 };
+
+	if (at % 2 != 0)
+		return (spoken[SMLM_HALF_BAND_LEVELS / 2]);
+	__builtin_memmove(spoken, spoken + 1, LAST * sizeof(spoken[0]));
+	spoken[LAST] = speech[at / 2];
+	return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));
+}
+
+/* The level that a sound begins with, where the output is not in it. */
+static int32_t
+next_level(const smlm_samples_output_t *o)
+{
+	const smlm_samples_block_t *const block = &o->room[o->first];
+	int16_t spoken[SMLM_HALF_BAND_LEVELS] = { 0 };
+
+	return (o->is_speech[o->first] ? speech_level(spoken, block->speech, o->used) :
+	    level_of(block->samples[o->used]));
+}
+
+/* Writes count levels of the first block from its sample used on. */
+static void
+write_levels(smlm_samples_output_t *o, int16_t levels[], uint32_t count)
+{
+	const smlm_samples_block_t *const block = &o->room[o->first];
+	const bool is_speech = o->is_speech[o->first];
+
+	if (!is_speech)
+		end_speech(o);
+	for (uint32_t i = 0; i < count; i++)
+		levels[i] = is_speech ? speech_level(o->spoken, block->speech, o->used + i) :
+		    (int16_t)level_of(block->samples[o->used + i]);
+}
+
 /*
  * Puts the next samples of the first block into a run, most of them or as many as it
  * has, and answers how many.  With its last one the block is free.
@@ -71,12 +138,10 @@ fade(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN], uint32_t made,
 static uint32_t
 take_samples(smlm_samples_output_t *o, int16_t levels[], uint32_t most)
 {
-	const uint8_t *const samples = &o->room[o->first][o->used];
 	const uint32_t left = o->lengths[o->first] - o->used;
 	const uint32_t count = left < most ? left : most;
 
-	for (uint32_t i = 0; i < count; i++)
-		levels[i] = (int16_t)level_of(samples[i]);
+	write_levels(o, levels, count);
 	o->level = levels[count - 1];
 	o->used += count;
 	if (count == left) {
@@ -88,11 +153,20 @@ take_samples(smlm_samples_output_t *o, int16_t levels[], uint32_t most)
 	return (count);
 }
 
+/* Counts the gap, if what there is to play follows one. */
+static void
+end_gap(smlm_samples_output_t *o)
+{
+	if (o->ran_dry && o->gaps < INT32_MAX)
+		o->gaps++;
+	o->ran_dry = false;
+}
+
 /* Goes to rest in what is left of a run, behind the first made levels. */
 static void
 rest(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN], uint32_t made)
 {
-	o->in_a_sound = false;
+	leave_sound(o);
 	made = fade(o, levels, made, o->port->rest);
 	if (made == SMLM_SAMPLES_RUN)
 		return;
@@ -115,13 +189,26 @@ make(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN])
 			made += take_samples(o, levels + made,
 			    SMLM_SAMPLES_RUN - made);
 		} else {
-			made = fade(o, levels, made,
-			    level_of(o->room[o->first][o->used]));
+			made = fade(o, levels, made, next_level(o));
 			o->in_a_sound = made < SMLM_SAMPLES_RUN;
 		}
 	}
-	if (made < SMLM_SAMPLES_RUN)
-		rest(o, levels, made);
+	if (made == SMLM_SAMPLES_RUN)
+		return;
+	o->ran_dry = o->ran_dry || o->in_a_sound;
+	rest(o, levels, made);
+}
+
+/* The hardware stopped, and what it has to play begins from rest. */
+static void
+begin_anew(smlm_samples_output_t *o)
+{
+	o->ran_dry = o->ran_dry || o->in_a_sound;
+	if (o->accepted > 0)
+		end_gap(o);
+	leave_sound(o);
+	o->level = o->port->rest;
+	o->silent = o->port->silent_runs;
 }
 
 /*
@@ -133,11 +220,8 @@ play(smlm_samples_output_t *o)
 {
 	smlm_samples_run_t *const run = &o->runs[o->next_run];
 
-	if (o->port->stopped(o)) {
-		o->level = o->port->rest;
-		o->in_a_sound = false;
-		o->silent = o->port->silent_runs;
-	}
+	if (o->port->stopped(o))
+		begin_anew(o);
 	if (o->silent > 0) {
 		o->silent--;
 		o->owes_rest = false;
@@ -163,6 +247,14 @@ top_up(smlm_samples_output_t *o)
 		play(o);
 }
 
+/* A count of gaps begins: with a cut, and with each holder. */
+static void
+count_anew(smlm_samples_output_t *o)
+{
+	o->gaps = 0;
+	o->ran_dry = false;
+}
+
 /*
  * The stop is the last that is done with the place: the port forgets it there, and it may
  * be another engine's once the lock is open.
@@ -176,6 +268,8 @@ smlm_samples_ended(smlm_samples_output_t *o)
 	o->playing--;
 	top_up(o);
 	if (o->playing == 0) {
+		if (o->ended)
+			count_anew(o);
 		o->ended = false;
 		tell(o);
 		port->stop(o);
@@ -190,7 +284,8 @@ drop(smlm_samples_output_t *o)
 	o->first = (o->first + o->accepted) % SMLM_SAMPLES_BLOCKS;
 	o->accepted = 0;
 	o->used = 0;
-	o->in_a_sound = false;
+	count_anew(o);
+	leave_sound(o);
 }
 
 /* The answer of an operation that is refused if busy says so: Busy is status. */
@@ -203,50 +298,104 @@ answer(smlm_samples_output_t *o, bool busy, uint32_t status)
 	return (status);
 }
 
-static uint64_t
-lend_block(void *state, uint32_t first, uint32_t second, uint32_t third,
-    smlm_lent_t *lent)
+/* The place of the next block, which is lent or free. */
+static uint32_t
+next_block(const smlm_samples_output_t *o)
 {
-	smlm_samples_output_t *const o = state;
+	return ((o->first + o->accepted) % SMLM_SAMPLES_BLOCKS);
+}
+
+/* Lends length bytes of the next block, or answers that it is busy: status. */
+static uint64_t
+lend(smlm_samples_output_t *o, uint32_t length, uint32_t status, smlm_lent_t *lent)
+{
 	const uint32_t before = o->port->lock();
 	const bool busy = o->lent || o->ended ||
 	    o->accepted == SMLM_SAMPLES_BLOCKS;
-	const uint64_t status = answer(o, busy,
-	    SMLM_KINDS_ERROR_Samples_output_send_Busy);
+	const uint64_t answered = answer(o, busy, status);
 
-	(void)first;
-	(void)second;
-	(void)third;
 	if (!busy) {
 		o->lent = true;
-		*lent = (smlm_lent_t){ .length = SMLM_SAMPLES_BLOCK,
-		    .room = o->room[(o->first + o->accepted) %
-			SMLM_SAMPLES_BLOCKS] };
+		*lent = (smlm_lent_t){ .length = length,
+		    .room = o->room[next_block(o)].samples };
 	}
 	o->port->unlock(before);
-	return (status);
+	return (answered);
 }
 
+/* Takes the lent block back with so many samples in it, which play if there are any. */
 static void
-accept_block(void *state, uint32_t count)
+accept(smlm_samples_output_t *o, uint32_t samples, bool is_speech)
 {
-	smlm_samples_output_t *const o = state;
 	const uint32_t before = o->port->lock();
 
 	o->lent = false;
-	if (count > 0) {
-		o->lengths[(o->first + o->accepted) % SMLM_SAMPLES_BLOCKS] =
-		    (uint16_t)count;
+	if (samples > 0) {
+		o->lengths[next_block(o)] = (uint16_t)samples;
+		o->is_speech[next_block(o)] = is_speech;
 		o->accepted++;
+		end_gap(o);
 		top_up(o);
 	}
 	o->port->unlock(before);
 }
 
+static uint64_t
+lend_block(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (lend(state, SMLM_SAMPLES_BLOCK,
+	    SMLM_KINDS_ERROR_Samples_output_send_Busy, lent));
+}
+
+static void
+accept_block(void *state, uint32_t count)
+{
+	accept(state, count, false);
+}
+
+static uint64_t
+lend_recorded(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (lend(state, SMLM_SPEECH_BLOCK_BYTES,
+	    SMLM_KINDS_ERROR_Samples_output_sendRecorded_Busy, lent));
+}
+
+/*
+ * Makes levels of the block that was lent, over its bytes.  Nobody else has it before it is
+ * accepted, so that is done with the handler let in; a report meanwhile frees blocks in
+ * front of it and moves it nowhere.
+ */
+static void
+accept_recorded(void *state, uint32_t count)
+{
+	smlm_samples_output_t *const o = state;
+	uint8_t bytes[SMLM_SPEECH_BLOCK_BYTES];
+	smlm_samples_block_t *block;
+	uint32_t before = o->port->lock();
+	uint32_t samples;
+
+	block = &o->room[next_block(o)];
+	if (o->accepted == 0)
+		smlm_speech_decoder_begin(&o->decoder);
+	o->port->unlock(before);
+	__builtin_memcpy(bytes, block->samples, count);
+	samples = (uint32_t)smlm_speech_decode(&o->decoder, bytes, count,
+	    block->speech);
+	accept(o, 2 * samples, true);
+}
+
 static void
 discard_block(void *state)
 {
-	accept_block(state, 0);
+	accept(state, 0, false);
 }
 
 static uint64_t
@@ -273,12 +422,13 @@ output_over(void *state, uint32_t first, uint32_t second, uint32_t third)
 	const uint32_t before = o->port->lock();
 	const uint64_t status = answer(o, o->playing > 0,
 	    SMLM_KINDS_ERROR_Samples_output_over_Busy);
+	const uint64_t gaps = status == 0 ? o->gaps : 0;
 
 	(void)first;
 	(void)second;
 	(void)third;
 	o->port->unlock(before);
-	return (status);
+	return (gaps << 32 | status);
 }
 
 void
@@ -305,6 +455,7 @@ smlm_samples_reset(void *state, uint32_t end)
 	if (end == SMLM_KINDS_END_Samples_output_cut)
 		drop(o);
 	o->ended = o->playing > 0;
+	count_anew(o);
 	o->port->unlock(before);
 }
 
@@ -314,6 +465,8 @@ smlm_device_call_t *const
 const smlm_scope_t
     smlm_samples_scopes[SMLM_KINDS_OPERATIONS_Samples_output] = {
 	[SEND] = { .open = lend_block, .close = accept_block,
-	    .discard = discard_block } };
+	    .discard = discard_block },
+		[SEND_RECORDED] = { .open = lend_recorded, .close = accept_recorded,
+		    .discard = discard_block } };
 const uint8_t smlm_samples_ends[SMLM_KINDS_ENDS_Samples_output] = {
 	SMLM_KINDS_END_Samples_output_cut, SMLM_KINDS_END_Samples_output_finish };

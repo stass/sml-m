@@ -1,0 +1,9 @@
+item(id: :sound_gap_behind_short_pieces, title: "A row of many very short sounds before a long one may have a gap", severity: :low) {
+  body(text: """
+    Where the speaker has no room, the library sound rests as long as half of a full room lasts, 128 ms,
+    when much is left. Eight pieces of 5 ms fill the eight places and last 40 ms, so behind them the
+    room is empty for some 90 ms before the library comes back, and its line says that the program was
+    late. Found by reading, for recorded blocks and waves alike. A rest as long as what was handed over
+    last would end it, for which the library would have to keep the lengths of eight blocks.
+  """).
+}

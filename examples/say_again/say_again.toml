@@ -1,0 +1,28 @@
+# A BBC micro:bit V2 that says what you said, with nothing wired: its own microphone, its
+# own speaker and its two buttons.
+
+libraries = ["microphone", "sound", "button", "grid"]
+
+[devices]
+microphone = "MICROPHONE"
+speaker = "SPEAKER"
+a = { at = "A", pull = "up" }
+b = { at = "B", pull = "up" }
+row1 = "ROW1"
+row2 = "ROW2"
+row3 = "ROW3"
+row4 = "ROW4"
+row5 = "ROW5"
+col1 = "COL1"
+col2 = "COL2"
+col3 = "COL3"
+col4 = "COL4"
+col5 = "COL5"
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "Grid.scan"
+name = "screen"
+heap_space_bytes = 2048

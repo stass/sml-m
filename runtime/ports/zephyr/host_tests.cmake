@@ -137,7 +137,7 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
 	    ${CMAKE_CURRENT_LIST_DIR}/speaker.c ${CMAKE_CURRENT_LIST_DIR}/speaker_i2s.c
 	    ${CMAKE_CURRENT_LIST_DIR}/host/no_i2s.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	    ${smlm_samples_output_sources})
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER
 	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_SPEAKER)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
@@ -400,7 +400,7 @@ add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
     ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/host/no_waves.c
     ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/host/no_converter.c
     ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+    ${smlm_samples_input_sources}
     ${smlm_zephyr_dir}/microbit/board.c ${smlm_zephyr_dir}/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
@@ -424,7 +424,7 @@ add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 # a model of that part.
 function(smlm_zephyr_microbit_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/analog.c
-	    ${smlm_zephyr_dir}/microphone.c ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+	    ${smlm_zephyr_dir}/microphone.c ${smlm_samples_input_sources}
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/microbit/board.c
 	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/serial_line.c
 	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/host/no_line.c
@@ -470,8 +470,8 @@ function(smlm_zephyr_lists_test name glue driver player)
 	    CONFIG_SMLMICRO_SPEAKER)
 	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_lists.c ${glue} ${driver}
 	    ${player} ${smlm_zephyr_dir}/glue/boards/nrf_waves.c
-	    ${smlm_zephyr_dir}/host/no_converter.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
-	    ${smlm_zephyr_dir}/host/no_microphone.c)
+	    ${smlm_zephyr_dir}/host/no_converter.c ${smlm_zephyr_dir}/host/no_microphone.c
+	    ${smlm_samples_output_sources})
 endfunction()
 set(smlm_lists_glue ${smlm_zephyr_dir}/glue/boards/nrf_lists.c)
 set(smlm_lists_driver ${smlm_zephyr_dir}/speaker.c)
@@ -704,12 +704,12 @@ endforeach()
 function(smlm_zephyr_speaker_test name glue driver player)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_speaker.c
 	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${glue} ${driver} ${player}
-	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	    ${smlm_samples_output_sources})
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
 	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_I2S SMLM_ZEPHYR_SPEAKER)
-	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds)
 endfunction()
 set(smlm_speaker_glue ${smlm_zephyr_dir}/glue/boards/esp32s3_i2s.c)
 set(smlm_speaker_driver ${smlm_zephyr_dir}/speaker.c)
@@ -758,7 +758,7 @@ foreach(seed IN ITEMS "" _seed_speaker_forgotten)
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
+	    ${smlm_samples_output_sources}
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/host
 	    ${smlm_zephyr_dir}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
@@ -1052,7 +1052,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 		    ${smlm_zephyr_dir}/host/no_waves.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 		    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+		    ${smlm_samples_input_sources}
 		    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/i2c.c
 		    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_I2C)
@@ -1432,13 +1432,13 @@ set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/r
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_dir}/analog.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+    ${smlm_samples_input_sources}
     ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature}
     ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_wave.c
-    ${smlm_zephyr_dir}/host/no_lists.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+    ${smlm_zephyr_dir}/host/no_lists.c ${smlm_samples_output_sources})
 set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES SMLM_ZEPHYR_SPEAKER)
 set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_i2s.c
-    ${smlm_zephyr_dir}/host/no_i2s.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+    ${smlm_zephyr_dir}/host/no_i2s.c ${smlm_samples_output_sources})
 set(table_switches_tdeck SMLM_ZEPHYR_SPEAKER)
 function(smlm_zephyr_table_program name board)
 	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}

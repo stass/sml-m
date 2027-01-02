@@ -355,6 +355,12 @@ loud it is around the board, and one whose lamp at ring 0 follows your claps. No
 - A program that listens cannot measure a voltage at a contact too. The chip has one part for both, and `smlm run` refuses
   such a program.
 
+## The board says what you said
+
+With nothing wired, `examples/say_again` listens for four seconds, and then button A says it again.
+[Record what you say](language/recording.md) has the program and how long a recording may be. Nobody has tried it on a board
+yet.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:

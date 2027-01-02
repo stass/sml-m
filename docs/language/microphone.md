@@ -85,6 +85,6 @@ fun main {microphone : Microphone.microphone, lamp : Pin.output} =
   microphone have one supply, so no program listens in the dark.
 - `Microphone.rest microphone` turns it off. The next call of another function turns it on again.
 - When the process ends it is off too, and nothing that it heard is left for the next one.
-- This library answers how loud it is, and nothing else: no sound that was heard comes to your program.
+- What was heard comes to your program only where it asks for it: [Record what you say](recording.md).
 
 **What it stands on:** a `Samples.input`, which a program can also use [without the library](every-device.md#a-microphone).

@@ -699,6 +699,11 @@ let a_loudspeaker =
    [devices]\nspeaker = \"SPEAKER\"\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
+let a_recorder =
+  "libraries = [\"microphone\", \"sound\"]\n\
+   [devices]\nmicrophone = \"MICROPHONE\"\nspeaker = \"SPEAKER\"\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 65536\n"
+
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
@@ -909,6 +914,20 @@ let calling_a_loudspeaker call times =
 let sound_costs =
   [ ("Sound.start (speaker, hit)", { nothing with heap = 6; copies = 72 });
     ("Sound.start (speaker, longer)", { nothing with heap = 6; copies = 320 }) ]
+
+let calling_a_recorder call times =
+  Printf.sprintf
+    "fun go (_, _, _, 0) = ()\n\
+    \  | go (microphone, speaker, said, left) = (%s; go (microphone, speaker, said, left - 1))\n\
+     fun main ({microphone : Microphone.microphone, speaker : Sound.speaker}, _) =\n\
+    \  go (microphone, speaker, Microphone.record (microphone, 1000), %d)\n"
+    call times
+
+(* A second of speech is 34 blocks, each copied once on its way to the heap and once out of it.
+   What is allocated beside the copies is the list, and the answers and functions of each look. *)
+let recording_costs =
+  [ ("ignore (Microphone.record (microphone, 1000))", { nothing with heap = 241; copies = 34 });
+    ("Sound.play (speaker, said)", { nothing with heap = 80; copies = 34 }) ]
 
 (* A look at a keyboard allocates nothing, whether it finds a key or none. *)
 let keyboard_costs =
@@ -1594,6 +1613,8 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:a_stepper ~program:calling_a_stepper stepper_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   costs_hold ~runners ~work_dir ~project:a_loudspeaker ~program:calling_a_loudspeaker sound_costs;
+  costs_hold ~builds:builds_with_constants ~runners ~work_dir ~project:a_recorder
+    ~program:calling_a_recorder recording_costs;
   costs_hold ~runners ~work_dir ~project:kept_values ~program:calling_the_store number_costs;
   costs_hold ~runners ~work_dir ~project:kept_values ~program:calling_kept_bytes kept_bytes_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in

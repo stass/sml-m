@@ -11,7 +11,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Waves](#waves) | `Pwm.output`: the brightness of an LED, a servo, a tone |
 | [Voltages](#voltages) | `Analog.input`: a knob, a sensor that gives a voltage |
 | [A speaker](#a-speaker) | `Samples.output`: sound, sample by sample |
-| [A microphone](#a-microphone) | `Samples.input`: how loud it is |
+| [A microphone](#a-microphone) | `Samples.input`: how loud it is, and recorded speech |
 | [Timed pulses](#timed-pulses) | `Pulse.line`: a distance sensor, a DHT22 |
 | [Parts on two wires](#parts-on-two-wires) | `I2c.device`: most sensors, small screens |
 | [Parts on an SPI bus](#parts-on-an-spi-bus) | `Spi.device`: converters, screens |
@@ -239,9 +239,12 @@ of a second in all.
 
 - `Samples.send (speaker, write)` gives `write` the room of one block. What it wrote plays behind what was sent before. It
   is `Err Samples.Send.Busy` while no block is free.
+- `Samples.sendRecorded (speaker, write)` does the same for one block of recorded speech, as a [microphone](#a-microphone)
+  gives it. Bytes that are no such block are silent and take no time.
 - `Samples.cut speaker` drops what was sent. Up to 16 thousandths of a second of it are still heard.
-- `Samples.over speaker` is `Ok ()` when all that was sent has been heard and the speaker is silent, and
-  `Err Samples.Over.Busy` until then.
+- `Samples.over speaker` is `Ok n` when all that was sent has been heard and the speaker is silent, and
+  `Err Samples.Over.Busy` until then. `n` counts the gaps since the last `Samples.cut`: how often the speaker had nothing to
+  play and more came behind it.
 
 Each of them is `Busy` too, `Samples.cut` as `Err Samples.Cut.Busy`, while the sound of the process before this one comes
 to its end. A watch tells when to ask again.
@@ -258,20 +261,27 @@ to its end. A watch tells when to ask again.
 
 ## A microphone
 
-A `Samples.input` hears how loud it is. It rests until the program asks it to listen. Then it measures how loud each 8
-thousandths of a second were.
+A `Samples.input` hears how loud it is, and records speech. It rests until the program asks it to listen. Then it measures
+how loud each 8 thousandths of a second were.
 
 - `Samples.listen (microphone, 1)` begins to measure, and `Samples.listen (microphone, 0)` rests. What it does already goes
   on. Any other number is `Err Samples.Listen.Range`.
 - `Samples.loudness microphone` is `Ok` with the loudest moment since the last such call, in decibels, or
   `Err Samples.Loudness.Empty` where nothing was measured since. That is so at rest, for some hundredths of a second from the
   beginning on, and for up to 8 thousandths behind each answer. A watch tells when there is something again.
+- `Samples.record (microphone, 4000)` records for 4,000 thousandths of a second, and then the microphone rests by itself.
+  A recording that was still going on is dropped. A number below 0 is `Err Samples.Record.Range`.
+- `Samples.take (microphone, use)` lends `use` the oldest block of the recording that was not taken: up to 124 bytes, which
+  are 30 thousandths of a second. To keep it, copy it: `Samples.take (microphone, Bytes.copyHeap)`. The microphone has room
+  for eight. `Err Samples.Take.Empty` says that the next one is not there yet, and a watch tells when it is.
+  `Err (Samples.Take.Lost n)` says that `n` samples are missing here, of 8,000 in a second: nobody took the blocks in time.
+  `Err Samples.Take.Over` says that there is no more.
 
 - When the process ends, the microphone rests, and nothing that it heard is left (`"drop"`).
 - **Boards:** the micro:bit V2, whose own microphone is `MICROPHONE`, where nobody has tried it yet. A program that has it
   cannot measure a voltage with `Analog.input` too: both need one part of the chip, and `smlm run` says so.
 
-**Lesson:** [How loud it is](microphone.md), with a library that waits for you.
+**Lessons:** [How loud it is](microphone.md) and [Record what you say](recording.md), with a library that waits for you.
 
 ## Timed pulses
 

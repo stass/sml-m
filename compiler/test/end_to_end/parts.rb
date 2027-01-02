@@ -56,6 +56,16 @@ end
 # One play behind another, to the first that has something to say.
 def all(*plays) = ->(*program) { plays.lazy.filter_map { |play| play.call(*program) }.first }
 
+# The first so many blocks that a speaker plays are blocks that a microphone recorded, one behind
+# another.
+def says_it_again(microphone, speaker, blocks, **how)
+  does(**how) do |acts|
+    heard, played = acts.lent(microphone), acts.sent(speaker).first(blocks)
+    is_heard = played.size == blocks && heard.each_cons(blocks).include?(played)
+    "it plays #{played.size} blocks, which are not among the #{heard.size} that it recorded" unless is_heard
+  end
+end
+
 # The compiler refuses it.
 def refused(words)
   lambda do |desk, name, _|
@@ -315,6 +325,11 @@ PLAYS = {
       end
     end
   ],
+  # Four seconds are 132 blocks and a part of one.
+  "recording.md" => [
+    all(example("say_again"), says_it_again(2, 3, 133, lines: 60_000)),
+    says_it_again(1, 2, 1, lines: 60_000)
+  ],
   "sounds.md" => [
     RUNS,
     all(example("piano"), plays(0x61, 31), plays(0x20, 16)),
@@ -371,6 +386,7 @@ SEEDS = {
     "a word of an example" => ["fromMilliseconds 10", "fromMilliseconds 20", "2: it is not the program of examples/switch"],
     "a key of an example" => ["lamp = \"D7\"", "lamp = \"D6\"", "2: its project file is not that of examples/switch"]
   },
+  "recording.md" => { "a word of an example" => ["val length = 4000", "val length = 3000", "1: it is not the program of examples/say_again"] },
   "clock.md" => { "a word of a program" => ["two hour ^", "two minute ^", "1: it says [\"05:05\"]"] },
   "color-leds.md" => { "a library that is not named" => ["libraries = [\"strip\"]\n", "", "there is no structure `Strip`"] },
   "color-lights.md" => { "a number of a program" => ["pixel < 128", "pixel < 192", "it shows [[["] },

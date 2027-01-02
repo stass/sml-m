@@ -1,0 +1,17 @@
+item(id: :microbit_recording_unheard, title: "No recording has been made on a micro:bit V2, and how loud one should be is computed", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    examples/say_again passes on a host over models of the converter and of the speaker. To hear on the
+    board (plan row I1.10): a sentence from half a meter and from a hand's width, understood by a person
+    who did not say it; whether the pauses hiss, since a soft voice is made up to 128 times as strong as
+    the converter's count (SMLM_ZEPHYR_MICROPHONE_FACTOR, from the maker's sensitivity); whether a
+    sentence of 8,000 samples a second is clear from this loudspeaker, which garbled one whose samples were
+    each sent twice, now that a filter takes its mirror image 32 dB down and Sound.play says every gap; no
+    sample lost beside the LEDs and beside the
+    radio (the library says a loss by a line of the log); and how long the handler of a run, which makes
+    a block each fourth time in some 20,000 instructions, keeps others out, and the speaker's handler too, which filters 64 levels for each run of speech. A handler that comes late
+    counts one lost run however many there were, as the converter tells no more: a clock read in the
+    handler would count them, if a board shows losses at all.
+  """).
+  idea(name: :high_notes_lifted, claim: "A recording whose notes above 1,000 hertz are made stronger is understood better from a loudspeaker that gives little below them; a sentence played both ways to a person settles it", verdict: :untested, evidence: "The loudspeaker is tuned to 2,700 hertz by its maker.").
+}

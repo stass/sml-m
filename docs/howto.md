@@ -4965,7 +4965,7 @@ Run from repo root.
   (`rainbow` for `ColorLed.strip`).
 * **Recorded speech, its codec** (design 53): `ports/pins/speech.h` = all that a driver knows (figures `SMLM_SPEECH_A_SECOND`,
   `_BLOCK_SAMPLES`, `_BLOCK_BYTES`; `smlm_speech_encode`, `_samples`, `_decode`; a state each way); `speech.c` = IMA ADPCM in the
-  WAV form 0x11; library `smlm_speech` (freestanding; no driver links it yet). Another codec = another `speech.c` + types there. Form + tables = `spec/speech` ->
+  WAV form 0x11; library `smlm_speech` (freestanding; the two drivers of `Samples` have its source, `smlm_samples_{output,input}_sources` of `runtime/CMakeLists.txt`). Another codec = another `speech.c` + types there. Form + tables = `spec/speech` ->
   `smlm_speech.h` (arrays: `Source` `rows:` -> `SMLM_SPEECH_<RELATION>_ROW`, C alone). Vectors by programs of others =
   `spec/speech/vectors.txt` -> `tools/gen/speech_vectors.rb`. Tests: `runtime/test/speech_blocks.c` (`test_speech`), seeds
   `speech_seeds.rb`, `fuzz_speech` (`make soak`; findings `test/fuzz/speech/`), instructions a block = `ports/arm-m/speech_work.c`
@@ -4990,6 +4990,13 @@ Run from repo root.
   `runtime/test/samples_input.c` (`test_samples_input`), seeds `samples_input_seeds.rb`. App runner:
   `runtime/test/runner_microphone.{h,c}` (a clap each second, by the clock's readings). Library `libraries/microphone`, `library_microphone.sml`,
   `claps_are_heard` of `libraries.rb`; page `docs/language/microphone.md` in `parts.rb`.
+* **Recorded speech** (design 53 "Recorded speech"): `record` + `take` of that driver; level of a voice = `ports/pins/voice.{h,c}` (half the rate by
+  the filter `half_band.{h,c}`, which `samples.c` has for the way back; < 350 Hz weakened; made a run late, so that the factor comes first; a factor <= the port's `greatest_factor` = `SMLM_ZEPHYR_MICROPHONE_FACTOR` of `microbit/board.h`); a port tells lost runs by `smlm_samples_missed`, and
+  its stop may come inside its own report. Played by `sendRecorded` of `samples.c`: levels are made at the close, in the block's own room. Gaps: counted in `samples.c`, answered by `over`, said by `Sound.play`. Libraries:
+  `Microphone.record{,While}`, `Sound.ofBlocks` / `Sound.blocks` (a sound = pieces `Wave` | `Speech` of a list of blocks). Tests:
+  `runtime/test/samples_record.c` (`test_samples_record`) + `samples_record_seeds.rb`; `recordings_are_played` of `libraries.rb` (`library_record.sml`);
+  `recording_costs` in `app_differential.ml`; page `docs/language/recording.md`; example `say_again`. Seconds that fit, a line of `smlm run` =
+  `tools/smlm/recording_words.{h,c}` (test `test_recording_words`).
   The micro:bit's port: `zephyr/microphone.{h,c}` (source + entry) over `zephyr/glue/boards/nrf_microphone.c` (the converter's own timer, 4 samples to a
   level averaged by the chip, END -> START by a PPI channel; a mark in the last level of a handed run tells a handler that is a run late, and it begins anew);
   board facts = `SMLM_ZEPHYR_MICROPHONE_*` in `microbit/board.h`; `CONFIG_SMLMICRO_MICROPHONE`. Each input of the converter = a pin

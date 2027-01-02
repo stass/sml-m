@@ -20,18 +20,18 @@ SEEDS = {
   # What a supply that comes up sounds like, told as a noise.
   "unsettled" => { "input->settling = input->source->settling_runs;" => "" },
   # A holder that ends and leaves the microphone on.
-  "left_on" => { "if (input->listens)\n\t\trest(input);\n\tinput->refused" => "input->refused" },
+  "left_on" => { "rest(input);\n\tinput->lent = false;" => "input->lent = false;" },
   # A rest that leaves what was heard for the next one.
   "kept" => { "input->listens = false;\n\tinput->is_measured = false;" => "input->listens = false;" },
-  "untold" => { "smlm_device_ready(input->ready);" => "" },
+  "untold" => { "input->refused = false;\n\t\tsmlm_device_ready(input->ready);" => "input->refused = false;" },
   "always_told" => { "if (input->refused) {" => "{" },
-  "told_for_another" => { "rest(input);\n\tinput->refused = false;" => "rest(input);" },
-  "begun_again" => { "what == MEASURE && !input->listens" => "what == MEASURE" },
+  "told_for_another" => { "forget(input);\n\tinput->refused = false;" => "forget(input);" },
+  "begun_again" => { "if (input->listens)\n\t\treturn;\n\tinput->settling" => "input->settling" },
   # An end that stops the hardware alone, and leaves the figure for the next start to drop.
-  "left_figure" => { "if (input->listens)\n\t\trest(input);" => "if (input->listens)\n\t\tinput->source->stop(input);\n\tinput->listens = false;",
-                     "input->listens = true;" => "input->listens = true;\n\t\tinput->is_measured = false;" },
+  "left_figure" => { "rest(input);\n\tinput->lent = false;" => "if (input->listens)\n\t\tinput->source->stop(input);\n\tinput->listens = false;\n\tinput->lent = false;",
+                     "input->listens = true;" => "input->listens = true;\n\tinput->is_measured = false;" },
   "loudness_unlocked" => { "const uint32_t before = input->source->lock();\n\tconst bool" => "const uint32_t before = 0;\n\tconst bool" },
-  "unlocked" => { "\tbefore = input->source->lock();" => "\tbefore = 0;" },
+  "unlocked" => { "before = input->source->lock();\n\tif (what" => "before = 0;\n\tif (what" },
 }.freeze
 
 SeededSource.write(SEEDS, ARGV)

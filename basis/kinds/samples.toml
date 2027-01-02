@@ -9,9 +9,11 @@ structure = "Samples"
 #
 # send lends the room of one block, and what its callback wrote is accepted as a block,
 # however short it is, and plays behind what was accepted before.  Busy: no block is
-# free.  cut drops every accepted sample that the hardware does not have yet.  over
-# answers Ok when all that was accepted has left the chip and the output is at rest, and
-# Busy until then.  Each of them is Busy too from the end of a holder until its end
+# free.  sendRecorded does so for one block of recorded speech, as the input's take lends
+# it, which plays for as long as it was spoken; any other bytes are accepted as nothing.
+# cut drops every accepted sample that the hardware does not have yet.  over
+# answers Ok when all that was accepted has left the chip and the output is at rest, with
+# the count of gaps that the sound had since the last cut, and Busy until then.  Each of them is Busy too from the end of a holder until its end
 # policy is carried out.  A watch tells of a free block, of rest and of that, to a
 # holder that was answered Busy.
 #
@@ -25,18 +27,29 @@ default_end = "finish"
 
 [kind.output.operations]
 send = { form = "fill", price = 4, errors = { Busy = [] } }
+sendRecorded = { form = "fill", price = 9, errors = { Busy = [] } }
 cut = { form = "call", price = 1, errors = { Busy = [] } }
-over = { form = "call", price = 1, errors = { Busy = [] } }
+over = { form = "call", results = ["i32"], price = 1, errors = { Busy = [] } }
 
 # An input that listens to a microphone.  It rests until its holder asks, and a microphone
 # that has a supply of its own has none while it rests.
 #
-# listen says what the input does from now on: 0, it rests; 1, it measures.  Range: the
-# number is another.  What was heard before a rest is gone.
+# listen says what the input does from now on: 0, it rests; 1, it measures, which it does
+# while it records too.  Range: the number is another.  What was heard before a rest is
+# gone.
 #
 # loudness answers the loudest moment since it was last answered, of some thousandths of a
 # second, in decibels of sound pressure: 60 is a person who speaks nearby.  Empty: nothing
 # was measured since.  A watch tells a holder that was answered so when something was.
+#
+# record begins a recording of so many thousandths of a second, in the place of one before,
+# and behind its end the input rests by itself.  Range: the number is below zero.
+#
+# take lends the oldest block of the recording, some hundredths of a second of speech in the
+# form that an output's sendRecorded takes.  The input has room for eight.  Empty: the next
+# one is not there yet, and a watch tells when it is.  Lost: so many samples, 8,000 to a
+# second, are missing here, as the room was full or the hardware was not served in time.
+# Over: the recording is at its end and all of it was taken, or none was begun.
 #
 # Under drop the input rests, and the next holder gets nothing that it heard.
 [kind.input]
@@ -46,3 +59,5 @@ default_end = "drop"
 [kind.input.operations]
 listen = { form = "call", arguments = ["i32"], price = 1, errors = { Range = [] } }
 loudness = { form = "call", results = ["i32"], price = 1, errors = { Empty = [] } }
+record = { form = "call", arguments = ["i32"], price = 1, errors = { Range = [] } }
+take = { form = "take", price = 1, errors = { Empty = [], Lost = ["u32"], Over = [] } }

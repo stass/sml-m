@@ -52,6 +52,7 @@
 #include "firmware_file.h"
 #include "program_words.h"
 #include "project.h"
+#include "recording_words.h"
 #include "serial_ports.h"
 #include "slot_report.h"
 #include "text_words.h"
@@ -79,6 +80,7 @@ struct board_program {
 	const project_t		*project;
 	fault_image_t		faults;
 	bluetooth_image_t	bluetooth;
+	recording_image_t	recording;
 	bool			one_start;
 };
 

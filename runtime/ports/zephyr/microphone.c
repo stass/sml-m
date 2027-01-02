@@ -50,8 +50,19 @@ smlm_zephyr_microphone_full(uint32_t run)
 	smlm_zephyr_doorbell_ring();
 }
 
+/* The converter tells no more than that one run at the least is lost. */
+void
+smlm_zephyr_microphone_missed(void)
+{
+	if (listener == NULL)
+		return;
+	smlm_samples_missed(listener, 1);
+	smlm_zephyr_doorbell_ring();
+}
+
 const smlm_samples_source_t smlm_zephyr_microphone_source = {
 	.settling_runs = SMLM_ZEPHYR_MICROPHONE_SETTLING,
-	.least_decibels = SMLM_ZEPHYR_MICROPHONE_LEAST, .open = microphone_open,
+	.least_decibels = SMLM_ZEPHYR_MICROPHONE_LEAST,
+	.greatest_factor = SMLM_ZEPHYR_MICROPHONE_FACTOR, .open = microphone_open,
 	.start = microphone_start, .stop = microphone_stop,
 	.lock = smlm_zephyr_microphone_lock, .unlock = smlm_zephyr_microphone_unlock };

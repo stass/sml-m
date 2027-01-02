@@ -17,7 +17,8 @@
 
 enum { CUT = SMLM_KINDS_OPERATION_Samples_output_cut,
 	OVER = SMLM_KINDS_OPERATION_Samples_output_over,
-	SEND = SMLM_KINDS_OPERATION_Samples_output_send };
+	SEND = SMLM_KINDS_OPERATION_Samples_output_send,
+	SEND_RECORDED = SMLM_KINDS_OPERATION_Samples_output_sendRecorded };
 
 enum { RUN_TICKS = SMLM_SAMPLES_RUN * 1000 / SMLM_SAMPLES_A_SECOND };
 
@@ -96,7 +97,10 @@ called(void *state, uint32_t operation)
 	const uint64_t status = smlm_samples_calls[operation](state, 0, 0, 0);
 
 	runner_print_act(&holder, "called", operation);
-	printf(" = %" PRIu64 "\n", status);
+	printf(" = %" PRIu32, (uint32_t)status);
+	if (operation == OVER)
+		printf(" %" PRIu32, (uint32_t)(status >> 32));
+	putchar('\n');
 	return (status);
 }
 
@@ -122,32 +126,75 @@ over(void *state, uint32_t first, uint32_t second, uint32_t third)
 static const uint8_t	*room;
 
 static uint64_t
-send_open(void *state, uint32_t first, uint32_t second, uint32_t third,
-    smlm_lent_t *lent)
+opened(void *state, uint32_t operation, smlm_lent_t *lent)
 {
-	const uint64_t status = smlm_samples_scopes[SEND].open(state, first,
-	    second, third, lent);
+	const uint64_t status = smlm_samples_scopes[operation].open(state, 0, 0,
+	    0, lent);
 
 	if (status == 0)
 		room = lent->room;
-	runner_print_opening(&holder, SEND, status, lent);
+	runner_print_opening(&holder, operation, status, lent);
 	return (status);
+}
+
+static void
+closed(void *state, uint32_t operation, uint32_t count)
+{
+	runner_print_act(&holder, "closed", operation);
+	runner_print_bytes("sent", room, count);
+	smlm_samples_scopes[operation].close(state, count);
+}
+
+static void
+discarded(void *state, uint32_t operation)
+{
+	runner_print_act(&holder, "closed", operation);
+	puts(" nothing");
+	smlm_samples_scopes[operation].discard(state);
+}
+
+static uint64_t
+send_open(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (opened(state, SEND, lent));
 }
 
 static void
 send_close(void *state, uint32_t count)
 {
-	runner_print_act(&holder, "closed", SEND);
-	runner_print_bytes("sent", room, count);
-	smlm_samples_scopes[SEND].close(state, count);
+	closed(state, SEND, count);
 }
 
 static void
 send_discard(void *state)
 {
-	runner_print_act(&holder, "closed", SEND);
-	puts(" nothing");
-	smlm_samples_scopes[SEND].discard(state);
+	discarded(state, SEND);
+}
+
+static uint64_t
+recorded_open(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (opened(state, SEND_RECORDED, lent));
+}
+
+static void
+recorded_close(void *state, uint32_t count)
+{
+	closed(state, SEND_RECORDED, count);
+}
+
+static void
+recorded_discard(void *state)
+{
+	discarded(state, SEND_RECORDED);
 }
 
 static void
@@ -162,7 +209,9 @@ static smlm_device_call_t *const calls[SMLM_KINDS_OPERATIONS_Samples_output] = {
 	[CUT] = cut, [OVER] = over };
 static const smlm_scope_t scopes[SMLM_KINDS_OPERATIONS_Samples_output] = {
 	[SEND] = { .open = send_open, .close = send_close,
-	    .discard = send_discard } };
+	    .discard = send_discard },
+	[SEND_RECORDED] = { .open = recorded_open, .close = recorded_close,
+	    .discard = recorded_discard } };
 
 void
 runner_sound_of(const runner_device_state_t *held, smlm_device_t *device)

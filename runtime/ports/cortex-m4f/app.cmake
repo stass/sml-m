@@ -79,7 +79,7 @@ smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2 smlm_slot
 	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/waves.c ${smlm_zephyr}/analog.c
-	    ${smlm_zephyr}/microphone.c ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
+	    ${smlm_zephyr}/microphone.c ${smlm_samples_input_sources}
 	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c

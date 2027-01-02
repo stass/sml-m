@@ -1,6 +1,7 @@
-(* Sound: effects for a board with a loudspeaker of its own.  A sound is a value, made once
-   and played as often as you like.  A speaker plays one sound at a time, and the newest
-   wins.  For a buzzer on a pin there is the library tone.
+(* Sound: effects, and what a microphone recorded, for a board with a loudspeaker of its
+   own.  A sound is a value, made once and played as often as you like.  A speaker plays
+   one sound at a time, and the newest wins.  For a buzzer on a pin there is the library
+   tone.
 
    A pitch is a number of hertz, held to 20 to 4000, and a length is in thousandths of a
    second, held to 0 to a day. *)
@@ -21,7 +22,9 @@ structure Sound :> sig
   val row : sound list -> sound
 
   (* Stops what sounds, plays this and returns when it has been heard to its end.  The
-     process does nothing else meanwhile, and a message waits in its mailbox. *)
+     process does nothing else meanwhile, and a message waits in its mailbox.  If the
+     speaker had nothing to play in the middle of the sound, as another process or an
+     interrupt kept the samples from it, it says how often with Log.line. *)
   val play : speaker * sound -> unit
 
   (* Stops what sounds, begins this and returns while it plays.  The speaker has room for
@@ -34,17 +37,28 @@ structure Sound :> sig
 
   (* Stops what sounds, and returns. *)
   val stop : speaker -> unit
+
+  (* For a library that records or sends speech: a sound of recorded blocks, as Samples.take
+     lends them, in their order.  What is no such block is silent and takes no time. *)
+  val ofBlocks : bytes list -> sound
+
+  (* The recorded blocks of a sound in their order, without the tones in it. *)
+  val blocks : sound -> bytes list
 end = struct
   type speaker = Samples.output
 
-  (* What sounds, in pieces one behind the other, each with a count of samples above 0.
-     Within a piece the pitch goes from one to the other, and 0 is a rest. *)
-  type sound = {from : int, to : int, count : int} list
+  (* A piece of a sound.  A wave has a count of samples above 0, its pitch goes from one to
+     the other, and 0 is a rest. *)
+  datatype piece = Wave of {from : int, to : int, count : int} | Speech of bytes list
+
+  (* Pieces one behind the other. *)
+  type sound = piece list
 
   val longest = 86400000        (* in thousandths of a second: a day *)
 
   fun piece (from, to, length) =
-    if length <= 0 then [] else [{from = from, to = to, count = 16 * Int.min (length, longest)}]
+    if length <= 0 then []
+    else [Wave {from = from, to = to, count = 16 * Int.min (length, longest)}]
 
   fun audible pitch = Int.max (20, Int.min (4000, pitch))
 
@@ -54,6 +68,14 @@ end = struct
     if pitch <= 0 then piece (0, 0, length) else sweep (pitch, pitch, length)
 
   val row = List.concat
+
+  fun ofBlocks [] = []
+    | ofBlocks blocks = [Speech blocks]
+
+  fun blocks [] = []
+    | blocks (Wave _ :: rest) = blocks rest
+    | blocks (Speech speech :: rest) =
+        case blocks rest of [] => speech | later => speech @ later
 
   (* Samples of one level, as the telephone's law writes them.  A wave goes an eighth of the
      full scale up and as much down: at the full scale a small loudspeaker would get far more
@@ -80,13 +102,14 @@ end = struct
     if from = to then from
     else from + I64.toInt (I64.fromInt (to - from) * I64.fromInt done div I64.fromInt count)
 
-  (* Writes the next samples, as many as there is room for or are left, and gives the place
-     behind them.  A half wave keeps the pitch that it began with and goes on across the end
-     of a room, so no room's size is heard. *)
+  (* Writes the next samples of waves, as many as there is room for or stand before the next
+     speech, and gives the place behind them.  A half wave keeps the pitch that it began
+     with and goes on across the end of a room, so no room's size is heard. *)
   fun write (_, _, [], _, _, _, _) = beginning []
+    | write (_, _, left as Speech _ :: _, _, _, _, _) = beginning left
     | write (_, 0, left, done, up, still, sum) =
         {left = left, done = done, up = up, still = still, sum = sum}
-    | write (room, free, left as (first as {from, count, ...}) :: rest, done, up, still, sum) =
+    | write (room, free, left as Wave (first as {from, count, ...}) :: rest, done, up, still, sum) =
         if still = 0 then
           if from = 0 then write (room, free, left, done, up, count, 0)
           else
@@ -113,11 +136,11 @@ end = struct
 
   fun rest length = Process.sleep (Time.fromMilliseconds length)
 
-  (* Asks until the speaker says yes, every 8 thousandths of a second, which is how often
-     its hardware is handed samples. *)
+  (* Asks until the speaker says yes and answers what it says, every 8 thousandths of a
+     second, which is how often its hardware is handed samples. *)
   fun until (ask, speaker) =
     case ask speaker of
-      Ok () => ()
+      Ok said => said
     | Err _ => (rest 8; until (ask, speaker))
 
   (* How long to rest where the speaker has no room, in thousandths of a second: until there
@@ -126,17 +149,33 @@ end = struct
   fun restFor ({left, done, ...} : place) =
     let
       fun samples (_, 2048) = 2048
-        | samples ([], known) = known
-        | samples ({count, ...} :: rest, known) = samples (rest, Int.min (2048, known + count))
+        | samples (Wave {count, ...} :: rest, known) = samples (rest, Int.min (2048, known + count))
+        | samples (_, known) = known
     in
       (samples (left, ~done) + block - 1) div block * 32
     end
 
+  (* As restFor, of blocks of speech, which last as long at the most.  No more than half of
+     the room is waited for. *)
+  fun restForSpeech (_, 4) = 128
+    | restForSpeech ([], known) = known * 32
+    | restForSpeech (_ :: rest, known) = restForSpeech (rest, known + 1)
+
+  fun handSpeech (_, []) = ()
+    | handSpeech (speaker, blocks as block :: later) =
+        case Samples.sendRecorded (speaker, fn room =>
+               (ignore (Buffer.buildInto (room, <<block:bytes>>)); Ok ())) of
+          Ok () => handSpeech (speaker, later)
+        | Err Samples.SendRecorded.Busy =>
+            (rest (restForSpeech (blocks, 0)); handSpeech (speaker, blocks))
+        | Err (Samples.SendRecorded.Callback ()) => General.unreachable ()
+
   (* Hands all of a sound over.  The place behind a block comes back by a ref, since what
      fills a room can give no value back. *)
-  fun hand (speaker, place as {left, done, up, still, sum}) =
-    if List.null left then ()
-    else
+  fun hand (_, {left = [], ...} : place) = ()
+    | hand (speaker, {left = Speech blocks :: rest, ...}) =
+        (handSpeech (speaker, blocks); hand (speaker, beginning rest))
+    | hand (speaker, place as {left, done, up, still, sum}) =
       let val behind = ref place in
         case Samples.send (speaker, fn room =>
                (behind := write (room, block, left, done, up, still, sum); Ok ())) of
@@ -151,7 +190,11 @@ end = struct
     ( stop speaker
     ; hand (speaker, beginning sound) )
 
+  fun sayGaps 0 = ()
+    | sayGaps gaps =
+        Log.line ("the sound had gaps: " ^ Int.toString gaps ^ ", the program was late")
+
   fun play (speaker, sound) =
     ( start (speaker, sound)
-    ; until (Samples.over, speaker) )
+    ; sayGaps (until (Samples.over, speaker)) )
 end

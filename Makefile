@@ -541,7 +541,7 @@ check-end-to-end: stage-smlmc
 	    docs/pico2.md docs/language/every-device.md docs/language/temperature.md
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
-	    docs/microbit.md
+	    docs/microbit.md docs/language/recording.md
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
 	    docs/t-deck.md

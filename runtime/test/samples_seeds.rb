@@ -16,17 +16,17 @@ SEEDS = {
   # A sound that begins and ends at once, at whatever level it has.
   "no_fade" => { "if (goal - o->level > SMLM_SAMPLES_FADE_STEP)" => "if (made < SMLM_SAMPLES_RUN)\n\t\t\tbreak;\n\t\tif (goal > o->level)" },
   # A cut that puts the output at rest at once.
-  "cut_to_rest" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;\n\to->level = 0;" },
+  "cut_to_rest" => { "\tcount_anew(o);\n\tleave_sound(o);" => "\tcount_anew(o);\n\to->level = 0;" },
   # The sound behind a cut taken for the one before it, with no way between them.
-  "cut_goes_on" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;" },
+  "cut_goes_on" => { "\tcount_anew(o);\n\tleave_sound(o);" => "\tcount_anew(o);" },
   # A cut that takes the hardware's runs back before their reports.
-  "cut_frees_runs" => { "o->used = 0;\n\to->in_a_sound = false;" => "o->used = 0;\n\to->playing = 0;\n\to->in_a_sound = false;" },
+  "cut_frees_runs" => { "\tcount_anew(o);\n\tleave_sound(o);" => "\tcount_anew(o);\n\to->playing = 0;\n\tleave_sound(o);" },
   # A cut that begins the room anew, under a block that is lent.
   "cut_moves_the_loan" => { "o->first = (o->first + o->accepted) % SMLM_SAMPLES_BLOCKS;\n" => "o->first = 0;\n" },
   # A cut that says it was done, while the last holder's sound goes on.
   "cut_through" => { "answer(o, o->ended,\n\t    SMLM_KINDS_ERROR_Samples_output_cut_Busy)" => "0" },
   # A short block played to its room's end, with what an earlier sound left there.
-  "stale_samples" => { "(uint16_t)count;" => "SMLM_SAMPLES_BLOCK;\n\t\t(void)count;" },
+  "stale_samples" => { "(uint16_t)samples;" => "SMLM_SAMPLES_BLOCK;\n\t\t(void)samples;" },
   # A lent block that is lent again.
   "lent_twice" => { "const bool busy = o->lent || o->ended ||" => "const bool busy = o->ended ||" },
   # An end whose finish is a cut, and one whose cut is a finish.
@@ -45,8 +45,8 @@ SEEDS = {
   # An amplifier that wakes in the sound, at the first one or behind every stop.
   "no_zeros_before" => { "o->silent = o->port->silent_runs;" => "o->silent = 0;" },
   # Hardware that stopped by itself, before a report and before a close, taken for one that plays on.
-  "stop_unnoticed" => { "if (o->port->stopped(o)) {" => "if (o->playing == 0) {" },
-  "close_on_a_stop" => { "if (o->port->stopped(o)) {" => "if (o->playing == 0) {" },
+  "stop_unnoticed" => { "if (o->port->stopped(o))\n" => "if (o->playing == 0)\n" },
+  "close_on_a_stop" => { "if (o->port->stopped(o))\n" => "if (o->playing == 0)\n" },
   # A place that the driver writes when the port has forgotten it.
   "touched_last" => { "\t\to->ended = false;\n\t\ttell(o);\n\t\tport->stop(o);" => "\t\tport->stop(o);\n\t\to->ended = false;\n\t\ttell(o);" },
   # One run at a time, so that the output waits for the handler between two.
@@ -56,10 +56,20 @@ SEEDS = {
   "always_told" => { "if (!o->refused)\n\t\treturn;\n" => "" },
   # A start and a cut that another context can come between.
   "unlocked" => {
-    "const uint32_t before = o->port->lock();\n\n\to->lent = false;\n\tif (count > 0) {" =>
-      "const uint32_t before = 0;\n\n\to->lent = false;\n\tif (count > 0) {"
+    "const uint32_t before = o->port->lock();\n\n\to->lent = false;\n\tif (samples > 0) {" =>
+      "const uint32_t before = 0;\n\n\to->lent = false;\n\tif (samples > 0) {"
   },
   "cut_unlocked" => { "const uint32_t before = o->port->lock();\n\tconst uint64_t status = answer(o, o->ended," => "const uint32_t before = 0;\n\tconst uint64_t status = answer(o, o->ended," },
+  # Speech that is played in half its time, with each sample twice, or with no way to it.
+  "speech_hurried" => { "accept(o, 2 * samples, true);" => "accept(o, samples, true);" },
+  "speech_in_steps" => { "return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));" => "return (spoken[SMLM_HALF_BAND_LEVELS / 2]);" },
+  "speech_at_once" => { "? speech_level(spoken, block->speech, o->used) :" => "? speech_level(spoken, block->speech, o->used) * 0 + o->level :" },
+  "speech_goes_on" => { "\tif (!is_speech)\n\t\tend_speech(o);\n" => "" },
+  "gap_unseen" => { "\t\tend_gap(o);\n\t\ttop_up(o);" => "\t\ttop_up(o);" },
+  "gap_kept" => { "\to->gaps = 0;\n" => "" },
+  "gap_passed_on" => { "\t\tif (o->ended)\n\t\t\tcount_anew(o);\n" => "" },
+  # A block of speech taken for samples.
+  "speech_as_samples" => { "o->is_speech[next_block(o)] = is_speech;" => "o->is_speech[next_block(o)] = false;\n\t\t(void)is_speech;" },
 }.freeze
 
 SeededSource.write(SEEDS, ARGV)
