@@ -198,7 +198,7 @@ Each call measures once.
 
 | You write | It gives | What it does |
 |---|---|---|
-| `Analog.read knob` | `0` | The voltage from 0 at ground to 65535, which is 3.3 V, or 1.8 V on the nRF54L15-PDK |
+| `Analog.read knob` | `0` | The voltage from 0 at ground to 65535 at the board's supply: 3.3 V, 1.8 V on the nRF54L15-PDK, and less than 3.3 V on a micro:bit with batteries |
 | `Analog.microvolts knob` | `0` | The voltage in millionths of a volt. 1650000 is 1.65 V |
 
 ```toml
@@ -224,9 +224,9 @@ fun main {knob : Analog.input} =
 - Neither can fail. A converter that is broken reads as 0.
 - There is nothing to watch: measure at the ticks of a timer.
 - `end` has the word `"release"` alone.
-- **Boards:** the Pico and Pico W, the KB2040, the Feather RP2040 DVI, and the nRF54L15-PDK on `P1.12`. The Pico 2
-  has the Pico's; a test measured them there, and no knob was tried. The Interstate 75 W, the micro:bit V2, the Dongle
-  and the T-Deck have none.
+- **Boards:** the Pico and Pico W, the KB2040, the Feather RP2040 DVI, the nRF54L15-PDK on `P1.12`, and the
+  micro:bit V2 on `P0`, `P1`, `P2`, `P3`, `P4` and `P10`, where nobody has tried one yet. The Pico 2 has the Pico's; a test
+  measured them there, and no knob was tried. The Interstate 75 W, the Dongle and the T-Deck have none.
 
 **Lesson:** [Reading a voltage](analog.md).
 

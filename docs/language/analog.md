@@ -10,6 +10,7 @@ more than the board's supply on such a pin.
 | Raspberry Pi Pico and Pico W | `A0` to `A2` | 3.3 V | 3.3 V |
 | Raspberry Pi Pico 2, not tried with a knob yet | `A0` to `A2` | 3.3 V | 3.3 V |
 | Feather RP2040 DVI | `A0` to `A3` | 3.3 V | 3.3 V |
+| BBC micro:bit V2, not tried yet | `P0`, `P1`, `P2`, `P3`, `P4`, `P10` | 3.3 V from the cable, less from batteries | the supply |
 | nRF54L15-PDK, firmware built with Zephyr | `P1.12` | 1.8 V as delivered | 1.8 V |
 
 If you have set the nRF54L15-PDK's supply above 1.8 V, every voltage from 1.8 V up
@@ -26,13 +27,14 @@ knob = "A0"
 Two functions read it, and each measures once:
 
 - `Analog.read knob` answers from 0 to 65535: 0 at ground, 65535 at the supply, or up
-  to a hundredth or two beside them.
+  to a hundredth or two beside them, on a micro:bit up to three.
   Use it for a potentiometer, where only the part counts:
   [`examples/dimmer`](../../examples/dimmer/dimmer.sml) makes an LED as bright as one is turned. It is not
   tried on a board; a kit's potentiometer was, on a Pico W.
 - `Analog.microvolts knob` answers millionths of a volt: 1650000 is 1.65 V. On the
   KB2040, the Pico and the Pico 2 it is as true as the 3.3 V supply, whose real voltage the board
-  does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths.
+  does not measure. The nRF54L15 compares with a voltage of its own, true to about one or two hundredths. So does the
+  micro:bit, true to about three: its answer is the same on a battery as on the cable.
 
 ## One reading may be off by two hundredths
 

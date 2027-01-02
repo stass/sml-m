@@ -649,7 +649,7 @@ pulled(bool up)
 	    PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS |
 	    PADS_BANK0_GPIO0_IE_BITS);
 	settle(200);
-	return (smlm_analog_count(ANALOG_INPUT));
+	return (smlm_analog_count(ANALOG_INPUT, SMLM_ANALOG_PART));
 }
 
 /*

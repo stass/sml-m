@@ -20,6 +20,7 @@ inputs         168  input_driver.c
 pins            24  pins.c
 serial          12  nrf_uarte.c
 serial          16  serial_line.c
+analog           2  nrf_saadc.c
 pulses           8  nrf_recorder.c
 pulses          42  recorder.c
 pwm              6  nrf_waves.c

@@ -122,6 +122,11 @@ smlm_console: &uart0 {
 	status = "reserved";
 };
 
+/* The converter of the contacts that measure a voltage. */
+&adc {
+	status = "reserved";
+};
+
 /* What this firmware leaves alone: the sensors' drivers and the chip's own USB. */
 &lsm303agr_magn {
 	status = "disabled";

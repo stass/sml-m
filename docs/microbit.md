@@ -34,23 +34,26 @@ be either end of a serial line. A program has one line that sends and one that r
 notes. Three of these four go at once: ring 2 or the speaker. A program that asks for a wave on both is refused, and ring 2
 still does all the rest beside a tune.
 
+**`P0`, `P1`, `P2`, `P3`, `P4` and `P10` measure a voltage**, as of a knob. The LEDs need the last three, so in a program
+that lights them the knob is on a ring. A ring with nothing joined to it reads some high number, and not 0.
+
 ### The edge, from the left
 
 | Contact | On a bus | What to know |
 |---|---|---|
-| **P3** | | It is the third column of the LEDs too, COL3: leave it free in a program that lights them |
-| **P0**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo |
-| **P4** | | It is the first column of the LEDs too, COL1: leave it free in a program that lights them |
+| **P3** | | It is the third column of the LEDs too, COL3: leave it free in a program that lights them. It can read a knob |
+| **P0**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can read a knob, and dim a light or turn a servo |
+| **P4** | | It is the first column of the LEDs too, COL1: leave it free in a program that lights them. It can read a knob |
 | **P5** | | It is the button A too, which joins it to ground: nothing else belongs here |
 | **P6** | | It is the fourth column of the LEDs too, COL4: leave it free in a program that lights them |
 | **P7** | | It is the second column of the LEDs too, COL2: leave it free in a program that lights them |
-| **P1**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo |
+| **P1**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can read a knob, and dim a light or turn a servo |
 | **P8** | | Free |
 | **P9** | | Free |
-| **P10** | | It is the fifth column of the LEDs too, COL5: leave it free in a program that lights them |
+| **P10** | | It is the fifth column of the LEDs too, COL5: leave it free in a program that lights them. It can read a knob |
 | **P11** | | It is the button B too, which joins it to ground: nothing else belongs here |
 | **P12** | | Leave it free: the board's maker keeps it for an aid for people with a disability |
-| **P2**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can dim a light or turn a servo, but not beside SPEAKER |
+| **P2**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. It can read a knob, and dim a light or turn a servo, but not beside SPEAKER |
 | **P13** | SPI, clock | Free while no part is on SPI |
 | **P14** | SPI, data in | Free while no part is on SPI |
 | **P15** | SPI, data out | Free while no part is on SPI |
@@ -83,6 +86,7 @@ is yours.
 | The button A, and nothing | `button = { at = "A", pull = "up" }` | `Pin.input` | [Buttons](language/buttons.md) |
 | A button of your own | `button = { at = "P1", pull = "up" }` | `Pin.input` | The same page |
 | A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
+| A knob (a potentiometer), a joystick | `knob = "P1"` | `Analog.input` | [Reading a voltage](language/analog.md) |
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
@@ -356,7 +360,6 @@ The file without Bluetooth has room for more processes, but not for any number.
 | The board has | A program gets |
 |---|---|
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
-| Six contacts that measure a voltage, the rings among them | None: no knob and no light sensor |
 | A speaker | Notes, one at a time, and no recorded sound |
 | A microphone | Nothing |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |

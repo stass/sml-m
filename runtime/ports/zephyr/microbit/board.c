@@ -22,6 +22,10 @@
  * P0, P1 and P2 make waves too, and so does the pad of the board's own speaker, which is
  * nothing else here: a level on it moves nothing.
  *
+ * Six contacts are an analog input too.  What part one is of the supply is measured against
+ * the supply, and its voltage against the chip's own reference: so neither changes with
+ * the batteries.
+ *
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
@@ -32,6 +36,7 @@
  * and the two lines to the interface chip, which are the console.
  */
 
+#include "analog.h"
 #include "board.h"
 #include "board_radio.h"
 #include "i2c_buses.h"
@@ -56,10 +61,18 @@
 	    printed " has a counter");
 SMLM_MICROBIT_WAVES(HAS_COUNTER)
 
+#define	ANALOG_UNIT(id, printed, input)					\
+	[SMLM_ANALOG_UNIT_##id] = {					\
+	    .pins = (const uint16_t[]){ SMLM_ZEPHYR_ANALOG_PAD_OF(input) }, \
+	    .pin_count = 1 },
+
+const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
+
 enum {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_NUMBER)
 	SMLM_MICROBIT_WAVES(SMLM_PWM_NUMBER)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_NUMBER)
+	SMLM_MICROBIT_VOLTAGES(SMLM_ANALOG_NUMBER)
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_NUMBER)
 	SPI_BUS,
@@ -72,6 +85,7 @@ static const smlm_unit_t units[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_UNIT)
 	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_UNIT)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_UNIT)
+	SMLM_MICROBIT_VOLTAGES(ANALOG_UNIT)
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_UNIT)
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
@@ -84,6 +98,7 @@ static const smlm_device_t devices[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_ENTRY)
 	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_ENTRY)
 	SMLM_MICROBIT_INPUT_ENTRIES
+	SMLM_MICROBIT_VOLTAGES(SMLM_ANALOG_ENTRY)
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
 	SMLM_MICROBIT_LINES(SMLM_ZEPHYR_SERIAL_ENTRY)
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)

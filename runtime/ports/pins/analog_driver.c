@@ -12,11 +12,11 @@ const uint8_t smlm_analog_every_end[SMLM_KINDS_ENDS_Analog_input] = {
 	SMLM_KINDS_END_Analog_input_release,
 };
 
-/* One conversion, on a scale from 0 to full. */
+/* One conversion on a scale, as a number from 0 to full. */
 static uint64_t
-converted(const void *state, uint32_t full)
+converted(const void *state, smlm_analog_scale_t scale, uint32_t full)
 {
-	return (smlm_analog_scaled(smlm_analog_count(smlm_number_of(state)),
+	return (smlm_analog_scaled(smlm_analog_count(smlm_number_of(state), scale),
 	    smlm_analog_greatest, full));
 }
 
@@ -27,12 +27,12 @@ analog_read(void *state, uint32_t first, uint32_t second, uint32_t third)
 	(void)second;
 	(void)third;
 #ifdef SMLM_ANALOG_SEED_COUNT
-	return (converted(state, smlm_analog_greatest));
+	return (converted(state, SMLM_ANALOG_PART, smlm_analog_greatest));
 #elif defined(SMLM_ANALOG_SEED_SHIFTED)
-	return (converted(state, smlm_analog_greatest) *
+	return (converted(state, SMLM_ANALOG_PART, smlm_analog_greatest) *
 	    ((UINT16_MAX + 1) / (smlm_analog_greatest + 1)));
 #else
-	return (converted(state, UINT16_MAX));
+	return (converted(state, SMLM_ANALOG_PART, UINT16_MAX));
 #endif
 }
 
@@ -42,7 +42,7 @@ analog_microvolts(void *state, uint32_t first, uint32_t second, uint32_t third)
 	(void)first;
 	(void)second;
 	(void)third;
-	return (converted(state, smlm_analog_full_scale));
+	return (converted(state, SMLM_ANALOG_VOLTS, smlm_analog_full_scale));
 }
 
 void

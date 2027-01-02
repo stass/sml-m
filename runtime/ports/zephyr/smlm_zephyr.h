@@ -130,12 +130,14 @@ void	smlm_zephyr_pin_ask(uint32_t pin, bool high);
 void	smlm_zephyr_pin_forget(uint32_t pin);
 
 /*
- * The analog inputs, by their places in the firmware's devicetree: one conversion,
- * from 0 to the greatest count of the width that the devicetree states.  The call
- * holds the processor for the time that one takes.  A conversion that has not ended
- * then, or failed, is 0, and until it has ended every other is 0 at once.
+ * The analog inputs, by their places in the firmware's devicetree or by the chip's
+ * number of each (glue/boards/nrf_saadc.c): one conversion, from 0 to the greatest count of
+ * the board's SMLM_ZEPHYR_ANALOG_BITS, in volts or as a part of the supply where the
+ * converter has a reference for each.  The call holds the processor for the time that one
+ * takes, within a bound that is the driver's, and a conversion that has not ended then, or
+ * failed, is 0.  Over Zephyr's driver every other is 0 at once until that one has ended.
  */
-uint32_t	smlm_zephyr_analog_count(uint32_t input);
+uint32_t	smlm_zephyr_analog_count(uint32_t input, bool in_volts);
 
 /*
  * The I2C buses, by their places in the firmware's devicetree.  A bus is wires alone

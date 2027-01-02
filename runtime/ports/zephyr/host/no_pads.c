@@ -82,8 +82,9 @@ smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
 }
 
 uint32_t
-smlm_zephyr_analog_count(uint32_t input)
+smlm_zephyr_analog_count(uint32_t input, bool in_volts)
 {
+	(void)in_volts;
 	(void)input;
 	abort();
 }

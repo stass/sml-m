@@ -9,4 +9,12 @@ item(id: :microbit_waves_and_analog, title: "The micro:bit V2's contacts have no
     about 1 KB left.
   """).
   tag(name: :portability).
+  closed(as: :done, note: """
+    P0, P1, P2 and the board's own speaker, SPEAKER, make waves, three at once, and the six contacts
+    measure a voltage. Neither is by Zephyr's drivers, which the body took for granted: theirs for
+    waves drives the pads from the board's start and has a gap between two notes, and theirs for the
+    converter gives a channel one reference, where a part of the supply and a voltage need two. Ours
+    keep 44 bytes of RAM together. What is to be heard and measured on a board is
+    microbit_sound_first_run.
+  """).
 }

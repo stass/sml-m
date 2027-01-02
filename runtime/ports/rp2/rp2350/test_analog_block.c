@@ -117,10 +117,10 @@ test_conversions(void)
 		started = 0;
 		outcome = DONE;
 		claim(input);
-		must(smlm_analog_count(input) == COUNT && started == 1u << input,
+		must(smlm_analog_count(input, SMLM_ANALOG_PART) == COUNT && started == 1u << input,
 		    "a conversion of the input");
 		outcome = FAILED;
-		must(smlm_analog_count(input) == 0, "a conversion that failed");
+		must(smlm_analog_count(input, SMLM_ANALOG_PART) == 0, "a conversion that failed");
 	}
 }
 
@@ -131,9 +131,9 @@ test_overdue(void)
 	claim(0);
 	outcome = NEVER;
 	smlm_semihost_write("a conversion whose flag never comes\n");
-	must(smlm_analog_count(0) == 0, "a conversion that is not done has a count");
+	must(smlm_analog_count(0, SMLM_ANALOG_PART) == 0, "a conversion that is not done has a count");
 	started = 0;
-	must(smlm_analog_count(1) == 0 && started == 0,
+	must(smlm_analog_count(1, SMLM_ANALOG_PART) == 0 && started == 0,
 	    "a conversion is begun while another is at work");
 }
 
@@ -174,7 +174,7 @@ test_turns(void)
 			claim_sensor();
 		for (uint32_t i = 0; i < 3; i++)
 			must(smlm_temperature_measure(NULL) == SENSOR_DEGREES &&
-			    smlm_analog_count(1) == COUNT,
+			    smlm_analog_count(1, SMLM_ANALOG_PART) == COUNT,
 			    "the sensor and a pad in turn");
 		must((adc.cs & ADC_CS_TS_EN_BITS) != 0,
 		    "the sensor's bias is gone");

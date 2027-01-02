@@ -42,7 +42,8 @@ smlm_analog_claim(uint32_t input SMLM_UNUSED)
 }
 
 uint32_t
-smlm_analog_count(uint32_t input SMLM_UNUSED)
+smlm_analog_count(uint32_t input SMLM_UNUSED,
+    smlm_analog_scale_t scale SMLM_UNUSED)
 {
 	abort();
 }

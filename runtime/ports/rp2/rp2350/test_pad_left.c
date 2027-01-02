@@ -117,7 +117,7 @@ smlm_port_test_run(void)
 		hw_set_bits(&pads_bank0_hw->io[PAD], PADS_BANK0_GPIO0_ISO_BITS);
 		settle();
 	}
-	level = smlm_analog_count(INPUT);
+	level = smlm_analog_count(INPUT, SMLM_ANALOG_PART);
 	smlm_port_test_value(CASE, "the pad before the reset", level);
 	if (level < HIGH_LEAST)
 		return (fail("the wave is not high", level));
@@ -147,7 +147,7 @@ smlm_rp2_look_at_pads(void)
 	while ((adc_hw->cs & ADC_CS_READY_BITS) == 0)
 		continue;
 	for (uint32_t i = 0; i < READINGS; i++) {
-		const uint32_t count = smlm_analog_count(INPUT);
+		const uint32_t count = smlm_analog_count(INPUT, SMLM_ANALOG_PART);
 
 		if (i == 0)
 			first = count;
@@ -169,7 +169,7 @@ level_of(const char *what, bool driven, bool high)
 	if (driven)
 		sio_hw->gpio_oe_set = 1u << PAD;
 	settle();
-	count = smlm_analog_count(INPUT);
+	count = smlm_analog_count(INPUT, SMLM_ANALOG_PART);
 	smlm_port_test_value(CASE, what, count);
 	return (count);
 }

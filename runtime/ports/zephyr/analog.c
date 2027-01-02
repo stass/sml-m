@@ -19,7 +19,7 @@ smlm_analog_claim(uint32_t input)
 }
 
 uint32_t
-smlm_analog_count(uint32_t input)
+smlm_analog_count(uint32_t input, smlm_analog_scale_t scale)
 {
-	return (smlm_zephyr_analog_count(input));
+	return (smlm_zephyr_analog_count(input, scale == SMLM_ANALOG_VOLTS));
 }

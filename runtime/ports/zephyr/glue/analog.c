@@ -54,7 +54,7 @@ has_ended(int *error)
  * know, and is asked for neither: a refusal is a firmware whose devicetree is wrong.
  */
 uint32_t
-smlm_zephyr_analog_count(uint32_t input)
+smlm_zephyr_analog_count(uint32_t input, bool in_volts)
 {
 	const struct adc_dt_spec *channel = &channels[input];
 	struct adc_sequence sequence = {
@@ -63,6 +63,7 @@ smlm_zephyr_analog_count(uint32_t input)
 	};
 	int error;
 
+	(void)in_volts;	/* a channel has one reference */
 #ifndef SMLM_ZEPHYR_SEED_ASKS_AGAIN
 	if (!has_ended(&error))
 		return (0);

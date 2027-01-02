@@ -110,10 +110,11 @@ smlm_rp2_converted(uint32_t input, uint32_t *count)
 
 /* A conversion that failed has the count of an input at ground. */
 uint32_t
-smlm_analog_count(uint32_t input)
+smlm_analog_count(uint32_t input, smlm_analog_scale_t scale)
 {
 	uint32_t count;
 
+	(void)scale;	/* the one reference is the supply */
 	return (smlm_rp2_converted(input, &count) ? count : 0);
 }
 

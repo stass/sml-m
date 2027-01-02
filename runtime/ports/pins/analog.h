@@ -23,12 +23,23 @@
 /*
  * The port's side, called on the engine's thread alone.  smlm_analog_claim takes
  * an input's pad from everything digital and gets the converter ready.
- * smlm_analog_count makes one conversion, holding the processor for the time that
- * the chip gives it and never longer, and answers from 0 to
- * smlm_analog_greatest, which is at most 65535: 0 for one that is not done then.
+ * smlm_analog_count makes one conversion on the scale that is asked for and answers from
+ * 0 to smlm_analog_greatest, which is at most 65535.  It holds the processor for the time
+ * that the chip gives a conversion, and for no longer than a bound of the port's where one
+ * does not end: that one answers 0.
+ *
+ * The scales are two questions, and a converter with one reference has one answer to both:
+ * which part an input is of the board's supply, and its voltage, whose greatest count
+ * stands for smlm_analog_full_scale.
  */
+typedef enum smlm_analog_scale {
+	SMLM_ANALOG_PART,
+	SMLM_ANALOG_VOLTS
+} smlm_analog_scale_t;
+
 void		smlm_analog_claim(uint32_t input);
-[[nodiscard]] uint32_t	smlm_analog_count(uint32_t input);
+[[nodiscard]] uint32_t	smlm_analog_count(uint32_t input,
+		    smlm_analog_scale_t scale);
 extern const uint32_t	smlm_analog_greatest;
 
 /* The board's: the voltage of the greatest count, in microvolts. */

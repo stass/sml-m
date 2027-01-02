@@ -161,14 +161,17 @@ function below(): string {
 }
 
 // What the board itself has at a pin, and what to keep away from it.
-function note({ printed }: Spot, { also, pair, wave }: Facts): string | undefined {
+function note({ printed }: Spot, { also, pair, wave, isAnalog }: Facts): string | undefined {
   const column = also?.startsWith("COL") ? Number(also.slice(3)) : undefined;
-  if (column !== undefined) return `It is the ${COUNTS[column - 1]} column of the LEDs too, ${also}: leave it free in a program that lights them`;
+  if (column !== undefined) {
+    const knob = isAnalog ? ". It can read a knob" : "";
+    return `It is the ${COUNTS[column - 1]} column of the LEDs too, ${also}: leave it free in a program that lights them${knob}`;
+  }
   if (/^P\d/.test(also ?? "")) return `It reads false while it is pressed. ${also} at the edge is the same pin`;
   if (also !== undefined) return `It is the button ${also} too, which joins it to ground: nothing else belongs here`;
   if (pair !== undefined) return "A resistor of the board holds it high. Keep it for parts on I2C";
   if (RINGS.includes(printed)) {
-    const waves = `It can dim a light or turn a servo${wave!.length === 0 ? "" : `, but not beside ${wave!.join(" or ")}`}`;
+    const waves = `It can read a knob, and dim a light or turn a servo${wave!.length === 0 ? "" : `, but not beside ${wave!.join(" or ")}`}`;
     return `A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides. ${waves}`;
   }
   return undefined;

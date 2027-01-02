@@ -565,7 +565,7 @@ test_recorder(const smlm_unit_t *unit)
 static void
 test_table(void)
 {
-	uint32_t buses = 0, spi = 0, recorders = 0, waves = 0;
+	uint32_t buses = 0, spi = 0, recorders = 0, waves = 0, voltages = 0;
 	uint32_t receivers[CONTACTS] = { 0 }, senders[CONTACTS] = { 0 };
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
@@ -609,6 +609,11 @@ test_table(void)
 		}
 		CHECK(unit->pin_count == 1 && !unit->firmware);
 		CHECK(unit->pins[0] == contacts[contact].pad);
+		/* test_voltages.c has what these answer. */
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Analog_input]) {
+			voltages++;
+			continue;
+		}
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output]) {
 			test_output(entry, contacts[contact].pad);
 			outputs[contact]++;
@@ -627,7 +632,8 @@ test_table(void)
 		CHECK(receivers[i] == inputs[i] * outputs[i]);
 		CHECK(senders[i] == inputs[i] * outputs[i]);
 	}
-	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1 && recorders == 1 && waves == 4);
+	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1 && recorders == 1 &&
+	    waves == 4 && voltages == 6);
 	puts("the table");
 }
 

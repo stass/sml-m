@@ -119,7 +119,8 @@ test("the sentences of the micro:bit's page are true of it", () => {
     assert.deepEqual([isOutput, pulls.includes("up"), pulls.includes("none"), hasPulses, serial.map(({ is }) => is)],
       isButton ? [false, true, false, false, []] : [true, true, true, true, ["sends", "receives"]], name);
     assert.deepEqual(wave, { P0: [], P1: [], P2: ["SPEAKER"] }[name], `${name}: the waves of the three rings`);
-    assert.deepEqual([isAnalog, isStrip], [false, false], `${name}: no voltage and no strip`);
+    assert.equal(isAnalog, ["P0", "P1", "P2", "P3", "P4", "P10"].includes(name), `${name}: whether it measures a voltage`);
+    assert.equal(isStrip, false, `${name}: no strip`);
   }
   assert.ok(facts.get("P0").serial.every(({ line }) => line === 1), "one serial line");
 });
@@ -168,6 +169,7 @@ const REFUSED = {
     { line: 'motion = { at = "P5", pull = "none" }', type: "Pin.input" },
     { line: 'sensor = { at = "PULSES", line = "P11" }', type: "Pulse.line" },
     { line: 'servo = "P8"', type: "Pwm.output" },
+    { line: 'knob = "P8"', type: "Analog.input" },
   ],
   tdeck: [
     { line: 'command = { at = "SCREEN_DC", end = "low" }', type: "Pin.output" },
@@ -185,7 +187,7 @@ function typedOn(edge) {
 }
 
 test("a page's table of lines has lines that the pins have, and the Pico's is for the Pico 2 too", () => {
-  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 11]]) {
+  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 12]]) {
     assert.equal(typed.length, count);
     const lines = new Map(offered(edge).map(({ line, type }) => [line, type]));
     for (const [line, type] of typed) assert.equal(lines.get(line), type, `${edge.name}: ${line}`);

@@ -49,6 +49,18 @@
 	ROW(P16, "P16", 1 * 32 + 2)
 
 /*
+ * The contacts whose voltage is measured, ROW(id, printed, input), by the converter's
+ * number of each.
+ */
+#define	SMLM_MICROBIT_VOLTAGES(ROW)	\
+	ROW(P0, "P0", 0)	\
+	ROW(P1, "P1", 1)	\
+	ROW(P2, "P2", 2)	\
+	ROW(P3, "P3", 7)	\
+	ROW(P4, "P4", 4)	\
+	ROW(P10, "P10", 6)
+
+/*
  * The pads that make waves.  P2 and the speaker have one unit, and one of them has a wave
  * at a time.
  */

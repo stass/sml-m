@@ -80,6 +80,15 @@ smlm_zephyr_pulse_reaches(uint32_t pad)
  */
 enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 
+/*
+ * The converter: what its greatest count has, the voltage of that count on the scale of
+ * volts, and the pad of an input, of which the chip has the first four behind one another
+ * and the last four.
+ */
+enum { SMLM_ZEPHYR_ANALOG_BITS = 12, SMLM_ZEPHYR_ANALOG_FULL_MV = 3600 };
+#define	SMLM_ZEPHYR_ANALOG_PAD_OF(input)	\
+	((input) < 4 ? 0 * 32 + 2 + (input) : 0 * 32 + 24 + (input))
+
 /* What the thread that measures takes of the memory of a program that has it. */
 enum { SMLM_ZEPHYR_TEMPERATURE_PLACE = 1024 };
 

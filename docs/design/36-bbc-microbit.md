@@ -194,14 +194,14 @@ A wave that was left under `hold` goes on until the chip starts again. No engine
 
 **`read` is a part of the supply, and `microvolts` is measured against the chip's own reference.** The supply of this board is no constant: 3.3 V from the cable, and less from two batteries. The chip can hold a voltage against either [H87, 6.21.1], and each of the kind's two scales has the one that makes it true:
 
-- *`read`* against the supply: a knob between `3V` and `GND` reaches 65535 at its end whatever feeds the board. The makers' own runtime measures so [H107].
+- *`read`* against the supply: a knob between `3V` and `GND` reads the same whatever feeds the board. The makers' own runtime measures so [H107].
 - *`microvolts`* against the reference of 0.6 V inside the chip, with a full scale of 3.6 V, which no contact may reach. A sensor that answers in volts reads the same on a battery as on the cable. Against a supply that is taken for 3.3 V it would read a fifth too much on batteries that are half empty.
 
-Both have an error of up to 3 % from the chip [H87, 6.21.8], and the answer has 12 bits, of which about 9 are steady.
+Both have an error of up to 3 % from the chip [H87, 6.21.8]: a knob at its end reads 65535, or up to three hundredths less. The offset at `GND` is stated for a converter that has calibrated itself, which this driver does not ask for: it would be a wait and a state at the start for what is expected to be a few counts of 4,096. The board's first run measures it (tracker `microbit_sound_first_run`). The answer has 12 bits, of which about 9 are steady.
 
 **What may be joined.** The converter takes the voltage for 10 µs, which serves a source of up to 100 kilohms [H87, Table 42]. A ring has a resistor of 10 megohms to the supply, so an open ring reads some high number and not 0, and a source of 100 kilohms reads up to 1 % high. The other three have none, and read anything while nothing is joined.
 
-**The driver is ours here too.** Section 30's asks Zephyr for a conversion of a channel that was prepared at the start; six inputs, each against two references, are twelve, and the chip has eight channels [H87, 6.21]. With the registers a read prepares the one channel that it uses, starts the converter, looks at its two events with a bound on both together, and turns it off. That is a wait for a time which the chip fixes, as sections 11 and 29 have it, about 14 µs, with no interrupt, no signal and two bytes of memory, where Zephyr's driver keeps about 300. A handler of the radio's only makes it longer: an event stays until it is looked at, and the bound counts looks and not time. A converter that stops answers 0 behind the bound, and is turned off as after any read.
+**The driver is ours here too.** Section 30's asks Zephyr for a conversion of a channel that was prepared at the start; six inputs, each against two references, are twelve, and the chip has eight channels [H87, 6.21]. With the registers a read prepares the one channel that it uses, starts the converter, looks for its events with a bound on them together, stops it, and turns it off. That is a wait for a time which the chip fixes, as sections 11 and 29 have it, about 14 µs, with no interrupt, no signal and two bytes of memory, where Zephyr's driver keeps about 300. A handler of the radio's only makes it longer: an event stays until it is looked at, and the bound counts looks and not time. A converter that has stopped answers 0 behind the bound, after some 200 µs, and is turned off as after any read.
 
 ## The LEDs
 
@@ -230,7 +230,7 @@ The kernel counts 32,768 ticks a second, as on the Dongle (section 32, "The cloc
 
 ## Memory
 
-A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes. What the two have, in KiB:
+A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes and the converter two. What the two have, in KiB:
 
 | | Without the radio | With it |
 |---|---|---|
@@ -238,7 +238,7 @@ A firmware is linked with a fixed arena for the engine, which was the most that 
 | Zephyr, the port and the console | 15.6 | 40.4 |
 | The engine's arena | 111 | 86 |
 | Nobody's | 1.4 | 1.6 |
-| Flash of the firmware | 194 | 301 |
+| Flash of the firmware | 195 | 302 |
 | A program's image, at most | 164 | 164 |
 
 A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").

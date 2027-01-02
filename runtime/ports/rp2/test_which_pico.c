@@ -99,12 +99,13 @@ smlm_rp2_analog_off(void)
  * kilohms, and on a Pico W 10 kilohms to ground; and the pull-up to 3.3 V.
  */
 uint32_t
-smlm_analog_count(uint32_t input)
+smlm_analog_count(uint32_t input, smlm_analog_scale_t scale)
 {
 	const double behind = board.is_pico_w ? 10 : 200.0 / 3;
 	const double open = board.is_pico_w ? 0 : board.supply_mv / 3.0;
 	double mv = open;
 
+	(void)scale;
 	need(input == SENSE - 26 && converter_on, "no conversion");
 	need(driven[SELECT] && !high[SELECT], "GPIO 25 is not low");
 	need(now >= changed + SETTLED_US, "the divider has not settled");

@@ -4526,9 +4526,10 @@ Run from repo root.
   a pulse of the period or more leaves the unit's period as it is. Two entries at once, or
   one line w/ its values, against a table: `runtime/test/load_two.h` (`smlm_load_two`, `smlm_load_needs`).
   `Analog.input`: `ports/pins/analog_driver.c` (both scales = one function,
-  `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` +
-  `smlm_analog_greatest`; a board's file has its reference,
-  `smlm_analog_full_scale`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look, each word
+  `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` (told which scale is
+  asked for) + `smlm_analog_greatest`; a board's file has the voltage of the greatest count,
+  `smlm_analog_full_scale`. Of the micro:bit: `zephyr/glue/boards/nrf_saadc.c` (registers, polled, a reference for each
+  scale; `CONFIG_SMLMICRO_VOLTAGES`, w/o Zephyr's `ADC`), rows `SMLM_MICROBIT_VOLTAGES`, host test `zephyr_voltages`. RP2040 + RP2350: `rp2/analog.c`, a counted wait, one look, each word
   w/ the temperature sensor's bias (`ON_BITS`); `smlm_rp2_converted` tells a failed conversion from a count
   of 0; registers on QEMU: `rp2350/test_analog_block.c`.
   Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails; on a Pico

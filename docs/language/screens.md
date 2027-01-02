@@ -408,7 +408,7 @@ with a reading in the place of the second.
 
 ## A graph
 
-This needs a board with an analog input, such as the Pico. The micro:bit has none in SML/M yet.
+This needs a board with an analog input, such as the Pico, or the micro:bit at one of its rings.
 
 A graph is a column for each reading, side by side. This program shows the last 64 readings of a
 potentiometer, the newest at the right, with a bar under them and the heart once at the start. The

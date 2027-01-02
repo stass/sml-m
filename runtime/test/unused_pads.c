@@ -49,8 +49,9 @@ smlm_analog_claim(uint32_t input)
 }
 
 uint32_t
-smlm_analog_count(uint32_t input)
+smlm_analog_count(uint32_t input, smlm_analog_scale_t scale)
 {
+	(void)scale;
 	(void)input;
 	abort();
 }

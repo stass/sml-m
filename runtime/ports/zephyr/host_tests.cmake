@@ -397,8 +397,10 @@ set_tests_properties(zephyr_dongle_seed_recorder_forgotten PROPERTIES
 add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
     ${smlm_zephyr_dir}/app.c ${smlm_zephyr_dir}/port.c
     ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/host/no_waves.c
+    ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/host/no_converter.c
     ${smlm_zephyr_dir}/microbit/board.c ${smlm_zephyr_dir}/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
@@ -415,28 +417,35 @@ smlm_zephyr_without_spi(zephyr_microbit)
 smlm_zephyr_without_pulses(zephyr_microbit)
 add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 
-# Its waves, from the table to the registers of the chip's units, over a model of them.  The
-# seeds: a new period written to a unit that runs, a pad that an end leaves with the unit, and a
-# handler that comes in the middle of a call.
-function(smlm_zephyr_waves_test name)
-	add_executable(${name} ${smlm_zephyr_dir}/host/test_waves.c
-	    ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/glue/boards/nrf_waves.c
+# A test of the board's table that goes as far as the registers of one part of the chip, over
+# a model of that part.
+function(smlm_zephyr_microbit_test name)
+	add_executable(${name} ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/analog.c
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/microbit/board.c
 	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/serial_line.c
 	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/host/no_line.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_no_temperature})
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/host
 	    ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/test)
-	target_compile_definitions(${name} PRIVATE SMLM_FAKE_WAVES SMLM_ZEPHYR_SERIAL ${ARGN})
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SERIAL ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_container_samples smlm_test_base smlmicro
 	    smlm_tables smlm_kinds smlm_bus smlm_serial)
 	smlm_zephyr_without_spi(${name})
 	smlm_zephyr_without_pulses(${name})
 	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+# The waves.  The seeds: a new period written to a unit that runs, a pad that an end leaves
+# with the unit, and a handler that comes in the middle of a call.
+function(smlm_zephyr_waves_test name)
+	smlm_zephyr_microbit_test(${name} SMLM_FAKE_WAVES ${ARGN})
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_waves.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_waves.c ${smlm_zephyr_dir}/host/no_converter.c)
 endfunction()
 smlm_zephyr_waves_test(zephyr_waves)
 smlm_zephyr_waves_test(zephyr_waves_seed_period_at_once SMLM_ZEPHYR_SEED_PERIOD_AT_ONCE)
@@ -448,6 +457,20 @@ set_tests_properties(zephyr_waves_seed_period_at_once PROPERTIES
     PASS_REGULAR_EXPRESSION "a pad given to a unit that is on")
 set_tests_properties(zephyr_waves_seed_pad_kept PROPERTIES
     PASS_REGULAR_EXPRESSION "!is_waving.P0. && pins")
+
+# The voltages.  The seeds: volts held against the supply, and a wait with no end.
+function(smlm_zephyr_voltages_test name)
+	smlm_zephyr_microbit_test(${name} SMLM_FAKE_CONVERTER ${ARGN})
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_voltages.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_saadc.c ${smlm_zephyr_dir}/host/no_waves.c)
+endfunction()
+smlm_zephyr_voltages_test(zephyr_voltages)
+smlm_zephyr_voltages_test(zephyr_voltages_seed_one_reference SMLM_ZEPHYR_SEED_ONE_REFERENCE)
+smlm_zephyr_voltages_test(zephyr_voltages_seed_waits SMLM_ZEPHYR_SEED_WAITS_FOR_GOOD)
+set_tests_properties(zephyr_voltages_seed_one_reference PROPERTIES
+    PASS_REGULAR_EXPRESSION "is_near.microvolts")
+set_tests_properties(zephyr_voltages_seed_waits PROPERTIES
+    PASS_REGULAR_EXPRESSION "a wait for good")
 
 # The Bangle.js 2's table, and its firmware's own program over it, whose image is the
 # compiler's, so make app-images runs that part.  The seeds: a sign at another pad; and a
@@ -976,10 +999,11 @@ function(smlm_zephyr_ready_test name board chip board_name)
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
 		target_link_libraries(${name} PRIVATE smlm_advertisement)
 	endif()
-	if(board STREQUAL "nrf54l15")
+	if(NOT board STREQUAL "nrf52840dongle")
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
-	else()
+	endif()
+	if(NOT board STREQUAL "nrf54l15")
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_line.c
 		    ${smlm_zephyr_dir}/serial_line.c)
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SERIAL)
@@ -1298,7 +1322,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_saadc.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
@@ -1329,7 +1353,8 @@ set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES
 # board has here, and its own in table_drivers_BOARD, with table_switches_BOARD.
 set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/recorder.c
     ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/host/no_line.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_dir}/analog.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature})
 set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES)
 set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/host/no_i2s.c

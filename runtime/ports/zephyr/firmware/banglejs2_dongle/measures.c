@@ -40,6 +40,7 @@
 
 #include <mdk/nrf.h>
 
+#include "analog.h"
 #include "board.h"
 #include "on_dongle.h"
 #include "smlm_zephyr.h"
@@ -56,8 +57,10 @@ uint32_t	__wrap_lll_preempt_calc(struct ull_hdr *ull, uint8_t ticker,
 		    uint32_t at);
 uint32_t	__real_radio_is_ready(void);
 uint32_t	__wrap_radio_is_ready(void);
-uint32_t	__real_smlm_analog_count(uint32_t input);
-uint32_t	__wrap_smlm_analog_count(uint32_t input);
+uint32_t	__real_smlm_analog_count(uint32_t input,
+		    smlm_analog_scale_t scale);
+uint32_t	__wrap_smlm_analog_count(uint32_t input,
+		    smlm_analog_scale_t scale);
 int		__real_z_impl_k_poll_signal_raise(struct k_poll_signal *signal,
 		    int result);
 int		__wrap_z_impl_k_poll_signal_raise(struct k_poll_signal *signal,
@@ -193,7 +196,7 @@ __wrap_z_impl_k_poll_signal_raise(struct k_poll_signal *signal, int result)
 }
 
 uint32_t
-__wrap_smlm_analog_count(uint32_t input)
+__wrap_smlm_analog_count(uint32_t input, smlm_analog_scale_t scale)
 {
 	uint32_t begun, count, left;
 
@@ -207,7 +210,7 @@ __wrap_smlm_analog_count(uint32_t input)
 	converter.ended = false;
 	converter.asked = true;
 	begun = DWT->CYCCNT;
-	count = __real_smlm_analog_count(input);
+	count = __real_smlm_analog_count(input, scale);
 	left = DWT->CYCCNT;
 	converter.asked = false;
 	converter.reads++;
