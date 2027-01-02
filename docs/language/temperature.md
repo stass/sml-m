@@ -8,6 +8,7 @@ degree below zero.
 |---|---|---|---|
 | nRF54L15-PDK, firmware built with Zephyr | `TEMPERATURE` | 0.25 °C | 5 °C, or 7 °C below -20 °C and above 70 °C |
 | nRF52840 Dongle | `TEMPERATURE` | 0.25 °C | not known: read on the board, and compared with no thermometer |
+| BBC micro:bit V2 | `TEMPERATURE` | 0.25 °C | not known: compared with no thermometer |
 | Raspberry Pi Pico and Pico W | `TEMPERATURE` | 0.5 °C | many degrees: see [below](#on-a-pico-it-shows-a-change) |
 | Raspberry Pi Pico 2 | `TEMPERATURE` | 0.5 °C | many degrees, in the same way |
 

@@ -11,7 +11,7 @@ for the edge. **A program writes `P0` for the ring 0**, and the other names as s
 | A name on a pale ground | For your program: a contact, a button, the motion sensor |
 | A name on red | It gives power. Look twice before you clip a wire there |
 | `GND` | Ground. It closes every circuit |
-| A name in a broken line | A contact to leave free, or a part that SML/M does not use yet |
+| A name in a broken line | A contact to leave free |
 | `COL1` to `COL5`, `A`, `B` | The LEDs or a button are on this contact too |
 | `SDA`, `SCL` | The two wires of I2C, for screens and sensors |
 | `SCK`, `MOSI`, `MISO` | The clock, the data out and the data in of SPI |
@@ -25,6 +25,40 @@ joined to nothing.
 
 It is for the V2, which has a speaker, a gold logo and notches at its rings. The V1 has too little memory.
 
+## What is on the board
+
+Nothing is wired unless the table says so. [The first program](#the-first-program) says how to put SML/M on the board and
+run an example; for another one, write its name in the place of `heart`.
+
+| On the board | A program can | Run | With your hands | More |
+|---|---|---|---|---|
+| 25 red LEDs | Show letters and pictures | `heart` | Watch, then change the text | [A heart on the LEDs](#a-heart-on-the-leds) |
+| Buttons A and B | Tell whether each is pressed | `snake_leds` | A turns the snake left, B right | [A snake](#a-snake) |
+| Speaker | Play notes, sweeps and alarms | `tune`, with [one word changed](#a-tune-from-the-boards-own-speaker) | Listen | [Notes](#a-tune-from-the-boards-own-speaker), [sweeps](#sweeps-and-alarms-from-the-same-speaker) |
+| Microphone | Say how loud it is, and wait for a loud noise | `clap` | Join an LED to ring 0, and clap | [How loud it is](language/microphone.md) |
+| Microphone and speaker | Record what you say, and play it | `say_again` | Speak while the ear shows. A says it again, B listens anew | [Record what you say](language/recording.md) |
+| Gold logo, and rings 0, 1, 2 | Feel a finger | `touch` | Join an LED to ring 0, and touch the logo | [A touch](language/touch.md) |
+| Motion sensor | Feel how the board is held and moved | `marble`, `roll` | Tilt the board | [A marble](#a-marble-that-rolls), [a game](language/games.md#a-game-that-you-tilt-on-the-microbit) |
+| Compass | Tell where north is | `needle` | Turn the board over and over until a needle shows, then turn it under the needle | [Where north is](language/compass.md) |
+| LEDs, as a light sensor | Tell how bright it is | `night_light` | Cover the LEDs with your hand | [How bright it is](language/light-level.md) |
+| Chip temperature | Read how warm the chip is, not the room | `thermometer`, `beacon` | Connect with a phone or a computer (`beacon` is only heard) | [Temperature](language/temperature.md), [Bluetooth](#programs-with-bluetooth) |
+| Bluetooth, to a phone | Offer values to read, and take what is written | `battery`, `remote` | Connect with a phone or a computer. `remote` needs an LED at ring 0 | [Programs with Bluetooth](#programs-with-bluetooth) |
+| Bluetooth, to boards | Send texts and numbers | `hearts`, on two boards | Press A on one, and a heart shows on the other | [Messages](language/radio.md) |
+| Bluetooth, to boards | Send your voice | `voice_messages`, on two boards | Hold A, speak, let go. B says the last message again | [Your voice](language/voice.md), [tutorial](tutorials/voice-messages-on-a-microbit.md) |
+| Rings 0, 1, 2 | Blink or dim an LED, read a knob, turn a servo | `blink`, `dimmer`, `knob` | Clip the parts to the rings | [Blink](#blink-an-led-at-ring-0), [knobs and servos](#a-knob-that-dims-a-light-or-turns-a-servo) |
+
+## Who can hear you, and the red light
+
+**Anybody nearby with such a board can hear your messages and voices, keep them, and send you their own.** There is no
+key. A [group number](language/radio.md#your-own-group) keeps neighbors apart, and it is no lock. Send nothing that a
+stranger must not hear.
+
+**The red light beside the hole of the microphone means that the microphone is listening.** It comes on when a program first
+asks the microphone, and stays on until the program lets it rest or ends.
+
+To build the voice messenger step by step, read
+[Send your voice from one micro:bit to another](tutorials/voice-messages-on-a-microbit.md).
+
 ## Each contact
 
 Every contact with a `P` but `P5`, `P11` and `P12` can switch a light, read a button, hear a sensor that answers in pulses, and
@@ -34,8 +68,11 @@ be either end of a serial line. A program has one line that sends and one that r
 notes. Three of these four go at once: ring 2 or the speaker. A program that asks for a wave on both is refused, and ring 2
 still does all the rest beside a tune.
 
+**A ring that feels a finger is nothing else in the same program:** `TOUCH0` and `P0` are one piece of gold.
+
 **`P0`, `P1`, `P2`, `P3`, `P4` and `P10` measure a voltage**, as of a knob. The LEDs need the last three, so in a program
-that lights them the knob is on a ring. A ring with nothing joined to it reads some high number, and not 0.
+that lights them the knob is on a ring. A ring with nothing joined to it reads some high number, and not 0. A program that
+listens with the microphone measures no voltage: the chip has one part for both, and `smlm run` refuses such a program.
 
 ### The edge, from the left
 
@@ -63,18 +100,6 @@ that lights them the knob is on a ring. A ring with nothing joined to it reads s
 | **P20** | I2C, SDA, with `P19` | A resistor of the board holds it high. Keep it for parts on I2C |
 | **GND**, a large ring | | Ground. Each part needs a way to it |
 
-### The board's own parts
-
-| Part | The line for it | What to know |
-|---|---|---|
-| **25 LEDs** | `row = "ROW2"` and `column = "COL4"` and `row1 = "ROW1"` | An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten, and tells how bright it is |
-| **A** | `button = { at = "A", pull = "up" }` | It reads false while it is pressed. P5 at the edge is the same pin |
-| **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
-| **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
-| **logo** | `logo = "LOGO"` | It feels a finger, and nothing has to be wired. The rings 0, 1 and 2 do too, as `TOUCH0`, `TOUCH1` and `TOUCH2` |
-| **microphone** | `microphone = "MICROPHONE"` | It says how loud it is, by the library microphone, and nothing has to be wired. Its red light is on while it listens. Beside it no contact measures a voltage |
-| **speaker** | `speaker = "SPEAKER"` | It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave |
-
 ## What to write for it
 
 The [project file](language/project-file.md) has one line for each thing that the program uses. The name before the `=`
@@ -83,23 +108,27 @@ is yours.
 | You join | The line, under `[devices]` | Its type in the program | More |
 |---|---|---|---|
 | A light, a relay module made for 3.3 V | `light = "P0"` | `Pin.output` | [Every device](language/every-device.md#pins) |
-| The button A, and nothing | `button = { at = "A", pull = "up" }` | `Pin.input` | [Buttons](language/buttons.md) |
+| Nothing: button A or B, false while pressed | `button = { at = "A", pull = "up" }`, or `at = "B"` | `Pin.input` | [Buttons](language/buttons.md) |
 | A button of your own | `button = { at = "P1", pull = "up" }` | `Pin.input` | The same page |
 | A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
 | A knob (a potentiometer), a joystick | `knob = "P1"` | `Analog.input` | [Reading a voltage](language/analog.md) |
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
+| Nothing: the 25 LEDs | `row1 = "ROW1"` to `row5`, and `col1 = "COL1"` to `col5` | `Pin.output` | [A heart on the LEDs](#a-heart-on-the-leds) |
+| Nothing: the motion sensor | `imu = { at = "INTERNAL", address = 0x19 }` | `I2c.device` | [A marble that rolls](#a-marble-that-rolls) |
+| Nothing: the compass, with the motion sensor | `magnet = { at = "INTERNAL", address = 0x1E }` | `I2c.device` | [Where north is](language/compass.md) |
+| Nothing: the chip's temperature | `sensor = "TEMPERATURE"` | `Temperature.sensor` | [Temperature](language/temperature.md) |
+| Nothing: messages from board to board | `radio = "RADIO"` | `Radio.radio` | [Messages](language/radio.md) |
+| Nothing: voices from board to board | `voice = "RADIO"` | `Voice.radio` | [Your voice](language/voice.md) |
 | Nothing: the board's own microphone | `microphone = "MICROPHONE"` | `Samples.input` | [How loud it is](language/microphone.md) |
 | Nothing: a finger on the gold logo | `logo = "LOGO"` | `Touch.pad` | [A touch](language/touch.md) |
-| Nothing: how bright it is, by the LEDs | `row1 = "ROW1"` | `Light.row` | [How bright it is](language/light-level.md), with the other nine pins of the LEDs |
 | A finger, or a wire or a fruit, at a ring | `ring = "TOUCH1"` | `Touch.pad` | The same page |
+| Nothing: how bright it is, by the LEDs | `row1 = "ROW1"` | `Light.row` | [How bright it is](language/light-level.md) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
 | A part that sends on a serial line, such as a GPS module | `gps = "P1"` | `Stream.reader` | [Serial lines](language/serial.md) |
 | A part that hears a serial line | `printer = "P2"` | `Stream.writer` | The same page |
-
-The temperature of the chip itself is `"TEMPERATURE"`, with [a page of its own](language/temperature.md).
 
 ## What can break the board
 
@@ -155,27 +184,10 @@ from the beginning.
 **Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet, heard its speaker, nor tried its microphone.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by eye; which
-way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; and the
+way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; a touch;
+the compass; the light by the LEDs; a recording; `hearts` and `voice_messages` between two boards; and the
 drive that takes the file, since ours was written with a debugger's program over the same cable.
 [The list](tried.md) has the rest.
-
-## Projects
-
-Each is a program in SML/M's directory. The first six run with the heart's commands and another name; what the
-others need besides is said with each below.
-
-| Project | What it does | You need beside the board |
-|---|---|---|
-| [`heart`](#a-heart-on-the-leds) | Letters run over the LEDs, and a heart stays | Nothing |
-| [`marble`](#a-marble-that-rolls) | A dot rolls as you tilt the board | Nothing |
-| [`needle`](#a-needle-that-points-north) | A compass needle, once you turned the board over and over | Nothing |
-| [`night_light`](#a-lamp-that-lights-in-the-dark) | The LEDs light when the room is dark | Nothing |
-| [`roll`](language/games.md#a-game-that-you-tilt-on-the-microbit) | A game that you tilt | Nothing |
-| [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
-| [`tune`](#a-tune-from-the-boards-own-speaker) | The speaker plays a chime | Nothing |
-| [`blink`](#blink-an-led-at-ring-0) | An LED at ring 0 blinks | An LED, a resistor, two clips |
-| [`thermometer`, `beacon`, `battery`](#programs-with-bluetooth) | A phone or a computer hears the board | A phone |
-| [`remote`](#programs-with-bluetooth) | A phone switches a light | A phone, and an LED at ring 0 |
 
 ## A heart on the LEDs
 
@@ -204,15 +216,6 @@ An LED is on or off; there is no half. To use the LEDs in another program, copy 
 `name = "screen"` is what the program calls `Services.screen`.
 
 While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free.
-
-## A lamp that lights in the dark
-
-The LEDs can also tell how bright it is. `examples/night_light` lights all 25 when the room is dark, or when your hand is over
-them. [How bright it is](language/light-level.md) explains it, and has a program that says the number, by which you find what is
-dark in your room. Nobody has tried either on a board yet.
-
-The process of the LEDs is `Grid.scanWithLight` there, in the place of `Grid.scan`, and `Grid.light (Services.screen, self)`
-gives `SOME` of a number from 0 to 255.
 
 ## A marble that rolls
 
@@ -316,7 +319,7 @@ libraries = ["tone"]
 speaker = { at = "SPEAKER", end = "low" }
 ```
 
-- It plays one note at a time. Two notes at once, a voice and recorded sound are not possible yet.
+- It plays one note at a time. Two notes at once are not possible.
 - `Tone.melody` returns when the tune is over. The program's other processes go on beside it, the one that lights the LEDs too:
   the chip makes the sound by itself.
 - `Tone.set (speaker, 440)` starts a note and returns at once, so a game beeps from its loop, with one more line for each
@@ -325,7 +328,7 @@ speaker = { at = "SPEAKER", end = "low" }
 - A lamp, a servo or a buzzer of your own goes to ring 0 or 1 meanwhile. At ring 2 they want the part of the chip that
   the speaker has.
 
-[Playing a tune](language/tones.md) has the rest. A chime of nine notes was heard from a real board.
+[Playing a tune](language/tones.md) has the rest.
 
 ## Sweeps and alarms from the same speaker
 
@@ -358,55 +361,7 @@ fun main (given as {speaker : Sound.speaker, a : Pin.input, b : Pin.input}) =
 - Such a sound takes 5 KB of the program's memory, and a note takes none.
 - The program's other processes go on beside it, as the one that lights the LEDs. Ring 2 gives up its wave here too.
 
-[Sounds](language/sounds.md) has the rest. A recorded sentence was heard from a micro:bit, and none of these sounds yet, nor does anybody know how loud they are there.
-
-## A clap that turns on a lamp
-
-The microphone is beside the logo, on the back. [How loud it is](language/microphone.md) has a program that says how
-loud it is around the board, and one whose lamp at ring 0 follows your claps. Nobody has tried either on a board yet.
-
-- The red light on the front, beside the hole of the microphone, is on exactly while a program listens.
-- A program that listens cannot measure a voltage at a contact too. The chip has one part for both, and `smlm run` refuses
-  such a program.
-
-## A touch that turns on a lamp
-
-The gold logo and the rings feel a finger. [A touch on the micro:bit](language/touch.md) has a program whose lamp at ring 0
-goes on with one touch of the logo and off with the next, `examples/touch`, and one that waits for a finger at ring 1. Nobody
-has tried either on a board yet.
-
-- A ring that feels a finger is nothing else in the same program: `TOUCH0` and `P0` are one piece of gold.
-- Everything that is not on that ring goes on beside a touch: the microphone, the speaker, the LEDs, a radio.
-
-## The board says what you said
-
-With nothing wired, `examples/say_again` listens for four seconds, and then button A says it again.
-[Record what you say](language/recording.md) has the program and how long a recording may be. Nobody has tried it on a board
-yet.
-
-## A needle that points north
-
-With nothing wired, `examples/needle` makes the LEDs a compass needle. First they say `TURN ME`: take the board in your hand
-and turn it over and over, in every direction, until the ring gives way to a needle. Then it points north while you turn
-the board under it. [Where north is](language/compass.md) has the program, and says what disturbs it. Nobody has tried it
-on a board yet.
-
-## A heart on somebody else's board
-
-Load `examples/hearts` onto two boards, press A on one, and a heart appears on the other for a second. Nothing
-is paired: every micro:bit nearby that runs the program shows the heart.
-[Messages from board to board](language/radio.md) has the rest, and a program for an nRF52840 Dongle. Nobody has
-tried it on a board yet.
-
-- A micro:bit with MakeCode or MicroPython does not hear these messages.
-- Anybody nearby can hear them and send some. Put no secret in one.
-
-## Your voice on somebody else's board
-
-Load `examples/voice_messages` onto two boards. Hold A, speak, and let go, and the other board says it; B there says it once
-more. [Send your voice from one micro:bit to another](tutorials/voice-messages-on-a-microbit.md) makes it step by step, with
-the board drawn in the page. [Your voice on the other board](language/voice.md) has the program, and one that makes a
-Dongle say it again. Nobody has tried it on a board yet.
+[Sounds](language/sounds.md) has the rest.
 
 ## Blink an LED at ring 0
 
@@ -423,6 +378,44 @@ In `blink.toml` change the pin to `P0`, and type `smlm run`:
 [devices]
 led = "P0"
 ```
+
+## A knob that dims a light, or turns a servo
+
+A knob is a potentiometer: its middle leg goes to ring 1, and its outer legs to `3V` and `GND`. For the light, clip an
+LED with its resistor to ring 0, as for [blink](#blink-an-led-at-ring-0). Then:
+
+```sh
+cp -R examples/dimmer my_dimmer
+cd my_dimmer
+```
+
+In `dimmer.toml` change the two pins, and type `smlm run`:
+
+```toml
+[devices]
+knob = "P1"
+led = "P0"
+```
+
+For a servo in the place of the LED, its signal wire goes to ring 0. The servo has a supply of its own, whose ground
+joins `GND`:
+
+```sh
+cp -R examples/knob my_knob
+cd my_knob
+```
+
+In `knob.toml` change the two lines under `[devices]`:
+
+```toml
+libraries = ["servo"]
+
+[devices]
+knob = "P1"
+servo = { at = "P0", end = "low" }
+```
+
+[Reading a voltage](language/analog.md) and [servos](language/motors.md#a-servo) have the rest.
 
 ## Programs with Bluetooth
 
@@ -454,10 +447,7 @@ heap_space_bytes = 4096
 | The board has | A program gets |
 |---|---|
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
-| A speaker | Notes, sweeps, rows of them, and what the microphone recorded |
-| A microphone | How loud it is, and recordings of some seconds |
-| LEDs that can measure how bright the room is | Nothing |
-| Messages from one micro:bit to another, by the maker's radio | Bluetooth alone |
+| Messages by the maker's own radio, as MakeCode and MicroPython send them | Nothing: SML/M's messages go by Bluetooth, and neither hears the other |
 
 ## When it does not work
 

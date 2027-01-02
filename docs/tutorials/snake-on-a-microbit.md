@@ -536,5 +536,5 @@ either, the cause is not your program, and [the same page](../microbit.md#when-i
   games](../language/games.md#the-snake-on-a-microbit) tells how.
 - [Lists, and values together](../language/the-language.md#lists) has more of what step 4 used.
 - [Processes and time](../language/processes.md) says all about mailboxes.
-- [The micro:bit's page](../microbit.md#projects) has more to make with the board: a heart, a marble that rolls as you
+- [The micro:bit's page](../microbit.md#what-is-on-the-board) has more to make with the board: a heart, a marble that rolls as you
   tilt it, and a thermometer that a phone can hear.
