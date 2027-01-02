@@ -6343,7 +6343,7 @@ Run from repo root.
   a passage that is no whole program, + the value of a pin, `pull`, `order`, `speed`, `end`
   (tracker `passages_of_part_pages`). A detector of motion on the desk (`examples/visitor`) = `COMES` in `desk.rb`, hands of `app_runner`
   whose first count is 0, so that the pin is low at the first look.
-* The pins on a board's page (`docs/pico.md`, `docs/pico2.md`, `docs/microbit.md`; `make check-pins`, part of `check-web`, 1.5 min; needs Node): its two tables +
+* The pins on a board's page (`docs/pico.md`, `docs/pico2.md`, `docs/microbit.md`, `docs/t-deck.md`; `make check-pins`, part of `check-web`, 1.5 min; needs Node): its two tables +
   `docs/pictures/BOARD_pins*.svg` are made from the board's table in C: `board_entries_BOARD` (`runtime/test/board_entries.c`)
   prints it -> `web/build/pins.ts` derives each pin's facts -> `web/build/pinout.ts` writes tables, pictures + the site's
   cards. Table in C or a drawing changed -> the check names the wanted files in `$BUILD/pins/wanted`: copy them in. Trap: not in
@@ -6352,8 +6352,8 @@ Run from repo root.
   the table's names it is for), `ways` in `pinout.ts` = the lines of any pin. Another board: such a file, a row in `edges` (`pinout.ts`), what prints its table +
   loads over it (`smlm_board_entries` + `smlm_pico_program` in `runtime/test/CMakeLists.txt`; a board of the Zephyr port: its name in the last `foreach` of
   `runtime/ports/zephyr/host_tests.cmake`), its names in `ENTRIES_OF` + `check-pins` (Makefile), the maker's pinout + sentences in `web/test/pins.mjs`.
-* What a page offers to a Pico, a Pico 2 or a micro:bit (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/board_pages.rb SMLMC
-  .../test/board_takes_BOARD examples WORK PAGE...`, 2 s): each program that `docs/pico.md`, `docs/microbit.md`, and for the Pico 2
+* What a page offers to a Pico, a Pico 2, a micro:bit or a T-Deck (`make check-end-to-end`; alone: `ruby compiler/test/end_to_end/board_pages.rb SMLMC
+  .../test/board_takes_BOARD examples WORK PAGE...`, 2 s): each program that `docs/pico.md`, `docs/microbit.md`, `docs/t-deck.md`, and for the Pico 2
   `docs/pico2.md`, `every-device.md` + `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
   it), is loaded over that board's table on the host by `board_takes_BOARD IMAGE...` (`runtime/test/board_takes.c`), since
   `smlmc` takes any pin; so is an output on each `GPn` + `LED` that their text names. Its seed = `"GP99"` for the first

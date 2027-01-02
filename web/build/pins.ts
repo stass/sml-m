@@ -88,6 +88,9 @@ export type Edge<C extends Contact = Contact> = {
   spot(contact: C): readonly [number, number, number, number];
 };
 
+// The kinds of which a pin's card, or the page of every board, tells by itself.
+const TOLD = ["Pin.output", "Pin.input", "Pwm.output", "ColorLed.strip", "Analog.input", "I2c.device", "Spi.device",
+  "Stream.reader", "Stream.writer", "Pulse.line", "Temperature.sensor"];
 const PAIR = ["SDA", "SCL"];
 const SPI = ["clock", "data out", "data in"];
 
@@ -117,6 +120,9 @@ export function factsOf(table: Table, { contacts, lights, every }: Pick<Edge, "c
   const unshown = plain.filter(({ name, pins: [number] }) => !byNumber.has(number!) && !lights.includes(name) && !taken.has(name));
   if (unshown.length > 0) refuse(`the page lacks contacts of the board: ${unshown.map(({ name }) => name).join(", ")}`);
 
+  const untold = table.filter(({ kind, name }) => !TOLD.includes(kind) && !taken.has(name));
+  if (untold.length > 0) refuse(`the page has no card for ${untold.map(({ kind, name }) => `${name}, a ${kind}`).join(", ")}`);
+
   // A pair has the names of its two contacts, or it is the only one and has any.
   const pairs = table.filter(({ kind, name }) => kind === "I2c.device" && !taken.has(name));
   const isFull = ({ name, pins }: Entry): boolean => pairs.length === 1 || name === pins.slice(0, 2).map(nameAt).join("/");
@@ -124,6 +130,10 @@ export function factsOf(table: Table, { contacts, lights, every }: Pick<Edge, "c
   if (odd !== undefined) refuse(`the page has no words for the pair ${odd.name}, whose name is not that of its contacts`);
   const buses = table.filter(({ kind, name }) => kind === "Spi.device" && !taken.has(name));
   if (buses.length > 1) refuse("the page has words for one SPI bus, and the board has more");
+  // Behind its wires an entry has the numbers of the chip's controllers.
+  const isUnseen = (wires: readonly string[]) => ({ pins }: Entry): boolean => pins.slice(0, wires.length).some((number) => !byNumber.has(number));
+  const unseen = [...pairs.filter(isUnseen(PAIR)), ...buses.filter(isUnseen(SPI))];
+  if (unseen.length > 0) refuse(`the page has no card for the bus ${unseen.map(({ name }) => name).join(", ")}`);
 
   // The names of the other entries of these kinds that have something behind them in common.
   const among = (entry: Entry): string[] => {

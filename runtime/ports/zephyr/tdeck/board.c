@@ -13,6 +13,9 @@
  * ball's button joins its pad to ground, so that pad has the pull up
  * alone.  The pad chooses the chip's loader at a reset as well, and no name of the table
  * makes it an output.
+ * LilyGO's picture of the T-Deck Plus gives three of the four ways other pads than its
+ * examples do.  The pads here are the examples', and on a T-Deck Plus each way came under its
+ * own name.
  *
  * INTERNAL is the I2C bus inside the board, which no contact has: it admits the keyboard's
  * address alone, and neither the touch panel's nor the microphones'.  The clock is the

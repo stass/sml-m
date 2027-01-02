@@ -98,8 +98,8 @@ const boards: readonly Page[] = [
   },
   {
     file: "docs/t-deck.md", at: "boards/t-deck/",
-    title: "LilyGO T-Deck: your own programs for its screen and keyboard",
-    description: "Put SML/M on a LilyGO T-Deck or T-Deck Plus and take it off again, and write programs for its screen, keyboard, trackball and speaker.",
+    title: "LilyGO T-Deck pinout: screen, keyboard, trackball, speaker",
+    description: "Each part of a LilyGO T-Deck or T-Deck Plus in one picture, with the line that gives it to a program. Then put SML/M on it, draw, and take it off again.",
   },
   {
     file: "docs/dongle.md", at: "boards/nrf52840-dongle/",

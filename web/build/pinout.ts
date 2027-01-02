@@ -10,10 +10,11 @@ import { basename, dirname, join } from "node:path";
 import { pico, pico2 } from "./pins_pico.ts";
 import { drawnProject, escaped } from "./paint.ts";
 import { microbit } from "./pins_microbit.ts";
+import { tdeck } from "./pins_tdeck.ts";
 import { factsOf, tableOf, type AllFacts, type Contact, type Edge, type Facts, type PageTable, type Way } from "./pins.ts";
 import { refuse } from "./refusal.ts";
 
-export const edges = [pico, pico2, microbit] as readonly Edge[];
+export const edges = [pico, pico2, microbit, tdeck] as readonly Edge[];
 
 // The names in a sentence.
 const listed = (names: readonly string[], last = "and"): string =>
@@ -126,7 +127,7 @@ function figure(edge: Edge, facts: AllFacts): string {
   const drawn = edge.above(facts, (contact, drawn) =>
     `<a href="#${contact.id}" aria-label="${escaped(contact.spoken)}">${drawn}</a>`);
   return `<div class="pins"><span id="closed"></span>${svg(edge, `The pins of the ${edge.name}, from above`, drawn, 'class="edge"').replace('role="img"', 'role="group"')}` +
-    `<div class="cards"><p class="ask">Press a pin: what you can join to it, and the line for your project file, come here.</p>` +
+    `<div class="cards"><p class="ask">Press a name: what it is for, and the line for your project file, come here.</p>` +
     `${edge.contacts.map((contact) => card(edge, contact, facts)).join("\n")}</div></div>`;
 }
 

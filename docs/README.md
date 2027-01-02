@@ -16,7 +16,7 @@ what is different here, and what that is good for. You need no board to read it.
 | Raspberry Pi Pico, Pico W | [The first blink](guide/1-first-blink.md), and [its pins](pico.md) |
 | Raspberry Pi Pico 2 | [The Pico 2, its pins first](pico2.md) |
 | BBC micro:bit V2 | [The micro:bit, its pins first](microbit.md) |
-| LilyGO T-Deck | [The T-Deck](t-deck.md) |
+| LilyGO T-Deck | [The T-Deck, its parts first](t-deck.md) |
 | Nordic nRF52840 Dongle | [The Dongle](dongle.md) |
 | Nordic nRF54L15-PDK | [The nRF54L15-PDK](nrf54l15.md) |
 

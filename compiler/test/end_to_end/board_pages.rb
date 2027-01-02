@@ -4,7 +4,7 @@
 
 # board_pages.rb SMLMC TAKES EXAMPLES WORK PAGE...
 #
-# Builds each program that a page offers to a Pico, a Pico 2 or a micro:bit, with the project file that
+# Builds each program that a page offers to a Pico, a Pico 2, a micro:bit or a T-Deck, with the project file that
 # the page prints for it, and loads it over that board's table (TAKES,
 # runtime/test/board_takes.c), and with them an output on each GP0, GP1 and so on, and on each
 # LED, that its text names in a code span, a table or a block.  So none of these is a contact
@@ -29,7 +29,7 @@ RADIO = /^\[bluetooth/
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
 # A contact of a project file, and one that no board has.
-CONTACT = /"(?:G?P\d+|A\d|LED|ROW\d|INTERNAL|TEMPERATURE|PULSES|I2C|SPI)"/
+CONTACT = /"(?:G?P\d+|A\d|LED|ROW\d|INTERNAL|TRACKBALL_\w+|SCREEN_\w+|BACKLIGHT|SPEAKER|TEMPERATURE|PULSES|I2C|SPI)"/
 NO_CONTACT = '"GP99"'
 REFUSED = /: no such entry$/
 # The form of the names that are a board's own, where a text has them as code or in a line.
@@ -85,6 +85,7 @@ end
 def against_program(page, name, project, text)
   wrong = against(name, project, text)
   return "#{page}, #{name}: #{BOARD} does not take it: #{wrong}#{project}" if wrong
+  return unless project.include?("[devices]")
 
   seeded = project.sub(CONTACT, NO_CONTACT)
   seen = seeded == project ? "no contact to change" : against("#{name}_seed", seeded, text)

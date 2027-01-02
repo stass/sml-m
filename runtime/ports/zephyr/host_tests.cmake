@@ -1288,30 +1288,34 @@ set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES
 
 # For the page of a board with a table here, as board_entries_pico and board_takes_pico are
 # for the Pico's (runtime/test/CMakeLists.txt): what prints the table as text, and what
-# loads a program over it.  Both have the drivers of the board's firmware.
+# loads a program over it.  Both have the drivers of the board's firmware: those that each
+# board has here, and its own in table_drivers_BOARD, with table_switches_BOARD.
+set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/recorder.c
+    ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/host/no_line.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature})
+set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES)
+set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/host/no_i2s.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+set(table_switches_tdeck SMLM_ZEPHYR_SPEAKER)
 function(smlm_zephyr_table_program name board)
 	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}
 	    ${smlm_zephyr_dir}/${board}/board.c ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/i2c.c
-	    ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/spi.c
-	    ${smlm_zephyr_dir}/recorder.c ${smlm_zephyr_dir}/pulse_samples.c
-	    ${smlm_zephyr_dir}/host/no_controllers.c ${smlm_zephyr_dir}/host/no_buses.c
-	    ${smlm_zephyr_dir}/host/no_line.c ${smlm_zephyr_dir}/host/no_pads.c
+	    ${smlm_zephyr_dir}/spi.c ${smlm_zephyr_dir}/host/no_controllers.c
+	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/host/no_pads.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
-	    ${smlm_zephyr_no_temperature})
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c ${table_drivers_${board}})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_zephyr_dir} ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
-	target_compile_definitions(${name} PRIVATE BOARD=smlm_board SMLM_ZEPHYR_SERIAL
-	    SMLM_ZEPHYR_SPI SMLM_ZEPHYR_PULSES)
+	target_compile_definitions(${name} PRIVATE BOARD=smlm_board SMLM_ZEPHYR_SPI
+	    ${table_switches_${board}})
 	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds smlm_bus
 	    smlm_serial smlm_slot)
 	set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/test)
 endfunction()
-foreach(board IN ITEMS microbit)
+foreach(board IN ITEMS microbit tdeck)
 	smlm_zephyr_table_program(board_entries_${board} ${board}
 	    ${PROJECT_SOURCE_DIR}/test/board_entries.c)
 	smlm_zephyr_table_program(board_takes_${board} ${board}

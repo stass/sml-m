@@ -18,8 +18,7 @@ import { test } from "node:test";
 import { edges, factsFrom, figuresOf, findings, waysOf } from "../build/pinout.ts";
 
 const { ENTRIES, SMLMC, TAKES, WORK } = process.env;
-// The seeds are for the first board and for the micro:bit, whose form is another.
-const [pico, pico2, microbit] = edges;
+const [pico, pico2, microbit, tdeck] = edges;
 
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
@@ -75,6 +74,9 @@ test("a table that does not fit the page at all is refused", () => {
     [pico, "a_second_bus", /one SPI bus/, [SPI, `${SPI}Spi.device\tSPI1\t10 11 12\t0\t\n`]],
     [pico, "a_pin_with_no_wave", /GP7 has no Pwm\.output/, ["Pwm.output\tGP7\t7 33\t0\t\n", ""]],
     [microbit, "a_row_gone", /lacks: ROW5/, ["Pin.output\tROW5\t19\t0\t\n", ""]],
+    [microbit, "a_bus_of_no_contact", /no card for the bus SPI/, ["Spi.device\tSPI\t17 13 1", "Spi.device\tSPI\t17 13 99"]],
+    [tdeck, "an_input_gone", /lacks: TRACKBALL_PRESS/, ["Pin.input\tTRACKBALL_PRESS\t0\t0\tup\n", ""]],
+    [tdeck, "a_kind_untold", /no card for CAMERA, a Picture\.source/, ["Samples.output\tSPEAKER", "Picture.source\tCAMERA\t9\t0\t\nSamples.output\tSPEAKER"]],
     [microbit, "no_pulls", /a line of another form/, ["Pin.input\tP0\t2\t0\tdown none up\n", "Pin.input\tP0\t2\t0\n"]],
   ];
   for (const [edge, name, said, ...changes] of seeds) assert.throws(() => foundWith(edge, name, ...changes), said, name);
@@ -120,6 +122,18 @@ test("the sentences of the micro:bit's page are true of it", () => {
   assert.ok(facts.get("P0").serial.every(({ line }) => line === 1), "one serial line");
 });
 
+// Typed from the maker's picture "Board Function" (lilygo.cc/products/t-deck), whose back is
+// mirrored here: what is above what at each edge of the front.
+test("the T-Deck's parts are where the maker's picture has them", () => {
+  const [left, right] = ["left", "right"].map((edge) => tdeck.contacts.filter(({ place }) => place.startsWith(`The ${edge} edge`)).map((part) => [part.printed, tdeck.spot(part)]));
+  assert.deepEqual(left.map(([name]) => name), ["Grove", "RST"]);
+  assert.deepEqual(right.map(([name]) => name), ["card", "switch"]);
+  const middleOf = (name) => tdeck.spot(tdeck.contacts.find(({ printed }) => printed === name));
+  for (const list of [left.map(([, room]) => room), right.map(([, room]) => room), ["screen", "trackball", "keyboard", "USB"].map(middleOf)])
+    assert.deepEqual(list.map(([, top]) => top), list.map(([, top]) => top).toSorted((one, other) => one - other));
+  assert.ok(left[0][1][0] < middleOf("screen")[0] && middleOf("screen")[0] < right[0][1][0]);
+});
+
 // What a page's own sentences say of the board beside its tables.
 test("the sentences of the Picos' two pages are true of their boards", () => {
   for (const edge of [pico, pico2]) {
@@ -144,6 +158,22 @@ function offered(edge) {
   const facts = factsFrom(edge, ENTRIES);
   return edge.contacts.flatMap((contact) => waysOf(edge, contact, facts));
 }
+
+// What a page says that its board refuses.
+const REFUSED = {
+  microbit: [
+    { line: 'light = "P5"', type: "Pin.output" },
+    { line: 'motion = { at = "P5", pull = "none" }', type: "Pin.input" },
+    { line: 'sensor = { at = "PULSES", line = "P11" }', type: "Pulse.line" },
+  ],
+  tdeck: [
+    { line: 'command = { at = "SCREEN_DC", end = "low" }', type: "Pin.output" },
+    { line: 'light = { at = "BACKLIGHT", end = "hold" }', type: "Pin.output" },
+    { line: 'press = { at = "TRACKBALL_PRESS", pull = "none" }', type: "Pin.input" },
+    { line: 'keys = { at = "INTERNAL", address = 0x3C }', type: "I2c.device" },
+    { line: 'screen = "SCREEN_CS"', type: "Pin.output" },
+  ],
+};
 
 // A page's table of lines, each with its type.
 function typedOn(edge) {
@@ -175,6 +205,8 @@ test("each board takes each line that its page has for a pin", () => {
     const { status, stderr } = takes(ways.map((way, i) => image(way, `${board}_line${i}`)));
     assert.equal(status, 0, stderr);
     assert.match(takes([image({ line: 'light = "NO_PIN"', type: "Pin.output" }, `${board}_line_seed`)]).stderr, /no such entry/);
+    (REFUSED[board] ?? []).forEach((way, i) =>
+      assert.notEqual(takes([image(way, `${board}_refused${i}`)]).status, 0, `${board} takes what its page says it refuses: ${way.line}`));
   }
 });
 
@@ -191,5 +223,6 @@ test("in the site's picture each contact leads to its card, and needs no script"
   const html = figures.get("docs/pictures/pico_pins.svg");
   for (const id of ["gp16", "3v3-en", "gnd-38"]) assert.ok(html.includes(`<section id="${id}">`), id);
   assert.match(figures.get("docs/pictures/microbit_pins.svg"), /id="p4">.*?It is the first column of the LEDs too, COL1: .*?id="leds">.*?href="#a-heart-on-the-leds"/s);
+  assert.match(figures.get("docs/pictures/t-deck_pins.svg"), /id="keyboard">.*?address = 0x55.*?id="speaker">/s);
   assert.match(html, /id="gp16">.*?Pin 21: right side, first from the bottom\. It takes 3\.3 V at the most/);
 });

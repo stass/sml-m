@@ -622,14 +622,17 @@ async function everyGuidePage(visitor, internet) {
 const CARDS = () => [...document.querySelectorAll(".card section")].filter((card) => card.getClientRects().length > 0)
   .map((card) => [card.id, card.getBoundingClientRect().top >= 0 && card.querySelector("h3").getBoundingClientRect().bottom <= innerHeight]);
 
-// A pin that is pressed on a board's page shows its own card, with no script.
+// A contact that is pressed on a board's page shows its own card, with no script.
 async function pinsPressed(visitor) {
-  await visitor.open(`${PAGE}boards/pico/`);
-  assert.deepEqual(await visitor.ask(CARDS), []);
-  for (const pin of ["gp5", "3v3-en", "gp26"]) {
-    await visitor.click(`a[href="#${pin}"]`, 0.3);
-    await visitor.until(`the card of ${pin}`, (wanted) => location.hash === `#${wanted}`, pin);
-    assert.deepEqual(await visitor.ask(CARDS), [[pin, true]], "the card that is shown");
+  const pressed = { pico: ["gp5", "3v3-en", "gp26"], microbit: ["p0", "leds", "motion"], "t-deck": ["screen", "trackball", "card"] };
+  for (const [board, contacts] of Object.entries(pressed)) {
+    await visitor.open(`${PAGE}boards/${board}/`);
+    assert.deepEqual(await visitor.ask(CARDS), []);
+    for (const contact of contacts) {
+      await visitor.click(`a[href="#${contact}"]`, 0.3);
+      await visitor.until(`the card of ${contact}`, (wanted) => location.hash === `#${wanted}`, contact);
+      assert.deepEqual(await visitor.ask(CARDS), [[contact, true]], "the card that is shown");
+    }
   }
   await visitor.open("about:blank");
   await visitor.open(`${PAGE}boards/pico/#gp16`);

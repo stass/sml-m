@@ -478,7 +478,7 @@ check-end-to-end: stage-smlmc
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
 	    smlm_on_a_desk app_runner_switch app_runner_counts app_runners_of_waves bench_runner_switch \
-	    board_takes_pico board_takes_pico2 board_takes_microbit $(PAGE_RUNNERS)
+	    board_takes_pico board_takes_pico2 board_takes_microbit board_takes_tdeck $(PAGE_RUNNERS)
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -540,6 +540,9 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
 	    docs/microbit.md
+	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
+	    docs/t-deck.md
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'
@@ -1236,7 +1239,7 @@ page-notices: page-parts page-compiler
 
 # The tables of the boards whose pins a page of the guide shows, as text.
 BOARD_ENTRIES = $(abspath $(BUILD))/board-entries
-ENTRIES_OF = pico pico_w pico2 microbit
+ENTRIES_OF = pico pico_w pico2 microbit tdeck
 board-entries: stage-smlmc
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(ENTRIES_OF:%=board_entries_%)
 	mkdir -p '$(BOARD_ENTRIES)'
@@ -1248,7 +1251,7 @@ board-entries: stage-smlmc
 # in which files what the page has to be is.
 check-pins: page-node board-entries
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target board_takes_pico board_takes_pico2 \
-	    board_takes_microbit
+	    board_takes_microbit board_takes_tdeck
 	ENTRIES='$(BOARD_ENTRIES)' SMLMC='$(abspath $(BUILD))/bin/smlmc' \
 	    TAKES='$(BUILD)/runtime/plain/test' WORK='$(BUILD)/pins' '$(NODE)' --test web/test/pins.mjs
 
