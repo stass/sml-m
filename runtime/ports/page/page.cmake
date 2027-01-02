@@ -45,7 +45,7 @@ function(smlm_page_board name board)
 	endforeach()
 	# The page's hub75_list.h stands before the one of the chip's port.
 	target_include_directories(${name} PRIVATE ${page} ${page}/../pins ${page}/../bus
-	    ${page}/../serial ${page}/../readymade ${page}/../rp2 ${page}/../store
+	    ${page}/../serial ${page}/../readymade ${page}/../rp2
 	    ${ports}/${chip} ${ports}/${lists} ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)
 	target_include_directories(${name} PUBLIC ${page})
