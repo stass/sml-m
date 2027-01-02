@@ -271,18 +271,18 @@ A firmware is linked with a fixed arena for the engine, which was the most that 
 | | Without the radio | With it |
 |---|---|---|
 | RAM | 128 | 128 |
-| Zephyr, the port and the console | 15.6 | 43.7 |
+| Zephyr, the port and the console | 15.6 | 43.6 |
 | The engine's arena | 111 | 82 |
-| Nobody's | 1.4 | 2.3 |
-| Flash of the firmware, without the drivers of section 53 | 199 | 315 |
+| Nobody's | 1.4 | 2.4 |
+| Flash of the firmware | 200 | 324 |
 | A program's image, at most | 132 | 132 |
 
-**The firmware with the radio hears and sends messages too** (section 53), which takes 3.4 KB of RAM and 9 KB of flash more than one that only serves a phone. By themselves they would take 8.2 and 28. The rest is paid by two things that this board's firmware does without:
+**The firmware with the radio hears and sends messages too** (section 53), which by themselves would take 8.2 KB of RAM and 28 KB of flash more than one that only serves a phone. Of that some 5 KB and 19 KB are paid by two things that this board's firmware does without:
 
 - *The digest of Bluetooth's table*, which needs a cipher and a heap for it, as on the Bangle.js 2 (section 40). A phone that is not paired then reads the table anew at each connection, which Bluetooth asks of it where the table can change (section 31), in the place of a comparison.
 - *The controller's code for speed.* It is built for size. Its turn-around is measured on this board before that is believed (tracker `radio_turnaround_on_nrf52`).
 
-The figures of the column are the difference of two small firmwares, added to what the linked one without messages has; the first row of the plan replaces them (tracker `messages_memory_by_way`).
+**The arena is 4 KiB smaller than without messages,** which is a second of a recording (section 53, "How long").
 
 A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").
 
@@ -328,7 +328,7 @@ The firmware has the first 352 KiB, the slot the next 136, header's unit include
 
 It is section 24's, with this chip's peripheral: a UART with DMA to the interface chip, one interval of the report counted as one opening, and a reception that an error ends and the handler begins again. Four things are the board's:
 
-- *The rate is 115,200 baud.* The makers warn that characters may be dropped toward the board above 9,600, for want of lines that hold a sender back. The interface chip takes from USB only what it has room for [H81, `source/daplink/usb2uart/usbd_user_cdc_acm.c`], so it drops nothing on that way; the nRF52833 receives by DMA in both modes; and a load sends one frame, waits for its answer, and sends a damaged one again. The largest program takes 22 s on the wire, and one of the examples well under a second. A faster rate is a measurement away (tracker `microbit_first_run`).
+- *The rate is 115,200 baud.* The makers warn that characters may be dropped toward the board above 9,600, for want of lines that hold a sender back. The interface chip takes from USB only what it has room for [H81, `source/daplink/usb2uart/usbd_user_cdc_acm.c`], so it drops nothing on that way; the nRF52833 receives by DMA in both modes; and a load sends one frame, waits for its answer, and sends a damaged one again. The largest program takes 18 s on the wire, and one of the examples well under a second. A faster rate is a measurement away (tracker `microbit_first_run`).
 - *A timer of the chip counts what comes*, since the line has no wires for flow control. Without one, Zephyr's driver can lose count of a character that falls at the end of a silence [H53, `dts/bindings/serial/nordic,nrf-uarte.yaml:33`]. The build refuses a console without it.
 - *The receive pad is held high.* Without a computer, on a battery, the interface chip sleeps and lets go of the line, and a floating pad would be heard as characters without end. The build refuses a console without a pull on the devicetree's second group of its pads, which is where each board has the receive pad.
 - *`smlm` knows the port by DAPLink's numbers*, 0x0D28 and 0x0204, which other makers' boards have too. They make a port a candidate and no more: `smlm` opens it, listens, and writes to it only once it has said the identity line. The end of a break on the line resets the board, also where none began [H81, `source/daplink/usb2uart/usbd_user_cdc_acm.c`]. `smlm` sends none. On a Mac the board starts again all the same when the last program closes the port, as a V2 showed; that the Mac's driver sends such an end there is concluded, and was not seen on the bus. So a program that `smlm run` has just loaded starts twice, and a load mode that a stopped `smlm` leaves is over.
@@ -378,4 +378,4 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
 - **The serial line has been seen on a board with nothing wired.** Its receiver hears a pad that its transmitter sends on, no byte of 1,280 was lost at any of the 18 speeds, beside the radio's advertising too, and the chip does not count a damaged byte (`records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61`). What that leaves: two pads with a wire between them, a real part, and a damaged byte beside the radio (tracker `uarte_line_owed_on_boards`). Its failure cases passed: a lap of the ring, holders restarted and engines given up at the steps of a room (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`).
-- **2.3 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
+- **2.4 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.

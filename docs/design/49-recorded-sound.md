@@ -214,7 +214,7 @@ No figure of this table is in the records yet (tracker `sound_unmeasured`). *Mea
 | Board | Slot | Seconds |
 |---|---|---|
 | Pico, Pico 2, T-Deck | 262,144 bytes | 15.7 |
-| micro:bit V2 | 167,936 bytes | 9.8 |
+| micro:bit V2 | 135,168 bytes | 7.8 |
 
 A Pico's flash is 2 MB and the T-Deck's 16. The slot's length is a figure of section 28 and not the chip's, and those boards have flash for more: on the Pico somewhat under a megabyte, since the slot begins in the middle, and there about a minute at the most (tracker `sound_room_in_flash`). One constant holds at most 262,136 bytes, 16.4 seconds, so a longer recording would be a `row` of several, which the build makes. The start map grows with it, by some 30,000 bytes for a minute.
 
