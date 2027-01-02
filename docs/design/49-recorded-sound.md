@@ -238,7 +238,7 @@ A Pico's flash is 2 MB and the T-Deck's 16. The slot's length is a figure of sec
 | Two kinds, for PWM and I2S | One | *Two*: the program would say how the speaker is wired, which its project file says |
 | Two sounds at once | No | A beep over music is the one wish behind it. *A mixer in the driver*: a second room, a rule for loudness and for what is cut, in every program with a speaker. *One in the library*: the bytes of a law cannot be added, so each sample is computed, some 20 steps for each: 320,000 a second, an eighth of an RP2040. A game whose effect cuts its music, as most small ones do, needs neither |
 | One function or two | `play` and `start` | *`play` alone, returning at once*: the program that ends too early, and a loop to wait. *`play` alone, waiting*: a game that stands still for each beep |
-| Who tells a gap | Nobody | *An error of `send`*: an answer that every program would throw away |
+| Who tells a gap | `over`, with a count for each holder and since its last cut, which `Sound.play` logs | *Nobody*: a sound that is hard to understand, and nobody knows whether it has holes. *An error of `send`*: an answer that every program would throw away |
 | How a program learns the end | `over`, yes or not yet | *A count of what is left*: a promise about how many samples each chip's block still holds, for which no program has a use |
 
 ## Risks and open questions
