@@ -145,6 +145,8 @@ enum {
 	SMLM_ZEPHYR_MICROPHONE_LEAST = 94 - 73,
 	SMLM_ZEPHYR_MICROPHONE_SETTLING = 16,
 	SMLM_ZEPHYR_MICROPHONE_FACTOR = 29,
+	/* Not measured yet: 0 leaves the noise in, and a recording as it came. */
+	SMLM_ZEPHYR_MICROPHONE_HISS = 0,
 	SMLM_TDECK_CONVERTER = 0x40,
 };
 
