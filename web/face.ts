@@ -12,7 +12,7 @@ export const REACH = 44;
 // its other side, and the other board of its air.
 export const MICROPHONE = [289, 150] as const;
 export const SPEAKER = [47, 150] as const;
-export const OTHER = [306, 28] as const;
+export const OTHER = [308, 21] as const;
 
 // The LEDs: where the first one is, how large each, and from one to the next.
 export const SIDE = 5;

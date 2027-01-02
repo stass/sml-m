@@ -43,7 +43,7 @@ function speaker(): string {
 function other(): string {
   const [left, top] = OTHER;
   return entry("RADIO", "other_board", "RADIO, and another board nearby",
-    `${box("rim", left - 15, top - 11, 30, 22)}${dot("eye", left, top, 4)}${arcs(left - 14, top, -1, [6, 12, 18])}`);
+    `${box("rim", left - 12, top - 8, 24, 16)}${dot("eye", left, top, 3)}${arcs(left - 11, top, -1, [5, 9, 13])}`);
 }
 
 const [SMALL, WIDE, GAP] = [8.4, 26, 1];
