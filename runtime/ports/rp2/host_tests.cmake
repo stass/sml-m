@@ -132,11 +132,14 @@ foreach(seed_case IN ITEMS "flash_range" "keep" "keep_rows"
 	    ${CMAKE_CURRENT_LIST_DIR}/flash.c ${CMAKE_CURRENT_LIST_DIR}/flash_model.c
 	    ${CMAKE_CURRENT_LIST_DIR}/held.c)
 	if(test MATCHES "^keep")
-		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c
+		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c)
+		target_link_libraries(${name} PRIVATE smlm_store_devices)
+	endif()
+	if(test STREQUAL "keep")
+		target_sources(${name} PRIVATE
 		    ${CMAKE_CURRENT_LIST_DIR}/keep_arena.c)
 		target_include_directories(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/pins)
-		target_link_libraries(${name} PRIVATE smlm_store_devices)
 	endif()
 	if(test STREQUAL "keep_rows")
 		target_sources(${name} PRIVATE
