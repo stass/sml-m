@@ -470,7 +470,8 @@ function(smlm_zephyr_lists_test name glue driver player)
 	    CONFIG_SMLMICRO_SPEAKER)
 	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_lists.c ${glue} ${driver}
 	    ${player} ${smlm_zephyr_dir}/glue/boards/nrf_waves.c
-	    ${smlm_zephyr_dir}/host/no_converter.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	    ${smlm_zephyr_dir}/host/no_converter.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
+	    ${smlm_zephyr_dir}/host/no_microphone.c)
 endfunction()
 set(smlm_lists_glue ${smlm_zephyr_dir}/glue/boards/nrf_lists.c)
 set(smlm_lists_driver ${smlm_zephyr_dir}/speaker.c)
