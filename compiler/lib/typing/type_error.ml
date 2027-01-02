@@ -80,6 +80,7 @@ type problem =
   | Constructor_takes_no_argument
   | Operator_not_constructor of Infix.t
   | Constructor_rebound
+  | Capital_binder of string
   | Duplicate_binder
   | Clause_name_differs
   | Clause_arity_differs
@@ -694,6 +695,11 @@ let problem_text ~line_to_add ~here = function
         (Infix.spelling operator)
   | Constructor_rebound ->
       "this name is a constructor, which a binding cannot rebind"
+  | Capital_binder name ->
+      Printf.sprintf
+        "`%s` begins with a capital, which is for constructors, and none can stand here: a \
+         name for a value begins with a small letter"
+        (Types.printed_name name)
   | Duplicate_binder -> "this name is bound twice in one binding"
   | Clause_name_differs ->
       "this clause names another function than the first clause of its \

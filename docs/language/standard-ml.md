@@ -13,6 +13,7 @@ for the language of 1997 with its Basis, and SML/NJ 2026.3 is the compiler that 
 | [Comparing with `=`](#comparing-with-) | Fewer types have it, and no function has it for every type |
 | [Types that stay open](#types-that-stay-open) | The value restriction, `#name` and `...` |
 | [Cases that are missing](#cases-that-are-missing) | An error, and not a warning |
+| [Capitals in a pattern](#capitals-in-a-pattern) | Always a constructor |
 | [Values outside every function](#values-outside-every-function) | They are worked out when the program is built |
 | [Numbers and texts](#numbers-and-texts) | Names that you know, and what they do here |
 | [The Basis](#the-basis) | What it lacks, and what to write |
@@ -301,6 +302,21 @@ A match that leaves something out is an error, and so is a pattern that can neve
 | `let val (x :: _) = a in x + 1 end` | `` this val pattern does not match every value: it does not match [] `` | `case a of x :: _ => x + 1 \| [] => 0` |
 
 So `Match` and `Bind` never come. A case with a question, `| n if n < 0`, counts as one that may not fit.
+
+## Capitals in a pattern
+
+A name in a pattern that begins with a capital letter is a constructor. Standard ML takes one that it does not know for a
+variable, which fits every value: a slip in the last line of a function is then never told, nor is a constructor missed
+there that you add later.
+
+| You wrote | The compiler says | Write |
+|---|---|---|
+| `datatype light = Red \| Green fun next Red = Green \| next Gren = Red` | `` there is no constructor `Gren` here: did you mean `Green`? `` | `datatype light = Red \| Green fun next Red = Green \| next Green = Red` |
+| `val Size = 3` | `` there is no constructor `Size` here: a name for a value begins with a small letter `` | `val size = 3` |
+| `fun twice F x = F (F x)` | `` there is no constructor `F` here: a name for a value begins with a small letter `` | `fun twice f x = f (f x)` |
+
+The name that a `fun` declares is in no pattern: `fun F x = x` stays. So does a constructor with a small letter, such as
+`nil`.
 
 ## Values outside every function
 

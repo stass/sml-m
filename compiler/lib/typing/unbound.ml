@@ -1,6 +1,6 @@
 (* Unbound: a name that nothing in scope has, and what the text says to help:
    the name that was probably meant, or how SML/M writes what another language calls
-   so.  Entry points: [of_path], [or_declared], [text].  Callers:
+   so.  Entry points: [of_path], [of_pattern], [or_declared], [text].  Callers:
    Infer (raises it), Type_error (prints it).
 
    Every kind of name takes the one way through here: a value, a constructor, a type,
@@ -32,6 +32,7 @@ type t = {
   space : Env.space;
   within : string list;
   name : string;
+  is_pattern : bool;  (* the name alone is a pattern, where a small letter makes a variable *)
   hint : hint;
   below : below option;
 }
@@ -148,8 +149,10 @@ let of_path ~scope space path =
         | None -> (Env.Structures, inside, within, name))
   in
   let space, inside, within, name = first_missing scope [] path in
-  { space; within = List.rev within; name; hint = hint ~scope ~inside space ~within name;
-    below = None }
+  { space; within = List.rev within; name; is_pattern = false;
+    hint = hint ~scope ~inside space ~within name; below = None }
+
+let of_pattern ~scope name = { (of_path ~scope Env.Constructors [ name ]) with is_pattern = true }
 
 (* Whether [dec] gives [name] a meaning in [space], as far as its first words tell: the
    names inside a tuple's pattern or a `local` are left out. *)
@@ -219,7 +222,7 @@ let space_word : Env.space -> string = function
   | Structures -> "structure "
   | Signatures -> "signature "
 
-let subject { space; within; name; hint = _; below = _ } =
+let subject { space; within; name; is_pattern = _; hint = _; below = _ } =
   let printed = quoted (Types.printed_name name) in
   match (within, space) with
   | [], Values -> Printf.sprintf "there is no name %s here" printed
@@ -278,11 +281,13 @@ let structure_text ~name { types; devices } =
         Printf.sprintf ", and its types are %s, of which %s are devices" (list types)
           (list devices))
 
-let hint_text { within; name; hint; space = _; below = _ } =
+let hint_text { within; name; is_pattern; hint; space = _; below = _ } =
   match (hint, within) with
   | { structure = Some structure; _ }, _ -> structure_text ~name structure
   | { near = _ :: _ as near; elsewhere; _ }, _ -> near_text ~within ~name near elsewhere
   | { elsewhere = []; habit = Some habit; _ }, _ -> "; " ^ Other_language.text habit
+  | { elsewhere = []; holds = []; _ }, [] when is_pattern ->
+      ": a name for a value begins with a small letter"
   | { elsewhere = []; holds = []; _ }, [] when is_word name ->
       ": a name is declared above the place that uses it"
   | { elsewhere; instead; holds; _ }, _ ->

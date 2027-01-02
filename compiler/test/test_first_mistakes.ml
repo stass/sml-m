@@ -22,6 +22,18 @@ let told text =
   | Error (Internal text) -> Alcotest.failf "internal: %s" text
   | Ok _ -> "nothing"
 
+(* A program about the two kinds of a light. *)
+let lights declaration =
+  "datatype light = Red | Green\n" ^ declaration ^ "\nfun main () = ()\n"
+
+let small_letter = "a name for a value begins with a small letter"
+
+(* Where a pattern binds a name and no constructor can stand. *)
+let capital name =
+  Printf.sprintf
+    "`%s` begins with a capital, which is for constructors, and none can stand here: %s" name
+    small_letter
+
 let mistakes =
   [ ( "a misspelled name of a structure",
       slip ~wait:"slep (Time.fromMilliseconds 250);" (),
@@ -107,6 +119,75 @@ let mistakes =
     ( "a misspelled constructor",
       "fun smoe x = x fun main x = case x of Smoe y => y | NONE => 1\n",
       "p.sml:1:39: there is no constructor `Smoe` here: did you mean `SOME`?" );
+    ( "a misspelled constructor in a function's last line",
+      lights "fun next Red = Green | next Gren = Red",
+      "p.sml:2:29: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor in its first line, where the ones behind it would be redundant",
+      lights "fun next Gren = Red | next Red = Green",
+      "p.sml:2:10: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor in a case",
+      lights "fun next light = case light of Red => Green | Gren => Red",
+      "p.sml:2:47: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor in a fn",
+      lights "val next = fn Red => Green | Gren => Red",
+      "p.sml:2:30: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor inside another",
+      lights "fun next (SOME Red) = Green | next (SOME Gren) = Red | next NONE = Red",
+      "p.sml:2:42: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor with a type",
+      lights "fun next Red = Green | next (Gren : light) = Red",
+      "p.sml:2:30: there is no constructor `Gren` here: did you mean `Green`?" );
+    ( "a misspelled constructor before `as`",
+      lights "fun next (Gren as Red) = Green | next _ = Red",
+      "p.sml:2:11: " ^ capital "Gren" );
+    ( "a constructor that its signature gives as a value, before `as`",
+      "structure S :> sig type t val Red : t end = struct datatype t = Red end\nopen S\n\
+       fun same (Red as light) = light\nfun main () = ()\n",
+      "p.sml:3:11: " ^ capital "Red" );
+    ( "a function's name with a capital as a pattern",
+      "fun F x = x\nfun next F = 1\nfun main () = ()\n",
+      "p.sml:2:10: there is no constructor `F` here: " ^ small_letter );
+    ( "a misspelled constructor of a structure",
+      "structure Light = struct datatype t = Red | Green end\n\
+       fun next Light.Red = 1 | next Light.Gren = 2\nfun main () = ()\n",
+      "p.sml:2:31: `Light` has no constructor `Gren`: did you mean `Light.Green`?" );
+    ( "a constructor whose structure is not written",
+      "structure Light = struct datatype t = Red | Green end\n\
+       fun next Light.Red = 1 | next Green = 2\nfun main () = ()\n",
+      "p.sml:2:31: there is no constructor `Green` here; there is `Light.Green`" );
+    ( "a constructor that is declared below",
+      "fun next Red = 1 | next _ = 2\ndatatype light = Red | Green\nfun main () = ()\n",
+      "p.sml:1:10: there is no constructor `Red` here: its declaration is further down, at 2:1, and \
+       a name is declared above the place that uses it: move it up" );
+    ( "a constructor of another language",
+      "fun get None = 0 | get (SOME n) = n\nfun main () = ()\n",
+      "p.sml:1:9: there is no constructor `None` here: did you mean `NONE`?" );
+    ( "a value with a capital",
+      "val SIZE = 3\nfun main () = ()\n",
+      "p.sml:1:5: there is no constructor `SIZE` here: " ^ small_letter );
+    ( "a parameter with a capital",
+      "fun twice F x = F (F x)\nfun main () = ()\n",
+      "p.sml:1:11: there is no constructor `F` here: " ^ small_letter );
+    ( "a recursive value with a capital",
+      "val rec F = fn 0 => 0 | n => F (n - 1)\nfun main () = ()\n",
+      "p.sml:1:9: " ^ capital "F" );
+    ( "the value of a `val*` with a capital",
+      "fun half x = let val* N = x in Ok (N div 2) end\nfun main () = ()\n",
+      "p.sml:1:23: there is no constructor `N` here: " ^ small_letter );
+    ( "a record's field with a capital, which its pattern does not rename",
+      "fun area {Wide, high} = Wide * high\nfun main () = ()\n",
+      "p.sml:1:11: there is no constructor `Wide` here: " ^ small_letter );
+    ( "a field of a bit pattern with a capital",
+      "fun first <<N:u8, _:bytes>> = SOME N | first _ = NONE\nfun main () = ()\n",
+      "p.sml:1:13: " ^ capital "N" );
+    ( "the count of a parse with a capital",
+      "fun first (b : bytes) = parse b with <<n:u8>> of Done _ => 1 | Need K => K | Bad (_, _) => 0\n\
+       fun main () = ()\n",
+      "p.sml:1:69: " ^ capital "K" );
+    ( "a function and a renamed field with a capital, and a constructor with a small letter",
+      "datatype light = red | Green\nfun F red = 1 | F Green = 2\n\
+       fun area {Wide = wide, high} = wide * high\nfun main () = ()\n",
+      "nothing" );
     ( "a function's name in a pattern",
       "fun wrap x = x fun main x = case x of Wrap y => y | NONE => 1\n",
       "p.sml:1:39: there is no constructor `Wrap` here: a name is declared above the place that uses \

@@ -342,6 +342,7 @@ and bytes_layout = {
 type source_function = {
   function_name : string;
   function_span : Span.t;
+  in_pattern : bool;  (* whether the name is a [val rec]'s, which is a pattern *)
   arity : int;
   source_clauses : source_clause Ast.node list;
   source_annotations : Annotation.t Ast.node list;
@@ -376,15 +377,17 @@ let fail span problem = raise (Failed { Type_error.span; problem })
 
 let exp_node desc ty span : pending_exp = { desc; ty; span }
 
-(* The first name of [path] with no meaning, the path's last name in [space]. *)
-let fail_unbound cx span env space path =
+let fail_missing cx span unbound =
   let { within; siblings; scope = _ } = cx.around in
-  let unbound = Unbound.of_path ~scope:env space path in
   match within with
   | None -> fail span (Unbound unbound)
   | Some by ->
       let is_below (other : Ast.dec) = Span.compare by.span other.span < 0 in
       fail span (Unbound (Unbound.or_declared unbound ~by ~below:(List.filter is_below siblings)))
+
+(* The first name of [path] with no meaning, the path's last name in [space]. *)
+let fail_unbound cx span env space path =
+  fail_missing cx span (Unbound.of_path ~scope:env space path)
 
 let pat_node desc ty span : pending_pat = { desc; ty; span }
 
@@ -1017,19 +1020,24 @@ let infer_operator cx span operator : pending_exp =
 
 (* Patterns *)
 
+let begins_with_capital name = match name.[0] with 'A' .. 'Z' -> true | _ -> false
+
 (* The one way a value name gets a binder: a pattern variable, an [as]
    alias, a function of a recursive group.  A constructor's name is never
    rebound, so a later pattern that names it still matches the
-   constructor, as in SML. *)
-let new_binder cx env span name =
+   constructor, as in SML.  A name in a pattern that begins with a capital is a
+   constructor or an error, so a misspelled constructor never binds: as a variable it
+   would fit every value.  The name that a [fun] declares is in no pattern. *)
+let new_binder cx env span ~in_pattern name =
   (match Env.find env name with
   | Some (Constructor _) -> fail span Constructor_rebound
-  | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> ());
+  | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
+      if in_pattern && begins_with_capital name then fail span (Capital_binder name));
   Value_var.fresh cx.vars name span
 
 let bind_variable cx env scope span name ty =
   if Name_set.mem name scope.bound_names then fail span Duplicate_binder;
-  let var = new_binder cx env span name in
+  let var = new_binder cx env span ~in_pattern:true name in
   scope.bound <- { name; var; var_ty = ty } :: scope.bound;
   scope.bound_names <- Name_set.add name scope.bound_names;
   var
@@ -1369,7 +1377,7 @@ and record_pattern cx span ~flexible fields =
   pat_node (Pat_record fields) record_ty span
 
 (* A name in a pattern is a constant constructor if one is in scope, and
-   otherwise binds a variable, as in SML. *)
+   otherwise binds a variable, as in SML, unless it begins with a capital. *)
 and infer_pat_name cx env scope span long_name =
   match lookup cx span env long_name with
   | Some (Constructor { con; scheme }) ->
@@ -1377,8 +1385,12 @@ and infer_pat_name cx env scope span long_name =
       pat_node (Pat_con { con; arg = None }) (instantiate cx span scheme) span
   | Some (Constructor_value _) ->
       fail span (Constructor_value_pattern long_name.name)
+  | None when long_name.qualifiers <> [] && begins_with_capital long_name.name ->
+      fail_unbound cx span env Constructors (path_of long_name)
   | Some (Value _ | Primitive _ | Build _ | Spawn) | None ->
       if long_name.qualifiers <> [] then fail span Qualified_variable;
+      if begins_with_capital long_name.name then
+        fail_missing cx span (Unbound.of_pattern ~scope:env long_name.name);
       let ty = fresh cx in
       let var = bind_variable cx env scope span long_name.name ty in
       pat_node (Pat_bind var) ty span
@@ -1585,6 +1597,7 @@ let fun_function span annotations (clauses : Ast.clause Ast.node list) =
       {
         function_name;
         function_span = first.span;
+        in_pattern = false;
         arity;
         source_clauses = List.map source_clause clauses;
         source_annotations = annotations;
@@ -1627,6 +1640,7 @@ let val_rec_function ({ pattern; definition } : Ast.val_binding) =
   {
     function_name;
     function_span = pattern.span;
+    in_pattern = true;
     arity = 1;
     source_clauses = List.map source_clause rules;
     source_annotations = [];
@@ -2597,7 +2611,8 @@ and group_member cx env source =
   let param_marks = List.map (Types.open_marks cx.types) param_tys in
   let result_marks = Types.open_marks cx.types result_ty in
   let member_var =
-    new_binder cx env source.function_span source.function_name
+    new_binder cx env source.function_span ~in_pattern:source.in_pattern
+      source.function_name
   in
   {
     source;

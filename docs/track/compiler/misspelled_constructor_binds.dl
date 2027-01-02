@@ -12,4 +12,5 @@ item(id: :misspelled_constructor_binds, title: "A misspelled constructor in the 
     what is refused, so they are the owner's to choose, after a consult. The first is the plain
     rule: it needs no measure of likeness, and it finds the slip in every clause.
     """).
+  closed(as: :done, note: "The owner chose the first way on 1 January 2027: a name in a pattern that begins with a capital letter is a constructor, or the program is refused (section 4, Constructors in patterns). The name that a `fun` declares is in no pattern and keeps its capital: it cannot be such a slip, and bench/life has one, `fun C f x y`. Cases: test_first_mistakes.").
 }

@@ -130,6 +130,9 @@ type problem =
       (** [op] before an operator other than [::] in a pattern *)
   | Constructor_rebound
       (** a binding of a constructor's name: [fun nil x = x], [nil as p] *)
+  | Capital_binder of string
+      (** a name with a capital where a pattern binds and no constructor can
+          stand: [X as p], [<<N:u8>>], [val rec F] *)
   | Duplicate_binder
   | Clause_name_differs
   | Clause_arity_differs

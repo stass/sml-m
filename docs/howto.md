@@ -1255,7 +1255,8 @@ each test's comment names its seed).
   qualified names via `qualifying`; `open_structure` charges the
   structure's size to the work bound (`Types.charge`); one exception;
   `new_binder` = the one way a value name gets a binder, refuses
-  constructor names; `elaborate` = type expressions (abbreviation scope
+  constructor names + a capital in a pattern (`~in_pattern`; `Capital_binder`; of a name alone
+  `infer_pat_name` says first `Unbound.of_pattern`, w/ the near constructor); `elaborate` = type expressions (abbreviation scope
   = names bound before, so no cycle); `infer_datatype` declares a group's
   datatypes before elaborating constructors; `datatype` in `let` as at
   top level, no escape check (identity = stamp); a selection's record

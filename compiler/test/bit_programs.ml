@@ -701,16 +701,16 @@ let place_programs =
           "<<a:u32, p:bits(a * a), r:bits>>" ]
         [ "00FFFF"; "08FFFF"; "FDFF"; "0000FFFF00"; "FFFFFFFF"; "00010000" ] );
     ( "sizes that read constants",
-      "val K = 3\nval Big : i64 = 3000000000\nval Neg : i8 = ~1\nval Huge : u64 = 0w18446744073709551615\n"
+      "val three = 3\nval big : i64 = 3000000000\nval neg : i8 = ~1\nval huge : u64 = 0w18446744073709551615\n"
       ^ matching
-          [ "<<n:u8, p:bits(n * K), r:bits>>"; "<<n:u8, p:bits(n + Big)>>"; "<<n:u8, p:bits(Huge - n)>>";
-            "<<n:u8, p:bits(Neg + n), r:bits>>" ]
+          [ "<<n:u8, p:bits(n * three), r:bits>>"; "<<n:u8, p:bits(n + big)>>"; "<<n:u8, p:bits(huge - n)>>";
+            "<<n:u8, p:bits(neg + n), r:bits>>" ]
           [ "02FF"; "01FF"; "00" ] );
     ( "pins of top-level values",
-      "val P : u8 = 0w7\nval Q : i16 = ~2\nval W : u16 = 0w300\nval W2 : u16 = 0w600\n"
+      "val seven : u8 = 0w7\nval minus_two : i16 = ~2\nval three_hundred : u16 = 0w300\nval six_hundred : u16 = 0w600\n"
       ^ matching
-          [ "<<^W2:u9, r:bits>>"; "<<^P:u8, x:u8>>"; "<<^Q:i16le, r:bytes>>"; "<<^Q:i16, r:bytes>>";
-            "<<^W:u9, r:bits>>" ]
+          [ "<<^six_hundred:u9, r:bits>>"; "<<^seven:u8, x:u8>>"; "<<^minus_two:i16le, r:bytes>>"; "<<^minus_two:i16, r:bytes>>";
+            "<<^three_hundred:u9, r:bits>>" ]
           [ "0701"; "FEFF"; "FFFE"; "9600"; "0801"; "9601"; "2C00" ] );
     ( "start checks after a width read from the input",
       matching

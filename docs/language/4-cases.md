@@ -156,9 +156,27 @@ It names both functions that do not know of yellow. Let `Red` lead to `Yellow`, 
 **A `_` is short, and it takes away the compiler's help at that place.** Use it where any new kind would really want the
 same.
 
-**A misspelled kind is such a `_` too.** Write `next Gren = Red` in the first program, and it builds: a name that is no
-kind is a name for any value, as `times` was in [chapter 2](2-a-name-keeps-its-value.md). Where more lines follow, the
-compiler says that they can never be reached. In the last line it says nothing.
+**Break it once more:** misspell a kind.
+
+```sml from
+  | next Green = Blinking 5
+```
+
+becomes
+
+```sml to
+  | next Gren = Blinking 5
+```
+
+```text
+smlmc build: lights.sml:4:10: there is no constructor `Gren` here: did you mean `Green`?
+4 |   | next Gren = Blinking 5
+             ^^^^
+```
+
+The compiler calls a kind a *constructor*. A name in a pattern is either that, or a name for any value, as `times` was
+in [chapter 2](2-a-name-keeps-its-value.md). A capital is always a kind, and a name for a value
+begins with a small letter. Without that rule `Gren` would fit every light, as `_` does.
 
 ## What is harder than in Python
 

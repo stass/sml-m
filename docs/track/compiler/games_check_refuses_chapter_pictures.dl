@@ -1,0 +1,12 @@
+item(id: :games_check_refuses_chapter_pictures, title: "The check of the games' pictures refuses those of the chapters, so make check-end-to-end fails", severity: :medium) {
+  body(text: """
+    `compiler/test/end_to_end/games.rb` takes each file of docs/language/pictures/ for the picture
+    of a game. The chapters keep eight there, `1-a-program-and-its-board-1.svg` to
+    `4-cases-2.svg`, since commit d000d0f74, and it ends with "is the picture of no game" for each.
+    `make check-end-to-end` stops there, and the steps behind it do not run: parts.rb,
+    board_pages.rb, libraries.rb, fonts.rb and check_page.rb.
+    Ways: the games' pictures, or the chapters', in a directory of their own; or the check asks
+    only after pictures that the page of the games names. The first keeps the check as strict as
+    it is.
+    """).
+}

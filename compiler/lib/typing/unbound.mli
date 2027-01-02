@@ -8,6 +8,11 @@ type t
     [scope], and the last a name of [space].  One of them must have no meaning. *)
 val of_path : scope:Env.t -> Env.space -> string list -> t
 
+(** [of_pattern ~scope name] is [name], which alone is a pattern and no constructor of
+    [scope]: its text says how a name for a value is written where nothing tells what was
+    meant. *)
+val of_pattern : scope:Env.t -> string -> t
+
 (** [or_declared t ~by ~below] is [t], and whether one of [below], the declarations after
     the declaration [by] that lacks the name, gives it. *)
 val or_declared : t -> by:Ast.dec -> below:Ast.dec list -> t

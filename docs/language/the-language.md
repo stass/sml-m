@@ -61,6 +61,8 @@ in the kitchen: 28
   parentheses, since these programs need nothing from the board.
 - `let ... in ... end` gives names that hold only between `let` and `end`. What stands behind `in` is the
   result.
+- The name behind `val` begins with a small letter. A capital there is a case, such as `SOME` or one of [your
+  own](#kinds-of-your-own).
 - A name can be used only below the place that declares it.
 - A name keeps its value. Nothing changes `warm` later. For a value that changes, see [Values that
   change](#values-that-change).
@@ -229,7 +231,7 @@ less than none
 many
 ```
 
-- `_` fits everything. A name fits everything too, and holds the value behind the `=>`.
+- `_` fits everything. A name with a small letter fits everything too, and holds the value behind the `=>`.
 - `if` in a pattern asks for one thing more.
 - The patterns must leave nothing out. The compiler names what is missing:
 
@@ -507,6 +509,9 @@ stay at home
 If you add a case later, the compiler names each place that leaves it out. A `_` leaves
 nothing out, so it hides such a place.
 
+Let each case begin with a capital. A capital in a pattern is always a case, so the compiler finds `Rian`, where
+`rian` would be a name for any weather.
+
 `type` gives a type that is there already a second name, as in `type size = {wide : int, high : int}`.
 
 ## Values that change
@@ -607,6 +612,7 @@ fun main () = Log.line (Int.toString (U8.toInt (last + 1)))
 | `"n " ^ 5` | `` `Int.toString` makes a string of an int `` | `"n " ^ Int.toString 5` |
 | `'n'` | `` a string stands in double quotes, as `"a"`, and a character is written `#"a"` `` | `"n"` |
 | `print "n"` | `` `print` is not offered, since a program on a board has no terminal: `Log.line` says one line of text `` | `Log.line "n"` |
+| `val SIZE = 3` | `` there is no constructor `SIZE` here: a name for a value begins with a small letter `` | `val size = 3` |
 | `return a` | `` there is no name `return` here; a function gives the value of its body, with no word for it `` | `a` |
 | `if a then Log.line "n"` | `` an `else` is missing `` | `if a then Log.line "n" else ()` |
 | `for n in a do Log.line n` | `` `in` is not expected here `` | `List.app (fn n => Log.line n) a` |
