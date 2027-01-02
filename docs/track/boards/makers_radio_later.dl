@@ -4,7 +4,7 @@ item(id: :makers_radio_later, title: "Boards with MakeCode or MicroPython cannot
     radio is the chip's plain packet: no standard, and never in one firmware with Bluetooth. Without it
     a board with SML/M and one with MakeCode or MicroPython do not hear each other, which the page of
     the messages says.
-    If somebody wants it, plan rows I1.17 to I1.19. What is there:
+    If somebody wants it, plan rows I1.18 to I1.20. What is there:
     - Design 53 as of commit 9e0f07999, "The radio between micro:bits": the packet, who of the three
       understands whom and by which bytes, the room that stops the receiver, the proofs against the
       makers' software.

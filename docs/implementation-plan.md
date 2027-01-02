@@ -1511,9 +1511,9 @@ Design §53: what the board has and nothing uses. It is part of 0.1 (item 19 of 
 
 | ID | Item | Track | Size |
 |---|---|---|---|
-| I1.17 | Was I1.3: the kind for the makers' packets of 32 bytes, and the library's forms of MakeCode and MicroPython, over committed packets. Its contract in design §13 is written and its driver begun and never compiled. | both | M |
-| I1.18 | Was I1.4: the driver over the chip's radio, for a firmware without Bluetooth, with the count of good packets that the chip refuses. | runtime | M |
-| I1.19 | Was I1.5: by hand against the makers' own software, each way and in each form. | runtime | S |
+| I1.18 | Was I1.3: the kind for the makers' packets of 32 bytes, and the library's forms of MakeCode and MicroPython, over committed packets. Its contract in design §13 is written and its driver begun and never compiled. | both | M |
+| I1.19 | Was I1.4: the driver over the chip's radio, for a firmware without Bluetooth, with the count of good packets that the chip refuses. | runtime | M |
+| I1.20 | Was I1.5: by hand against the makers' own software, each way and in each form. | runtime | S |
 
 ### O1 · The guide on the website
 
