@@ -6169,6 +6169,11 @@ Run from repo root.
   `spec/rows/cases` by `tools/gen/rows_vectors.rb`, ranges by `test/rows_bytes.h`), `test_rows_pass`
   (what a start's pass reads), `test_rows_log` (logical time, a Pico's range), `test_rows_cut` (every
   order of events of `Rows.tla`, as `test_store_cut`), seeds `SMLM_ROWS_SEED_*`; fuzz `fuzz_rows`, findings `runtime/test/fuzz/rows/`.
+* Store + log of rows in one loop (library `smlm_range_turn`): `runtime/src/range_turn.c`, same shape:
+  `smlm_range_turn_next` (in turn while both are due, one out at a time; answer = `owner`, whose range, + `op`) /
+  `_ended` / `_wake` (the earlier). Only one of the two in the firmware: call `smlm_store_*` or
+  `smlm_rows_log_*` themselves. Tests: `test_range_turn` (logical time, each operation at the sheet's
+  longest; order as a string, `E W` store, `e w` rows), seeds `SMLM_RANGE_SEED_*`.
 * App slot (ready-made firmware + `smlm`): `spec/slot` = one source
   (header, place + capacity per chip, identity line + its flash place,
   report lines + their order). C: `smlm_slot.h` via `gen.rb c`:

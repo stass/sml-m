@@ -406,6 +406,13 @@ target_include_directories(smlm_rows INTERFACE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(smlm_rows PUBLIC smlm_kept_page smlm_tables)
 target_compile_options(smlm_rows PRIVATE ${SMLM_FREESTANDING})
 
+# The operations of the store and of the log of rows in turn (src/range_turn.h), for a
+# firmware that has both.
+add_library(smlm_range_turn STATIC ${PROJECT_SOURCE_DIR}/src/range_turn.c)
+target_include_directories(smlm_range_turn PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(smlm_range_turn PUBLIC smlm_store smlm_rows)
+target_compile_options(smlm_range_turn PRIVATE ${SMLM_FREESTANDING})
+
 # The readers of the app slot's header and of the ready-made firmware's report,
 # the lines of the loader over a serial port, and the digest by which the header
 # names the image.

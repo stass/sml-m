@@ -117,7 +117,7 @@ Rows wait in the **open page** in RAM. It is **due** when it is full, with sixte
 - **More rows than before it** makes a start's first pages small: one row, two, four, eight, then sixteen. Each page's own count decides it: the memory holds nothing more, and no page has a second write.
 - **The deadline** makes a slow table's rows due in sixteen minutes. Nothing is written at rest, which would close a page behind each slow row.
 
-**Due is not yet written.** Rows share the store's port and its rule of one operation at a time (section 42). The loop takes the store's operations and the rows' in turn, and wakes for a page's deadline as for a timer. A due page that opens a unit is written behind its erase, its head and three operations of the store's at the most: within two seconds at the sheet's limits [N7]. A due save waits for one operation of the rows' likewise. Rows join a due page until its write begins; one that finds the page full is dropped, and the next page's count shows it.
+**Due is not yet written.** Rows share the store's port and its rule of one operation at a time (section 42). The loop takes the store's operations and the rows' in turn while both have one that is due, and wakes for a page's deadline as for a timer. A due page that opens a unit is written behind its erase, its head and three operations of the store's at the most: within two seconds at the sheet's limits [N7]. Each of a due save's operations waits for one of the rows' likewise. Rows join a due page until its write begins; one that finds the page full is dropped, and the next page's count shows it.
 
 ### What stands still
 

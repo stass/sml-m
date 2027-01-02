@@ -3036,6 +3036,37 @@ foreach(seed_case IN ITEMS
 	endif()
 endforeach()
 
+# The store and the log in turn (src/range_turn.h) in logical time: test_range_turn, and the
+# seeded faults of whose turn it is and of when the loop wakes.
+target_link_libraries(test_range_turn PRIVATE smlm_range_turn)
+foreach(seed_case IN ITEMS
+    "store_first|test_erase_at_a_deadline"
+    "store_first|test_start_reads_in_turn"
+    "deadline_slept|test_wakes_for_both"
+    "two_out|test_one_is_out")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_range_turn_seed_${seed})
+	if(NOT TARGET ${name})
+		add_executable(${name} test_range_turn.c
+		    ${PROJECT_SOURCE_DIR}/src/range_turn.c)
+		target_include_directories(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/include)
+		target_link_libraries(${name} PRIVATE smlm_unit smlm_store smlm_rows)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_RANGE_SEED_${seed_macro})
+	endif()
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_range_turn\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # The log of rows through every order of events up to a bound, over a range of three units
 # of pages pages, as name; what follows are the sources' definitions.
 function(smlm_add_rows_cut name pages)
