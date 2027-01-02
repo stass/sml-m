@@ -249,7 +249,7 @@ test_counts(smlm_unit_t *unit)
 	uint32_t number = 0;
 
 	for (uint32_t round = 0; round < 2 * SMLM_STORE_UNITS; round++) {
-		CHECK_COUNTS(unit, start(board, 1), STORE_CELLS, 0, 0);
+		CHECK_COUNTS(unit, start(board, 1), RANGE_CELLS, 0, 0);
 		SMLM_CHECK_EQ(unit, store_board_number(board), number);
 		CHECK_COUNTS(unit, save(board, ++number), 0, 1, 1);
 		CHECK_COUNTS(unit, save(board, number), 0, 0, 0);

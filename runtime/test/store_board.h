@@ -16,7 +16,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "store_memory.h"
+#include "range_memory.h"
+#include "store_range.h"
 
 enum {
 	STORE_BOARD_HZ = 1000,
@@ -29,7 +30,7 @@ typedef struct store_counts {
 } store_counts_t;
 
 typedef struct store_board {
-	store_memory_t		memory;
+	range_memory_t		memory;
 	smlm_store_t		store;
 	smlm_store_value_t	value;
 	uint8_t			bytes[SMLM_STORE_NUMBER_BYTES];

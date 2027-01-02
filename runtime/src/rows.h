@@ -7,7 +7,7 @@
 /*
  * The reader of the log of rows that a board keeps without power.
  *
- * The log's range is units of SMLM_ROWS_UNIT_PAGES pages, where the board erases a unit
+ * The log's range is units of SMLM_ROWS_PAGES pages, where the board erases a unit
  * and writes a page.  A unit's first page is its head, which states a start's number, the
  * names of a project and a table, and the columns; the others hold rows.  Each unit is
  * judged by itself: a page of rows is read under the head of its own unit, if each of its
@@ -33,6 +33,15 @@
 
 #include "kept_page.h"
 #include "smlm_rows.h"
+
+/* A test that runs every order of events takes units of few pages. */
+enum {
+#ifndef SMLM_TEST_RANGE_SLOTS
+	SMLM_ROWS_PAGES = SMLM_ROWS_UNIT_PAGES,	/* of a unit */
+#else
+	SMLM_ROWS_PAGES = SMLM_TEST_RANGE_SLOTS,
+#endif
+};
 
 typedef smlm_kept_page_t smlm_rows_page_t;
 
@@ -68,6 +77,13 @@ typedef struct smlm_rows_row {
 	int32_t		numbers[SMLM_ROWS_COLUMNS_MOST];	/* one for each column */
 } smlm_rows_row_t;
 
+/* The bytes of a row of columns numbers in a page. */
+static inline uint32_t
+smlm_rows_row_bytes(uint32_t columns)
+{
+	return (SMLM_ROWS_ROW_SIZE + columns * SMLM_ROWS_NUMBER_BYTES);
+}
+
 /*
  * Whether page is a head: it is whole, states the layout of one, and keeps the bounds and
  * the grammar of each name.  Fills *head if so, and leaves it alone if not.
@@ -82,9 +98,8 @@ bool	smlm_rows_read_rows(const smlm_rows_page_t *page,
 	    smlm_rows_rows_fields_t *states);
 
 /*
- * The units up to the last one that holds a whole page, 0 without one.  A start erases the
- * unit behind them first, and finds the range full if there is none.  Reads from the
- * range's end, and nothing before the unit that it finds.
+ * The units up to the last one that holds a whole page, 0 without one.  A start writes
+ * behind them (rows_log.h), and finds the range full if there is no unit more.
  */
 uint32_t	smlm_rows_units_used(const smlm_rows_range_t *range);
 

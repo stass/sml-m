@@ -96,7 +96,7 @@ The rows' **range** is whole erase units behind the store's (`spec/slot`), each 
 - A unit's first page is its **head**: the start's **number**, the place of its first unit, the project's and the table's names, and the columns.
 - The other fifteen are **rows pages**: sixteen rows at the most, each with its time, and the count of rows that the start added before them.
 
-**The writer.** A start's pass over the range finds the last unit that holds a whole page. When the first page is due, the writer erases the unit behind that one and writes a head and the page. Later pages fill the unit; then it erases the next and writes a head with the same number. It erases only a unit in which the pass found no whole page, and writes only behind its own erase. The board is **full** when no unit is left.
+**The writer.** A start's pass over the range finds the last unit that holds a whole page. Rows that are added before the pass has ended wait for it, and are dropped where it finds the range full. When the first page is due, the writer erases the unit behind that one and writes a head and the page. Later pages fill the unit; then it erases the next and writes a head with the same number. It erases only a unit in which the pass found no whole page, and writes only behind its own erase. The board is **full** when no unit is left.
 
 The start behind a cut begins with its own erase: of the same unit where the cut left no whole page, of the next where it left one. No two starts have one number, since none begins where a page stands.
 
@@ -104,7 +104,7 @@ The start behind a cut begins with its own erase: of the same unit where the cut
 
 **The memory that the promise needs.** Of the store's three rules rows rest on two: a cut changes nothing outside the page being written or the unit being erased, and leaves no whole page there but one that stood in it or the one being written. The third, that a page whose write was cut reads alike at every start, they need for one thing: without it one cut clear is enough to lose the order, since a head that was cut may be the other unit. A unit whose erase was cut need not read alike: that decides only which unit the next start takes, and whether a fetch shows old rows of it.
 
-**The reader** is one function of the firmware's pass and `smlm fetch`, and judges each unit by itself:
+**The reader** of `smlm fetch` judges each unit by itself; a start's pass asks of a page only whether it is whole, by the same check:
 
 - A rows page is read under its own unit's head, if each row has as many numbers as the head has columns. Any other page is passed over and counted.
 - A unit goes on with the start of the unit before it only if both have a head and the two state one number, and that is not the unit's own place: there a start begins, whatever bytes of another system state before it.
@@ -208,6 +208,7 @@ Each has a counting test.
 | A start's first fifteen rows, a minute apart | Four pages |
 | A start with a table | One pass over the range at the most: from its end to the last unit that holds a whole page |
 | A fetch | One read of the range; the reader then goes over the copy once for each table, and compares each head with those before it |
+| A table | RAM of two pages, the open one and one that a start's pass reads into and each head is made in, and of a row |
 | A program without a table | No RAM, no pass, no operation |
 
 ## Alternatives considered

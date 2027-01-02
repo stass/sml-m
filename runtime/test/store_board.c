@@ -19,7 +19,7 @@ store_board_new(void)
 	if (board == NULL)
 		abort();
 	board->refuses = SMLM_RANGE_NOTHING;
-	store_memory_erase(&board->memory);
+	range_memory_erase(&board->memory);
 	return (board);
 }
 
@@ -30,7 +30,7 @@ carry_out(store_board_t *board, const smlm_range_op_t *op)
 
 	if (op->work == SMLM_RANGE_READ) {
 		board->counts.reads++;
-		memcpy(op->to, &board->memory.cells[store_cell_of(op)].range[0],
+		memcpy(op->to, &board->memory.cells[range_cell_of(op)].range[0],
 		    sizeof(smlm_store_slot_t));
 	} else {
 		board->counts.erases += op->work == SMLM_RANGE_ERASE;
@@ -39,9 +39,9 @@ carry_out(store_board_t *board, const smlm_range_op_t *op)
 			board->written_at = board->now;
 		if (succeeds || (op->work == SMLM_RANGE_ERASE &&
 		    board->reads_erased))
-			store_memory_completes(&board->memory, op, 0);
+			range_memory_completes(&board->memory, op, 0);
 		else
-			store_memory_breaks_off(&board->memory, op, 0);
+			range_memory_breaks_off(&board->memory, op, 0);
 	}
 	smlm_store_ended(&board->store, succeeds);
 }

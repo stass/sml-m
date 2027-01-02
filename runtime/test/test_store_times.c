@@ -165,7 +165,7 @@ test_change_while_out(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_store_wake(&board->store) == SMLM_NEVER);
 	SMLM_CHECK_EQ(unit, smlm_store_next(&board->store, board->now).work,
 	    SMLM_RANGE_NOTHING);
-	store_memory_completes(&board->memory, &op, 0);
+	range_memory_completes(&board->memory, &op, 0);
 	smlm_store_ended(&board->store, true);
 	SMLM_CHECK_EQ(unit, waits_for(board), (intmax_t)board->now + REST);
 
@@ -209,11 +209,11 @@ test_refused(smlm_unit_t *unit)
 	} kinds[] = {
 		{ SMLM_RANGE_READ, false, { .reads = 1 } },
 		{ SMLM_RANGE_ERASE, false,
-		    { .reads = STORE_CELLS, .erases = 1 } },
+		    { .reads = RANGE_CELLS, .erases = 1 } },
 		{ SMLM_RANGE_ERASE, true,
-		    { .reads = STORE_CELLS, .erases = 1 } },
+		    { .reads = RANGE_CELLS, .erases = 1 } },
 		{ SMLM_RANGE_WRITE, false,
-		    { .reads = STORE_CELLS, .erases = 1, .writes = 1 } },
+		    { .reads = RANGE_CELLS, .erases = 1, .writes = 1 } },
 	};
 	enum { KINDS = sizeof(kinds) / sizeof(kinds[0]) };
 	store_board_t *board = store_board_new();

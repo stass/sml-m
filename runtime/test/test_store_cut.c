@@ -8,7 +8,7 @@
  * The store in C through every order of events that spec/tla/Store.tla has, up to a
  * bound: programs that start and set values, each operation that completes, is refused or
  * is cut, a start whose read is refused, and the command that clears everything.  The
- * memory is Memory.tla's, of real bits (store_memory.h).
+ * memory is Memory.tla's, of real bits (range_memory.h).
  *
  * The board here is the C code; what stands beside it in world_t is the model's history,
  * and the actions and the properties have the model's names.  The store's next operation
@@ -24,9 +24,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "range_memory.h"
 #include "smlmicro.h"
 #include "store_bytes.h"
-#include "store_memory.h"
+#include "store_range.h"
 #include "unit.h"
 
 /*
@@ -112,7 +113,7 @@ typedef struct event {
 } event_t;
 
 typedef struct world {
-	store_memory_t		 memory;
+	range_memory_t		 memory;
 	/* The board: RAM, which is gone with the power. */
 	const program_t		*run;
 	smlm_store_t		 store;
@@ -267,13 +268,13 @@ kept(void)
 
 /* The cell of the newest snapshot: by turn, then by place; NONE without one. */
 static uint32_t
-newest(const smlm_store_slot_t *const cells[static STORE_CELLS])
+newest(const smlm_store_slot_t *const cells[static RANGE_CELLS])
 {
 	store_content_t content;
 	uint32_t best = NONE;
 	uint32_t turn = 0;
 
-	for (uint32_t c = 0; c < STORE_CELLS; c++)
+	for (uint32_t c = 0; c < RANGE_CELLS; c++)
 		if (store_bytes_read(cells[c], &content) &&
 		    (best == NONE || content.turn >= turn)) {
 			best = c;
@@ -289,7 +290,7 @@ newest(const smlm_store_slot_t *const cells[static STORE_CELLS])
 static void
 start_store(smlm_store_t *store, const program_t *program,
     smlm_store_value_t values[static LINES], uint8_t bytes[static LINES][LONG],
-    const smlm_store_slot_t *const cells[static STORE_CELLS], uint32_t refused)
+    const smlm_store_slot_t *const cells[static RANGE_CELLS], uint32_t refused)
 {
 	smlm_range_op_t op;
 
@@ -307,10 +308,10 @@ start_store(smlm_store_t *store, const program_t *program,
 			holds("a start reads", false);
 			return;
 		}
-		if (store_cell_of(&op) != refused)
-			memcpy(op.to, cells[store_cell_of(&op)],
+		if (range_cell_of(&op) != refused)
+			memcpy(op.to, cells[range_cell_of(&op)],
 			    sizeof(smlm_store_slot_t));
-		smlm_store_ended(store, store_cell_of(&op) != refused);
+		smlm_store_ended(store, range_cell_of(&op) != refused);
 	}
 }
 
@@ -327,11 +328,11 @@ would_read(void)
 	static smlm_store_t store;
 	static smlm_store_value_t values[LINES];
 	static uint8_t bytes[LINES][LONG];
-	const smlm_store_slot_t *cells[STORE_CELLS];
+	const smlm_store_slot_t *cells[RANGE_CELLS];
 	entries_t read;
 	uint32_t c;
 
-	for (uint32_t n = 0; store_memory_reading(&world.memory, n, cells); n++) {
+	for (uint32_t n = 0; range_memory_reading(&world.memory, n, cells); n++) {
 		start_store(&store, &programs[0], values, bytes, cells, NONE);
 		read = entries_in(store.sequence.slot);
 		c = newest(cells);
@@ -375,10 +376,10 @@ others_stay(void)
 static void
 head_stays(void)
 {
-	const smlm_store_slot_t *cells[STORE_CELLS];
+	const smlm_store_slot_t *cells[RANGE_CELLS];
 	uint32_t c;
 
-	for (uint32_t n = 0; store_memory_reading(&world.memory, n, cells); n++) {
+	for (uint32_t n = 0; range_memory_reading(&world.memory, n, cells); n++) {
 		c = newest(cells);
 		holds("HeadStays", c == NONE ||
 		    c / SMLM_STORE_SLOTS != world.op.unit);
@@ -393,7 +394,7 @@ turns_rise(void)
 
 	store_bytes_read((const smlm_store_slot_t *)world.op.from, &content);
 	turn = content.turn;
-	for (uint32_t c = 0; c < STORE_CELLS; c++)
+	for (uint32_t c = 0; c < RANGE_CELLS; c++)
 		for (uint32_t i = 0; i < world.memory.cells[c].readings; i++)
 			if (store_bytes_read(&world.memory.cells[c].range[i],
 			    &content))
@@ -461,7 +462,7 @@ begins(void)
 			head_stays();
 		return;
 	}
-	holds("WrittenOnce", world.memory.cells[store_cell_of(&world.op)].clean);
+	holds("WrittenOnce", world.memory.cells[range_cell_of(&world.op)].clean);
 	if (world.cleared)
 		turns_rise();
 	others_stay();
@@ -494,7 +495,7 @@ program_count(void)
 
 static void
 starts(const program_t *program,
-    const smlm_store_slot_t *const cells[static STORE_CELLS], uint32_t refused)
+    const smlm_store_slot_t *const cells[static RANGE_CELLS], uint32_t refused)
 {
 	world.left.starts--;
 	world.sets_left = world.left.sets;
@@ -511,10 +512,10 @@ starts(const program_t *program,
 static bool
 start(uint32_t n)
 {
-	const smlm_store_slot_t *cells[STORE_CELLS];
+	const smlm_store_slot_t *cells[RANGE_CELLS];
 
 	if (world.run != NULL || world.left.starts == 0 ||
-	    !store_memory_reading(&world.memory, n / program_count(), cells))
+	    !range_memory_reading(&world.memory, n / program_count(), cells))
 		return (false);
 	starts(program_of(n % program_count()), cells, NONE);
 	world.seen = entries_in(world.store.sequence.slot);
@@ -528,12 +529,12 @@ start(uint32_t n)
 static bool
 start_unread(uint32_t n)
 {
-	const uint32_t refused = n / program_count() % STORE_CELLS;
-	const smlm_store_slot_t *cells[STORE_CELLS];
+	const uint32_t refused = n / program_count() % RANGE_CELLS;
+	const smlm_store_slot_t *cells[RANGE_CELLS];
 
 	if (world.run != NULL || world.left.starts == 0 ||
-	    world.left.refusals == 0 || !store_memory_reading(&world.memory,
-	    n / program_count() / STORE_CELLS, cells))
+	    world.left.refusals == 0 || !range_memory_reading(&world.memory,
+	    n / program_count() / RANGE_CELLS, cells))
 		return (false);
 	world.left.refusals--;
 	starts(program_of(n % program_count()), cells, refused);
@@ -590,7 +591,7 @@ ends(uint32_t n)
 	entries_t saved;
 
 	if (work == SMLM_RANGE_NOTHING ||
-	    !store_memory_completes(&world.memory, &world.op, n))
+	    !range_memory_completes(&world.memory, &world.op, n))
 		return (false);
 
 	if (work == SMLM_RANGE_ERASE) {
@@ -623,7 +624,7 @@ keep_readable(saves_t *saves)
 	entries_t entries;
 	saves_t readable = { .count = 0 };
 
-	for (uint32_t c = 0; c < STORE_CELLS; c++)
+	for (uint32_t c = 0; c < RANGE_CELLS; c++)
 		for (uint32_t i = 0; i < world.memory.cells[c].readings; i++) {
 			if (!store_bytes_read(&world.memory.cells[c].range[i],
 			    &content))
@@ -641,7 +642,7 @@ breaks_off(uint32_t n)
 {
 	entries_t saved;
 
-	if (!store_memory_breaks_off(&world.memory, &world.op, n))
+	if (!range_memory_breaks_off(&world.memory, &world.op, n))
 		return (false);
 	if (world.op.work == SMLM_RANGE_WRITE && world.cleared) {
 		saved = entries_in((const smlm_store_slot_t *)world.op.from);
@@ -707,7 +708,7 @@ clear(uint32_t n)
 {
 	if (world.run != NULL || world.left.clears == 0 || n != 0)
 		return (false);
-	store_memory_erase(&world.memory);
+	range_memory_erase(&world.memory);
 	forget(true);
 	would_read();
 	return (true);
@@ -725,9 +726,9 @@ clear_cut(uint32_t n)
 		return (false);
 	for (erase.unit = 0; erase.unit < SMLM_STORE_UNITS; erase.unit++) {
 		if (erase.unit == n % SMLM_STORE_UNITS)
-			store_memory_breaks_off(&world.memory, &erase, 0);
+			range_memory_breaks_off(&world.memory, &erase, 0);
 		else if ((done >> erase.unit) % 2 != 0)
-			store_memory_completes(&world.memory, &erase, 0);
+			range_memory_completes(&world.memory, &erase, 0);
 	}
 	forget(false);
 	would_read();
@@ -785,12 +786,12 @@ go_on(void)
 static void
 run(const bound_t *bound)
 {
-	const smlm_store_slot_t *cells[STORE_CELLS];
+	const smlm_store_slot_t *cells[RANGE_CELLS];
 	uint32_t c;
 
 	world.left = *bound;
 	world.cleared = true;
-	store_memory_reading(&world.memory, 0, cells);
+	range_memory_reading(&world.memory, 0, cells);
 	c = newest(cells);
 	world.ended = entries_in(c == NONE ? NULL : cells[c]);
 	world.seen = world.ended;
@@ -804,7 +805,7 @@ run_from_erased(smlm_unit_t *unit, const bound_t *bound)
 	test = unit;
 	scripts = 0;
 	memset(&world, 0, sizeof(world));
-	store_memory_erase(&world.memory);
+	range_memory_erase(&world.memory);
 	run(bound);
 	printf("  %llu scripts\n", (unsigned long long)scripts);
 }
@@ -828,7 +829,7 @@ test_round(smlm_unit_t *unit)
 {
 	run_from_erased(unit, &(bound_t){
 		.programs = EDIT,
-		.starts = 2, .sets = 2 * STORE_CELLS + 1, .cuts = 2,
+		.starts = 2, .sets = 2 * RANGE_CELLS + 1, .cuts = 2,
 	});
 }
 
@@ -892,19 +893,19 @@ test_foreign(smlm_unit_t *unit)
 
 	test = unit;
 	scripts = 0;
-	for (uint32_t i = 0; i < STORE_CELLS * KINDS; i++)
-		for (uint32_t j = i % STORE_CELLS; j < STORE_CELLS * KINDS; j++) {
-			if (j % STORE_CELLS < i % STORE_CELLS ||
+	for (uint32_t i = 0; i < RANGE_CELLS * KINDS; i++)
+		for (uint32_t j = i % RANGE_CELLS; j < RANGE_CELLS * KINDS; j++) {
+			if (j % RANGE_CELLS < i % RANGE_CELLS ||
 			    smlm_unit_failed(unit))
 				continue;
 			memset(&world, 0, sizeof(world));
-			store_memory_erase(&world.memory);
-			slot = foreign(turns[j / STORE_CELLS / 2],
-			    j / STORE_CELLS % 2 != 0);
-			store_memory_put(&world.memory, j % STORE_CELLS, &slot);
-			slot = foreign(turns[i / STORE_CELLS / 2],
-			    i / STORE_CELLS % 2 != 0);
-			store_memory_put(&world.memory, i % STORE_CELLS, &slot);
+			range_memory_erase(&world.memory);
+			slot = foreign(turns[j / RANGE_CELLS / 2],
+			    j / RANGE_CELLS % 2 != 0);
+			range_memory_put(&world.memory, j % RANGE_CELLS, &slot);
+			slot = foreign(turns[i / RANGE_CELLS / 2],
+			    i / RANGE_CELLS % 2 != 0);
+			range_memory_put(&world.memory, i % RANGE_CELLS, &slot);
 			run(&(bound_t){ .programs = LAMP | TWIN,
 			    .short_only = true, .starts = 2, .sets = 1, .cuts = 1 });
 		}
@@ -924,7 +925,7 @@ save_in_turn(const uint32_t *ways, uint32_t count, bool starts_anew,
 	static const uint32_t order[] = { 0, 1, 3 };	/* game, lamp, twin */
 
 	memset(&world, 0, sizeof(world));
-	store_memory_erase(&world.memory);
+	range_memory_erase(&world.memory);
 	world.unwatched = true;
 	world.left = (bound_t){ .starts = count, .sets = count };
 	world.cleared = true;

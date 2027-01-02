@@ -520,9 +520,9 @@ set(counting_tests test_build test_fuzz_admission test_object test_process
 file(GLOB unit_tests CONFIGURE_DEPENDS test_*.c)
 # test_watches needs an archive whose observation it can interrupt (below).
 list(FILTER unit_tests EXCLUDE REGEX "/test_watches\\.c$")
-# test_store_cut has a store over a range of few units (below).
-list(FILTER unit_tests EXCLUDE REGEX "/test_store_cut\\.c$")
-# test_rows_pass has a reader whose check is counted (below).
+# test_store_cut and test_rows_cut have a range of few units (below).
+list(FILTER unit_tests EXCLUDE REGEX "/test_(store|rows)_cut\\.c$")
+# test_rows_pass has a log whose check is counted (below).
 list(FILTER unit_tests EXCLUDE REGEX "/test_rows_pass\\.c$")
 foreach(source IN LISTS unit_tests)
 	get_filename_component(name "${source}" NAME_WE)
@@ -2786,7 +2786,7 @@ add_library(smlm_store_vectors INTERFACE
 target_include_directories(smlm_store_vectors INTERFACE
     ${smlm_store_vectors_dir})
 add_library(smlm_fuzz_store STATIC fuzz_store.c store_board.c store_bytes.c
-    kept_bytes.c store_memory.c)
+    kept_bytes.c range_memory.c)
 target_include_directories(smlm_fuzz_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_store PUBLIC smlm_store)
 target_link_libraries(test_store PRIVATE smlm_fuzz_store smlm_store_vectors)
@@ -2799,14 +2799,14 @@ target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
 # The store through every order of events up to a bound, over a range of units units of two
 # slots, as name; what follows are the sources' definitions.
 function(smlm_add_store_cut name units)
-	add_executable(${name} test_store_cut.c store_bytes.c kept_bytes.c store_memory.c
+	add_executable(${name} test_store_cut.c store_bytes.c kept_bytes.c range_memory.c
 	    ${SMLM_STORE_SOURCES})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page
 	    smlm_tables)
 	target_compile_definitions(${name} PRIVATE
-	    SMLM_STORE_TEST_UNITS=${units} ${ARGN})
+	    SMLM_TEST_RANGE_UNITS=${units} SMLM_TEST_RANGE_SLOTS=2 ${ARGN})
 	if(SMLM_SANITIZE)
 		target_compile_definitions(${name} PRIVATE SMLM_SANITIZED)
 	endif()
@@ -2899,7 +2899,7 @@ foreach(seed_case IN ITEMS
 	set(name ${test}_seed_${seed})
 	if(NOT TARGET ${name})
 		add_executable(${name} ${test}.c fuzz_store.c store_board.c
-		    store_bytes.c kept_bytes.c store_memory.c ${SMLM_STORE_SOURCES})
+		    store_bytes.c kept_bytes.c range_memory.c ${SMLM_STORE_SOURCES})
 		target_include_directories(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
 		target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page
@@ -2946,10 +2946,11 @@ target_compile_definitions(test_rows PRIVATE
 add_executable(fuzz_rows_seeds fuzz_rows_seeds.c)
 target_link_libraries(fuzz_rows_seeds PRIVATE smlm_fuzz_rows)
 
-# What a start's pass reads, by a reader whose check test_rows_pass counts.
-add_library(smlm_rows_counted STATIC ${PROJECT_SOURCE_DIR}/src/rows.c
+# What a start's pass reads, by a log whose check test_rows_pass counts.
+add_library(smlm_rows_counted STATIC ${SMLM_ROWS_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/kept_page.c)
-target_include_directories(smlm_rows_counted INTERFACE ${PROJECT_SOURCE_DIR}/src)
+target_include_directories(smlm_rows_counted PUBLIC ${PROJECT_SOURCE_DIR}/src
+    ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(smlm_rows_counted PUBLIC smlm_run_lines smlm_tables)
 target_compile_definitions(smlm_rows_counted PRIVATE
     smlm_run_crc_add=count_check_add)
@@ -3003,6 +3004,89 @@ foreach(seed_case IN ITEMS
 	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
 	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "${failure}")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The writer of the log of rows (src/rows_log.h) in logical time, over a Pico's range:
+# test_rows_log, and the seeded faults of when a page is due.
+target_link_libraries(test_rows_log PRIVATE smlm_fuzz_rows)
+foreach(seed_case IN ITEMS
+    "no_small_page|test_minutes"
+    "deadline_anew|test_deadline")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_rows_log_seed_${seed})
+	add_executable(${name} test_rows_log.c rows_bytes.c kept_bytes.c
+	    ${SMLM_ROWS_SOURCES})
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/include)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page smlm_tables)
+	target_compile_definitions(${name} PRIVATE SMLM_ROWS_SEED_${seed_macro})
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_rows_log\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The log of rows through every order of events up to a bound, over a range of three units
+# of pages pages, as name; what follows are the sources' definitions.
+function(smlm_add_rows_cut name pages)
+	add_executable(${name} test_rows_cut.c rows_bytes.c kept_bytes.c range_memory.c
+	    ${SMLM_ROWS_SOURCES})
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/include)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_kept_page smlm_tables)
+	target_compile_definitions(${name} PRIVATE SMLM_TEST_RANGE_UNITS=3
+	    SMLM_TEST_RANGE_SLOTS=${pages} ${ARGN})
+	if(SMLM_SANITIZE)
+		target_compile_definitions(${name} PRIVATE SMLM_SANITIZED)
+	endif()
+endfunction()
+smlm_add_rows_cut(test_rows_cut 3)
+add_test(NAME test_rows_cut COMMAND test_rows_cut)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_rows_cut PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
+
+# The seeded faults of the log, which are those of spec/tla/Rows.tla under their names there,
+# but for the memory's, and a start that looks at heads alone: test_rows_cut over a reader, a writer or a clear with one fault,
+# which passes only if the named case breaks the named property.
+foreach(seed_case IN ITEMS
+    "head_carried|3|test_foreign|OwnHead"
+    "width_unread|3|test_foreign|OwnHead"
+    "joined_by_number_alone|3|test_foreign|StartsApart"
+    "unread_is_empty|3|test_cuts|PagesStay"
+    "heads_alone|3|test_foreign|an erase spares"
+    "found_unit_continued|2|test_cuts|WrittenOnce"
+    "page_rewritten|3|test_cuts|WrittenOnce"
+    "full_unit_erased|3|test_cuts|PagesStay"
+    "rows_carried|3|test_cuts|OnlyAdded"
+    "refused_erase_taken|3|test_cuts|WrittenOnce"
+    "number_of_the_unit_before|3|test_cuts|StartsApart"
+    "number_of_each_unit|2|test_full|StartsApart"
+    "number_alternates|2|test_starts|NumbersApart"
+    "cleared_from_the_first|3|test_clears|InOrder"
+    "clear_goes_on|3|test_clears|InOrder")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 pages)
+	list(GET seed_case 2 case)
+	list(GET seed_case 3 property)
+	string(TOUPPER "${seed}" seed_macro)
+	set(name test_rows_cut_seed_${seed})
+	smlm_add_rows_cut(${name} ${pages} SMLM_ROWS_SEED_${seed_macro})
+	add_test(NAME ${name}_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_rows_cut\\.c:[0-9]+: ${property}")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name}_${case} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")

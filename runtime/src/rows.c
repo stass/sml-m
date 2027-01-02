@@ -143,12 +143,6 @@ same_table(const smlm_rows_head_t *a, const smlm_rows_head_t *b)
 
 /* ---- a page of rows ---- */
 
-static uint32_t
-row_bytes(uint32_t columns)
-{
-	return (SMLM_ROWS_ROW_SIZE + columns * SMLM_ROWS_NUMBER_BYTES);
-}
-
 bool
 smlm_rows_read_rows(const smlm_rows_page_t *page, smlm_rows_rows_fields_t *states)
 {
@@ -199,13 +193,13 @@ read_under(const smlm_rows_head_t *head, const smlm_rows_page_t *page,
 static const smlm_rows_page_t *
 unit_at(const smlm_rows_range_t *range, uint32_t unit)
 {
-	return (&range->pages[unit * SMLM_ROWS_UNIT_PAGES]);
+	return (&range->pages[unit * SMLM_ROWS_PAGES]);
 }
 
 static bool
 holds_whole_page(const smlm_rows_page_t *unit)
 {
-	for (uint32_t i = 0; i < SMLM_ROWS_UNIT_PAGES; i++)
+	for (uint32_t i = 0; i < SMLM_ROWS_PAGES; i++)
 		if (smlm_kept_page_is_whole(&unit[i]))
 			return (true);
 	return (false);
@@ -229,7 +223,7 @@ passed_over_in(const smlm_rows_page_t *unit)
 	const bool has_head = smlm_rows_read_head(&unit[0], &head);
 	uint32_t count = has_head || smlm_kept_page_is_erased(&unit[0]) ? 0 : 1;
 
-	for (uint32_t i = 1; i < SMLM_ROWS_UNIT_PAGES; i++) {
+	for (uint32_t i = 1; i < SMLM_ROWS_PAGES; i++) {
 		if (smlm_kept_page_is_erased(&unit[i]))
 			continue;
 		if (!has_head || !read_under(&head, &unit[i], &states))
@@ -255,7 +249,7 @@ smlm_rows_walk(const smlm_rows_range_t *range)
 {
 	return ((smlm_rows_walk_t){
 		.range = *range,
-		.next_page = range->units * SMLM_ROWS_UNIT_PAGES,
+		.next_page = range->units * SMLM_ROWS_PAGES,
 	});
 }
 
@@ -291,7 +285,7 @@ smlm_rows_next_table(smlm_rows_walk_t *walk)
 	}
 	walk->table = head;
 	walk->next_table_unit = unit + 1;
-	walk->next_page = unit * SMLM_ROWS_UNIT_PAGES;
+	walk->next_page = unit * SMLM_ROWS_PAGES;
 	return (true);
 }
 
@@ -360,14 +354,14 @@ open_page(smlm_rows_walk_t *walk, const smlm_rows_page_t *page)
 static bool
 open_next_page(smlm_rows_walk_t *walk)
 {
-	const uint32_t pages = walk->range.units * SMLM_ROWS_UNIT_PAGES;
+	const uint32_t pages = walk->range.units * SMLM_ROWS_PAGES;
 
 	while (walk->next_page < pages) {
 		const smlm_rows_page_t *page = &walk->range.pages[walk->next_page];
-		const uint32_t place = walk->next_page % SMLM_ROWS_UNIT_PAGES;
+		const uint32_t place = walk->next_page % SMLM_ROWS_PAGES;
 
 		if (place == 0)
-			enter_unit(walk, walk->next_page / SMLM_ROWS_UNIT_PAGES);
+			enter_unit(walk, walk->next_page / SMLM_ROWS_PAGES);
 		walk->next_page++;
 		if (place == 0 || !walk->is_of_table ||
 		    !read_under(&walk->head, page, &walk->states))
@@ -400,7 +394,7 @@ smlm_rows_next_row(smlm_rows_walk_t *walk, smlm_rows_row_t *row)
 		number += SMLM_ROWS_NUMBER_BYTES;
 	}
 
-	walk->next_row += row_bytes(walk->states.columns);
+	walk->next_row += smlm_rows_row_bytes(walk->states.columns);
 	walk->rows_left--;
 	walk->missing = 0;
 	return (true);

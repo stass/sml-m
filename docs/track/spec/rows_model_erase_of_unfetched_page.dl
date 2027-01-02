@@ -1,0 +1,9 @@
+item(id: :rows_model_erase_of_unfetched_page, title: "The model of the rows does not fail a start that erases a whole page which no fetch gives", severity: :low) {
+  body(text: """
+    Design 52 keeps a unit with any whole page from an erase. In spec/tla/Rows.tla the property
+    PagesStay speaks of pages that are fetched, so a start that looked at heads alone, and erased
+    a unit whose head is torn and whose page of rows is whole, would break no property. The cut
+    test of the C (runtime/test/test_rows_cut.c) states it and has the fault as a seed. The
+    model wants the same property over Foreign ranges, with a broken configuration.
+  """).
+}

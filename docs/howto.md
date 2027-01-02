@@ -6153,15 +6153,19 @@ Run from repo root.
   `cases/slots.dl` by `tools/gen/store_vectors.rb`, counts over a range of a board's size),
   `test_store_times` (logical time, over `test/store_board.c`),
   `test_store_cut` (every order of events of `Store.tla` over `Memory.tla`'s memory,
-  `test/store_memory.c`, a range of 2 or 3 units of 2 slots by `SMLM_STORE_TEST_UNITS`; a failure prints the
+  `test/range_memory.c`, a range of 2 or 3 units of 2 slots by `SMLM_TEST_RANGE_UNITS`, `_SLOTS`; a failure prints the
   property's name in the model + the events), seeds `SMLM_STORE_SEED_*` = the model's faults; fuzz `fuzz_store`.
-  Reader (library `smlm_rows`, freestanding, no effect): `runtime/src/rows.c`. A start's pass =
-  `smlm_rows_units_used` (flash in place, from the range's end, erased bytes cost no check); the
+  Reader (library `smlm_rows`, freestanding, no effect): `runtime/src/rows.c`. Units in use of a
+  copy or of flash in place = `smlm_rows_units_used`; the
   fetch, over a copy = `smlm_rows_walk`, loop `smlm_rows_next_table`, in it `smlm_rows_next_row`
   (start counted per table, time, rows missing before it), + `smlm_rows_passed_over`. A page alone:
-  `smlm_rows_is_whole`, `smlm_rows_read_head`, `smlm_rows_read_rows`. Tests: `test_rows` (pages of
+  `smlm_kept_page_is_whole`, `smlm_rows_read_head`, `smlm_rows_read_rows`. Writer (same library):
+  `runtime/src/rows_log.c`, in the store's shape: `smlm_rows_log_begin`, then loop `smlm_rows_log_next`
+  (the start's reads from the range's end, then erase, head, page when due) / `_ended` / `_wake`;
+  `smlm_rows_log_add` = a row, answers taken / waiting / full / failed. Tests: `test_rows` (pages of
   `spec/rows/cases` by `tools/gen/rows_vectors.rb`, ranges by `test/rows_bytes.h`), `test_rows_pass`
-  (what the pass reads), seeds `SMLM_ROWS_SEED_*`; fuzz `fuzz_rows`, findings `runtime/test/fuzz/rows/`.
+  (what a start's pass reads), `test_rows_log` (logical time, a Pico's range), `test_rows_cut` (every
+  order of events of `Rows.tla`, as `test_store_cut`), seeds `SMLM_ROWS_SEED_*`; fuzz `fuzz_rows`, findings `runtime/test/fuzz/rows/`.
 * App slot (ready-made firmware + `smlm`): `spec/slot` = one source
   (header, place + capacity per chip, identity line + its flash place,
   report lines + their order). C: `smlm_slot.h` via `gen.rb c`:

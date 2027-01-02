@@ -395,9 +395,13 @@ target_include_directories(smlm_store PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(smlm_store PUBLIC smlm_kept_page smlm_tables)
 target_compile_options(smlm_store PRIVATE ${SMLM_FREESTANDING})
 
-# The reader of the log of rows (src/rows.h).  Freestanding, for the firmware and for
-# smlm alike, and built for the host for its tests.
-add_library(smlm_rows STATIC ${PROJECT_SOURCE_DIR}/src/rows.c)
+# The log of rows: its reader (src/rows.h), for the firmware and for smlm alike, and the
+# order of the operations by which a firmware writes it (src/rows_log.h).  Freestanding, and
+# built for the host for its tests.
+set(SMLM_ROWS_SOURCES ${PROJECT_SOURCE_DIR}/src/rows.c
+    ${PROJECT_SOURCE_DIR}/src/rows_log.c)
+add_library(smlm_rows STATIC ${SMLM_ROWS_SOURCES})
+target_include_directories(smlm_rows PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_include_directories(smlm_rows INTERFACE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(smlm_rows PUBLIC smlm_kept_page smlm_tables)
 target_compile_options(smlm_rows PRIVATE ${SMLM_FREESTANDING})

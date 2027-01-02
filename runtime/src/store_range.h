@@ -37,12 +37,12 @@
 
 /* A test that runs every order of events takes a range of few units and slots. */
 enum {
-#ifndef SMLM_STORE_TEST_UNITS
+#ifndef SMLM_TEST_RANGE_UNITS
 	SMLM_STORE_UNITS = SMLM_STORE_RANGE_UNITS,
 	SMLM_STORE_SLOTS = SMLM_STORE_UNIT_SLOTS,	/* of a unit */
 #else
-	SMLM_STORE_UNITS = SMLM_STORE_TEST_UNITS,
-	SMLM_STORE_SLOTS = 2,
+	SMLM_STORE_UNITS = SMLM_TEST_RANGE_UNITS,
+	SMLM_STORE_SLOTS = SMLM_TEST_RANGE_SLOTS,
 #endif
 };
 
