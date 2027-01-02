@@ -65,7 +65,7 @@ begin(void)
 	struct sigaction action = { .sa_handler = refused };
 
 	pages = mmap(NULL, PAGES_BYTES, PROT_READ | PROT_WRITE,
-	    MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+	    MAP_PRIVATE | MAP_ANON, -1, 0);
 	if (pages == MAP_FAILED)
 		fail("mmap");
 	/* What a page that refuses a read raises is the one or the other. */
