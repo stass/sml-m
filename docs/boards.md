@@ -10,7 +10,7 @@ have one. A micro:bit V2 has lights, buttons and a motion sensor of its own, so 
 | Board | What it has for a program | Tried on a board |
 |---|---|---|
 | Raspberry Pi Pico or Pico W. [Which pin is which](pico.md), and [first steps](guide/README.md) | Pins on both sides for lights, buttons, knobs, sensors and screens | Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried |
-| [Raspberry Pi Pico 2](rp2350.md) | The pins of the Pico at the same places, and a faster chip | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
+| Raspberry Pi Pico 2. [Which pin is which](pico2.md) | The pins of the Pico at the same places, and a faster chip | `blink` runs with either of the board's two files. With nothing wired, tests measured its waves, its analog inputs and the signal for a strip of LEDs. Nobody has watched a light on it yet |
 | [BBC micro:bit V2](microbit.md) | 25 lights, two buttons, a motion sensor, Bluetooth, and pins at its edge | Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet |
 | [LilyGO T-Deck](t-deck.md) | A color screen, a keyboard, a trackball and a speaker. No part of your own can be joined to it yet | `smlm install` works on a T-Deck Plus, its keyboard, trackball and screen work, and the game `wall` was played on it |
 | [Nordic nRF52840 Dongle](dongle.md) | A color light, a button, pins at its edge and Bluetooth, in the size of a USB stick | `blink` runs. Over Bluetooth a laptop read `battery` and set the color of `rgb_lamp`, whose light nobody has watched yet |
@@ -18,8 +18,8 @@ have one. A micro:bit V2 has lights, buttons and a motion sensor of its own, so 
 
 What the last column leaves out is not tried. [What was tried](tried.md) has every example, library and part.
 
-Three more boards are experimental, and nothing is promised of them: the Pimoroni Interstate 75 W, which [the page of the
-Pico 2](rp2350.md) has too, the Adafruit KB2040 and the Adafruit Feather RP2040 DVI.
+Three more boards are experimental, and nothing is promised of them: the
+[Pimoroni Interstate 75 W](interstate75w.md), the Adafruit KB2040 and the Adafruit Feather RP2040 DVI.
 [The download](download.md#which-file-is-for-your-board) has the file for each board.
 
 ## Before you join a motor or a relay

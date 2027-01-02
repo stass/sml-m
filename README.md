@@ -396,8 +396,8 @@ With `libraries = ["servo"]` there, `Servo.set (servo, 90)` turns a servo to 90 
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.
-- [docs/rp2350.md](docs/rp2350.md): the Raspberry Pi Pico 2 and the Interstate 75 W, whose
-  steps are new and mostly untried.
+- [docs/pico2.md](docs/pico2.md): the same for the Raspberry Pi Pico 2, whose steps are new and mostly untried, and
+  [docs/interstate75w.md](docs/interstate75w.md): the Interstate 75 W, which is experimental.
 - [docs/t-deck.md](docs/t-deck.md): your own programs on the LilyGO T-Deck.
 - [docs/language/](docs/language/README.md): the reference, a page for each thing that a
   program can do, and every function. One page more,

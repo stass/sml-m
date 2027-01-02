@@ -1,0 +1,8 @@
+item(id: :archive_page_links_to_locality, title: "A page of the archive links to one that the archive leaves out", severity: :medium) {
+  body(text: """
+    docs/language/for-programmers.md links to docs/language/locality.md, which LEFT_OUT in
+    tools/archive/archive.rb keeps out of the archive, so make archive refuses it. Either the
+    page on locality goes in, since a person who programs is now sent to it, or the link goes
+    to the repository.
+    """).
+}

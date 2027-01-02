@@ -185,7 +185,7 @@ blink](../guide/1-first-blink.md).
   2 has them where the Pico has; a test measured them there, and no light, servo or buzzer was tried. The Interstate 75 W,
   the micro:bit V2 and the T-Deck have none.
 - Some pins share one counter, and only one of them has a wave at a time. `smlm run` refuses a second. A Pico and a
-  Pico 2 make eight waves at once: [which contacts go together](../rp2350.md#what-a-wave-can-be).
+  Pico 2 make eight waves at once: [which pins share one](../pico2.md#each-pin).
 
 **Lessons:** [Playing a tune](tones.md), [Servos, motors and a robot](motors.md).
 

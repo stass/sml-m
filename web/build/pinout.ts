@@ -7,12 +7,12 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { edge as pico } from "./pins_pico.ts";
+import { pico, pico2 } from "./pins_pico.ts";
 import { drawnProject, escaped } from "./paint.ts";
 import { factsOf, tableOf, type Contact, type Edge, type Facts } from "./pins.ts";
 import { refuse } from "./refusal.ts";
 
-export const edges: readonly Edge[] = [pico];
+export const edges: readonly Edge[] = [pico, pico2];
 
 type AllFacts = ReadonlyMap<string, Facts>;
 

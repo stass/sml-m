@@ -18,9 +18,8 @@ import { test } from "node:test";
 import { edges, factsFrom, figuresOf, findings, waysOf } from "../build/pinout.ts";
 
 const { ENTRIES, SMLMC, TAKES, WORK } = process.env;
-const [pico] = edges;
-const facts = factsFrom(pico, ENTRIES);
-const page = readFileSync(pico.page, "utf8");
+// The first board, whose page the seeds are for, and with it that of the same shape.
+const [pico, pico2] = edges;
 
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
@@ -73,66 +72,83 @@ test("a table that does not fit the page at all is refused", () => {
   for (const [name, [said, ...changes]] of Object.entries(seeds)) assert.throws(() => foundWith(name, ...changes), said, name);
 });
 
-// Typed from the maker's two drawings, Pico-R3-A4-Pinout (RP-008309-DS-1) and
-// PicoW-A4-Pinout, which agree: pins 1 to 40.
+// Typed from the maker's drawings, Pico-R3-A4-Pinout (RP-008309-DS-1), PicoW-A4-Pinout and
+// Pico-2-Pinout (RP-008301-DS-1), which agree: pins 1 to 40.
 const PINOUT = "GP0 GP1 GND GP2 GP3 GP4 GP5 GND GP6 GP7 GP8 GP9 GND GP10 GP11 GP12 GP13 GND GP14 GP15 " +
   "GP16 GP17 GND GP18 GP19 GP20 GP21 GND GP22 RUN GP26 GP27 AGND GP28 ADC_VREF 3V3 3V3_EN GND VSYS VBUS";
 
 test("the contacts are in the places of the maker's pinout", () => {
-  assert.equal(pico.contacts.map(({ printed }) => printed).join(" "), PINOUT);
-  pico.contacts.forEach(({ number, side, row }, i) => {
-    assert.equal(number, i + 1);
-    assert.deepEqual([side, row], i < 20 ? ["left", i] : ["right", 39 - i]);
-  });
+  for (const { contacts } of [pico, pico2]) {
+    assert.equal(contacts.map(({ printed }) => printed).join(" "), PINOUT);
+    contacts.forEach(({ number, side, row }, i) => {
+      assert.equal(number, i + 1);
+      assert.deepEqual([side, row], i < 20 ? ["left", i] : ["right", 39 - i]);
+    });
+  }
 });
 
-// What the page's own sentences say of the board beside its tables.
-test("the sentences of the page are true of the board", () => {
-  const entries = readFileSync(join(ENTRIES, "pico.txt"), "utf8").trimEnd().split("\n").map((line) => line.split("\t"));
-  const behind = (kind) => new Set(entries.filter(([of]) => of === kind).map(([, , pins]) => pins.split(" ").at(-1)));
-  assert.equal(behind("I2c.device").size, 1, "one pair of I2C in a program");
-  const short = [...facts.values()].find(({ pair }) => pair?.short)?.pair;
+// What a page's own sentences say of the board beside its tables.
+test("the sentences of the two pages are true of their boards", () => {
+  for (const edge of [pico, pico2]) {
+    const entries = readFileSync(join(ENTRIES, `${edge.tables[0]}.txt`), "utf8").trimEnd().split("\n").map((line) => line.split("\t"));
+    const behind = (kind) => new Set(entries.filter(([of]) => of === kind).map(([, , pins]) => pins.split(" ").at(-1)));
+    assert.equal(behind("I2c.device").size, 1, "one pair of I2C in a program");
+    assert.equal(behind("ColorLed.strip").size, 1, "one strip in a program");
+    assert.equal(behind("Pwm.output").size, 8, "eight waves at once");
+    assert.deepEqual(entries.filter(([kind]) => kind === "Spi.device").map(([, name, pins]) => [name, pins]), [["SPI", "18 19 16"]]);
+    assert.deepEqual(new Set(entries.filter(([kind]) => kind.startsWith("Stream.")).map(([, , , line]) => line)), new Set(["1", "2"]));
+  }
+  const page = readFileSync(pico.page, "utf8");
+  const short = [...factsFrom(pico, ENTRIES).values()].find(({ pair }) => pair?.short)?.pair;
   assert.ok(page.includes(`\`"${short.short}"\` is a shorter way to write \`"${short.name}"\``));
-  assert.equal(behind("ColorLed.strip").size, 1, "one strip in a program");
-  assert.equal(behind("Pwm.output").size, 8, "eight waves at once");
-  assert.deepEqual(entries.filter(([kind]) => kind === "Spi.device").map(([, name, pins]) => [name, pins]), [["SPI", "18 19 16"]]);
-  assert.deepEqual(new Set(entries.filter(([kind]) => kind.startsWith("Stream.")).map(([, , , line]) => line)), new Set(["1", "2"]));
+  const ends = (edge) => [...factsFrom(edge, ENTRIES).values()].filter(({ serial }) => serial).length;
+  assert.ok(readFileSync(pico2.page, "utf8").includes(`| Pins for a serial line | ${ends(pico)} of them | Each \`GP\` pin |`));
+  assert.equal(ends(pico2), pico2.contacts.filter(({ pin }) => pin).length, "pins of a serial line");
 });
 
-// Each line that a card has for a pin, in a program that takes the device.
-const offered = [...facts].flatMap(([name, own]) => waysOf(name, own));
+// Each line that the cards of a board have for a pin, in a program that takes the device.
+const offered = (edge) => [...factsFrom(edge, ENTRIES)].flatMap(([name, own]) => waysOf(name, own));
 
-test("the page's table of lines has lines that its pins have", () => {
-  const [, rows] = /^\| You join .*\n\|[-|]+\|\n((?:\|.*\n)+)/m.exec(page);
-  const lines = new Map(offered.map(({ line, type }) => [line, type]));
+test("the table of lines, for both boards, has lines that the pins of each have", () => {
+  const [, rows] = /^\| You join .*\n\|[-|]+\|\n((?:\|.*\n)+)/m.exec(readFileSync(pico.page, "utf8"));
   const typed = rows.trimEnd().split("\n").map((row) => [...row.matchAll(/`([^`]+)`/g)].map(([, code]) => code));
   assert.equal(typed.length, 11);
-  for (const [line, type] of typed) assert.equal(lines.get(line), type, line);
+  for (const edge of [pico, pico2]) {
+    const lines = new Map(offered(edge).map(({ line, type }) => [line, type]));
+    for (const [line, type] of typed) assert.equal(lines.get(line), type, `${edge.name}: ${line}`);
+  }
 });
 
-test("the board takes each line that the page has for a pin", () => {
-  const image = ({ line, type }, i) => {
-    const place = join(WORK, `line${i}`);
+test("each board takes each line that its page has for a pin", () => {
+  const image = ({ line, type }, name) => {
+    const place = join(WORK, name);
     writeFileSync(`${place}.toml`, `[devices]\n${line}\n`);
     writeFileSync(`${place}.sml`, `fun main {${/^\w+/.exec(line)[0]} : ${type}} = ()\n`);
     const { status, stderr } = spawnSync(SMLMC, ["build", `${place}.toml`, `${place}.sml`, `${place}.img`], { encoding: "utf8" });
     assert.equal(status, 0, `${line}: ${stderr}`);
     return `${place}.img`;
   };
-  const ways = [...new Map(offered.map((way) => [way.line, way])).values()];
-  const takes = (images) => spawnSync(join(TAKES, "board_takes_pico"), images, { encoding: "utf8" });
-  const { status, stderr } = takes(ways.map(image));
-  assert.equal(status, 0, stderr);
-  assert.match(takes([image({ line: 'light = "GP23"', type: "Pin.output" }, "_seed")]).stderr, /no such entry/);
+  for (const edge of edges) {
+    const board = edge.tables[0];
+    const ways = [...new Map(offered(edge).map((way) => [way.line, way])).values()];
+    const takes = (images) => spawnSync(join(TAKES, `board_takes_${board}`), images, { encoding: "utf8" });
+    const { status, stderr } = takes(ways.map((way, i) => image(way, `${board}_line${i}`)));
+    assert.equal(status, 0, stderr);
+    assert.match(takes([image({ line: 'light = "NO_PIN"', type: "Pin.output" }, `${board}_line_seed`)]).stderr, /no such entry/);
+  }
 });
 
 test("in the site's picture each contact leads to its card, and needs no script", () => {
-  const html = figuresOf(ENTRIES).get("docs/pictures/pico_pins.svg");
-  const leads = [...html.matchAll(/<a href="#([^"]+)"/g)].map(([, to]) => to);
-  const cards = [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
-  assert.equal(new Set(leads).size, 40);
-  assert.deepEqual(leads, cards);
-  assert.ok(leads.includes("gp16") && leads.includes("3v3-en") && leads.includes("gnd-38"));
-  assert.doesNotMatch(html, /<script| style=| on\w+=/);
+  const figures = figuresOf(ENTRIES);
+  for (const edge of edges) {
+    const html = figures.get(edge.page.replace("docs/", "docs/pictures/").replace(".md", "_pins.svg"));
+    const leads = [...html.matchAll(/<a href="#([^"]+)"/g)].map(([, to]) => to);
+    const cards = [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(leads).size, edge.contacts.length);
+    assert.deepEqual(leads, cards);
+    assert.doesNotMatch(html, /<script| style=| on\w+=/);
+  }
+  const html = figures.get("docs/pictures/pico_pins.svg");
+  for (const id of ["gp16", "3v3-en", "gnd-38"]) assert.ok(html.includes(`<section id="${id}">`), id);
   assert.match(html, /id="gp16">.*?Pin 21: right side, first from the bottom\. It takes 3\.3 V at the most/);
 });

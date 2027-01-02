@@ -2399,6 +2399,7 @@ function(smlm_board_entries name table board)
 endfunction()
 smlm_board_entries(board_entries_pico rp2/board_pico smlm_board)
 smlm_board_entries(board_entries_pico_w rp2/board_pico smlm_board_pico_w)
+smlm_board_entries(board_entries_pico2 rp2/rp2350/board_pico2 smlm_board)
 
 target_link_libraries(test_load PRIVATE smlm_container_samples)
 target_link_libraries(test_run PRIVATE smlm_container_samples)

@@ -12,8 +12,7 @@
 #
 # A page offers a program that it prints whole (page_programs.rb), and an example of EXAMPLES
 # that it has the reader copy, with the project file printed behind that or else the example's
-# own.  Left out are a part of a page for another board, whose heading names that, and what
-# needs a radio, which SML/M has on neither.
+# own.  Left out is what needs a radio, which SML/M has on neither.
 #
 # A seeded fault is a program with one contact changed, and it must be refused for that.
 #
@@ -26,7 +25,6 @@ abort "usage: board_pages.rb SMLMC TAKES EXAMPLES WORK PAGE..." unless ARGV.size
 SMLMC, TAKES, EXAMPLES, WORK, *PAGES = ARGV
 BOARD = File.basename(TAKES).delete_prefix("board_takes_")
 
-OTHER_BOARD = /^## .*Interstate/
 RADIO = /^\[bluetooth/
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
@@ -45,12 +43,10 @@ def copied_in(text)
   end
 end
 
-def for_the_board(page) = page.split(/^(?=## )/).grep_v(OTHER_BOARD)
-
-def offered_by(parts)
-  copied = parts.flat_map { copied_in(_1) }
-  abort "a page copies an example in a way that is not read" if copied.size != parts.join.scan(COPY).size
-  (programs_of(parts.join) + copied).reject { |project, _| project.match?(RADIO) }
+def offered_by(text)
+  copied = copied_in(text)
+  abort "a page copies an example in a way that is not read" if copied.size != text.scan(COPY).size
+  (programs_of(text) + copied).reject { |project, _| project.match?(RADIO) }
 end
 
 # What there is to say against a program on the board, or nil.
@@ -86,13 +82,13 @@ def against_program(page, name, project, text)
 end
 
 failures = PAGES.flat_map do |page|
-  parts = for_the_board(File.read(page))
-  offered = offered_by(parts)
+  text = File.read(page)
+  offered = offered_by(text)
   next ["#{page}: it offers no program"] if offered.empty?
 
   base = File.basename(page, ".md").tr("-", "_")
-  offered.each_with_index.filter_map { |(project, text), place| against_program(page, "#{base}_#{place}", project, text) } +
-    against_named(page, parts.join)
+  offered.each_with_index.filter_map { |(project, program), place| against_program(page, "#{base}_#{place}", project, program) } +
+    against_named(page, text)
 end
 
 failures.each { |failure| puts failure }

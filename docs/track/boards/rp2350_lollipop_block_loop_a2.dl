@@ -62,7 +62,7 @@ item(id: :rp2350_lollipop_block_loop_a2, title: "On an RP2350 of revision A2 a l
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): held
     up item 3 for the Pico 2, a fully supported board whose chips in people's hands are of
     revision A2 too, by two things, both done: the real file through the model's check, and
-    the page of the board (docs/rp2350.md, "If the button no longer wakes the board") saying
+    the page of the board (docs/pico2.md, "If the button no longer wakes the board") saying
     which earlier contents of a flash the installation does not exclude. What remains is the
     residual above, which design 35 accepts and which follows 0.1: no recovery with a debug
     probe has been tried.

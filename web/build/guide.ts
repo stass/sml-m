@@ -82,9 +82,14 @@ const boards: readonly Page[] = [
     description: "Which pin is GP16? The 40 pins of the Raspberry Pi Pico and Pico W from above and from below: PWM, analog, I2C, SPI and serial, and which pins never to join.",
   },
   {
-    file: "docs/rp2350.md", at: "boards/pico-2/",
-    title: "Raspberry Pi Pico 2 and Interstate 75 W: your own programs",
-    description: "Put SML/M on a Raspberry Pi Pico 2 or a Pimoroni Interstate 75 W by dragging one file, and load your first program over the USB cable.",
+    file: "docs/pico2.md", at: "boards/pico-2/",
+    title: "Raspberry Pi Pico 2 pinout: each pin, and what it can do",
+    description: "The 40 pins of the Raspberry Pi Pico 2 from above and from below: PWM, analog, I2C, SPI and serial, which pins never to join, and what differs from a Pico.",
+  },
+  {
+    file: "docs/interstate75w.md", at: "boards/interstate-75-w/",
+    title: "Pimoroni Interstate 75 W: what a program can do there",
+    description: "Put SML/M on a Pimoroni Interstate 75 W with an RP2350, and light its color LED. Experimental: no program of the download draws on the panel yet.",
   },
   {
     file: "docs/microbit.md", at: "boards/microbit/",

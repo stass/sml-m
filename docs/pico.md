@@ -118,6 +118,8 @@ yours.
   the battery if there is one, before you move a wire.
 - **Never feed the board twice.** While the USB cable is in, a battery at `VSYS` needs a Schottky diode in its own wire,
   which lets the current only towards the board.
+- **A lithium battery needs a protection of its own** against charging and emptying it too far and against a short
+  circuit. Without one it can catch fire.
 - **`3V3_EN` is not `3V3`.** It is the hole beside it. Joined to ground it turns the board off.
 - **An LED needs a resistor**, 220 to 1000 ohms, in the same wire. Without one it can ruin itself and the pin.
 - **A pin that a program switches on is joined to no supply and no ground**, and to no second pin that is switched, but

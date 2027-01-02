@@ -1,9 +1,12 @@
-// pins_pico: the contacts at the edge of a Raspberry Pi Pico and of a Pico W, and the
-// board's two pictures, from above and turned over, both with the USB socket at the top.
+// pins_pico: the contacts at the edge of a Raspberry Pi Pico, of a Pico W and of a Pico 2,
+// and each board's two pictures, from above and turned over, both with the USB socket at the
+// top.
 //
-// The places are those of the drawn board (../wiring.ts).  What the contacts are that are no
-// pin of the chip is from the two data sheets (RP-008307-DS-3, 2.1 and 4.5; the Pico W's
-// release 8, 2.1), and the printed names and their places from the photographs there.
+// The places are those of the drawn board (../wiring.ts), and the maker's pinout is one for
+// the Pico and the Pico 2 (RP-008301-DS-1).  What the contacts are that are no pin of the
+// chip is from the three data sheets, which agree (RP-008307-DS-3, 2.1 and 4.5; the Pico W's
+// release 8, 2.1; the Pico 2's RP-008299-DS-3, 3.1 and 5.5), and the printed names and their
+// places from the photographs there.
 
 import { FAR, NEAR } from "../wiring.ts";
 import type { Contact, Edge, Facts } from "./pins.ts";
@@ -75,9 +78,13 @@ const wordsOf = ({ also, pair, spi, serial }: Facts): string[] => [
 // What the picture puts around what it draws of a contact.
 type Around = (contact: Contact, drawn: string) => string;
 
+// What is the board's own among those of this shape: its page, its name, the one printed on
+// it with the size that the drawing has room for, its chip and its tables.
+type Model = Pick<Edge, "page" | "name" | "tables"> & { readonly printed: string; readonly size: number; readonly chip: string };
+
 // From above: each contact with its number on the board, and beside the board its name and
 // what is different about it.
-function above(facts: ReadonlyMap<string, Facts>, around: Around): string {
+function above(model: Model, facts: ReadonlyMap<string, Facts>, around: Around): string {
   const row = (contact: Contact): string => {
     const { number, side, printed, pin, is } = contact;
     const y = yOf(contact.row);
@@ -100,8 +107,8 @@ function above(facts: ReadonlyMap<string, Facts>, around: Around): string {
   const drawn = `fill="none" stroke="${COLORS.sun}" stroke-width="1.5"`;
   return board(72) + box(MIDDLE - 24, 62, 7, 11, `fill="${COLORS.red}"`) + words(MIDDLE - 12, 72, "LED", 9, COLORS.sun) +
     box(MIDDLE - 24, 96, 22, 26, drawn) + `<circle cx="${MIDDLE - 13}" cy="109" r="7" fill="${COLORS.sun}"/>` + words(MIDDLE - 24, 135, "BOOTSEL", 9, COLORS.sun) +
-    box(MIDDLE - 24, 236, 48, 48, drawn) + words(MIDDLE, 263, "RP2040", 9, COLORS.sun, CENTERED) +
-    words(MIDDLE, 430, "Pico", 26, COLORS.sun, CENTERED) + contacts.map(row).join("");
+    box(MIDDLE - 24, 236, 48, 48, drawn) + words(MIDDLE, 263, model.chip, 9, COLORS.sun, CENTERED) +
+    words(MIDDLE, 430, model.printed, model.size, COLORS.sun, CENTERED) + contacts.map(row).join("");
 }
 
 // Turned over: the numbers beside the board, and on it the names where they are printed.
@@ -123,9 +130,12 @@ function below(facts: ReadonlyMap<string, Facts>): string {
   return board(100) + contacts.map(row).join("");
 }
 
-export const edge: Edge = {
-  page: "docs/pico.md", name: "Raspberry Pi Pico", tables: ["pico", "pico_w"], contacts, lights: ["LED"],
-  width: WIDTH, height: HEIGHT, above, below,
+const edgeOf = (model: Model): Edge => ({
+  page: model.page, name: model.name, tables: model.tables, contacts, lights: ["LED"],
+  width: WIDTH, height: HEIGHT, above: (facts, around) => above(model, facts, around), below,
   // Where the contact is in the picture from above: across, down, and how wide and high.
   spot: ({ side, row }) => [side === "left" ? 2 : MIDDLE + 53, yOf(row) - PITCH / 2 + 1, MIDDLE - 55, PITCH - 2],
-};
+});
+
+export const pico = edgeOf({ page: "docs/pico.md", name: "Raspberry Pi Pico", printed: "Pico", size: 26, chip: "RP2040", tables: ["pico", "pico_w"] });
+export const pico2 = edgeOf({ page: "docs/pico2.md", name: "Raspberry Pi Pico 2", printed: "Pico 2", size: 21, chip: "RP2350", tables: ["pico2"] });

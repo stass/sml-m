@@ -14,7 +14,8 @@ its own, which takes you to a first program that runs on it:
 | BBC micro:bit V2 | [The micro:bit](docs/microbit.md) |
 | Nordic nRF52840 Dongle | [The Dongle, and a lamp that a phone sets](docs/dongle.md) |
 | Nordic nRF54L15-PDK | [The nRF54L15-PDK](docs/nrf54l15.md) |
-| Raspberry Pi Pico 2, Pimoroni Interstate 75 W | [The Pico 2 and the Interstate 75 W](docs/rp2350.md) |
+| Raspberry Pi Pico 2 | [The Pico 2](docs/pico2.md) |
+| Pimoroni Interstate 75 W, experimental | [The Interstate 75 W](docs/interstate75w.md) |
 | LilyGO T-Deck, T-Deck Plus | [The T-Deck](docs/t-deck.md) |
 
 [What was tried](docs/tried.md) says what was seen on a real board, and what was not. With no board yet, take

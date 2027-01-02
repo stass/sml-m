@@ -10,14 +10,14 @@ item(id: :pico2_waves_analog_strips, title: "No strip, knob or servo was joined 
     (records:measurements/2026-12-31-dimmer-under-a-pico-2s-two-files.md@6669321).
 
     To try, each with either of the two ready-made files:
-    - the light on the board, fading, with the first program of docs/rp2350.md's part "More on
-      the Pico 2": smooth, and dark at the low end;
+    - the light on the board, fading, with the first program of docs/pico2.md's part "Dim a
+      light, read a knob, color a strip": smooth, and dark at the low end;
     - a knob on GP26 and an LED on GP15, with examples/dimmer: the LED follows the whole turn;
     - a strip on GP15, with examples/rainbow as that part changes it: its colors right, and no
       flicker; and whether a strip fed with 5 V takes the board's 3.3 V;
     - a servo on GP16, with examples/knob, whose line names D9 of a KB2040: it turns over its
       range and does not tremble.
-    Each that was seen changes its row of docs/tried.md, and with it docs/rp2350.md,
+    Each that was seen changes its row of docs/tried.md, and with it docs/pico2.md,
     docs/language/every-device.md, analog.md and color-leds.md, which say "not tried".
     """).
   idea(name: :stopped_slice_takes_wrap_at_once,
