@@ -125,4 +125,15 @@
 #define	SMLM_RP2_RECORDER_ENTRY
 #endif
 
+#ifdef SMLM_WITHOUT_STORE
+#undef SMLM_RP2_STORE
+#undef SMLM_RP2_STORE_NUMBER
+#undef SMLM_RP2_STORE_UNIT
+#undef SMLM_RP2_STORE_ENTRY
+#define	SMLM_RP2_STORE	smlm_store_devices_t smlm_rp2_kept
+#define	SMLM_RP2_STORE_NUMBER
+#define	SMLM_RP2_STORE_UNIT
+#define	SMLM_RP2_STORE_ENTRY
+#endif
+
 #include SMLM_BOARD_FILE

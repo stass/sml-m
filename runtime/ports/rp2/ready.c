@@ -265,7 +265,7 @@ begin(void)
 	if (start.image.bytes != NULL) {
 		engine = engine_of(&arena, &config);
 #ifdef SMLM_READY_KEEPS
-		smlm_store_begin(&smlm_rp2_kept, NULL, 0, SMLM_RP2_TICK_HZ,
+		smlm_store_devices_open(&smlm_rp2_kept, SMLM_RP2_TICK_HZ,
 		    SMLM_STORE_RP2040_PACE_MS);
 #endif
 		err = smlm_ready_load(engine, &start.image);

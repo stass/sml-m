@@ -14,8 +14,6 @@ static_assert(SMLM_STORE_SLOT_BYTES == SMLM_RP2_FLASH_PAGE_BYTES &&
     SMLM_STORE_SLOTS == SMLM_RP2_FLASH_PAGES &&
     SMLM_STORE_UNITS == SMLM_RP2_FLASH_UNITS);
 
-smlm_store_t smlm_rp2_kept;
-
 static bool
 succeeded(smlm_rp2_flash_done_t done)
 {
@@ -46,17 +44,17 @@ perform(const smlm_range_op_t *op)
 }
 
 void
-smlm_rp2_keep_next(smlm_store_t *store, uint64_t now)
+smlm_rp2_keep_next(smlm_store_devices_t *kept, uint64_t now)
 {
-	const smlm_range_op_t op = smlm_store_next(store, now);
+	const smlm_range_op_t op = smlm_store_devices_next(kept, now);
 
 	if (op.work != SMLM_RANGE_NOTHING)
-		smlm_store_ended(store, perform(&op));
+		smlm_store_ended(&kept->store, perform(&op));
 }
 
 void
-smlm_rp2_keep_start(smlm_store_t *store)
+smlm_rp2_keep_start(smlm_store_devices_t *kept)
 {
-	while (store->state == SMLM_STORE_READING)
-		smlm_rp2_keep_next(store, 0);
+	while (kept->store.state == SMLM_STORE_READING)
+		smlm_rp2_keep_next(kept, 0);
 }

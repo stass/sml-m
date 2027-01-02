@@ -126,6 +126,7 @@ foreach(seed_case IN ITEMS "flash_range" "keep"
 	    ${CMAKE_CURRENT_LIST_DIR}/held.c)
 	if(test STREQUAL "keep")
 		target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/keep.c)
+		target_link_libraries(${name} PRIVATE smlm_store_devices)
 	endif()
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/flash_model.h)

@@ -19,19 +19,20 @@
 
 #include "rp2.h"
 #include "smlmicro.h"
+#include "store_devices.h"
 #include "store_range.h"
 
-/* The store of the one program that a ready-made firmware runs. */
-extern smlm_store_t	smlm_rp2_kept;
+/* What the one program of a ready-made firmware keeps: the board's (board.h). */
+extern smlm_store_devices_t	smlm_rp2_kept;
 
 /*
  * Reads what was kept into the values of a store that has begun, in front of the program's
  * first run.  Without a value, and for a store that never began, it reads nothing.
  */
-void	smlm_rp2_keep_start(smlm_store_t *store);
+void	smlm_rp2_keep_start(smlm_store_devices_t *kept);
 
 /* Carries out the store's next operation, if one is due at now. */
-void	smlm_rp2_keep_next(smlm_store_t *store, uint64_t now);
+void	smlm_rp2_keep_next(smlm_store_devices_t *kept, uint64_t now);
 
 /*
  * A run of the engine, and in front of it an operation of the store, if one is due.  The
@@ -39,15 +40,15 @@ void	smlm_rp2_keep_next(smlm_store_t *store, uint64_t now);
  * frame of a function that is called here would take its part of the stack in every run.
  */
 static inline smlm_result_t
-smlm_rp2_keep_run(smlm_store_t *store, smlm_engine_t *engine, uint32_t fuel)
+smlm_rp2_keep_run(smlm_store_devices_t *kept, smlm_engine_t *engine, uint32_t fuel)
 {
 	smlm_result_t result;
 	uint64_t due;
 
-	smlm_rp2_keep_next(store, smlm_rp2_now_us());
+	smlm_rp2_keep_next(kept, smlm_rp2_now_us());
 	result = smlm_run(engine, fuel, SMLM_NEVER);
 	/* What the run has set is owed from here on. */
-	due = smlm_store_wake(store);
+	due = smlm_store_wake(&kept->store);
 	if (due < result.wake)
 		result.wake = due;
 	return (result);

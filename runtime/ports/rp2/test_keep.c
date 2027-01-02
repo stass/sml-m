@@ -28,7 +28,7 @@ enum {
 
 /* A board whose program keeps one number, or none. */
 typedef struct board {
-	smlm_store_t		store;
+	smlm_store_devices_t	kept;
 	smlm_store_value_t	value;
 	uint8_t			bytes[SMLM_STORE_NUMBER_BYTES];
 } board_t;
@@ -40,9 +40,9 @@ start(board_t *board, uint32_t values)
 	    .kind = SMLM_STORE_VALUE_KIND_NUMBER,
 	    .most = SMLM_STORE_NUMBER_BYTES,
 	    .length = SMLM_STORE_NUMBER_BYTES } };
-	smlm_store_begin(&board->store, &board->value, values,
+	smlm_store_begin(&board->kept.store, &board->value, values,
 	    SMLM_RP2_TICK_HZ, SMLM_STORE_RP2040_PACE_MS);
-	smlm_rp2_keep_start(&board->store);
+	smlm_rp2_keep_start(&board->kept);
 }
 
 /* The program: what its next run sets, if anything, and when it has more to do. */
@@ -61,7 +61,7 @@ smlm_run(smlm_engine_t *, uint32_t, uint64_t)
 
 	need(!flash_model.masked, "the engine runs with the interrupts masked");
 	if (program.sets != 0)
-		need(smlm_store_change(&program.board->store, 0, bytes,
+		need(smlm_store_change(&program.board->kept.store, 0, bytes,
 		    sizeof(bytes), flash_model.now) == SMLM_STORE_SET_CHANGED,
 		    "a value does not take what is set");
 	program.sets = 0;
@@ -78,7 +78,7 @@ pass(board_t *board)
 
 	program.board = board;
 	smlm_rp2_feed();
-	wake = smlm_rp2_keep_run(&board->store, NULL, 1).wake;
+	wake = smlm_rp2_keep_run(&board->kept, NULL, 1).wake;
 	need(flash_model.sent - sent <= 1, "a pass takes two operations");
 	need(program.runs - runs == 1, "a pass is not one run of the engine");
 	return (wake);
@@ -108,7 +108,7 @@ check_a_start(board_t *board)
 {
 	const uint64_t held = smlm_rp2_held_us;
 
-	smlm_rp2_keep_start(&board->store);
+	smlm_rp2_keep_start(&board->kept);
 	need(pass(board) == SMLM_NEVER && flash_model.reads == 0,
 	    "a store that never began has an operation");
 	start(board, 0);
@@ -116,7 +116,7 @@ check_a_start(board_t *board)
 	    flash_model.sent == 0,
 	    "a program that keeps nothing has an operation");
 	start(board, 1);
-	need(board->store.state == SMLM_STORE_SAVING && board->bytes[0] == 0,
+	need(board->kept.store.state == SMLM_STORE_SAVING && board->bytes[0] == 0,
 	    "an erased range is not read as nothing kept");
 	need(pass(board) == SMLM_NEVER && flash_model.sent == 0 &&
 	    smlm_rp2_held_us == held,
@@ -167,7 +167,7 @@ check_failures(board_t *board)
 
 	flash_model.sticks = 0x80;
 	save(board, 3);
-	need(board->store.state == SMLM_STORE_ENDED,
+	need(board->kept.store.state == SMLM_STORE_ENDED,
 	    "a write that reads back otherwise passes for done");
 	flash_model.sticks = 0;
 	before = flash_model.sent;
@@ -179,7 +179,7 @@ check_failures(board_t *board)
 	flash_model.dma_reads = true;
 	before = flash_model.sent;
 	save(board, 5);
-	need(board->store.state == SMLM_STORE_ENDED &&
+	need(board->kept.store.state == SMLM_STORE_ENDED &&
 	    flash_model.sent == before, "a refused erase passes for done");
 	flash_model.dma_reads = false;
 }

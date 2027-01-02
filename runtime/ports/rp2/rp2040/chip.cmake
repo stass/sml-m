@@ -19,7 +19,9 @@ set(SMLM_CHIP_DRIVERS pwm.c analog.c temperature.c color_led.c board_kb2040.c)
 set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
+    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
+    ${PROJECT_SOURCE_DIR}/ports/store/store_check.c
+    ${PROJECT_SOURCE_DIR}/ports/store/store_devices.c)
 set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
     exchange_probed exchange_unmasked)
 # The stack of the ready-made firmware, no more than the greatest bound among it and

@@ -26,6 +26,9 @@ serial          96  uart.c
 spi              0  board_*.c:smlm_rp2_spi_pads
 spi             44  spi.c
 spi              0  spi_driver.c
+store         1080  board_pico.c:smlm_rp2_kept
+store            0  store_check.c
+store            0  store_devices.c
 temperature      0  temperature.c
 temperature      0  temperature_driver.c
 
@@ -36,7 +39,7 @@ firmware        40  clocks.c
 firmware         5  console.c
 firmware       197  dcd_rp2040.c
 firmware         4  idle.c
-firmware       624  keep.c
+firmware         0  keep.c
 firmware         0  pin.c
 firmware       592  ready.c
 firmware         4  shared_alarm.c

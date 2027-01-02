@@ -228,14 +228,15 @@ foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	    ${SMLM_CHIP_SHARED_DRIVERS})
 	target_include_directories(smlm_rp2_${variant} PUBLIC
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial
+	    ${PROJECT_SOURCE_DIR}/ports/store)
 	# The drivers keep some bytes for each pin: the GPIOs and no more.
 	target_compile_definitions(smlm_rp2_${variant} PUBLIC
 	    SMLM_PINS=${SMLM_CHIP_PADS})
 	target_compile_options(smlm_rp2_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
 	target_link_libraries(smlm_rp2_${variant} PUBLIC
-	    smlm_rp2_console smlmicro smlm_kinds)
+	    smlm_rp2_console smlmicro smlm_kinds smlm_store)
 	if(NOT variant STREQUAL "engine")
 		string(TOUPPER ${variant} seed)
 		target_compile_definitions(smlm_rp2_${variant} PRIVATE
@@ -975,7 +976,7 @@ smlm_rp2_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
 # One order of the kinds' code for every board of the chip, and in it the chip's
 # temperature, which the Picos alone list.
 set(smlm_rp2040_row ROW inputs analog spi i2c pwm color_leds pulses serial)
-set(smlm_rp2040_picos_row ROW inputs analog temperature spi i2c pwm color_leds pulses
+set(smlm_rp2040_picos_row ROW store inputs analog temperature spi i2c pwm color_leds pulses
     serial)
 smlm_rp2_ready_taking_drivers(ready_pico board_pico.c which_pico.c
     "${smlm_rp2040_picos_name}" SMLM_READY_PICOS SMLM_READY_KEEPS
