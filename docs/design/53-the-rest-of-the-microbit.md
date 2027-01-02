@@ -4,8 +4,8 @@
 
 - **Six things of the board are still unused, and each becomes one or two words of a library**: the microphone as loudness, messages between boards, the logo and the rings that feel a finger, the compass, recorded speech, and the brightness of the room. In that order of worth. **Together they are one showpiece, a voice message from board to board** ("Voice messages"), by which the design is measured.
 - **Messages between boards are Bluetooth's own advertisements**, in the longer form of Bluetooth 5. A text, a number or a voice goes to every board of a group, with no pairing and no connection, several times over in the place of an answer. The nRF52840 Dongle and the nRF54L15-PDK understand it as the micro:bit does. Boards with MakeCode or MicroPython do not: they speak a radio of their makers', which is out of 0.1 ("Later: the makers' own radio").
-- **Speech can be recorded, and a recording is a sound like any other.** `Microphone.record` answers a `Sound.sound`, which `Sound.play` plays. It lies in the heap of the process as a row of small blocks, each copied once on its way in and once on its way out. About ten seconds fit, beside messages, in a program that does little else, at 8,000 samples a second and four bits a sample.
-- **The codec is a standard, chosen for recordings that others can read: IMA ADPCM, in the blocks that a WAV file has.** It is behind one seam: a program, the library's words and a kept sound do not know it, and a second standard can take its place there ("What a recording asks of a codec").
+- **Speech can be recorded, and a recording is a sound like any other.** `Microphone.record` answers a `Sound.sound`, which `Sound.play` plays. It lies in the heap of the process as a row of small blocks, each copied once on its way in and once on its way out. About ten seconds fit, beside messages, in a program that does little else, at 8,000 samples a second and four bits a sample, and about 23 by the denser of two codecs.
+- **Two codecs, both standards, in the blocks that a WAV file has: IMA ADPCM, and GSM 06.10 for twice the seconds.** A program that says nothing gets the first, and one word in the microphone's line of its project file asks for the second. A block says by its length which of them made it, so a program's text, a kept sound, a loudspeaker and a voice from the air need no word of it ("The denser codec, and how a program asks for it").
 - **A touched pad is used as a button is.** `Touch.down logo` stands where `Button.down a` stands, and the library `button` tells a press of either.
 - **The light beside the microphone is the board's own wiring.** It is fed by the pad that feeds the microphone, so no program can listen in the dark.
 - **Whatever the air brings is a stranger's bytes**, held to one packet of 124 at a time, eight at once, and a length that the program states. A flood is answered by not listening for a while, so that it costs a bounded share of the processor, and no message of it is handed to a program that did not ask.
@@ -197,7 +197,7 @@ That no sample is lost beside forced collections is measured and not derived ("V
 
 ### How long
 
-The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 54,000, and 52,000 beside the radio's place for voices, for which the table's second column is. A second process that states no heap halves both. A block takes 20 bytes more in the heap than it has: 8 of its own, and 12 of the list that holds it. Computed, the last row for the blocks that are used, of 124 bytes, and the others for blocks of 244 and 28 bytes more:
+The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 54,000, and 52,000 beside the radio's place for voices, for which the table's second column is. A second process that states no heap halves both. A block takes 20 bytes more in the heap than it has: 8 of its own, and 12 of the list that holds it. Computed, the last two rows for the blocks that are used, of 124 bytes and of 65, which take 68, and the others for blocks of 244 and 28 bytes more. What the second codec keeps in the two drivers is not taken off: some 1,750 bytes, 0.4 s of the one and 0.8 s of the other:
 
 | Form | Bytes a second | Without Bluetooth | With it and messages | What it keeps of a voice |
 |---|---|---|---|---|
@@ -207,25 +207,26 @@ The figures are for the one process that records, in a program that states no me
 | 4 bits at 8,000 | 4,058 | 17.4 s | 11.5 s | As the first, with a hiss behind loud words |
 | 4 bits at 16,000 | 8,116 | 8.7 s | 5.7 s | As the third, with that hiss |
 | **4 bits at 8,000, in blocks of 30 ms** | 4,116 | **16.5 s** | **10.9 s** | As the first, with that hiss |
+| **GSM 06.10 at 8,000, in blocks of 40 ms** | 1,625 | **35.9 s** | **23.6 s** | About as the one above; rougher where it is no voice |
 
 **The rate is 8,000, half of every other sound's** (section 49). It is a telephone's, which carries speech, and it doubles the seconds: ten are twice what MakeCode gives. The rate is the codec's own figure and no word of a program. The ports keep to 16,000, so the driver goes between the two: on the way in it leaves out every second sample, and on the way out it puts one between each two, both through one short filter of 15 places, a half-band, which takes eight samples for each one that is made. That filter is there for the mirror. Each tone of a voice at 8,000 samples a second has an image as far below 8,000 Hz as the tone is above 0, and a loudspeaker that gives little below 1,000 Hz plays the image louder than the voice: with each sample sent twice, a sentence from this board was garbled to the ear, where the image of 2,000 Hz was 8 dB below the tone. The filter takes what is from 5,000 to 8,000 Hz down by 32 dB or more, which a level halfway between two does by 10; and on the way in it keeps the same hisses from coming back below 4,000. A tone between 4,000 and 5,000 Hz is weakened less, as a filter that divides there would be three times as long. A second rate beside it, for sound and not speech, would be a question in the program; it waits until somebody asks. How the form sounds from this loudspeaker, which its maker tunes to 2,700 Hz [A8], is for an ear.
 
-**How a person is told how long.** The codec states how long a block is and how many bytes it has. `smlm run` knows that and the heap that a process was given on the board, so of a program that holds a microphone and a speaker it says, as it starts, about how many seconds that heap could hold if nothing else were in it. The build knows no board, and so no heap that a process does not state, and says nothing. That is an estimate. What a program has alive beside the recording is its own, an older recording above all, and no one can promise at the call that a length will fit: a recording grows block by block, and one that finds no room ends the process with the fault `HeapLimit`, as everything does that does.
+**How a person is told how long.** Each codec states how long its block is and how many bytes it has. `smlm run` knows that, the codec that the microphone's line names, and the heap that a process was given on the board, so of a program that holds a microphone and a speaker it says, as it starts, about how many seconds that heap could hold if nothing else were in it. The build knows no board, and so no heap that a process does not state, and says nothing. That is an estimate. What a program has alive beside the recording is its own, an older recording above all, and no one can promise at the call that a length will fit: a recording grows block by block, and one that finds no room ends the process with the fault `HeapLimit`, as everything does that does.
 
 ### What a recording asks of a codec
 
-The codec is a few functions behind the kinds `Samples.input` and `Samples.output`, in the driver, and nothing above them knows its name: one that begins each way, one that makes a block of samples, one that makes samples of a block, and one that says of a block's bytes how many samples they are. What it must be:
+A codec is a few functions behind the kinds `Samples.input` and `Samples.output`, in the driver, and nothing above them but the microphone's line knows its name: one that begins each way, one that makes a block of samples, one that makes samples of a block, and one that says of a block's bytes how many samples they are. What it must be:
 
 - **It works by blocks.** A block is a fixed number of samples in at most a fixed number of bytes, and no longer than a few hundredths of a second, so that a button that is let go ends the recording soon.
-- **Blocks follow each other, and a recording has a beginning.** It is played from its first block, in order. The codec may carry something from each block into the next. One that does marks the first block of a recording, so that the decoder begins afresh there and two recordings in a `Sound.row` do not run into each other. One that does not needs no mark.
+- **Blocks follow each other, and a recording has a beginning.** It is played from its first block, in order. The codec may carry something from each block into the next. Its decoder then begins afresh where a recording begins and behind a gap, so that two recordings in a `Sound.row` do not run into each other.
 - **The last block says how many of its samples count**, by its length or in itself, so that a recording is as long as it was asked for and no piece of silence or noise is put behind it.
 - **Its state has a place**, the microphone's for the one way and the speaker's for the other, so a program that names neither pays nothing (section 13). What it needs to work in is counted with that: the seconds above shrink by it.
-- **Its work for a block fits where it is done.** One that takes some tens of cycles a sample is done in the driver's own handler. One that takes milliseconds a block needs a stack and a turn of its own below the engine, which the firmware then pays for always, and the row that brings it says so.
+- **Its work for a block fits where it is done.** One that takes some tens of cycles a sample is done in the driver's own handler, and so is one that takes at most some 4 ms at a time, in pieces that the codec states. A longer one needs a stack and a turn of its own below the engine, which the firmware then pays for always, and the row that brings it says so.
 - **A block fits one packet of the radio**, 124 bytes at the most ("Messages between boards"), and a decoder can begin afresh behind one that is missing.
 - **Any bytes decode to samples.** A program can put any bytes into a block, so the decoder checks what it reads from them, ends, and stays within its memory for every input. It lands with a fuzz target.
 - **Its license lets it into a firmware**, and its code fits beside what the firmware has left of its range (section 36, "Flash and installation").
 
-**It is IMA ADPCM, 4 bits a sample at 8,000 a second**, in the blocks of the WAV format's form 0x11 [A10], byte for byte. The owner, 1 January 2027: "i'd much prefer we add a standard codec people will use rather than our own invention". A recording is then something that others can read: a WAV file is a head, the blocks as they lie in the heap, and zeros behind the last one to its full size. libsndfile and ADPCM-XQ play such a file as it is. The player of macOS does not: of this form it takes only blocks of 256 bytes, or of a greater power of two, and a packet of this radio holds no such block. So a tool that writes a file for everybody writes the samples plain, or puts them into blocks of 256, which codes them once more. `spec/speech` has the form. What follows from it:
+**The first is IMA ADPCM, 4 bits a sample at 8,000 a second**, in the blocks of the WAV format's form 0x11 [A10], byte for byte. The owner, 1 January 2027: "i'd much prefer we add a standard codec people will use rather than our own invention". A recording is then something that others can read: a WAV file is a head, the blocks as they lie in the heap, and zeros behind the last one to its full size. libsndfile and ADPCM-XQ play such a file as it is. The player of macOS does not: of this form it takes only blocks of 256 bytes, or of a greater power of two, and a packet of this radio holds no such block. So a tool that writes a file for everybody writes the samples plain, or puts them into blocks of 256, which codes them once more. `spec/speech` has the form. What follows from it:
 
 - *A block begins with its first sample and its step*, so each decodes by itself: behind one that was lost, at the start of a recording, and where two recordings meet, with no mark. Two blocks with different neighbors are the same sound.
 - *A block is 124 bytes and 241 samples, 30 ms.* It could be a third longer and still fit a packet, which would give half a second more; but a block that is lost is a gap of its length, and a longer gap takes a sound out of a word where one of 30 ms leaves a part of it.
@@ -235,15 +236,41 @@ The codec is a few functions behind the kinds `Samples.input` and `Samples.outpu
 
 **What was measured** is in `records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3`: nine codecs and one of our own, for a Cortex-M4F, with sentences to hear. IMA ADPCM takes about 1 % of the processor and the least code of those that compress. Our own codec keeps about as much of a voice in 3 bits as this one in 4, and so gives a third more seconds. It lost because nobody else could read what it writes. SBC is for music, and for speech no better than this at the same size.
 
-**A second standard may follow**, for more seconds, when it is known how small one gets. What the seam has for it: the samples and the most bytes of a block are the codec's figures; what it keeps from block to block, and the memory it works in, are in a state for each way, whose size the driver does not know; and how many samples a block holds is asked of the codec.
+### The denser codec, and how a program asks for it
 
-| Codec | Its block | The functions | What else it asks |
-|---|---|---|---|
-| GSM 06.10 | Two frames, 65 bytes, 40 ms, as the WAV form 0x31 has them | Unchanged | 1.7 KB in place of some bytes, and some 4 ms of work for a block, which is the longest that a driver's handler should have |
-| LC3 | Three frames of 10 ms, 60 bytes at its least rate for 8,000 | Unchanged but for the end: its sound comes some milliseconds late, so a recording needs that much more put in before its last block | 5 KB for each way, and a turn of its own below the engine for some 9 ms of work |
-| Opus | One packet of 20 ms or more, of any length | As LC3 | 26 KB to record, most of it stack, so a thread; the firmware pays for it always |
+**GSM 06.10 is the second one**, the full rate of mobile phones [A16]. The owner, 1 January 2027, to "ADPCM and GSM in 0.1, then Opus": "I agree". It keeps nearly as much of a voice as IMA ADPCM in two fifths of the bytes, so about 23 seconds fit in the firmware with Bluetooth in the place of 11. It asks about a sixth of the processor while it records, by an estimate, where IMA ADPCM asks a hundredth, and a block of it is no use without the ones before. So IMA ADPCM is what a program gets that says nothing.
 
-Each carries something from block to block, so each needs the beginning marked, which is a matter of the kind's operations and not of the codec. No program changes with any of them.
+**A program says it once, in the microphone's line of its project file:**
+
+```toml
+microphone = { at = "MICROPHONE", codec = "gsm" }
+```
+
+`codec` is the one parameter of `Samples.input`, `"adpcm"` or `"gsm"`, and `"adpcm"` where a line states none. No word of a program's own text changes with it, and no other line: **a block says by its length which codec made it**. One of IMA ADPCM has a multiple of four bytes, and one of GSM 65, or 33 at the end of a recording or before a loss; `spec/speech` holds that no length is both's. So a loudspeaker plays either with no word of its own. A recording that was kept is played as it was made. A voice from another board is known by the packet that brings it, whatever the line of the board that hears it says. A third codec has to keep to that, or its blocks carry a mark.
+
+**The seconds are the program's, as before**: `Microphone.record (microphone, 20000)`. What fits is said by `smlm run`, which reads the codec from the program's line.
+
+**A block is two frames of 20 ms, 65 bytes, as the WAV form 0x31 has them** [A10], byte for byte. The values lie in the standard's own order of bits. A file is then a head and the blocks as they lie in the heap, which QuickTime, Safari and ffmpeg open, and Chrome and Firefox do not. A recording that ends in the first half of a block has that frame alone, in 33 bytes, and a file fills it with a quiet one. What is missing to the end of a frame is the last sample said again, for less than 20 ms. The other common form, each frame in 33 bytes of its own, would put three frames into a packet and give a tenth more seconds. It lost because little more than ffmpeg reads its files, so that each would have to be packed again, and because a packet that is lost would be 60 ms of a word.
+
+**A frame is coded from the ones before it.** What follows:
+
+- *The first frame of a recording* has none, and both ways begin from nothing, as the standard has it. It is coded from itself alone, a little less well.
+- *A packet of the radio is one block*, two frames, since two blocks are 130 bytes and a packet has 124. Its first frame goes on from the last one of the packet before.
+- *Behind a block that is missing* the decoder begins again from nothing. The 40 ms of the block are silence, and then the voice comes back: wrong for 20 ms at the median, for 90 at the most in nine of ten cases and for 180 in the worst, in which it can be a short rasp. To go on from what the decoder had is no better, 30 ms at the median. Both were measured with each block of the record's 14 sentences left out in turn, and nobody has listened.
+- *Where two recordings meet* in a row it begins again too. The library puts a block of no bytes between them, and the driver begins anew behind everything that is no recorded block: rest, a tone, a silence, and bytes that are no block (section 49). So no operation and no mark is added.
+
+**The work is done by frames.** The driver hands the codec 160 samples at a time, and a block is done with its second frame. Every frame that was coded is kept, since the ones behind it are coded from it. So where samples are lost in the middle of a block, it is kept with its first frame alone, in 33 bytes, and where the room is full a frame is lost before it is coded. The longest turn in a handler is a frame's, some 3 ms in every 20, computed from counted instructions. A block whole would be twice that, which is nearly the 8 ms in which the converter's next run has to be fetched. A handler that long makes others of its rank wait, and the process of the LEDs too: a row may stay lit for as much longer, and whether a person sees that is for the board to say. To play a block is 2 ms, in the turn of the program that hands it over.
+
+**It leaves out** the standard's homing, by which a network tests a phone, and it hides no lost frame.
+
+**What may follow**, each behind the same seam:
+
+| Codec | Its block | What it asks |
+|---|---|---|
+| Opus, after 0.1 | One packet of 20 ms or more, of any length | 23 KB of code and 8 KB of memory to record, most of it stack, so a turn of its own below the engine; a mark in its blocks. It is as clear as GSM in two thirds of the bytes, and it opens everywhere |
+| LC3 | Three frames of 10 ms, 60 bytes at the least | 12 KB of code; its sound comes some milliseconds late, so a recording needs that much more put in before its last block. Nothing that people have opens a file of it |
+
+Both were made small and measured in `records:research/2027-01-01-lc3-and-opus-made-small.md@d9b842f`, with GSM and six others.
 
 **The same seam serves section 49.** A sound file could be put into the image in the codec's form, for twice the seconds or more in the same flash. That waits until flash is short.
 
@@ -453,6 +480,7 @@ Where nothing is lost it is 1.3 s. The times are those of a sender with nothing 
 
 - *A message begins with any of its blocks.* A board that was busy for the first half hears the second time whole. That it begins with the first block is not needed: each block says which it is and decodes by itself.
 - *A block is kept once, and only in its place*: one that lies within the length that the program allows. It may be short at any place, and counts for the samples that it has.
+- *A message is of one codec*, that of its first block that came, by the block's length, and a block of the other is dropped. So the places of a message are all as long as that codec's full block.
 - *While a message comes, another one's blocks are dropped*, by its number. So two who speak at once do not mix; one of them is not heard. How many blocks it has is what its first one said, and a block that says another count is dropped.
 - *It ends* when every block of it is there, or after three tenths of a second without any of it, for which one that is there already counts as well, or once it has lasted as long on the way as it may sound, and never later.
 - *Its number is then told to the driver*, which drops what still comes of it, and of the three before it.
@@ -460,7 +488,9 @@ Where nothing is lost it is 1.3 s. The times are those of a sender with nothing 
 
 - *It is no longer than the program allows*, in samples and with its silences, and what is above that is cut off its end. So what is kept for B is no longer either.
 
-**A block that is missing is a gap of silence of 30 ms**, so the voice keeps its pace.
+**A block that is missing is a gap of silence of 30 ms**, so the voice keeps its pace. Of GSM's it is 40 ms, behind which the voice is wrong for some hundredths of a second ("The denser codec, and how a program asks for it").
+
+**By the denser codec** four seconds are 100 blocks of 65 bytes, all of them out in one second and twice over in two, and they take 8,800 bytes of heap on each board in the place of 19,200. The 255 blocks that a message can have are 10.2 seconds, and two messages of that length fit beside each other.
 
 **What a stranger can make a board do** is bounded by the one number in the program. Its length in blocks is the most that is kept, 133 for four seconds, whatever a packet says of its number, its count or its size: a place has one block or silence. That is the heap of a recording of that length, and it is played for no longer than that, to the eighth sample. A count in a packet only says when to stop sooner. Any bytes are samples to the decoder, and no louder than the port lets the loudspeaker be.
 
@@ -557,7 +587,8 @@ None of the six takes a timer of the chip, of which the console, the serial line
 | A full room loses a message and forgets nothing | What finds no room is not noted as heard, so its repeat comes in; a reset empties room and memory together | A number that is noted before the room is asked | A burst of ten messages with six repeats each, a program that is late, and a holder's end with a full room, behind which the next one hears |
 | A message from the air takes no more heap and no more time than the program's own bound, and without one a call ends at once | A place within the bound is kept once; the time from the first is looked at with each block; the sound is cut in samples | A list as long as a packet's count; a bound in samples alone, which short blocks never reach, or in blocks alone, of which 133 full ones are longer than four seconds; a wait that each block begins anew | A parrot in software: every count and number, short blocks, a slow sender, a fast one of ever new messages, two at once, blocks doubled, left out and out of order |
 | Listening takes no more of the processor than "A flood" promises, whatever is in the air | The bound is on the time that the engine loses, or on the time that the receiver is on | A count of what reaches the driver | Floods from the Dongle, whole, damaged and partial, beside each of which a row of the LEDs lasts at most 4 ms |
-| A codec reads and writes its own block alone, for any bytes | Its checks; the one count is the block's length | A step index taken as it came | The fuzz target |
+| A codec reads and writes its own block alone, for any bytes | Its checks; the one count is the block's length | A step index, or a lag, taken as it came | The fuzz targets, one for each codec |
+| A block is played by the codec that made it | Its length is one that only that codec's blocks have | A third codec with a length of these | `spec/speech` |
 
 ## Failure handling
 
@@ -610,9 +641,10 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | Arena, for one with a speaker for sounds | Section 49's 5,180 bytes, and some bytes more: a recorded block becomes levels where it lies |
 | Arena, for messages, and as much again for voices | About 1,500 bytes: eight in, two out, the numbers that were heard |
 | The firmware, for both, on this board | 3.4 KB of RAM and 9 KB of flash more than before, with what section 36 leaves out for it; without that 8.2 and 28 |
-| A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board; 0.5 s on the air in 2.7 s |
+| A voice message of four seconds | 133 blocks, each sent twice; 19,200 bytes of heap on each board; 0.5 s on the air in 2.7 s. By the denser codec 100 blocks, 8,800 bytes, 2 s |
 | Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
-| A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers |
+| A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
+| The denser codec | About 2.8 KB of flash, in every firmware with a microphone or a loudspeaker. Arena: some 370 bytes with a microphone, and 1,390 with a speaker, whose places are larger for its blocks; also in a program that does not name it. Some 400 bytes of the handlers' stack while a frame is made |
 | A message | Of ours, one copy into the room and one into Zephyr for each of the six; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |
 | A program that names none of it | 0 bytes of arena. The firmware's flash grows by the drivers' code |
 
@@ -636,7 +668,8 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 
 | Question | Decision | What lost, and why |
 |---|---|---|
-| The codec | IMA ADPCM in the WAV form's blocks | *One of our own*: a third more seconds of as clear a voice, in a form that nobody else reads. *GSM 06.10, LC3, Opus*: more seconds for 12 to 160 KB of code; each can follow behind the seam |
+| The codecs | IMA ADPCM and GSM 06.10 in the WAV forms' blocks | *One of our own*: a third more seconds of as clear a voice, in a form that nobody else reads. *One codec for all*: GSM alone would make every beginner's recording cost a sixth of the processor, and a lost block more than its own length; ADPCM alone gives half the seconds. *Opus, LC3*: see "What may follow" |
+| Where a program names the denser codec | `codec = "gsm"` in the microphone's line | *An argument of `record`*: a word more for everybody who wants none, at each call. *A second function beside `record` and `recordWhile`*: two more names for one wish. *A word for what it gives, as "long"*: the next codec is longer and clearer at once, and the codec's name is what a person finds in other programs and books. *A word in the speaker's line too, or a field of a message*: a second place that can be wrong |
 | Loudness, or a stream of samples for the program to judge | Loudness | *Samples*: 16,000 a second through a program, for a figure that the driver has beside its work. A program that wants the samples asks later |
 | A clap as an event of the driver | `waitFor`, in the library | *A threshold in the kind*: a parameter, a state and a signal, for a loop of three lines. What is a clap and what an echo the driver knows no better |
 | Loudness from 0 to 255 | Decibels | Numbers of the makers' lessons would carry over, and mean something else on the next board |
@@ -655,7 +688,7 @@ What can be cut without a beginner missing it, in this order: the light; the tou
 1. **Nothing of it was heard, felt or sent.** Each part's first row ends on the board.
 2. **What the air takes.** How many packets are lost on a desk, in a room and in a class, and whether twice is enough (tracker `voice_messages_unheard`).
 3. **What a report of the radio costs the processor**, by which the bound of a flood stands or falls (tracker `bluetooth_report_cost`). The controller's check of its own turn-around runs for a scanner too (tracker `radio_turnaround_on_nrf52`).
-4. **Whether ten seconds are enough**, and a telephone's width clear enough from this loudspeaker. A denser standard is measured for that (tracker `codec_denser_standard`).
+4. **Whether ten seconds are enough**, and a telephone's width clear enough from this loudspeaker. The denser codec is for whoever wants more (tracker `gsm_unheard`).
 5. **How loud a voice is** behind the greatest factor, from half a meter and from a hand's width, and how loud the pauses are between its words.
 6. **The loudspeaker** gives little below a kilohertz. A voice may be thin.
 7. **The words of a program** are the owner's to accept: those of the six libraries, the entries `MICROPHONE`, `RADIO`, `LOGO` and `TOUCH0` to `TOUCH2`, `Touch.down`, and decibels (tracker `microbit_words_of_the_parts`).
