@@ -19,7 +19,9 @@
 
 enum {
 	SMLM_LIGHT_STEPS_A_SECOND = 32768,
-	SMLM_LIGHT_MOST = 196		/* steps of a measurement, 6 ms less a part of a step */
+	/* Steps of a measurement, 16.6 ms: two half-waves of a supply of 60 Hz, as a lamp may
+	 * follow. */
+	SMLM_LIGHT_MOST = 544
 };
 
 /*

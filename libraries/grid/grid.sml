@@ -33,7 +33,7 @@ structure Grid :> sig
 
   (* How bright the room is, by the process that runs scanWithLight: from 0, dark, to 255.
      The number has no unit, and bounds are found by trying.  That process measures behind
-     the round of the rows in which it takes the question, and its next picture is some 6
+     the round of the rows in which it takes the question, and its next picture is some 17
      thousandths of a second later for that.
 
      The answer comes to the caller's own mailbox, which is for numbers.  The caller waits
@@ -63,10 +63,6 @@ end = struct
   (* A bit for each LED, row after row; the lowest is the last one's. *)
   type leds = u32
 
-  (* What the process of the LEDs is sent: what they show from now on, or the question how
-     bright it is, with the place of its answer, which is negative where it cannot tell. *)
-  datatype picture = Shown of leds | Question of int Reply.replyTo
-
   fun led (character, rest) =
     U32.orb (U32.shiftLeft (rest, 0w1),
       case character of #"0" => 0w0 | #"1" => 0w1 | _ => General.unreachable ())
@@ -76,10 +72,15 @@ end = struct
     then List.foldl led 0w0 (String.explode (String.concat rows))
     else General.unreachable ()
 
+  (* What the process of the LEDs is sent: what they show from now on, or the question how
+     bright it is, with the place of its answer, which is negative where it cannot tell. *)
+  datatype picture = Shown of leds | Question of int Reply.replyTo
+
   fun picture rows = Shown (ledsOf rows)
 
-  fun lit (leds, y, x) =
-    U32.andb (U32.shiftRight (leds, U32.fromInt (side * side - 1 - y * side - x)), 0w1) = 0w1
+  (* Whether an LED is lit, by its number from the first row's left one. *)
+  fun lit (leds, i) =
+    U32.andb (U32.shiftRight (leds, U32.fromInt (side * side - 1 - i)), 0w1) = 0w1
 
   fun show (screen, picture) = Service.send (screen, picture)
 
@@ -214,55 +215,62 @@ end = struct
       ask ()
     end
 
-  (* What the LEDs show next, and who asked for the light, once the instant has come.  A
-     message that waits is taken even after the instant, so a stream of them would put it
-     off without end if the instant were not looked at before each.  A process that asked
-     waits a quarter of a second for its answer, so a round has few of them. *)
-  fun latest (inbox, next, asked, until) =
-    if Time.reached until then (next, asked)
+  (* What is wanted, once the instant has come: what the LEDs show next, and the answers
+     for those who asked for the light.  A message that waits is taken even after the
+     instant, so a stream of them would put it off without end if the instant were not
+     looked at before each.  A process that asked waits a quarter of a second for its
+     answer, so a round has few of them. *)
+  fun latest (inbox, wanted, until) =
+    if Time.reached until then wanted
     else
       case Process.receiveBy (inbox, until) of
-        SOME (Shown leds) => latest (inbox, leds, asked, until)
-      | SOME (Question replyTo) => latest (inbox, next, replyTo :: asked, until)
-      | NONE => (next, asked)
+        SOME (Shown leds) => latest (inbox, (leds, #2 wanted), until)
+      | SOME (Question replyTo) => latest (inbox, (#1 wanted, replyTo :: #2 wanted), until)
+      | NONE => wanted
 
-  (* The rounds of the rows: setRow1 is the first row's own, and measure answers the light
+  (* The rounds of the rows, which setRow sets by their number.  measure answers the light
      while every row is dark. *)
-  fun rounds (setRow1, rows, cols, measure, inbox) =
+  fun rounds (setRow, cols, measure, inbox) =
     let
-      fun setRow (0, high) = setRow1 high
-        | setRow (y, high) = Pin.set (Vector.sub (rows, y - 1), high)
-
-      fun answer [] = ()
-        | answer asked =
-            let val found = measure () in
-              List.app (fn replyTo => ignore (Reply.send (replyTo, found))) asked
-            end
+      fun answer asked =
+        let val found = measure () in
+          List.app (fn replyTo => ignore (Reply.send (replyTo, found))) asked
+        end
 
       (* A row is dark again before the columns change, so that no LED shows what is
          meant for another row.  However many have asked, a round is put off once. *)
-      fun turn (shown, next, asked, y) =
-        if y = side then (answer asked; turn (next, next, [], 0))
+      fun turn (shown, wanted, y) =
+        if y = side then
+          case wanted of
+            (next, []) => turn (next, wanted, 0)
+          | (next, asked) => (answer asked; turn (next, (next, []), 0))
         else
           let
-            val () = Vector.appi (fn (x, col) => Pin.set (col, not (lit (shown, y, x)))) cols
+            val left = y * side
+            val () = Vector.appi (fn (x, col) => Pin.set (col, not (lit (shown, left + x)))) cols
             val () = setRow (y, true)
-            val (next, asked) = latest (inbox, next, asked, Time.deadline (Time.fromMilliseconds 3))
+            val wanted = latest (inbox, wanted, Time.deadline (Time.fromMilliseconds 3))
           in
             setRow (y, false);
-            turn (shown, next, asked, y + 1)
+            turn (shown, wanted, y + 1)
           end
     in
-      turn (dark, dark, [], 0)
+      turn (dark, (dark, []), 0)
     end
 
   fun scan ({row1, row2, row3, row4, row5, col1, col2, col3, col4, col5}, inbox) =
-    rounds (fn high => Pin.set (row1, high), Vector.fromList [row2, row3, row4, row5],
-            Vector.fromList [col1, col2, col3, col4, col5], fn () => ~1, inbox)
+    let val rows = Vector.fromList [row1, row2, row3, row4, row5] in
+      rounds (fn (y, high) => Pin.set (Vector.sub (rows, y), high),
+              Vector.fromList [col1, col2, col3, col4, col5], fn () => ~1, inbox)
+    end
 
   fun scanWithLight ({row1, row2, row3, row4, row5, col1, col2, col3, col4, col5}, inbox) =
     let
+      val others = Vector.fromList [row2, row3, row4, row5]
       val cols = Vector.fromList [col1, col2, col3, col4, col5]
+
+      fun setRow (0, high) = Light.set (row1, high)
+        | setRow (y, high) = Pin.set (Vector.sub (others, y - 1), high)
 
       fun level () =
         case Light.level row1 of
@@ -274,10 +282,9 @@ end = struct
       fun measure () =
         ( Vector.app (fn col => Pin.set (col, true)) cols
         ; Light.measure row1
-        ; Process.sleep (Time.fromMilliseconds 6)
+        ; Process.sleep (Time.fromMilliseconds 17)
         ; level () )
     in
-      rounds (fn high => Light.set (row1, high), Vector.fromList [row2, row3, row4, row5], cols,
-              measure, inbox)
+      rounds (setRow, cols, measure, inbox)
     end
 end

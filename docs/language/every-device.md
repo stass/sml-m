@@ -43,7 +43,7 @@ behind `main:`, the name of the process, which this page leaves out.
 
 **The examples were run beside made-up parts, not on a board.** So their numbers are those of the made-up parts: a knob
 that is turned up step by step, a motion sensor, a GPS module that ends. Yours says what your parts do. The pins are
-those of a Raspberry Pi Pico. On another board take the names that are printed there.
+those of a Raspberry Pi Pico, and `row1` is of a micro:bit V2. On another board take the names that are printed there.
 
 The rows of the tables name these devices. Each stands with its line under `[devices]`:
 
@@ -60,6 +60,7 @@ The rows of the tables name these devices. Each stands with its line under `[dev
 | `modem` | `modem = "GP8"` | `Stream.writer` |
 | `strip` | `strip = { at = "GP22", pixels = 4 }` | `ColorLed.strip` |
 | `chip` | `chip = "TEMPERATURE"` | `Temperature.sensor` |
+| `row1` | `row1 = "ROW1"` | `Light.row` |
 
 To try a row, put it into this program, in the place of what stands behind `case`, with its device in the first line:
 
@@ -706,14 +707,14 @@ A `Light.row` is a row of LEDs that also feels how bright it is. Its line has th
 |---|---|---|
 | `Light.set (row1, true)` | `()` | As `Pin.set`: a high row lights the LEDs whose columns are low |
 | `Light.measure row1` | `()` | Makes the row low, lets go of it and begins to time it |
-| `Light.level row1` | `Ok 120`, or `Err Light.Level.Empty` | The light of that measurement, 0 to 255. `Empty` while it is not over, which takes up to 6 thousandths of a second, and where there was none |
+| `Light.level row1` | `Err Light.Level.Empty` | The light of the last measurement is `Ok` of 0 to 255. It is `Empty` where nothing was measured, as here, and until the measurement is over, which takes up to 17 thousandths of a second |
 
 - **First set every column high and every other row low.** With a column low the row says 0, as in the dark.
 - **Leave some thousandths of a second between two measurements** in a program that feels a finger too. Both have one timer, and no
   touch is felt while light is measured without a pause.
 - A level is told once. After it, and after a `set`, the next answer is `Empty` until the next `measure`.
 - It has nothing for a watch to tell. When the process ends, nothing drives the row (`"release"`).
-- **Boards:** the micro:bit V2, as `ROW1`. Nobody has tried it yet. The same pin is a `Pin.output` too, and a program has one of
+- **Boards:** the micro:bit V2, as `ROW1`. One board has measured one room by daylight with it, and nobody more. The same pin is a `Pin.output` too, and a program has one of
   the two.
 
 **Lesson:** [How bright it is](light-level.md).

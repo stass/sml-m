@@ -41,7 +41,10 @@ static const struct {
 	uint32_t	 pad;
 } names[] = { { "LOGO", 32 + 4 }, { "TOUCH0", 2 }, { "TOUCH1", 3 }, { "TOUCH2", 4 } };
 enum { NAMES = SMLM_PIN_COUNT(names), OWN = 120, FINGER = 400 };
-enum { ROW = 21, LEVELS_OFF = 5 };
+enum { ROW = 21, LEVELS_OFF = 3 };
+/* The longest that light is measured, and the time by which a caller finds it over. */
+#define	LIGHT_MOST	(SMLM_LIGHT_MOST * STEP)
+#define	LIGHT_OVER	(17 * MS)
 static const uint32_t columns[] = { 28, 11, 31, 32 + 5, 30 };
 
 static uint64_t		clock_now;
@@ -712,12 +715,12 @@ measure(uint64_t empties)
 
 /*
  * The level that a row which comes up after this time has, off by what the counter is: some
- * steps at the most, each a level and a bit.
+ * steps at the most, each half a level.
  */
 static bool
 is_level_of(int found, uint64_t empties)
 {
-	const int right = empties >= 6 * MS ? 0 : 255 - (int)(255 * empties / (6 * MS));
+	const int right = empties >= LIGHT_MOST ? 0 : 255 - (int)(255 * empties / LIGHT_MOST);
 
 	return (found >= right - LEVELS_OFF && found <= right + LEVELS_OFF);
 }
@@ -730,7 +733,7 @@ static void
 test_light(void)
 {
 	static const uint64_t empties[] = { 0, 1, 10, 30, 31, 46, 61, 92, 150, 700, 1500, 3000,
-	    4500, 5900, 6000, 6100, 9000, 100000 };
+	    9800, 16500, 16600, 16700, 30000, 100000 };
 	int last_level = 255;
 
 	begin_row();
@@ -742,7 +745,7 @@ test_light(void)
 
 				pass(phase);
 				measure(empties[i] * US);
-				pass(6 * MS + late);
+				pass(LIGHT_OVER + late);
 				found = level();
 				CHECK(is_level_of(found, empties[i] * US));
 				CHECK(found <= last_level + LEVELS_OFF);
@@ -752,17 +755,17 @@ test_light(void)
 				pass(2 * STEP);
 			}
 	/* It is told no sooner than it is known, and a set gives it up. */
-	measure(3 * MS);
-	pass(2 * MS);
+	measure(9 * MS);
+	pass(8 * MS);
 	CHECK(level() == -1);
 	pass(2 * MS);
-	CHECK(is_level_of(level(), 3 * MS));
-	measure(20 * MS);
-	pass(5 * MS);
+	CHECK(is_level_of(level(), 9 * MS));
+	measure(40 * MS);
+	pass(16 * MS);
 	CHECK(level() == -1);
 	row_call(SMLM_KINDS_OPERATION_Light_row_set, 1);
 	CHECK(pads[ROW].is_high);
-	pass(9 * MS);
+	pass(20 * MS);
 	CHECK(level() == -1);
 	end_row();
 }
@@ -774,21 +777,22 @@ test_column_low(void)
 	begin_row();
 	smlm_zephyr_pin_drive(columns[3], false);
 	measure(1 * MS);
-	pass(6 * MS);
+	pass(LIGHT_OVER);
 	CHECK(level() == 0);
 	end_row();
 }
 
 /*
  * Light beside pads that feel a finger, with handlers that are late: each level is right, no
- * finger is told that is none, and one that comes is told a round of the pads later.
+ * finger is told that is none, and one that comes is told up to three rounds of the pads
+ * later.
  */
 static void
 test_light_beside(void)
 {
 	for (uint32_t late = 0; late <= 1000; late += 500)
 		for (uint64_t phase = 0; phase < 10 * MS; phase += 137 * US) {
-			const uint64_t empties = phase * 7919 % (7 * MS);
+			const uint64_t empties = phase * 7919 % (19 * MS);
 			const uint32_t i = (uint32_t)(phase / US) % NAMES;
 
 			begin_row();
@@ -797,15 +801,15 @@ test_light_beside(void)
 			pass(phase);
 			rings = 0;
 			measure(empties);
-			pass(6 * MS);
+			pass(LIGHT_OVER);
 			CHECK(is_level_of(level(), empties));
 			pass(50 * MS);
 			CHECK(rings == 0);
 			pads[names[i].pad].finger = FINGER * US;
 			measure(empties);
-			pass(6 * MS);
+			pass(LIGHT_OVER);
 			CHECK(is_level_of(level(), empties));
-			pass(34 * MS + late * US);
+			pass(32 * MS + late * US);
 			CHECK(rings == 1 && down(i));
 			end_row();
 			stop();
@@ -830,7 +834,7 @@ test_light_always(void)
 			while (rings == 0) {
 				pass(15 * MS);
 				measure(2 * MS);
-				pass(6 * MS);
+				pass(LIGHT_OVER);
 				CHECK(is_level_of(level(), 2 * MS));
 				CHECK(rounds++ < 10 && "a finger that is never felt");
 			}
@@ -853,7 +857,7 @@ test_light_and_ends(void)
 		measure(4 * MS);
 		pass(phase / 3);
 		stop();
-		pass(6 * MS);
+		pass(LIGHT_OVER);
 		CHECK(is_level_of(level(), 4 * MS));
 		start();
 		measure(4 * MS);
@@ -864,8 +868,8 @@ test_light_and_ends(void)
 		CHECK(rings == 1 && down(0));
 		pads[names[0].pad].finger = 0;
 		begin_row();
-		measure(20 * MS);
-		pass(50 * MS);
+		measure(40 * MS);
+		pass(60 * MS);
 		CHECK(rings == 2 && !down(0));
 		CHECK(level() == 0);
 		end_row();

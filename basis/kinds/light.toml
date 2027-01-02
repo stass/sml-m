@@ -17,7 +17,7 @@ structure = "Light"
 # level answers the light of the last measure: from 0, as in the dark, to 255, where the
 # row was high at once.  The number has no unit.  The row is then low.  Empty: nothing
 # was measured since the last answer or set, or it is not over yet, which takes up to
-# 6 thousandths of a second.
+# 17 thousandths of a second.
 [kind.row]
 ends = ["release"]
 default_end = "release"

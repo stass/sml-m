@@ -5036,7 +5036,7 @@ Run from repo root.
   button (`HANDS`). Board program `board_programs/touches.sml`; page `docs/language/touch.md` in `parts.rb`.
 * **Light by LEDs** (`Light.row`, `basis/kinds/light.toml`, design 13 + 36 + 53): driver `ports/pins/light_driver.c`; `light_port.h` = a port's contract
   (`smlm_light_begin`, `is_over`, `forget`); `light.h` = the row macros, a unit of its own beside the output's on the same pad. The micro:bit's port is in
-  `nrf_rise.c`: it takes the timer from a touch at once (that look counts for nothing) and keeps it for 6 ms at most; the counter runs before the row is let go of, else a
+  `nrf_rise.c`: it takes the timer from a touch at once (that look counts for nothing) and keeps it for 16.6 ms at most; the counter runs before the row is let go of, else a
   bright row's edge may be lost = dark for light. Columns high + other rows low = the caller's (`Grid.scanWithLight`). Tests: `zephyr_touch` (both, also together), seeds `touch_seeds.rb`
   (`timer|...` = a fault in `nrf_rise.c`); `night_light` in `desk.rb` (`Acts#lights`, `#dark_times`: pads while it measures, how long a row is dark); apps
   `device_apps/library_light{,_none}`. The runner's room = the hand on the row (0 to 255 a measurement). Page `docs/language/light-level.md` in `parts.rb`.

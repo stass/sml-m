@@ -81,10 +81,10 @@ static struct {
  */
 static struct {
 	bool		has_timer, is_timing, is_known;
-	uint8_t		time;
+	uint16_t	time;
 	uint32_t	stopped_at;	/* by the kernel's clock, as it gave the timer back */
 } light;
-BUILD_ASSERT(SMLM_LIGHT_MOST <= UINT8_MAX, "a time of the light is kept as a byte");
+BUILD_ASSERT(SMLM_LIGHT_MOST <= UINT16_MAX, "a time of the light is kept in 16 bits");
 
 void
 smlm_rise_count(void)
@@ -188,7 +188,7 @@ look_at_light(void)
 	is_up = smlm_rise_is_up(&steps);
 	if (!is_up && k_cycle_get_32() - timed.since < SMLM_LIGHT_MOST)
 		return;
-	light.time = is_up && steps < SMLM_LIGHT_MOST ? (uint8_t)steps : SMLM_LIGHT_MOST;
+	light.time = is_up && steps < SMLM_LIGHT_MOST ? (uint16_t)steps : SMLM_LIGHT_MOST;
 	light.is_known = true;
 	give_back();
 }

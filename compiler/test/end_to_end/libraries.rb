@@ -1104,8 +1104,8 @@ class ShippedLibraries
   end
 
   # A process of Grid.scan that ends a tenth of a second behind each of its starts.
-  ENDS = ["if y = side then (answer asked; turn (next, next, [], 0))", "if y = side then (if Time.reached ends then () else turn (next, next, [], 0))",
-          "      fun setRow (0, high)", "      val ends = Time.deadline (Time.fromMilliseconds 100)\n      fun setRow (0, high)"].freeze
+  ENDS = ["(next, []) => turn (next, wanted, 0)", "(next, []) => if Time.reached ends then () else turn (next, wanted, 0)",
+          "      fun answer asked", "      val ends = Time.deadline (Time.fromMilliseconds 100)\n      fun answer asked"].freeze
   CORNER = %w[11100 10000 10000 00000 00011].freeze
 
   # What each start of the process that lights the rows shows, one behind another.

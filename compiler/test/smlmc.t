@@ -305,14 +305,14 @@ makes it: a row too few, one too many, a short one, another character.
   $ printf 'libraries = ["grid"]\n' > l/l.toml
   $ picture () { printf 'val four = ["00000", "11111", "01010", "10101"]\nval drawn = Grid.picture (%s)\nfun main () = ()\n' "$1" > l/l.sml; tools/smlmc build l/l.toml l/l.sml l/l.smlb; }
   $ picture 'four'
-  smlmc build: fault Unreachable at grid/grid.sml:54:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
+  smlmc build: fault Unreachable at grid/grid.sml:73:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
   [1]
   $ picture '"00000" :: "00000" :: four'
-  smlmc build: fault Unreachable at grid/grid.sml:54:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
+  smlmc build: fault Unreachable at grid/grid.sml:73:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
   [1]
   $ picture '"0000" :: four'
-  smlmc build: fault Unreachable at grid/grid.sml:54:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
+  smlmc build: fault Unreachable at grid/grid.sml:73:10 (library shipped with smlmc), in the declaration at l/l.sml:2:1
   [1]
   $ picture '"0000#" :: four'
-  smlmc build: fault Unreachable at grid/grid.sml:49:58 (library shipped with smlmc), in the declaration at l/l.sml:2:1
+  smlmc build: fault Unreachable at grid/grid.sml:68:58 (library shipped with smlmc), in the declaration at l/l.sml:2:1
   [1]

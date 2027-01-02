@@ -34,7 +34,7 @@ speaker         16  speaker.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c
-touch           26  nrf_rise.c
+touch           30  nrf_rise.c
 touch           60  nrf_touch.c
 touch           36  touch_driver.c
 

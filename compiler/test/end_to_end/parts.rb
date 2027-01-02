@@ -270,13 +270,14 @@ PLAYS = {
     says("let go", "touched", "let go", hands: { 0 => [1, 1, 9999] })
   ],
   # A room that is dark for a while, by the hand on the first row, the sixth of the pins: the LEDs
-  # light and go dark again.  The second program says its numbers.
+  # light and go dark again.  The second program says its numbers, a second apart
+  # and the end of a round and a measurement more.
   "light-level.md" => [
     all(example("night_light"), does(hands: { 5 => [200, 10, 10, 200] }, pace: 1, lines: 60_000) do |acts|
       seen = acts.led_pictures(process: 1, columns: 0, rows: 5).map { |rows, _| rows.join.count("1") }
       "it lights #{seen} LEDs" unless seen.first(3) == [0, 25, 0]
     end),
-    says("200", "10", "90", every: 1000, hands: { 5 => [200, 10, 90] }, pace: 1, lines: 60_000)
+    says("200", "10", "90", every: 1020, hands: { 5 => [200, 10, 90] }, pace: 1, lines: 60_000)
   ],
   # The other board says what it heard once more.
   "radio.md" => [
