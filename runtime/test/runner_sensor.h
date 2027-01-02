@@ -10,7 +10,8 @@
  * whose chip is runner_screen.h's.
  * At RUNNER_AIR_ADDRESS it is a sensor of the air (runner_air.h).
  * At RUNNER_LIGHT_ADDRESS it is a sensor of light (runner_light.h).
- * At RUNNER_MOTION_ADDRESS it is the motion sensor of a micro:bit (runner_motion.h).
+ * At RUNNER_MOTION_ADDRESS it is the motion sensor of a micro:bit (runner_motion.h), and at
+ * RUNNER_FIELD_ADDRESS that of the magnetic field beside it (runner_field.h).
  * At RUNNER_LCD_ADDRESS it is a display of characters (runner_lcd.h).
  * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent

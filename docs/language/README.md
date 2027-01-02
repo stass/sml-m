@@ -58,6 +58,7 @@ real board has run.
 | Measure light | [Measuring light](light.md) |
 | Notice that somebody comes, notice rain, or switch something with a relay | [A motion detector, a relay and a rain plate](relay-and-detectors.md) |
 | Know the date and the time | [The date and the time](clock.md) |
+| Know where north is | [Where north is](compass.md) |
 | Read what somebody types on a T-Deck | [Reading a keyboard](keyboard.md) |
 | Let a phone read or set a value, by Bluetooth | [Bluetooth](every-device.md#every-function-of-bluetooth) |
 | Know how warm the chip is | [Reading the chip's temperature](temperature.md) |

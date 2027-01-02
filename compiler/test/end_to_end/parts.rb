@@ -188,6 +188,8 @@ PLAYS = {
     end,
     example("switch")
   ],
+  # What it shows, desk.rb holds.
+  "compass.md" => [example("needle")],
   "chance.md" => [
     does do |acts|
       is_a_throw = words_of(acts).join("|").match?(/\Ayou throw [1-6] and [1-6]\z/)

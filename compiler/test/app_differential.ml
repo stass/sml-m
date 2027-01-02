@@ -688,6 +688,12 @@ let a_microbit_part =
    [devices]\npart = { at = \"I2C\", address = 0x19 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
+(* Both sensors of its compass, which lies still. *)
+let a_compass =
+  "libraries = [\"compass\"]\n\
+   [devices]\nmagnet = { at = \"I2C\", address = 0x1E }\nmotion = { at = \"I2C\", address = 0x19 }\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
+
 (* The same part as a keyboard, which answers what its register 0 holds. *)
 let a_keyboard =
   "libraries = [\"keyboard\", \"registers\"]\n\
@@ -820,6 +826,16 @@ let calling_a_sensor of_it (register, value) call times =
     \  | Err _ => General.unreachable ()\n"
     call of_it register value times
 
+(* The same of a compass whose sensors were started. *)
+let calling_a_compass call times =
+  Printf.sprintf
+    "fun go (_, 0) = ()\n\
+    \  | go (compass, left) = (ignore (%s); go (compass, left - 1))\n\
+     fun main ({magnet : I2c.device, motion : I2c.device}, _) =\n\
+    \  let val compass = Compass.start (motion, magnet)\n\
+    \  in ignore (Compass.heading compass); go (compass, %d) end\n"
+    call times
+
 (* The same of a keyboard that was started, which then answers [key] each time. *)
 let calling_a_keyboard key call times =
   Printf.sprintf
@@ -872,6 +888,10 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
     ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
+
+(* Of a heading the heap has what was learned, and the region the bytes of two exchanges. *)
+let compass_costs =
+  [ ("Compass.heading compass", { nothing with heap = 99; region = 2 }) ]
 
 let kept_values =
   "[store]\nbest = 0\nsaved = { bytes = 3 }\n[[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
@@ -1636,6 +1656,8 @@ let costs_that_are_stated ~runners ~work_dir =
   let as_at_power_up = (0x20, 0x07) in
   List.iter (accelerates 2) [ fate whole; fate late; as_at_power_up ];
   accelerates 0 (fate not_acknowledged);
+  costs_hold ~builds:builds_with_constants ~runners ~work_dir ~project:a_compass ~program:calling_a_compass
+    compass_costs;
   let h = Char.code 'h' in
   List.iter
     (fun (key, costs) ->

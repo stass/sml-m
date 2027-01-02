@@ -3,7 +3,7 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor, robot and stepper of LIBRARIES, the one of a
-# joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, keyboard, bme280,
+# joystick, those of a part on an I2C bus, registers, mpu6050, lsm303agr, compass, keyboard, bme280,
 # veml7700, lcd and ds3231, and those on a line of pulses, hcsr04, dht22 and dht11, built and run by
 # the runners of RUNNERS (runtime/test/app_runner.c), which print each wave that an output is
 # given, the end that it goes to, and what a part is sent, and sound, whose samples they print:
@@ -23,6 +23,8 @@
 #   - the programs of PROGRAMS that read and write registers and two motion sensors,
 #     which hold each answer to what it should be, return; and a reading of more bytes
 #     than a part has room for ends the process at the library's line;
+#   - the program of PROGRAMS that turns a board in the earth's magnetic field, and holds
+#     each heading to how the board lies, returns;
 #   - the programs of PROGRAMS that show pictures on a screen, which hold every dot of the glass
 #     to the picture's own and every outcome to what the wires did, return; and a picture that
 #     is shown is one window and the bytes of it, each once, and then one question, and a
@@ -491,6 +493,36 @@ class ShippedLibraries
              "the part that answers is no LSM303AGR, or loses its power: look at its name and its wires"]
     holds("a plain reading of a micro:bit's motion", acts_of("#{source}_plain")) do |acts|
       acts.ending == ["returned"] && acts.said == lines
+    end
+  end
+
+  # Each fault gives a heading that is wrong, or none or one where the other belongs, or other lines.
+  def a_compass_points_north
+    source = File.join(@programs, "library_compass")
+    gone = "no LSM303AGR answers: look at its address; a micro:bit may have another motion sensor"
+    torn = "the wires of the LSM303AGR fail: one is loose or touches another"
+    other = "the part that answers is no LSM303AGR, or loses its power: look at its name and its wires"
+    points = ->(acts) { acts.ending == ["returned"] && acts.said == [gone, torn, other, gone, torn, other, gone, other] }
+    holds("a compass", acts_of(source, lines: SHOWN_LINES), &points)
+    { "the board's own field left in" => ["val earths = minus (field, own)", "val earths = field"],
+      "a needle that is mirrored" => ["z * pullX - x * pullZ", "x * pullZ - z * pullX"],
+      "a needle that points south" => ["- Int.toLarge y * strength", "+ Int.toLarge y * strength"],
+      "an axis of the field that counts the other way" => ["I16.toInt x,", "~ (I16.toInt x),"],
+      "a board that is taken for a flat one" => ["val* {x, y, z} = Lsm303agr.read sensor", "val* _ = Lsm303agr.read sensor\n      val (x, y, z) = (0, 0, ~1000)"],
+      "the bytes of an axis exchanged" => ["y:i16le", "y:i16be"],
+      "no turn asked for" => ["small = enough andalso isWide x andalso isWide y andalso isWide z", "true"],
+      "a turn on the table that is enough" => ["small = enough andalso isWide x andalso isWide y andalso isWide z", "small = enough"],
+      "a guess that stays" => ["own = plus (own, move)", "own = own"],
+      "a magnet that leaves the guess trusted" => ["if isSmall then (least, most) else (field, field)", "(least, most)"],
+      "a board that is shaken" => ["not isAtRest orelse", ""],
+      "a top edge that points anywhere" => ["val weakest : i64 = 40", "val weakest : i64 = 0"],
+      "a sensor that is not started again" => ["; started := NONE", "; ()"],
+      "a line at each failure" => ["isSaid := true", "isSaid := false"],
+      "a failure after another that nobody is told" => ["isSaid := false;", ""],
+      "settings that nobody looks at" => ["^measuring:u24be", "_:u24be"],
+      "a field that is measured once" => ["0wx8C0310", "0wx8D0310"],
+      "any part taken for the sensor of the field" => ["<<0x40:u8>>", "<<_:u8>>"] }.each do |what, change|
+      caught("#{what}, of a compass", acts_of(source, libraries: { "compass" => [change] }, lines: SHOWN_LINES), &points)
     end
   end
 
@@ -1988,6 +2020,7 @@ checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
 checked.a_motion_is_read_plainly
 checked.the_motion_of_a_microbit_is_read
+checked.a_compass_points_north
 checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
 checked.lines_are_drawn

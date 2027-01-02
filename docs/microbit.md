@@ -158,13 +158,14 @@ drive that takes the file, since ours was written with a debugger's program over
 
 ## Projects
 
-Each is a program in SML/M's directory. The first four run with the heart's commands and another name; what the
+Each is a program in SML/M's directory. The first five run with the heart's commands and another name; what the
 others need besides is said with each below.
 
 | Project | What it does | You need beside the board |
 |---|---|---|
 | [`heart`](#a-heart-on-the-leds) | Letters run over the LEDs, and a heart stays | Nothing |
 | [`marble`](#a-marble-that-rolls) | A dot rolls as you tilt the board | Nothing |
+| [`needle`](#a-needle-that-points-north) | A compass needle, once you turned the board over and over | Nothing |
 | [`roll`](language/games.md#a-game-that-you-tilt-on-the-microbit) | A game that you tilt | Nothing |
 | [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
 | [`tune`](#a-tune-from-the-boards-own-speaker) | The speaker plays a chime | Nothing |
@@ -361,6 +362,13 @@ With nothing wired, `examples/say_again` listens for four seconds, and then butt
 [Record what you say](language/recording.md) has the program and how long a recording may be. Nobody has tried it on a board
 yet.
 
+## A needle that points north
+
+With nothing wired, `examples/needle` makes the LEDs a compass needle. First they say `TURN ME`: take the board in your hand
+and turn it over and over, in every direction, until the ring gives way to a needle. Then it points north while you turn
+the board under it. [Where north is](language/compass.md) has the program, and says what disturbs it. Nobody has tried it
+on a board yet.
+
 ## A heart on somebody else's board
 
 Load `examples/hearts` onto two boards, press A on one, and a heart appears on the other for a second. Nothing
@@ -427,7 +435,6 @@ heap_space_bytes = 4096
 | A microphone | How loud it is, and recordings of some seconds |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |
-| A compass, in the chip of the motion sensor | Nothing from our library |
 | Messages from one micro:bit to another, by the maker's radio | Bluetooth alone |
 
 ## When it does not work

@@ -506,6 +506,57 @@ desk.holds("marble", program: nobody, **tilted) do |acts|
   end
 end
 
+# What the two sensors of a micro:bit's compass read, in thousandths of g and in counts of the
+# field: of a board whose top edge points HEADING degrees to the right of the north, then is LIFTED
+# by so many, and whose right edge is then LOWERED.  The field is that of San Francisco, and the
+# board has one of its own.  The part lies on its back, its x to the left edge and its y to the
+# bottom edge.
+OWN_FIELD = [310, -420, 205].freeze
+def read_by_the_compass(heading, lifted, lowered)
+  turned = lambda do |degrees, one, other|
+    angle = degrees * Math::PI / 180
+    one.zip(other).map { |a, b| (a * Math.cos(angle)) + (b * Math.sin(angle)) }
+  end
+  back = ->(way) { way.map(&:-@) }
+  north, east, up = [[0, 1, 0], [1, 0, 0], [0, 0, 1]]
+  top, right = [turned.call(heading, north, east), turned.call(heading, east, back.call(north))]
+  top, out = [turned.call(lifted, top, up), turned.call(lifted, up, back.call(top))]
+  right, out = [turned.call(lowered, right, back.call(out)), turned.call(lowered, out, right)]
+  read = ->(acts, own) { [right, top, out].zip(own).map { |way, more| more - way.zip(acts).sum { |a, b| a * b }.round } }
+  read.call([0, 0, 1000], [0, 0, 0]) + read.call([0, 150, -283], OWN_FIELD)
+end
+
+# A hand that turns the board over and over while the ring is there, and then lays it down with
+# its top edge near the north, the north-east, the east and so on.  The needle stays with the
+# north, so over the LEDs it goes the other way round, to the left first.
+COMPASS_HANDS = ((0..30).map { |i| [1, *read_by_the_compass(40 * i, 65 * i, 25 * i)] } +
+                 (0..7).map { |i| [4, *read_by_the_compass((45 * i) + 10, 0, 0)] }).freeze
+RING = %w[01110 10001 10001 10001 01110].freeze
+NEEDLES = [%w[00100 00100 00100 00000 00000], %w[10000 01000 00100 00000 00000], %w[00000 00000 11100 00000 00000],
+           %w[00000 00000 00100 01000 10000], %w[00000 00000 00100 00100 00100], %w[00000 00000 00100 00010 00001],
+           %w[00000 00000 00111 00000 00000], %w[00001 00010 00100 00000 00000]].freeze
+behind_the_words = ->(acts) { acts.led_pictures(**LEDS).map(&:first).drop_while { |picture| picture != RING } }
+points_north = lambda do |acts|
+  shown = behind_the_words.call(acts)
+  if shown.empty? then "there is no ring"
+  elsif (shown - NEEDLES - [RING]).any? then "behind the ring there is #{(shown - NEEDLES).uniq}"
+  elsif shown.last(NEEDLES.size) != NEEDLES then "the needle goes over #{shown.last(NEEDLES.size)}"
+  end
+end
+turned_hands = { pace: 1, tilts: COMPASS_HANDS, lines: 150_000, stop: 14_000 }
+desk.holds("needle", **turned_hands, &points_north)
+{ "a needle that turns with the board" => ["360 - heading + 22", "heading + 22"],
+  "a needle that waits for the whole of an eighth" => ["heading + 22", "heading"],
+  "a ring that is no ring" => ["NONE => ring", "NONE => needle 0"] }.each do |what, (from, to)|
+  desk.caught(what, "needle", program: { from => to }, **turned_hands, &points_north)
+end
+
+# A board that nobody turns.
+desk.holds("needle", **turned_hands, tilts: [[1, *read_by_the_compass(20, 0, 0)]]) do |acts|
+  shown = behind_the_words.call(acts).uniq
+  "it shows #{shown}" if shown != [RING]
+end
+
 # What moves a text of so many rows of columns through, from the first dark picture to
 # the last: each column enters at the right and leaves at the left.
 def moved(*strip)

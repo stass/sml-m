@@ -61,6 +61,10 @@ M0 in progress (repo + skeletons). Today:
   (fuel 41, clock + 1 at each reading, each reading printed): some 170 KB a print here; keep it below half);
   `lsm303agr` (a micro:bit's motion sensor; `start` drops one pull) = the part at 0x19 (`runtime/test/runner_motion.{h,c}`), for `examples/marble`
   on the desk too (`desk.rb`, the dot's places); a board's axes = design 36 "How the sensor lies";
+  `compass` (the same part, its magnetometer too; what is learned = design 53 "The compass") = the parts at 0x19 + 0x1E
+  (`runner_motion.{h,c}`, `runner_field.{h,c}`): a program states what both read by writing into their numbers
+  (`library_compass.sml`, which turns a board in the earth's field), a run by `tilts:` of `Desk#run` w/ three pulls + three fields
+  (`read_by_the_compass` in `desk.rb`, for `examples/needle`); page `docs/language/compass.md` in `parts.rb`;
   a said line of a library <= 100 bytes, else cut;
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:

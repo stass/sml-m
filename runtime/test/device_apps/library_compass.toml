@@ -1,0 +1,9 @@
+libraries = ["compass", "lsm303agr", "registers"]
+
+[devices]
+motion = { at = "INTERNAL", address = 0x19 }
+magnet = { at = "INTERNAL", address = 0x1E }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 8192

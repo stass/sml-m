@@ -325,6 +325,8 @@ handed its pin.
   ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico W it has read a kit's sensor.
   `lsm303agr` reads the one inside a micro:bit V2, and
   [examples/marble](examples/marble/marble.sml) rolls a dot over its LEDs with it; it ran there, and nobody has looked at which way the dot rolls.
+  `compass` says where north is, by the same part, and [examples/needle](examples/needle/needle.sml)
+  shows it on the LEDs (not tried).
 - **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
   on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
   ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)

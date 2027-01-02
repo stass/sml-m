@@ -1554,6 +1554,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_lcd.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_microphone.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_field.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_radio.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_voice.c

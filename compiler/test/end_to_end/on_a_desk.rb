@@ -107,10 +107,11 @@ class Desk
   # a run does.  The host stops it at the time STOP, if there is one.  HANDS has the counts
   # of a button's looks, let go and held by turns, or the readings of an analog input, by the
   # device's number.  TILTS has how a hand tilts the sensor of motion: each a count of
-  # measurements, and the pulls along x and y in thousandths of g.
+  # measurements, and the pulls along x and y in thousandths of g, or along all three axes and
+  # then the magnetic field along each, in counts (runtime/test/runner_motion.h).
   def run(image, pace: 0, lines: LINES, stop: "-", hands: {}, tilts: [])
     held = hands.map { |device, numbers| "#{device}:#{numbers.join(",")}" }.join("/")
-    tilted = tilts.map { |count, x, y| "#{count}:#{x},#{y}" }.join("/")
+    tilted = tilts.map { |count, *numbers| "#{count}:#{numbers.join(",")}" }.join("/")
     output = IO.popen([@runner, image, "1000000", "0", pace.to_s, stop.to_s, "0", held, tilted], in: File::NULL)
     read = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(lines) }
     output.close

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "runner_air.h"
+#include "runner_field.h"
 #include "runner_lcd.h"
 #include "runner_light.h"
 #include "runner_motion.h"
@@ -66,9 +67,9 @@ typedef struct {
 
 /*
  * The screens, and behind them the sensors of motion, of the air and of light, the
- * micro:bit's of motion, and the display of characters.
+ * micro:bit's of motion, the display of characters, and the micro:bit's of the field.
  */
-static sensor_t	sensors[RUNNER_SCREENS + 5];
+static sensor_t	sensors[RUNNER_SCREENS + 6];
 
 static bool
 is_screen(uint32_t address)
@@ -83,7 +84,8 @@ runner_is_sensor(uint32_t address)
 	return (is_screen(address) || address == RUNNER_SENSOR_ADDRESS ||
 	    address == RUNNER_AIR_ADDRESS ||
 	    address == RUNNER_LIGHT_ADDRESS ||
-	    address == RUNNER_MOTION_ADDRESS || address == RUNNER_LCD_ADDRESS);
+	    address == RUNNER_MOTION_ADDRESS ||
+	    address == RUNNER_FIELD_ADDRESS || address == RUNNER_LCD_ADDRESS);
 }
 
 static void
@@ -107,6 +109,8 @@ power_on(sensor_t *s)
 		runner_light_power_on();
 	else if (s->address == RUNNER_MOTION_ADDRESS)
 		runner_motion_power_on();
+	else if (s->address == RUNNER_FIELD_ADDRESS)
+		runner_field_power_on();
 	else if (s->address == RUNNER_LCD_ADDRESS)
 		runner_lcd_power_on();
 	else
@@ -122,6 +126,7 @@ runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 	    address == RUNNER_LIGHT_ADDRESS ? RUNNER_SCREENS + 2 :
 	    address == RUNNER_MOTION_ADDRESS ? RUNNER_SCREENS + 3 :
 	    address == RUNNER_LCD_ADDRESS ? RUNNER_SCREENS + 4 :
+	    address == RUNNER_FIELD_ADDRESS ? RUNNER_SCREENS + 5 :
 	    RUNNER_SCREENS];
 
 	*s = (sensor_t){ .device = *held, .address = address };
@@ -290,6 +295,9 @@ exchange_close(void *state, uint32_t count)
 			runner_light_exchange(sent, count, s->device.held, s->wanted);
 		else if (s->address == RUNNER_MOTION_ADDRESS)
 			runner_motion_exchange(sent, count, s->device.held,
+			    s->wanted);
+		else if (s->address == RUNNER_FIELD_ADDRESS)
+			runner_field_exchange(sent, count, s->device.held,
 			    s->wanted);
 		else if (s->address == RUNNER_LCD_ADDRESS)
 			runner_lcd_exchange(sent, count, s->device.held, s->wanted);

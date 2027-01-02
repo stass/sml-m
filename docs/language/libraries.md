@@ -14,6 +14,7 @@ page. It is for looking things up. Two others are for reading:
 |---|---|---|
 | `bme280` | A sensor of temperature, humidity and the pressure of the air | [Temperature and humidity](climate.md#a-bme280-the-pressure-of-the-air-too) |
 | `button` | A button, each press once | [Reading a button](buttons.md) |
+| `compass` | Where north is, by a micro:bit | [Where north is](compass.md) |
 | `dht11`, `dht22` | Two sensors of temperature and humidity | [Temperature and humidity](climate.md), and [below](#a-dht22) |
 | `ds3231` | A clock with a battery | [The date and the time](clock.md) |
 | `grid` | The 25 LEDs of a micro:bit | [LEDs in rows and columns](every-device.md#leds-in-rows-and-columns) |

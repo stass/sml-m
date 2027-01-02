@@ -18,6 +18,9 @@
  *	  pull away and each axis that is left out are told in its numbers.
  *	- A measurement leaves an axis as it is while only the low byte of its number was
  *	  read, where the settings ask for that.
+ *	- Six bytes written into the numbers of the axes at once are no numbers but the pulls
+ *	  themselves, in the counts of the finest form and the range of 2 g: they are measured
+ *	  from then on.
  *	- Asleep it measures nothing.  Its numbers are zeros when it gets its power, which the
  *	  sheet does not say.
  *
@@ -43,9 +46,18 @@ enum { RUNNER_MOTION_ADDRESS = 0x19 };
  * For COUNT measurements, at most 99999, the first two axes are pulled by X and Y, in
  * thousandths of g from -1999 to 1999, and the third as in a part that lies flat; the last
  * pulls stay.  A start of the library lsm303agr is one measurement and each reading
- * another.  False, and of no use, where the text is not of this form or has more than 64 pulls.
+ * another.  For a part in another position, and in a magnetic field, a tilt is
+ *
+ *	COUNT:X,Y,Z,FIELD_X,FIELD_Y,FIELD_Z
+ *
+ * with the third pull too and the field along each axis, in the counts of the part that
+ * runner_field.h plays.  False, and of no use, where the text is not of this form or has
+ * more than 64 pulls.
  */
 bool	runner_motion_tilts(const char *text);
+
+/* The field that was stated beside the pulls of the last measurement, or none: three counts. */
+const int16_t	*runner_motion_field(void);
 
 void	runner_motion_power_on(void);
 

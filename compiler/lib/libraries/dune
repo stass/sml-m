@@ -30,6 +30,8 @@
    %{workspace_root}/libraries/bme280/bme280.sml
    %{workspace_root}/libraries/bme280/bme280.toml
    %{workspace_root}/libraries/button/button.sml
+   %{workspace_root}/libraries/compass/compass.sml
+   %{workspace_root}/libraries/compass/compass.toml
    %{workspace_root}/libraries/dht/dht.sml
    %{workspace_root}/libraries/dht11/dht11.sml
    %{workspace_root}/libraries/dht11/dht11.toml
