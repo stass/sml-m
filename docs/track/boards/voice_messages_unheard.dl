@@ -10,7 +10,8 @@ item(id: :voice_messages_unheard, title: "How a voice message between micro:bits
     the release of A feel long. The kind, the library and the driver are there (docs/language/voice.md)
     and ran on a host alone; compiler/test/end_to_end/board_programs has voice_sends and
     voice_counts, which say of ten voices how many blocks came the first time, the second and
-    never, and a parrot. Two micro:bits that speak to each other wait for a second one, and a
+    never, and a parrot. On a desk, both ways: ten of ten voices, and two of 1,330 blocks lost in both
+    rounds, where one round loses 2 to 4 % (records:measurements/2027-01-02-voice-blocks-between-boards.md@86a10a0). Two micro:bits that speak to each other wait for a second one, and a
     class of ten for ten.
   """).
   idea(name: :each_message_twice, claim: "To send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Design 53 has it: an advertisement has one chance. Computed for losses by chance: of 133 blocks, 13 silent at 10 % once and 1 twice. Nothing was sent.").
