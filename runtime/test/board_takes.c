@@ -20,11 +20,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "analog.h"
-#include "board.h"
 #include "defs.h"
 #include "file_sink.h"
-#include "pwm.h"
+#include "pins.h"
 #include "section_file.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
@@ -35,7 +33,7 @@ enum {
 
 static const char tool[] = "board_takes";
 
-/* ---- the port, of which a load uses the clock and what claims a pad ---- */
+/* ---- the port, of which a load uses the clock ---- */
 
 static uint64_t
 now(void *ctx SMLM_UNUSED)
@@ -46,48 +44,6 @@ now(void *ctx SMLM_UNUSED)
 static void
 alarm_at(void *ctx SMLM_UNUSED, uint64_t time SMLM_UNUSED)
 {
-}
-
-void
-smlm_pwm_release(void *output SMLM_UNUSED)
-{
-}
-
-void
-smlm_pwm_level(void *output SMLM_UNUSED, bool high SMLM_UNUSED)
-{
-	abort();
-}
-
-bool
-smlm_pwm_wave(void *output SMLM_UNUSED, uint32_t period SMLM_UNUSED,
-    uint32_t high SMLM_UNUSED)
-{
-	abort();
-}
-
-const uint32_t smlm_analog_greatest = 4095;
-
-void
-smlm_analog_claim(uint32_t input SMLM_UNUSED)
-{
-}
-
-uint32_t
-smlm_analog_count(uint32_t input SMLM_UNUSED)
-{
-	abort();
-}
-
-void
-smlm_rp2_converter_on(void)
-{
-}
-
-bool
-smlm_rp2_converted(uint32_t input SMLM_UNUSED, uint32_t *count SMLM_UNUSED)
-{
-	abort();
 }
 
 /* ---- the load ---- */

@@ -1,51 +1,130 @@
-# The BBC micro:bit V2: your own programs
+# micro:bit V2 pinout, lights, buttons and projects
 
-This page takes you from a micro:bit V2 to a program of your own on it. You need to know
-nothing about the language. The board gets SML/M's firmware once, by a file that you drag
-onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
-it, and the program starts whenever the board gets power.
+Hold the BBC micro:bit V2 with its LEDs facing you and the gold edge below. The five large rings are **0, 1, 2, 3V and
+GND**, from the left: a crocodile clip holds there. Between them are narrow contacts, which need a board with a socket
+for the edge. **A program writes `P0` for the ring 0**, and the other names as such a socket board prints them.
 
-**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet.
+![The micro:bit V2 from the front: the five rings, the narrow contacts with their names, the LEDs and the buttons; the two tables below say the same](pictures/microbit_pins.svg)
 
-The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by
-eye; which way the marble rolls; the pins of the edge, the two wires `P20` and `P19` among them; the
-buttons; a phone; and the drive that takes the file, since ours was written with a debugger's
-program over the same cable. [The list](tried.md) has the rest.
+| In the picture | What it is |
+|---|---|
+| A name on a pale ground | For your program: a contact, a button, the motion sensor |
+| A name on red | It gives power. Look twice before you clip a wire there |
+| `GND` | Ground. It closes every circuit |
+| A name in a broken line | A contact to leave free, or a part that SML/M does not use yet |
+| `COL1` to `COL5`, `A`, `B` | The LEDs or a button are on this contact too |
+| `SDA`, `SCL` | The two wires of I2C, for screens and sensors |
+| `SCK`, `MOSI`, `MISO` | The clock, the data out and the data in of SPI |
 
-It is for the V2, which has a speaker and a gold logo on the front. The V1 has too little
-memory.
+## The back
 
-## What you need
+Turned over, the rings stand in the other order, and a clip works there as well. The narrow contacts of the back are
+joined to nothing.
 
-- A micro:bit V2 and a USB cable that carries data.
-- For the second example, an LED with a resistor of 220 ohms or more, and two crocodile clips.
-- SML/M's directory for your computer: [Get SML/M](guide/1-first-blink.md#1-get-smlm). Open a terminal in it,
-  and type this in every new window:
+![The back of the micro:bit V2: the rings from GND to 0, and where the motion sensor, the speaker, the reset button and the sockets are](pictures/microbit_pins_below.svg)
+
+It is for the V2, which has a speaker, a gold logo and notches at its rings. The V1 has too little memory.
+
+## Each contact
+
+Every contact with a `P` but `P5`, `P11` and `P12` can switch a light, read a button, hear a sensor that answers in pulses, and
+be either end of a serial line. A program has one line that sends and one that receives.
+
+### The edge, from the left
+
+| Contact | On a bus | What to know |
+|---|---|---|
+| **P3** | | It is the third column of the LEDs too, COL3: leave it free in a program that lights them |
+| **P0**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P4** | | It is the first column of the LEDs too, COL1: leave it free in a program that lights them |
+| **P5** | | It is the button A too, which joins it to ground: nothing else belongs here |
+| **P6** | | It is the fourth column of the LEDs too, COL4: leave it free in a program that lights them |
+| **P7** | | It is the second column of the LEDs too, COL2: leave it free in a program that lights them |
+| **P1**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P8** | | Free |
+| **P9** | | Free |
+| **P10** | | It is the fifth column of the LEDs too, COL5: leave it free in a program that lights them |
+| **P11** | | It is the button B too, which joins it to ground: nothing else belongs here |
+| **P12** | | Leave it free: the board's maker keeps it for an aid for people with a disability |
+| **P2**, a large ring | | A clip, a banana plug or a screw holds here. Keep the clip off the narrow contacts on both sides |
+| **P13** | SPI, clock | Free while no part is on SPI |
+| **P14** | SPI, data in | Free while no part is on SPI |
+| **P15** | SPI, data out | Free while no part is on SPI |
+| **P16** | | Free |
+| **3V**, a large ring | | About 3.3 V out, and less from two batteries, for small parts: at most 190 mA for all that is joined to the edge. It leads straight to the board's chips, so no battery and nothing of 5 V is ever joined to it |
+| **P19** | I2C, SCL, with `P20` | A resistor of the board holds it high. Keep it for parts on I2C |
+| **P20** | I2C, SDA, with `P19` | A resistor of the board holds it high. Keep it for parts on I2C |
+| **GND**, a large ring | | Ground. Each part needs a way to it |
+
+### The board's own parts
+
+| Part | The line for it | What to know |
+|---|---|---|
+| **25 LEDs** | `row = "ROW2"` and `column = "COL4"` | An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten |
+| **A** | `button = { at = "A", pull = "up" }` | It reads false while it is pressed. P5 at the edge is the same pin |
+| **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
+| **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
+| **logo** | | It can feel a finger, and SML/M does not use it yet |
+| **microphone** | | SML/M does not use it yet |
+| **speaker** | | SML/M makes no sound with it yet, and none at a pin of this board |
+
+## What to write for it
+
+The [project file](language/project-file.md) has one line for each thing that the program uses. The name before the `=`
+is yours.
+
+| You join | The line, under `[devices]` | Its type in the program | More |
+|---|---|---|---|
+| A light, a relay module made for 3.3 V | `light = "P0"` | `Pin.output` | [Every device](language/every-device.md#pins) |
+| The button A, and nothing | `button = { at = "A", pull = "up" }` | `Pin.input` | [Buttons](language/buttons.md) |
+| A button of your own | `button = { at = "P1", pull = "up" }` | `Pin.input` | The same page |
+| A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
+| A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
+| A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
+| A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
+| A part that sends on a serial line, such as a GPS module | `gps = "P1"` | `Stream.reader` | [Serial lines](language/serial.md) |
+| A part that hears a serial line | `printer = "P2"` | `Stream.writer` | The same page |
+
+The temperature of the chip itself is `"TEMPERATURE"`, with [a page of its own](language/temperature.md).
+
+## What can break the board
+
+- **A contact takes 3.3 V at the most**, as on a Pico. A part that runs on 5 V may send 5 V back. So feed it from `3V`,
+  and do not join one that needs 5 V.
+- **`3V` gives, and takes nothing.** It leads to the board's chips with nothing between, and above 3.6 V they can break.
+  So no battery and no supply goes there: the battery pack has its own socket, on the back.
+- **Take 190 mA at the most** for all that is at the edge. A motor or a long strip has a supply of its own, and its
+  ground joins `GND`.
+- **No motor, no loudspeaker, no bare relay and no buzzer with a coil straight at a contact.** As it is switched it sends back more
+  volts than the chip bears.
+- **A contact that a program drives touches no other.** Joined to `3V`, to `GND` or to another driven contact it can
+  break the chip.
+- **A clip slips.** One that touches `3V` and `GND` at once makes a short circuit, and one on a ring can touch the narrow
+  contact beside it. Take out the cable, and the battery, before you move a clip.
+- **An LED needs a resistor**, 220 to 1000 ohms, in the same wire.
+- **Not from a power bank.** The board's maker advises against those with a USB socket: some give a wrong voltage when so
+  little is taken.
+
+## The first program
+
+You need the board, a USB cable that carries data, and SML/M's directory for your computer:
+[Get SML/M](guide/1-first-blink.md#1-get-smlm). Nothing has to be wired. Open a terminal in that directory, and type this
+in every new window:
 
 ```sh
 export PATH="$PWD/bin:$PATH"
 ```
 
-Two files in its directory `firmware` are for this board:
-
-| File | For |
-|---|---|
-| `smlmicro-0.1-dev-microbit.hex` | Programs without Bluetooth. Start with this one |
-| `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs with Bluetooth, which have less memory for their data |
-
-## Install the firmware
-
-Plug the board in. A drive named MICROBIT appears. Drag
-`smlmicro-0.1-dev-microbit.hex` onto it. The light
-beside the USB plug flickers, and the drive goes away and comes back. If a file FAIL.TXT is on it
-then, it says what went wrong. If the cable came out before the light was still, unplug the board,
-plug it in, and drag the file again.
+**Put SML/M on the board, once.** Plug the board in. A drive named MICROBIT appears. Drag the file
+`firmware/smlmicro-0.1-dev-microbit.hex` onto it. The light beside the USB plug flickers, and the drive goes away and
+comes back. If a file FAIL.TXT is on it then, it says what went wrong. If the cable came out before the light was still,
+unplug the board, plug it in, and drag the file again.
 
 This removes the program that the board came with.
-[The makers' page](https://microbit.org/get-started/user-guide/meet-the-microbit-program/) has
-it as a file; drag that file onto the drive and the board is as it was.
+[The makers' page](https://microbit.org/get-started/user-guide/meet-the-microbit-program/) has it as a file; drag that
+onto the drive and the board is as it was.
 
-## A heart on the LEDs
+**Put a heart on it:**
 
 ```sh
 cp -R examples/heart my_heart
@@ -53,12 +132,36 @@ cd my_heart
 smlm run
 ```
 
-HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a heart lights and
-stays, while the program beside it counts prime numbers without rest. `smlm stop` ends it and
-removes the program from the board. The button on the back starts the program again from the
-beginning.
+HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a heart lights and stays. From now on the
+program starts whenever the board gets power. `smlm stop` ends it and removes it. The button on the back starts it again
+from the beginning.
 
-To show something of your own, change the text between the quotes in `heart.sml` and run it again.
+**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet.
+
+The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by eye; which
+way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; and the
+drive that takes the file, since ours was written with a debugger's program over the same cable.
+[The list](tried.md) has the rest.
+
+## Projects
+
+Each is a program in SML/M's directory. The first four run with the heart's commands and another name; what the
+others need besides is said with each below.
+
+| Project | What it does | You need beside the board |
+|---|---|---|
+| [`heart`](#a-heart-on-the-leds) | Letters run over the LEDs, and a heart stays | Nothing |
+| [`marble`](#a-marble-that-rolls) | A dot rolls as you tilt the board | Nothing |
+| [`roll`](language/games.md#a-game-that-you-tilt-on-the-microbit) | A game that you tilt | Nothing |
+| [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
+| [`blink`](#blink-an-led-at-ring-0) | An LED at ring 0 blinks | An LED, a resistor, two clips |
+| [`thermometer`, `beacon`, `battery`](#programs-with-bluetooth) | A phone or a computer hears the board | A phone, and the file for Bluetooth |
+| [`remote`](#programs-with-bluetooth) | A phone switches a light | The same, and an LED at ring 0 |
+
+## A heart on the LEDs
+
+The heart of [the first program](#the-first-program) stays while the program beside it counts prime numbers without
+rest. To show something of your own, change the text between the quotes in `heart.sml` and run it again.
 The LEDs have the letters, the digits and the signs `.,!?-+:/'`. Small letters appear as capitals.
 A space is a gap, and so is anything else, such as `@` or `é`. Leave out `"` and `\`, which mean
 something to the program itself.
@@ -81,8 +184,7 @@ An LED is on or off; there is no half. To use the LEDs in another program, copy 
 `libraries = ["grid"]`, the ten pins and the last `[[process]]` table from `heart.toml`. The table's
 `name = "screen"` is what the program calls `Services.screen`.
 
-While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free: they are
-the five columns.
+While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free.
 
 ## A marble that rolls
 
@@ -99,7 +201,11 @@ board level, and it stays where it is. Which way it rolls is not yet confirmed o
 it climbs instead, please report it.
 
 The library `lsm303agr` reads the sensor, which is a part of that name on two wires inside the
-board. This program says how the board is held:
+board.
+
+### How the board is held
+
+This program says it:
 
 ```toml
 libraries = ["lsm303agr"]
@@ -130,32 +236,8 @@ The three numbers are in thousandths of the earth's pull. A minus sign is writte
   another sensor one day, the FXOS8700CQ, which has another address and which no library reads.
   If your board says this line, please report it.
 
-`examples/roll` makes [a game](language/games.md#a-game-that-you-tilt-on-the-microbit) of the marble.
-
 [Sensors on two wires](language/i2c.md) has the rest, also for a part of your own: its data goes to
 `P20` and its clock to `P19`, and the file says `at = "I2C"`.
-
-## Blink
-
-Clip the LED's long leg, through the resistor, to ring 0, and its short leg to GND. Then:
-
-```sh
-cp -R examples/blink my_blink
-cd my_blink
-```
-
-In `blink.toml` change the pin to `P0`:
-
-```toml
-[devices]
-led = "P0"
-```
-
-```sh
-smlm run
-```
-
-The LED blinks.
 
 ## A snake
 
@@ -171,22 +253,26 @@ smlm run
 When the snake bites itself, the number of its apples goes by and the next game begins. [The page on
 games](language/games.md#the-snake-on-a-microbit) tells how it is made. Nobody has played it on a board yet.
 
-## The names of the pins
+## Blink an LED at ring 0
 
-| Name | What it is |
-|---|---|
-| `P0`, `P1`, `P2` | The rings 0, 1 and 2 |
-| `P3`, `P4`, `P6` to `P10`, `P12` to `P16`, `P19`, `P20` | The narrow contacts, by the names that breakout boards print |
-| the same, with `Stream.reader` or `Stream.writer` | One end of a serial line, for a GPS module or a second board: [A serial line](language/serial.md) |
-| `A`, `B` | The two buttons, which read `false` while pressed. With `pull = "up"` |
-| `P5`, `P11` | The same two buttons, at the edge |
-| `ROW1` to `ROW5`, `COL1` to `COL5` | The rows of the 25 LEDs from the top and their columns from the left, to be driven. The columns are `P4`, `P7`, `P3`, `P6` and `P10` under a second name |
-| `TEMPERATURE` | The chip's own temperature |
-| `BLUETOOTH` | The radio, with the file for Bluetooth alone |
+Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:
+
+```sh
+cp -R examples/blink my_blink
+cd my_blink
+```
+
+In `blink.toml` change the pin to `P0`, and type `smlm run`:
+
+```toml
+[devices]
+led = "P0"
+```
 
 ## Programs with Bluetooth
 
-Bluetooth takes about a quarter of the board's memory, so with the file for Bluetooth a
+They need the second file, `firmware/smlmicro-0.1-dev-microbit-bluetooth.hex`, dragged onto the drive in the place of
+the first. Bluetooth takes about a quarter of the board's memory, so a
 program has less for its data. A project file that says nothing about memory still works for
 a program of up to about four processes: the board shares what it has among those that state
 no heap, and gives none more than usual. A program that needs more than it got stops, and
@@ -210,8 +296,22 @@ heap_space_bytes = 4096
 
 The file without Bluetooth has room for more processes, but not for any number.
 
+## What the board has and SML/M does not use
+
+| The board has | A program gets |
+|---|---|
+| Waves (PWM) at three contacts at once | None: a light is on or off, and no servo turns |
+| Six contacts that measure a voltage, the rings among them | None: no knob and no light sensor |
+| A speaker and a microphone | Nothing |
+| Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
+| LEDs that can measure how bright the room is | Nothing |
+| A compass, in the chip of the motion sensor | Nothing from our library |
+| Messages from one micro:bit to another, by the maker's radio | Bluetooth alone |
+
 ## When it does not work
 
+- **A light at a narrow contact flickers**, or a button of your own there does nothing: `P3`, `P4`, `P6`, `P7` and `P10`
+  are the LEDs' too, and `P5` and `P11` the buttons'. Take a ring, or `P8`, `P9` or `P16`.
 - **No board found.** The cable may carry power alone. The drive MICROBIT must appear.
 - **The drive is named MAINTENANCE.** The board was plugged in with its button held. Unplug it and
   plug it in again.

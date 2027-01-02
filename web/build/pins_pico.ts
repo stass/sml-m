@@ -9,7 +9,11 @@
 // places from the photographs there.
 
 import { FAR, NEAR } from "../wiring.ts";
-import type { Contact, Edge, Facts } from "./pins.ts";
+import { CENTERED, COLORS, DRAWN, ENDING, PRESSED, box, kindOf, labels, spiWord, words } from "./pinned.ts";
+import type { AllFacts, Contact, Edge, Facts, PageTable } from "./pins.ts";
+
+// A hole at the edge: its number on the board, its side, and its row from the top, from 0 on.
+type Hole = Contact & { readonly number: number; readonly side: "left" | "right"; readonly row: number };
 
 // By the names that the drawn board has for them.
 const OTHERS: Readonly<Record<string, { readonly printed?: string; readonly is: NonNullable<Contact["is"]> }>> = {
@@ -24,32 +28,34 @@ const OTHERS: Readonly<Record<string, { readonly printed?: string; readonly is: 
 const ANALOG_GROUND = { printed: "AGND", is: { kind: "ground", says: "Ground too, the best one for a knob at GP26, GP27 or GP28" } } as const;
 const ANALOG_GROUND_PIN = 33;
 
-function contact(side: Contact["side"], name: string, row: number): Contact {
-  const number = side === "left" ? row + 1 : 40 - row;
-  if (/^GP\d+$/.test(name)) return { number, side, row, printed: name, pin: name };
-  const other = number === ANALOG_GROUND_PIN ? ANALOG_GROUND : OTHERS[name]!;
-  return { number, side, row, printed: other.printed ?? name, is: other.is };
+const ROWS = 20;
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+function placeOf(side: string, row: number): string {
+  const [count, end] = row < ROWS / 2 ? [row, "top"] : [ROWS - 1 - row, "bottom"];
+  return `${side} side, ${ORDINALS[count]} from the ${end}`;
 }
 
-const contacts: readonly Contact[] =
+function contact(side: Hole["side"], name: string, row: number): Hole {
+  const number = side === "left" ? row + 1 : 2 * ROWS - row;
+  const other = number === ANALOG_GROUND_PIN ? ANALOG_GROUND : OTHERS[name];
+  const printed = other?.printed ?? name;
+  // Ground alone is there more than once.
+  const id = `${printed.toLowerCase().replaceAll("_", "-")}${printed === "GND" ? `-${number}` : ""}`;
+  return { number, side, row, printed, id, spoken: `${printed}, pin ${number}`, place: `Pin ${number}: ${placeOf(side, row)}${other === undefined ? ". It takes 3.3 V at the most" : ""}`,
+    ...(other === undefined ? { pin: name } : { is: other.is }) };
+}
+
+const contacts: readonly Hole[] =
   [...NEAR.map((name, row) => contact("left", name, row)), ...FAR.map((name, row) => contact("right", name, row)).reverse()];
 
-const COLORS = { sun: "#FFCE4A", pale: "#FFE7A3", red: "#F83B1D", ink: "#14110C" };
 const WIDTH = 360;
 const HEIGHT = 568;
 const PITCH = 26;
 const MIDDLE = WIDTH / 2;
 const yOf = (row: number): number => 44 + PITCH * row;
 
-const box = (x: number, y: number, width: number, height: number, look: string): string =>
-  `<rect x="${x}" y="${y}" width="${width}" height="${height}" ${look}/>`;
-const words = (x: number, y: number, text: string, size: number, color: string, more = ""): string =>
-  `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${color}"${more}>${text}</text>`;
-const CENTERED = ' text-anchor="middle"';
-const ENDING = ' text-anchor="end"';
-
 // A hole's ring: that of a ground has corners, as on the board.
-const hole = (x: number, { row, is }: Contact): string =>
+const hole = (x: number, { row, is }: Hole): string =>
   (is?.kind === "ground" ? box(x - 7, yOf(row) - 7, 14, 14, `fill="${COLORS.sun}"`) : `<circle cx="${x}" cy="${yOf(row)}" r="7" fill="${COLORS.sun}"/>`) +
   `<circle cx="${x}" cy="${yOf(row)}" r="3.2" fill="${COLORS.ink}"/>`;
 
@@ -58,25 +64,13 @@ const board = (half: number): string =>
   box(MIDDLE - 30, 5, 60, 41, `fill="${COLORS.pale}" stroke="${COLORS.ink}" stroke-width="2"`) +
   words(MIDDLE, 20, "USB", 11, COLORS.ink, CENTERED);
 
-// So wide is a name in its box, and a word behind it.
-const nameWidth = (name: string): number => 7.6 * name.length + 11;
-const wordWidth = (word: string): number => 6 * word.length + 7;
-
-const LOOKS = {
-  supply: [`fill="${COLORS.red}"`, COLORS.ink],
-  ground: [`fill="${COLORS.ink}"`, COLORS.sun],
-  control: [`fill="none" stroke="${COLORS.ink}" stroke-width="1.5" stroke-dasharray="3 2"`, COLORS.ink],
-  pin: [`fill="${COLORS.pale}"`, COLORS.ink],
-} as const;
-
 // What is different about a pin of the chip, in a word or two.
-const wordsOf = ({ also, pair, spi, serial }: Facts): string[] => [
-  also, pair?.short && pair.is, spi && { clock: "SCK", "data out": "MOSI", "data in": "MISO" }[spi],
-  serial && { sends: "TX", receives: "RX" }[serial.is],
+const wordsOf = (facts: Facts): string[] => [
+  facts.also, facts.pair?.short && facts.pair.is, spiWord(facts), ...facts.serial.map(({ is }) => ({ sends: "TX", receives: "RX" })[is]),
 ].filter((word) => word !== undefined);
 
 // What the picture puts around what it draws of a contact.
-type Around = (contact: Contact, drawn: string) => string;
+type Around = (contact: Hole, drawn: string) => string;
 
 // What is the board's own among those of this shape: its page, its name, the one printed on
 // it with the size that the drawing has room for, its chip and its tables.
@@ -84,40 +78,30 @@ type Model = Pick<Edge, "page" | "name" | "tables"> & { readonly printed: string
 
 // From above: each contact with its number on the board, and beside the board its name and
 // what is different about it.
-function above(model: Model, facts: ReadonlyMap<string, Facts>, around: Around): string {
-  const row = (contact: Contact): string => {
+function above(model: Model, facts: AllFacts, around: Around): string {
+  const row = (contact: Hole): string => {
     const { number, side, printed, pin, is } = contact;
     const y = yOf(contact.row);
     const outward = side === "left" ? -1 : 1;
-    const [look, color] = LOOKS[is?.kind ?? "pin"];
     const more = pin === undefined ? [is!.word].filter((word) => word !== undefined) : wordsOf(facts.get(pin)!);
-    let at = MIDDLE + outward * 76;
-    const next = (width: number): number => {
-      const left = outward < 0 ? at - width : at;
-      at += outward * (width + 3);
-      return left;
-    };
-    const named = (width: number, drawn: (left: number) => string): string => drawn(next(width));
-    return around(contact, box(side === "left" ? 0 : MIDDLE + 50, y - PITCH / 2, MIDDLE - 50, PITCH, `fill="none" pointer-events="all"`) +
+    return around(contact, box(side === "left" ? 0 : MIDDLE + 50, y - PITCH / 2, MIDDLE - 50, PITCH, PRESSED) +
       hole(MIDDLE + outward * 61, contact) +
       words(MIDDLE + outward * 49, y + 4, String(number), 11, COLORS.sun, side === "left" ? "" : ENDING) +
-      named(nameWidth(printed), (left) => box(left, y - 10, nameWidth(printed), 20, look) + words(left + nameWidth(printed) / 2, y + 4.4, printed, 12.5, color, CENTERED)) +
-      more.map((word) => named(wordWidth(word), (left) => words(left + wordWidth(word) / 2, y + 3.8, word, 10.5, COLORS.ink, CENTERED))).join(""));
+      labels(MIDDLE + outward * 76, y, side, printed, kindOf(contact), more));
   };
-  const drawn = `fill="none" stroke="${COLORS.sun}" stroke-width="1.5"`;
   return board(72) + box(MIDDLE - 24, 62, 7, 11, `fill="${COLORS.red}"`) + words(MIDDLE - 12, 72, "LED", 9, COLORS.sun) +
-    box(MIDDLE - 24, 96, 22, 26, drawn) + `<circle cx="${MIDDLE - 13}" cy="109" r="7" fill="${COLORS.sun}"/>` + words(MIDDLE - 24, 135, "BOOTSEL", 9, COLORS.sun) +
-    box(MIDDLE - 24, 236, 48, 48, drawn) + words(MIDDLE, 263, model.chip, 9, COLORS.sun, CENTERED) +
+    box(MIDDLE - 24, 96, 22, 26, DRAWN) + `<circle cx="${MIDDLE - 13}" cy="109" r="7" fill="${COLORS.sun}"/>` + words(MIDDLE - 24, 135, "BOOTSEL", 9, COLORS.sun) +
+    box(MIDDLE - 24, 236, 48, 48, DRAWN) + words(MIDDLE, 263, model.chip, 9, COLORS.sun, CENTERED) +
     words(MIDDLE, 430, model.printed, model.size, COLORS.sun, CENTERED) + contacts.map(row).join("");
 }
 
 // Turned over: the numbers beside the board, and on it the names where they are printed.
 // The first three and the last three of a side are printed nearer to one another than their
 // holes are, so a line leads from each to its own.
-function below(facts: ReadonlyMap<string, Facts>): string {
+function below(facts: AllFacts): string {
   const PRINTED = [1.25, 1.77, 2.28];
   const printedAt = (row: number): number => PRINTED[row] ?? (PRINTED[19 - row] === undefined ? row : 19 - PRINTED[19 - row]!);
-  const row = (contact: Contact): string => {
+  const row = (contact: Hole): string => {
     const inward = contact.side === "left" ? -1 : 1;
     const x = MIDDLE - inward * 88;
     const y = yOf(printedAt(contact.row));
@@ -130,8 +114,26 @@ function below(facts: ReadonlyMap<string, Facts>): string {
   return board(100) + contacts.map(row).join("");
 }
 
-const edgeOf = (model: Model): Edge => ({
+// The two tables of the page, a side of the board each.
+function markdown(facts: AllFacts): PageTable[] {
+  const code = (names: readonly string[]): string => names.map((name) => `\`${name}\``).join(", ");
+  const row = ({ number, printed, pin, is }: Hole): string[] => {
+    if (pin === undefined) return [String(number), `**${printed}**`, is!.says, "", ""];
+    const { also, isAnalog, pair, spi, serial, wave } = facts.get(pin)!;
+    const more = [isAnalog && "reads a voltage", also && `also called \`${also}\``, spi && `SPI, ${spi}`,
+      ...serial.map(({ line, is }) => `serial line ${line}, ${is}`)].filter((word) => word);
+    return [String(number), `**${printed}**`, more.join("; "), pair ? `${pair.is}, with \`${pair.other}\`` : "", code(wave!)];
+  };
+  return (["left", "right"] as const).map((side) => ({
+    heading: `### The ${side} side, from the top`,
+    head: ["Pin", "Name", "What it has of its own", "On I2C", "Shares its wave with"],
+    rows: contacts.filter((contact) => contact.side === side).sort((one, other) => one.row - other.row).map(row),
+  }));
+}
+
+const edgeOf = (model: Model): Edge<Hole> => ({
   page: model.page, name: model.name, tables: model.tables, contacts, lights: ["LED"],
+  every: ["Pin.output", "Pin.input", "Pwm.output", "ColorLed.strip"], select: "GP17", markdown,
   width: WIDTH, height: HEIGHT, above: (facts, around) => above(model, facts, around), below,
   // Where the contact is in the picture from above: across, down, and how wide and high.
   spot: ({ side, row }) => [side === "left" ? 2 : MIDDLE + 53, yOf(row) - PITCH / 2 + 1, MIDDLE - 55, PITCH - 2],

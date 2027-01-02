@@ -93,8 +93,8 @@ const boards: readonly Page[] = [
   },
   {
     file: "docs/microbit.md", at: "boards/microbit/",
-    title: "BBC micro:bit V2: your own programs in a typed language",
-    description: "From a micro:bit V2 to your own program on it: the lights, the two buttons, the motion sensor, Bluetooth, and the names of its pins.",
+    title: "micro:bit V2 pinout, lights and buttons, and seven projects",
+    description: "The rings 0, 1, 2, 3V and GND and every narrow pin of the BBC micro:bit V2, its 25 LEDs, buttons and motion sensor, what breaks it, and projects to run.",
   },
   {
     file: "docs/t-deck.md", at: "boards/t-deck/",

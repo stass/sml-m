@@ -2376,9 +2376,10 @@ foreach(row IN ITEMS "pico|rp2/board_pico" "pico2|rp2/rp2350/board_pico2")
 endforeach()
 # What the pages print for a Pico and for a Pico 2 is loaded over the board's table by
 # these, for compiler/test/end_to_end/board_pages.rb and web/test/pins.mjs.
-smlm_pico_program(board_takes_pico rp2/board_pico board_takes.c)
+smlm_pico_program(board_takes_pico rp2/board_pico board_takes.c taken_pads.c)
 target_link_libraries(board_takes_pico PRIVATE smlm_section_file)
-smlm_pico_program(board_takes_pico2 rp2/rp2350/board_pico2 board_takes.c)
+smlm_pico_program(board_takes_pico2 rp2/rp2350/board_pico2 board_takes.c
+    taken_pads.c)
 target_link_libraries(board_takes_pico2 PRIVATE smlm_section_file)
 
 # The table of a board as text, from which web/build/pinout.ts makes the board's page.

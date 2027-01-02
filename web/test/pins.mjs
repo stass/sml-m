@@ -18,24 +18,24 @@ import { test } from "node:test";
 import { edges, factsFrom, figuresOf, findings, waysOf } from "../build/pinout.ts";
 
 const { ENTRIES, SMLMC, TAKES, WORK } = process.env;
-// The first board, whose page the seeds are for, and with it that of the same shape.
-const [pico, pico2] = edges;
+// The seeds are for the first board and for the micro:bit, whose form is another.
+const [pico, pico2, microbit] = edges;
 
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
 
 // What is found against tables in which each of these texts stands for the other.
-function foundWith(name, ...changes) {
+function foundWith(edge, name, ...changes) {
   const place = join(WORK, name);
   mkdirSync(place);
-  for (const table of pico.tables) {
+  for (const table of edge.tables) {
     const text = readFileSync(join(ENTRIES, `${table}.txt`), "utf8");
     writeFileSync(join(place, `${table}.txt`), changes.reduce((text, [right, wrong]) => {
       assert.ok(text.includes(right), right);
       return text.replaceAll(right, wrong);
     }, text));
   }
-  return findings(pico, place, join(place, "wanted"));
+  return findings(edge, place, join(place, "wanted"));
 }
 
 test("each page and its pictures are its board's", () => {
@@ -47,29 +47,37 @@ test("a table in C that says something else is found", () => {
   const AND_ABOVE = [...TABLES, /pico_pins\.svg is not its board's picture/];
   const seeds = {
     another_counter: [TABLES, ["Pwm.output\tGP16\t16 30", "Pwm.output\tGP16\t16 31"]],
-    no_voltage: [TABLES, ["Analog.input\tGP28\t28\t0\n", ""]],
+    no_voltage: [TABLES, ["Analog.input\tGP28\t28\t0\t\n", ""]],
     another_line: [TABLES, ["Stream.reader\tGP5\t5 44\t2", "Stream.reader\tGP5\t5 42\t1"]],
-    no_writer: [AND_ABOVE, ["Stream.writer\tGP16\t16 41\t1\n", ""]],
+    no_writer: [AND_ABOVE, ["Stream.writer\tGP16\t16 41\t1\t\n", ""]],
     data_for_clock: [AND_ABOVE, ["Spi.device\tSPI\t18 19 16", "Spi.device\tSPI\t19 18 16"]],
     another_first_pair: [[/pico_pins\.svg is not its board's picture/], ["I2c.device\tI2C\t4 5", "I2c.device\tI2C\t0 1"]],
   };
-  for (const [name, [found, ...changes]] of Object.entries(seeds)) {
-    const said = foundWith(name, ...changes);
+  const ON_THE_MICROBIT = [/^docs\/microbit\.md has not the tables/, /microbit_pins\.svg is not its board's picture/];
+  const ofMicrobit = {
+    columns_exchanged: [ON_THE_MICROBIT, ["COL1\t28", "COL1\t11"], ["COL2\t11", "COL2\t28"]],
+    wires_exchanged: [ON_THE_MICROBIT, ["I2c.device\tI2C\t32 26", "I2c.device\tI2C\t26 32"]],
+  };
+  for (const [edge, name, [found, ...changes]] of [...Object.entries(seeds).map((seed) => [pico, ...seed]), ...Object.entries(ofMicrobit).map((seed) => [microbit, ...seed])]) {
+    const said = foundWith(edge, name, ...changes);
     assert.equal(said.length, found.length, `${name}: ${said.join("; ")}`);
     found.forEach((form, i) => assert.match(said[i], form, name));
   }
 });
 
 test("a table that does not fit the page at all is refused", () => {
-  const seeds = {
-    a_pin_more: [/lacks contacts of the board: GP23/, ["Pin.output\tGP22\t22\t0\n", "Pin.output\tGP22\t22\t0\nPin.output\tGP23\t23\t0\n"]],
-    a_pin_gone: [/has no output GP22/, ["Pin.output\tGP22\t22\t0\n", ""]],
-    a_pair_of_another_name: [/no words for the pair BUS/, ["I2c.device\tGP2/GP3\t", "I2c.device\tBUS\t"]],
-    a_second_bus: [/one SPI bus/, ["Spi.device\tSPI\t18 19 16\t0\n", "Spi.device\tSPI\t18 19 16\t0\nSpi.device\tSPI1\t10 11 12\t0\n"]],
-    a_pin_of_both_ways: [/GP0, which both sends and receives/, ["Stream.reader\tGP1\t", "Stream.reader\tGP0\t0 42\t1\nStream.reader\tGP1\t"]],
-    a_pin_with_no_wave: [/GP7 has no Pwm\.output/, ["Pwm.output\tGP7\t7 33\t0\n", ""]],
-  };
-  for (const [name, [said, ...changes]] of Object.entries(seeds)) assert.throws(() => foundWith(name, ...changes), said, name);
+  const OUTPUT = (name) => `Pin.output\t${name}\t${name.slice(2)}\t0\t\n`;
+  const SPI = "Spi.device\tSPI\t18 19 16\t0\t\n";
+  const seeds = [
+    [pico, "a_pin_more", /lacks contacts of the board: GP23/, [OUTPUT("GP22"), OUTPUT("GP22") + OUTPUT("GP23")]],
+    [pico, "a_pin_gone", /GP22 has no Pin\.output/, [OUTPUT("GP22"), ""]],
+    [pico, "a_pair_of_another_name", /no words for the pair BUS/, ["I2c.device\tGP2/GP3\t", "I2c.device\tBUS\t"]],
+    [pico, "a_second_bus", /one SPI bus/, [SPI, `${SPI}Spi.device\tSPI1\t10 11 12\t0\t\n`]],
+    [pico, "a_pin_with_no_wave", /GP7 has no Pwm\.output/, ["Pwm.output\tGP7\t7 33\t0\t\n", ""]],
+    [microbit, "a_row_gone", /lacks: ROW5/, ["Pin.output\tROW5\t19\t0\t\n", ""]],
+    [microbit, "no_pulls", /a line of another form/, ["Pin.input\tP0\t2\t0\tdown none up\n", "Pin.input\tP0\t2\t0\n"]],
+  ];
+  for (const [edge, name, said, ...changes] of seeds) assert.throws(() => foundWith(edge, name, ...changes), said, name);
 });
 
 // Typed from the maker's drawings, Pico-R3-A4-Pinout (RP-008309-DS-1), PicoW-A4-Pinout and
@@ -87,8 +95,33 @@ test("the contacts are in the places of the maker's pinout", () => {
   }
 });
 
+// Typed from the maker's table of the edge (tech.microbit.org/hardware/edge-connector, V2),
+// with the LEDs facing you: how many of the 40 places each contact has, and its pad.
+const EDGE = "P3:1:31 P0:4:2 P4:1:28 P5:1:14 P6:1:37 P7:1:11 P1:4:3 P8:1:10 P9:1:9 P10:1:30 P11:1:23 P12:1:12 P2:4:4 P13:1:17 P14:1:1 P15:1:13 P16:1:34 3V:6: P19:1:26 P20:1:32 GND:6:";
+
+test("the micro:bit's contacts are those of the maker's table, in its order", () => {
+  const pads = new Map(readFileSync(join(ENTRIES, "microbit.txt"), "utf8").split("\n").map((line) => line.split("\t")).filter(([kind]) => kind === "Pin.input").map(([, name, pad]) => [name, pad]));
+  assert.equal(microbit.contacts.filter(({ wide }) => wide).map(({ printed, wide }) => `${printed}:${wide}:${pads.get(printed) ?? ""}`).join(" "), EDGE);
+  const columns = Object.fromEntries([...factsFrom(microbit, ENTRIES)].filter(([, { also }]) => also?.startsWith("COL")).map(([name, { also }]) => [name, also]));
+  assert.deepEqual(columns, { P3: "COL3", P4: "COL1", P6: "COL4", P7: "COL2", P10: "COL5" });
+});
+
+test("the sentences of the micro:bit's page are true of it", () => {
+  const facts = factsFrom(microbit, ENTRIES);
+  const page = readFileSync(microbit.page, "utf8");
+  assert.ok(page.includes("Every contact with a `P` but `P5`, `P11` and `P12` can switch a light, read a button, hear a sensor that answers in pulses"));
+  assert.equal(facts.has("P12"), false, "no line for the contact that is to be left free");
+  for (const [name, { isOutput, pulls, hasPulses, serial, wave, isAnalog, isStrip }] of facts) {
+    const isButton = ["A", "B", "P5", "P11"].includes(name);
+    assert.deepEqual([isOutput, pulls.includes("up"), pulls.includes("none"), hasPulses, serial.map(({ is }) => is)],
+      isButton ? [false, true, false, false, []] : [true, true, true, true, ["sends", "receives"]], name);
+    assert.deepEqual([wave, isAnalog, isStrip], [undefined, false, false], `${name}: no wave, no voltage and no strip`);
+  }
+  assert.ok(facts.get("P0").serial.every(({ line }) => line === 1), "one serial line");
+});
+
 // What a page's own sentences say of the board beside its tables.
-test("the sentences of the two pages are true of their boards", () => {
+test("the sentences of the Picos' two pages are true of their boards", () => {
   for (const edge of [pico, pico2]) {
     const entries = readFileSync(join(ENTRIES, `${edge.tables[0]}.txt`), "utf8").trimEnd().split("\n").map((line) => line.split("\t"));
     const behind = (kind) => new Set(entries.filter(([of]) => of === kind).map(([, , pins]) => pins.split(" ").at(-1)));
@@ -101,19 +134,26 @@ test("the sentences of the two pages are true of their boards", () => {
   const page = readFileSync(pico.page, "utf8");
   const short = [...factsFrom(pico, ENTRIES).values()].find(({ pair }) => pair?.short)?.pair;
   assert.ok(page.includes(`\`"${short.short}"\` is a shorter way to write \`"${short.name}"\``));
-  const ends = (edge) => [...factsFrom(edge, ENTRIES).values()].filter(({ serial }) => serial).length;
+  const ends = (edge) => [...factsFrom(edge, ENTRIES).values()].filter(({ serial }) => serial.length > 0).length;
   assert.ok(readFileSync(pico2.page, "utf8").includes(`| Pins for a serial line | ${ends(pico)} of them | Each \`GP\` pin |`));
   assert.equal(ends(pico2), pico2.contacts.filter(({ pin }) => pin).length, "pins of a serial line");
 });
 
 // Each line that the cards of a board have for a pin, in a program that takes the device.
-const offered = (edge) => [...factsFrom(edge, ENTRIES)].flatMap(([name, own]) => waysOf(name, own));
+function offered(edge) {
+  const facts = factsFrom(edge, ENTRIES);
+  return edge.contacts.flatMap((contact) => waysOf(edge, contact, facts));
+}
 
-test("the table of lines, for both boards, has lines that the pins of each have", () => {
-  const [, rows] = /^\| You join .*\n\|[-|]+\|\n((?:\|.*\n)+)/m.exec(readFileSync(pico.page, "utf8"));
-  const typed = rows.trimEnd().split("\n").map((row) => [...row.matchAll(/`([^`]+)`/g)].map(([, code]) => code));
-  assert.equal(typed.length, 11);
-  for (const edge of [pico, pico2]) {
+// A page's table of lines, each with its type.
+function typedOn(edge) {
+  const [, rows] = /^\| You join .*\n\|[-|]+\|\n((?:\|.*\n)+)/m.exec(readFileSync(edge.page, "utf8"));
+  return rows.trimEnd().split("\n").map((row) => [...row.matchAll(/`([^`]+)`/g)].map(([, code]) => code));
+}
+
+test("a page's table of lines has lines that the pins have, and the Pico's is for the Pico 2 too", () => {
+  for (const [edge, typed, count] of [[pico, typedOn(pico), 11], [pico2, typedOn(pico), 11], [microbit, typedOn(microbit), 9]]) {
+    assert.equal(typed.length, count);
     const lines = new Map(offered(edge).map(({ line, type }) => [line, type]));
     for (const [line, type] of typed) assert.equal(lines.get(line), type, `${edge.name}: ${line}`);
   }
@@ -142,7 +182,7 @@ test("in the site's picture each contact leads to its card, and needs no script"
   const figures = figuresOf(ENTRIES);
   for (const edge of edges) {
     const html = figures.get(edge.page.replace("docs/", "docs/pictures/").replace(".md", "_pins.svg"));
-    const leads = [...html.matchAll(/<a href="#([^"]+)"/g)].map(([, to]) => to);
+    const leads = [...html.matchAll(/<a href="#([^"]+)" aria-label/g)].map(([, to]) => to);
     const cards = [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
     assert.equal(new Set(leads).size, edge.contacts.length);
     assert.deepEqual(leads, cards);
@@ -150,5 +190,6 @@ test("in the site's picture each contact leads to its card, and needs no script"
   }
   const html = figures.get("docs/pictures/pico_pins.svg");
   for (const id of ["gp16", "3v3-en", "gnd-38"]) assert.ok(html.includes(`<section id="${id}">`), id);
+  assert.match(figures.get("docs/pictures/microbit_pins.svg"), /id="p4">.*?It is the first column of the LEDs too, COL1: .*?id="leds">.*?href="#a-heart-on-the-leds"/s);
   assert.match(html, /id="gp16">.*?Pin 21: right side, first from the bottom\. It takes 3\.3 V at the most/);
 });
