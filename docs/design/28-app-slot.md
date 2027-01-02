@@ -154,7 +154,7 @@ The loader takes the file by the numbers of its blocks, 256 bytes of flash each.
 
 The file gets its name only after a reading that shares no code with `picotool` has found the format's marks, the family, the numbers and their count, whole sectors, the firmware's bytes in every sector it touches and in no other, and the header's unit erased.
 
-The boards of Nordic's chips have a file in Intel's HEX form, `smlmicro-RELEASE-BOARD.hex`, named from the identity line in the same way: `microbit` and `microbit-bluetooth`, whose identity is one and the same, `nrf52840-dongle` and `nrf54l15-pdk`. The micro:bit's is dragged onto its drive; the two others are installed with a tool of Nordic's or with a debugger's (sections 24, 32 and 36).
+The boards of Nordic's chips have a file in Intel's HEX form, `smlmicro-RELEASE-BOARD.hex`, named from the identity line in the same way: `microbit`, `nrf52840-dongle` and `nrf54l15-pdk`. The micro:bit's is dragged onto its drive; the two others are installed with a tool of Nordic's or with a debugger's (sections 24, 32 and 36).
 
 The ESP32-S3's file is of another form, the firmware at the start of the chip's flash, `smlmicro-RELEASE-BOARD.bin`, and `smlm install BOARD` writes it (section 33).
 

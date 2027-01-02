@@ -478,7 +478,7 @@ Each test stands over the stand-in chips that the runners have by their sheets, 
 | A firmware | Nothing from the library; the T-Deck's table gains three entries (section 41) | By construction | |
 | A process for the screen, as the last example's | Its stated heap of 4,096, its stack as the build derives it, and the engine's records | Not loaded | The loader's figure for the example |
 
-A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,984 (costs study, 2); what the T-Deck's chip leaves is not sized (tracker `esp32_s3_arena_unsized`).
+A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit some 83,000 (section 36); what the T-Deck's chip leaves is not sized (tracker `esp32_s3_arena_unsized`).
 
 ## Stages
 

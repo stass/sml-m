@@ -197,17 +197,17 @@ That no sample is lost beside forced collections is measured and not derived ("V
 
 ### How long
 
-The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. In the firmware without Bluetooth that process is given about 83,000 bytes of heap, with the microphone's place and the speaker's beside it, and a small program leaves about 79,000 of them for speech. In the firmware with Bluetooth it is about 54,000, and 52,000 beside the radio's place for voices, for which the table's second column is. A second process that states no heap halves both. A block takes 20 bytes more in the heap than it has: 8 of its own, and 12 of the list that holds it. Computed, the last two rows for the blocks that are used, of 124 bytes and of 65, which take 68, and the others for blocks of 244 and 28 bytes more. The room that the second codec needs in the two drivers is not taken off: 530 bytes, whichever codec a program uses, which are 0.1 s of the one and 0.2 s of the other:
+The figures are for the one process that records, in a program that states no memory of it and has no other process but the LEDs', whose heap of 2,048 bytes its project file states as `examples/heart` does. A small program leaves about 54,000 bytes of that process's heap for speech, with the microphone's place and the speaker's beside it, and 52,000 beside the radio's place for voices, for which the table is. A second process that states no heap halves both. A block takes 20 bytes more in the heap than it has: 8 of its own, and 12 of the list that holds it. Computed, the last two rows for the blocks that are used, of 124 bytes and of 65, which take 68, and the others for blocks of 244 and 28 bytes more. The room that the second codec needs in the two drivers is not taken off: 530 bytes, whichever codec a program uses, which are 0.1 s of the one and 0.2 s of the other:
 
-| Form | Bytes a second | Without Bluetooth | With it and messages | What it keeps of a voice |
-|---|---|---|---|---|
-| 8 bits at 8,000 | 8,000 | 8.8 s | 5.8 s | A telephone's width: s and f are alike |
-| 8 bits at 11,000, as MakeCode | 11,000 | 6.4 s | 4.2 s | A little more |
-| 8 bits at 16,000, as section 49 | 16,000 | 4.4 s | 2.9 s | All that the loudspeaker can give, and more |
-| 4 bits at 8,000 | 4,058 | 17.4 s | 11.5 s | As the first, with a hiss behind loud words |
-| 4 bits at 16,000 | 8,116 | 8.7 s | 5.7 s | As the third, with that hiss |
-| **4 bits at 8,000, in blocks of 30 ms** | 4,116 | **16.5 s** | **10.9 s** | As the first, with that hiss |
-| **GSM 06.10 at 8,000, in blocks of 40 ms** | 1,625 | **35.9 s** | **23.6 s** | About as the one above; rougher where it is no voice |
+| Form | Bytes a second | How long | What it keeps of a voice |
+|---|---|---|---|
+| 8 bits at 8,000 | 8,000 | 5.8 s | A telephone's width: s and f are alike |
+| 8 bits at 11,000, as MakeCode | 11,000 | 4.2 s | A little more |
+| 8 bits at 16,000, as section 49 | 16,000 | 2.9 s | All that the loudspeaker can give, and more |
+| 4 bits at 8,000 | 4,058 | 11.5 s | As the first, with a hiss behind loud words |
+| 4 bits at 16,000 | 8,116 | 5.7 s | As the third, with that hiss |
+| **4 bits at 8,000, in blocks of 30 ms** | 4,116 | **10.9 s** | As the first, with that hiss |
+| **GSM 06.10 at 8,000, in blocks of 40 ms** | 1,625 | **23.6 s** | About as the one above; rougher where it is no voice |
 
 **The rate is 8,000, half of every other sound's** (section 49). It is a telephone's, which carries speech, and it doubles the seconds: ten are twice what MakeCode gives. The rate is the codec's own figure and no word of a program. The ports keep to 16,000, so the driver goes between the two: on the way in it leaves out every second sample, and on the way out it puts one between each two, both through one short filter of 15 places, a half-band, which takes eight samples for each one that is made. That filter is there for the mirror. Each tone of a voice at 8,000 samples a second has an image as far below 8,000 Hz as the tone is above 0, and a loudspeaker that gives little below 1,000 Hz plays the image louder than the voice: with each sample sent twice, a sentence from this board was garbled to the ear, where the image of 2,000 Hz was 8 dB below the tone. The filter takes what is from 5,000 to 8,000 Hz down by 32 dB or more, which a level halfway between two does by 10; and on the way in it keeps the same hisses from coming back below 4,000. A tone between 4,000 and 5,000 Hz is weakened less, as a filter that divides there would be three times as long. A second rate beside it, for sound and not speech, would be a question in the program; it waits until somebody asks. How the form sounds from this loudspeaker, which its maker tunes to 2,700 Hz [A8], is for an ear.
 
@@ -238,7 +238,7 @@ A codec is a few functions behind the kinds `Samples.input` and `Samples.output`
 
 ### The denser codec, and how a program asks for it
 
-**GSM 06.10 is the second one**, the full rate of mobile phones [A16]. The owner, 1 January 2027, to "ADPCM and GSM in 0.1, then Opus": "I agree". It keeps nearly as much of a voice as IMA ADPCM in two fifths of the bytes, so about 23 seconds fit in the firmware with Bluetooth in the place of 11. It asks about an eighth of the processor while it records, by an estimate, where IMA ADPCM asks a hundredth, and a block of it is no use without the ones before. So IMA ADPCM is what a program gets that says nothing.
+**GSM 06.10 is the second one**, the full rate of mobile phones [A16]. The owner, 1 January 2027, to "ADPCM and GSM in 0.1, then Opus": "I agree". It keeps nearly as much of a voice as IMA ADPCM in two fifths of the bytes, so about 23 seconds fit in the place of 11. It asks about an eighth of the processor while it records, by an estimate, where IMA ADPCM asks a hundredth, and a block of it is no use without the ones before. So IMA ADPCM is what a program gets that says nothing.
 
 **A program says it once, in the microphone's line of its project file:**
 
@@ -428,7 +428,7 @@ What stays unproven: two micro:bits that send to each other, a class of ten, and
 
 **It is not in 0.1, and a beginner loses something by that.** A micro:bit with MakeCode or MicroPython sends and hears a form of its own, which is the chip's plain packet and no Bluetooth. A board with SML/M and one with MakeCode cannot talk to each other, and a class that has both has two groups that do not meet. The page says so beside the first program.
 
-It comes after 0.1 as a second entry, if somebody wants it, and the reasons are three. It is no standard, which is the owner's word for what messages should be. It cannot be in one firmware with Bluetooth: Zephyr's controller holds the chip's radio and its interrupt for good [A9], and the makers' own radio refuses to send while theirs runs [A2]. And it would thus keep two firmware files on the board and ask a person to choose between them before the first program. What was designed and begun of it is named in the tracker (`makers_radio_later`): who of the three understands whom, and a driver that was never compiled.
+It comes after 0.1 as a second entry, if somebody wants it, and the reasons are three. It is no standard, which is the owner's word for what messages should be. It cannot be in one firmware with Bluetooth: Zephyr's controller holds the chip's radio and its interrupt for good [A9], and the makers' own radio refuses to send while theirs runs [A2]. And it would thus put two firmware files beside each other and ask a person to choose between them before the first program. What was designed and begun of it is named in the tracker (`makers_radio_later`): who of the three understands whom, and a driver that was never compiled.
 
 ## Voice messages
 
@@ -508,7 +508,7 @@ Where nothing is lost it is 1.3 s. The times are those of a sender with nothing 
 
 One call is held up for that length at the most. The program is not freed by that from a stranger who begins message after message: between two calls it looks at its buttons once, so a button that is held is seen within four seconds, or eight behind a message that it plays, and a short tap is missed. In the use that it is made for it is three seconds and the length of what is said. These are the sender's and the player's own times, and the turns of other processes come on top. A program that must do more than that puts the radio into a process of its own. Who copies the number of a message that is on its way can put sounds of their own into it, in the place of any block that has not come yet. Nobody can be kept from saying something rude to every board of a group: a voice has no sender's name here, as a text has none, and everybody in range can listen to it, record it and say it again later. The program plays what comes with no question, so a stranger can keep its loudspeaker busy; the page says this before the first voice is sent.
 
-**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 19,200 bytes of the 52,000 that the firmware with Bluetooth then has for speech ("How long"). Two of five seconds just fit, with nothing beside them.
+**The memory** holds two messages of four seconds beside the program, the one for B and the new one: 2 times 19,200 bytes of the 52,000 that there are for speech ("How long"). Two of five seconds just fit, with nothing beside them.
 
 ### Why no connection
 
@@ -544,7 +544,7 @@ A word that a group shares could lock others out of it. Bluetooth has a field fo
 `TOUCH0` and `P0` are two names of one pad, so a program has one of them, and a wave, a voltage and a serial line on a ring exclude its touch in the same way. A ring that is felt is for a finger, a wire or a fruit, and not for a part that drives it: the board pulls against such a part for some microseconds at each look. At a holder's end the looks stop and the pad is let go.
 
 - **The port looks at each bound pad a hundred times a second**, and a program that names none pays nothing. A look needs no timer of the chip, of which none is free: an interrupt notes the processor's own count of cycles. A pad that has not risen within the look's time counts as touched, and as unknown if it never has.
-- **A late interrupt only makes a time longer, so the shortest of three looks is believed.** That is meant against the radio's handler in the firmware with Bluetooth. A touch is to be known within 30 ms, which the board has to show.
+- **A late interrupt only makes a time longer, so the shortest of three looks is believed.** That is meant against the radio's handler. A touch is to be known within 30 ms, which the board has to show.
 - **The pad's own time is learned and never asked for.** It is the shortest that was seen, and rises slowly where the air grows damp. So a finger that is there at the start is seen once it has left and come again.
 
 How much longer a finger makes it, through a banana plug or an orange too, and what the supply's hum does on a cable, is for the board to say (tracker `microbit_touch_unfelt`).

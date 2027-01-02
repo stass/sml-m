@@ -164,7 +164,7 @@ What a person downloads is one file for each platform, which `make archive` make
 |---|---|
 | `bin/` | `smlm`, `smlmc` and `smlm-verify`, and `picotool`, which `smlm` starts for a board whose chip's loader needs it |
 | `lib/`, `source/libusb/` | The shared library libusb that `picotool` loads, and the source it was built from |
-| `firmware/` | The ready-made firmware of each board as the file that a person installs once (section 28), with a list of their SHA-256 digests: the boards of the RP2040; those of the RP2350, a file for each kind of core (section 35); the micro:bit V2, with Bluetooth and without (section 36); the nRF52840 Dongle; the nRF54L15-PDK; and the T-Deck (section 41) |
+| `firmware/` | The ready-made firmware of each board as the file that a person installs once (section 28), with a list of their SHA-256 digests: the boards of the RP2040; those of the RP2350, a file for each kind of core (section 35); the micro:bit V2 (section 36); the nRF52840 Dongle; the nRF54L15-PDK; and the T-Deck (section 41) |
 | `libraries/`, `examples/`, `docs/` | The libraries' sources, the example programs, and the pages for a person who writes programs |
 | `README.md`, `LICENSE`, `NOTICE`, `licenses/` | Where to begin; the project's license; the notices that whoever ships a firmware or an image passes on; the license of each other part |
 
