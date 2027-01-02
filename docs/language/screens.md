@@ -40,10 +40,11 @@ until the screen answers and has the text. The next line of your program does no
 program has other work, see [below](#when-the-program-has-other-work). To put a wire right, unplug the USB
 cable first. Then run the program again.
 
-**Which screen.** Many kits have it: black, the size of a stamp, 128 by 64 dots, four pins. The shop's page
-must say **SSD1306**, the name of its chip. A screen of 1.3 inches looks the same and often has another
-chip, an SH1106. That one shows a shifted picture or random dots. For a screen with colors, as on a
-LilyGO T-Deck, see [a color screen](#a-color-screen).
+**Which screen.** Many kits have it: black, the size of a stamp, 128 by 64 dots, four pins. The shop's
+page must say **SSD1306**, the name of its chip. A screen of 1.3 inches looks the same and often has
+another chip, an SH1106. That one shows a shifted picture or random dots. [The page of the
+SSD1306](../tutorials/ssd1306.md) has more on the part: how to find its address, and what goes wrong. For
+a screen with colors, as on a LilyGO T-Deck, see [a color screen](#a-color-screen).
 
 **Which board.** A Raspberry Pi Pico or Pico 2, an Adafruit KB2040 or Feather RP2040 DVI, or a micro:bit V2
 at its edge. It has been tried on a Raspberry Pi Pico WH with a kit's screen and on no other

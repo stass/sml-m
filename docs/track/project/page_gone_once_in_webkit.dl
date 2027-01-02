@@ -1,0 +1,11 @@
+item(id: :page_gone_once_in_webkit, title: "Once, in WebKit, a wait for the console of an opened link met a document without one", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    web/test/browsers.mjs, "a link for another board runs on that one", WebKit, 1440 wide, in the
+    wait behind the click on Run: document.getElementById("out") was null, and the drive ended
+    with that exception after 0.8 s. The console had been read twice in the same page just before,
+    so the document was another one by then. Four other runs of the file on the same day passed.
+    Not known: whether the page was loaded again. If it comes again, have the drive say
+    location.href and document.readyState.
+    """).
+}

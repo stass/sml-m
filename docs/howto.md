@@ -6972,7 +6972,9 @@ Run from repo root.
   New step -> its play in `web/test/plays.mjs` (rows `[MS, does | sees | pictured, ...]`), a picture `![what is to be seen](pictures/NAME-N.svg)` in its section, `web/test/tutorials.mjs` (needs `BUILD/page-site` + `bin/smlmc`), which
   fails w/ the right picture in `BUILD/page-site-check/tutorials/`: look at it, copy it to `docs/tutorials/pictures/`. `drawn.mjs` = the picture, from `web/pico.ts` over stand-ins + the rules of `web/board.css` (the look of every drawn board); the Pico alone so far:
   a panel is a canvas, which a picture needs as dots. `meeting.mjs` = both sides of a run on a clock of the test's own, shared w/ `conversation.mjs`. A change of the Pico's drawing or of its rules makes every picture stale.
-  `web/tutorial.ts` = the page's code (which step, where the player stands; `aside#player` is in the HTML hidden, so w/o script the page is its text), look in `guide.css` (`#player`). A board whose picture is higher than the Pico's (a screen on it) needs a width of its own there, or the texts below it have no room.
+  `web/tutorial.ts` = the page's code (which step, where the player stands; `aside#player` is in the HTML hidden, so w/o script the page is its text), look in `guide.css` (`#player`). A picture that is higher (a screen on it) has rules of its own there, `:has([data-part="screen"]:not(.away))`: what is moved + said stands beside it, else the texts below have no room (drive `roomBesideScreen`).
+  A step w/ a screen: its picture is what holds the glass's words (`sees` compares numbers alone), so `pictured` comes after what the hand did.
+  A page on a part = the same, address `tutorials/parts/NAME/`.
 * **The published page** is <https://sml-m.org/>, GitHub's static pages by the file `CNAME` of the site (<https://stass.github.io/sml-m/> leads on to it), up before the release by the owner's word (what it was
   built from: tracker `page_hosting_and_address`). It does not follow `master`: each publication replaces the
   files of branch `gh-pages` w/ those of a checked build (`make check-web`). The owner reports that it works on mobile,

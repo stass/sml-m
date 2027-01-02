@@ -95,6 +95,16 @@ article img { display: block; width: 176px; height: auto; }
   .tutorial article { grid-column: 1; }
   #player { grid-column: 2; align-self: start; position: sticky; top: 0; height: 100vh; padding: 16px 0 12px; }
   #player .scroll { max-height: 104px; }
+  /* A picture with a screen on it is higher than it is wide, and what is moved and said stands
+     beside it, so that the texts keep their room.  The row of what is said takes the rest of the
+     picture's height, by its .001fr, and nothing that the texts want; and it is not made higher
+     by a long complaint, which scrolls. */
+  #player:has([data-part="screen"]:not(.away)) { grid-template: "which which" auto "act board" auto "below board" auto "out board" minmax(min-content, .001fr) "sheet sheet" minmax(0, 1fr) "honest honest" auto "keys keys" auto / minmax(0, 1fr) min(40vh, 50%); }
+  #player:has([data-part="screen"]:not(.away)) #board { width: 100%; }
+  #player:has([data-part="screen"]:not(.away)) .below { min-height: auto; align-content: start; }
+  #player:has([data-part="screen"]:not(.away)) .below .dial { grid-template-columns: 5.8em minmax(0, 1fr) 4.2em; width: 100%; max-width: 300px; }
+  #player:has([data-part="screen"]:not(.away)) .below input { width: auto; min-width: 0; }
+  #player:has([data-part="screen"]:not(.away)) #out { height: auto; min-height: 66px; contain: size; }
   .to-board { display: none; }
 }
 /* No room beside the text: the headings stand before it, closed. */
@@ -121,11 +131,13 @@ article img { display: block; width: 176px; height: auto; }
   .try.shown > pre { display: none; }
   #player { display: flex; flex-direction: column; border-top: 4px solid var(--red); border-bottom: 4px solid var(--ink); padding: 10px 0 0; }
   #player #board { position: sticky; top: 0; z-index: 1; background: var(--sun); width: min(100%, 420px, 80vh); max-width: none; margin: 0; }
+  #player:has([data-part="screen"]:not(.away)) #board { width: 100%; padding-right: calc(100% - min(100%, 36vh)); }
   #player .below { order: 1; }
   #player #out { order: 2; flex: none; }
   #player .sheet { order: 3; height: auto; }
   /* Clear of the board, when a key or the page brings it into view. */
   #player :is(#out, .sheet, .sheet *) { scroll-margin-top: 240px; }
+  #player:has([data-part="screen"]:not(.away)) :is(#out, .sheet, .sheet *) { scroll-margin-top: 43vh; }
   #player .honest { order: 4; margin: 10px 0; }
   #player .keys { order: 4; margin: 0 0 10px; }
   #player .act { order: 5; position: sticky; bottom: 0; z-index: 1; background: var(--sun); display: flex; gap: 0; align-items: center; padding: 8px 0; }

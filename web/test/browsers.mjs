@@ -482,6 +482,30 @@ async function stepsInTurn(visitor, internet) {
   assert.equal(await textOf(visitor), own);
 }
 
+// A picture with a screen on it is high, and leaves room for the texts: on a small laptop some
+// lines of the program, and on a phone more than half of the window.
+const THERMOMETER = pages.find(({ at }) => at === "tutorials/room-thermometer/");
+async function roomBesideScreen(visitor) {
+  const isNarrow = await isOnPhone(visitor);
+  if (!isNarrow) await visitor.resize(1000, 680);
+  await visitor.open(PAGE + THERMOMETER.at);
+  if (!isNarrow) await runs(visitor, "a screen");
+  const both = stepsOf(THERMOMETER).findLast(({ project }) => project.includes("dht11"));
+  await visitor.click(inStep(both, ".do"));
+  await runs(visitor, "a thermometer");
+  assert.ok(await isBoardInSight(visitor, "#player"), "the board is out of sight");
+  // A long complaint takes none of it.
+  await change(visitor, FIELD, "val white", "val whitish");
+  await visitor.click("#go");
+  await says(visitor, "room.sml:");
+  const { board, moved, program } = await visitor.ask(() => {
+    const [board, moved, program] = ["#board", ".below", ".sheet:not([hidden]) .program"].map((chosen) => document.querySelector(chosen).getBoundingClientRect());
+    return { board: board.height / innerHeight, moved: moved.right <= board.left || moved.top >= board.bottom, program: program.height };
+  });
+  assert.ok(isNarrow || moved, "the sliders lie over the board");
+  assert.ok(isNarrow ? board < 0.45 : program >= 120, `no room for the program: ${program} beside a board of ${board}`);
+}
+
 // A tablet is turned while the reader types, and the player finds its other place.
 async function turnedWhileTyping(visitor, internet) {
   await visitor.open(PAGE + TUTORIAL.at);
@@ -672,6 +696,7 @@ const DRIVES = {
   "a link for another board runs on that one": linkOfAnotherBoard,
   "the steps of a tutorial run beside its text, and each keeps the reader's": stepsInTurn,
   "a tutorial's player changes its place under who types in it": turnedWhileTyping,
+  "a board with a screen leaves room for the program": roomBesideScreen,
   "a tutorial in a browser without the compiler says so at the first change": changeWithoutCompiler,
   "a tutorial without its script is its text": textAlone,
   "code of a tutorial that never comes is said": tutorialsCodeNeverComes,
@@ -750,6 +775,15 @@ const SEEDS = {
   },
   "a player that goes away with the text": {
     drive: stepsInTurn, faults: { "guide.css": changed("align-self: start; position: sticky; top: 0; height: 100vh", "align-self: start; height: 100vh") }, said: /the board is out of sight/,
+  },
+  "a board with a screen that is as wide as one without": {
+    drive: roomBesideScreen, faults: { "guide.css": changed('#player:has([data-part="screen"]:not(.away)) { grid-template', ".never { grid-template") }, said: /no room for the program/,
+  },
+  "a long complaint beside a screen that takes the program's room": {
+    drive: roomBesideScreen, faults: { "guide.css": changed(" contain: size;", "") }, said: /no room for the program/,
+  },
+  "a board with a screen that fills a phone": {
+    viewport: NARROW, drive: roomBesideScreen, faults: { "guide.css": changed("calc(100% - min(100%, 36vh))", "0") }, said: /no room for the program/,
   },
   "a change that waits for a compiler which never comes": {
     drive: changeWithoutCompiler, faults: { "player.js": changed(' || (state === "stopped" && !desk.isShipped())', "") }, said: /never comes: This browser cannot run/,

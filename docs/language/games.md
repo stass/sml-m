@@ -21,7 +21,7 @@ you have: a board, and the parts beside it.
 | ![A wall of colored bricks, a ball and a bat](pictures/games/wall.svg) | [**Wall**](#a-game-in-color-on-the-t-deck): break a wall of colored bricks. [`examples/wall`](../../examples/wall/wall.sml) | LilyGO T-Deck, nothing else | Its trackball: roll left and right | A pop for each brick, a click at the bat, a tick at a side, and a tune for a lost ball and for a broken wall |
 | ![Two lit LEDs, the marble and the light](pictures/games/roll.svg) | [**Roll**](#a-game-that-you-tilt-on-the-microbit): roll a marble to the light before its time is over. [`examples/roll`](../../examples/roll/roll.sml) | BBC micro:bit V2, nothing else | Tilt the board; no button | None |
 
-The small screen is one of 128 by 64 dots with the chip SSD1306 ([which screen](screens.md)).
+The small screen is one of 128 by 64 dots with the chip SSD1306 ([which screen](../tutorials/ssd1306.md)).
 
 **Of these games only Wall has been played on a board**, a T-Deck. All are played on a computer that stands in for the
 screen, the buttons and the sensor, each time that SML/M is tested. Each picture is what a game showed
@@ -43,7 +43,7 @@ You have made [an LED blink](../guide/1-first-blink.md), and you have
 - a Raspberry Pi Pico,
 - a breadboard and wires,
 - a small screen of 128 by 64 dots with the chip SSD1306, as many kits have it
-  ([which screen](screens.md)),
+  ([which screen](../tutorials/ssd1306.md)),
 - two push buttons.
 
 ## The wiring

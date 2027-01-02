@@ -103,4 +103,30 @@ export const plays = {
     [5650, sees, { red: 0, green: 1 }],
     [6000, sees, { red: 1, green: 0 }],
   ],
+  "tutorials/room-thermometer/1/room": [
+    [500, pictured],
+  ],
+  "tutorials/room-thermometer/2/room": [
+    [3500, pictured],
+  ],
+  // The sliders are moved before the first question, which comes after two seconds.
+  "tutorials/room-thermometer/3/room": [
+    [1000, does, "climate", "dht11_temperature", 274],
+    [1000, does, "climate", "dht11_humidity", 600],
+    [2500, pictured],
+  ],
+  // The first pair comes after four seconds, and the next one four behind that.
+  "tutorials/room-thermometer/4/room": [
+    [7500, pictured],
+  ],
+  "tutorials/room-thermometer/5/room": [
+    [1000, does, "climate", "dht11_temperature", 236],
+    [6500, pictured],
+  ],
+  "tutorials/parts/ssd1306/1/hello": [
+    [500, pictured],
+  ],
+  "tutorials/parts/ssd1306/2/hello": [
+    [500, pictured],
+  ],
 };

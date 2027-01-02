@@ -91,7 +91,7 @@ function run([width, height, port, script]) {
   }
   function pointer(kind, x, y) {
     const event = NSEvent.mouseEventWithTypeLocationModifierFlagsTimestampWindowNumberContextEventNumberClickCountPressure(
-      kind, $.NSMakePoint(x, Number(height) - y), 0, 0, window.windowNumber, $(), 0, 1, kind === LEFT_UP ? 0 : 1);
+      kind, $.NSMakePoint(x, view.frame.size.height - y), 0, 0, window.windowNumber, $(), 0, 1, kind === LEFT_UP ? 0 : 1);
     if (kind === LEFT_DOWN) view.mouseDown(event);
     else view.mouseUp(event);
     ask("0");

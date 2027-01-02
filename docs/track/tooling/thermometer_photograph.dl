@@ -1,0 +1,12 @@
+item(id: :thermometer_photograph, title: "The pages of the thermometer and of the SSD1306 show the drawn board alone, and no photograph", severity: :low) {
+  serves(criterion: "0.1: a guide on the website").
+  tag(name: :tooling).
+  body(text: """
+    docs/tutorials/room-thermometer.md and docs/tutorials/ssd1306.md are whole without one. A
+    photograph of a real screen and a DHT11 on a breadboard would show what a part looks like,
+    above all the names beside its pins and the two kinds of DHT11, and the back of a screen with
+    its address. The five programs of the thermometer have run on no real board yet: the same
+    sitting can run them and take the picture. The site's build takes pictures that are .svg
+    alone (pictureOf in web/build/pages.ts).
+    """).
+}

@@ -185,6 +185,16 @@ const tutorials: readonly Page[] = [
     description: "Three short programs for a push button and an LED on a Raspberry Pi Pico, each of which you run and change in the page: no board needed to begin.",
   },
   {
+    file: "docs/tutorials/room-thermometer.md", at: "tutorials/room-thermometer/", board: "pico",
+    title: "A room thermometer: DHT11 and OLED on a Raspberry Pi Pico",
+    description: "Wire a DHT11 and an SSD1306 OLED screen to a Raspberry Pi Pico and show the room's temperature and humidity: five short programs, each of which runs in the page.",
+  },
+  {
+    file: "docs/tutorials/ssd1306.md", at: "tutorials/parts/ssd1306/", board: "pico",
+    title: "SSD1306 OLED on a Raspberry Pi Pico: wiring, address, first program",
+    description: "Join a small SSD1306 OLED screen to a Raspberry Pi Pico by four wires, find out whether it is 0x3C or 0x3D, and see what to do when it stays dark or shows noise.",
+  },
+  {
     file: "docs/language/games.md", at: "tutorials/small-games/",
     title: "Make a small game on an OLED screen, step by step",
     description: "Build a game with a ball and a bat in four steps, then a snake, a ship among rocks, a road race and more, on a Raspberry Pi Pico, a micro:bit or a T-Deck.",
@@ -314,8 +324,8 @@ const reference: readonly Page[] = [
   },
   {
     file: "docs/language/screens.md", at: "reference/screens/",
-    title: "Text and pictures on an SSD1306 OLED and other small screens",
-    description: "Wire a small screen such as an SSD1306 OLED, write words on it, draw shapes and pictures, and every function of the library screen.",
+    title: "Text, pictures and graphs on a small screen: the library screen",
+    description: "Write words on a small screen, draw boxes, lines, pictures and graphs, keep a program going while the screen is silent, and every function of the library screen.",
   },
   {
     file: "docs/language/lcd.md", at: "reference/lcd/",

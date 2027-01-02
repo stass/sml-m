@@ -22,6 +22,7 @@ On the website these run where you read them: a drawn board, its program beside 
 Run. You need no board to begin.
 
 - [A button and a light](tutorials/a-button-and-a-light.md) on a Raspberry Pi Pico, in three steps.
+- [A room thermometer](tutorials/room-thermometer.md): a DHT11 and a small OLED screen, in five steps.
 
 ## Games
 
@@ -41,7 +42,7 @@ screen, a micro:bit V2 with nothing wired, and a LilyGO T-Deck.
 | A DHT11, a DHT22 or a BME280 | [Measuring temperature and humidity](language/climate.md) |
 | An HC-SR04 | [Measuring a distance](language/distance.md) |
 | A PIR motion detector, a relay or a rain plate | [A motion detector, a relay and a rain plate](language/relay-and-detectors.md) |
-| A small screen with an SSD1306 | [Text and pictures on a small screen](language/screens.md) |
+| A small OLED screen with an SSD1306 | [SSD1306: the small OLED screen](tutorials/ssd1306.md) |
 | A display of two lines, LCD1602 | [Letters on a character display](language/lcd.md) |
 | A DS3231 | [The date and the time](language/clock.md) |
 
