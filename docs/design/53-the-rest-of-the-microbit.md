@@ -374,12 +374,11 @@ So where messages matter more than a phone, the program states no service. A sen
 
 ### How it is proven with one micro:bit
 
-On the desk are one micro:bit, one Dongle, the nRF54L15-PDK, a T-Deck and a Mac.
+On the desk are one micro:bit, one Dongle, the nRF54L15-PDK and a Mac.
 
 - **The Dongle is the other board.** Its test firmware uses the same driver: it answers what it hears and says it over USB. It also plays the stranger, with packets of committed bytes.
 - **The nRF54L15-PDK is a third one**, with another chip: three in one group, and then one of them in another.
 - **A Mac** is no listener to these messages. With `blew` it finds a board whose program states a service too, connects and writes a characteristic while messages run, which is the proof of "Beside a phone that is connected".
-- **The T-Deck**, once, by hand, under a firmware of Zephyr's own samples with Espressif's library, which is for the desk and is given to nobody: that a controller of another maker reads our packets as we mean them. It waits for the owner's yes to that library.
 - **On a host,** the committed bytes through the library both ways, over a scripted air that loses, repeats, doubles and floods.
 
 What stays unproven: two micro:bits that send to each other, a class of ten, and distance.

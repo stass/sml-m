@@ -1,5 +1,4 @@
-item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmware without Bluetooth once a program runs beside the radio as it is", severity: :low) {
-  tag(name: :question).
+item(id: :microbit_one_firmware, title: "The micro:bit V2 has one firmware file, with Bluetooth: the file without it goes", severity: :low) {
   body(text: """
     Design 36 has two firmwares because no program that stated no memory ran in the 80 KiB that
     the radio left. With design 12 ("What a board gives a shared heap") such a program runs
@@ -26,7 +25,8 @@ item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmwa
     where the other has fifteen. Recommended now: one file, with Bluetooth. The other can still be
     built from the repository.
 
-    Design 36 builds both until this is answered.
+    The owner, 1 January 2027: yes, one file. Design 36, the builds and their checks, the release,
+    `smlm run` and `smlm install`, the board's page and the download page still have both; they
+    change together, once the rows I1.2, I1.3 and I1.9 have landed.
     """).
-  asks(question: "Does the micro:bit V2 have one firmware file, with Bluetooth, now that messages between boards go by Bluetooth too? Lost: 16 KB of heap for a program that states nothing, stated heaps above about 68 KB, programs of about five processes and more that state nothing, and five of fifteen seconds of speech. Gained: no choice between two files before the first program. Recommended: yes, one.").
 }
