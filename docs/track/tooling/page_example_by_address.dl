@@ -1,0 +1,13 @@
+item(id: :page_example_by_address, title: "No address leads to one example of the website's first page, so the hub of Pico projects names the word to choose there", severity: :low) {
+  serves(criterion: "0.1: a guide on the website").
+  tag(name: :tooling).
+  body(text: """
+    docs/tutorials/raspberry-pi-pico-projects.md says of five projects that they run on the
+    first page, under Knob, Rainbow, Mistake, Buzzer and Game. A reader has to go there and find
+    the word. An address such as https://sml-m.org/#rainbow could choose it: web/opening.ts
+    follows what stands behind the #, and a link to a program always has a dot in it, which the
+    name of an example never has. What a page of docs/ then writes is to be settled, since no
+    page types an address of the site (design 51).
+    """).
+  idea(name: :name_behind_the_hash, claim: "a name without a dot that a tab has is chosen by web/page.ts, in under 20 lines and without a new message; the settling test is a drive in web/test/browsers.mjs", verdict: :untested, evidence: "").
+}

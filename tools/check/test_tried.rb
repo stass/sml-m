@@ -40,6 +40,12 @@ class TestTried < Minitest::Test
     PAGE
     "docs/download.md" => "| Board | File |\n|---|---|\n| Acme Nut | `smlmicro-0.1-nut.uf2` |\n",
     "docs/nut.md" => "**Tried on the Acme Nut:** The program\n`blink`, and its light.\n\nMore.\n",
+    "docs/tutorials/projects.md" => <<~PAGE,
+      | Project | Seen on a board |
+      |---|---|
+      | A light, [`examples/blink`](../../examples/blink/blink.sml) | Acme Nut |
+      | A distance, [`examples/sonar`](../../examples/sonar/sonar.sml) | Not yet |
+    PAGE
     "web/index.html" => "<h2 class=\"big\">boards</h2><ul>\n<li><b>Acme Nut</b><span>The program blink, and its light.</span></li></ul>\n",
     "examples/blink/blink.sml" => "",
     "examples/sonar/sonar.sml" => "",
@@ -72,6 +78,12 @@ class TestTried < Minitest::Test
                                                 "web/index.html speaks of Bolt, which is no board of docs/tried.md"],
     "a board that the README leaves out" => ["README.md", "| Acme Nut 2 | pins | not tried |\n", "",
                                              "README.md does not say what was tried on Acme Nut 2"],
+    "a project seen on a board that it was not tried on" => ["docs/tutorials/projects.md", "Not yet", "Acme Nut",
+                                                             "docs/tutorials/projects.md: sonar was seen on Acme Nut, and docs/tried.md has: not tried"],
+    "a project that hides its run" => ["docs/tutorials/projects.md", "| Acme Nut |", "| Not yet |",
+                                       "docs/tutorials/projects.md: blink was seen on Not yet, and docs/tried.md has: Acme Nut"],
+    "a project of no example" => ["docs/tutorials/projects.md", ", [`examples/blink`](../../examples/blink/blink.sml)", "",
+                                  "docs/tutorials/projects.md: A light leads to no example, so nothing holds where it was seen"],
     "a file that is not listed" => ["docs/download.md", "nut.uf2`", "nut.uf2`, `smlmicro-0.1-bolt.uf2`",
                                     "docs/download.md names smlmicro-0.1-bolt.uf2, which has no entry in docs/tried.md"],
     "a file that the download page leaves out" => ["docs/download.md", "smlmicro-0.1-nut.uf2", "",

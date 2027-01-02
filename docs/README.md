@@ -29,7 +29,7 @@ temperature of your room, in eight short pages. It begins with what to buy.
 
 ## You want to make something
 
-[The tutorials](tutorials.md) go from a first light to small games, and say for each which board and parts it needs.
+[Raspberry Pi Pico projects](tutorials/raspberry-pi-pico-projects.md) lists what to make with a kit of parts. [The tutorials](tutorials.md) go from a first light to small games, and say for each which board and parts it needs.
 
 ## You look for one thing
 

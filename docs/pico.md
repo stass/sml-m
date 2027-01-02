@@ -163,6 +163,9 @@ fun main {led : Pin.output} = blink led
 
 `smlm run` builds it and puts it on the board. To move the light to another pin, move the wire and change `"GP15"`.
 
+[Raspberry Pi Pico projects](tutorials/raspberry-pi-pico-projects.md) has what to make next, many of them to be tried in the
+browser first.
+
 **Tried on the Raspberry Pi Pico:** Programs run on a Pico W, and a kit's small screen, distance sensor, motion sensor, DHT11, knob, joystick, servo and ring of color LEDs work with it. A plain Pico was not tried.
 
 ## What the chip has and SML/M does not use

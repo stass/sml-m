@@ -10,6 +10,8 @@
 #   commit: it is there, and it names the board and what the row is about, or else a tried
 #   entry that the row says it was seen in.  An entry whose record is not there prints
 #   "not tried".
+# - Each row of a page's column "Seen on a board" is about an example, to which it leads, and
+#   names boards on which that example was tried, or says "Not yet" where there is none.
 # - A page speaks of a board's trials in one of three forms, each with the list's words and no
 #   others: a table's column "Tried on a board", a paragraph that begins
 #   "**Tried on the BOARD:**", and the list of boards of the web page.  The README has every
@@ -28,10 +30,13 @@ module Tried
   README = "README.md"
   DOWNLOAD = "docs/download.md"
   WEB = "web/index.html"
-  PAGES = [README, WEB, "docs/*.md", "docs/guide/*.md"].freeze
+  PAGES = [README, WEB, "docs/*.md", "docs/guide/*.md", "docs/tutorials/*.md"].freeze
   DIRECTORIES = { "Examples" => "examples", "Libraries" => "libraries" }.freeze
   NOT_TRIED = "not tried"
   COLUMN = "Tried on a board"
+  SEEN = "Seen on a board"
+  NOT_YET = "Not yet"
+  EXAMPLE = %r{\]\([^)]*examples/(\w+)/}
   FIRMWARE = /smlmicro-[\w.-]+\.(?:uf2|hex|bin)/
   RECORD = /`records:([^`@]+)@(\h+)`/
   LINK = /\[([^\]]+)\]\(([^)]+)\)/
@@ -118,7 +123,7 @@ module Tried
       @pages = Dir.glob(PAGES, base: root).sort - [LIST]
     end
 
-    def findings = missing + @list.entries.values.flatten.flat_map { of_entry(_1) } + @list.boards.flat_map { of_board(_1) } + said
+    def findings = missing + @list.entries.values.flatten.flat_map { of_entry(_1) } + @list.boards.flat_map { of_board(_1) } + said + seen
 
     private
 
@@ -185,13 +190,29 @@ module Tried
 
     def statements(page)
       text = read(page)
-      tables(text).flatten.map { Statement.new(page, _1.values.first, _1.fetch(COLUMN)) } +
+      tables(text, COLUMN).flatten.map { Statement.new(page, _1.values.first, _1.fetch(COLUMN)) } +
         text.scan(PARAGRAPH).map { |board, tried| Statement.new(page, board, tried) } +
         text[WEB_LIST].to_s.scan(WEB_ITEM).map { |board, tried| Statement.new(page, board, tried) }
     end
 
-    # The rows of each table of a page that says what was tried on a board.
-    def tables(text) = text.scan(TABLE).map { Tried.rows(_1) }.select { |rows| rows.first&.key?(COLUMN) }
+    # The rows of each table of a page that has this column.
+    def tables(text, column) = text.scan(TABLE).map { Tried.rows(_1) }.select { |rows| rows.first&.key?(column) }
+
+    # What the projects of the pages say otherwise than the list of where they were seen.
+    def seen
+      @pages.flat_map do |page|
+        tables(read(page), SEEN).flatten.filter_map { |row| wrong_of_project(row) }.map { "#{page}: #{_1}" }
+      end
+    end
+
+    def wrong_of_project(row)
+      name = row.values.join[EXAMPLE, 1] or return "#{row.values.first} leads to no example, so nothing holds where it was seen"
+      on = @list.entries.fetch("Examples").select { _1.name == name }.map(&:board) - [NOT_TRIED]
+      said = row.fetch(SEEN).split(", ")
+      return if said == [NOT_YET] ? on.empty? : said.any? && (said - on).empty?
+
+      "#{name} was seen on #{row.fetch(SEEN)}, and #{LIST} has: #{on.empty? ? NOT_TRIED : on.join(", ")}"
+    end
 
     # What is wrong with a statement, or nothing.
     def wrong(statement)
@@ -205,7 +226,7 @@ module Tried
     # The rows that say in another column that something was seen on the board.
     def claims
       @pages.flat_map do |page|
-        tables(read(page)).flatten.select { |row| row.except(COLUMN).values.any?(CLAIM) }
+        tables(read(page), COLUMN).flatten.select { |row| row.except(COLUMN).values.any?(CLAIM) }
                           .map { |row| "#{page} says of #{row.values.first} what was seen on it outside the column \"#{COLUMN}\"" }
       end
     end

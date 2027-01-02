@@ -296,3 +296,4 @@ of humidity. Keep it away from the Pico's own warmth, from your hand and from th
 - [Temperature and humidity](../language/climate.md): the DHT22, which is more exact, and the BME280, which measures the
   pressure of the air too.
 - [`examples/fan`](../language/screens.md#when-the-program-has-other-work) switches something on when it gets warm.
+- [Raspberry Pi Pico projects](raspberry-pi-pico-projects.md): what else to make with the parts of a kit.

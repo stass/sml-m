@@ -195,6 +195,11 @@ const tutorials: readonly Page[] = [
     description: "Join a small SSD1306 OLED screen to a Raspberry Pi Pico by four wires, find out whether it is 0x3C or 0x3D, and see what to do when it stays dark or shows noise.",
   },
   {
+    file: "docs/tutorials/raspberry-pi-pico-projects.md", at: "tutorials/raspberry-pi-pico-projects/",
+    title: "Raspberry Pi Pico projects that you can try in the browser first",
+    description: "What to make with a Raspberry Pi Pico and a kit: a room thermometer, a rainbow, a servo on a knob, small games. Each says what you need and whether it was seen on a board, and many run in your browser.",
+  },
+  {
     file: "docs/language/games.md", at: "tutorials/small-games/",
     title: "Make a small game on an OLED screen, step by step",
     description: "Build a game with a ball and a bat in four steps, then a snake, a ship among rocks, a road race and more, on a Raspberry Pi Pico, a micro:bit or a T-Deck.",

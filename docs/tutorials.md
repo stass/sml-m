@@ -2,6 +2,9 @@
 
 Each page here builds something, one step after the other, and shows every program whole.
 
+**Looking for something to make?** [Raspberry Pi Pico projects](tutorials/raspberry-pi-pico-projects.md) has them in one list: a
+room thermometer, a rainbow, a servo on a knob, games, each with the parts that it needs.
+
 ## First steps with a Raspberry Pi Pico
 
 [First steps](guide/README.md) is for whoever has never programmed or never wired anything. Each page uses what the one

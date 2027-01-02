@@ -24,7 +24,7 @@ strip = { at = "D5", pixels = 30 }
 ```
 
 This program, [`examples/rainbow`](../../examples/rainbow/rainbow.sml), lets a rainbow run
-along the strip. It is not tried on a board with a strip yet:
+along the strip. It was seen on a ring of 16 such LEDs at a Raspberry Pi Pico W:
 
 ```sml
 fun run (strip, step) =
@@ -94,7 +94,7 @@ tick again; one that draws only when something happens uses the library or
 ## Power
 
 At full white an LED takes so much current that a board feeds a few dozen of them at
-best. Give a longer strip a supply of its own of 5 V, and join its ground to the
+best. On a Pico `VBUS`, pin 40, gives the 5 V for a ring or a short strip. Give a longer strip a supply of its own of 5 V, and join its ground to the
 board's. Fed with 5 V, a strip asks for a signal of 3.5 V at the least, and the board's
 pins give 3.3 V. That often works over a short wire; if colors flicker or are wrong,
 put a level shifter such as a 74AHCT125 between the pin and the strip.
