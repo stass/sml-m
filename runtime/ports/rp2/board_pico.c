@@ -20,7 +20,9 @@
  */
 
 #include "board.h"
+#include "keep.h"
 #include "pico_contacts.h"
+#include "store_check.h"
 #include "which_pico.h"
 
 SMLM_RP2_BOARD_ON(RP2040);

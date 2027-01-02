@@ -35,8 +35,6 @@
 #include "serial_pads.h"
 #include "spi_pads.h"
 #include "temperature.h"
-#include "keep.h"
-#include "store_check.h"
 
 enum {
 	SMLM_RP2_FIRST_SLICE = SMLM_CHIP_PADS,
@@ -101,7 +99,8 @@ void		smlm_rp2_analog_off(void);
 /*
  * What the board keeps without power: a unit without a pin, whose devices are judged
  * together, and its entry.  The store is the firmware's, which carries its operations out
- * (keep.h); a firmware that does not hands out first values and keeps nothing.
+ * (keep.h); a firmware that does not hands out first values and keeps nothing.  A board's
+ * file that names one of these includes keep.h and store_check.h.
  */
 #define	SMLM_RP2_STORE	smlm_store_devices_t smlm_rp2_kept
 #define	SMLM_RP2_STORE_NUMBER	SMLM_RP2_UNIT_STORE,
