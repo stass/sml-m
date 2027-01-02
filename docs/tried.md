@@ -88,6 +88,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `tune` | not tried | | |
 | `visitor` | not tried | | |
 | `voice_messages` | BBC micro:bit V2 | With a nRF52840 Dongle that sent each voice back: a person heard their own voice, quiet and noisy | `records:measurements/2027-01-02-voices-first-recorded-by-a-micro-bit-and-a-t-deck.md@c0f6201` |
+| `voice_messages_tdeck` | not tried | | |
 | `wall` | LilyGO T-Deck | Played by a person, with its sounds | `records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3` |
 | `weather` | not tried | | |
 

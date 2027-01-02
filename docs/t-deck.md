@@ -326,8 +326,13 @@ fun main {microphone : Microphone.microphone, speaker : Sound.speaker, ball : Pi
   end
 ```
 
+**Your voice on the other board.** Hold the trackball down, speak, and let go: the other boards nearby that run a voice
+messenger say it. A key says the last message again. The screen says `Listening`, `Sending` and `Playing`. This is
+[`examples/voice_messages_tdeck`](../examples/voice_messages_tdeck/voice_messages_tdeck.sml), and a
+[micro:bit V2 that runs `voice_messages`](language/voice.md) hears it and answers. It needs the entry `RADIO`.
+
 **Tried:** with `echo` a person recorded their voice on a T-Deck Plus, on 2 January 2027, and heard it from the speaker. By
-ear it "works well", and could do with less noise. Loudness in decibels was not asked for.
+ear it "works well", and could do with less noise. Loudness in decibels was not asked for, and nobody has sent a voice from a T-Deck yet.
 
 ## Messages to other boards
 

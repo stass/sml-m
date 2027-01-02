@@ -121,6 +121,16 @@ new one takes its place. What you said yourself is not kept.
 [Send your voice from one micro:bit to another](../tutorials/voice-messages-on-a-microbit.md) makes this program from a clap on,
 in five steps that run in the page.
 
+## Between a micro:bit and a T-Deck
+
+A [LilyGO T-Deck](../t-deck.md#the-microphones) has the same parts, and
+[`examples/voice_messages_tdeck`](../../examples/voice_messages_tdeck/voice_messages_tdeck.sml) is the messenger for it. Hold
+the trackball down and speak; any key says the last message again. The T-Deck has no light that shows when its microphone is on,
+so its screen says `Listening` for as long as it is, and then `Sending`. It says `Playing` while a voice comes out of it.
+
+Its messages have the same form and the same length as the micro:bit's, and both programs are in group 0. So a micro:bit
+with `voice_messages` and a T-Deck with `voice_messages_tdeck` hear each other, and a third board hears both.
+
 ## Two functions
 
 `Voice.send` sends the recordings of a sound to every board that listens. What you said goes out in pieces of 30

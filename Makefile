@@ -559,7 +559,8 @@ check-end-to-end: stage-smlmc
 	    docs/nrf54l15.md $(BOARD_RADIO_PROGRAMS)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
-	    docs/t-deck.md $(BOARD_RADIO_PROGRAMS)
+	    docs/t-deck.md $(BOARD_RADIO_PROGRAMS) \
+	    examples/voice_messages_tdeck/voice_messages_tdeck.toml
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'

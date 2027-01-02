@@ -536,6 +536,33 @@ desk.holds("voice_messages", **a_word, &passes_voices)
 desk.caught("a message that is not kept for B", "voice_messages",
             program: { "run (given, message)" => "run (given, last)" }, **a_word, &passes_voices)
 
+# The same on a T-Deck, whose word is on the glass before its microphone is asked for anything,
+# and still there as it is told to rest: 0 ball, 1 bus, 2 command, 3 keyboard, 4 light,
+# 5 microphone, 6 speaker, 7 voice.  The runner's part at 0x68 is a keyboard on which nobody
+# types.
+SHOWN = ["Hold the ball", "Listening", "Sending", "Hold the ball", "Playing", "Hold the ball"].freeze
+passes_on_a_tdeck = lambda do |acts|
+  heard, played = acts.lent(5), acts.sent(6)
+  glasses = [[], [0, 0]].map { |call| acts.before_call(5, *call).color_glasses(bus: 1, line: 2).last }
+  shown = acts.said.map(&:last)
+  if shown != SHOWN then "it shows #{shown}"
+  elsif played.empty? || !heard.each_cons(played.size).include?(played)
+    "it plays #{played.size} blocks, which are not some of the #{heard.size} that it recorded"
+  else glasses.filter_map { |glass| Pictures.against("listening", glass ? glass.dots(80, 104, 160, 32) : []) }.first
+  end
+end
+tells = { "in Screen.frame (screen" => "in Log.line word; Screen.frame (screen" }
+on_a_tdeck = { project: { "0x55" => "0x68" }, hands: { 0 => [2, 10, 9999] }, lines: 60_000 }
+desk.holds("voice_messages_tdeck", program: tells, **on_a_tdeck, &passes_on_a_tdeck)
+{ "a microphone that is on before the screen says so" =>
+    { 'val () = show (screen, "Listening")' => "val () = ()",
+      'show (screen, "Sending");' => 'show (screen, "Listening"); show (screen, "Sending");' },
+  "a microphone that is on behind the word" =>
+    { "fn () => Button.down ball)" => 'fn () => Button.down ball orelse (show (screen, "Sending"); false))',
+      "    show (screen, \"Sending\");\n" => "" } }.each do |what, change|
+  desk.caught(what, "voice_messages_tdeck", program: { **tells, **change }, **on_a_tdeck, &passes_on_a_tdeck)
+end
+
 # The heart as it is kept.
 leaves_a_heart = ->(acts) { Pictures.against("heart", acts.led_pictures(**LEDS).last&.first || []) }
 desk.holds("heart", program: still, pace: 1, &leaves_a_heart)

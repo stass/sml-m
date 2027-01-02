@@ -218,6 +218,13 @@ class Acts
     end
   end
 
+  # What was done before the first call of a device, or the first with this operation and these
+  # arguments, as if the process waited there: so what it drew last is seen.
+  def before_call(device, *call)
+    first = /\A0 \d+ called #{[device, *call].join(" ")} /
+    Acts.new(@lines.take_while { |line| !line.match?(first) } << "0 0 slept")
+  end
+
   # What a device lent and the calls of another, in the order in which they came:
   # [:lent, BYTES] and [OPERATION, ARGUMENTS, ANSWERS].
   def lent_and_called(lender, called)

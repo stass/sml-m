@@ -4824,7 +4824,8 @@ Run from repo root.
   `any_voice_is_within_its_bounds` of `libraries.rb`, page `docs/language/voice.md`; for two boards `board_programs/voice_sends` +
   `voice_counts` (silent); `parrot` (a Dongle; five ways: whole, every tenth block missing in one round or both, ten in a row, behind a stranger;
   SW1 = the next way, a number by `Radio` = that one) + `asks_the_parrot` (goes through them, silent, counts what comes back). Example
-  `voice_messages` (`desk.rb`: pictures + blocks; `voice.md` prints it). Bound of
+  `voice_messages` (`desk.rb`: pictures + blocks; `voice.md` prints it); for a T-Deck
+  `voice_messages_tdeck` (`desk.rb`: the words in order, and the glass says "Listening" from before the microphone's first call to its rest). Bound of
   listening = `ports/bluetooth/time_kept.{h,c}` (a debt of time; ctest `test_time_kept`, `zephyr_time_kept`), fed by Zephyr's tracing calls in
   `glue/time_kept.c` (`messages.conf` sets CONFIG_TRACING_USER); its numbers = `spec/bluetooth` `kept_*`. Entry `RADIO` =
   `board_radio.h`, in the firmwares built with `messages.conf` (Makefile `ZEPHYR_MESSAGES_CONF`), stack targets

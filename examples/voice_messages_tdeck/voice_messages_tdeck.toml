@@ -1,0 +1,14 @@
+# A voice messenger for the LilyGO T-Deck, whose parts these are, with nothing wired.  It talks
+# with every other T-Deck that runs it, and with a BBC micro:bit V2 that runs voice_messages.
+
+libraries = ["voice", "microphone", "sound", "button", "keyboard", "screen"]
+
+[devices]
+microphone = "MICROPHONE"
+speaker = "SPEAKER"
+voice = "RADIO"
+ball = { at = "TRACKBALL_PRESS", pull = "up" }
+keyboard = { at = "INTERNAL", address = 0x55 }
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }  # tells the screen a command from a color
+light = { at = "BACKLIGHT", end = "low" }
