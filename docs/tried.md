@@ -86,6 +86,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `trackball` | LilyGO T-Deck | Each way of the ball and its press, by hand | `records:measurements/2026-12-28-first-runs-on-a-t-deck.md@458af0a` |
 | `tune` | not tried | | |
 | `visitor` | not tried | | |
+| `voice_messages` | not tried | | |
 | `wall` | LilyGO T-Deck | Played by a person, with its sounds | `records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3` |
 | `weather` | not tried | | |
 

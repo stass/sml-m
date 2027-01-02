@@ -1,0 +1,13 @@
+item(id: :voice_of_nothing_replaces_last, title: "A voice message with nothing to play takes the place of the one that a program keeps", severity: :low) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    A message of one part with no bytes, or with a length that no codec's block has, is whole when it
+    comes, so Voice.heard answers SOME of a sound without a sample. examples/voice_messages keeps it for
+    button B, which then says nothing, and nobody is told why. Anybody in range can send one; no
+    Voice.send of a recording does. A stranger can as well send a real sound, which replaces the last
+    one too, so nothing is won by this but the silence. The remedy is in the library and for every
+    program: heard answers NONE where no part that came has samples (libraries/voice, joined), with a
+    case of a stranger's in library_voice. compiler/test/end_to_end/board_programs/parrot sends two such
+    messages in its way 4.
+  """).
+}

@@ -450,6 +450,27 @@ by_a_press = { hands: { 0 => [2, 3, 9999] }, pace: 1, lines: 12_000 }
 desk.holds("hearts", **by_a_press, &sends_hearts)
 desk.caught("a heart that stays", "hearts", program: { "; show dark" => "" }, **by_a_press, &sends_hearts)
 
+# What is said while A is held comes back from the other board and is played, and B plays it
+# again; each with its picture: 0 a, 1 b, 2 microphone, 3 speaker.
+passes_voices = lambda do |acts|
+  seen = acts.led_pictures(**LEDS).map(&:first).chunk_while { _1 == _2 }.map(&:first)
+  heard, played = acts.lent(2), acts.sent(3)
+  once = played.first(played.size / 2)
+  if seen != VOICE_PICTURES then "it shows #{seen}"
+  elsif once.empty? || played != once * 2 || !heard.each_cons(once.size).include?(once)
+    "it plays #{played.size} blocks, which are not twice some of the #{heard.size} that it recorded"
+  end
+end
+dark = ["00000"] * SIDE
+ear = %w[01110 10001 00110 00000 00100]
+waves = %w[11100 00010 11001 00101 10101]
+mouth = %w[00000 10001 11111 01110 00000]
+VOICE_PICTURES = [dark, ear, waves, dark, mouth, dark, mouth, dark].freeze
+a_word = { hands: { 0 => [2, 10, 9999], 1 => [200, 1, 9999] }, pace: 1, lines: 40_000 }
+desk.holds("voice_messages", **a_word, &passes_voices)
+desk.caught("a message that is not kept for B", "voice_messages",
+            program: { "run (given, message)" => "run (given, last)" }, **a_word, &passes_voices)
+
 # The heart as it is kept.
 leaves_a_heart = ->(acts) { Pictures.against("heart", acts.led_pictures(**LEDS).last&.first || []) }
 desk.holds("heart", program: still, pace: 1, &leaves_a_heart)

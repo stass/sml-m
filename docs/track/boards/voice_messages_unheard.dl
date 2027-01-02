@@ -10,7 +10,10 @@ item(id: :voice_messages_unheard, title: "How a voice message between micro:bits
     the release of A feel long. The kind, the library and the driver are there (docs/language/voice.md)
     and ran on a host alone; compiler/test/end_to_end/board_programs has voice_sends and
     voice_counts, which say of ten voices how many blocks came the first time, the second and
-    never, and a parrot. On a desk, both ways: ten of ten voices, and two of 1,330 blocks lost in both
+    never, and a parrot, which says a voice again whole, with blocks missing in one round or in
+    both, or behind a stranger's packets; asks_the_parrot names it each of these ways by a number and
+    counts what comes back, without a sound. By ear it answers examples/voice_messages, which has run on a
+    host alone. On a desk, both ways: ten of ten voices, and two of 1,330 blocks lost in both
     rounds, where one round loses 2 to 4 % (records:measurements/2027-01-02-voice-blocks-between-boards.md@86a10a0). Two micro:bits that speak to each other wait for a second one, and a
     class of ten for ten.
   """).

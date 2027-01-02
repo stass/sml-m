@@ -358,6 +358,7 @@ PLAYS = {
   # nothing is lost that short (0 button, 1 microphone, 2 speaker).
   "voice.md" => [
     says_it_again(1, 2, 8, hands: { 0 => [2, 10, 9999] }, lines: 20_000),
+    example("voice_messages"), # What it does, desk.rb holds.
     RUNS
   ],
   # Four seconds are 132 blocks and a part of one.

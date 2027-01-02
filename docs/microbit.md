@@ -392,9 +392,9 @@ tried it on a board yet.
 
 ## Your voice on somebody else's board
 
-Two micro:bits send each other what you say: hold A, speak, and let go.
-[Your voice on the other board](language/voice.md) has the program, and one that makes a Dongle say it again. Nobody has tried
-it on a board yet.
+Load `examples/voice_messages` onto two boards. Hold A, speak, and let go, and the other board says it; B there says it once
+more. [Your voice on the other board](language/voice.md) has the program, and one that makes a Dongle say it again. Nobody has
+tried it on a board yet.
 
 ## Blink an LED at ring 0
 

@@ -1,4 +1,9 @@
-libraries = ["voice", "sound"]
+# For an nRF52840 Dongle: its white button and its green light.
+
+libraries = ["voice", "sound", "radio", "button"]
 
 [devices]
-voice = { at = "RADIO", group = 7 }
+voice = "RADIO"
+radio = "RADIO"
+button = { at = "SW1", pull = "up" }
+lamp = { at = "LD1", end = "high" }

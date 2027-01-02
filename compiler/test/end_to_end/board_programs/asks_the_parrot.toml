@@ -1,0 +1,5 @@
+libraries = ["voice", "sound", "radio"]
+
+[devices]
+voice = "RADIO"
+radio = "RADIO"
