@@ -103,6 +103,8 @@ pre, .program, .scroll { scrollbar-width: auto; }
 #info { font-weight: 700; font-size: 14px; line-height: 28px; margin-right: auto; overflow-wrap: anywhere; }
 .below label { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 700; }
 .below input { width: 130px; }
+#clap { background: var(--ink); color: var(--sun); font-size: 14px; font-weight: 700; padding: 4px 12px; margin-top: 8px; }
+#clap:hover { background: var(--red); color: var(--ink); }
 /* Two sliders, one under the other, and their numbers. */
 .below .dial { display: grid; grid-template-columns: 5.8em 130px 4.2em; }
 .out { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; max-height: 340px; overflow: auto; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 10px; font-size: 12.5px; line-height: 18px; }
@@ -244,7 +246,7 @@ footer h2 { margin-bottom: 14px; }
   .scroll .pair { min-height: 44px; }
   /* A phone brings a field with smaller letters nearer, and the page with it. */
   .sheet { --letters: 16px; }
-  .ways button { min-height: 44px; }
+  .ways button, #clap { min-height: 44px; }
   #link { min-height: 44px; font-size: 16px; }
   .thing { padding-top: 32px; padding-bottom: 32px; }
   .thing > * + * { margin-top: 22px; }

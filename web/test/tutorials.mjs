@@ -22,7 +22,7 @@ import { madeCompiler } from "./compiler.mjs";
 import { drawnAlone, drawnPanel } from "./drawn.mjs";
 import { elementOf, Stand } from "./elements.mjs";
 import { meeting } from "./meeting.mjs";
-import { does, pictured, plays, says, sees } from "./plays.mjs";
+import { does, hears, pictured, plays, says, sees } from "./plays.mjs";
 
 const { SITE, SMLMC, WORK } = process.env;
 const { constants, library, takes } = await import(pathToFileURL(join(SITE, "page_tables.js")));
@@ -78,6 +78,10 @@ function holds(reading, expected, place) {
   }
 }
 
+// How long a play listens to a speaker, and from which mean level on that is a sound.
+const HEARD_MS = 100;
+const LOUD = 300;
+
 // Plays the program of a step: holds it to what is to be seen, and to no mistake that the
 // board tells of, and gives its picture.
 async function played(step, program) {
@@ -85,6 +89,7 @@ async function played(step, program) {
   const { picture, fileNow } = pictureIn(step.page.at, step.board);
   it.runs.run(program, 1);
   const shown = new Map();
+  let played = [];
   let from = 0;
   let placed = false;
   let drawn;
@@ -97,6 +102,7 @@ async function played(step, program) {
     for (const { device, reading } of it.readings.splice(0)) {
       picture.show(device, reading);
       shown.set(it.bench()[device].field, reading);
+      if (it.bench()[device].part === "loudspeaker") played.push(...new Int16Array(reading.slice().buffer));
     }
   }
   const buttons = () => it.bench().flatMap(({ part }, device) => (part === "button" ? [device] : []));
@@ -107,6 +113,10 @@ async function played(step, program) {
   };
   const saidBy = (who) => it.lines.filter(({ by }) => by === who).map(({ text }) => Buffer.from(text).toString());
   for (const [ms, act, ...what] of plays[step.name]) {
+    if (act === hears) {
+      passTo(Math.max(from, ms - HEARD_MS));
+      played = [];
+    }
     passTo(ms);
     if (act === does) {
       const [name, how, value] = what;
@@ -119,6 +129,10 @@ async function played(step, program) {
         deviceOf(name);
         holds(shown.get(name), expected, `${step.name} at ${ms} ms: ${name}`);
       }
+    } else if (act === hears) {
+      deviceOf(what[0]);
+      const loudness = Math.sqrt(played.reduce((sum, level) => sum + level ** 2, 0) / Math.max(1, played.length));
+      assert.equal(loudness > LOUD, what[1], `${step.name} at ${ms} ms: ${what[0]} plays ${played.length} levels as loud as ${loudness}`);
     } else if (act === says) {
       assert.equal(saidBy("program").at(-1), what[0], `${step.name} at ${ms} ms`);
     } else if (act === pictured) {

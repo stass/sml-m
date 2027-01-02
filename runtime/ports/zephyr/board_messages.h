@@ -48,39 +48,11 @@ void	smlm_messages_hold(smlm_messages_device_t *place, smlm_ready_t *ready,
 
 /* The entry of the kind in a board's table, for the radio's unit there. */
 #define	SMLM_MESSAGES_ENTRY(radio)					\
-	{								\
-		.kind = &smlm_kinds_table[				\
-		    SMLM_KINDS_KIND_Packet_messages],			\
-		.calls = smlm_messages_calls,				\
-		.scopes = smlm_messages_scopes,				\
-		.reset = smlm_messages_reset,				\
-		.configure = smlm_board_messages_configure,		\
-		.ready = &smlm_messages_ready,				\
-		.name = "RADIO",					\
-		.places = 1,						\
-		.admits = smlm_messages_admits,				\
-		.ends = smlm_messages_ends,				\
-		.end_count = SMLM_KINDS_ENDS_Packet_messages,		\
-		.unit = (radio),					\
-		.storage = { .fixed = sizeof(smlm_messages_device_t) },	\
-	}
+	SMLM_MESSAGES_DEVICE_ENTRY(radio, "RADIO",			\
+	    smlm_board_messages_configure, &smlm_messages_ready)
 #define	SMLM_VOICE_MESSAGES_ENTRY(radio)				\
-	{								\
-		.kind = &smlm_kinds_table[				\
-		    SMLM_KINDS_KIND_Packet_voice],			\
-		.calls = smlm_voice_messages_calls,			\
-		.scopes = smlm_voice_messages_scopes,			\
-		.reset = smlm_messages_reset,				\
-		.configure = smlm_board_voice_messages_configure,	\
-		.ready = &smlm_voice_messages_ready,			\
-		.name = "RADIO",					\
-		.places = 1,						\
-		.admits = smlm_voice_messages_admits,			\
-		.ends = smlm_voice_messages_ends,			\
-		.end_count = SMLM_KINDS_ENDS_Packet_voice,		\
-		.unit = (radio),					\
-		.storage = { .fixed = sizeof(smlm_messages_device_t) },	\
-	}
+	SMLM_VOICE_MESSAGES_DEVICE_ENTRY(radio, "RADIO",		\
+	    smlm_board_voice_messages_configure, &smlm_voice_messages_ready)
 
 extern smlm_ready_t	smlm_messages_ready;
 extern smlm_ready_t	smlm_voice_messages_ready;

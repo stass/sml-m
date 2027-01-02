@@ -84,7 +84,8 @@ function kindOf(file: string): string {
   const picture = readFileSync(file, "utf8");
   const box = /viewBox="\S+ \S+ (\S+) (\S+)"/.exec(picture) ?? refuse(`${file} does not say how large it is`);
   const [width, height] = [Number(box[1]), Number(box[2])];
-  const sliders = picture.includes('data-part="potentiometer"') ? " one-slider" : /data-part="dht/.test(picture) ? " two-sliders" : "";
+  const sliders = picture.includes('data-part="potentiometer"') ? " one-slider" : /data-part="dht/.test(picture) ? " two-sliders"
+    : picture.includes('data-part="microphone"') ? " one-clap" : "";
   return (height > width ? " high" : "") + sliders;
 }
 

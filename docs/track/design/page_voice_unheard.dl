@@ -1,0 +1,11 @@
+item(id: :page_voice_unheard, title: "Nobody has listened to the made-up voice of the page's micro:bit", severity: :low) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  body(text: """
+    The voice that the drawn microphone hears is computed (runtime/ports/page/greeting.c), and
+    test_talk.c holds its pitch and its resonances. That a person hears "hello? hello" in it, also
+    after the codec and the loudspeaker, is not known. To find out, press Run in step 2 of the
+    tutorial docs/tutorials/voice-messages-on-a-microbit.md, hold A for two seconds and listen. If it
+    is no "hello", the numbers of its sounds are one table in greeting.c, or the page says what it
+    sounds like.
+  """).
+}

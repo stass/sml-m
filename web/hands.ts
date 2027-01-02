@@ -1,6 +1,7 @@
 // hands: what a visitor's hand does at the parts that take something: buttons, each of which
-// is down while a pointer or a key is on it, a knob that is dragged around or moved by a
-// slider, and a thermometer with a slider for each of its two numbers.
+// is down while a pointer or a key is on it, a clap in front of a microphone, a knob that is
+// dragged around or moved by a slider, and a thermometer with a slider for each of its two
+// numbers.
 
 import { takes, type Placed, type Takes } from "./page_tables.ts";
 import type { Picture } from "./picture.ts";
@@ -28,6 +29,7 @@ type Around = {
   readonly slider: HTMLInputElement;
   readonly label: HTMLElement;
   readonly dials: readonly Dial[];
+  readonly clap: HTMLButtonElement;
   readonly picture: Pick<Picture, "press" | "turn">;
   does(device: number, what: Takes, value: number): void;
 };
@@ -56,7 +58,7 @@ export const valueSaid = (what: Takes, tenths: number): string => {
   return `${(tenths / 10).toFixed(digits)} ${UNITS[name as Dial["of"]]}`;
 };
 
-export function madeHands({ keys, knob, slider, label, dials, picture, does }: Around): Hands {
+export function madeHands({ keys, knob, slider, label, dials, clap, picture, does }: Around): Hands {
   let potentiometer: number | undefined;
   let share = 0;
 
@@ -208,6 +210,11 @@ export function madeHands({ keys, knob, slider, label, dials, picture, does }: A
     });
   }
 
+  let microphone: number | undefined;
+  clap.addEventListener("click", () => {
+    if (microphone !== undefined) does(microphone, "clap", 1);
+  });
+
   let angle: number | undefined;
   held(knob, {
     down(event) {
@@ -269,6 +276,8 @@ export function madeHands({ keys, knob, slider, label, dials, picture, does }: A
       const { low, high, start } = takes.turn;
       turnTo((start - low) / (high - low));
       placeButtons(bench, stands);
+      microphone = deviceOf("microphone");
+      clap.hidden = microphone === undefined;
       potentiometer = deviceOf("potentiometer");
       label.hidden = potentiometer === undefined;
       for (const dial of dials) placeDial(dial, deviceOf);

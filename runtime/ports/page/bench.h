@@ -23,7 +23,7 @@
 typedef struct smlm_page_device {
 	smlm_name_t		 field;
 	const char		*contact;	/* as the board prints it */
-	uint32_t		 pin;		/* the first of its contacts, a GPIO */
+	uint32_t		 pin;		/* the first of its contacts, a GPIO, or none */
 	smlm_page_part_t	 part;
 	uint8_t			 address;	/* on its bus, or 0 */
 	uint32_t		 leds;		/* that it tells the colors of */

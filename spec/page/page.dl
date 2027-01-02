@@ -18,6 +18,7 @@ constant(name: :matrix_columns, value: 5).      # of the LEDs of a board that ha
 constant(name: :matrix_rows, value: 5).
 constant(name: :screen_columns, value: 128).     # of the dots of an SSD1306's glass
 constant(name: :screen_rows, value: 64).
+constant(name: :loudspeaker_levels, value: 4096).    # kept between two frames: a quarter of a second of sound
 constant(name: :frame_lines, value: 64).         # the most lines in one answer to a frame
 constant(name: :line_bytes, value: n) if text_figure(name: :shown_bytes, value: n).   # of a line that the program says
 constant(name: :words_bytes, value: 4096).       # of a line in the words of smlm
@@ -51,6 +52,13 @@ level(name: :low, code: 1).
 level(name: :high, code: 2).
 level(name: :wave, code: 3).          # high and low in turn, by a wave that runs by itself
 
+# What the other board of the drawn board's air does with the program's messages.
+relation other(name: symbol, code: 0..31) lone per name, lone per code.
+
+other(name: :silent, code: 0).
+other(name: :hears, code: 1).     # one of them is on its way, or may go on
+other(name: :speaks, code: 2).    # it says one again
+
 # ---------------------------------------------------------------- the parts
 #
 # none is no part: the contact has nothing on it, and the page says so by the
@@ -70,6 +78,9 @@ part(name: :dht22, code: 8).
 part(name: :serial, code: 9).    # what the program writes to a serial pin
 part(name: :buzzer, code: 10).   # a small speaker, which is drawn and makes no sound
 part(name: :matrix, code: 11).   # the board's own LEDs in rows and columns, one part whose every pin is a device
+part(name: :microphone, code: 12).     # the board's own, in a room where a hand claps and a made-up voice speaks
+part(name: :loudspeaker, code: 13).    # the board's own, which plays samples
+part(name: :other_board, code: 14).    # whoever hears the program's messages, and says them again
 
 # The part that a device gets by its kind alone, for every kind that there is.
 relation kind(name: symbol, text: string, part: part) lone per name, lone per text.
@@ -79,14 +90,14 @@ kind(name: :bluetooth_advertisement, text: "Bluetooth.advertisement", part: :non
 kind(name: :bluetooth_characteristic, text: "Bluetooth.characteristic", part: :none).
 kind(name: :color_led_strip, text: "ColorLed.strip", part: :strip).
 kind(name: :i2c_device, text: "I2c.device", part: :none).
-kind(name: :packet_messages, text: "Packet.messages", part: :none).
-kind(name: :packet_voice, text: "Packet.voice", part: :none).
+kind(name: :packet_messages, text: "Packet.messages", part: :other_board).
+kind(name: :packet_voice, text: "Packet.voice", part: :other_board).
 kind(name: :pin_input, text: "Pin.input", part: :button).
 kind(name: :pin_output, text: "Pin.output", part: :light).
 kind(name: :pulse_line, text: "Pulse.line", part: :none).
 kind(name: :pwm_output, text: "Pwm.output", part: :light).
-kind(name: :samples_input, text: "Samples.input", part: :none).
-kind(name: :samples_output, text: "Samples.output", part: :none).
+kind(name: :samples_input, text: "Samples.input", part: :microphone).
+kind(name: :samples_output, text: "Samples.output", part: :loudspeaker).
 kind(name: :spi_device, text: "Spi.device", part: :none).
 kind(name: :store_bytes, text: "Store.bytes", part: :none).
 kind(name: :store_number, text: "Store.number", part: :none).
@@ -153,7 +164,7 @@ forbid part_never_placed if part(name: p), not given(part: p).
 # A part shows one reading: values of one unit in rows from the top, each row
 # from the left. width is the most values of a row: a strip has as many as its
 # project file states, and a serial pin shows what was written since the
-# reading before. Where several devices are one part, as the rows and columns of
+# reading before, and a loudspeaker what it played since then. Where several devices are one part, as the rows and columns of
 # LEDs, the first of them on the bench shows the reading.
 
 relation unit(name: symbol, bytes: 1..8) lone per name.
@@ -163,6 +174,8 @@ unit(name: :color, bytes: 3).    # red, green and blue, with what the LED has of
 unit(name: :dot, bytes: 1).      # 1 lit, 0 dark
 unit(name: :octet, bytes: 1).
 unit(name: :hertz, bytes: 8).    # a real number
+unit(name: :level, bytes: 2).    # of sound: from -32768 to 32767, the low byte first, 16000 for a second
+unit(name: :state, bytes: 1).    # of a microphone 1 while it listens, else 0; of another board a code of other
 
 relation shows(part: part, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
 
@@ -177,6 +190,10 @@ shows(part: :screen, name: :dots, unit: :dot, width: w, height: h) if
 shows(part: :serial, name: :bytes, unit: :octet, width: 1024, height: 1).
 shows(part: :buzzer, name: :pitch, unit: :hertz, width: 1, height: 1).    # as it is now; 0 for silence
 
+shows(part: :microphone, name: :listens, unit: :state, width: 1, height: 1).
+shows(part: :loudspeaker, name: :levels, unit: :level, width: n, height: 1) if constant(name: :loudspeaker_levels, value: n).
+shows(part: :other_board, name: :does, unit: :state, width: 1, height: 1).
+
 # The same by the code of the part, for the tables.
 relation showing(part: part, code: 0..31, name: symbol, unit: unit, width: 1..65535, height: 1..65535) lone per part.
 
@@ -188,7 +205,8 @@ showing(part: p, code: c, name: n, unit: u, width: w, height: h) if part(name: p
 # Whole numbers from low to high in steps, and the one that the part has before
 # a hand moves it. A turn is a fraction of 65535, all of the supply; a
 # temperature is in tenths of a degree Celsius and a humidity in tenths of a
-# percent, over the range that the part's library takes for a reading.
+# percent, over the range that the part's library takes for a reading. A clap is
+# over by itself: 1 begins one, and 0 does nothing.
 
 relation takes(id: symbol, code: 1..31, part: part, name: symbol, low: -100000..100000, high: -100000..100000,
                step: 1..100000, start: -100000..100000) lone per id, lone per code, lone per (part, name).
@@ -199,6 +217,7 @@ takes(id: :dht11_temperature, code: 3, part: :dht11, name: :temperature, low: -2
 takes(id: :dht11_humidity, code: 4, part: :dht11, name: :humidity, low: 50, high: 1000, step: 10, start: 450).
 takes(id: :dht22_temperature, code: 5, part: :dht22, name: :temperature, low: -400, high: 800, step: 1, start: 210).
 takes(id: :dht22_humidity, code: 6, part: :dht22, name: :humidity, low: 0, high: 1000, step: 1, start: 450).
+takes(id: :clap, code: 7, part: :microphone, name: :clap, low: 0, high: 1, step: 1, start: 0).
 
 forbid range_disordered if takes(id: i, low: l, high: h), l >= h.
 forbid start_outside if takes(id: i, low: l, start: s), s < l.
@@ -388,7 +407,7 @@ form(name: :text).
 form(name: :bytes).      # as they came: whoever shows them reads them as UTF-8 that nobody checked
 form(name: :choice).     # a name out of a relation
 form(name: :record).
-form(name: :reading).    # what the part shows: a share or a pitch as a number, any other unit as bytes
+form(name: :reading).    # what the part shows: a share, a pitch or a state as a number, any other unit as bytes
 
 # A field of a message or a record. The number of a message is its first, of
 # the name that the worker's numbers have.

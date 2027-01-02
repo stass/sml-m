@@ -2,9 +2,10 @@
 // places of ../face.ts.  It is a sketch: what a hand and an eye need is larger than it is.
 //
 // Each pin of the board is marked with data-contact once, and each part of the board's own
-// with data-part.
+// with data-part.  A part that has an entry of the board's table and no pin is marked with
+// data-entry, and stays away until a program has it.
 
-import { BUTTONS, EDGE, HEIGHT, LEDS, RINGS, SIDE, WIDTH } from "../face.ts";
+import { BUTTONS, EDGE, HEIGHT, LEDS, MICROPHONE, OTHER, RINGS, SIDE, SPEAKER, WIDTH } from "../face.ts";
 import type { Sharing } from "./boards.ts";
 import { box, dot, times, words } from "./shapes.ts";
 
@@ -18,6 +19,32 @@ const row = (y: number): string =>
 const buttons = (): string => Object.entries(BUTTONS).map(([name, [left, top]]) =>
   `<g data-contact="${name}" data-part="button" data-says="${name}, a button of the board">${box("body", left - 28, top - 28, 56, 56)}` +
   `${dot("cap", left, top, 21)}${words("silk letter", left, top - 45, name, 22)}</g>`).join("");
+
+const entry = (name: string, part: string, says: string, drawn: string): string =>
+  `<g class="away" data-entry="${name}" data-part="${part}" data-says="${says}">${drawn}</g>`;
+
+// Arcs around a place, to its right or to its left, as far from there as each radius says.
+const arcs = (left: number, top: number, side: 1 | -1, radii: readonly number[]): string =>
+  `<path class="waves" d="${radii.map((r) => `M${left + side * r * 0.64} ${top - r * 0.77}A${r} ${r} 0 0 ${side === 1 ? 1 : 0} ${left + side * r * 0.64} ${top + r * 0.77}`).join("")}"/>`;
+
+function listener(): string {
+  const [left, top] = MICROPHONE;
+  return entry("MICROPHONE", "microphone", "MICROPHONE, the board's own",
+    `${dot("rim", left, top, 11)}${dot("pad", left, top, 4)}${dot("eye", left + 21, top, 4)}${words("silk", left, top + 24, "microphone", 12)}`);
+}
+
+function speaker(): string {
+  const [left, top] = SPEAKER;
+  return entry("SPEAKER", "loudspeaker", "SPEAKER, on the other side of the board",
+    `${dot("rim", left, top, 13)}${dot("pad", left, top, 5)}${arcs(left, top, 1, [19, 26])}${arcs(left, top, -1, [19, 26])}${words("silk", left, top + 24, "speaker", 12)}`);
+}
+
+// The other board is small, as somewhere else, with a light of its own.
+function other(): string {
+  const [left, top] = OTHER;
+  return entry("RADIO", "other_board", "RADIO, and another board nearby",
+    `${box("rim", left - 15, top - 11, 30, 22)}${dot("eye", left, top, 4)}${arcs(left - 14, top, -1, [6, 12, 18])}`);
+}
 
 const [SMALL, WIDE, GAP] = [8.4, 26, 1];
 
@@ -43,5 +70,5 @@ function edge(sharing: Sharing): string {
 export function drawingMicrobit(_: readonly string[], sharing: Sharing): string {
   return `<svg class="face" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="A BBC micro:bit V2">` +
     `${box("usb", 154, 0, 28, 14)}<rect class="pcb" x="1" y="7" width="${WIDTH - 2}" height="${HEIGHT - 27}" rx="13"/>${box("pcb", 1, HEIGHT - 60, WIDTH - 2, 60)}` +
-    `${times(SIDE, row)}${buttons()}${words("silk name", WIDTH / 2, 192, "BBC micro:bit V2", 13)}${edge(sharing)}</svg>`;
+    `${times(SIDE, row)}${buttons()}${words("silk name", WIDTH / 2, 192, "BBC micro:bit V2", 13)}${listener()}${speaker()}${other()}${edge(sharing)}</svg>`;
 }

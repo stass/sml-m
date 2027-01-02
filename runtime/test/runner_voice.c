@@ -12,10 +12,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "parrot.h"
 #include "runner_radio.h"
 
 enum {
-	PACKETS_MOST = 2 * 255,		/* of a voice that is said twice */
 	ORDERS_MOST = 32,
 	ORDER_BYTES = 15,
 	FIRST_NUMBER = 5000		/* far from the strangers' */
@@ -23,14 +23,7 @@ enum {
 
 static smlm_messages_device_t	*to;
 
-/* The last voice that was heard, and how far the board is with saying it again. */
-static struct {
-	smlm_message_t	blocks[PACKETS_MOST];
-	uint32_t	count, said;
-	uint32_t	number;
-	uint64_t	last_at;	/* when the last block came or was said */
-	bool		answers;
-} parrot;
+static smlm_page_parrot_t	parrot;
 
 /* Packets of a stranger's that are still to come. */
 typedef struct order {
@@ -46,8 +39,7 @@ void
 runner_voice_begin(smlm_messages_device_t *device)
 {
 	to = device;
-	memset(&parrot, 0, sizeof(parrot));
-	parrot.number = FIRST_NUMBER;
+	smlm_page_parrot_begin(&parrot, SMLM_BLUETOOTH_VOICE_HELD_MS, FIRST_NUMBER);
 	order_count = 0;
 }
 
@@ -83,12 +75,7 @@ runner_voice_hears(const smlm_message_t *block, uint64_t now)
 		take_order(block, now);
 		return;
 	}
-	if (parrot.answers || parrot.blocks[0].header.number != block->header.number)
-		parrot.count = parrot.said = 0;
-	parrot.answers = false;
-	parrot.last_at = now;
-	if (parrot.count < PACKETS_MOST)
-		parrot.blocks[parrot.count++] = *block;
+	smlm_page_parrot_hears(&parrot, block, now);
 }
 
 static void
@@ -99,21 +86,20 @@ say(const smlm_message_t *message)
 	(void)smlm_messages_hear_for(to, data, smlm_message_lay(message, data));
 }
 
+/* Says again what is to be said by now, but for what the air loses of it. */
 static void
-say_again(void)
+say_again(uint64_t now)
 {
-	smlm_message_t block = parrot.blocks[parrot.said];
-	const bool is_second = parrot.said >= parrot.count / 2;
+	smlm_message_t block;
+	bool is_second;
 
-	if (parrot.said++ == 0)
-		parrot.number++;
-	block.header.number = parrot.number;
-	if (is_second ? block.header.part % 5 != 4 : block.header.part % 3 != 2)
-		say(&block);
-	if (parrot.said == parrot.count) {
-		parrot.answers = false;
-		parrot.count = parrot.said = 0;
-	}
+	do {
+		is_second = parrot.said >= parrot.count / 2;
+		if (!smlm_page_parrot_says(&parrot, now, &block))
+			return;
+		if (is_second ? block.header.part % 5 != 4 : block.header.part % 3 != 2)
+			say(&block);
+	} while (true);
 }
 
 static void
@@ -152,13 +138,5 @@ runner_voice_until(uint64_t now)
 
 	while ((order = next_order(now)) != NULL)
 		say_order(order);
-	if (parrot.count > 0 && !parrot.answers &&
-	    now >= parrot.last_at + SMLM_BLUETOOTH_VOICE_HELD_MS) {
-		parrot.answers = true;
-		parrot.last_at += SMLM_BLUETOOTH_VOICE_HELD_MS;
-	}
-	while (parrot.answers && parrot.last_at + SMLM_BLUETOOTH_VOICE_PACE_MS <= now) {
-		parrot.last_at += SMLM_BLUETOOTH_VOICE_PACE_MS;
-		say_again();
-	}
+	say_again(now);
 }

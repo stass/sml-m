@@ -82,7 +82,7 @@ test("the caret's line is known while the field has the focus", () => {
 test("a slider says its value as it is written, not its own number", () => {
   const [key, knob, slider, label] = [new Stand(), new Stand(), new Stand(), new Stand()];
   const dials = ["temperature", "humidity"].map((of) => ({ of, slider: new Stand(), label: new Stand(), told: new Stand() }));
-  const hands = madeHands({ keys: [key], knob, slider, label, dials, picture: { press() {}, turn() {} }, does() {} });
+  const hands = madeHands({ keys: [key], knob, slider, label, dials, clap: new Stand(), picture: { press() {}, turn() {} }, does() {} });
   hands.place([{ part: "potentiometer" }, { part: "dht22" }], [true, true]);
   const values = () => [slider, ...dials.map((dial) => dial.slider)].map((each) => each.getAttribute("aria-valuetext"));
   assert.deepEqual(values(), ["50 %", "21.0 \u00b0C", "45.0 %"]);

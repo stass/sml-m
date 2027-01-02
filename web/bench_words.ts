@@ -5,13 +5,15 @@ import type { Part, Placed } from "./page_tables.ts";
 const WORDS: Readonly<Partial<Record<Part, string>>> = {
   light: "a light", button: "a button", potentiometer: "a knob", buzzer: "a buzzer", strip: "a strip of color LEDs",
   screen: "a screen", dht11: "a thermometer", dht22: "a thermometer", panel: "a panel of 64 by 32 LEDs",
-  matrix: "a square of 25 LEDs",
+  matrix: "a square of 25 LEDs", microphone: "a microphone", loudspeaker: "a speaker", other_board: "another board nearby",
 };
 export const called = (part: Part): string => WORDS[part] ?? "nothing that this page draws";
 
-// The LEDs in rows and columns are one part on many contacts.
+// The LEDs in rows and columns are one part on many contacts, and what a board has one of is not
+// on any.
+const ALONE: readonly Part[] = ["matrix", "microphone", "loudspeaker", "other_board"];
 export const nameOf = ({ part, contacts }: Placed): string =>
-  (part === "matrix" ? called(part) : `${called(part)} on ${contacts.join(", ")}`);
+  (ALONE.includes(part) ? called(part) : `${called(part)} on ${contacts.join(", ")}`);
 
 // "a, b and c"
 const listed = (names: readonly string[]): string =>

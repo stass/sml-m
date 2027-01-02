@@ -95,13 +95,14 @@ html:has(.refused) { --covered: calc(30vh + 80px); }
 .try .act .keys { max-width: none; min-height: 0; font-size: 13px; }
 .try .ways:has([hidden]) { display: none; }
 /* The board, and before it runs the step's picture, which is the same drawing in the same
-   size.  A step says how many sliders its parts have, which have their room from the start.
-   No board is higher than the window. */
+   size.  A step says how many sliders its parts have, or that one hears a clap, which have their
+   room from the start.  No board is higher than the window. */
 .try .place { order: 2; width: min(100%, 560px, 110vh); margin-top: 12px; scroll-margin: 12px 0; --room: 0px; }
 .high .place { width: min(100%, 420px, 66vh); }
 [data-board=interstate75w] > .place { width: min(100%, 92vh); }
 .one-slider .place { --room: 38px; }
 .two-sliders .place { --room: 66px; }
+.one-clap .place { --room: 46px; }
 .tutorial .place img { width: 100%; margin-bottom: var(--room); }
 .place:has(#stage) > img, #stage { display: none; }
 .place > #stage { display: block; }
@@ -132,6 +133,7 @@ html:has(.refused) { --covered: calc(30vh + 80px); }
   .tutorial .sheet { --letters: 16px; }
   .one-slider .place { --room: 58px; }
   .two-sliders .place { --room: 102px; }
+  .one-clap .place { --room: 62px; }
   #stage .below { padding-top: 14px; }
   html:has(.try) { --run: 64px; }
   .try .act .keys { display: none; }

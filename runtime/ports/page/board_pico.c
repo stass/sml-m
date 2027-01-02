@@ -14,9 +14,12 @@
  */
 
 #include "board.h"
+#include "clockwork.h"
+#include "led_line.h"
 #include "matrix.h"
 #include "panel_line.h"
 #include "pico_contacts.h"
+#include "pulses.h"
 #include "recorder.h"
 #include "smlm_page.h"
 
@@ -71,4 +74,14 @@ const smlm_board_t smlm_board = {
 	.devices = devices, .units = units,
 	.device_count = SMLM_PIN_COUNT(devices),
 	.unit_count = SMLM_PIN_COUNT(units), .pin_count = SMLM_RP2_PIN_COUNT
+};
+
+const smlm_page_clockwork_t *const smlm_page_clockworks[] = {
+	&(const smlm_page_clockwork_t){
+	    .serve = smlm_page_led_line_serve, .due = smlm_page_led_line_due,
+	    .end = smlm_page_led_line_end },
+	&(const smlm_page_clockwork_t){
+	    .serve = smlm_page_pulses_serve, .due = smlm_page_pulses_due,
+	    .end = smlm_page_pulses_end },
+	NULL
 };

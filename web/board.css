@@ -35,6 +35,12 @@
 .finger text { font-weight: 700; }
 .face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
 .letter { font: 900 22px Shoulders, Impact, sans-serif; }
+[data-part=microphone] .rim, [data-part=loudspeaker] .rim, [data-part=other_board] .rim { fill: none; stroke: var(--sun); stroke-width: 1.6; }
+.eye { fill: none; stroke: var(--sun); stroke-width: 1.1; }
+.waves { display: none; fill: none; stroke: var(--sun); stroke-width: 2.4; }
+.plays .waves, .hears .waves, .speaks .waves { display: inline; }
+.listens .eye, .speaks .eye { fill: var(--red); stroke: var(--red); }
+.plays .waves, .speaks .waves { stroke: var(--red); }
 
 [data-part=button] .cap { fill: var(--red); }
 [data-part=button].down .cap { fill: var(--pale); r: 6.2px; }

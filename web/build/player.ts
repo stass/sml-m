@@ -51,7 +51,7 @@ const boardWith = (boards: readonly Drawn[], first: DrawnBoard["name"]): string 
 // What the parts show, for who does not see them: as it is now, and what is new.
 const SHOWS = `<section class="heard" aria-label="What the board shows"><p id="shows"></p></section>`;
 const VOICE = `<div class="heard" id="voice" role="log" aria-label="What is new"></div>`;
-const SLIDERS = `<label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label>`;
+const SLIDERS = `<button id="clap" type="button" hidden>Clap your hands</button><label id="turning" hidden>Knob <input id="turn" type="range" min="0" max="255" value="128"></label><label class="dial" id="temperature-dial" hidden><span>Temperature</span> <input id="temperature" type="range"><span id="temperature-told"></span></label><label class="dial" id="humidity-dial" hidden><span>Humidity</span> <input id="humidity" type="range"><span id="humidity-told"></span></label>`;
 const keysFor = (what: string): string => `<p class="keys" id="keys">In the text, Ctrl+Enter runs the ${what}, and Tab leaves the text.</p>`;
 
 function refuseUnsound(programs: readonly Choice[], boards: readonly Drawn[]): void {

@@ -155,6 +155,21 @@ SMLM_PAGE_EXPORT(device_dots) const uint8_t	*smlm_page_device_dots(
     uint32_t device);
 
 /*
+ * The state of a part that has one: 1 for a microphone that listens, a smlm_page_other_t for
+ * another board, as it is now.  0 for any other device.
+ */
+SMLM_PAGE_EXPORT(device_state) uint32_t	smlm_page_device_state(uint32_t device);
+
+/*
+ * Takes what the loudspeaker of the device played since the last call, and gives how many
+ * levels that are, each of two bytes and 16000 for a second.  They are at
+ * smlm_page_levels_address() until the next call of any function.  Past
+ * SMLM_PAGE_LOUDSPEAKER_LEVELS they are not kept.  None for another device.
+ */
+SMLM_PAGE_EXPORT(device_levels) uint32_t	smlm_page_device_levels(uint32_t device);
+SMLM_PAGE_EXPORT(levels_address) const int16_t	*smlm_page_levels_address(void);
+
+/*
  * A hand sets the part of the device: what, a member of smlm_page_takes_t, to value.
  * False, with nothing changed, where the part does not take that.  A program that
  * waits to be told of it has something to do at once.

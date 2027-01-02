@@ -127,3 +127,16 @@ held(program: :serial, field: "card", kind: :spi_device, entry: "SPI", address: 
 expected_part(program: :serial, field: "out", part: :serial).
 expected_part(program: :serial, field: "in", part: :none).
 expected_part(program: :serial, field: "card", part: :none).
+
+# A board that hears, speaks and talks to another one, by texts and by voices.
+program(id: :messenger).
+held(program: :messenger, field: "microphone", kind: :samples_input, entry: "MICROPHONE", address: 0).
+held(program: :messenger, field: "speaker", kind: :samples_output, entry: "SPEAKER", address: 0).
+held(program: :messenger, field: "radio", kind: :packet_messages, entry: "RADIO", address: 0).
+held(program: :messenger, field: "voice", kind: :packet_voice, entry: "RADIO", address: 0).
+held(program: :messenger, field: "a", kind: :pin_input, entry: "A", address: 0).
+expected_part(program: :messenger, field: "microphone", part: :microphone).
+expected_part(program: :messenger, field: "speaker", part: :loudspeaker).
+expected_part(program: :messenger, field: "radio", part: :other_board).
+expected_part(program: :messenger, field: "voice", part: :other_board).
+expected_part(program: :messenger, field: "a", part: :button).

@@ -1,12 +1,10 @@
-item(id: :page_microbit_speaker, title: "The micro:bit that the web page draws has no speaker", severity: :low) {
+item(id: :page_microbit_speaker, title: "The micro:bit that the web page draws plays recordings, and no notes", severity: :low) {
   body(text: """
-    The board itself plays notes by SPEAKER, and the page refuses a program that asks for it, with
-    what the drawn board has in place of it. So neither a game with a beep nor the library tone can
-    be tried there, and the tutorial's snake stays silent. The page's Pico has the wave of a pin, and
-    its table, page.c and the light that follows a wave are there; what is missing is the entry in
-    board_microbit.c, which would share its counter with P2, a loudspeaker on the board's picture,
-    and a sound that the browser makes of the wave once the visitor allows it. The card of the
-    speaker on the board's picture offers the line for a Pwm.output alone, since the page's check
-    knows one type for a line; the same line is a Sound.speaker's too.
+    SPEAKER is a Sound.speaker there, whose levels the page plays (web/sound.ts), and no Pwm.output:
+    the page refuses a program that asks for that, with what the drawn board has in place of it. So
+    neither a game with a beep nor the library tone can be tried there, and the tutorial's snake
+    stays silent. The page's Pico has the wave of a pin, and its table, page.c and the light that
+    follows a wave are there; what is missing is the entry in board_microbit.c, which would share its
+    counter with P2, and levels made of the wave for the same loudspeaker.
   """).
 }

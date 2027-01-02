@@ -9,11 +9,13 @@
 //
 //	[MS, does, DEVICE, WHAT, VALUE]     WHAT as spec/page has it
 //	[MS, sees, { DEVICE: READING }]
+//	[MS, hears, DEVICE, WHETHER]        a speaker has played the 100 ms before, or not
 //	[MS, says, TEXT]                    the last line that the program has said by then
 //	[MS, pictured]                      the picture of the step is the board of this moment
 
 export const does = "does";
 export const sees = "sees";
+export const hears = "hears";
 export const says = "says";
 export const pictured = "pictured";
 
@@ -36,6 +38,15 @@ const FOLLOWS_ITS_TAIL = taps([4050, "b"], [4250, "b"], [4450, "b"], [4650, "b"]
 const BITES = taps([4900, "a"], [5450, "a"], [5600, "a"], [5750, "a"]);
 // Two turns in each five LEDs lead a snake of any length over all 25, again and again.
 const OVER_ALL_LEDS = Array.from({ length: 40 }, (_, i) => 9400 + 1600 * i).flatMap((ms) => taps([ms, "b"], [ms + 200, "a"]));
+
+// The pictures of a micro:bit that hears, sends and speaks.
+const DARK_LEDS = { col1: ["00000", "00000", "00000", "00000", "00000"] };
+const HEART = { col1: ["01010", "11111", "11111", "01110", "00100"] };
+const EAR = { col1: ["01110", "10001", "00110", "00000", "00100"] };
+const WAVES = { col1: ["11100", "00010", "11001", "00101", "10101"] };
+const MOUTH = { col1: ["00000", "10001", "11111", "01110", "00000"] };
+// A is held for two seconds, and the made-up voice says both of its words.
+const SPEAK = [[300, does, "a", "pressed", 1], [1000, sees, EAR], [2300, does, "a", "pressed", 0]];
 
 export const plays = {
   "tutorials/a-button-and-a-light/1/light": [
@@ -183,6 +194,67 @@ export const plays = {
     ...OVER_ALL_LEDS,
     [72900, sees, { col1: ["11111", "11111", "11111", "11111", "11111"] }],
     [74160, sees, { col1: ["11100", "00010", "01100", "10000", "11110"] }],
+  ],
+  "tutorials/voice-messages-on-a-microbit/1/voice": [
+    [500, sees, DARK_LEDS],
+    [600, does, "microphone", "clap", 1],
+    [700, sees, HEART],
+    [700, pictured],
+    [1500, sees, HEART],
+    [1600, does, "microphone", "clap", 1],
+    [1700, sees, DARK_LEDS],
+  ],
+  // The message is as long as the button was held, with a pause between its two words.
+  "tutorials/voice-messages-on-a-microbit/2/voice": [
+    ...SPEAK,
+    [2300, hears, "speaker", false],
+    [2800, hears, "speaker", true],
+    [2800, sees, MOUTH],
+    [2800, pictured],
+    [3600, hears, "speaker", true],
+    [4700, hears, "speaker", false],
+    [4700, sees, DARK_LEDS],
+  ],
+  "tutorials/voice-messages-on-a-microbit/3/voice": [
+    [300, does, "a", "pressed", 1],
+    [360, does, "a", "pressed", 0],
+    [900, sees, DARK_LEDS],
+    [1200, sees, HEART],
+    [1200, pictured],
+    [2300, sees, DARK_LEDS],
+  ],
+  // Two thirds of two seconds to the parrot, half a second of its own, and a third until all of it
+  // has come back once.
+  "tutorials/voice-messages-on-a-microbit/4/voice": [
+    [300, does, "a", "pressed", 1],
+    [1000, sees, EAR],
+    [1000, pictured],
+    [2300, does, "a", "pressed", 0],
+    [4600, hears, "speaker", false],
+    [4600, sees, DARK_LEDS],
+    [5200, hears, "speaker", true],
+    [5200, sees, MOUTH],
+    [7300, hears, "speaker", false],
+    [7300, sees, DARK_LEDS],
+  ],
+  // At first B is a tone, and then the last message as often as it is pressed.
+  "tutorials/voice-messages-on-a-microbit/5/voice": [
+    [50, does, "b", "pressed", 1],
+    [110, does, "b", "pressed", 0],
+    [200, hears, "speaker", true],
+    ...SPEAK.map(([ms, ...rest]) => [ms + 300, ...rest]),
+    [3000, sees, WAVES],
+    [3000, pictured],
+    [4900, hears, "speaker", false],
+    [5500, hears, "speaker", true],
+    [5500, sees, MOUTH],
+    [7600, sees, DARK_LEDS],
+    [7700, does, "b", "pressed", 1],
+    [7760, does, "b", "pressed", 0],
+    [8200, hears, "speaker", true],
+    [8200, sees, MOUTH],
+    [10100, hears, "speaker", false],
+    [10100, sees, DARK_LEDS],
   ],
   "tutorials/room-thermometer/1/room": [
     [500, pictured],

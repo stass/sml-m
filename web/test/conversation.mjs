@@ -494,12 +494,22 @@ function handsOf({ madeHands }, ...parts) {
   const done = [];
   const picture = { press() {}, turn() {} };
   const dials = ["temperature", "humidity"].map((of) => ({ of, slider: new Stand(), label: new Stand(), told: new Stand() }));
-  const hands = madeHands({ keys: [key, other], knob, slider, label, dials, picture, does: (...what) => done.push(what) });
+  const clap = new Stand();
+  const hands = madeHands({ keys: [key, other], knob, slider, label, dials, clap, picture, does: (...what) => done.push(what) });
   const again = () => hands.place(parts.map((part) => ({ part, contacts: [] })), parts.map(() => true));
   again();
-  return { hands, key, other, knob, slider, label, dials, done, again };
+  return { hands, key, other, knob, slider, label, dials, clap, done, again };
 }
 const handsOn = (...parts) => handsOf(theHands, ...parts);
+
+test("a clap is there for a microphone alone, and reaches the one that the board has", () => {
+  const without = handsOn("button");
+  assert.equal(without.clap.hidden, true);
+  const { clap, done } = handsOn("button", "microphone");
+  assert.equal(clap.hidden, false);
+  for (let i = 0; i < 2; i++) clap.dispatchEvent(new Event("click"));
+  assert.deepEqual(done, [[1, "clap", 1], [1, "clap", 1]]);
+});
 
 test("a key holds the button as a pointer does, and neither lets go of the other's", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

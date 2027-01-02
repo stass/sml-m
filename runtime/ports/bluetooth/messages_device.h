@@ -30,6 +30,7 @@
 #include "messages.h"
 #include "smlm_kind_Packet_messages.h"
 #include "smlm_kind_Packet_voice.h"
+#include "smlm_kinds.h"
 #include "smlmicro.h"
 
 /* A message on its way out. */
@@ -93,5 +94,24 @@ extern const smlm_range_t	smlm_voice_messages_admits[SMLM_KINDS_PARAMETERS_Packe
 extern const uint8_t		smlm_voice_messages_ends[SMLM_KINDS_ENDS_Packet_voice];
 extern smlm_kinds_calls_Packet_voice_t	smlm_voice_messages_calls;
 extern smlm_kinds_scopes_Packet_voice_t	smlm_voice_messages_scopes;
+
+/*
+ * The entry of either kind, of the unit in, as the board prints it, whose place by configures
+ * (smlm_messages_configure) beside what the port has to know.
+ */
+#define	SMLM_MESSAGES_DEVICE_ENTRY(in, printed, by, flag)		\
+	SMLM_MESSAGES_DEVICE_ENTRY_OF(Packet_messages, smlm_messages, in, printed, by, flag)
+#define	SMLM_VOICE_MESSAGES_DEVICE_ENTRY(in, printed, by, flag)		\
+	SMLM_MESSAGES_DEVICE_ENTRY_OF(Packet_voice, smlm_voice_messages, in, printed, by, flag)
+#define	SMLM_MESSAGES_DEVICE_ENTRY_OF(which, prefix, in, printed, by, flag)	\
+	{								\
+		.kind = &smlm_kinds_table[SMLM_KINDS_KIND_##which],	\
+		.calls = prefix##_calls, .scopes = prefix##_scopes,	\
+		.reset = smlm_messages_reset, .configure = (by),	\
+		.ready = (flag), .name = (printed), .places = 1,	\
+		.admits = prefix##_admits, .ends = prefix##_ends,	\
+		.end_count = SMLM_KINDS_ENDS_##which, .unit = (in),	\
+		.storage = { .fixed = sizeof(smlm_messages_device_t) }	\
+	}
 
 #endif /* !SMLM_BLUETOOTH_MESSAGES_DEVICE_H */

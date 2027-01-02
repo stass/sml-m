@@ -2,7 +2,7 @@
 // show now, to be read at any time, and what is new, for a screen reader to say no faster
 // than a person can follow.
 
-import type { Change, Part } from "./page_tables.ts";
+import { otherByCode, type Change, type Other, type Part } from "./page_tables.ts";
 
 type Reading = Change["reading"];
 
@@ -100,6 +100,7 @@ function panelSaid(colors: Uint8Array): string {
 
 // What a part shows, at first before the program acts, and what of it goes on changing,
 // each behind the part's name.
+const TALKS: Readonly<Record<Other, string>> = { silent: "is silent", hears: "hears this one", speaks: "speaks" };
 type Words = { readonly first: Reading; readonly shows: (reading: Reading) => string; readonly goesOn: string };
 const WORDS: Readonly<Partial<Record<Part, Words>>> = {
   light: {
@@ -111,6 +112,9 @@ const WORDS: Readonly<Partial<Record<Part, Words>>> = {
   strip: { first: new Uint8Array(3), shows: (colors) => stripSaid(colors as Uint8Array), goesOn: "changes its colors" },
   panel: { first: new Uint8Array(3), shows: (colors) => panelSaid(colors as Uint8Array), goesOn: "changes its picture" },
   matrix: { first: new Uint8Array(3), shows: (colors) => panelSaid(colors as Uint8Array), goesOn: "changes its picture" },
+  microphone: { first: 0, shows: (listens) => (listens === 1 ? "listens" : "is off"), goesOn: "goes on and off" },
+  loudspeaker: { first: new Uint8Array(0), shows: (levels) => ((levels as Uint8Array).length > 0 ? "plays a sound" : "is silent"), goesOn: "plays sounds" },
+  other_board: { first: 0, shows: (code) => TALKS[otherByCode[Number(code)] ?? "silent"], goesOn: "hears and speaks" },
   screen: { first: new Uint8Array(1), shows: (dots) => ((dots as Uint8Array).includes(1) ? "shows a picture" : "is dark"), goesOn: "changes its picture" },
 };
 

@@ -60,10 +60,7 @@ const MOTION = [106, 200] as const;
 const SPEAKER_X = 234;
 const turned = (x: number): number => LEFT + PLACES * PLACE - (x - LEFT);
 
-// A part that a program uses has its name on a pale ground, and another in a broken line.
 const middle = ([left, top, width, height]: Room): [x: number, y: number] => [left + width / 2, top + height / 2];
-const unused = (x: number, y: number, width: number, name: string): string =>
-  box(x - width / 2, y - 10, width, 20, `${DRAWN} stroke-dasharray="3 2"`) + words(x, y + 4, name, 11, COLORS.sun, CENTERED);
 const button = (name: string) => ([left, top, width]: Room): string =>
   named(left + width / 2, top + 12, name, "pin") + box(left + 8, top + 30, 48, 48, DRAWN) + `<circle cx="${left + width / 2}" cy="${top + 54}" r="14" fill="${COLORS.sun}"/>`;
 

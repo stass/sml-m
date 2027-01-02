@@ -1558,6 +1558,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_radio.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_voice.c
+    ${PROJECT_SOURCE_DIR}/ports/page/parrot.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c

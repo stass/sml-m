@@ -117,6 +117,9 @@ says in that time may be lost.
 `run` keeps the last message in `last`: every turn hands it on to the next, and only a
 new one takes its place. What you said yourself is not kept.
 
+[Send your voice from one micro:bit to another](../tutorials/voice-messages-on-a-microbit.md) makes this program from a clap on,
+in five steps that run in the page.
+
 ## Two functions
 
 `Voice.send` sends the recordings of a sound to every board that listens. What you said goes out in pieces of 30

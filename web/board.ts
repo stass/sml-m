@@ -31,6 +31,10 @@ type Module = {
   device_leds(device: number): number;
   device_colors(device: number): number;
   device_dots(device: number): number;
+  device_state(device: number): number;
+  // Takes the levels that the loudspeaker played since the last time, and gives their count.
+  device_levels(device: number): number;
+  levels_address(): number;
   // Not 0 where the part took the value.
   set(device: number, what: number, value: number): number;
   next_line(): number;
@@ -61,12 +65,16 @@ const GRANT = 500_000;
 const LONGEST_WAIT_MS = 2 ** 31 - 1;
 
 // What a part of the bench shows, with the reading that the page was told last.  Bytes of
-// the module are there until its next call.
-type Reading = { readonly device: number; readonly now: () => Change["reading"]; last: Change["reading"] };
+// the module are there until its next call.  A reading of something that flows, as sound does,
+// is what came since the one before: each that is not empty is news, the same bytes again too.
+type Reading = { readonly device: number; readonly flows: boolean; readonly now: () => Change["reading"]; last: Change["reading"] };
 
 const isSame = (one: Change["reading"], other: Change["reading"]): boolean =>
   typeof one === "number" || typeof other === "number" ? one === other
     : one.length === other.length && one.every((byte, i) => byte === other[i]);
+
+const isNews = ({ flows, last }: Reading, now: Change["reading"]): boolean =>
+  (flows && typeof now !== "number" ? now.length > 0 : !isSame(now, last));
 
 const NEWLINE = 0x0a;
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -194,7 +202,12 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
 
   // What a part shows, and what it shows before a program acts.
   const colors = (device: number): Uint8Array => bytesAt(module.device_colors(device), 3 * module.device_leds(device));
-  type Read = { readonly now: (device: number) => Change["reading"]; readonly first: (placed: Placed) => Change["reading"] };
+  type Read = { readonly now: (device: number) => Change["reading"]; readonly first: (placed: Placed) => Change["reading"]; readonly flows?: true };
+  const state: Read = { now: (device) => module.device_state(device), first: () => 0 };
+  const levels = (device: number): Uint8Array => {
+    const count = module.device_levels(device);
+    return bytesAt(module.levels_address(), 2 * count);
+  };
   const reads: Readonly<Partial<Record<Part, Read>>> = {
     light: { now: (device) => module.brightness(module.device_pin(device)), first: () => 0 },
     buzzer: { now: (device) => module.pitch(module.device_pin(device)), first: () => 0 },
@@ -205,6 +218,9 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
       now: (device) => bytesAt(module.device_dots(device), showing.screen.width * showing.screen.height),
       first: ({ width, height }) => new Uint8Array(width * height),
     },
+    microphone: state,
+    other_board: state,
+    loudspeaker: { now: levels, first: () => new Uint8Array(0), flows: true },
   };
 
   function run(message: RunMessage): FromBoard {
@@ -217,7 +233,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const bench = Array.from({ length: module.devices() }, (_, device) => placed(device));
     readings = bench.flatMap((placed, device) => {
       const read = reads[placed.part];
-      return read === undefined || placed.width === 0 ? [] : [{ device, now: () => read.now(device), last: read.first(placed) }];
+      return read === undefined || placed.width === 0 ? [] : [{ device, flows: read.flows ?? false, now: () => read.now(device), last: read.first(placed) }];
     });
     takeTurn();
     // The module's bench has a place for each device that the board can give.
@@ -235,7 +251,7 @@ export async function madeBoard(bytes: BufferSource, around: Around): Promise<Bo
     const changed: Change[] = [];
     for (const reading of readings) {
       const now = reading.now();
-      if (isSame(now, reading.last)) continue;
+      if (!isNews(reading, now)) continue;
       reading.last = typeof now === "number" ? now : now.slice();
       changed.push({ device: reading.device, reading: reading.last, lost: 0 });
     }

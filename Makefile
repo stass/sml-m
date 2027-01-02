@@ -1203,7 +1203,7 @@ PAGE_RUNNERS = page_runner_pico $(addprefix page_runner_pico_seed_,inverted whol
 	page_runner_interstate75w $(addprefix page_runner_interstate75w_seed_,row_shifted \
 	red_for_blue named_wrong) \
 	page_runner_microbit $(addprefix page_runner_microbit_seed_,led_right any_time \
-	rows_for_columns buttons_exchanged)
+	rows_for_columns buttons_exchanged clap_lasts voice_goes_on run_twice keeps_what_it_said)
 
 # The board that a page draws, as a WebAssembly module (runtime/ports/page): it needs
 # LLVM's wasm-ld and what make fetch-web fetches, and says so where one is missing.
@@ -1292,6 +1292,7 @@ check-web: web check-page-compiler check-pins
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/editing' '$(NODE)' --test web/test/editing.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/link' '$(NODE)' --test web/test/link.mjs
 	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/keys_and_voice' '$(NODE)' --test web/test/keys_and_voice.mjs
+	SITE='$(PAGE_SITE)' WORK='$(PAGE_SITE)-check/sound' '$(NODE)' --test web/test/sound.mjs
 	SITE='$(PAGE_SITE)' TABLES='$(PAGE_PARTS)' TYPESCRIPT='$(TYPESCRIPT)' MODULES='$(PAGE_MODULES)' \
 	    COMPILER='$(PAGE_COMPILER)/page_compiler.js' IMAGES='$(PAGE_IMAGES)' \
 	    ENTRIES='$(BOARD_ENTRIES)' WORK='$(PAGE_SITE)-check/site' '$(NODE)' --test web/test/site.mjs

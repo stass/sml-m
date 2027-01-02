@@ -15,6 +15,7 @@ The cases are `cases/parts.dl`, programs and the parts of their devices; `cases/
 | `part`, `kind` | Each part, and the part that a device gets by its kind alone; every kind of `basis/kinds` has a row, and `none` is a contact with nothing on it | "Parts" |
 | `at_address`, `at_entry`, `library` | What more tells the part: the address of an I2C device, the board's entry of a strip, of a panel and of the pins of its own LEDs, the library of a pulse line or of a PWM output | "Parts" |
 | `unit`, `shows`, `showing` | The one reading of each part: its unit and its rows, each from the left, the first at the top; `showing` is the same by the part's code, for the tables | "Parts" |
+| `other` | What the other board of the radio does: silent, hears or speaks, by its code | "Parts" |
 | `takes`, `rest` | What a hand sets: the range, the step and the value before a hand; and the level of a button that is up | "Parts" |
 | `worker`, `side`, `message`, `answer` | The messages, who sends each, which open a new number, after which the worker is of no more use, and which of the page's each of a worker's answers | "What runs where", "One build, one run" |
 | `record`, `field`, `of`, `many`, `most`, `form` | What a message holds, and the bound of each list and text | "Interfaces", "Errors" |

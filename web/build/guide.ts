@@ -127,7 +127,7 @@ const tutorials: readonly Page[] = [
   {
     file: "docs/tutorials.md", at: "tutorials/",
     title: "Microcontroller tutorials: from a first light to a small game",
-    description: "Things to make with a Raspberry Pi Pico, a micro:bit or a T-Deck: a blinking light, a room thermometer with a screen, a tune, a robot and small games.",
+    description: "Things to make with a Raspberry Pi Pico, a micro:bit or a T-Deck: a blinking light, a room thermometer, a voice messenger, a robot and small games.",
   },
   {
     file: "docs/guide/README.md", at: "tutorials/first-steps/",
@@ -208,6 +208,11 @@ const tutorials: readonly Page[] = [
     file: "docs/tutorials/snake-on-a-microbit.md", at: "tutorials/snake-on-a-microbit/", board: "microbit",
     title: "Snake on a micro:bit: a game on its 25 LEDs, in your browser",
     description: "Make the game of Snake on a BBC micro:bit V2 in five steps, with its own LEDs and buttons and nothing to wire. You play and change each step in the page.",
+  },
+  {
+    file: "docs/tutorials/voice-messages-on-a-microbit.md", at: "tutorials/voice-messages-on-a-microbit/", board: "microbit",
+    title: "micro:bit walkie-talkie: voice messages by Bluetooth, in five steps",
+    description: "Hold a button, speak, and the other BBC micro:bit V2 says it: a clap, a recording, a text by radio and a voice, in five programs that you run and change in the page.",
   },
   {
     file: "docs/language/games.md", at: "tutorials/small-games/",

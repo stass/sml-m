@@ -17,15 +17,19 @@
 
 #include <stddef.h>
 
+#include "air.h"
 #include "bench.h"
 #include "chip.h"
+#include "clockwork.h"
 #include "hand.h"
 #include "i2c_pads.h"
 #include "i2c_pair.h"
 #include "judge.h"
 #include "led_line.h"
 #include "light.h"
+#include "loudspeaker.h"
 #include "matrix.h"
+#include "microphone.h"
 #include "page.h"
 #include "page_time.h"
 #include "page_words.h"
@@ -53,11 +57,12 @@ enum {
 static_assert(SMLM_PAGE_ARENA_BYTES % SMLM_ARENA_ALIGN == 0);
 
 /*
- * Each device of the board has a GPIO to itself, but for the parts on its one I2C bus,
- * which share two: so the bench has room for all.
+ * Each device of the board has a GPIO to itself, but for the parts on its one I2C bus, which
+ * share two, and the radio's two, for texts and for voices, which have none: so the bench has
+ * room for all.
  */
 static_assert(SMLM_PINS == SMLM_CHIP_PADS, "the build's count of the pads");
-static_assert(SMLM_PINS + SMLM_RP2_I2C_PARTS <= SMLM_PAGE_BENCH_DEVICES);
+static_assert(SMLM_PINS + SMLM_RP2_I2C_PARTS + 2 <= SMLM_PAGE_BENCH_DEVICES);
 
 /* The one app of the engine. */
 static const smlm_app_id_t the_app = { .number = 1 };
@@ -78,6 +83,7 @@ static struct {
 	uint8_t		line[SMLM_TEXT_SHOWN_BYTES];
 	bool		line_cut;
 	uint32_t	lines_lost;
+	const int16_t	*sound;		/* that the caller was given last */
 	uint64_t	lines_told;	/* those said that the caller knows of */
 } board;
 
@@ -187,10 +193,9 @@ end_program(void)
 {
 	if (board.engine != NULL)
 		smlm_reset_devices(board.engine);
-	smlm_page_led_line_end();
-	smlm_page_panel_line_end();
 #ifndef SMLM_PAGE_SEED_TURN_LEFT
-	smlm_page_pulses_end();
+	for (uint32_t i = 0; smlm_page_clockworks[i] != NULL; i++)
+		smlm_page_clockworks[i]->end();
 #endif
 	clear();
 }
@@ -345,21 +350,19 @@ uint32_t
 smlm_page_run(uint32_t fuel)
 {
 	smlm_result_t result;
-	uint64_t due;
 
 	if (board.engine == NULL)
 		return (0);
-	smlm_page_led_line_serve(smlm_page_now());
-	smlm_page_panel_line_serve(smlm_page_now());
-	smlm_page_pulses_serve(smlm_page_now());
+	for (uint32_t i = 0; smlm_page_clockworks[i] != NULL; i++)
+		smlm_page_clockworks[i]->serve(smlm_page_now());
 	result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #ifdef SMLM_PAGE_SEED_WHOLE_RUN
 	for (uint32_t more = 0; result.reason == SMLM_RUN_GRANT && more < 9; more++)
 		result = smlm_run(board.engine, fuel, SMLM_NEVER);
 #endif
-	due = earlier(smlm_page_led_line_due(), smlm_page_panel_line_due());
-	due = earlier(due, smlm_page_pulses_due());
-	board.wake = earlier(result.wake, due);
+	board.wake = result.wake;
+	for (uint32_t i = 0; smlm_page_clockworks[i] != NULL; i++)
+		board.wake = earlier(board.wake, smlm_page_clockworks[i]->due());
 	return (result.reason);
 }
 
@@ -468,6 +471,33 @@ smlm_page_device_dots(uint32_t device)
 	    smlm_page_i2c_dots(at->address) : NULL);
 }
 
+uint32_t
+smlm_page_device_state(uint32_t device)
+{
+	const smlm_page_device_t *at = device_at(device);
+
+	if (at->part == SMLM_PAGE_PART_MICROPHONE)
+		return (smlm_page_microphone_listens());
+	if (at->part == SMLM_PAGE_PART_OTHER_BOARD)
+		return (smlm_page_air_other());
+	return (0);
+}
+
+uint32_t
+smlm_page_device_levels(uint32_t device)
+{
+	board.sound = NULL;
+	if (device_at(device)->part != SMLM_PAGE_PART_LOUDSPEAKER)
+		return (0);
+	return (smlm_page_loudspeaker_take(&board.sound));
+}
+
+const int16_t *
+smlm_page_levels_address(void)
+{
+	return (board.sound);
+}
+
 bool
 smlm_page_set(uint32_t device, uint32_t what, int32_t value)
 {
@@ -477,7 +507,10 @@ smlm_page_set(uint32_t device, uint32_t what, int32_t value)
 		return (false);
 	if (is_thermometer(at))
 		smlm_page_pulses_set(at->pin, what, value);
-	else if (smlm_page_hand_sets(at->pin, (uint32_t)value))
+	else if (at->part == SMLM_PAGE_PART_MICROPHONE) {
+		if (value != 0)
+			smlm_page_microphone_clap();
+	} else if (smlm_page_hand_sets(at->pin, (uint32_t)value))
 		board.wake = 0;
 	return (true);
 }

@@ -85,12 +85,32 @@ function printScreens() {
   }
 }
 
+const states = new Map();
+function printStates() {
+  for (let device = 0; device < board.devices(); device++) {
+    const state = board.device_state(device);
+    if (state !== (states.get(device) ?? 0)) print(`${clock} state ${device} ${state}`);
+    states.set(device, state);
+  }
+}
+
+function printSounds() {
+  for (let device = 0; device < board.devices(); device++) {
+    const count = board.device_levels(device);
+    if (count === 0) continue;
+    const levels = new Int16Array(board.memory.buffer, board.levels_address() >>> 0, count);
+    const squares = levels.reduce((sum, level) => sum + level * level, 0);
+    const sum = levels.reduce((sum, level) => (Math.imul(sum, 31) + (level & 0xffff)) >>> 0, 0);
+    print(`${clock} sound ${device} ${count} ${Math.floor(Math.sqrt(squares / count))} ${sum.toString(16).padStart(8, "0")}`);
+  }
+}
+
 function printBench() {
   for (let device = 0; device < board.devices(); device++) {
     const contact = Buffer.from(board.memory.buffer, board.device_contact(device));
     const name = contact.subarray(0, contact.indexOf(0)).toString("latin1");
     const field = hex(board.device_field(device), board.device_field_bytes(device));
-    print(`device ${device} ${board.device_part(device)} ${board.device_pin(device)} ${name} ${field}`);
+    print(`device ${device} ${board.device_part(device)} ${board.device_pin(device) >>> 0} ${name} ${field}`);
   }
 }
 
@@ -131,6 +151,8 @@ function run() {
     printPitches();
     printStrips();
     printScreens();
+    printStates();
+    printSounds();
     printLines();
     printWords();
     wake = board.wake_time();

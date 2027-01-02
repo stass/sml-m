@@ -18,7 +18,7 @@ import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { imageIn, placesIn, wordsFor, type Answer } from "../compiler.ts";
 import { fileOf } from "../texts.ts";
-import { boards, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
+import { boards, entriesIn, pictured, type DrawnBoard, type Sharing } from "./boards.ts";
 import { examples, type Example } from "./examples.ts";
 import { pages } from "./guide.ts";
 import { letters, wordmark } from "./letters.ts";
@@ -74,7 +74,7 @@ type Contacts = Readonly<Record<string, readonly string[]>>;
 // The names in the picture of each contact of the board, which prints some under two: one
 // of a pin, and two of a pair for the I2C bus, its data and its clock.  Each pin that the
 // picture has is one of the board's, and each GPIO that the board takes to a contact is
-// in the picture once.
+// in the picture once.  What the picture shows without a contact has no names there.
 function picturesContacts({ header, contacts, pairs }: DrawnBoard, picture: string): Contacts {
   const board = boardsContacts(header, contacts);
   const named = pictured(picture);
@@ -88,6 +88,7 @@ function picturesContacts({ header, contacts, pairs }: DrawnBoard, picture: stri
   return Object.fromEntries([
     ...[...board].map(([name, pin]) => [name, [pinned(pin)]]),
     ...[...boardsContacts(header, pairs)].map(([name, data]) => [name, [pinned(data), pinned(data + 1)]]),
+    ...entriesIn(picture).map((name) => [name, []]),
   ]);
 }
 

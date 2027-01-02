@@ -29,6 +29,8 @@ Run. You need no board to begin.
 - [An Asteroids-style game](tutorials/an-asteroids-style-game.md) on a panel of 64 by 32 color LEDs, in six steps, each
   of which you can play.
 - [Snake on a micro:bit](tutorials/snake-on-a-microbit.md), on its own 25 LEDs and with its two buttons, in five steps.
+- [Send your voice from one micro:bit to another](tutorials/voice-messages-on-a-microbit.md), with its microphone, its speaker
+  and its radio, in five steps.
 
 ## Games
 

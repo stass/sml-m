@@ -31,6 +31,10 @@
  *	T matrix D COLORS		of LEDs in rows and columns, likewise
  *	T screen D DOTS			of a screen, where they changed: eight of a row in
  *					two digits of hex, the left one highest
+ *	T state D STATE			of a microphone or another board, where it changed
+ *	T sound D COUNT LOUDNESS SUM	what a loudspeaker played since the last run: how many
+ *					levels, the root of the mean of their squares, and a
+ *					sum over them all in their order
  *	T said HEX [cut]		a line of the program, a hyphen for none
  *	T lost COUNT			lines that the board did not keep
  *	> WORDS				a line of smlm's, behind a start or a run
@@ -182,6 +186,39 @@ print_screens(void)
 }
 
 static void
+print_states(void)
+{
+	static uint32_t last[SMLM_PAGE_BENCH_DEVICES];
+
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		const uint32_t state = smlm_page_device_state(i);
+
+		if (state != last[i])
+			printf("%.0f state %" PRIu32 " %" PRIu32 "\n", clock_us, i, state);
+		last[i] = state;
+	}
+}
+
+static void
+print_sounds(void)
+{
+	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
+		const uint32_t count = smlm_page_device_levels(i);
+		const int16_t *const levels = smlm_page_levels_address();
+		double squares = 0;
+		uint32_t sum = 0;
+
+		for (uint32_t at = 0; at < count; at++) {
+			squares += (double)levels[at] * levels[at];
+			sum = sum * 31 + (uint16_t)levels[at];
+		}
+		if (count != 0)
+			printf("%.0f sound %" PRIu32 " %" PRIu32 " %.0f %08" PRIx32 "\n",
+			    clock_us, i, count, floor(sqrt(squares / count)), sum);
+	}
+}
+
+static void
 print_bench(void)
 {
 	for (uint32_t i = 0; i < smlm_page_devices(); i++) {
@@ -256,6 +293,8 @@ run(uint32_t fuel, uint32_t runs, script_t *script)
 		print_pitches();
 		print_strips();
 		print_screens();
+		print_states();
+		print_sounds();
 		print_lines();
 		print_words();
 		wake = smlm_page_wake_time();

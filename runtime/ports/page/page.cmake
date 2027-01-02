@@ -28,6 +28,10 @@ function(smlm_page_board name board)
 	    ${page}/matrix.c ${page}/panel.c ${page}/panel_line.c ${page}/../pins/hub75.c
 	    ${page}/i2c_pair.c ${page}/ssd1306.c
 	    ${page}/dht.c ${page}/pulses.c
+	    ${page}/microphone.c ${page}/greeting.c ${page}/loudspeaker.c
+	    ${smlm_samples_input_sources} ${smlm_samples_output_sources}
+	    ${page}/air.c ${page}/parrot.c ${page}/../bluetooth/messages_device.c
+	    ${page}/../bluetooth/messages.c
 	    ${page}/../bus/bus.c ${page}/../bus/i2c_driver.c
 	    ${page}/../bus/pulse_driver.c
 	    ${page}/board_${board}.c ${page}/../pins/analog_driver.c
@@ -45,6 +49,7 @@ function(smlm_page_board name board)
 	endforeach()
 	# The page's hub75_list.h stands before the one of the chip's port.
 	target_include_directories(${name} PRIVATE ${page} ${page}/../pins ${page}/../bus
+	    ${page}/../bluetooth
 	    ${page}/../serial ${page}/../readymade ${page}/../rp2
 	    ${ports}/${chip} ${ports}/${lists} ${PROJECT_SOURCE_DIR}/src
 	    ${smlm_root}/tools/smlm ${smlm_root}/tools/smlm-verify)

@@ -35,7 +35,7 @@ class TestPage < Minitest::Test
   def self.without(start) = [RULES[/^#{Regexp.escape(start)}.*?\.\n/m] || raise("no rule #{start}"), ""]
 
   VARIANTS = [
-    rules(:words_shorter_than_a_line, ["value: 4096)", "value: 99)"], found: [[:words_shorter_than_a_line]]),
+    rules(:words_shorter_than_a_line, ["words_bytes, value: 4096)", "words_bytes, value: 99)"], found: [[:words_shorter_than_a_line]]),
     rules(:refined_twice, before("relation refined_by(", 'at_entry(id: :glass, kind: :i2c_device, entry: "I2C2", part: :screen).'),
           found: [[:refined_twice, :i2c_device]]),
     rules(:part_never_placed, without("at_entry(id: :panel"), found: [[:part_never_placed, :panel]]),

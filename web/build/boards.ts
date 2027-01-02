@@ -42,3 +42,7 @@ export const boards: readonly DrawnBoard[] = [
 // The contacts that the picture names, in its order.
 export const pictured = (svg: string): string[] =>
   [...svg.matchAll(/ data-contact="([^"]*)"/g)].map((match) => match[1]!);
+
+// The entries of the board's table that the picture shows and that have no contact.
+export const entriesIn = (svg: string): string[] =>
+  [...svg.matchAll(/ data-entry="([^"]*)"/g)].map((match) => match[1]!);

@@ -268,6 +268,7 @@ module Gen
     constants: :constant,
     enums: [EnumSource.new(relation: :start, name: :name, key: :code),
             EnumSource.new(relation: :level, name: :name, key: :code),
+            EnumSource.new(relation: :other, name: :name, key: :code),
             EnumSource.new(relation: :part, name: :name, key: :code),
             EnumSource.new(relation: :kind, name: :name),
             EnumSource.new(relation: :at_address, name: :id, key: :address),
@@ -279,7 +280,7 @@ module Gen
   )
   PAGE_MESSAGES = PAGE.with(
     languages: %w[typescript], texts: :text_constant, shapes: true,
-    enums: PAGE.enums.select { %i[start level part library takes].include?(_1.relation) } +
+    enums: PAGE.enums.select { %i[start level other part library takes].include?(_1.relation) } +
            [EnumSource.new(relation: :unit, name: :name),
             EnumSource.new(relation: :showing, name: :part, key: :code),
             EnumSource.new(relation: :activity, name: :name),

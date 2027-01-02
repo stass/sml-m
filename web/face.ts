@@ -8,6 +8,12 @@ export const HEIGHT = 262;
 export const BUTTONS: Readonly<Record<string, readonly [left: number, top: number]>> = { A: [47, 95], B: [289, 95] };
 export const REACH = 44;
 
+// What is shown where a program has it: the microphone and the speaker, which on the board is on
+// its other side, and the other board of its air.
+export const MICROPHONE = [289, 150] as const;
+export const SPEAKER = [47, 150] as const;
+export const OTHER = [306, 28] as const;
+
 // The LEDs: where the first one is, how large each, and from one to the next.
 export const SIDE = 5;
 export const LEDS = { left: 97.5, top: 24.5, size: 21, pitch: 30 } as const;

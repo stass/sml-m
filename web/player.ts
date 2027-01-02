@@ -12,13 +12,14 @@ import { madeInterstate75w } from "./interstate75w.ts";
 import { madeWall } from "./led_wall.ts";
 import type { Linked } from "./link.ts";
 import { madeMicrobit } from "./microbit.ts";
-import { constants, library, type Board, type Library, type Mark, type Placed } from "./page_tables.ts";
+import { constants, library, type Board, type Change, type Library, type Mark, type Placed } from "./page_tables.ts";
 import { madePico } from "./pico.ts";
 import type { Over, Picture } from "./picture.ts";
 import { madePointer } from "./pointer.ts";
 import { madePrograms } from "./programs.ts";
 import { madeRuns, type Program } from "./runs.ts";
 import { madeSeat } from "./seat.ts";
+import { madeSound } from "./sound.ts";
 import { madeTeller } from "./teller.ts";
 import { isTurn, named, show, unseenIn } from "./text.ts";
 import { fileOf, SHARED, type Texts } from "./texts.ts";
@@ -183,8 +184,8 @@ export function madePlayer(page: Page): Player {
     },
     shown(message) {
       for (const { device, reading } of message.changes) {
-        picture().show(device, reading);
-        teller.show(device, reading);
+        if (bench[device]?.part === "loudspeaker") sound.play(reading as Uint8Array);
+        else showReading(device, reading);
       }
       console.print(saidIn(message));
       const faults = message.lines.flatMap(({ marks }) => marks);
@@ -193,6 +194,18 @@ export function madePlayer(page: Page): Player {
     },
     silent: () => renewBoard("The board did not answer for a while and was reset. Press Run to start the program again."),
   });
+
+  function showReading(device: number, reading: Change["reading"]): void {
+    picture().show(device, reading);
+    teller.show(device, reading);
+  }
+
+  // Of a loudspeaker is seen whether it plays, and the rest is heard.
+  const [PLAYS, SILENT] = [new Uint8Array(1), new Uint8Array(0)];
+  const sound = madeSound((plays) =>
+    bench.forEach(({ part }, device) => {
+      if (part === "loudspeaker") showReading(device, plays ? PLAYS : SILENT);
+    }));
 
   // The board that is drawn, on which the program shown runs: at first the one that the site
   // shows.
@@ -239,6 +252,7 @@ export function madePlayer(page: Page): Player {
   const hands = madeHands({
     keys: over.buttons, knob: over.potentiometer, slider: byId("turn") as HTMLInputElement, label: byId("turning"),
     dials: [dial("temperature"), dial("humidity")],
+    clap: byId("clap") as HTMLButtonElement,
     does(...what) {
       teller.hand();
       runs.set(...what);
@@ -253,6 +267,7 @@ export function madePlayer(page: Page): Player {
   function become(next: typeof state): void {
     if (state === "broken") return;
     state = next;
+    if (!isAtWork() && next !== "coming") sound.close();
     document.querySelector(".refused")?.classList.remove("refused");
     for (const go of gos) {
       const isShown = go === goOf(desk.name());
@@ -374,6 +389,7 @@ export function madePlayer(page: Page): Player {
   // Ends what runs or is to run.  A broken board stays as it is, and false is given.
   function callOff(): boolean {
     runs.stop();
+    sound.close();
     builder.callOff();
     programs.callOff();
     desk.mark([]);
@@ -405,8 +421,10 @@ export function madePlayer(page: Page): Player {
     builder.build({ name: fileOf(desk.name()), ...texts });
   }
 
-  function start(): void {
+  // Only a press of Run opens the computer's sound, and only for a program that names a speaker.
+  function start(isByRun = false): void {
     if (!callOff()) return;
+    if (isByRun && desk.texts(desk.name()).project.includes("SPEAKER")) sound.open();
     if (!desk.isShipped(desk.name())) return build();
     become("coming");
     if (page.begins === "at_run" && !runs.hasAnswered()) console.printAfresh([said("The board is coming.")]);
@@ -432,7 +450,7 @@ export function madePlayer(page: Page): Player {
       if (state !== "stopped") stop();
       desk.choose(name);
     } else if (state === "coming") return false;
-    start();
+    start(true);
     return true;
   }
 

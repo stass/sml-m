@@ -14,6 +14,7 @@
 # prints them. The flames burn on the Interstate 75 W, and each picture on its panel is the
 # one that this file works out by itself. The snake crawls on the BBC micro:bit V2, turned by
 # both of its buttons, and each picture on its LEDs is the one that the levels of their pins mean.
+# There too a clap switches a lamp, a recording is said again, and the other board answers.
 #
 # Of each fault of compiler/test/end_to_end/fault_lines.rb the board says what the smlm
 # beside SMLMC does, and of a refusal what smlm says at the line of the project file.
@@ -29,7 +30,9 @@
 # humidity with two bits in each other's place, a panel with a row in another's place and one
 # with red for blue, a table with one name wrong, LEDs one column to the right, LEDs whose rows
 # are taken for their columns, an LED that is lit for a third of its turn taken for a whole one,
-# the two buttons in each other's place, and a module that loads without judging.
+# the two buttons in each other's place, a clap that lasts, a voice that goes on behind a recording,
+# a run of sound played twice, a parrot that keeps what it said, and a module that loads without
+# judging.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -212,6 +215,44 @@ class PageCheck
       ; main {row1 = row1, row2 = row2, col1 = col1} )
   SML
   TWO_LEDS = "[devices]\nrow1 = \"ROW1\"\nrow2 = \"ROW2\"\ncol1 = \"COL1\"\n"
+
+  # What the board with the 25 LEDs hears and says: a lamp that a clap switches, somebody who says
+  # twice what it heard, and somebody who sends a text and then a voice and says what comes back.
+  CLAP = 7
+  CLAPS = <<~SML
+    fun run (microphone, lamp, lit) =
+      ( Pin.set (lamp, lit); Process.sleep (Time.fromMilliseconds 300); Microphone.waitFor (microphone, 80)
+      ; run (microphone, lamp, not lit) )
+    fun main {microphone : Microphone.microphone, lamp : Pin.output} = run (microphone, lamp, false)
+  SML
+  CLAPS_TOML = "libraries = [\"microphone\"]\n[devices]\nmicrophone = \"MICROPHONE\"\nlamp = \"P0\"\n"
+  SAYS_AGAIN = <<~SML
+    fun main {microphone : Microphone.microphone, speaker : Sound.speaker} =
+      ( Sound.play (speaker, Microphone.record (microphone, 1200)); Process.sleep (Time.fromMilliseconds 300)
+      ; Sound.play (speaker, Microphone.record (microphone, 1200)) )
+  SML
+  SAYS_AGAIN_TOML = "libraries = [\"microphone\", \"sound\"]\n[devices]\nmicrophone = \"MICROPHONE\"\nspeaker = \"SPEAKER\"\n"
+  TALKS = <<~SML
+    fun told radio =
+      case Radio.heard radio of
+        SOME (Radio.Text text) => (Log.line text; told radio)
+      | SOME _ => told radio
+      | NONE => ()
+    fun main {radio : Radio.radio, voice : Voice.radio, microphone : Microphone.microphone, speaker : Sound.speaker} =
+      let
+        fun listen 0 = ()
+          | listen left =
+              ( told radio
+              ; case Voice.heard (voice, 2000) of SOME said => Sound.play (speaker, said) | NONE => Process.sleep (Time.fromMilliseconds 10)
+              ; listen (left - 1) )
+      in
+        Radio.send (radio, "hello"); Radio.send (radio, "again"); listen 120;
+        let val said = Microphone.record (microphone, 900)
+        in Radio.send (radio, "bye"); Voice.send (voice, said); listen 250 end
+      end
+  SML
+  TALKS_TOML = "libraries = [\"microphone\", \"sound\", \"radio\", \"voice\"]\n[devices]\nmicrophone = \"MICROPHONE\"\nspeaker = \"SPEAKER\"\n" \
+               "radio = \"RADIO\"\nvoice = \"RADIO\"\n"
 
   # Of the wave of examples/dimmer.
   PERIOD_US = 983
@@ -411,6 +452,38 @@ class PageCheck
     found_out("a third of a turn taken for all of it", native(image, 60, "_seed_any_time", **FACE), seen)
   end
 
+  # A clap switches the lamp within a run of the microphone and the program's own look at it.
+  def hears_claps
+    image = built("claps", CLAPS, toml: CLAPS_TOML)
+    claps = { 1_000_000 => 1, 2_000_000 => 1, 3_000_000 => 0 }
+    seen = run("a clap", image, 800, hands: hands_at(1, CLAP, claps), **FACE)
+    told = seen.scan(/^(\d+) pin 2 (low|high)$/)
+    right = told.map(&:last) == %w[low high low] && told.drop(1).zip(claps.keys).all? { |(time, _), clap| time.to_i.between?(clap, clap + 30_000) }
+    wrong("a clap", "the lamp was #{told}") unless right
+    found_out("a clap that lasts", native(image, 800, "_seed_clap_lasts", hands: hands_at(1, CLAP, claps), **FACE), seen)
+  end
+
+  # What was recorded is played in the time that it took, with no gap, and both times from the
+  # first word on, so that it begins softly and is loud soon.
+  def says_again
+    image = built("says_again", SAYS_AGAIN, toml: SAYS_AGAIN_TOML)
+    seen = run("a recording said again", image, 2000, **FACE)
+    both = sounds(seen)
+    wrong("a recording said again", "it plays #{both.map(&:size)} runs:\n#{seen}") unless greetings?(both)
+    { "a voice that goes on behind a recording" => "_seed_voice_goes_on", "a run played twice" => "_seed_run_twice" }.each do |fault, seed|
+      wrong("#{fault}, seeded", "not found out") if greetings?(sounds(native(image, 2000, seed, **FACE)))
+    end
+  end
+
+  # The other board says two quick texts once more, and a text and the voice behind it, and nothing
+  # a second time.
+  def talks
+    image = built("talks", TALKS, toml: TALKS_TOML)
+    seen = run("another board", image, 4000, **FACE)
+    wrong("another board", seen) unless answers?(seen)
+    wrong("a parrot that keeps what it said, seeded", "not found out") if answers?(native(image, 4000, "_seed_keeps_what_it_said", **FACE))
+  end
+
   # The sensor's two numbers on the screen, as they are at first and as a hand sets them
   # then; and with the screen's address changed to one at which the board has nothing, the
   # library's words.
@@ -472,7 +545,7 @@ class PageCheck
   end
 
   def module_itself
-    { "pico" => 704, "interstate75w" => 960, "microbit" => 448 }.each do |board, kib|
+    { "pico" => 704, "interstate75w" => 960, "microbit" => 512 }.each do |board, kib|
       said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page_#{board}.wasm"), kib.to_s)
       wrong("the module of #{board}", said) unless said.empty?
     end
@@ -571,6 +644,33 @@ class PageCheck
     path = File.join(@work, "#{name}.img")
     File.binwrite(path, bytes)
     path
+  end
+
+  # The sounds of the board's speaker, each as how loud its runs of 8 ms are; what comes
+  # within 30 ms of the one before belongs to it. Runs that are told together count as one size.
+  def sounds(seen)
+    runs = seen.scan(/^(\d+) sound \d+ (\d+) (\d+) \h+$/).map { |row| row.map(&:to_i) }
+    runs.slice_when { |one, other| other[0] - one[0] > 30_000 }.map do |sound|
+      sound.flat_map { |_, count, loudness| [loudness] * (count / 128) }
+    end
+  end
+
+  # Two sounds of 1200 ms each, give or take what the board fades and ends by, both of them soft
+  # for the first 30 ms and loud when the first word is.
+  def greetings?(sounds)
+    sounds.size == 2 && sounds.all? do |runs|
+      runs.size.between?(149, 156) && runs[1, 3].max < 700 && runs[15, 8].min > 1500
+    end
+  end
+
+  # Each text is back once, a voice of 900 ms too, and the other board, which is one for both
+  # devices, heard, spoke and fell silent; then it heard the last text and the voice, and said one
+  # after the other.
+  def answers?(seen)
+    states = ->(device) { seen.scan(/^\d+ state #{device} (\d)$/).flatten }
+    devices = %w[radio voice].map { |field| seen[/^device (\d+) 14 \d+ RADIO #{hex(field)}$/, 1] }
+    lines_said(seen) == %w[hello again bye] && sounds(seen).map(&:size).then { |sizes| sizes.size == 1 && sizes[0].between?(111, 119) } &&
+      devices.all? { states[_1] == %w[1 2 0 1 2 0 2 0] }
   end
 
   # What the program's strip showed: each time and the colors of its LEDs from then on.
@@ -693,6 +793,9 @@ check.lights_all_at_once
 check.crawls
 check.leaves_a_heart
 check.dims_an_led
+check.hears_claps
+check.says_again
+check.talks
 check.prints
 check.tells_the_climate
 check.reads_both_numbers

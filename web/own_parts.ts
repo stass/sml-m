@@ -14,7 +14,9 @@ export type OwnParts = {
   // take hold of it.
   readonly buttons: Readonly<Record<string, readonly [left: number, top: number]>>;
   readonly reach: number;
-  // What else the board has on each contact.
+  // What else the board has on each contact, or as an entry of its table with no contact that a
+  // hand could reach.  The picture shows one of the second kind, which it marks with data-entry,
+  // only to a program that has it.
   readonly others: Readonly<Record<string, Part>>;
   show(part: Part, reading: Change["reading"]): void;
   // The parts show nothing.
@@ -23,7 +25,7 @@ export type OwnParts = {
 
 export function madeOwnParts(root: Element, contacts: Contacts, over: Over, own: OwnParts): Picture {
   const pointing = madePointing(root, contacts);
-  const at = (contact: string): Element => root.querySelector(`svg [data-contact="${contact}"]`)!;
+  const at = (place: string): Element => root.querySelector(`svg [data-contact="${place}"]`) ?? root.querySelector(`svg [data-entry="${place}"]`)!;
   const partAt = (contact: string): Part | undefined => (Object.hasOwn(own.buttons, contact) ? "button" : own.others[contact]);
   let parts: readonly (Part | undefined)[] = [];
   // The buttons that a hand has, by their names in the picture.
@@ -44,7 +46,7 @@ export function madeOwnParts(root: Element, contacts: Contacts, over: Over, own:
   return {
     ...pointing,
     place(bench: readonly Placed[]) {
-      const pins = bench.map((placed) => pinsOf(contacts, placed)[0] ?? "");
+      const pins = bench.map((placed) => pinsOf(contacts, placed)[0] ?? placed.contacts[0] ?? "");
       const isOwn = bench.map(({ part }, device) => partAt(pins[device]!) === part);
       // As many as a hand can have, by the order in which the program names them.
       const pressed = bench.flatMap(({ part }, device) => (part === "button" && isOwn[device] ? [device] : [])).slice(0, over.buttons.length);
@@ -53,6 +55,7 @@ export function madeOwnParts(root: Element, contacts: Contacts, over: Over, own:
       buttons = pressed.map((device) => pins[device]!);
       pointing.lay(bench, stands.map((stand, device) => (stand ? at(pins[device]!) : undefined)));
       layButtons();
+      for (const entry of root.querySelectorAll("svg [data-entry]")) entry.classList.toggle("away", !pins.includes(entry.getAttribute("data-entry")!));
       own.quiet();
       return stands;
     },

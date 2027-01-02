@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # The boards that a page draws, built for this machine: test_parts looks at the parts
-# apart from any program, test_page_pulses at the line of timed pulses, test_page drives
+# apart from any program, test_page_talk at the made-up voice and at the other board that
+# is a parrot, test_page_pulses at the line of timed pulses, test_page drives
 # the Pico on programs written by hand, and page_runner_BOARD a board on a program's image,
 # for the comparison with its WebAssembly module (check_page.rb).  Each seed is the port
 # with one fault, which one named case of test_page or test_parts finds, or the comparison.
@@ -32,10 +33,12 @@ foreach(seed IN ITEMS row_shifted red_for_blue named_wrong)
 	    SMLM_PAGE_SEED_${fault})
 endforeach()
 
-# The micro:bit V2, with the faults that its LEDs and its table can have.
+# The micro:bit V2, with the faults that its own parts and its table can have.
 add_library(smlm_page_microbit STATIC)
 smlm_page_board(smlm_page_microbit microbit)
-foreach(seed IN ITEMS led_right any_time rows_for_columns buttons_exchanged)
+set(smlm_page_microbit_seeds led_right any_time rows_for_columns buttons_exchanged clap_lasts
+    voice_goes_on run_twice keeps_what_it_said)
+foreach(seed IN LISTS smlm_page_microbit_seeds)
 	string(TOUPPER ${seed} fault)
 	add_library(smlm_page_microbit_seed_${seed} STATIC)
 	smlm_page_board(smlm_page_microbit_seed_${seed} microbit SMLM_PAGE_SEED_${fault})
@@ -77,6 +80,8 @@ endfunction()
 smlm_page_test(test_page test_page smlm_page)
 smlm_page_test(test_parts test_parts smlm_page)
 smlm_page_test(test_page_pulses test_pulses smlm_page)
+smlm_page_test(test_page_talk test_talk smlm_page_microbit)
+target_include_directories(test_page_talk PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../bluetooth)
 target_include_directories(test_page_pulses PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../bus ${CMAKE_CURRENT_LIST_DIR}/../pins)
 
@@ -124,8 +129,8 @@ foreach(seed IN ITEMS "" _seed_row_shifted _seed_red_for_blue _seed_named_wrong)
 	target_link_libraries(page_runner_interstate75w${seed} PRIVATE
 	    smlm_page_interstate75w${seed} smlm_section_file)
 endforeach()
-foreach(seed IN ITEMS "" _seed_led_right _seed_any_time _seed_rows_for_columns
-    _seed_buttons_exchanged)
+list(TRANSFORM smlm_page_microbit_seeds PREPEND _seed_)
+foreach(seed IN ITEMS "" ${smlm_page_microbit_seeds})
 	add_executable(page_runner_microbit${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner_microbit${seed} PRIVATE
 	    smlm_page_microbit${seed} smlm_section_file)

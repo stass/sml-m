@@ -7,6 +7,7 @@
 /* The bench: bench.h. */
 
 #include "bench.h"
+#include "page.h"
 #include "place.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_I2c_device.h"
@@ -115,6 +116,13 @@ contact_of(const smlm_device_health_t *held, const smlm_board_t *board)
 	    held->parameters[SMLM_KINDS_PARAMETER_Pulse_line_line]]);
 }
 
+/* A radio has no contact. */
+static uint32_t
+first_pin(const smlm_unit_t *unit)
+{
+	return (unit->pin_count == 0 ? SMLM_PAGE_NO_PIN : unit->pins[0]);
+}
+
 void
 smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
     smlm_app_id_t app, const smlm_board_t *board, uint32_t libraries)
@@ -136,7 +144,7 @@ smlm_page_bench_lay(smlm_page_bench_t *bench, const smlm_engine_t *engine,
 		contact = contact_of(&held, board);
 		bench->devices[bench->count] = (smlm_page_device_t){
 			.field = held.field, .contact = contact->name,
-			.pin = board->units[contact->unit].pins[0],
+			.pin = first_pin(&board->units[contact->unit]),
 			.part = part, .address = asked.address,
 			.leds = leds_of(bench, &held, part) };
 		bench->count++;
