@@ -8,8 +8,8 @@
  * The table of a host, which has no pins: twenty in memory, with the names of a
  * common board, for a program that is tried on a desk.  The LED is on D13.  The
  * chip's thermometer and a strip of color LEDs, which is on no pin, are fakes;
- * what the radio of a board keeps is kept as there, with no radio behind it
- * (desk.h).
+ * what the radio of a board keeps is kept as there, with no radio behind it; and so is
+ * what a board keeps without power, with no memory behind it (desk.h).
  */
 
 #include "bluetooth_devices.h"
@@ -18,6 +18,7 @@
 #include "desk.h"
 #include "pins.h"
 #include "smlm_kinds_fake.h"
+#include "store_check.h"
 
 #define	OUTPUTS(ROW)	\
 	ROW(D0, "D0", 0)	\
@@ -46,14 +47,16 @@ enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	THERMOMETER,
 	STRIP,
-	RADIO
+	RADIO,
+	KEPT
 };
 
 static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
 	[STRIP] = { .pin_count = 0 },
-	[RADIO] = { .check = smlm_bluetooth_check }
+	[RADIO] = { .check = smlm_bluetooth_check },
+	[KEPT] = { .check = smlm_store_check }
 };
 
 smlm_fake_t smlm_desk_temperature;
@@ -61,6 +64,7 @@ smlm_fake_t smlm_desk_strip;
 smlm_characteristic_t *smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_ready_t smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_advertisement_t smlm_desk_advertisement;
+smlm_store_devices_t smlm_desk_store;
 
 /* The program, the phone and the radio that a test plays share one thread. */
 void
@@ -173,7 +177,8 @@ static const smlm_device_t devices[] = {
 		.admits = smlm_advertisement_admits,
 		.ends = smlm_advertisement_ends, .end_count = 1,
 		.unit = RADIO, .places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES
-	}
+	},
+	SMLM_STORE_NUMBER_ENTRY(&smlm_desk_store, KEPT)
 };
 
 const smlm_board_t smlm_board = {

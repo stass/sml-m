@@ -961,7 +961,7 @@
 (executable
  (name app_differential)
  (modules app_differential app_programs app_gen)
- (libraries tables code eval typing driver host app_testing))
+ (libraries str tables code eval typing driver host app_testing))
 
 
 (test
@@ -972,6 +972,15 @@
  (action
   (run %{test} %{workspace_root}/spec/bluetooth/cases))
  (libraries tables syntax typing code basis driver str alcotest qcheck-core qcheck-alcotest))
+
+(test
+ (name test_store_lines)
+ (modules test_store_lines)
+ (deps
+  %{workspace_root}/spec/store/cases/keys.dl)
+ (action
+  (run %{test} %{workspace_root}/spec/store/cases/keys.dl))
+ (libraries tables syntax typing code basis driver str alcotest))
 
 ; The files of [sounds]: what a second converter makes of its own, and files made
 ; by hand.

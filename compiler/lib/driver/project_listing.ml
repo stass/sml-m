@@ -123,4 +123,5 @@ let text (manifest : Manifest.t) ~libraries ~text_ring_bytes ~shared_heap classe
          (class_table ~sharing:(Shared_heap.slots manifest.classes) ~shared_heap)
          manifest.classes classes)
   ^ Bluetooth_needs.listing manifest.bluetooth
+  ^ Store_needs.listing manifest.store
   ^ "\n"

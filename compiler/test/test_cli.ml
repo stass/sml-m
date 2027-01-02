@@ -254,7 +254,7 @@ let manifests_refused () =
        "app.toml:1:1: [sounds] needs the library sound, which plays its files, and this smlmc does not have \
         it: take [sounds] and its lines out");
       ("[board]\n" ^ manifest, "app.toml:1:1: board: the project file has no such key, only \
-       libraries, app, process, devices, bluetooth and sounds");
+       libraries, app, process, devices, bluetooth, store and sounds");
       ("libraries = [\"servo\"]\n" ^ manifest,
        "app.toml:1:1: libraries names servo, and there is no such library: the project has no file \
         servo/servo.sml, smlmc ships no library, and nothing is fetched");
@@ -459,7 +459,7 @@ let kinds_written () =
       "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_I2c_device.h";
       "out/smlm_kind_Pin_input.h";
       "out/smlm_kind_Pin_output.h"; "out/smlm_kind_Pulse_line.h"; "out/smlm_kind_Pwm_output.h";
-      "out/smlm_kind_Samples_output.h"; "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Stream_reader.h";
+      "out/smlm_kind_Samples_output.h"; "out/smlm_kind_Spi_device.h"; "out/smlm_kind_Store_number.h"; "out/smlm_kind_Stream_reader.h";
       "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h" ]
   in
   let paths = Alcotest.(pair (list string) (list string)) in

@@ -38,13 +38,14 @@ put(FILE *to, const char *text)
 /* ---- a program that runs --------------------------------------------------- */
 
 /*
- * Whether the need is of the radio, which no line of the project file names a
- * device for.
+ * Whether the need is of the radio or of the memory that keeps values, which no line of
+ * the project file names a device for.
  */
 static bool
-is_radio(const project_need_t *need)
+is_unnamed(const project_need_t *need)
 {
-	return (starts_with(need->kind_untrusted, "Bluetooth."));
+	return (starts_with(need->kind_untrusted, "Bluetooth.") ||
+	    starts_with(need->kind_untrusted, "Store."));
 }
 
 void
@@ -55,7 +56,7 @@ board_say_running(FILE *to, const board_program_t *program)
 
 	fputs("Running. ", to);
 	for (size_t i = 0; project != NULL && i < project->need_count; i++) {
-		if (is_radio(&project->needs[i]))
+		if (is_unnamed(&project->needs[i]))
 			continue;
 		fputs(named ? ", " : "", to);
 		put(to, project->needs[i].field_untrusted);

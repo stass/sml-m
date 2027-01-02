@@ -238,7 +238,7 @@ let release () =
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");
       ("Pwm.output", "4c63ee040962afcc"); ("Samples.output", "674fea5b6207aa29");
-      ("Spi.device", "3cdae8134c52cf55");
+      ("Spi.device", "3cdae8134c52cf55"); ("Store.number", "0000838de656102f");
       ("Stream.reader", "3764550f262411cc");
       ("Stream.writer", "83ec1d31ecf163f0"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
     (List.concat_map
@@ -511,7 +511,7 @@ let of_a_build () =
   in
   let door = swapped "\"Bus\"" "\"Door\"" in
   let released_with_both =
-    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Pin"; "Pulse"; "Pwm"; "Samples"; "Spi"; "Stream";
+    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Pin"; "Pulse"; "Pwm"; "Samples"; "Spi"; "Store"; "Stream";
       "Temperature" ]
   in
   check "with a product's" (Ok released_with_both) [ ("d.toml", door); ("b.toml", bus) ];

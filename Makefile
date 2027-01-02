@@ -617,7 +617,7 @@ check-differential: kinds-c
 	    '$(abspath $(BUILD))/runtime/plain/test' runtime/test/apps runtime/test/device_apps \
 	    docs/language/waiting.md docs/design/19-walkthrough.md \
 	    '$(abspath $(BUILD))/differential' examples/dial examples/sonar examples/climate \
-	    examples/screen
+	    examples/screen docs/design/42-store.md
 	'$(abspath $(BUILD))/compiler/default/compiler/test/differential.exe' \
 	    $(if $(DIFFERENTIAL_WORKERS),--workers '$(DIFFERENTIAL_WORKERS)') \
 	    '$(abspath $(BUILD))/runtime/plain/test/differential_runner' \

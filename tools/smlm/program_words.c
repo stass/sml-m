@@ -282,6 +282,14 @@ say_need(sink_t to, const project_t *project, const project_need_t *need,
 		holder = need_of(project, report->holder);
 	say_place(to, project, need->line);
 	put(to, need->field_untrusted);
+	if (is_of(need, "Store.") &&
+	    is_rule(report, SMLM_SLOT_RULE_NO_SUCH_DEVICE)) {
+		sink_text(to, ": this board keeps no numbers without power. Take ");
+		put(to, need->field_untrusted);
+		sink_text(to, " out of the program and its line out of the project "
+		    "file, or run the program on a board that keeps them.\n");
+		return;
+	}
 	sink_text(to, " = \"");
 	put(to, need->asked_untrusted);
 	sink_text(to, "\": ");

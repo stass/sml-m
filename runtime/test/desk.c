@@ -7,8 +7,8 @@
 /*
  * The entries of the desk's table that are no pins, through their functions as an
  * engine calls them: the engine takes the table; the thermometer answers from its
- * script; and what the radio of a board keeps is there before any phone has come,
- * as a program that is tried without one finds it.
+ * script; what the radio of a board keeps is there before any phone has come, as a
+ * program that is tried without one finds it; and a kept value is kept in RAM alone.
  */
 
 #include <string.h>
@@ -19,6 +19,7 @@
 #include "smlm_kind_Bluetooth_advertisement.h"
 #include "smlm_kind_Bluetooth_characteristic.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_Store_number.h"
 #include "smlm_kind_Temperature_sensor.h"
 #include "unit.h"
 
@@ -141,7 +142,8 @@ test_admits(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, compared,
 	    SMLM_KINDS_PARAMETERS_Bluetooth_characteristic +
 	    SMLM_KINDS_PARAMETERS_Bluetooth_advertisement +
-	    SMLM_KINDS_PARAMETERS_ColorLed_strip);
+	    SMLM_KINDS_PARAMETERS_ColorLed_strip +
+	    SMLM_KINDS_PARAMETERS_Store_number);
 }
 
 static void
@@ -342,6 +344,33 @@ test_places_apart(smlm_unit_t *unit)
 		    called(entry, WRITES, &places[i]), i + 1);
 }
 
+/*
+ * Without a test that plays the memory a number is its first value, and what it is set
+ * to, until the next start of the desk.
+ */
+static void
+test_kept_number(smlm_unit_t *unit)
+{
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_Store_number] = {
+		[SMLM_KINDS_PARAMETER_Store_number_first] = -3,
+		[SMLM_KINDS_PARAMETER_Store_number_key] = 8 };
+	const smlm_device_t *entry = entry_of(SMLM_KINDS_KIND_Store_number);
+	smlm_store_number_t place;
+
+	SMLM_CHECK(unit, strcmp(entry->name, "STORE") == 0);
+	for (uint32_t i = 0; i < 2; i++) {
+		smlm_store_devices_open(&smlm_desk_store, 1000, 0);
+		entry->configure(entry->state, NULL, &place, parameters,
+		    (const uint8_t *)"a key it", 1);
+		SMLM_CHECK_EQ(unit, (int32_t)called(entry,
+		    SMLM_KINDS_OPERATION_Store_number_get, &place), -3);
+		(void)entry->calls[SMLM_KINDS_OPERATION_Store_number_set](
+		    &place, 40, 0, 0);
+		SMLM_CHECK_EQ(unit, called(entry,
+		    SMLM_KINDS_OPERATION_Store_number_get, &place), 40);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_engine_takes_table),
 	SMLM_UNIT_CASE(test_entries),
@@ -353,6 +382,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_write),
 	SMLM_UNIT_CASE(test_advertise),
 	SMLM_UNIT_CASE(test_places_apart),
+	SMLM_UNIT_CASE(test_kept_number),
 };
 
 int

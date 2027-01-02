@@ -15,7 +15,7 @@ let class_of name =
 let app ?(classes = [ "main" ]) ?(step_bound = Eval.step_bound) text =
   App_fixture.app ~step_bound
     { max_message_bytes = 64; classes = List.map class_of classes;
-      devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table }
+      devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; store = App_fixture.no_store; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table }
     text
 
 (* ---- Schedules ---- *)

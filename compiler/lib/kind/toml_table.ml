@@ -111,10 +111,15 @@ let text table key =
   | Some text -> text
   | None -> refuse_key table key " is not a string"
 
-let number table key =
+let integer_or_none table key =
   match Otoml.get_integer (member table key) with
-  | number -> number
-  | exception Otoml.Type_error _ -> refuse_key table key " is not an integer"
+  | number -> Some number
+  | exception Otoml.Type_error _ -> None
+
+let number table key =
+  match integer_or_none table key with
+  | Some number -> number
+  | None -> refuse_key table key " is not an integer"
 
 let flag table key =
   match Otoml.get_boolean (member table key) with
@@ -465,6 +470,13 @@ let line_at { source; _ } steps =
 
 let path table =
   match table.source with File { path; text = _ } -> Some (shown path) | No_file -> None
+
+let name_untrusted table =
+  match table.source with
+  | File { path; text = _ } ->
+    let file = Filename.basename path in
+    Some (Option.value (Filename.chop_suffix_opt ~suffix:".toml" file) ~default:file)
+  | No_file -> None
 
 let line table = line_at table table.at
 

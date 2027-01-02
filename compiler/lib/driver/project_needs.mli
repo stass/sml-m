@@ -1,6 +1,6 @@
 (** What an image asks for of a project file: a device of the board for each that
-    the program's process classes take, stated in [devices] or in [bluetooth] as
-    its kind has it, and the app's settings. *)
+    the program's process classes take, stated in [devices], [bluetooth] or
+    [store] as its kind has it, and the app's settings. *)
 
 (** [requests manifest ~kinds devices] is what the image asks for each device of
     [devices], those that each of the manifest's classes takes, in the order of

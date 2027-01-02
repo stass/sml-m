@@ -21,6 +21,7 @@
 #include "runner_pulse.h"
 #include "runner_sensor.h"
 #include "runner_sound.h"
+#include "runner_store.h"
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_I2c_device.h"
@@ -29,9 +30,11 @@
 #include "smlm_kind_Pwm_output.h"
 #include "smlm_kind_Samples_output.h"
 #include "smlm_kind_Spi_device.h"
+#include "smlm_kind_Store_number.h"
 #include "smlm_kind_Stream_reader.h"
 #include "smlm_kind_Stream_writer.h"
 #include "smlm_kinds.h"
+#include "store_check.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	I2C_DEVICE_ID	{ 0x55, 0xfd, 0xb3, 0x2c, 0x05, 0x43, 0x3f, 0xc1 }
@@ -46,7 +49,7 @@
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 	COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
-	PROBE, PULSE_LINE, SAMPLES_OUTPUT, SPI_DEVICE, STREAM_READER,
+	PROBE, PULSE_LINE, SAMPLES_OUTPUT, SPI_DEVICE, STORE_NUMBER, STREAM_READER,
 	STREAM_WRITER, TAG, TEMPERATURE_SENSOR, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
@@ -107,8 +110,8 @@ static const smlm_parameter_t spi_parameters[SMLM_KINDS_PARAMETERS_Spi_device] =
 static smlm_parameter_t pulse_parameters[SMLM_KINDS_PARAMETERS_Pulse_line];
 
 /*
- * Those of Bluetooth, of a strip, of a line of pulses, of a loudspeaker and of a
- * stream are the release's own rows, copied when devices are made.
+ * Those of Bluetooth, of a strip, of a line of pulses, of a loudspeaker, of a kept
+ * value and of a stream are the release's own rows, copied when devices are made.
  */
 static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
@@ -564,9 +567,10 @@ static const uint8_t output_ends[SMLM_KINDS_ENDS_Pin_output] = {
 
 /* The radio's lines are judged together, as a board judges them. */
 enum { PLAIN_UNIT, RADIO_UNIT, SELECT_UNIT, LISTENED_UNIT, TRIGGER_UNIT,
-	SCREEN_SELECT_UNIT, RUNNER_UNITS };
+	SCREEN_SELECT_UNIT, KEPT_UNIT, RUNNER_UNITS };
 static const smlm_unit_t runner_units[RUNNER_UNITS] = {
-	[RADIO_UNIT] = { .check = runner_bluetooth_check } };
+	[RADIO_UNIT] = { .check = runner_bluetooth_check },
+	[KEPT_UNIT] = { .check = smlm_store_check } };
 
 /* A chip that warms by 0.625 degrees a reading, from 1.25 below zero on. */
 static uint64_t
@@ -805,16 +809,20 @@ class_needs(const smlm_sections_t *sections, uint32_t index)
 	return (smlm_class_at(sections, index).needs);
 }
 
-/* The entries of Bluetooth, behind the others, which requests may name. */
+/* The entries of Bluetooth and STORE, behind the others, which requests may name. */
 static void
-add_bluetooth(runner_devices_t *d, uint32_t at)
+add_requested(runner_devices_t *d, uint32_t at)
 {
-	for (uint32_t i = 0; i < RUNNER_BLUETOOTH_ENTRIES; i++) {
-		d->devices[at + i] = runner_bluetooth[i];
+	for (uint32_t i = 0; i < RUNNER_REQUESTED_ENTRIES; i++) {
+		const bool is_radio = i < RUNNER_BLUETOOTH_ENTRIES;
+		const smlm_device_t *entry = is_radio ? &runner_bluetooth[i] :
+		    &runner_store;
+
+		d->devices[at + i] = *entry;
 		/* An entry's kind is a row of the table that is configured. */
 		d->devices[at + i].kind = smlm_kind_identified(runner_kinds,
-		    RUNNER_KINDS, runner_bluetooth[i].kind->identification);
-		d->devices[at + i].unit = RADIO_UNIT;
+		    RUNNER_KINDS, entry->kind->identification);
+		d->devices[at + i].unit = is_radio ? RADIO_UNIT : KEPT_UNIT;
 		d->entries[i] = at + i;
 	}
 }
@@ -890,7 +898,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_sections_t judged = *sections;
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
-	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
+	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0, numbers = 0;
 	bool select_held = false, pulse_held = false;
 	bool screen_held = false, sound_held = false;
 
@@ -904,6 +912,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	add_pulse_line();
 	runner_kinds[SAMPLES_OUTPUT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Samples_output];
+	runner_kinds[STORE_NUMBER] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Store_number];
 	runner_kinds[STREAM_READER] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader];
 	runner_kinds[STREAM_WRITER] =
@@ -939,6 +949,12 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			}
 			if (of == BLUETOOTH_ADVERTISEMENT) {
 				runner_advertisement.device = held;
+				continue;
+			}
+			if (of == STORE_NUMBER) {
+				if (numbers == runner_store.places)
+					return (false);
+				runner_store_hold(numbers++, &held);
 				continue;
 			}
 			is_screen = is_color_screen(&need, of);
@@ -1015,16 +1031,16 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	d->need_count = app.need_count;
 	if (app.need_count == 0)
 		return (true);
-	add_bluetooth(d, at);
-	add_pads(d, at + RUNNER_BLUETOOTH_ENTRIES);
+	add_requested(d, at);
+	add_pads(d, at + RUNNER_REQUESTED_ENTRIES);
 	cfg->kinds = runner_kinds;
 	cfg->kind_count = RUNNER_KINDS;
 	d->board = (smlm_board_t){ .devices = d->devices, .units = runner_units,
-	    .device_count = at + RUNNER_BLUETOOTH_ENTRIES + RUNNER_PADS,
+	    .device_count = at + RUNNER_REQUESTED_ENTRIES + RUNNER_PADS,
 	    .unit_count = RUNNER_UNITS };
 	cfg->board = &d->board;
 	d->policy = (smlm_policy_t){ .bindings = at == 0 ? NULL : d->bindings,
 	    .binding_count = at, .entries = d->entries,
-	    .entry_count = RUNNER_BLUETOOTH_ENTRIES };
+	    .entry_count = RUNNER_REQUESTED_ENTRIES };
 	return (true);
 }

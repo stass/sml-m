@@ -507,6 +507,15 @@ add_library(smlm_bluetooth_check_vectors INTERFACE
     ${smlm_bluetooth_check_vectors_dir}/smlm_bluetooth_check_vectors.h)
 target_include_directories(smlm_bluetooth_check_vectors INTERFACE
     ${smlm_bluetooth_check_vectors_dir} ${CMAKE_CURRENT_SOURCE_DIR})
+# A board's entry of the values that it keeps without power, and its check of them,
+# sources of the ports too.
+add_library(smlm_store_devices INTERFACE)
+target_sources(smlm_store_devices INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/store/store_check.c
+    ${PROJECT_SOURCE_DIR}/ports/store/store_devices.c)
+target_include_directories(smlm_store_devices INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/store)
+target_link_libraries(smlm_store_devices INTERFACE smlm_store smlm_kinds)
 add_library(smlm_sched_traces INTERFACE
     ${smlm_traces_dir}/smlm_sched_traces.h)
 target_include_directories(smlm_sched_traces INTERFACE ${smlm_traces_dir})
@@ -1512,6 +1521,7 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sound.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_store.c
     ${PROJECT_SOURCE_DIR}/ports/pins/samples.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_streams.c
     ${PROJECT_SOURCE_DIR}/ports/page/ssd1306.c)
@@ -1519,7 +1529,7 @@ target_include_directories(smlm_runner_devices INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/page
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_runner_devices INTERFACE smlm_bluetooth_check
-    smlm_bluetooth_devices smlm_kinds)
+    smlm_bluetooth_devices smlm_store_devices smlm_kinds)
 add_executable(engine_runner engine_runner.c engine_start.c)
 target_link_libraries(engine_runner PRIVATE smlmicro)
 add_executable(engine_runner_collects engine_runner.c engine_start.c)
@@ -1842,7 +1852,7 @@ function(smlm_rp2_on_host name table)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
-# what its radio keeps.
+# what its radio keeps and for what it keeps without power.
 function(smlm_desk_devices name table)
 	if(table STREQUAL "posix/board_desk")
 		target_sources(${name} PRIVATE ${SMLM_KINDS}/smlm_kinds_fake.c
@@ -1850,7 +1860,7 @@ function(smlm_desk_devices name table)
 		target_include_directories(${name} PRIVATE
 		    ${smlm_root}/runtime/fake)
 		target_link_libraries(${name} PRIVATE smlm_bluetooth_check
-		    smlm_bluetooth_devices)
+		    smlm_bluetooth_devices smlm_store_devices)
 	endif()
 endfunction()
 function(smlm_board_program name table pin test images)
@@ -2793,10 +2803,30 @@ target_include_directories(smlm_fuzz_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_store PUBLIC smlm_store)
 target_link_libraries(test_store PRIVATE smlm_fuzz_store smlm_store_vectors)
 target_link_libraries(test_store_times PRIVATE smlm_fuzz_store)
+target_link_libraries(test_store_devices PRIVATE smlm_store_devices
+    smlm_container_samples)
 target_compile_definitions(test_store PRIVATE
     "SMLM_FUZZ_STORE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/store\"")
 add_executable(fuzz_store_seeds fuzz_store_seeds.c)
 target_link_libraries(fuzz_store_seeds PRIVATE smlm_fuzz_store)
+
+# The check of the unit of kept values without one of its rules, by the rule's number
+# (ports/store/store_check.h).
+foreach(row IN ITEMS "1|test_second_app" "2|test_past_the_room" "3|test_key_twice")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 rule)
+	list(GET row 1 case)
+	set(name test_store_devices_seed_without_${rule})
+	add_executable(${name} test_store_devices.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_STORE_CHECK_SEED_WITHOUT=${rule})
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables
+	    smlm_trace_readers smlm_store_devices smlm_container_samples smlmicro)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${case}")
+endforeach()
 
 # The store through every order of events up to a bound, over a range of units units of two
 # slots, as name; what follows are the sources' definitions.

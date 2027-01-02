@@ -21,6 +21,11 @@
  * characteristic.h, and finds what the program advertises in the advertisement's
  * wanted data.  The desk knows nothing else of what a board would advertise, so no
  * packet is made of it.
+ *
+ * A kept value has its first value in every run of the desk, and what the program sets
+ * lasts until the run ends: nothing is kept on the computer.  Whoever starts a second
+ * engine in one process opens smlm_desk_store before it, and a test that plays the memory
+ * carries its operations out too, as a port does (store_devices.h).
  */
 
 #ifndef SMLM_DESK_H
@@ -30,6 +35,7 @@
 #include "characteristic.h"
 #include "smlm_bluetooth.h"
 #include "smlm_fake.h"
+#include "store_devices.h"
 
 extern smlm_fake_t	smlm_desk_temperature;
 extern smlm_fake_t	smlm_desk_strip;
@@ -45,5 +51,6 @@ extern smlm_ready_t
 	smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 
 extern smlm_advertisement_t	smlm_desk_advertisement;
+extern smlm_store_devices_t	smlm_desk_store;
 
 #endif /* !SMLM_DESK_H */

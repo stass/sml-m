@@ -26,6 +26,7 @@ type t = {
   classes : process_class list;
   devices : Device_table.t;
   bluetooth : Bluetooth_lines.t;
+  store : Store_lines.t;
   sounds : Sound_table.t;
   app : Toml_table.t;
 }
@@ -290,7 +291,8 @@ let judged top =
     else ""
   in
   takes_only ~elsewhere top
-    [ Library.key; "app"; "process"; Device_table.key; Bluetooth_lines.key; Sound_table.key ]
+    [ Library.key; "app"; "process"; Device_table.key; Bluetooth_lines.key; Store_lines.key;
+      Sound_table.key ]
     ~file:"the project file" ~idle:idle_tables;
   let app = app_table top in
   let max_message_bytes = max_message_bytes app in
@@ -298,6 +300,7 @@ let judged top =
   let devices = Device_table.of_top top in
   { libraries; max_message_bytes; classes; devices;
     bluetooth = Bluetooth_lines.of_top top ~is_device:(Device_table.states devices);
+    store = Store_lines.of_top top;
     sounds = Sound_table.of_top top; app }
 
 let read = Toml_table.read judged

@@ -81,6 +81,7 @@ type t = {
   classes : process_class list;  (** in the order the manifest lists them *)
   devices : Device_table.t;
   bluetooth : Bluetooth_lines.t;
+  store : Store_lines.t;
   sounds : Sound_table.t;  (** whose files the caller reads ([Sound_table.converted]) *)
   app : Toml_table.t;  (** the [app] table *)
 }

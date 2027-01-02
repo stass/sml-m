@@ -272,6 +272,12 @@ test_refused_device(smlm_unit_t *unit)
 	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:3: horn = \"SPEAKER\": this board has "
 	    "no speaker SPEAKER. It has none.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 3 Store.number best STORE first=0 key=00\n",
+	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: best: this board keeps no numbers "
+	    "without power. Take best out of the program and its line out of the "
+	    "project file, or run the program on a board that keeps them.\n"
+	    NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_pin_in_use\n"
 	    "need 00000001\nholder 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": led has D7 already, "
@@ -405,7 +411,7 @@ test_refused_bus_part(smlm_unit_t *unit)
 	    "no part with that address there.\n" NOT_UNTIL));
 }
 
-/* The radio's needs, which name no device of the person's, are left out. */
+/* The needs of the radio and the store, which name no device of the person's, are left out. */
 static void
 test_running(smlm_unit_t *unit)
 {
@@ -414,8 +420,9 @@ test_running(smlm_unit_t *unit)
 	    { 2, "Pwm.output", "green", "LD2G", NULL, 0 },
 	    { 3, "Pwm.output", "red", "LD2R", NULL, 0 },
 	    { 0, "Bluetooth.advertisement", "advertisement", "BLUETOOTH",
-	    NULL, 0 } };
-	const project_t lamp = { .needs = needs, .need_count = 4 };
+	    NULL, 0 },
+	    { 7, "Store.number", "best", "STORE", NULL, 0 } };
+	const project_t lamp = { .needs = needs, .need_count = 5 };
 	const project_t beacon = { .needs = needs, .need_count = 1 };
 	FILE *f = tmpfile();
 

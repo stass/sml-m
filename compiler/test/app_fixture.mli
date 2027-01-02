@@ -47,6 +47,7 @@ val process_class : string -> Manifest.process_class
 (** The devices table, the list of libraries and the [app] table of an empty project file. *)
 val no_devices : Device_table.t
 val no_bluetooth : Bluetooth_lines.t
+val no_store : Store_lines.t
 val no_sounds : Sound_table.t
 val no_libraries : Library_names.t
 

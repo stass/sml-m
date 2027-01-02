@@ -9,7 +9,8 @@
  * did that another process can tell (app_record.h), for the comparison of a
  * compiled app with the evaluator:
  *
- *	app_runner IMAGE FUEL OPTIONS [PACE [STOP [TAKES [HANDS [TILTS]]]]]
+ *	app_runner IMAGE FUEL OPTIONS
+ *	    [PACE [STOP [TAKES [HANDS [TILTS [STORE]]]]]]
  *
  * FUEL is the grant of each run and OPTIONS the configuration's option bits,
  * both decimal.  PACE is the count of ticks that the clock moves on by at each
@@ -19,7 +20,9 @@
  * run whose number TAKES divides the host takes all that the app's text queue
  * holds, and never where TAKES is 0 or absent.  HANDS are the hands on the inputs
  * (runner_devices.h) and TILTS how a hand tilts the sensor of motion
- * (runner_motion.h), each empty where none is stated.
+ * (runner_motion.h), each empty where none is stated.  STORE is the file in which the
+ * values that the app keeps lie between two runs (runner_store.h); without one they are
+ * gone with the run.
  *
  * A reading that moves the clock is the line "clock" and its value, and a timer
  * that is served the line "fired", its process's slot and generation, its token and
@@ -107,6 +110,7 @@
 #include "runner_devices.h"
 #include "runner_motion.h"
 #include "runner_sound.h"
+#include "runner_store.h"
 #include "smlmicro.h"
 #include "section_file.h"
 
@@ -168,11 +172,16 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 			if (smlm_stop(started.engine, the_app) != SMLM_OK)
 				abort();
 		}
+		runner_store_turn(clock->now);
 		more = engine_run_on(started.engine, clock, fuel, &r);
 		spent += r.spent;
 		if (takes != 0 && ++runs % takes == 0)
 			take_texts(started.engine);
 	} while (more && spent < FUEL_BOUND);
+	if (!runner_store_close()) {
+		fputs("app_runner: STORE cannot be written\n", stderr);
+		return (RUNNER_FAILED);
+	}
 	free(started.memory);
 	/* A grant below the cost of a step runs nothing. */
 	if (r.spent == 0 && r.reason == SMLM_RUN_GRANT) {
@@ -205,9 +214,9 @@ number_of(const char *name, const char *text)
 int
 main(int argc, char *argv[])
 {
-	if (argc > 9) {
+	if (argc > 10) {
 		fputs("usage: app_runner IMAGE FUEL OPTIONS"
-		    " [PACE [STOP [TAKES [HANDS [TILTS]]]]]\n", stderr);
+		    " [PACE [STOP [TAKES [HANDS [TILTS [STORE]]]]]]\n", stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 7 && *argv[7] != '\0' && !runner_hands(argv[7])) {
@@ -216,6 +225,10 @@ main(int argc, char *argv[])
 	}
 	if (argc > 8 && *argv[8] != '\0' && !runner_motion_tilts(argv[8])) {
 		fputs("app_runner: TILTS are not of their form\n", stderr);
+		return (RUNNER_FAILED);
+	}
+	if (argc > 9 && !runner_store_open(argv[9])) {
+		fputs("app_runner: STORE is no range that a runner wrote\n", stderr);
 		return (RUNNER_FAILED);
 	}
 	if (argc > 6)

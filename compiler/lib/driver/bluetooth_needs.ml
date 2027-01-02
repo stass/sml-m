@@ -2,7 +2,7 @@
 
 type line =
   | Characteristic of Bluetooth_lines.service * Bluetooth_lines.characteristic
-  | Data of Toml_table.t * Bluetooth_lines.data
+  | Data
 
 let characteristic_kind = "Bluetooth.characteristic"
 let advertisement_kind = "Bluetooth.advertisement"
@@ -14,41 +14,24 @@ let is_stated_here ({ kind; _ } : Taken_device.t) =
    the line of data, which comes last. *)
 let lines ({ services; advertisement; data; _ } : Bluetooth_lines.t) =
   let of_service (service : Bluetooth_lines.service) =
-    List.map (fun one -> Characteristic (service, one)) service.characteristics
+    List.map
+      (fun (one : Bluetooth_lines.characteristic) ->
+        { Taken_line.table = service.table; name = one.name; kind = characteristic_kind;
+          stated = Characteristic (service, one) })
+      service.characteristics
   in
   let of_data =
     match (advertisement, data) with
-    | Some table, Some data -> [ Data (table, data) ]
+    | Some table, Some data ->
+      [ { Taken_line.table; name = data.data_name; kind = advertisement_kind; stated = Data } ]
     | None, _ | _, None -> []
   in
   List.concat_map of_service services @ of_data
-
-let name_of = function
-  | Characteristic (_, { name; _ }) -> name
-  | Data (_, { data_name; _ }) -> data_name
-
-let table_of = function
-  | Characteristic ({ table; _ }, _) -> table
-  | Data (table, _) -> table
-
-let kind_of = function
-  | Characteristic _ -> characteristic_kind
-  | Data _ -> advertisement_kind
 
 (* {1 Requests} *)
 
 (* The board's name of its radio, which no line states. *)
 let entry = "BLUETOOTH"
-
-(* The request that gives each parameter of [kind], which the Basis declares, the
-   value that [value_of] has for its name. *)
-let request (kind : Device_kind.t) value_of : Container.request =
-  { device = entry;
-    values =
-      List.map
-        (fun ({ parameter; _ } : Device_kind.parameter) -> value_of parameter)
-        kind.parameters;
-    end_policy = Option.get (Device_kind.end_number kind kind.default_end) }
 
 let unknown kind parameter =
   Internal_error.unlocated
@@ -84,30 +67,14 @@ let of_advertisement ({ board_name; listed; data; _ } : Bluetooth_lines.t) = fun
               ~some:(fun ({ data_bytes; _ } : Bluetooth_lines.data) -> Int64.of_int data_bytes))
   | parameter -> unknown advertisement_kind parameter
 
+let request kind = Taken_line.request kind ~entry
+
 let request_of lines kind = function
   | Characteristic (service, characteristic) ->
     request kind (of_characteristic service characteristic)
-  | Data _ -> request kind (of_advertisement lines)
+  | Data -> request kind (of_advertisement lines)
 
 (* {1 The lines against what the program takes} *)
-
-let refuse_untaken line ~others =
-  let name = name_of line in
-  let has_name ({ field; _ } : Taken_device.t) = String.equal field name in
-  match List.find_opt has_name others with
-  | Some { kind; process_class; _ } ->
-    Toml_table.refuse_key (table_of line) name
-      ": the entry of the class %s takes %s as a %s, and the line makes it a %s: write another name for \
-       one of the two"
-      process_class (Toml_table.shown name) kind.name (kind_of line)
-  | None ->
-    Toml_table.refuse_key (table_of line) name
-      ": no entry of the program takes a %s of this name: %s" (kind_of line)
-      (if Initial.bindable name then
-         Printf.sprintf
-           "remove the line, or add %s : %s to the record of devices that an entry takes" name
-           (kind_of line)
-       else "remove the line, or write it under a name that a field of a program can have")
 
 let least_line ({ field; kind; _ } : Taken_device.t) =
   let line = Printf.sprintf "%s = %s" (Toml_table.spelled_key field) in
@@ -115,35 +82,16 @@ let least_line ({ field; kind; _ } : Taken_device.t) =
     (Bluetooth_lines.service_header "NAME", line Bluetooth_lines.example)
   else (Bluetooth_lines.advertisement_header, line Bluetooth_lines.data_example)
 
-let refuse_unstated (lines : Bluetooth_lines.t) 
-    ({ field; kind; process_class; process } as device : Taken_device.t) =
-  let header, line = least_line device in
-  match lines.advertisement with
-  | Some table when String.equal kind.name advertisement_kind ->
-    Toml_table.refuse table "has no line for %s, which the entry of the class %s takes as a %s: add %s" field
-      process_class kind.name line
-  | Some _ | None ->
-    Toml_table.refuse process
-      "the entry of the class %s takes %s, a %s, and no line of the project file states it: %s"
-      process_class field kind.name
-      (Toml_table.adding (Toml_table.absent lines.top ~header) line)
-
-let requests lines_of_file ~taken ~others =
-  let lines = lines lines_of_file in
-  let is_of ({ field; kind; _ } : Taken_device.t) line =
-    String.equal field (name_of line) && String.equal kind.name (kind_of line)
+let requests (stated : Bluetooth_lines.t) ~taken ~others =
+  let unstated (device : Taken_device.t) =
+    let header, line = least_line device in
+    let table = if String.equal device.kind.name advertisement_kind then stated.advertisement else None in
+    Taken_line.refuse_unstated stated.top device ~table ~header ~line
   in
-  List.iter
-    (fun line ->
-      if not (List.exists (fun device -> is_of device line) taken) then
-        refuse_untaken line ~others:(taken @ others))
-    lines;
-  List.map
-    (fun (device : Taken_device.t) ->
-      match List.find_opt (is_of device) lines with
-      | Some line -> (device.field, request_of lines_of_file device.kind line)
-      | None -> refuse_unstated lines_of_file device)
-    taken
+  let request ((device : Taken_device.t), (line : line Taken_line.t)) =
+    (device.field, request_of stated device.kind line.stated)
+  in
+  List.map request (Taken_line.matched (lines stated) ~taken ~others ~unstated)
 
 (* The name of the setting, by which a product's policy binds it. *)
 let setting_name = "advertisement"
@@ -156,11 +104,7 @@ let settings (lines : Bluetooth_lines.t) ~kinds : Container.need list =
     [ { kind = kind.identification; name = setting_name;
         request = Some (request kind (of_advertisement lines)) } ]
 
-let line_of_field lines_of_file field =
-  let is_its line = String.equal (name_of line) field in
-  Option.bind
-    (List.find_opt is_its (lines lines_of_file))
-    (fun line -> Toml_table.line_of_key (table_of line) field)
+let line_of_field stated = Taken_line.line_of_field (lines stated)
 
 let line_of_settings ({ top; _ } : Bluetooth_lines.t) =
   Toml_table.line_of_key top Bluetooth_lines.key

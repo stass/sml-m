@@ -64,6 +64,7 @@
    %{workspace_root}/basis/kinds/pwm.toml
    %{workspace_root}/basis/kinds/samples.toml
    %{workspace_root}/basis/kinds/spi.toml
+   %{workspace_root}/basis/kinds/store.toml
    %{workspace_root}/basis/kinds/stream.toml
    %{workspace_root}/basis/kinds/temperature.toml))
  (action

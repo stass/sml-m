@@ -36,7 +36,10 @@ let text (manifest : Manifest.t) ~kind_of ~settings ~shared_heap classes =
   let of_field ({ name; _ } : Container.need) =
     match Device_table.line manifest.devices name with
     | Some _ as line -> line
-    | None -> Bluetooth_needs.line_of_field manifest.bluetooth name
+    | None ->
+      (match Bluetooth_needs.line_of_field manifest.bluetooth name with
+       | Some _ as line -> line
+       | None -> Store_needs.line_of_field manifest.store name)
   in
   let of_setting (_ : Container.need) = Bluetooth_needs.line_of_settings manifest.bluetooth in
   let needs = List.concat_map (fun (built : Container.process_class) -> built.needs) classes in

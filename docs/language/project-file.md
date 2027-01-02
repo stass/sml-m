@@ -15,6 +15,7 @@ compiler, says of a wrong one.
 | [Starting again after a mistake](#starting-again-after-a-mistake) | `on_fault` and `on_exit` |
 | [Processes that the program starts](#processes-that-the-program-starts) | `start = 0` and `slots` |
 | [Long messages](#long-messages) | `[app]` |
+| [Kept numbers](#kept-numbers) | `[store]` |
 | [Bluetooth](#bluetooth) | What a phone sees |
 | [What only the board can refuse](#what-only-the-board-can-refuse) | A pin that it has not |
 
@@ -465,6 +466,33 @@ Without the line `writer` says `too long`. Long messages also fill a mailbox soo
 |---|---|---|
 | `max_message_bytes = 1000` | `[app] max_message_bytes is not from 1 to 256` | `max_message_bytes = 256` |
 | `max_message_bytes = 2` | `a value of type string cannot be a message: its smallest value takes 4 bytes, more than the message limit of 2` | `max_message_bytes = 128` |
+
+## Kept numbers
+
+`[store]` has one line for each number that the program [keeps without
+power](every-device.md#a-number-that-stays-without-power). It says what the number is until the program sets it.
+
+```toml
+[store]
+best = 3
+```
+
+```sml
+fun main {best : Store.number} =
+  ( Log.line (Int.toString (Store.get best))
+  ; Store.set (best, 12)
+  ; Log.line (Int.toString (Store.get best)) )
+```
+
+```text
+3
+12
+```
+
+| You wrote in this file | The compiler says | Write |
+|---|---|---|
+| `best = "3"` | `[store] best is not a whole number` | `best = 3` |
+| `best = 3000000000` | `[store] best is not from -2147483648 to 2147483647` | `best = 3` |
 
 ## Bluetooth
 

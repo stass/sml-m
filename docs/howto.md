@@ -585,7 +585,10 @@ M0 in progress (repo + skeletons). Today:
   `[bluetooth]`: `Bluetooth_lines` (`Manifest.read`: the lines alone, each held to
   `spec/bluetooth`) -> `Bluetooth_needs` (against what the entries take: requests, the
   setting, the listing's part); `Project_needs` = the one place that divides an app's devices
-  between the two tables (by kind name). Identifiers `Bluetooth_identifier` (over `Sha1`), the
+  among the tables (by kind name). `[store]`: `Store_lines` -> `Store_needs` (the key = `Sha1` of the
+  project's name, `Toml_table.name_untrusted`, and the value's; held to `spec/store/cases/keys.dl` by
+  `test/test_store_lines.ml`). `Taken_line` = what both share: a line against the fields that entries
+  take, its refusals, a request by parameter names. Identifiers `Bluetooth_identifier` (over `Sha1`), the
   packet whose size is the fit `Bluetooth_advertisement`; both held to `spec/bluetooth/cases` by
   `test/test_bluetooth_lines.ml`, whose first argument is that directory. A new parameter of the
   two kinds = a case of `of_characteristic` / `of_advertisement` (missing: internal error on every
@@ -1935,6 +1938,10 @@ each test's comment names its seed).
   `runtime/test/runner_bluetooth.{h,c}`: the image's requests bind them (settings too), over the
   store of `ports/bluetooth/`, w/ a phone that writes a fixed list, a step behind each `read` or
   `count` (greatest length, none, one byte, two at once); program `device_apps/phone.sml`.
+  Kept values' = `runtime/test/runner_store.{h,c}`: the entry of `ports/store/` over a range that
+  `app_runner`'s last argument, STORE, keeps in a file from run to run; several starts over one
+  file = `kept_over_starts` in `app_differential.ml` (each start: project name, file, program, what
+  it must say), with the game that design 42 prints and the seed `without_names`.
   What a call of an operation costs: `app_runner_counts` prints `started PC COUNT` for each
   instruction, over all processes and restarts (`counted_interp.c`; an instruction in steps
   counts once, by a record of each process), and `cost_of` in `app_differential.ml` takes the
@@ -6155,6 +6162,14 @@ Run from repo root.
   `Rows`. Pages as bytes for a reader + a writer: `spec/rows/cases/heads.dl`,
   `rows.dl`. Range (derived: store's end to the Bluetooth keys) + what may be
   asked of the loader there (`rows_request`) + report line `rows`: `spec/slot`.
+* Store, the kind: `basis/kinds/store.toml` (`Store.number`); the entry `STORE` of any board =
+  `runtime/ports/store/store_devices.{h,c}` (`smlm_store_devices_t`, one a board;
+  `SMLM_STORE_NUMBER_ENTRY` = its row; a port: `_open` before `smlm_start`, `_next` + `smlm_store_ended`
+  until the state leaves READING, then `_next` w/ the time before each `smlm_run`), its unit's check
+  `store_check.{h,c}`. Tests `test_store_devices` (hand-assembled images, seeds
+  `_seed_without_RULE`; values by key; counts). The desk (`posix/board_desk.c`) has it with no memory
+  behind it: nothing is kept on the computer. 12 devices a process (`greatest_needs`), so 17 numbers
+  need two processes.
 * Store, runtime (library `smlm_store`, freestanding, no effect): `runtime/src/store.c` = one snapshot
   (`smlm_store_read` judges, `smlm_store_hand` = a value's entry, `smlm_store_set`,
   `smlm_store_make` = a save's sequence; the host's file uses these alone);

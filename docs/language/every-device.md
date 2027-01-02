@@ -19,6 +19,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Every function of `Color`](#every-function-of-color) | The colors for them |
 | [LEDs in rows and columns](#leds-in-rows-and-columns) | The 25 LEDs of a micro:bit |
 | [The temperature of the chip](#the-temperature-of-the-chip) | `Temperature.sensor` |
+| [A number that stays without power](#a-number-that-stays-without-power) | `Store.number`: a best score, a setting |
 | [Every function of `Bluetooth`](#every-function-of-bluetooth) | Values that a phone reads and writes |
 | [What the compiler refuses](#what-the-compiler-refuses) | What to write in its place |
 
@@ -627,6 +628,24 @@ process of its own that runs `Grid.scan`:
   Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.
 
 **Lesson:** [Reading the chip's temperature](temperature.md).
+
+## A number that stays without power
+
+A `Store.number` is a number that the board has again after it was unplugged, and after you changed the program. Its line
+stands under `[store]` and says what the number is until your program sets it: `best = 0`.
+
+- `Store.get best` is the number.
+- `Store.set (best, 12)` makes it 12. The board writes it down a moment later. A program may set it as often as it
+  likes, but then the board writes less often, and the last few changes may be lost when it is unplugged.
+
+What holds of it:
+
+- **The name keeps it.** The board keeps the number under the name of your project file and its own. Under another name it
+  starts anew, and the old number is there again under the old one. Two projects of one name that both have a `best`
+  share it.
+- **Once it was set, its line no longer counts.** To start anew, set it.
+- **A program has at most 17 of them**, and one process no more than 12 devices in all.
+- **Boards:** none yet, and a computer keeps nothing between two runs.
 
 ## Every function of `Bluetooth`
 

@@ -38,6 +38,10 @@ val judged : (unit -> 'a) -> ('a, refused) result
     no file. *)
 val path : t -> string option
 
+(** The name of that file, without its directory and [.toml], with whatever bytes the
+    system gave: for a digest, and through [shown] for a person. *)
+val name_untrusted : t -> string option
+
 (** [line table] is the line of the header of [table], where the file has it. *)
 val line : t -> int option
 
@@ -104,6 +108,10 @@ val text : t -> string -> string
 val text_or_none : t -> string -> string option
 
 val number : t -> string -> int64
+
+(** [None] for a value that is no integer. *)
+val integer_or_none : t -> string -> int64 option
+
 val flag : t -> string -> bool
 val between : t -> string -> least:int -> most:int -> int
 

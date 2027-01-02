@@ -111,6 +111,7 @@ let manifest = manifest_at "p.toml"
 let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices
 let no_bluetooth = (manifest "").bluetooth
+let no_store = (manifest "").store
 let no_sounds = (manifest "").sounds
 let no_libraries = (manifest "").libraries
 

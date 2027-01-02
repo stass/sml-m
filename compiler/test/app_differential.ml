@@ -5,7 +5,7 @@
    send, what each look-up found, and each process's return or fault.
 
      app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WALKTHROUGH WORK_DIR CONVERTER_DIR SONAR_DIR
-                      CLIMATE_DIR SCREEN_DIR
+                      CLIMATE_DIR SCREEN_DIR STORE_DESIGN
 
    The apps of APPS_DIR (runtime/test/apps/), each a source and its manifest, are among
    them, and those of DEVICE_APPS_DIR (runtime/test/device_apps/), which take a device:
@@ -14,7 +14,9 @@
    programmers, shows (App_programs.of_note), and those of WALKTHROUGH that start
    processes (App_programs.of_walkthrough), and the programs of CONVERTER_DIR
    (examples/dial/), SONAR_DIR (examples/sonar/), CLIMATE_DIR (examples/climate/) and
-   SCREEN_DIR (examples/screen/), which never return: the host stops them. A program runs under each dispatch strategy,
+   SCREEN_DIR (examples/screen/), which never return: the host stops them. The game of
+   STORE_DESIGN, the first program of that file, and programs that keep numbers run one behind
+   another over one memory. A program runs under each dispatch strategy,
    with a collection at every collection point, in large and small grants and in single
    steps, and built with choices of the compiler off. The schedules differ, so what does
    not depend on one is compared between the runs as well. Then each runner with a
@@ -330,11 +332,11 @@ let image_file work_dir image =
 
 let output_limit = 16_000_000
 
-let output_of ~runners ~image run =
+let output_of ?(more = []) ~runners ~image run =
   match
     Spawn.run
       ~program:(Filename.concat runners run.runner)
-      ~arguments:(image :: arguments_of run)
+      ~arguments:((image :: arguments_of run) @ more)
       ~environment:[] ~output_limit ~seconds:60.
   with
   | Ok { ending = Exited 0; output; truncated = false } -> output
@@ -344,7 +346,8 @@ let output_of ~runners ~image run =
       fail "the runner failed: %s" (String.escaped output)
   | Error reason -> fail "the runner cannot start: %s" reason
 
-let recorded ~runners ~image classes run = record_of classes (output_of ~runners ~image run)
+let recorded ?more ~runners ~image classes run =
+  record_of classes (output_of ?more ~runners ~image run)
 
 (* ---- What must hold of a record ---- *)
 
@@ -861,6 +864,20 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
     ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
+
+let a_kept_number =
+  "[store]\nbest = 0\n[[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
+
+let calling_the_store call times =
+  Printf.sprintf
+    "fun go (_, sum, 0) = Process.sleep (Time.fromMilliseconds sum)\n\
+    \  | go (best, sum, left) = go (best, %s, left - 1)\n\
+     fun main ({best : Store.number}, _) = go (best, 0, %d)\n"
+    call times
+
+(* A get and a set of a kept number are a call of the board's each. *)
+let store_costs =
+  [ ("sum + Store.get best", nothing); ("(Store.set (best, left); sum)", nothing) ]
 
 let calling_a_loudspeaker call times =
   Printf.sprintf
@@ -1561,6 +1578,7 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:a_stepper ~program:calling_a_stepper stepper_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   costs_hold ~runners ~work_dir ~project:a_loudspeaker ~program:calling_a_loudspeaker sound_costs;
+  costs_hold ~runners ~work_dir ~project:a_kept_number ~program:calling_the_store store_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in
   let hold ?builds program costs fate =
     costs_hold ?builds ~runners ~work_dir ~project:a_part ~program:(program fate) costs
@@ -1748,6 +1766,130 @@ let text_faults_are_caught ~runners ~work_dir =
     [ ("byte_short", true); ("first_speaks", true); ("cut_anywhere", true);
       ("said_where_kept", false) ]
 
+(* ---- Values that are kept ---- *)
+
+(* A start of a board: the project by its name, its file and its program; the hands on
+   its button; when the host stops it; and the lines that it must say, no more. *)
+type start = {
+  project : string;
+  file : string;
+  text : string;
+  hands : string;
+  stop : int option;
+  lines : string list;
+}
+
+(* A program that takes the numbers of [stated], each a name with its first value, says
+   what each is, and then sets those of [sets]. *)
+let keeper project stated ?(sets = []) lines =
+  let names = List.map fst stated in
+  let says name = Printf.sprintf "Log.line (\"%s \" ^ Int.toString (Store.get %s))" name name in
+  let to_set (name, number) = Printf.sprintf "Store.set (%s, %d)" name number in
+  { project;
+    file = "[store]\n" ^ String.concat "" (List.map (fun (name, first) -> Printf.sprintf "%s = %d\n" name first) stated);
+    text =
+      Printf.sprintf "fun main {%s} = (%s)\n"
+        (String.concat ", " (List.map (fun name -> name ^ " : Store.number") names))
+        (String.concat "; " (List.map says names @ List.map to_set sets));
+    hands = ""; stop = None; lines }
+
+(* The first block of each language in the design, which are the game's. *)
+let game_of design ~first ~hands lines =
+  let block language =
+    let opening = "\n```" ^ language ^ "\n" in
+    match Str.search_forward (Str.regexp_string opening) design 0 with
+    | exception Not_found -> fail "the design shows no %s" language
+    | at ->
+        let from = at + String.length opening in
+        String.sub design from (Str.search_forward (Str.regexp_string "```") design from - from)
+  in
+  { project = "presses";
+    file = Str.global_replace (Str.regexp "best = 0") ("best = " ^ string_of_int first) (block "toml");
+    text = block "sml"; hands; stop = Some 7000; lines }
+
+(* Each list is one memory.  What a start must say follows from the lines of the starts
+   before it. *)
+let kept_over_starts design =
+  let game = game_of design in
+  let edited start = { start with text = "(* Another comment. *)\n" ^ start.text } in
+  let trip = keeper "trip" in
+  [ ( "the game",
+      [ game ~first:0 ~hands:"1:9,9,9,9,9,9" [ "presses 3, best 3" ];
+        game ~first:0 ~hands:"1:9,9" [ "presses 1, best 3" ];
+        edited (game ~first:50 ~hands:"1:9,9" [ "presses 1, best 3" ]) ] );
+    ( "a first value",
+      [ trip [ ("far", 5) ] [ "far 5" ]; trip [ ("far", 6) ] ~sets:[ ("far", 6) ] [ "far 6" ];
+        trip [ ("far", 7) ] [ "far 6" ] ] );
+    ( "names",
+      [ trip [ ("far", 1) ] ~sets:[ ("far", 10) ] [ "far 1" ];
+        trip [ ("wide", 2) ] ~sets:[ ("wide", 20) ] [ "wide 2" ];
+        keeper "walk" [ ("far", 3) ] ~sets:[ ("far", 30) ] [ "far 3" ];
+        trip [ ("far", 1) ] [ "far 10" ];
+        trip [ ("wide", 2); ("far", 1) ] [ "wide 20"; "far 10" ];
+        keeper "walk" [ ("far", 3) ] [ "far 30" ] ] );
+    ( "two projects of one name",
+      [ trip [ ("far", 1); ("both", 0) ] ~sets:[ ("far", 11); ("both", 1) ] [ "far 1"; "both 0" ];
+        trip [ ("near", 4); ("both", 0) ] ~sets:[ ("near", 40); ("both", 2) ] [ "near 4"; "both 1" ];
+        trip [ ("far", 1); ("both", 0) ] [ "far 11"; "both 2" ];
+        trip [ ("near", 4); ("both", 0) ] [ "near 40"; "both 2" ] ] ) ]
+
+let program_of_start { project; file; text; _ } =
+  match Manifest.read ~path:(project ^ ".toml") file with
+  | Error { Toml_table.text; _ } -> fail "%s" text
+  | Ok manifest -> { App_programs.name = project; manifest; text; settled = []; shows = [] }
+
+(* The image of a program whose keys are those of its values' names left out. *)
+let without_names { project; _ } (program : App_programs.t) image =
+  let rekeyed image ({ name; _ } : Store_lines.number) =
+    let key = Str.regexp_string (Store_needs.key ~project name) in
+    Str.global_substitute key (fun _ -> Store_needs.key ~project "") image
+  in
+  let image = List.fold_left rekeyed image program.manifest.store.numbers in
+  let sum_at = Image.header_crc32.offset in
+  let summed = Bytes.of_string image in
+  Bytes.set_int32_le summed sum_at 0l;
+  Bytes.set_int32_le summed sum_at (Container.crc32 (Bytes.to_string summed));
+  Bytes.to_string summed
+
+(* Runs the starts of a list one behind another over one memory. *)
+let keeps ?(altered = fun _ _ image -> image) ~runners ~work_dir run starts =
+  let memory = Filename.concat work_dir "kept.range" in
+  if Sys.file_exists memory then Sys.remove memory;
+  List.iteri
+    (fun index ({ hands; stop; lines; _ } as start) ->
+      let program = program_of_start start in
+      match build Driver.chosen program with
+      | Not_built text -> fail "start %d: not built: %s" index text
+      | Image bytes ->
+          let image = image_file work_dir (altered start program bytes) in
+          let record =
+            recorded ~more:[ hands; ""; memory ] ~runners ~image program.manifest.classes { run with stop }
+          in
+          judged (evaluated program) record;
+          let acts = List.map (fun { event; _ } -> App_run.describe_event event) record.lines in
+          let found = List.filter (contains ~part:" says ") acts in
+          let expected = List.map (Printf.sprintf "says %S") lines in
+          if not (List.equal (fun act part -> contains ~part act) found expected) then
+            fail "start %d: %s: not %s" index (String.concat "; " found) (String.concat "; " expected))
+    starts
+
+let values_are_kept ~runners ~work_dir design =
+  let lists = kept_over_starts design in
+  List.iter
+    (fun (what, starts) ->
+      List.iter
+        (fun run ->
+          try keeps ~runners ~work_dir run starts
+          with Failed text -> fail "%s, %s: %s" what (run_text run) text)
+        runs)
+    lists;
+  (* The seed: a key made without the value's name. *)
+  (match keeps ~altered:without_names ~runners ~work_dir (List.hd runs) (List.assoc "names" lists) with
+   | () -> fail "keys without the values' names are not caught"
+   | exception Failed text when contains ~part:"says \"wide 10\": not" text -> ());
+  Printf.printf "app_differential: what %d programs keep is theirs in the next start\n%!"
+    (List.fold_left (fun sum (_, starts) -> sum + List.length starts) 0 lists)
+
 (* ---- The seeded faults ---- *)
 
 let seeds =
@@ -1883,6 +2025,7 @@ let () =
   (try screens_keep_two_words ~runners ~work_dir with Failed text -> failed "screens" text);
   (try sounds_are_read_in_place ~runners ~work_dir with Failed text -> failed "sounds" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
+  (try values_are_kept ~runners ~work_dir (read_file Sys.argv.(11)) with Failed text -> failed "kept values" text);
   (try
      texts_are_said ~runners ~work_dir;
      text_faults_are_caught ~runners ~work_dir

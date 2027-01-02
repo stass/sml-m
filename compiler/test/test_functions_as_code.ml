@@ -1398,7 +1398,7 @@ let refused_by_the_stack () =
       (String.concat " + " names)
   in
   let manifest : Manifest.t =
-    { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table; classes = [ {
+    { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; store = App_fixture.no_store; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table; classes = [ {
       name = "app";
       entry = { qualifiers = []; name = "main" };
       start = 1;

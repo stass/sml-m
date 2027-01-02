@@ -6,8 +6,9 @@
 
 /*
  * The devices of the runners: one for each need of the image, bound to it, so
- * an app runs with as many as it asks for, but for those of Bluetooth, which the
- * image's requests bind and check as on a board (runner_bluetooth.h).  Their
+ * an app runs with as many as it asks for, but for those of Bluetooth and the kept
+ * values, which the image's requests bind and check as on a board (runner_bluetooth.h,
+ * runner_store.h).  Their
  * driver keeps little and has no clock.  A strip has four pixels, and its frame is
  * on the wire until a call is refused for it.  The strip at RUNNER_PANEL is a panel,
  * which has as many pixels as its line states and is never busy.  A button is pressed
@@ -44,7 +45,9 @@
 /* Where a project file puts the panel of color LEDs. */
 #define	RUNNER_PANEL	"HUB75"
 
-enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2, RUNNER_PADS = 5 };
+enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2,
+	RUNNER_REQUESTED_ENTRIES = RUNNER_BLUETOOTH_ENTRIES + 1,
+	RUNNER_PADS = 5 };
 
 typedef struct {
 	uint32_t	slot;		/* of the holder */
@@ -67,9 +70,9 @@ typedef struct {
 	 * The bound ones, those that a request may name, and the pads of the SPI
 	 * parts and of a line of pulses.
 	 */
-	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES +
+	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_REQUESTED_ENTRIES +
 				    RUNNER_PADS];
-	uint32_t		entries[RUNNER_BLUETOOTH_ENTRIES];
+	uint32_t		entries[RUNNER_REQUESTED_ENTRIES];
 	smlm_board_t		board;
 	char			names[RUNNER_DEVICES][12];
 	runner_device_state_t	states[RUNNER_DEVICES];

@@ -14,6 +14,7 @@
 #include "engine.h"
 #include "engine_start.h"
 #include "runner_devices.h"
+#include "runner_store.h"
 #include "smlm_isa.h"
 #include "smlmicro.h"
 #include "section_file.h"
@@ -117,6 +118,7 @@ engine_start(const section_file_t *file, uint32_t options,
 		free(arena.base);
 		return (RUNNER_FAILED);
 	}
+	runner_store_begin(RUNNER_TICK_HZ);
 	err = smlm_load(e, &image, &devices.policy, NULL);
 	if (err != SMLM_OK || smlm_start(e) != SMLM_OK) {
 		free(arena.base);
