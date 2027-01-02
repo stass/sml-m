@@ -252,6 +252,8 @@ smlm run
 
 When the snake bites itself, the number of its apples goes by and the next game begins. [The page on
 games](language/games.md#the-snake-on-a-microbit) tells how it is made. Nobody has played it on a board yet.
+[Snake on a micro:bit](tutorials/snake-on-a-microbit.md) makes such a game step by step, with the board drawn in the
+page.
 
 ## Blink an LED at ring 0
 

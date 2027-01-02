@@ -8,7 +8,10 @@ item(id: :led_screens_unseen, title: "No LED has shown a picture of Screen.grid 
     (its changes for that size: ON_A_PANEL in compiler/test/end_to_end/libraries.rb), with the time of the
     first frame and of one that moves, once a firmware drives the panel for programs; and examples/snake_leds
     (plan row L6.5) played by a person for a minute on a micro:bit V2: whether A and B answer at once, whether
-    the blinking apple is told from the snake, whether the pace is right, and the time of a frame. What is found
+    the blinking apple is told from the snake, whether the pace is right, and the time of a frame. The same of the last step of
+    docs/tutorials/snake-on-a-microbit.md, which hears its buttons in a process of their own and whose
+    snake goes on each 400 ms: also whether two presses one behind the other are two turns, and whether
+    the buttons' bounces ever are. Its page says that nobody has played it on a board. What is found
     goes to the records repo and to designs 46 and 50.
     Of examples/roll on a micro:bit V2 (plan L6.11), played by hand for some minutes: whether the marble rolls
     to the edge that is lowest, on both axes; the time of a frame, with its reading of the sensor; whether

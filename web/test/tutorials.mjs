@@ -36,6 +36,7 @@ mkdirSync(WORK, { recursive: true });
 const tutorials = pages.filter(({ board }) => board !== undefined).map((page) => ({ page, steps: stepsOf(page) }));
 const allSteps = tutorials.flatMap(({ page, steps }) => steps.map((step, i) => ({ ...step, page, number: i + 1 })));
 const [HELD, SWITCHED] = allSteps.filter(({ page }) => page.file === "docs/tutorials/a-button-and-a-light.md");
+const TURNED = allSteps.find(({ name }) => name === "tutorials/snake-on-a-microbit/3/snake");
 
 // What the page's code makes of a board's drawing, and how that is a file as it stands.
 const allInSvg = (made) => (root, over) => ({ picture: made(root, over), fileNow: () => drawnAlone(root.querySelector("svg")) });
@@ -57,12 +58,18 @@ function pictureIn(at, board) {
   return BOARDS[board](elementOf(drawn), { buttons: [new Stand(), new Stand()], potentiometer: new Stand() });
 }
 
-// Holds what a device shows to what a play has of it: a number, or the colors of some LEDs of a
-// panel.
+// Holds what a device shows to what a play has of it: a number, the colors of some LEDs of a
+// panel, or the rows of a board's own LEDs.
 function holds(reading, expected, place) {
   if (typeof expected === "number") {
     // A frame sees some periods of a wave and a part of one.
     return assert.ok(Math.abs((reading ?? 0) - expected) < 0.01, `${place} shows ${reading ?? 0}, not ${expected}`);
+  }
+  if (Array.isArray(expected)) {
+    const { matrixRows, matrixColumns } = constants;
+    const lit = (row, column) => (reading?.[3 * (matrixColumns * row + column)] > 0 ? "1" : "0");
+    const rows = Array.from({ length: matrixRows }, (_, row) => Array.from({ length: matrixColumns }, (_, column) => lit(row, column)).join(""));
+    return assert.deepEqual(rows, expected, place);
   }
   for (const [led, color] of Object.entries(expected)) {
     const [column, row] = led.split(" ").map(Number);
@@ -200,6 +207,8 @@ test("a step that does something else, or whose picture is of another run, is fo
   };
   const forgets = changed(SWITCHED, "program", "then not lit", "then lit");
   await assert.rejects(async () => played(forgets, await builtOf(forgets)), /2\/light at 600 ms: lamp/);
+  const turnsWrong = changed(TURNED, "program", "SOME Left) = (dy, ~dx)", "SOME Left) = (~dy, dx)");
+  await assert.rejects(async () => played(turnsWrong, await builtOf(turnsWrong)), /3\/snake at 700 ms: col1/);
   // It does all that is to be seen, and then ends by a mistake.
   const ends = changed(SWITCHED, "program", "if Button.pressed state then", "if Button.pressed state andalso lit then General.unreachable () else if Button.pressed state then");
   await assert.rejects(async () => played(ends, await builtOf(ends)), /the board tells of a mistake/);

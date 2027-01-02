@@ -166,7 +166,7 @@ test("the site is within its budget of bytes, and a module without its optimizat
   assert.deepEqual(over("pico.wasm"), ["the first screen", "all for the first board", ...tutorials]);
   assert.deepEqual(over("page_compiler.js"), ["all for the first board"]);
   assert.deepEqual(over("interstate75w.wasm"), ["what interstate75w adds", "tutorials/asteroids-style-game/index.html with its board"]);
-  assert.deepEqual(over("microbit.wasm"), ["what microbit adds"]);
+  assert.deepEqual(over("microbit.wasm"), ["what microbit adds", "tutorials/snake-on-a-microbit/index.html with its board"]);
 });
 
 test("the page's foot leads to every notice that the site has", () => {

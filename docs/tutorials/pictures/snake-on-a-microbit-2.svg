@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="262" viewBox="0 0 336 262">
+<style>
+:root { --sun: #FFCE4A; --pale: #FFE7A3; --red: #F83B1D; --ink: #14110C; --note: #6A5312; }
+svg { fill: var(--ink); }
+.red { fill: var(--red); }
+svg:root { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 62%; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.usb { fill: var(--pale); }
+.pad, .silk { fill: var(--sun); }
+.usb { stroke: var(--ink); stroke-width: 1.6; }
+.silk.name { font: 900 13px Shoulders, Impact, sans-serif; }
+.lamp { fill: none; stroke: var(--sun); stroke-width: 1.1; }
+.finger text { font-weight: 700; }
+.face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
+.letter { font: 900 22px Shoulders, Impact, sans-serif; }
+[data-part=button] .cap { fill: var(--red); }
+</style>
+<rect x="0" y="0" width="336" height="262" fill="var(--sun)"/>
+<g class="face">
+<rect class="usb" x="154" y="0" width="28" height="14"></rect>
+<rect class="pcb" x="1" y="7" width="334" height="235" rx="13"></rect>
+<rect class="pcb" x="1" y="202" width="334" height="60"></rect>
+<g data-part="matrix"><rect class="lamp" x="97.5" y="24.5" width="21" height="21"></rect><rect class="lamp" x="127.5" y="24.5" width="21" height="21"></rect><rect class="lamp" x="157.5" y="24.5" width="21" height="21"></rect><rect class="lamp" x="187.5" y="24.5" width="21" height="21"></rect><rect class="lamp" x="217.5" y="24.5" width="21" height="21"></rect></g>
+<g data-part="matrix"><rect class="lamp" x="97.5" y="54.5" width="21" height="21"></rect><rect class="lamp" x="127.5" y="54.5" width="21" height="21"></rect><rect class="lamp" x="157.5" y="54.5" width="21" height="21"></rect><rect class="lamp" x="187.5" y="54.5" width="21" height="21"></rect><rect class="lamp" x="217.5" y="54.5" width="21" height="21"></rect></g>
+<g data-part="matrix"><rect class="lamp" x="97.5" y="84.5" width="21" height="21"></rect><rect class="lamp" x="127.5" y="84.5" width="21" height="21"></rect><rect class="lamp" x="157.5" y="84.5" width="21" height="21"></rect><rect class="lamp" x="187.5" y="84.5" width="21" height="21"></rect><rect class="lamp" x="217.5" y="84.5" width="21" height="21"></rect><g class="glow" opacity="1"><rect class="red" x="217.5" y="84.5" width="21" height="21"></rect></g></g>
+<g data-part="matrix"><rect class="lamp" x="97.5" y="114.5" width="21" height="21"></rect><rect class="lamp" x="127.5" y="114.5" width="21" height="21"></rect><rect class="lamp" x="157.5" y="114.5" width="21" height="21"></rect><rect class="lamp" x="187.5" y="114.5" width="21" height="21"></rect><rect class="lamp" x="217.5" y="114.5" width="21" height="21"></rect></g>
+<g data-part="matrix"><rect class="lamp" x="97.5" y="144.5" width="21" height="21"></rect><rect class="lamp" x="127.5" y="144.5" width="21" height="21"></rect><rect class="lamp" x="157.5" y="144.5" width="21" height="21"></rect><rect class="lamp" x="187.5" y="144.5" width="21" height="21"></rect><rect class="lamp" x="217.5" y="144.5" width="21" height="21"></rect></g>
+<g data-part="button"><rect class="body" x="19" y="67" width="56" height="56"></rect><circle class="cap" cx="47" cy="95" r="21"></circle><text class="silk letter" x="47" y="50" font-size="22">A</text></g>
+<g data-part="button"><rect class="body" x="261" y="67" width="56" height="56"></rect><circle class="cap" cx="289" cy="95" r="21"></circle><text class="silk letter" x="289" y="50" font-size="22">B</text></g>
+<text class="silk name" x="168" y="192" font-size="13">BBC micro:bit V2</text>
+<g class="finger"><rect class="pad" x="7.0000000000000275" y="214" width="8.4" height="48"></rect><text x="11.200000000000028" y="235" font-size="5.4" transform="rotate(-90 11.200000000000028 235)">P3</text></g>
+<g class="finger"><rect class="pad" x="16.400000000000027" y="214" width="26" height="48"></rect><circle class="bore" cx="29.400000000000027" cy="229" r="8"></circle><text class="" x="29.400000000000027" y="247" font-size="9">0</text></g>
+<g class="finger"><rect class="pad" x="43.40000000000003" y="214" width="8.4" height="48"></rect><text x="47.60000000000003" y="235" font-size="5.4" transform="rotate(-90 47.60000000000003 235)">P4</text></g>
+<g class="finger"><rect class="pad" x="52.800000000000026" y="214" width="8.4" height="48"></rect><text x="57.00000000000003" y="235" font-size="5.4" transform="rotate(-90 57.00000000000003 235)">P5</text></g>
+<g class="finger"><rect class="pad" x="62.20000000000002" y="214" width="8.4" height="48"></rect><text x="66.40000000000002" y="235" font-size="5.4" transform="rotate(-90 66.40000000000002 235)">P6</text></g>
+<g class="finger"><rect class="pad" x="71.60000000000002" y="214" width="8.4" height="48"></rect><text x="75.80000000000003" y="235" font-size="5.4" transform="rotate(-90 75.80000000000003 235)">P7</text></g>
+<g class="finger"><rect class="pad" x="81.00000000000003" y="214" width="26" height="48"></rect><circle class="bore" cx="94.00000000000003" cy="229" r="8"></circle><text class="" x="94.00000000000003" y="247" font-size="9">1</text></g>
+<g class="finger"><rect class="pad" x="108.00000000000003" y="214" width="8.4" height="48"></rect><text x="112.20000000000003" y="235" font-size="5.4" transform="rotate(-90 112.20000000000003 235)">P8</text></g>
+<g class="finger"><rect class="pad" x="117.40000000000003" y="214" width="8.4" height="48"></rect><text x="121.60000000000004" y="235" font-size="5.4" transform="rotate(-90 121.60000000000004 235)">P9</text></g>
+<g class="finger"><rect class="pad" x="126.80000000000003" y="214" width="8.4" height="48"></rect><text x="131.00000000000003" y="235" font-size="5.4" transform="rotate(-90 131.00000000000003 235)">P10</text></g>
+<g class="finger"><rect class="pad" x="136.20000000000005" y="214" width="8.4" height="48"></rect><text x="140.40000000000003" y="235" font-size="5.4" transform="rotate(-90 140.40000000000003 235)">P11</text></g>
+<g class="finger"><rect class="pad" x="145.60000000000005" y="214" width="8.4" height="48"></rect><text x="149.80000000000004" y="235" font-size="5.4" transform="rotate(-90 149.80000000000004 235)">P12</text></g>
+<g class="finger"><rect class="pad" x="155.00000000000006" y="214" width="26" height="48"></rect><circle class="bore" cx="168.00000000000006" cy="229" r="8"></circle><text class="" x="168.00000000000006" y="247" font-size="9">2</text></g>
+<g class="finger"><rect class="pad" x="182.00000000000006" y="214" width="8.4" height="48"></rect><text x="186.20000000000005" y="235" font-size="5.4" transform="rotate(-90 186.20000000000005 235)">P13</text></g>
+<g class="finger"><rect class="pad" x="191.40000000000006" y="214" width="8.4" height="48"></rect><text x="195.60000000000005" y="235" font-size="5.4" transform="rotate(-90 195.60000000000005 235)">P14</text></g>
+<g class="finger"><rect class="pad" x="200.80000000000007" y="214" width="8.4" height="48"></rect><text x="205.00000000000006" y="235" font-size="5.4" transform="rotate(-90 205.00000000000006 235)">P15</text></g>
+<g class="finger"><rect class="pad" x="210.20000000000007" y="214" width="8.4" height="48"></rect><text x="214.40000000000006" y="235" font-size="5.4" transform="rotate(-90 214.40000000000006 235)">P16</text></g>
+<g class="finger"><rect class="pad" x="219.60000000000008" y="214" width="8.4" height="48"></rect><text x="223.80000000000007" y="235" font-size="5.4" transform="rotate(-90 223.80000000000007 235)">3V</text></g>
+<g class="finger"><rect class="pad" x="229.00000000000009" y="214" width="26" height="48"></rect><circle class="bore" cx="242.00000000000009" cy="229" r="8"></circle><text class="" x="242.00000000000009" y="247" font-size="9">3V</text></g>
+<g class="finger"><rect class="pad" x="256.0000000000001" y="214" width="8.4" height="48"></rect><text x="260.2000000000001" y="235" font-size="5.4" transform="rotate(-90 260.2000000000001 235)">3V</text></g>
+<g class="finger"><rect class="pad" x="265.4000000000001" y="214" width="8.4" height="48"></rect><text x="269.6000000000001" y="235" font-size="5.4" transform="rotate(-90 269.6000000000001 235)">P19</text></g>
+<g class="finger"><rect class="pad" x="274.80000000000007" y="214" width="8.4" height="48"></rect><text x="279.00000000000006" y="235" font-size="5.4" transform="rotate(-90 279.00000000000006 235)">P20</text></g>
+<g class="finger"><rect class="pad" x="284.20000000000005" y="214" width="8.4" height="48"></rect><text x="288.40000000000003" y="235" font-size="5.4" transform="rotate(-90 288.40000000000003 235)">GND</text></g>
+<g class="finger"><rect class="pad" x="293.6" y="214" width="26" height="48"></rect><circle class="bore" cx="306.6" cy="229" r="8"></circle><text class="" x="306.6" y="247" font-size="9">GND</text></g>
+<g class="finger"><rect class="pad" x="320.6" y="214" width="8.4" height="48"></rect><text x="324.8" y="235" font-size="5.4" transform="rotate(-90 324.8 235)">GND</text></g>
+</g>
+</svg>

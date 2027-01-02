@@ -28,6 +28,7 @@ Run. You need no board to begin.
 - [A room thermometer](tutorials/room-thermometer.md): a DHT11 and a small OLED screen, in five steps.
 - [An Asteroids-style game](tutorials/an-asteroids-style-game.md) on a panel of 64 by 32 color LEDs, in six steps, each
   of which you can play.
+- [Snake on a micro:bit](tutorials/snake-on-a-microbit.md), on its own 25 LEDs and with its two buttons, in five steps.
 
 ## Games
 

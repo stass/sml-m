@@ -492,6 +492,9 @@ no sound, since programs cannot use that board's speaker yet.
 - **The snake is slower.** It goes on after twelve frames, since there are only five LEDs to a side.
 - **`Grid.scroll` shows how many apples it ate.** The letters of `Screen.print` are too high for these LEDs.
 
+[Snake on a micro:bit](../tutorials/snake-on-a-microbit.md) makes this game from nothing, in five steps that run in the
+page.
+
 ## A game with one button and a buzzer
 
 In [`examples/gaps`](../../examples/gaps/gaps.sml) a flier falls, and each press of the one button lifts

@@ -4,7 +4,8 @@
 // parts then show, in the order of time, each row with its thousandths of a second since the
 // start.  A device is called as the step's project file calls it.  A light shows the share
 // of its brightness, from 0 to 1, and a panel the colors of some of its LEDs, each by its
-// place from the left and from the top: { "35 16": WHITE }.
+// place from the left and from the top: { "35 16": WHITE }.  The LEDs in rows and columns of
+// a board are called as the first of their pins, with 1 for a lit one: ["00100", ...].
 //
 //	[MS, does, DEVICE, WHAT, VALUE]     WHAT as spec/page has it
 //	[MS, sees, { DEVICE: READING }]
@@ -23,6 +24,17 @@ const BROWN = [100, 60, 25];
 const YELLOW = [160, 130, 0];
 const GREEN = [0, 110, 0];
 const DARK = [0, 0, 0];
+
+// What a hand does in the last two steps of the snake.  It takes three apples, which lie at the
+// same places in each play, since each has the same chance.  It leads the snake of four once
+// round a square, where its head follows its tail.  Then it takes a fourth apple, and the snake
+// bites itself.
+const taps = (...hits) => hits.flatMap(([ms, button]) => [[ms, does, button, "pressed", 1], [ms + 60, does, button, "pressed", 0]]);
+const THREE_APPLES = taps([200, "a"], [750, "a"], [1700, "a"], [3100, "a"], [3250, "a"], [3800, "b"]);
+const FOLLOWS_ITS_TAIL = taps([4050, "b"], [4250, "b"], [4450, "b"], [4650, "b"]);
+const BITES = taps([4900, "a"], [5450, "a"], [5600, "a"], [5750, "a"]);
+// Two turns in each five LEDs lead a snake of any length over all 25, again and again.
+const OVER_ALL_LEDS = Array.from({ length: 40 }, (_, i) => 9400 + 1600 * i).flatMap((ms) => taps([ms, "b"], [ms + 200, "a"]));
 
 export const plays = {
   "tutorials/a-button-and-a-light/1/light": [
@@ -113,6 +125,63 @@ export const plays = {
     [4450, pictured],
     [5650, sees, { red: 0, green: 1 }],
     [6000, sees, { red: 1, green: 0 }],
+  ],
+  "tutorials/snake-on-a-microbit/1/snake": [
+    [200, sees, { col1: ["00000", "00000", "00100", "00000", "00000"] }],
+    [200, pictured],
+  ],
+  "tutorials/snake-on-a-microbit/2/snake": [
+    [200, sees, { col1: ["00000", "00000", "00100", "00000", "00000"] }],
+    [600, sees, { col1: ["00000", "00000", "00010", "00000", "00000"] }],
+    [1000, sees, { col1: ["00000", "00000", "00001", "00000", "00000"] }],
+    [1000, pictured],
+    [1400, sees, { col1: ["00000", "00000", "10000", "00000", "00000"] }],
+  ],
+  // A turns it up at once.  Then the two are pressed together, and both count: up to the left
+  // and up again.
+  "tutorials/snake-on-a-microbit/3/snake": [
+    [600, does, "a", "pressed", 1],
+    [700, sees, { col1: ["00000", "00010", "00000", "00000", "00000"] }],
+    [700, pictured],
+    [750, does, "a", "pressed", 0],
+    [1200, sees, { col1: ["00010", "00000", "00000", "00000", "00000"] }],
+    [1250, does, "a", "pressed", 1],
+    [1250, does, "b", "pressed", 1],
+    [1350, sees, { col1: ["00000", "00000", "00000", "00000", "00100"] }],
+    [1350, does, "a", "pressed", 0],
+    [1350, does, "b", "pressed", 0],
+    [1800, sees, { col1: ["00000", "00000", "00000", "00100", "00000"] }],
+    [1900, does, "b", "pressed", 1],
+    [2000, sees, { col1: ["00000", "00000", "00000", "00010", "00000"] }],
+  ],
+  // Three apples make a snake of four, and a fourth apple is lit.
+  "tutorials/snake-on-a-microbit/4/snake": [
+    [150, sees, { col1: ["10000", "00000", "00100", "00000", "00000"] }],
+    ...THREE_APPLES,
+    [3930, sees, { col1: ["10000", "00000", "11000", "10000", "10000"] }],
+    [3930, pictured],
+    ...FOLLOWS_ITS_TAIL,
+    ...BITES,
+    // It lies over itself, and goes on.  The apple is lit, and then dark.
+    [6300, sees, { col1: ["11000", "11100", "00001", "00000", "00000"] }],
+    [6480, sees, { col1: ["11000", "11100", "00000", "00000", "00000"] }],
+  ],
+  // The same hand.  The bite ends the game, and the number 4 goes by.  Two presses after it do
+  // not turn the next snake.  That one fills the LEDs, which ends its game too, and the 2 of its
+  // 24 apples is seen.
+  "tutorials/snake-on-a-microbit/5/snake": [
+    ...THREE_APPLES,
+    ...FOLLOWS_ITS_TAIL,
+    ...BITES,
+    [6100, sees, { col1: ["11000", "11000", "00000", "00000", "00000"] }],
+    ...taps([6300, "a"], [7100, "b"]),
+    [7510, sees, { col1: ["10010", "10010", "11110", "00010", "00010"] }],
+    [7510, pictured],
+    [8500, sees, { col1: ["00000", "00000", "00100", "00000", "00000"] }],
+    [8900, sees, { col1: ["00000", "00000", "00010", "00000", "00000"] }],
+    ...OVER_ALL_LEDS,
+    [72900, sees, { col1: ["11111", "11111", "11111", "11111", "11111"] }],
+    [74160, sees, { col1: ["11100", "00010", "01100", "10000", "11110"] }],
   ],
   "tutorials/room-thermometer/1/room": [
     [500, pictured],

@@ -34,7 +34,7 @@
 .lamp { fill: none; stroke: var(--sun); stroke-width: 1.1; }
 .finger text { font-weight: 700; }
 .face .body { fill: none; stroke: var(--sun); stroke-width: 1.6; }
-.letter { font: 900 22px Shoulders; }
+.letter { font: 900 22px Shoulders, Impact, sans-serif; }
 
 [data-part=button] .cap { fill: var(--red); }
 [data-part=button].down .cap { fill: var(--pale); r: 6.2px; }
@@ -44,7 +44,7 @@
 .hand { fill: none; stroke: var(--red); stroke-width: 5; }
 [data-part=buzzer] .ring { fill: none; stroke: var(--sun); stroke-width: 1.1; }
 .mouth, .pitch, .hertz { fill: var(--sun); }
-.pitch { font: 900 17px Shoulders; }
+.pitch { font: 900 17px Shoulders, Impact, sans-serif; }
 .wave { fill: none; stroke: var(--red); stroke-width: 3; }
 .slot { fill: var(--sun); }
 .plate { fill: var(--red); }

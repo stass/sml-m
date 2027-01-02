@@ -205,6 +205,11 @@ const tutorials: readonly Page[] = [
     description: "Make a game on an RGB LED matrix in six steps: a ship that turns and drifts, rocks that break, shots and a score. You play and change each step in the page.",
   },
   {
+    file: "docs/tutorials/snake-on-a-microbit.md", at: "tutorials/snake-on-a-microbit/", board: "microbit",
+    title: "Snake on a micro:bit: a game on its 25 LEDs, in your browser",
+    description: "Make the game of Snake on a BBC micro:bit V2 in five steps, with its own LEDs and buttons and nothing to wire. You play and change each step in the page.",
+  },
+  {
     file: "docs/language/games.md", at: "tutorials/small-games/",
     title: "Make a small game on an OLED screen, step by step",
     description: "Build a game with a ball and a bat in four steps, then a snake, a ship among rocks, a road race and more, on a Raspberry Pi Pico, a micro:bit or a T-Deck.",
