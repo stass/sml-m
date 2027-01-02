@@ -294,7 +294,7 @@ Both were made small and measured in `records:research/2027-01-01-lc3-and-opus-m
 | Which part, and of how many | 2 | For a voice. 0 of 1 for the others |
 | Content | 0 to 124 | |
 
-`spec/bluetooth` has the identifier, the forms and every number of this section. The identifier is drawn and no name derives it, and no program can advertise under it, as with those of a firmware's console (section 31). **It costs nothing and asks nobody.** A short identifier or a company's number would leave more room: the first is for members of the Bluetooth SIG against a payment, the second for members [A15] [R7].
+`spec/bluetooth` has the identifier, the forms with what the content of each is, and every number of this section. The identifier is drawn and no name derives it, and no program can advertise under it, as with those of a firmware's console (section 31). **It costs nothing and asks nobody.** A short identifier or a company's number would leave more room: the first is for members of the Bluetooth SIG against a payment, the second for members [A15] [R7].
 
 **Why the longer form.** An advertisement of the older form has 31 bytes, of which the identifier leaves 13: behind our eight a text of five letters, and a voice would need some twenty-five packets for each block. With the longer one a text may have 124 bytes and a block of a voice is one packet. The pinned Zephyr sends up to 191 bytes so. More than that is a chain of packets, which it calls experimental [A11], and nothing here needs one.
 
@@ -320,7 +320,7 @@ radio = { at = "RADIO", group = 7 }
 
 `radio = "RADIO"` is group 0. There is no channel to choose, since Bluetooth has its own, and no power: the boards send at 0 dBm and 1 Mbit a second, which every Bluetooth of this form hears and which reaches farthest without a slower one.
 
-Its kind is `Packet.messages`, with a fill that sends and a take. Its place has room for eight messages in and two out. Its one end is `drain`, by section 13's rule: what was accepted is still sent, or given up where the radio refuses it for a second, so the end comes. What came and was not taken is dropped, with the numbers that were heard. The next holder finds an empty room. A message comes at the moment in which Zephyr tells the driver of it, so one that was on its way through Zephyr at an end is the next holder's first, and not the last one's.
+Its kind is `Packet.messages`, with a fill that sends and a take. Its place has room for eight messages in and two out. Its one end is `drain`, by section 13's rule: what was accepted is still sent, or given up where the radio refuses it for a second, so the end comes. What came and was not taken is dropped, with the numbers that were heard. The next holder finds an empty room, and its messages go out behind those of the last one. A message comes at the moment in which Zephyr tells the driver of it, so one that was on its way through Zephyr at an end is the next holder's first, and not the last one's.
 
 **Listening is the unit's, and not the holder's.** The receiver is on while anybody holds messages or voices. So a program's process for texts that ends takes nothing from its process for voices, and its reset touches its own room and numbers alone.
 
@@ -339,7 +339,7 @@ Its kind is `Packet.messages`, with a fill that sends and a take. Its place has 
 datatype message = Text of string | Number of int | Named of string * int
 ```
 
-A send returns once the radio has accepted the message, which goes out behind those before it, a fifth of a second for each text. It waits only where two are on their way. What has our identifier and is none of these forms, or a text that is not UTF-8, is dropped by the library and takes one turn of `heard`.
+A send returns once the radio has accepted the message, which goes out behind those before it, a fifth of a second for each text. It waits only where two are on their way. What has our identifier and is none of these forms, or has not as many bytes as its form has, the driver drops before it takes any room. A text or a name that is not UTF-8 is dropped by the library and takes one turn of `heard`.
 
 **A message from the radio is taken and not received.** `Process.receive` gives what another process of the program sent, whole and in order. The air promises neither, so its function has another name. A process that waits for several things waits for the radio as it does for every device, by its watch:
 
@@ -645,7 +645,7 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | Arena, for a touched pad, a compass | A few words; 88 bytes for each part on the bus |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
 | The denser codec | About 2.8 KB of flash, in every firmware with a microphone or a loudspeaker. Arena: some 370 bytes with a microphone, and 1,390 with a speaker, whose places are larger for its blocks; also in a program that does not name it. Some 400 bytes of the handlers' stack while a frame is made |
-| A message | Of ours, one copy into the room and one into Zephyr for each of the six; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |
+| A message | Of ours, one copy into the room, one into the data of the advertisement and one into Zephyr, for all six together; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |
 | A program that names none of it | 0 bytes of arena. The firmware's flash grows by the drivers' code |
 
 ## Size, order and what can be cut
