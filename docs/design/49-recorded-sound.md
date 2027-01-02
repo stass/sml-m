@@ -203,7 +203,7 @@ No figure of this table is in the records yet (tracker `sound_unmeasured`). *Mea
 | Arena, for the samples in the image | 500 bytes for each second: the start map that admission keeps of every constant (section 16). About 7,900 for a full slot | Computed: a bit for each word |
 | Arena, for any other program | 0 bytes | Section 13's rule |
 | Steps for a second of recording | About 1,800: 31 blocks of some 40 steps and 16 bulk copies each. The waits are not in it. At the 2.7 million steps a second of one workload of section 46's model, under 0.1 % of an RP2040; bulk copies are dearer than that mean step | Computed |
-| Steps for a second of a tone | 57 for each half wave: 102,000 at 880 Hz, some 4 % of the same. A half wave of a sweep is 70, and a second of silence 10,800 in all. Waits are in them | Counted, which a test holds to 60, 75 and 11,000 |
+| Steps for a second of a tone | 63 for each half wave: 110,700 at 880 Hz, some 4 % of the same. A half wave of a sweep is 77, and a second of silence 11,600 in all. Waits are in them | Counted, which a test holds to 66, 80 and 12,000 |
 | The heap, for a block of an effect | Two objects, whatever its pitch, and one copy for each half wave, from the image into the room | Counted |
 | The driver | 125 handlers a second of 128 samples each. On an M0+ a sample is 20 instructions, some 25 cycles: 0.3 % of an RP2040, and the port's own form of it beside. The step that begins a sound makes two runs, and its price is 4 | Counted in the compiled loop; the cycles are not measured |
 | The driver's code | 1,048 bytes on an M0+ and 1,110 on an M33 built for size, in a firmware whose board has a speaker | Measured, without a port |
