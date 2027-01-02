@@ -255,7 +255,7 @@ Each carries something from block to block, so each needs the beginning marked, 
 
 **A message is a Bluetooth advertisement, in the longer form that Bluetooth 5 added.** The board says on each of the three advertising channels, in a seventh of a thousandth of a second, where a longer packet is about to come, and then sends that packet, once, on another channel [R5, Vol 6, Part B, 2.3.4]. Whoever listens hears it. Nobody is paired, asked or answered. The owner, 1 January 2027: "I also think we should use BLE for messaging instead of non-standard radio".
 
-**In it is one field of Bluetooth's own sort**, data that belongs to a service [R6, Part A, 1.11], behind an identifier of 128 bits that is ours: 18 bytes. Then come eight bytes of ours and the content:
+**In it is one field of Bluetooth's own sort and no other**, data that belongs to a service [R6, Part A, 1.11], behind an identifier of 128 bits that is ours: 18 bytes. Then come eight bytes of ours and the content:
 
 | | Bytes | |
 |---|---|---|
@@ -574,7 +574,7 @@ None of the six takes a timer of the chip, of which the console, the serial line
 - a message is a stranger's: it is held to 124 bytes, and a voice to the rules of "On the air", each form is checked for its length before a byte of it is used, no form is taken for a sender's name, and on its way to a terminal a text passes the log's escaping as every text does;
 - no message is ever acted on by the library: no program is loaded by it, and nothing is answered by itself;
 - whoever heard a message can send it again, at any time, and a board takes it for a new one once it has forgotten its number. A program must not open a door for a text, and a secret word in it does not help. The page says both;
-- a board that sends can be seen by any phone with a fitting app, though it offers it nothing. Its messages go out under an address that is drawn at each start of the radio and is not the one under which section 31's advertisement goes, so it can be followed for that long and not from day to day. The light beside the microphone tells of a recording, and not that it is sent.
+- a board that sends can be seen by any phone with a fitting app, though it offers it nothing. Its messages go out under addresses that Zephyr draws, another for each repeat, and never under the one of section 31's advertisement. So nobody follows it by its address, but by what it says, and by the strength and the moments of what it sends. The light beside the microphone tells of a recording, and not that it is sent.
 
 **What a stranger can make a board spend** is bounded in each part: the processor by the promise of "A flood", which has to be shown on a board before the entry is offered; the rooms by their eight places; the heap and the time of a voice by the program's number; and no connection is taken for a message, so none can be held. What they can always do is keep a board from hearing others.
 
