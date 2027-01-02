@@ -12,7 +12,8 @@
 #
 # A page offers a program that it prints whole (page_programs.rb), and an example of EXAMPLES
 # that it has the reader copy, with the project file printed behind that under the same heading,
-# or else the example's own.  Left out is what needs a radio, which none of these tables has.
+# or else the example's own.  Left out is what needs a radio, which none of these tables has,
+# and what is kept without power, for a board other than the Pico, which alone keeps it.
 #
 # A seeded fault is a program with one contact changed, and it must be refused for that.
 #
@@ -25,7 +26,7 @@ abort "usage: board_pages.rb SMLMC TAKES EXAMPLES WORK PAGE..." unless ARGV.size
 SMLMC, TAKES, EXAMPLES, WORK, *PAGES = ARGV
 BOARD = File.basename(TAKES).delete_prefix("board_takes_")
 
-RADIO = /^\[bluetooth/
+LEFT_OUT = BOARD == "pico" ? /^\[bluetooth/ : /^\[(?:bluetooth|store)/
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
 # A contact of a project file, and one that no board has.
@@ -50,7 +51,7 @@ end
 def offered_by(text)
   copied = copied_in(text)
   abort "a page copies an example in a way that is not read" if copied.size != text.scan(COPY).size
-  (programs_of(text) + copied).reject { |project, _| project.match?(RADIO) }
+  (programs_of(text) + copied).reject { |project, _| project.match?(LEFT_OUT) }
 end
 
 # What there is to say against a program on the board, or nil.
