@@ -1,0 +1,24 @@
+item(id: :tdeck_says_that_it_listens, title: "On a T-Deck nothing but the program itself shows that the microphone listens", severity: :medium) {
+  tag(name: :portability).
+  asks(question: "Is it enough that a T-Deck's program says on the screen that it listens, or should the system do more, and which of the four?").
+  body(text: """
+    The micro:bit has a red light that is fed with the microphone, so nobody is recorded
+    unseen there. The T-Deck has no such light, and its screen is the program's. As built, the
+    board's page asks a program to say on the screen that it listens, and the example does.
+    A program that does not is not stopped. Only one whose project file names MICROPHONE
+    can listen at all.
+
+    What the system could do beside that (design 41, "That it listens"):
+    1. Refuse a program that names MICROPHONE and not the screen with its light. A few lines
+       in the board's table. It does not see whether anything is said.
+    2. Have smlm run say that the program listens. A few lines. It tells who loads it, and
+       nobody who stands beside the board.
+    3. Light the screen while the board listens. The light is a program's pin, so two would
+       drive it.
+    4. Have the firmware write a mark on the screen. That is as good as the red light, and
+       needs a driver of the screen in the firmware and a place that no program draws over.
+
+    Recommended: 2 now, and no other before somebody misuses it. 4 if the board is ever
+    given to people who do not load their own programs.
+  """).
+}
