@@ -6,9 +6,10 @@
 
 /*
  * As much of an nRF52's pads, of its watchers of a pad's edge, of its slow clock's counter, of
- * its wires and of Zephyr's timers as the glue of pads that feel a finger calls, for its test
- * on a host (test_touch.c), which has them.  The names are those of Nordic's functions and
- * Zephyr's, so that the glue is compiled unchanged; nothing here is their code.
+ * its wires and of Zephyr's timers as the glue of pads that feel a finger and of the row that
+ * measures light calls, for its test on a host (test_touch.c), which has them.  The names are
+ * those of Nordic's functions and Zephyr's, so that the glue is compiled unchanged; nothing
+ * here is their code.
  */
 
 #ifndef SMLM_FAKE_TOUCH_H
@@ -39,6 +40,7 @@ uint32_t	irq_lock(void);
 void		irq_unlock(uint32_t before);
 [[noreturn]] void	k_panic(void);
 uint32_t	k_cycle_get_32(void);
+void		k_busy_wait(uint32_t us);
 #define	SYS_INIT(function, level, priority)				\
 	int	fake_touch_init(void) { return (function()); }		\
 	static_assert(true, "the semicolon behind it")

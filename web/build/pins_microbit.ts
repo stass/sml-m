@@ -67,9 +67,10 @@ const button = (name: string) => ([left, top, width]: Room): string =>
 const parts: readonly Part[] = [
   { printed: "25 LEDs", id: "leds", spoken: "The 25 LEDs", place: "In the middle", at: [176, 78, 116, 116],
     drawn: ([left, top]) => Array.from({ length: 25 }, (_, i) => box(left + 6 + 22 * (i % 5), top + 6 + 22 * Math.floor(i / 5), 16, 16, `fill="${COLORS.red}"`)).join(""),
-    is: { kind: "part", says: "An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten" },
+    is: { kind: "part", says: "An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten, and tells how bright it is" },
     ways: [{ what: "A row, ROW1 to ROW5 from the top", line: 'row = "ROW2"', type: "Pin.output" },
-      { what: "A column, COL1 to COL5 from the left", line: 'column = "COL4"', type: "Pin.output" }],
+      { what: "A column, COL1 to COL5 from the left", line: 'column = "COL4"', type: "Pin.output" },
+      { what: "How bright it is, by the first row", line: 'row1 = "ROW1"', type: "Light.row" }],
     takes: [...numbered("ROW"), ...numbered("COL")], more: { at: "a-heart-on-the-leds", says: "A heart on the LEDs" } },
   { printed: "A", id: "a", spoken: "The button A", place: "The button on the left", pin: "A", at: [60, 94, 64, 88], drawn: button("A") },
   { printed: "B", id: "b", spoken: "The button B", place: "The button on the right", pin: "B", at: [344, 94, 64, 88], drawn: button("B") },

@@ -4,10 +4,14 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* No pad that feels a finger, for a test that links a board's table and asks for none. */
+/*
+ * No pad that feels a finger and no row that measures light, for a test that links a board's
+ * table and asks for none.
+ */
 
 #include <stdlib.h>
 
+#include "light_port.h"
 #include "touch_port.h"
 
 void
@@ -59,4 +63,23 @@ void
 smlm_touch_unlock(uint32_t before)
 {
 	(void)before;
+}
+
+void
+smlm_light_begin(uint32_t pin)
+{
+	(void)pin;
+	abort();
+}
+
+bool
+smlm_light_is_over(uint32_t *time)
+{
+	(void)time;
+	abort();
+}
+
+void
+smlm_light_forget(void)
+{
 }

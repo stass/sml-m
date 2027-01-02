@@ -34,6 +34,8 @@
  * LOGO, TOUCH0, TOUCH1 and TOUCH2 feel a finger.  A ring's touch has the ring's pad alone, so
  * beside it a program has nothing else on that ring, and everything that does not need it.
  *
+ * ROW1 is an output, and a row that measures light: one pad, so a program has one of the two.
+ *
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
@@ -48,6 +50,7 @@
 #include "board.h"
 #include "board_radio.h"
 #include "i2c_buses.h"
+#include "light.h"
 #include "microbit_contacts.h"
 #include "microphone.h"
 #include "pins.h"
@@ -104,6 +107,7 @@ enum {
 	THERMOMETER,
 	MICROPHONE,
 	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_UNIT_NUMBER)
+	SMLM_MICROBIT_LIGHT_ROW(SMLM_LIGHT_UNIT_NUMBER)
 	RADIO,
 	MESSAGES
 };
@@ -121,6 +125,7 @@ static const smlm_unit_t units[] = {
 	[THERMOMETER] = { .pin_count = 0 },
 	[MICROPHONE] = SMLM_ZEPHYR_MICROPHONE_UNIT,
 	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_UNIT)
+	SMLM_MICROBIT_LIGHT_ROW(SMLM_LIGHT_UNIT)
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 	[MESSAGES] = SMLM_ZEPHYR_MESSAGES_UNIT,
 };
@@ -138,6 +143,7 @@ static const smlm_device_t devices[] = {
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
 	SMLM_MICROBIT_TOUCHES(SMLM_TOUCH_ENTRY)
+	SMLM_MICROBIT_LIGHT_ROW(SMLM_LIGHT_ENTRY)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 	SMLM_ZEPHYR_MESSAGES_ENTRIES(MESSAGES)
 };

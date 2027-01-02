@@ -241,6 +241,7 @@ let release () =
     [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
       ("Bluetooth.characteristic", "19f7aa76f689300a");
       ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "55fdb32c05433fc1");
+      ("Light.row", "02da3fa505b14a13");
       ("Packet.messages", "67c728eb148aaeea"); ("Packet.voice", "6bee08162c3063d2");
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
@@ -522,7 +523,7 @@ let of_a_build () =
   in
   let door = swapped "\"Bus\"" "\"Door\"" in
   let released_with_both =
-    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Packet"; "Pin"; "Pulse"; "Pwm"; "Samples"; "Spi"; "Store"; "Stream";
+    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Light"; "Packet"; "Pin"; "Pulse"; "Pwm"; "Samples"; "Spi"; "Store"; "Stream";
       "Temperature"; "Touch" ]
   in
   check "with a product's" (Ok released_with_both) [ ("d.toml", door); ("b.toml", bus) ];

@@ -36,8 +36,9 @@ enum {
  *
  * smlm_touch_is_up answers whether the pad that was let go last is high, before it rests.  The
  * time is then the steps that it took, each of a second's SMLM_TOUCH_STEPS_A_SECOND, and 0 of
- * one that was high at once; of one that is not up it is the steps since it was let go.  No
- * handler that is late makes it longer.
+ * one that was high at once; of one that is not up it is the steps since it was let go, or 0
+ * where the hardware was wanted for something else and did not time it.  No handler that is
+ * late makes it longer.
  *
  * smlm_touch_is_ready answers, behind that pad's rest, whether the hardware can time the next
  * one: it may be busy with that pad's edge for some steps.  Behind a turn in which no pad was

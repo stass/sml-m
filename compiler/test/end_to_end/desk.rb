@@ -431,11 +431,76 @@ still = { /ignore \(Grid\.scroll .*\n  ; / => "" }
 steady = shows.call(HEART, most: 5)
 desk.holds("heart", program: still, pace: 1, &steady)
 desk.caught("the index of a row held", "heart", program: still, pace: 1,
-            library: { "grid" => { "turn (shown, next, y + 1)" => "turn (shown, next, y)" } }, &steady)
+            library: { "grid" => { "turn (shown, next, asked, y + 1)" => "turn (shown, next, asked, y)" } }, &steady)
 desk.caught("a row twice as long", "heart", program: still, pace: 1,
             library: { "grid" => { "fromMilliseconds 3" => "fromMilliseconds 6" } }, &steady)
 desk.caught("a picture upside down", "heart", program: still, pace: 1,
             library: { "grid" => { "side * side - 1 - y * side - x" => "y * side + x" } }, &steady)
+
+# A lamp of 25 LEDs by the light of the room, which the hand on the first row is: dark from 40
+# on.  While light is measured each column is high and no row is, and nothing else changes.  A
+# row is dark for the four others' time, and once in a measurement for 6 thousandths of a second
+# more, and 2 for the steps of the clock here, of a thousandth each: a sleep begins at one and is
+# never shorter than it says.
+ALL_LIT, NONE_LIT = %w[1 0].map { |led| [led * SIDE] * SIDE }.freeze
+ROOM = [200, 39, 40, 0].freeze
+lights_in_the_dark = lambda do |acts|
+  seen = acts.led_pictures(**LEDS).map(&:first)
+  measured = acts.lights(**LEDS)
+  dark = acts.dark_times(**LEDS)
+  longer = dark.count { |time| time > 12 }
+  if measured.map(&:last).first(ROOM.size) != ROOM then "the levels are #{measured.map(&:last)}"
+  elsif seen.first(ROOM.size) != [NONE_LIT, ALL_LIT, NONE_LIT, ALL_LIT] then "it shows #{seen}"
+  elsif measured.any? { |columns, rows, _| columns.size < SIDE || rows.any? } then "light is measured over #{measured.uniq}"
+  elsif dark.max > 20 then "a row is dark for #{dark.max}"
+  elsif longer > SIDE * measured.size then "#{longer} times a row is dark for longer, in #{measured.size} measurements"
+  end
+end
+by_the_room = { hands: { SIDE => ROOM }, lines: 60_000, stop: 4_500 }
+desk.holds("night_light", **by_the_room, &lights_in_the_dark)
+{ "columns left low" => { "Vector.app (fn col => Pin.set (col, true)) cols" => "()" },
+  "light measured for as long as the makers do" => { "fromMilliseconds 6" => "fromMilliseconds 11" },
+  "a measurement in each round" => { "answer [] = ()" => "answer [] = ignore (measure ())" } }.each do |what, change|
+  desk.caught(what, "night_light", library: { "grid" => change }, **by_the_room, &lights_in_the_dark)
+end
+desk.caught("a lamp that lights by day", "night_light", program: { "light < 40" => "light > 40" }, **by_the_room,
+            &lights_in_the_dark)
+
+# A number that the program sent itself before is not taken for the light.
+with_a_number = { "case Grid.light" => "case (ignore (Process.send (Process.self self, 7)); Grid.light", "self) of" => "self)) of" }
+desk.holds("night_light", program: with_a_number, **by_the_room, &lights_in_the_dark)
+desk.caught("any number taken for the light", "night_light", program: with_a_number,
+            library: { "grid" => { "SOME _ => answer ()" => "SOME {message, origin = _} => SOME message" } }, **by_the_room,
+            &lights_in_the_dark)
+
+# Two processes that ask in one round have one measurement between them.
+two_ask = { project: { /\z/ => "\n[[process]]\nentry = \"other\"\n" },
+            program: { /\z/ => "\nfun other ((), self : int Process.mailbox) = run self\n" } }
+measures_once = lambda do |acts|
+  measured, answers = acts.lights(**LEDS).size, acts.answers(process: 1)
+  "#{answers} answers have #{measured} measurements" unless measured > 3 && answers == 2 * measured
+end
+desk.holds("night_light", **two_ask, **by_the_room, &measures_once)
+desk.caught("a measurement for each who asks", "night_light", **two_ask, **by_the_room,
+            library: { "grid" => { "ignore (Reply.send (replyTo, found))" => "ignore (Reply.send (replyTo, measure ()))" } },
+            &measures_once)
+
+# A process that only lights its rows cannot tell, and the lamp stays as it was.
+by_scan = { project: { "Grid.scanWithLight" => "Grid.scan" }, program: { "NONE => ()" => 'NONE => Log.line "no light"' } }
+desk.holds("night_light", **by_scan, lines: 20_000, stop: 2_500) do |acts|
+  said = acts.said.map(&:last)
+  "it says #{said}" unless said.size >= 2 && said.uniq == ["no light"]
+end
+
+# So it is said where the process of the LEDs has ended, at once, and where it does not answer,
+# after a quarter of a second.
+{ "turn (dark, dark, [], 0)" => 1000..1010, "(answer asked; turn" => 1250..1270 }.each do |call, pace|
+  silent = { "grid" => { call => call.start_with?("(") ? "(turn" : "()" } }
+  desk.holds("night_light", program: by_scan[:program], library: silent, lines: 20_000, stop: 4_500) do |acts|
+    times, said = acts.said.transpose
+    "it says #{acts.said}" unless said.to_a.uniq == ["no light"] && times.each_cons(2).all? { |from, to| pace.cover?(to - from) }
+  end
+end
 
 # A press of A is a heart to the other board, whose own, as the answer of the runners' is,
 # stays for a second: 0 button, 1 radio.
@@ -483,17 +548,17 @@ two = { "case Grid.show" => "case (ignore (Grid.show (Services.screen, hole)); G
 stays = shows.call(HEART, most: 5, before: 3)
 desk.holds("heart", program: two, pace: 1, &stays)
 desk.caught("a picture laid over the one before", "heart", program: two, pace: 1,
-            library: { "grid" => { "SOME picture => latest (inbox, picture, until)" =>
-                                   "SOME taken => latest (inbox, U32.orb (picture, taken), until)" } }, &stays)
+            library: { "grid" => { "latest (inbox, leds, asked, until)" =>
+                                   "latest (inbox, U32.orb (next, leds), asked, until)" } }, &stays)
 
 # Pictures by turns, as fast as the ring takes them: some 200 lines for a row.
 long = { pace: 1, lines: 30_000 }
 stream = { "Ok () => count (2, 0)\n    | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ())", **still, **hole }
-by_turns = shows.call(HEART, HOLE, most: 8)
+by_turns = shows.call(HEART, HOLE, most: 7)
 desk.holds("heart", program: stream, **long, &by_turns)
-{ "a row that a picture ends" => { "SOME picture => latest (inbox, picture, until)" => "SOME picture => picture" },
-  "a picture in the midst of a round" => { "turn (shown, next, y + 1)" => "turn (next, next, y + 1)" },
-  "pictures taken for as long as there are any" => { "if Time.reached until then" => "if false then" } }.each do |what, change|
+{ "a row that a picture ends" => { "latest (inbox, leds, asked, until)" => "(leds, asked)" },
+  "a picture in the midst of a round" => { "turn (shown, next, asked, y + 1)" => "turn (next, next, asked, y + 1)" },
+  "pictures taken for as long as there are any" => { "if Time.reached until then (next" => "if false then (next" } }.each do |what, change|
   desk.caught(what, "heart", program: stream, **long, library: { "grid" => change }, &by_turns)
 end
 

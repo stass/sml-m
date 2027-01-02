@@ -44,7 +44,7 @@ let no_hint = { near = []; elsewhere = []; instead = []; holds = []; habit = Non
 let few_names = 12
 
 (* A name that more structures than these have says little of which was meant. *)
-let few_structures = 4
+let few_structures = 5
 
 let is_word name = match name.[0] with 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false
 

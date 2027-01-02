@@ -31,6 +31,17 @@ structure Grid :> sig
      accent is a wide one. *)
   val scroll : picture Service.service * string -> (unit, Process.sendError) result
 
+  (* How bright the room is, by the process that runs scanWithLight: from 0, dark, to 255.
+     The number has no unit, and bounds are found by trying.  That process measures behind
+     the round of the rows in which it takes the question, and its next picture is some 6
+     thousandths of a second later for that.
+
+     The answer comes to the caller's own mailbox, which is for numbers.  The caller waits
+     there for at most a quarter of a second, and every other message before the
+     answer is lost.  NONE says that no answer came in that time: the process runs scan,
+     which cannot measure, has ended or is late. *)
+  val light : picture Service.service * int Process.mailbox -> int option
+
   (* The entry of the process that lights the rows, each for three thousandths of a
      second.  It begins with a dark picture. *)
   val scan :
@@ -38,27 +49,41 @@ structure Grid :> sig
       row5 : Pin.output, col1 : Pin.output, col2 : Pin.output, col3 : Pin.output,
       col4 : Pin.output, col5 : Pin.output }
     * picture Process.mailbox -> unit
+
+  (* scan for a board whose first row measures light as well: a program that asks for it
+     names this entry in the place of scan. *)
+  val scanWithLight :
+    { row1 : Light.row, row2 : Pin.output, row3 : Pin.output, row4 : Pin.output,
+      row5 : Pin.output, col1 : Pin.output, col2 : Pin.output, col3 : Pin.output,
+      col4 : Pin.output, col5 : Pin.output }
+    * picture Process.mailbox -> unit
 end = struct
   val side = 5
 
   (* A bit for each LED, row after row; the lowest is the last one's. *)
-  type picture = u32
+  type leds = u32
+
+  (* What the process of the LEDs is sent: what they show from now on, or the question how
+     bright it is, with the place of its answer, which is negative where it cannot tell. *)
+  datatype picture = Shown of leds | Question of int Reply.replyTo
 
   fun led (character, rest) =
     U32.orb (U32.shiftLeft (rest, 0w1),
       case character of #"0" => 0w0 | #"1" => 0w1 | _ => General.unreachable ())
 
-  fun picture rows =
+  fun ledsOf rows =
     if List.length rows = side andalso List.all (fn row => String.size row = side) rows
     then List.foldl led 0w0 (String.explode (String.concat rows))
     else General.unreachable ()
 
-  fun lit (picture, y, x) =
-    U32.andb (U32.shiftRight (picture, U32.fromInt (side * side - 1 - y * side - x)), 0w1) = 0w1
+  fun picture rows = Shown (ledsOf rows)
 
-  val show = Service.send
+  fun lit (leds, y, x) =
+    U32.andb (U32.shiftRight (leds, U32.fromInt (side * side - 1 - y * side - x)), 0w1) = 0w1
 
-  val dark : picture = 0w0
+  fun show (screen, picture) = Service.send (screen, picture)
+
+  val dark : leds = 0w0
 
   (* The font: the characters of a sheet, and its five rows, where each character has
      five places from the left and one between it and the next. *)
@@ -97,18 +122,18 @@ end = struct
   val drawn =
     List.concat (List.map
       (fn (characters, rows) =>
-        let fun cut i = picture (List.map (fn row => String.substring (row, 6 * i, side)) rows) in
+        let fun cut i = ledsOf (List.map (fn row => String.substring (row, 6 * i, side)) rows) in
           List.tabulate (String.size characters, fn i => (String.sub (characters, i), cut i))
         end)
       sheets)
 
-  (* The picture of each character from ! to Z, at the left; dark for one that no sheet
+  (* The LEDs of each character from ! to Z, at the left; dark for one that no sheet
      has. *)
   val first = Char.ord #"!"
   val font =
     Vector.tabulate (Char.ord #"Z" - first + 1, fn i =>
       case List.find (fn (character, _) => Char.ord character = first + i) drawn of
-        SOME (_, picture) => picture
+        SOME (_, leds) => leds
       | NONE => dark)
 
   fun glyphOf character =
@@ -116,14 +141,14 @@ end = struct
       if i >= 0 andalso i < Vector.length font then Vector.sub (font, i) else dark
     end
 
-  val leftFour = picture ["11110", "11110", "11110", "11110", "11110"]
-  val rightColumn = picture ["00001", "00001", "00001", "00001", "00001"]
+  val leftFour = ledsOf ["11110", "11110", "11110", "11110", "11110"]
+  val rightColumn = ledsOf ["00001", "00001", "00001", "00001", "00001"]
 
   (* A picture one LED further to the left, whose right column is dark. *)
-  fun moved picture = U32.andb (U32.shiftLeft (picture, 0w1), leftFour)
+  fun moved leds = U32.andb (U32.shiftLeft (leds, 0w1), leftFour)
 
   (* The left column of a picture, at the right. *)
-  fun entering picture = U32.andb (U32.shiftRight (picture, 0w4), rightColumn)
+  fun entering leds = U32.andb (U32.shiftRight (leds, 0w4), rightColumn)
 
   fun put (screen, picture) =
     case show (screen, picture) of
@@ -137,7 +162,7 @@ end = struct
     else
       let
         val next = U32.orb (moved shown, entering glyph)
-        val* () = put (screen, next)
+        val* () = put (screen, Shown next)
         val () = Process.sleep (Time.fromMilliseconds 150)
       in
         enter (screen, next, moved glyph, if glyph = dark then gap - 1 else gap)
@@ -160,36 +185,99 @@ end = struct
       Result.map ignore (from (dark, 0))
     end
 
-  (* The latest picture once the instant has come.  A message that waits is taken even
-     after the instant, so a stream of them would put it off without end if the instant
-     were not looked at before each. *)
-  fun latest (inbox, picture, until) =
-    if Time.reached until then picture
+  fun light (screen, mailbox) =
+    let
+      val {replyTo, token} = Reply.expect mailbox
+      val until = Time.deadline (Time.fromMilliseconds 250)
+
+      fun giveUp () = (Reply.cancel token; NONE)
+
+      (* A message that waits is taken even after the instant, so the instant is looked at
+         before each. *)
+      fun answer () =
+        if Time.reached until then giveUp ()
+        else
+          case Reply.receiveFromBy (mailbox, token, until) of
+            SOME {message, origin = Process.Reply {token = its}} =>
+              if its <> token then answer () else if message < 0 then NONE else SOME message
+          | SOME _ => answer ()
+          | NONE => NONE
+
+      fun ask () =
+        case show (screen, Question replyTo) of
+          Ok () => answer ()
+        | Err Process.Full =>
+            if Time.reached until then giveUp ()
+            else (Process.sleep (Time.fromMilliseconds 1); ask ())
+        | Err _ => giveUp ()
+    in
+      ask ()
+    end
+
+  (* What the LEDs show next, and who asked for the light, once the instant has come.  A
+     message that waits is taken even after the instant, so a stream of them would put it
+     off without end if the instant were not looked at before each.  A process that asked
+     waits a quarter of a second for its answer, so a round has few of them. *)
+  fun latest (inbox, next, asked, until) =
+    if Time.reached until then (next, asked)
     else
       case Process.receiveBy (inbox, until) of
-        SOME picture => latest (inbox, picture, until)
-      | NONE => picture
+        SOME (Shown leds) => latest (inbox, leds, asked, until)
+      | SOME (Question replyTo) => latest (inbox, next, replyTo :: asked, until)
+      | NONE => (next, asked)
 
-  fun scan ({row1, row2, row3, row4, row5, col1, col2, col3, col4, col5}, inbox) =
+  (* The rounds of the rows: setRow1 is the first row's own, and measure answers the light
+     while every row is dark. *)
+  fun rounds (setRow1, rows, cols, measure, inbox) =
     let
-      val rows = Vector.fromList [row1, row2, row3, row4, row5]
-      val cols = Vector.fromList [col1, col2, col3, col4, col5]
+      fun setRow (0, high) = setRow1 high
+        | setRow (y, high) = Pin.set (Vector.sub (rows, y - 1), high)
+
+      fun answer [] = ()
+        | answer asked =
+            let val found = measure () in
+              List.app (fn replyTo => ignore (Reply.send (replyTo, found))) asked
+            end
 
       (* A row is dark again before the columns change, so that no LED shows what is
-         meant for another row. *)
-      fun turn (shown, next, y) =
-        if y = side then turn (next, next, 0)
+         meant for another row.  However many have asked, a round is put off once. *)
+      fun turn (shown, next, asked, y) =
+        if y = side then (answer asked; turn (next, next, [], 0))
         else
           let
-            val row = Vector.sub (rows, y)
             val () = Vector.appi (fn (x, col) => Pin.set (col, not (lit (shown, y, x)))) cols
-            val () = Pin.set (row, true)
-            val next = latest (inbox, next, Time.deadline (Time.fromMilliseconds 3))
+            val () = setRow (y, true)
+            val (next, asked) = latest (inbox, next, asked, Time.deadline (Time.fromMilliseconds 3))
           in
-            Pin.set (row, false);
-            turn (shown, next, y + 1)
+            setRow (y, false);
+            turn (shown, next, asked, y + 1)
           end
     in
-      turn (dark, dark, 0)
+      turn (dark, dark, [], 0)
+    end
+
+  fun scan ({row1, row2, row3, row4, row5, col1, col2, col3, col4, col5}, inbox) =
+    rounds (fn high => Pin.set (row1, high), Vector.fromList [row2, row3, row4, row5],
+            Vector.fromList [col1, col2, col3, col4, col5], fn () => ~1, inbox)
+
+  fun scanWithLight ({row1, row2, row3, row4, row5, col1, col2, col3, col4, col5}, inbox) =
+    let
+      val cols = Vector.fromList [col1, col2, col3, col4, col5]
+
+      fun level () =
+        case Light.level row1 of
+          Ok level => level
+        | Err Light.Level.Empty => (Process.sleep (Time.fromMilliseconds 1); level ())
+
+      (* The LEDs of the first row are charged backwards: their columns are high and their
+         row is low. *)
+      fun measure () =
+        ( Vector.app (fn col => Pin.set (col, true)) cols
+        ; Light.measure row1
+        ; Process.sleep (Time.fromMilliseconds 6)
+        ; level () )
+    in
+      rounds (fn high => Light.set (row1, high), Vector.fromList [row2, row3, row4, row5], cols,
+              measure, inbox)
     end
 end

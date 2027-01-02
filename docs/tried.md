@@ -63,6 +63,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `marble` | BBC micro:bit V2 | It ran, and its sensor answered; nobody looked at the LEDs, nor at which way it rolls | `records:measurements/2026-12-31-the-console-of-a-microbit-and-a-peer.md@db83780` |
 | `melody` | not tried | | |
 | `needle` | not tried | | |
+| `night_light` | not tried | | |
 | `piano` | LilyGO T-Deck | Played by a person and heard; its alarm was not asked about. Built before `Sound.stop`, with the same sounds | `records:measurements/2027-01-01-the-t-decks-speaker-first-heard.md@3ffb5f3` |
 | `rainbow` | Adafruit Feather RP2040 DVI | On the board's own LED, one pixel, by eye. | `records:measurements/2027-01-01-seen-by-the-owner-panel-games-and-feather.md@e8a5a5e` |
 | `rainbow` | Raspberry Pi Pico W | On a kit's ring of 16 color LEDs, by eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6` |

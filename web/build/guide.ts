@@ -363,6 +363,11 @@ const reference: readonly Page[] = [
     description: "Show a needle that stays with the north on the LEDs of a BBC micro:bit V2, and read the heading in degrees, with the library compass.",
   },
   {
+    file: "docs/language/light-level.md", at: "reference/light-level/",
+    title: "How bright a room is, by a micro:bit's LEDs",
+    description: "Light the 25 LEDs of a BBC micro:bit V2 when the room is dark: the LEDs themselves tell how bright it is, and nothing is wired.",
+  },
+  {
     file: "docs/language/touch.md", at: "reference/touch/",
     title: "Feel a finger on a micro:bit's logo and rings",
     description: "Turn a lamp on and off by a touch of the gold logo of a BBC micro:bit V2, and wait for a finger, a wire or a fruit at a ring.",

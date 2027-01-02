@@ -457,6 +457,7 @@ let kinds_written () =
   let released =
     [ "out/smlm_kind_Analog_input.h"; "out/smlm_kind_Bluetooth_advertisement.h";
       "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_I2c_device.h";
+      "out/smlm_kind_Light_row.h";
       "out/smlm_kind_Packet_messages.h"; "out/smlm_kind_Packet_voice.h"; "out/smlm_kind_Pin_input.h";
       "out/smlm_kind_Pin_output.h"; "out/smlm_kind_Pulse_line.h"; "out/smlm_kind_Pwm_output.h";
       "out/smlm_kind_Samples_input.h"; "out/smlm_kind_Samples_output.h";

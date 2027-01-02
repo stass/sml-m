@@ -1057,8 +1057,9 @@ class ShippedLibraries
 
   # The pictures that the process of the 25 LEDs is sent, each a number whose highest bit of 25 is
   # the left top LED.
+  # A picture is the first of the two messages that the process knows.
   def sent_to_the_scan(acts)
-    acts.lines.filter_map { |line| line[/\A0 0 send service \d+ (\h{8})\z/, 1] }.map { |hex| format("%025b", [hex].pack("H*").unpack1("L<")) }
+    acts.lines.filter_map { |line| line[/\A0 0 send service \d+ 00(\h{8})\z/, 1] }.map { |hex| format("%025b", [hex].pack("H*").unpack1("L<")) }
   end
 
   # One for each of the ninety calls but the ten shows beside the LEDs.
@@ -1103,8 +1104,8 @@ class ShippedLibraries
   end
 
   # A process of Grid.scan that ends a tenth of a second behind each of its starts.
-  ENDS = ["if y = side then turn (next, next, 0)", "if y = side then (if Time.reached ends then () else turn (next, next, 0))",
-          "      val rows = Vector.fromList", "      val ends = Time.deadline (Time.fromMilliseconds 100)\n      val rows = Vector.fromList"].freeze
+  ENDS = ["if y = side then (answer asked; turn (next, next, [], 0))", "if y = side then (if Time.reached ends then () else turn (next, next, [], 0))",
+          "      fun setRow (0, high)", "      val ends = Time.deadline (Time.fromMilliseconds 100)\n      fun setRow (0, high)"].freeze
   CORNER = %w[11100 10000 10000 00000 00011].freeze
 
   # What each start of the process that lights the rows shows, one behind another.

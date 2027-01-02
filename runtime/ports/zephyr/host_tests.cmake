@@ -401,6 +401,7 @@ add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
     ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/host/no_converter.c
     ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
     ${smlm_samples_input_sources}
+    ${PROJECT_SOURCE_DIR}/ports/pins/light_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c ${smlm_zephyr_dir}/host/no_touch.c
     ${smlm_zephyr_dir}/microbit/board.c ${smlm_zephyr_dir}/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
@@ -426,6 +427,7 @@ add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 function(smlm_zephyr_microbit_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/analog.c
 	    ${smlm_zephyr_dir}/microphone.c ${smlm_samples_input_sources}
+	    ${PROJECT_SOURCE_DIR}/ports/pins/light_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/microbit/board.c
 	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/serial_line.c
@@ -540,30 +542,45 @@ set_tests_properties(zephyr_microphone_seed_left_fed PROPERTIES
 set_tests_properties(zephyr_microphone_seed_late_unseen PROPERTIES
     PASS_REGULAR_EXPRESSION "room == place.runs")
 
-# The pads that feel a finger.  The seeds, by touch_seeds.rb: a fault planted in the glue.
-function(smlm_zephyr_touch_test name glue)
+# The pads that feel a finger and the row that measures light, and what times both.  The seeds,
+# by touch_seeds.rb: a fault planted in one source of the glue.
+function(smlm_zephyr_touch_test name timer glue)
 	smlm_zephyr_microbit_test(${name} SMLM_FAKE_TOUCH)
-	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_touch.c ${glue}
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}/glue/boards)
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_touch.c ${timer} ${glue}
 	    ${smlm_zephyr_dir}/host/no_waves.c ${smlm_zephyr_dir}/host/no_converter.c
 	    ${smlm_zephyr_dir}/host/no_microphone.c)
 endfunction()
+set(smlm_rise_timer ${smlm_zephyr_dir}/glue/boards/nrf_rise.c)
 set(smlm_touch_glue ${smlm_zephyr_dir}/glue/boards/nrf_touch.c)
-smlm_zephyr_touch_test(zephyr_touch ${smlm_touch_glue})
-foreach(seed_case IN ITEMS "wired_early|a start that its own stop undoes"
-    "high_unseen|!down.1. && !down.2."
-    "another_rested|watcher.is_on == is_another" "clock_left_on|!counter.runs .. counter.goes_on"
-    "told_by_the_watcher|down.1."
-    "always_ready|a start that the stop before it may undo")
+smlm_zephyr_touch_test(zephyr_touch ${smlm_rise_timer} ${smlm_touch_glue})
+foreach(seed_case IN ITEMS "timer|wired_early|a start that its own stop undoes"
+    "timer|high_unseen|!down.1. && !down.2."
+    "touch|another_rested|watcher.is_on == is_another"
+    "touch|clock_left_on|!counter.runs .. counter.goes_on"
+    "timer|told_by_the_watcher|down.1."
+    "touch|always_ready|a start that the stop before it may undo"
+    "timer|row_let_go_first|an edge that the start may undo"
+    "timer|started_at_once|a start that the stop before it may undo"
+    "touch|row_cut_short|a watcher given a pad while it has one"
+    "touch|counter_stopped|is_level_of"
+    "timer|never_given_back|rings == 2"
+    "timer|late_is_dark|is_level_of"
+    "timer|kept_level|level.. == -1" "timer|begun_unlocked|a pad timed without a lock"
+    "timer|forgotten_unlocked|a pad given up without a lock")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
-	list(POP_FRONT seed_case seed says)
+	list(POP_FRONT seed_case source seed says)
 	set(name zephyr_touch_seed_${seed})
 	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/touch_${seed}.c)
+	set(timer ${smlm_rise_timer})
+	set(touch ${smlm_touch_glue})
 	add_custom_command(OUTPUT ${seeded}
-	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/touch_seeds.rb ${smlm_touch_glue}
+	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/touch_seeds.rb ${${source}}
 	        ${seeded} ${seed}
-	    DEPENDS ${smlm_touch_glue} ${smlm_zephyr_dir}/host/touch_seeds.rb
+	    DEPENDS ${${source}} ${smlm_zephyr_dir}/host/touch_seeds.rb
 	        ${PROJECT_SOURCE_DIR}/test/seeded_source.rb VERBATIM)
-	smlm_zephyr_touch_test(${name} ${seeded})
+	set(${source} ${seeded})
+	smlm_zephyr_touch_test(${name} ${timer} ${touch})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${says}")
 endforeach()
 
@@ -1088,6 +1105,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/waves.c
 		    ${smlm_zephyr_dir}/host/no_waves.c
 		    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/light_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c ${smlm_zephyr_dir}/host/no_touch.c
 		    ${smlm_samples_input_sources}
 		    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/i2c.c
@@ -1458,7 +1476,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_lists.c,firmware/flood/flood.c,firmware/messages/message_pad.c,firmware/messages/turnaround.c,glue/boards/nrf_saadc.c,glue/boards/nrf_microphone.c,glue/boards/nrf_touch.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_lists.c,firmware/flood/flood.c,firmware/messages/message_pad.c,firmware/messages/turnaround.c,glue/boards/nrf_saadc.c,glue/boards/nrf_microphone.c,glue/boards/nrf_rise.c,glue/boards/nrf_touch.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
@@ -1495,6 +1513,7 @@ set(table_drivers_microbit ${table_buses} ${smlm_zephyr_dir}/serial_line.c ${sml
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
     ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
     ${smlm_samples_input_sources}
+    ${PROJECT_SOURCE_DIR}/ports/pins/light_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c ${smlm_zephyr_dir}/host/no_touch.c
     ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature}
     ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_wave.c

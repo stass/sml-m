@@ -5,13 +5,15 @@
  */
 
 /*
- * The micro:bit's logo and rings as pads that feel a finger, from the board's table through
- * the driver and the glue, over a model of the chip.  A pad that is let go comes up after a
- * time of its own, which a finger makes longer.  The model has what the specification says: a
- * watcher of an edge has its pad as an input; a task of the counter takes effect at an edge of
- * the slow clock, half a step to one and a half behind it, and of two that take effect at one
- * edge it is not known which is first; the counter counts while it runs and keeps its value.
- * Time is in nanoseconds, and a handler can be late.
+ * The micro:bit's logo and rings as pads that feel a finger, and its first row of LEDs as one
+ * that measures light, from the board's table through the drivers and the glue, over a model
+ * of the chip.  A pad that is let go comes up after a time of its own, which a finger makes
+ * longer, and the row sooner the more light there is, if its columns are high.  The model has
+ * what the specification says: a watcher of an edge has its pad as an input; a task of the
+ * counter takes effect at an edge of the slow clock, half a step to one and a half behind it,
+ * and of two that take effect at one edge it is not known which is first; the counter counts
+ * while it runs and keeps its value.  Time is in nanoseconds, and a handler can be late.  One
+ * could come wherever no lock is, so what it shares with a caller is changed under a lock.
  */
 
 #include <stdio.h>
@@ -19,6 +21,7 @@
 
 #include "board.h"
 #include "fake_touch.h"
+#include "light.h"
 #include "load_two.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
@@ -38,10 +41,13 @@ static const struct {
 	uint32_t	 pad;
 } names[] = { { "LOGO", 32 + 4 }, { "TOUCH0", 2 }, { "TOUCH1", 3 }, { "TOUCH2", 4 } };
 enum { NAMES = SMLM_PIN_COUNT(names), OWN = 120, FINGER = 400 };
+enum { ROW = 21, LEVELS_OFF = 5 };
+static const uint32_t columns[] = { 28, 11, 31, 32 + 5, 30 };
 
 static uint64_t		clock_now;
 static struct {
 	bool		is_low;		/* driven */
+	bool		is_high;	/* driven */
 	bool		is_read;	/* its buffer is on */
 	uint64_t	own, finger;	/* what it takes to come up; 0, held high */
 	uint64_t	let_go;		/* when, or NEVER */
@@ -104,18 +110,33 @@ smlm_zephyr_doorbell_ring(void)
 	rings++;
 }
 
-/* The plain pads, which a load configures and no case here drives. */
+static void	changed(uint32_t pad);
+static void	pass(uint64_t time);
+
+/* Interrupts go on in it. */
+void
+k_busy_wait(uint32_t us)
+{
+	CHECK(locks == 0);
+	pass(us * US);
+}
+
+/* The plain pads: the row of the light and its columns are driven here, and a load lets go. */
 void
 smlm_zephyr_pin_release(uint32_t pin)
 {
-	(void)pin;
+	pads[pin].is_low = pads[pin].is_high = pads[pin].is_read = false;
+	changed(pin);
 }
 
 void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
-	(void)pin;
-	(void)high;
+	CHECK(!(watcher.is_on && watcher.pad == pin) && "a pad driven under its watcher");
+	pads[pin].is_low = !high;
+	pads[pin].is_high = high;
+	pads[pin].is_read = true;
+	changed(pin);
 }
 
 void
@@ -241,8 +262,12 @@ is_floating(uint32_t pad)
 static uint64_t
 up_at(uint32_t pad)
 {
-	return (pads[pad].let_go == NEVER ? NEVER :
-	    pads[pad].let_go + pads[pad].own + pads[pad].finger);
+	if (pads[pad].let_go == NEVER)
+		return (NEVER);
+	for (uint32_t i = 0; pad == ROW && i < SMLM_PIN_COUNT(columns); i++)
+		if (!pads[columns[i]].is_high)
+			return (NEVER);
+	return (pads[pad].let_go + pads[pad].own + pads[pad].finger);
 }
 
 static bool
@@ -267,7 +292,7 @@ void
 nrf_gpio_cfg_default(uint32_t pad)
 {
 	CHECK(pad < SMLM_ZEPHYR_PADS);
-	pads[pad].is_low = pads[pad].is_read = false;
+	pads[pad].is_low = pads[pad].is_high = pads[pad].is_read = false;
 	changed(pad);
 }
 
@@ -306,6 +331,7 @@ nrf_gpiote_event_configure(NRF_GPIOTE_Type *gpiote, uint32_t which, uint32_t pad
 {
 	CHECK(gpiote == WATCHERS && which == WATCHER && polarity == NRF_GPIOTE_POLARITY_LOTOHI);
 	CHECK(!watcher.is_on && "a watcher given a pad while it has one");
+	CHECK(locks > 0 && "a pad timed without a lock");
 	watcher.pad = pad;
 	watcher.is_set = true;
 }
@@ -325,6 +351,7 @@ void
 nrf_gpiote_te_default(NRF_GPIOTE_Type *gpiote, uint32_t which)
 {
 	CHECK(gpiote == WATCHERS && which == WATCHER);
+	CHECK(locks > 0 && "a pad given up without a lock");
 	watcher.is_set = watcher.is_on = false;
 	changed(watcher.pad);
 }
@@ -480,9 +507,14 @@ stop(void)
 {
 	for (uint32_t i = 0; i < NAMES; i++)
 		entry_of(i)->reset(&places[i], SMLM_KINDS_END_Touch_pad_release);
-	CHECK(turns == NULL && !watcher.is_on && !wire_on);
+	CHECK(turns == NULL && watcher.is_on == wire_on);
 	for (uint32_t i = 0; i < NAMES; i++)
 		CHECK(!pads[names[i].pad].is_low && !pads[names[i].pad].is_read);
+	/* Light that is measured goes on. */
+	if (watcher.is_on) {
+		CHECK(watcher.pad == ROW);
+		return;
+	}
 	/*
 	 * A counter that was told to stop does so within two steps, unless it was told to start
 	 * within the same one.
@@ -620,6 +652,250 @@ test_cost(void)
 	stop();
 }
 
+/* ------------------------------------------------------------------------- the light */
+
+static const smlm_device_t *
+row(void)
+{
+	const smlm_device_t *found = NULL;
+
+	for (uint32_t i = 0; i < smlm_board.device_count; i++)
+		if (smlm_board.devices[i].kind == &smlm_kinds_table[SMLM_KINDS_KIND_Light_row]) {
+			CHECK(found == NULL && "one row");
+			found = &smlm_board.devices[i];
+		}
+	CHECK(found != NULL);
+	return (found);
+}
+
+static uint64_t
+row_call(uint32_t operation, uint32_t argument)
+{
+	return (row()->calls[operation](row()->state, argument, 0, 0));
+}
+
+/* The level, or -1 where there is none to tell. */
+static int
+level(void)
+{
+	const uint64_t answer = row_call(SMLM_KINDS_OPERATION_Light_row_level, 0);
+
+	CHECK((uint32_t)answer <= SMLM_KINDS_ERROR_Light_row_level_Empty);
+	return ((uint32_t)answer == 0 ? (int)(answer >> 32) : -1);
+}
+
+static void
+begin_row(void)
+{
+	row()->configure(row()->state, NULL, NULL, NULL, NULL, SMLM_KINDS_END_Light_row_release);
+	CHECK(!pads[ROW].is_low && !pads[ROW].is_high);
+	for (uint32_t i = 0; i < SMLM_PIN_COUNT(columns); i++)
+		smlm_zephyr_pin_drive(columns[i], true);
+}
+
+static void
+end_row(void)
+{
+	row()->reset(row()->state, SMLM_KINDS_END_Light_row_release);
+	CHECK(!pads[ROW].is_low && !pads[ROW].is_high && !(watcher.is_on && watcher.pad == ROW));
+}
+
+static void
+measure(uint64_t empties)
+{
+	pads[ROW].own = empties;
+	row_call(SMLM_KINDS_OPERATION_Light_row_set, 1);
+	CHECK(pads[ROW].is_high);
+	row_call(SMLM_KINDS_OPERATION_Light_row_set, 0);
+	row_call(SMLM_KINDS_OPERATION_Light_row_measure, 0);
+}
+
+/*
+ * The level that a row which comes up after this time has, off by what the counter is: some
+ * steps at the most, each a level and a bit.
+ */
+static bool
+is_level_of(int found, uint64_t empties)
+{
+	const int right = empties >= 6 * MS ? 0 : 255 - (int)(255 * empties / (6 * MS));
+
+	return (found >= right - LEVELS_OFF && found <= right + LEVELS_OFF);
+}
+
+/*
+ * Every brightness, from a row that is high at once to one that stays low, read when its time
+ * is over or long after: the one that reads late is told no less light.
+ */
+static void
+test_light(void)
+{
+	static const uint64_t empties[] = { 0, 1, 10, 30, 31, 46, 61, 92, 150, 700, 1500, 3000,
+	    4500, 5900, 6000, 6100, 9000, 100000 };
+	int last_level = 255;
+
+	begin_row();
+	CHECK(level() == -1);
+	for (uint32_t i = 0; i < SMLM_PIN_COUNT(empties); i++)
+		for (uint64_t late = 0; late < 300 * MS; late = late * 3 + 1 * MS)
+			for (uint64_t phase = 0; phase < STEP; phase += STEP / 7) {
+				int found;
+
+				pass(phase);
+				measure(empties[i] * US);
+				pass(6 * MS + late);
+				found = level();
+				CHECK(is_level_of(found, empties[i] * US));
+				CHECK(found <= last_level + LEVELS_OFF);
+				last_level = found;
+				CHECK(level() == -1 && pads[ROW].is_low);
+				CHECK(!watcher.is_on && !wire_on);
+				pass(2 * STEP);
+			}
+	/* It is told no sooner than it is known, and a set gives it up. */
+	measure(3 * MS);
+	pass(2 * MS);
+	CHECK(level() == -1);
+	pass(2 * MS);
+	CHECK(is_level_of(level(), 3 * MS));
+	measure(20 * MS);
+	pass(5 * MS);
+	CHECK(level() == -1);
+	row_call(SMLM_KINDS_OPERATION_Light_row_set, 1);
+	CHECK(pads[ROW].is_high);
+	pass(9 * MS);
+	CHECK(level() == -1);
+	end_row();
+}
+
+/* The columns have to be high: with one that is low no light is seen. */
+static void
+test_column_low(void)
+{
+	begin_row();
+	smlm_zephyr_pin_drive(columns[3], false);
+	measure(1 * MS);
+	pass(6 * MS);
+	CHECK(level() == 0);
+	end_row();
+}
+
+/*
+ * Light beside pads that feel a finger, with handlers that are late: each level is right, no
+ * finger is told that is none, and one that comes is told a round of the pads later.
+ */
+static void
+test_light_beside(void)
+{
+	for (uint32_t late = 0; late <= 1000; late += 500)
+		for (uint64_t phase = 0; phase < 10 * MS; phase += 137 * US) {
+			const uint64_t empties = phase * 7919 % (7 * MS);
+			const uint32_t i = (uint32_t)(phase / US) % NAMES;
+
+			begin_row();
+			start();
+			late_us = late;
+			pass(phase);
+			rings = 0;
+			measure(empties);
+			pass(6 * MS);
+			CHECK(is_level_of(level(), empties));
+			pass(50 * MS);
+			CHECK(rings == 0);
+			pads[names[i].pad].finger = FINGER * US;
+			measure(empties);
+			pass(6 * MS);
+			CHECK(is_level_of(level(), empties));
+			pass(34 * MS + late * US);
+			CHECK(rings == 1 && down(i));
+			end_row();
+			stop();
+		}
+}
+
+/* Light that is measured in every round of the rows leaves a finger time enough. */
+static void
+test_light_always(void)
+{
+	uint32_t worst = 0;
+
+	for (uint32_t i = 0; i < NAMES; i++)
+		for (uint64_t phase = 0; phase < 22 * MS; phase += 1234 * US) {
+			uint32_t rounds = 0;
+
+			begin_row();
+			start();
+			pass(phase);
+			rings = 0;
+			pads[names[i].pad].finger = FINGER * US;
+			while (rings == 0) {
+				pass(15 * MS);
+				measure(2 * MS);
+				pass(6 * MS);
+				CHECK(is_level_of(level(), 2 * MS));
+				CHECK(rounds++ < 10 && "a finger that is never felt");
+			}
+			CHECK(rings == 1 && down(i));
+			worst = rounds > worst ? rounds : worst;
+			end_row();
+			stop();
+		}
+	CHECK(worst <= 4);
+}
+
+/* Each end leaves the other to its work, also light that nobody asks for. */
+static void
+test_light_and_ends(void)
+{
+	for (uint64_t phase = 0; phase < 10 * MS; phase += 333 * US) {
+		begin_row();
+		start();
+		pass(phase);
+		measure(4 * MS);
+		pass(phase / 3);
+		stop();
+		pass(6 * MS);
+		CHECK(is_level_of(level(), 4 * MS));
+		start();
+		measure(4 * MS);
+		end_row();
+		rings = 0;
+		pads[names[0].pad].finger = FINGER * US;
+		pass(40 * MS);
+		CHECK(rings == 1 && down(0));
+		pads[names[0].pad].finger = 0;
+		begin_row();
+		measure(20 * MS);
+		pass(50 * MS);
+		CHECK(rings == 2 && !down(0));
+		CHECK(level() == 0);
+		end_row();
+		stop();
+	}
+}
+
+/* The row is the output's pad, so a program has one of the two, and all else beside it. */
+static void
+test_row_holders(void)
+{
+	const uint32_t light = SMLM_KINDS_KIND_Light_row;
+	smlm_unit_t unit = { 0 };
+	char line[256];
+
+	CHECK(strcmp(row()->name, "ROW1") == 0 && smlm_number_of(row()->state) == ROW);
+	CHECK(smlm_board.units[row()->unit].pin_count == 1 &&
+	    smlm_board.units[row()->unit].pins[0] == ROW);
+	CHECK(smlm_load_two(&unit, light, "ROW1", SMLM_KINDS_KIND_Pin_output, "ROW1", line,
+	    sizeof(line)) == SMLM_ERR_CATALOG);
+	CHECK(smlm_load_two(&unit, light, "ROW1", SMLM_KINDS_KIND_Pin_output, "ROW2", line,
+	    sizeof(line)) == SMLM_OK);
+	CHECK(smlm_load_two(&unit, light, "ROW1", SMLM_KINDS_KIND_Touch_pad, "LOGO", line,
+	    sizeof(line)) == SMLM_OK);
+	CHECK(smlm_load_two(&unit, light, "ROW1", SMLM_KINDS_KIND_Analog_input, "P0", line,
+	    sizeof(line)) == SMLM_OK);
+	CHECK(smlm_load_two(&unit, light, "ROW1", SMLM_KINDS_KIND_Samples_input, "MICROPHONE",
+	    line, sizeof(line)) == SMLM_OK);
+}
+
 /* What each pad may have beside it: everything that is on no pad of its own. */
 static void
 test_holders(void)
@@ -668,5 +944,11 @@ main(void)
 	test_end_beside();
 	test_cost();
 	test_holders();
+	test_light();
+	test_column_low();
+	test_light_beside();
+	test_light_always();
+	test_light_and_ends();
+	test_row_holders();
 	return (0);
 }

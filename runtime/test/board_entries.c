@@ -37,6 +37,7 @@ static const char *const kind_names[] = {
 	    "Bluetooth.characteristic",
 	[SMLM_KINDS_KIND_ColorLed_strip] = "ColorLed.strip",
 	[SMLM_KINDS_KIND_I2c_device] = "I2c.device",
+	[SMLM_KINDS_KIND_Light_row] = "Light.row",
 	[SMLM_KINDS_KIND_Pin_input] = "Pin.input",
 	[SMLM_KINDS_KIND_Pin_output] = "Pin.output",
 	[SMLM_KINDS_KIND_Pulse_line] = "Pulse.line",

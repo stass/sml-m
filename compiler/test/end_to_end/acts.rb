@@ -35,15 +35,16 @@ class Acts
   end
 
   # The levels that a process gives its outputs, in order, each behind the clock's last
-  # reading: [CLOCK, DEVICE, HIGH].
-  def levels(process)
+  # reading: [CLOCK, DEVICE, HIGH].  A row that measures light is set by its operation 2.
+  def levels(process, light: nil)
     clock = 0
     @lines.filter_map do |line|
       case line
       when /\Aclock (\d+)\z/
         clock = $1.to_i
         nil
-      when /\A#{process} \d+ called (\d+) 0 ([01]) =\z/ then [clock, $1.to_i, $2 == "1"]
+      when /\A#{process} \d+ called (?:(\d+) 0|(#{light}) 2) ([01]) =\z/
+        [clock, ($1 || $2).to_i, $3 == "1"]
       end
     end
   end
@@ -54,7 +55,7 @@ class Acts
   def led_rows(process:, columns:, rows:)
     dark = [true] * SIDE
     lit = since = nil
-    levels(process).each_with_object([]) do |(clock, device, high), shown|
+    levels(process, light: rows).each_with_object([]) do |(clock, device, high), shown|
       if device.between?(columns, columns + SIDE - 1)
         raise Disorder, "a column changes while row #{lit} is lit" if lit
 
@@ -71,6 +72,40 @@ class Acts
           lit = nil
         end
       end
+    end
+  end
+
+  # What the same pads were at each measurement of light on the first of those rows: the columns
+  # that were high and the rows that were, and the level that came of it.
+  def lights(process:, columns:, rows:)
+    high = {}
+    asked = nil
+    @lines.each_with_object([]) do |line, found|
+      case line
+      when /\A#{process} \d+ called (?:(\d+) 0|(#{rows}) 2) ([01]) =\z/
+        raise Disorder, "a pad changes while light is measured" if asked
+
+        high[($1 || $2).to_i] = $3 == "1"
+      when /\A#{process} \d+ called #{rows} 1 =\z/
+        asked = [columns, rows].map { |first| (0...SIDE).select { |i| high[first + i] } }
+      when /\A#{process} \d+ called #{rows} 0 = 0 (\d+)\z/
+        found << [*asked, $1.to_i]
+        asked = nil
+      end
+    end
+  end
+
+  # How many questions of other processes a process answered.
+  def answers(process:) = @lines.grep(/\A#{process} \d+ reply /).size
+
+  # For how long each of those rows was dark between two of its turns.
+  def dark_times(process:, columns:, rows:)
+    went_dark = {}
+    levels(process, light: rows).each_with_object([]) do |(clock, device, high), times|
+      next unless device.between?(rows, rows + SIDE - 1)
+
+      times << clock - went_dark[device] if high && went_dark[device]
+      went_dark[device] = clock unless high
     end
   end
 

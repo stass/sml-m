@@ -548,8 +548,9 @@ check-end-to-end: stage-smlmc
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
 	    docs/microbit.md docs/language/recording.md docs/language/microphone.md \
 	    docs/language/voice.md docs/language/compass.md docs/language/touch.md \
+	    docs/language/light-level.md \
 	    $(BOARD_RADIO_PROGRAMS) $(BOARD_PROGRAMS)/touches.toml \
-	    $(foreach program,battery beacon clap clock hearts lcd needle roll say_again thermometer touch voice_messages weather,examples/$(program)/$(program).toml)
+	    $(foreach program,battery beacon clap clock hearts lcd needle night_light roll say_again thermometer touch voice_messages weather,examples/$(program)/$(program).toml)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_nrf52840dongle' examples '$(abspath $(BUILD))/dongle-pages' \
 	    docs/dongle.md $(BOARD_RADIO_PROGRAMS) $(BOARD_PROGRAMS)/radio_lamp.toml $(BOARD_PROGRAMS)/parrot.toml

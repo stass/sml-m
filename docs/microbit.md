@@ -67,7 +67,7 @@ that lights them the knob is on a ring. A ring with nothing joined to it reads s
 
 | Part | The line for it | What to know |
 |---|---|---|
-| **25 LEDs** | `row = "ROW2"` and `column = "COL4"` | An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten |
+| **25 LEDs** | `row = "ROW2"` and `column = "COL4"` and `row1 = "ROW1"` | An LED is lit while its row is high and its column is low. The library grid does that for pictures and letters, with all ten, and tells how bright it is |
 | **A** | `button = { at = "A", pull = "up" }` | It reads false while it is pressed. P5 at the edge is the same pin |
 | **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
 | **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
@@ -91,6 +91,7 @@ is yours.
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
 | Nothing: the board's own microphone | `microphone = "MICROPHONE"` | `Samples.input` | [How loud it is](language/microphone.md) |
 | Nothing: a finger on the gold logo | `logo = "LOGO"` | `Touch.pad` | [A touch](language/touch.md) |
+| Nothing: how bright it is, by the LEDs | `row1 = "ROW1"` | `Light.row` | [How bright it is](language/light-level.md), with the other nine pins of the LEDs |
 | A finger, or a wire or a fruit, at a ring | `ring = "TOUCH1"` | `Touch.pad` | The same page |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
@@ -160,7 +161,7 @@ drive that takes the file, since ours was written with a debugger's program over
 
 ## Projects
 
-Each is a program in SML/M's directory. The first five run with the heart's commands and another name; what the
+Each is a program in SML/M's directory. The first six run with the heart's commands and another name; what the
 others need besides is said with each below.
 
 | Project | What it does | You need beside the board |
@@ -168,6 +169,7 @@ others need besides is said with each below.
 | [`heart`](#a-heart-on-the-leds) | Letters run over the LEDs, and a heart stays | Nothing |
 | [`marble`](#a-marble-that-rolls) | A dot rolls as you tilt the board | Nothing |
 | [`needle`](#a-needle-that-points-north) | A compass needle, once you turned the board over and over | Nothing |
+| [`night_light`](#a-lamp-that-lights-in-the-dark) | The LEDs light when the room is dark | Nothing |
 | [`roll`](language/games.md#a-game-that-you-tilt-on-the-microbit) | A game that you tilt | Nothing |
 | [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
 | [`tune`](#a-tune-from-the-boards-own-speaker) | The speaker plays a chime | Nothing |
@@ -202,6 +204,15 @@ An LED is on or off; there is no half. To use the LEDs in another program, copy 
 `name = "screen"` is what the program calls `Services.screen`.
 
 While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free.
+
+## A lamp that lights in the dark
+
+The LEDs can also tell how bright it is. `examples/night_light` lights all 25 when the room is dark, or when your hand is over
+them. [How bright it is](language/light-level.md) explains it, and has a program that says the number, by which you find what is
+dark in your room. Nobody has tried either on a board yet.
+
+The process of the LEDs is `Grid.scanWithLight` there, in the place of `Grid.scan`, and `Grid.light (Services.screen, self)`
+gives `SOME` of a number from 0 to 255.
 
 ## A marble that rolls
 

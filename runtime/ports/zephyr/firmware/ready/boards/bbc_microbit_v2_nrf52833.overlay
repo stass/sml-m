@@ -134,7 +134,7 @@ smlm_console: &uart0 {
 	interrupts = <7 5>;
 };
 
-/* The counter that times a pad which feels a finger. */
+/* The counter that times a pad which feels a finger, and a row which measures light. */
 &rtc2 {
 	status = "reserved";
 };

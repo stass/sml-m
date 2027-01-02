@@ -1,0 +1,9 @@
+item(id: :light_counter_wraps, title: "A level that is asked for minutes late can be a wrong one", severity: :low) {
+  body(text: """
+    A row that measures light is timed by a counter of 24 bits (runtime/ports/zephyr/glue/boards/nrf_rise.c),
+    which begins anew after 512 seconds. Where nobody asks for the level, no pad that feels a
+    finger is in use, and a dark row comes up within 6 ms behind such a turn of the counter,
+    the level then says bright. Grid.scanWithLight asks after 6 ms. To end it, the time of the
+    kernel's clock would be held against the counter's before the level is believed.
+  """).
+}

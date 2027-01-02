@@ -29,6 +29,8 @@ number_of(smlm_page_kind_t kind)
 		return (SMLM_KINDS_KIND_ColorLed_strip);
 	case SMLM_PAGE_KIND_I2C_DEVICE:
 		return (SMLM_KINDS_KIND_I2c_device);
+	case SMLM_PAGE_KIND_LIGHT_ROW:
+		return (SMLM_KINDS_KIND_Light_row);
 	case SMLM_PAGE_KIND_PACKET_MESSAGES:
 		return (SMLM_KINDS_KIND_Packet_messages);
 	case SMLM_PAGE_KIND_PACKET_VOICE:

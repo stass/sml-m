@@ -85,6 +85,7 @@ smlm_zephyr_m4f_ready(microbit_ready microbit 42 micro:bit-V2 smlm_slot
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/light_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/touch_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 target_compile_definitions(smlm_zephyr_microbit_ready PRIVATE SMLM_ZEPHYR_I2C)

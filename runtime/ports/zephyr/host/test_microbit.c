@@ -633,6 +633,12 @@ test_table(void)
 			continue;
 		}
 		contact = contact_of(entry->name);
+		/* test_touch.c has what this one measures too. */
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Light_row]) {
+			CHECK(contacts[contact].held == LEDS && unit->pin_count == 1 &&
+			    unit->pins[0] == contacts[contact].pad && !unit->firmware);
+			continue;
+		}
 		/* test_voltages.c has what these answer. */
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Analog_input]) {
 			test_converter(unit, contacts[contact].pad,

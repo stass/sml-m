@@ -90,6 +90,7 @@ kind(name: :bluetooth_advertisement, text: "Bluetooth.advertisement", part: :non
 kind(name: :bluetooth_characteristic, text: "Bluetooth.characteristic", part: :none).
 kind(name: :color_led_strip, text: "ColorLed.strip", part: :strip).
 kind(name: :i2c_device, text: "I2c.device", part: :none).
+kind(name: :light_row, text: "Light.row", part: :none).
 kind(name: :packet_messages, text: "Packet.messages", part: :other_board).
 kind(name: :packet_voice, text: "Packet.voice", part: :other_board).
 kind(name: :pin_input, text: "Pin.input", part: :button).

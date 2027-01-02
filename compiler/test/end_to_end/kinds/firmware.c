@@ -88,6 +88,7 @@ test_table(void)
 		{ DEVICE(Bluetooth_characteristic),
 		    .scopes = smlm_kinds_fakescopes_Bluetooth_characteristic },
 		{ DEVICE(I2c_device), .scopes = smlm_kinds_fakescopes_I2c_device },
+		{ DEVICE(Light_row) },
 		{ DEVICE(Packet_messages),
 		    .scopes = smlm_kinds_fakescopes_Packet_messages },
 		{ DEVICE(Packet_voice),

@@ -59,8 +59,8 @@ typedef struct {
 	uint32_t	serial;		/* the readings so far */
 	uint32_t	pixels;		/* of a strip */
 	bool		is_panel;	/* a strip that is never busy */
-	bool		out;		/* a strip's frame is on the wire, or
-					 * memory is lent */
+	bool		out;		/* a strip's frame is on the wire, a row
+					 * is measured, or memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */
 	bool		converts;	/* an SPI part sent a converter's byte */
 	bool		tells_screen;	/* a pin that is the color screen's line */

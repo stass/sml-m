@@ -1,0 +1,8 @@
+item(id: :suggestions_of_a_sixth_set, title: "A sixth structure with a set takes the suggestions from a misspelled one", severity: :low) {
+  body(text: """
+    Where a name is unknown, smlmc names the structures that have one of it if they are five at
+    most (few_structures in compiler/lib/typing/unbound.ml). ColorLed, Light, Pin, Pwm and Store
+    have a set, so the next kind with one leaves a beginner who wrote set without a hint. Better
+    than a higher number: name those alone whose devices the program has.
+  """).
+}

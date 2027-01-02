@@ -57,6 +57,7 @@ real board has run.
 | Measure temperature, humidity or the pressure of the air | [Measuring temperature and humidity](climate.md) |
 | Measure how far away something is | [Measuring a distance](distance.md) |
 | Measure light | [Measuring light](light.md) |
+| Know how bright it is by a micro:bit's own LEDs | [How bright it is](light-level.md) |
 | Notice that somebody comes, notice rain, or switch something with a relay | [A motion detector, a relay and a rain plate](relay-and-detectors.md) |
 | Know the date and the time | [The date and the time](clock.md) |
 | Know where north is | [Where north is](compass.md) |
@@ -93,5 +94,5 @@ real board has run.
 | `List`, `ListPair`, `Vector`, `Array`, `Option`, `Result`, `Bool`, `General` | [Many values, or none](many-values.md) |
 | `Bytes`, `Bits`, `Buffer`, `Parse` | [Bytes](bytes.md) |
 | `Process`, `Reply`, `Service`, `Time`, `Log` | [Processes and time](processes.md) |
-| `Pin`, `Pwm`, `Analog`, `Pulse`, `I2c`, `Spi`, `Stream`, `ColorLed`, `Color`, `Temperature`, `Bluetooth` | [Every device](every-device.md) |
+| `Pin`, `Pwm`, `Analog`, `Pulse`, `I2c`, `Spi`, `Stream`, `ColorLed`, `Color`, `Light`, `Temperature`, `Bluetooth` | [Every device](every-device.md) |
 | `Button`, `Screen`, `Servo` and the others of a library | [Libraries](libraries.md) |

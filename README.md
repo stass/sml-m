@@ -319,6 +319,8 @@ handed its pin.
 - **A picture on the micro:bit's LEDs.** The library `grid` lights them in a process of its
   own, so [examples/heart](examples/heart/heart.sml) moves a text over them and then
   shows a heart while the program counts prime numbers without rest. It ran on a micro:bit V2.
+  The same LEDs feel light: [examples/night_light](examples/night_light/night_light.sml) lights
+  them in the dark (not tried).
 - **A sensor of motion.** The library `mpu6050` reads one on two wires, and
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted (not tried).
   `registers` reads any part of that sort, by a line or two for each

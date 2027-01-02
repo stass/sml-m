@@ -20,6 +20,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Color LEDs](#color-leds) | `ColorLed.strip`: a strip, a panel, the board's own |
 | [Every function of `Color`](#every-function-of-color) | The colors for them |
 | [LEDs in rows and columns](#leds-in-rows-and-columns) | The 25 LEDs of a micro:bit |
+| [A row that measures light](#a-row-that-measures-light) | `Light.row`: the first row of those LEDs |
 | [The temperature of the chip](#the-temperature-of-the-chip) | `Temperature.sensor` |
 | [A pad that feels a finger](#a-pad-that-feels-a-finger) | `Touch.pad`: the logo and the rings of a micro:bit |
 | [A number that stays without power](#a-number-that-stays-without-power) | `Store.number`: a best score, a setting |
@@ -690,7 +691,32 @@ process of its own that runs `Grid.scan`:
 
 `show` gives the answers of [`Process.send`](processes.md#sending). `scroll` waits where `show` would say `Full`.
 
+- `Grid.light (Services.screen, self)` is how bright it is, `SOME` of 0 to 255, where that process runs `Grid.scanWithLight`
+  in the place of `Grid.scan`, and `NONE` where it does not. `self` is the caller's own mailbox of the type `int`, and
+  another message that comes to it before the answer is lost. [How bright it is](light-level.md) has a program.
+
 **Lesson:** [The micro:bit](../microbit.md), with the ten lines of the project file.
+
+## A row that measures light
+
+A `Light.row` is a row of LEDs that also feels how bright it is. Its line has the pin's name alone, `row1 = "ROW1"`. The library
+`grid` uses it in `Grid.scanWithLight`; a program of your own can too.
+
+| You write | It gives | What it does |
+|---|---|---|
+| `Light.set (row1, true)` | `()` | As `Pin.set`: a high row lights the LEDs whose columns are low |
+| `Light.measure row1` | `()` | Makes the row low, lets go of it and begins to time it |
+| `Light.level row1` | `Ok 120`, or `Err Light.Level.Empty` | The light of that measurement, 0 to 255. `Empty` while it is not over, which takes up to 6 thousandths of a second, and where there was none |
+
+- **First set every column high and every other row low.** With a column low the row says 0, as in the dark.
+- **Leave some thousandths of a second between two measurements** in a program that feels a finger too. Both have one timer, and no
+  touch is felt while light is measured without a pause.
+- A level is told once. After it, and after a `set`, the next answer is `Empty` until the next `measure`.
+- It has nothing for a watch to tell. When the process ends, nothing drives the row (`"release"`).
+- **Boards:** the micro:bit V2, as `ROW1`. Nobody has tried it yet. The same pin is a `Pin.output` too, and a program has one of
+  the two.
+
+**Lesson:** [How bright it is](light-level.md).
 
 ## The temperature of the chip
 

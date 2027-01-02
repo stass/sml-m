@@ -28,6 +28,7 @@
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_I2c_device.h"
+#include "smlm_kind_Light_row.h"
 #include "smlm_kind_Pin_output.h"
 #include "smlm_kind_Pulse_line.h"
 #include "smlm_kind_Pwm_output.h"
@@ -41,6 +42,7 @@
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	I2C_DEVICE_ID	{ 0x55, 0xfd, 0xb3, 0x2c, 0x05, 0x43, 0x3f, 0xc1 }
+#define	LIGHT_ROW_ID	{ 0x02, 0xda, 0x3f, 0xa5, 0x05, 0xb1, 0x4a, 0x13 }
 #define	PIN_INPUT_ID	{ 0x94, 0xe3, 0x7c, 0xae, 0x53, 0x34, 0x67, 0xdb }
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
@@ -52,8 +54,8 @@
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
-	COLOR_LED_STRIP, I2C_DEVICE, PACKET_MESSAGES, PACKET_VOICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
-	PROBE, PULSE_LINE, SAMPLES_INPUT, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
+	COLOR_LED_STRIP, I2C_DEVICE, LIGHT_ROW, PACKET_MESSAGES, PACKET_VOICE, PIN_INPUT, PIN_OUTPUT,
+	PWM_OUTPUT, PROBE, PULSE_LINE, SAMPLES_INPUT, SAMPLES_OUTPUT, SPI_DEVICE, STORE_BYTES,
 	STORE_NUMBER, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR, TOUCH_PAD, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
@@ -62,6 +64,10 @@ static const smlm_operation_t analog_operations[] = {
 	{ .results = 1, .units = 1 } };				/* read */
 static const smlm_operation_t input_operations[] = {
 	{ .results = 1, .units = 1 } };
+static const smlm_operation_t row_operations[SMLM_KINDS_OPERATIONS_Light_row] = {
+	[SMLM_KINDS_OPERATION_Light_row_level] = { .results = 2, .units = 1 },
+	[SMLM_KINDS_OPERATION_Light_row_measure] = { .units = 8 },
+	[SMLM_KINDS_OPERATION_Light_row_set] = { .arguments = 1, .units = 1 } };
 static const smlm_operation_t pin_operations[] = {
 	{ .arguments = 1, .units = 1 } };
 static const smlm_operation_t pwm_operations[] = {
@@ -130,6 +136,9 @@ static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .parameters = input_parameters,
 	    .parameter_count = INPUT_PARAMETERS, .end_count = 1,
 	    .identification = PIN_INPUT_ID },
+	[LIGHT_ROW] = { .operations = row_operations,
+	    .operation_count = SMLM_KINDS_OPERATIONS_Light_row, .end_count = 1,
+	    .identification = LIGHT_ROW_ID },
 	[PIN_OUTPUT] = { .operations = pin_operations, .operation_count = 1,
 	    .end_count = 4, .identification = PIN_OUTPUT_ID },
 	[PWM_OUTPUT] = { .operations = pwm_operations, .operation_count = 1,
@@ -370,6 +379,61 @@ reading_of(const char *readings, uint32_t number)
 	for (; number > 0 && *end == ','; number--)
 		reading = strtoul(end + 1, &end, 10);
 	return (reading < UINT16_MAX ? (uint32_t)reading : UINT16_MAX);
+}
+
+static uint64_t
+row_set(void *state, uint32_t high, uint32_t b, uint32_t c)
+{
+	runner_device_state_t *device = state;
+
+	(void)b;
+	(void)c;
+	device->out = false;
+	print_call(state, SMLM_KINDS_OPERATION_Light_row_set);
+	printf(" %" PRIu32 " =\n", high);
+	return (0);
+}
+
+static uint64_t
+row_measure(void *state, uint32_t a, uint32_t b, uint32_t c)
+{
+	runner_device_state_t *device = state;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	device->out = true;
+	print_call(state, SMLM_KINDS_OPERATION_Light_row_measure);
+	printf(" =\n");
+	return (0);
+}
+
+/*
+ * The light on a row, which is over at once.  A hand is the room's: what it does is the
+ * level of each measurement.  Where none is stated, bright and dark take turns, two
+ * measurements each.
+ */
+static uint64_t
+row_level(void *state, uint32_t a, uint32_t b, uint32_t c)
+{
+	runner_device_state_t *device = state;
+	const char *readings = hand_on(device);
+	uint32_t level = 0, status = SMLM_KINDS_ERROR_Light_row_level_Empty;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	if (device->out) {
+		level = readings != NULL ? reading_of(readings, device->serial) :
+		    device->serial / 2 % 2 == 0 ? 200 : 5;
+		level = level < 255 ? level : 255;
+		device->serial++;
+		device->out = false;
+		status = 0;
+	}
+	print_call(state, SMLM_KINDS_OPERATION_Light_row_level);
+	printf(" = %" PRIu32 " %" PRIu32 "\n", status, level);
+	return (words(status, level));
 }
 
 /*
@@ -728,6 +792,10 @@ static smlm_device_call_t *const strip_calls[] = { strip_length, strip_set,
 	strip_show };
 static smlm_device_call_t *const input_calls[] = { input_read };
 static smlm_device_call_t *const pin_calls[] = { pin_set };
+static smlm_device_call_t *const row_calls[SMLM_KINDS_OPERATIONS_Light_row] = {
+	[SMLM_KINDS_OPERATION_Light_row_level] = row_level,
+	[SMLM_KINDS_OPERATION_Light_row_measure] = row_measure,
+	[SMLM_KINDS_OPERATION_Light_row_set] = row_set };
 static smlm_device_call_t *const pwm_calls[] = { pwm_set };
 static smlm_device_call_t *const probe_calls[] = { probe_drop, never,
 	probe_read, probe_ready, never, probe_named, never, probe_wide };
@@ -739,7 +807,7 @@ static const smlm_scope_t probe_scopes[] = { [1] = NEVER_LENDS,
 	[4] = NEVER_LENDS, [6] = NEVER_LENDS, [7] = { .open = NULL } };
 static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = analog_calls, [COLOR_LED_STRIP] = strip_calls,
-	[PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
+	[LIGHT_ROW] = row_calls, [PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
 	[I2C_DEVICE] = runner_bus_calls, [PWM_OUTPUT] = pwm_calls,
 	[PROBE] = probe_calls, [PULSE_LINE] = runner_pulse_calls,
 	[SPI_DEVICE] = runner_bus_calls,

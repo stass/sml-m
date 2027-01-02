@@ -154,14 +154,15 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_PINS)
 		zephyr_library_sources(glue/pins.c)
 	endif()
-	if(CONFIG_SMLMICRO_ANALOG OR CONFIG_SMLMICRO_TEMPERATURE)
+	if(CONFIG_SMLMICRO_ANALOG OR CONFIG_SMLMICRO_TEMPERATURE OR CONFIG_SMLMICRO_TOUCH)
 		# A wait by the clock could run out while a handler of the radio's
-		# keeps the converter's or the sensor's out.
+		# keeps the converter's or the sensor's out, and is too coarse for
+		# the two steps of the clock that the timer of light waits.
 		if(NOT CONFIG_SOC_FAMILY_NORDIC_NRF OR
 		    NOT CONFIG_ARCH_HAS_CUSTOM_BUSY_WAIT)
-			message(FATAL_ERROR "SML/M has analog inputs and the "
-			    "chip's temperature only where k_busy_wait counts the "
-			    "processor's instructions")
+			message(FATAL_ERROR "SML/M has analog inputs, the "
+			    "chip's temperature, touch and light only where "
+			    "k_busy_wait counts the processor's instructions")
 		endif()
 	endif()
 	if(CONFIG_SMLMICRO_ANALOG)
@@ -174,7 +175,7 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/boards/nrf_microphone.c)
 	endif()
 	if(CONFIG_SMLMICRO_TOUCH)
-		zephyr_library_sources(glue/boards/nrf_touch.c)
+		zephyr_library_sources(glue/boards/nrf_rise.c glue/boards/nrf_touch.c)
 		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../pins)
 	endif()
 	if(CONFIG_SMLMICRO_I2C)

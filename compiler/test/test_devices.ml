@@ -337,8 +337,10 @@ let library_over_a_kind () =
       let stages = Result.bind (Result.map_error (fun _ -> ()) (Match_check.closed closed)) in
       Alcotest.(check bool) "compiled on" true
         (Result.is_ok (stages (fun checked -> Result.map_error (fun _ -> ()) (Write_back.program checked)))));
-  is "a hidden operation" "p.sml:1:9: `Lamp` has no `level`; it has `isLit` and `set`" "val f = Lamp.level\n";
-  is "a hidden error's structure" "p.sml:1:9: `Lamp` has no structure `Level`" "val e = Lamp.Level.Lost\n";
+  is "a hidden operation" "p.sml:1:9: `Lamp` has no `level`; it has `isLit` and `set`; there is `Light.level`"
+    "val f = Lamp.level\n";
+  is "a hidden error's structure" "p.sml:1:9: `Lamp` has no structure `Level`; there is `Light.Level`"
+    "val e = Lamp.Level.Lost\n";
   is "a mismatch"
     "p.sml:1:51: type mismatch in the argument of `Pin.set`: expected Pin.output * bool, found \
      Lamp.light * bool; the first value is a Lamp.light, where a Pin.output belongs"

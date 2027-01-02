@@ -114,8 +114,8 @@ let mistakes =
        written with a point there, as 3.0 for 3; `div` divides integers" );
     ( "a name near one in scope that structures have too",
       "fun main sett = set 1\n",
-      "p.sml:1:17: there is no name `set` here: did you mean `sett`, `ColorLed.set`, `Pin.set`, \
-       `Pwm.set` or `Store.set`?" );
+      "p.sml:1:17: there is no name `set` here: did you mean `sett`, `ColorLed.set`, \
+       `Light.set`, `Pin.set`, `Pwm.set` or `Store.set`?" );
     ( "a misspelled constructor",
       "fun smoe x = x fun main x = case x of Smoe y => y | NONE => 1\n",
       "p.sml:1:39: there is no constructor `Smoe` here: did you mean `SOME`?" );

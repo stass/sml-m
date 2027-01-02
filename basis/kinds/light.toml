@@ -1,0 +1,28 @@
+# The kind of a row of LEDs that is a light cell while it is dark.
+
+structure = "Light"
+
+# The pad of a row of LEDs, which the program drives: a high one lights those whose
+# columns are low.  LEDs that were charged backwards and are left alone lose that charge,
+# and the sooner the more light falls on them.
+#
+# measure makes the row low and lets go of it, and the chip times how soon it is high.
+# The columns are the program's own outputs, and the program sets every one of them high
+# before it measures: with one of them low the row stays low, which reads as darkness.
+# Other rows are dark meanwhile, since their light falls on this one.  The call holds the
+# processor for an eighth of a thousandth of a second, which its price counts.  Where a pad
+# that feels a finger has the same timer, it is looked at between two measurements alone,
+# so leave some thousandths of a second between them.
+#
+# level answers the light of the last measure: from 0, as in the dark, to 255, where the
+# row was high at once.  The number has no unit.  The row is then low.  Empty: nothing
+# was measured since the last answer or set, or it is not over yet, which takes up to
+# 6 thousandths of a second.
+[kind.row]
+ends = ["release"]
+default_end = "release"
+
+[kind.row.operations]
+set = { form = "call", arguments = ["bool"], price = 1 }
+measure = { form = "call", price = 8 }
+level = { form = "call", results = ["i32"], price = 1, errors = { Empty = [] } }

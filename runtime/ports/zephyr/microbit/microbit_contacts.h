@@ -85,9 +85,13 @@
 	ROW(P19, "P19", 0 * 32 + 26)	\
 	ROW(P20, "P20", 1 * 32 + 0)
 
+/* The row of the LEDs that measures light as well, which any one of them could. */
+#define	SMLM_MICROBIT_LIGHT_ROW(ROW)	\
+	ROW(ROW1, "ROW1", 0 * 32 + 21)
+
 /* The rows of the LEDs from the top, and their columns from the left. */
 #define	SMLM_MICROBIT_LED_ROWS(ROW)	\
-	ROW(ROW1, "ROW1", 0 * 32 + 21)	\
+	SMLM_MICROBIT_LIGHT_ROW(ROW)	\
 	ROW(ROW2, "ROW2", 0 * 32 + 22)	\
 	ROW(ROW3, "ROW3", 0 * 32 + 15)	\
 	ROW(ROW4, "ROW4", 0 * 32 + 24)	\
