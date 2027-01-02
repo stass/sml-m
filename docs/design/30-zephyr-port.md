@@ -138,7 +138,7 @@ A driver of ours that sits on a Zephyr subsystem whose calls can wait, as a Blue
 
 ### Lights and analog inputs
 
-Section 29's kinds need nothing that invariant 1 does not already give: **each is a driver of ours over one of Zephyr's driver interfaces, and the firmware's devicetree is where a board gives a pad to a block.** The port writes no register of a PWM unit, a converter or a serial controller, so none of this is written for a chip. A board under Zephyr adds devicetree nodes to its firmware and rows to its table (section 13), and a program and its project file are what they are on every other port.
+Section 29's kinds need nothing that invariant 1 does not already give: **each is a driver of ours over one of Zephyr's driver interfaces, and the firmware's devicetree is where a board gives a pad to a block.** The port writes no register of a PWM unit, a converter or a serial controller for these, so none of this is written for a chip. The micro:bit V2 is the exception, whose waves and analog inputs are drivers over the registers, for reasons that its section states (section 36); so are the buses, the serial line and the recorder of timed pulses on every Nordic board. A board under Zephyr adds devicetree nodes to its firmware and rows to its table (section 13), and a program and its project file are what they are on every other port.
 
 | Kind | Zephyr's interface | What the driver of ours adds |
 |---|---|---|

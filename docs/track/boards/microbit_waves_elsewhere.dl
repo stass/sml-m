@@ -1,0 +1,11 @@
+item(id: :microbit_waves_elsewhere, title: "The micro:bit V2 makes waves on its three rings and its speaker alone", severity: :low) {
+  body(text: """
+    The chip gives a unit any pad, so each narrow contact could be a Pwm.output with no more memory:
+    a row of the board's table, and a unit that it shares with a ring. Three waves at once stay the
+    limit, and which contacts exclude each other would be a table for the user to learn. What asks
+    for it is a board for servos or motors that has its plugs at other contacts than the rings, as
+    several for the micro:bit do. The driver names its unit by the pad in one place, the board.h of
+    the micro:bit.
+  """).
+  tag(name: :portability).
+}

@@ -8,6 +8,8 @@
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
 - **The board has two I2C buses**, each with a controller of its own: `I2C` on the two contacts that its pinout gives to one, and the one inside the board, with the motion sensor, under a name of its own that admits the sensors' addresses alone ("The I2C buses").
 - **Every contact is either half of one serial line**, over the controller that the console does not have ("The serial line").
+- **The speaker and the three rings make waves**, three at once: a tone, a servo, a light that dims. `SPEAKER` is a `Pwm.output` like the others ("The waves and the speaker").
+- **Six contacts measure a voltage**, as a part of the supply or in microvolts, and each of the two is measured against what makes it true ("The contacts that measure a voltage").
 - **The 25 LEDs are ten pads**, five rows and five columns, and the table offers them as that. What makes a screen of them is a library in the language: a process of the program that scans the rows ("The LEDs").
 
 ## Context and requirements
@@ -22,8 +24,9 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 | Contact | Pad | What else the board has there | As the table offers it |
 |---|---|---|---|
-| `P0`, `P1`, `P2`, the rings | 0.02, 0.03, 0.04 | A resistor of 10 megohms to the supply | Output and input |
-| `P3`, `P4`, `P6`, `P7`, `P10` | 0.31, 0.28, 1.05, 0.11, 0.30 | A column of the LEDs | Output and input |
+| `P0`, `P1`, `P2`, the rings | 0.02, 0.03, 0.04 | A resistor of 10 megohms to the supply | Output, input, wave and analog input |
+| `P3`, `P4`, `P10` | 0.31, 0.28, 0.30 | A column of the LEDs | Output, input and analog input |
+| `P6`, `P7` | 1.05, 0.11 | A column of the LEDs | Output and input |
 | `P5`, `P11` | 0.14, 0.23 | The buttons `A` and `B`, each with a resistor to the supply | Input with the pull up alone |
 | `P8`, `P9` | 0.10, 0.09 | The pads of an NFC antenna, which the board has not | Output and input |
 | `P12` to `P16` | 0.12, 0.17, 0.01, 0.13, 1.02 | Nothing; the makers keep `P12` for accessibility | Output and input; and together `P13`, `P15` and `P14` the bus `SPI`, its clock, its data out and its data in |
@@ -41,7 +44,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **The chip's temperature** is `TEMPERATURE` (section 29), by the same sensor and driver as on the Dongle. Zephyr reads the same sensor every few seconds to correct the slow clock. A program whose read meets that one is told that there is no reading.
 
-**Left out**: the logo, the speaker and the microphone; and waves and analog inputs, which the chip makes on most of these pads and which this table does not have yet (tracker `microbit_waves_and_analog`).
+**Left out**: the logo and the microphone.
 
 ## The I2C buses
 
@@ -146,6 +149,60 @@ A stop that the controller tells of and nobody asked for is passed over: Zephyr'
 
 **`PULSES` times them on any two contacts** that the project file names, such as `P1` for the line and `P2` for the trigger, which are two of the large ones. Section 43 has the recorder and what it takes of the chip. The arena is as large as without it.
 
+## The waves and the speaker
+
+**A wave (`Pwm.output`, section 29) is made on the three rings, `P0`, `P1` and `P2`, and on `SPEAKER`**, the board's own loudspeaker. Three are made at once:
+
+| Name | Pad | The unit that makes its wave |
+|---|---|---|
+| `P0` | 0.02 | PWM0 |
+| `P1` | 0.03 | PWM1 |
+| `P2` | 0.04 | PWM2 |
+| `SPEAKER` | 0.00 [H80, the V2.2.1 schematic, pages 2 and 3] | PWM2 |
+
+The chip has four units, each with four channels and one period for all of them [H87, 6.16], and section 29 gives an output its counter for itself. The fourth unit is the one of `PULSES` (section 43). So two of the four names have one unit, and a program that asks for a wave on `P2` and for `SPEAKER` is refused at its load with both names said, by section 29's rule. The two are these because of what people build: a distance sensor that beeps needs `PULSES` and the speaker, and a robot two servos and the speaker. Only the wave of `P2` is given up beside the speaker: as a pin, an analog input, a line of pulses or a serial line it works on.
+
+**The LEDs need no unit.** They are scanned by a process over plain pads ("The LEDs"), and a tone sounds with no work of the processor, so neither disturbs the other.
+
+**What is behind `SPEAKER`** [the same schematic, page 2; V2.0.0 has the same part values]: the pad leads through 4.7 kilohms and a capacitor of 100 nF to a transistor, which a resistor of 100 kilohms holds off, and the transistor switches the loudspeaker. So a level that stays, high as well as low, leaves the loudspeaker without current once the capacitor has charged, after some tens of milliseconds. No end policy and no program that stops in the middle of a tone can heat it, and the entry has every end of its kind. The interface chip can drive the same transistor, and in normal operation does not.
+
+**`SPEAKER` is a wave and not a `Samples.output`**, though the T-Deck's entry of that name is one (section 41). There a converter and an amplifier take samples, and a wave could not be given to them; here a transistor takes edges, and a wave is exactly that. The library `tone` and every example that plays with it run with one line changed, `speaker = "SPEAKER"`, and a tone costs one call and no memory for samples. Recorded sound needs the same pad by another kind: a fast wave whose high time follows the samples, which the unit reads from memory by itself (section 49; plan L5.8). A board's table may list one name under two kinds, as `P0` is an output and an input. So that entry comes beside this one, under the same name, with the same pad and the same unit, the line of the project file stays as it is, and the type that the program states picks between them. The load refuses both at once.
+
+**The driver is ours, over the unit's registers**, and not section 30's over Zephyr's driver. Four facts ask for it:
+
+- *The rings are plain pins first.* Zephyr's driver takes a unit's pads when the firmware starts and holds them low from then on, and section 30 makes the levels of such a pad by the unit, where a level of less than 2.4 ms may never show. A select of a part, the trigger of a sensor or a serial line on a ring would not bear that. Here a pad is the unit's while it makes a wave and at no other time, and a program that asks for no wave has the pads as if there were no unit.
+- *One unit serves two pads*, of which the other must not move. Zephyr's driver connects all that the devicetree gives it.
+- *The unit tells of its stop*, in an interrupt, which Zephyr's interface does not pass on. So a new period begins some microseconds behind the old one, and not up to an eighth of it, which a row of notes lets one hear.
+- *Memory.* Zephyr's driver, its timers and section 30's state take some 110 bytes for each output on the Dongle. The firmware with the radio has little left ("Memory").
+
+**How a wave is given, changed and ended:**
+
+- *From rest*, the pad is an output at low, the unit is given the pad, and is started.
+- *A new high time* is one number in memory, which the unit reads for its next period. A high time of 0 or of the whole period is a number too, so the beat goes on under it. With no wave before it, it is a plain level of the pad, and the unit stays off.
+- *A new period* asks the unit to stop, which it does at the end of its period [H87, 6.16.2]. Its interrupt then starts the new wave, or none if the last call was a level. Of several calls before that the last one counts. Divider and period are written only to a unit that stands still, as the specification asks [H87, Table 26].
+- *An end*, by any policy but `hold`, takes the pad from the unit at once and may cut a pulse, as section 29 allows. The unit runs out its period with no pad. A wave that is asked for meanwhile waits for that.
+
+A wave that was left under `hold` goes on until the chip starts again. No engine follows another in one start of this board's firmware (section 28), so no later program meets it.
+
+**What a pad gives**: 2 mA, and 1 mA at the least, with 0.4 V lost [H87, 6.8.3, standard drive]. That lights an LED with its resistor and steers a servo, whose supply is its own. It does not drive a motor or another loudspeaker.
+
+**Rejected**: *waves on every contact*, which the chip could make in turns. Three at once would be the limit still, and which contacts exclude each other would be a table to learn; it comes back with a board for servos that has them elsewhere (tracker `microbit_waves_elsewhere`). *The speaker on the unit of `PULSES`*, which takes the beep from the distance sensor.
+
+## The contacts that measure a voltage
+
+**Six contacts are an `Analog.input` (section 29): `P0`, `P1`, `P2`, `P3`, `P4` and `P10`.** They are the contacts whose pads reach the chip's converter, its inputs 0, 1, 2, 7, 4 and 6. The chip has two more: the microphone is on one and nothing on the other [H80, the V2.2.1 schematic, page 3; H87, 7.1]. `P3`, `P4` and `P10` are columns of the LEDs too. With no row driven the LEDs draw nothing there, and a program that shows something on them is refused one of these as an input, since a pad has one holder.
+
+**`read` is a part of the supply, and `microvolts` is measured against the chip's own reference.** The supply of this board is no constant: 3.3 V from the cable, and less from two batteries. The chip can hold a voltage against either [H87, 6.21.1], and each of the kind's two scales has the one that makes it true:
+
+- *`read`* against the supply: a knob between `3V` and `GND` reaches 65535 at its end whatever feeds the board. The makers' own runtime measures so [H107].
+- *`microvolts`* against the reference of 0.6 V inside the chip, with a full scale of 3.6 V, which no contact may reach. A sensor that answers in volts reads the same on a battery as on the cable. Against a supply that is taken for 3.3 V it would read a fifth too much on batteries that are half empty.
+
+Both have an error of up to 3 % from the chip [H87, 6.21.8], and the answer has 12 bits, of which about 9 are steady.
+
+**What may be joined.** The converter takes the voltage for 10 µs, which serves a source of up to 100 kilohms [H87, Table 42]. A ring has a resistor of 10 megohms to the supply, so an open ring reads some high number and not 0, and a source of 100 kilohms reads up to 1 % high. The other three have none, and read anything while nothing is joined.
+
+**The driver is ours here too.** Section 30's asks Zephyr for a conversion of a channel that was prepared at the start; six inputs, each against two references, are twelve, and the chip has eight channels [H87, 6.21]. With the registers a read prepares the one channel that it uses, starts the converter, looks at its two events with a bound on both together, and turns it off. That is a wait for a time which the chip fixes, as sections 11 and 29 have it, about 14 µs, with no interrupt, no signal and two bytes of memory, where Zephyr's driver keeps about 300. A handler of the radio's only makes it longer: an event stays until it is looked at, and the bound counts looks and not time. A converter that stops answers 0 behind the bound, and is turned off as after any read.
+
 ## The LEDs
 
 An LED stands between each of five rows and each of five columns, and is lit while its row is high and its column low. Each column has a resistor of 105 ohms, and a row none [H80, the V2.0.0 schematic, page 2]. The rows are pads 0.21, 0.22, 0.15, 0.24 and 0.19, which nothing else uses, and the columns are the pads of `P4`, `P7`, `P3`, `P6` and `P10`, in that order.
@@ -245,7 +302,7 @@ It is section 24's, with this chip's peripheral: a UART with DMA to the interfac
 
 ## Security
 
-Whoever holds the cable may install any firmware, by the makers' design, and may load any program, by section 28's decision. Neither is more than on the nRF54L15-PDK. The image, the header and the frames are judged by the same code as there. The table offers no pad that reaches the interface chip or the speaker. The bus inside the board does reach the interface chip, which would erase its own flash and sleep on command, and there the entry's range of addresses is what keeps programs from it ("The I2C buses"). The range is the table's and is judged by the loader, so no program and no project file can widen it.
+Whoever holds the cable may install any firmware, by the makers' design, and may load any program, by section 28's decision. Neither is more than on the nRF54L15-PDK. The image, the header and the frames are judged by the same code as there. The table offers no pad that reaches the interface chip but the speaker's, which that chip drives only when it speaks itself, through a resistor that bounds what the two can do to each other [H80]. The bus inside the board does reach the interface chip, which would erase its own flash and sleep on command, and there the entry's range of addresses is what keeps programs from it ("The I2C buses"). The range is the table's and is judged by the loader, so no program and no project file can widen it.
 
 ## Verification
 
@@ -253,6 +310,8 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The LEDs**, on a host: the image of `heart` runs over the board's table, and the test looks at the pads as an eye does. One row is lit at a time and each in its turn, for 3 ms and at most a third more; no column changes while a row is lit; and what the passes show is the heart, while a process computes beside it.
 - **The buses**, on a host: the kind's conformance cases, on each of the two buses, over a model of the controller, its registers, its shortcuts and its interrupts; beside them a line that a part holds before and within an exchange, a stop that comes early, exchanges of one way behind those of the other, and one bus that a part holds while the other works. Seeds: a stop with no bound, an early stop taken for a reply, a free line that is clocked on, and the last exchange's count taken for this one's. In the table: the pads, and the addresses that each entry admits.
 - **The serial line**, on a host: the cases of every driver of a stream and of a line's two halves, over a model of the controller with its timers and wires. Beside them: a flow with no silence, and its interrupts counted; a handler that is late by each number of bytes up to five rings; a damaged byte at each place of the ring, with a chip that counts it and one that does not; the bytes that a stopped receiver held; random runs whose numbered bytes are all taken or lost; the pads and the speeds; and an engine given up, whose memory is written no more once the port is quiet. Seeds: a byte taken as it is counted, a ring read that was written over, an error passed over, what the receiver held left there, a step of the count missed, the word of a stop that nobody asked for believed, a receiver that goes on, and one called quiet before it has stopped. On a board: the firmware `microbit_serial_line` with nothing wired, and `microbit_serial_wire` with a wire from `P1` to `P2`.
+- **The waves**, on a host: every case of section 29's outputs, from the table through the driver, over a model of the unit's registers that stops at the end of a period and tells of it: every wave is whole; a new period follows the old within the handler's time; of several calls the last one's wave comes; each end, from a wave, a level and a start that waits; a pad that makes no wave is never the unit's, and the speaker's wave leaves `P2` alone; `P2` and `SPEAKER` as waves are refused together, and every other pair of the four is not. Seeds: a period written under a wave, a pad left with the unit, a stop that is not waited for. On a board: a tone, a servo and a dimmed light together, heard and seen.
+- **The voltages**, on a host: each input against the pad of the pinout; both scales at their ends; the reference of each; a converter that never ends, which holds no read for longer than the bound; and the pad taken from everything digital. Seeds: one reference for both scales, and a wait with no bound. On a board: a wire from `P0` to `3V` and to `GND`, on the cable and on a battery.
 - **The marble**, on a host: the image of `marble` runs over the board's table and a sensor that answers as the data sheet has it, once deaf to a first question, which the library `lsm303agr` starts and reads. The dot is seen in the middle, then rolling to the corner that is low, and then along the edge.
 - **Whose failure it was**, on a host, over a model of the chip's record: a watchdog's reset and a lockup of this firmware's own, each held back with any bytes in RAM; the same two of another firmware's before an installation, which are not; a start by power; and a command's reset. Seed: a failure counted whatever stands beside it.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
@@ -264,6 +323,8 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 ## Risks and open questions
 
 - **Of a board, exchanges with the motion sensor have been seen,** a thousand in a row, programs loaded over the cable, and the heart on the LEDs. A controller that is stopped in the middle of a read lets go of the lines and of the bytes, and starts afresh: 172 reads of 200 were stopped there, and the next engine read the sensor (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`). Still to be seen, since the model cannot show it: that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
+- **No tone has been heard and no voltage read on a board** (tracker `microbit_sound_first_run`). Of the chip's behavior two things are taken from its specification and from the makers' runtime, which does the same: that a pad leaves a running unit as its name is taken from it [H87, Table 26; H107], and that a stopped unit leaves the pad at its plain level [H87, 6.16.2].
+- **A microphone holds the converter** for as long as it records. The two then share it by a rule that the design of recorded speech states.
 - **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
