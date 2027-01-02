@@ -496,7 +496,7 @@ module Apps
         lines.each_line do |line|
           case line
           when /\Aclock (\d+)$/ then now = Integer($1)
-          when /\A0 0 called \d+ \d+ (\d+)/ then changes << [now, Integer($1)]
+          when /\A0 \d+ called \d+ \d+ (\d+)/ then changes << [now, Integer($1)]
           when /\A(\d+ \d+) faulted (\w+)$/ then faults << [now, $1, $2]
           end
           break if faults.size == 4
@@ -753,7 +753,7 @@ module Apps
         lines.each_line do |line|
           case line
           when /\Aclock (\d+)$/ then now = Integer($1)
-          when /\A0 0 called \d+ \d+ (\d+)/ then changes << [now, Integer($1)]
+          when /\A0 \d+ called \d+ \d+ (\d+)/ then changes << [now, Integer($1)]
           when /\A(\d+ \d+) faulted (\w+)$/ then faults << [now, $1, $2]
           end
           break if faults.size == 4
