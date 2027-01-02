@@ -210,6 +210,7 @@ say_kind(sink_t to, const project_need_t *need)
 	} nouns[] = { { "Pin.output", "output pin" },
 	    { "Pin.input", "input pin" }, { "I2c.device", "I2C bus" },
 	    { "Spi.device", "SPI bus" },
+	    { "Packet.messages", "radio for messages" },
 	    { "Pulse.line", "pulse recorder" },
 	    { "Samples.input", "microphone" },
 	    { "Samples.output", "speaker" },

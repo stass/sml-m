@@ -15,24 +15,41 @@
 #define	SMLM_BLUETOOTH_MESSAGES_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "smlm_bluetooth.h"
 
-/* A message, but for its content. */
+/* A message, but for its content.  The form is the last of it, for what a program has. */
 typedef struct smlm_message_header {
 	uint32_t	number;
-	uint8_t		form;		/* a smlm_bluetooth_message_form_t's code */
+	uint32_t	content_bytes;
 	uint8_t		group;
 	uint8_t		part;
 	uint8_t		parts;
-	uint8_t		content_bytes;
+	uint8_t		form;		/* a smlm_bluetooth_message_form_t's code */
 } smlm_message_header_t;
 
 typedef struct smlm_message {
 	smlm_message_header_t	header;
 	uint8_t			content[SMLM_BLUETOOTH_MESSAGE_CONTENT_BYTES];
 } smlm_message_t;
+
+/* What a program has of a message: its form, and the content right behind it. */
+enum {
+	SMLM_MESSAGE_SAID_AT = offsetof(smlm_message_t, header.form),
+	SMLM_MESSAGE_SAID_BYTES = 1 + SMLM_BLUETOOTH_MESSAGE_CONTENT_BYTES
+};
+static_assert(SMLM_MESSAGE_SAID_AT + 1 == offsetof(smlm_message_t, content));
+
+static inline uint8_t *
+smlm_message_said(smlm_message_t *message)
+{
+	return ((uint8_t *)message + SMLM_MESSAGE_SAID_AT);
+}
+
+/* Whether a message of so many parts and bytes of content can be of the form. */
+bool	smlm_message_form_has(uint8_t form, uint32_t parts, uint32_t content_bytes);
 
 /* Lays the data of the message's advertisement and answers its bytes. */
 uint32_t	smlm_message_lay(const smlm_message_t *message,
@@ -68,9 +85,13 @@ typedef enum smlm_message_fate {
 smlm_message_fate_t	smlm_messages_hear(smlm_messages_heard_t *heard,
 			    uint8_t group, const uint8_t *data, uint32_t bytes);
 
-/* Takes the oldest message that waits, or answers false. */
-bool	smlm_messages_take_heard(smlm_messages_heard_t *heard,
-	    smlm_message_t *message);
+/*
+ * The oldest message that waits, where it lies until it is dropped, or null; and its
+ * end, or that of them all with the numbers that are remembered.
+ */
+smlm_message_t	*smlm_messages_oldest_heard(smlm_messages_heard_t *heard);
+void		smlm_messages_drop_heard(smlm_messages_heard_t *heard);
+void		smlm_messages_forget_heard(smlm_messages_heard_t *heard);
 
 /*
  * The moment of a start of a message, in milliseconds from its first: the spread has an

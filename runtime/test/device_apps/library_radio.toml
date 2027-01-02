@@ -1,0 +1,8 @@
+libraries = ["radio"]
+
+[devices]
+radio = { at = "RADIO", group = 7 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

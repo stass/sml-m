@@ -1,4 +1,6 @@
-# A message of a few letters, one without any and the longest, and what comes
+# A message of each form: a text of a few letters, one without any and the longest;
+# a number, and two at the ends of what it can be; a number with a name, without
+# one and with the longest. And what comes
 # near to one: another length than the field's, another type, another
 # identifier, a form that is none, a part behind the last, a text in two parts, a
 # header that is cut, a byte more than the longest, and bytes behind the field.
@@ -9,6 +11,17 @@ message(name: :longest, form: :text, group: 0, number: 258, part: 0, parts: 1,
 
 expected_message(message: :heart, bytes: "1e21f353e9b91920359edc45abd0386c2a55010701f10df000016865617274").
 expected_message(message: :empty, bytes: "1921f353e9b91920359edc45abd0386c2a5501ff000000000001").
+
+message(name: :number, form: :number, group: 7, number: 1, part: 0, parts: 1, content: "15000000").
+message(name: :number_least, form: :number, group: 0, number: 2, part: 0, parts: 1, content: "00000080").
+message(name: :number_most, form: :number, group: 0, number: 3, part: 0, parts: 1, content: "ffffff7f").
+message(name: :named, form: :named, group: 7, number: 4, part: 0, parts: 1, content: "feffffff74656d70").
+message(name: :named_nothing, form: :named, group: 7, number: 5, part: 0, parts: 1, content: "00000000").
+message(name: :named_longest, form: :named, group: 7, number: 6, part: 0, parts: 1,
+        content: "010000006e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e").
+
+expected_message(message: :number, bytes: "1d21f353e9b91920359edc45abd0386c2a55020701000000000115000000").
+expected_message(message: :named, bytes: "2121f353e9b91920359edc45abd0386c2a550307040000000001feffffff74656d70").
 
 # An empty packet
 no_message(bytes: "").
@@ -23,7 +36,15 @@ no_message(bytes: "1e21f453e9b91920359edc45abd0386c2a550100000000000001686561727
 # No form
 no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5500000000000000016865617274").
 # A form that is not known
-no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5502000000000000016865617274").
+no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a55ff000000000000016865617274").
+# A number of three bytes
+no_message(bytes: "1c21f353e9b91920359edc45abd0386c2a550200000000000001150000").
+# A number of five
+no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5502000000000000011500000000").
+# A name without a whole number before it
+no_message(bytes: "1c21f353e9b91920359edc45abd0386c2a550300000000000001feffff").
+# A name of a byte more than the longest
+no_message(bytes: "3e21f353e9b91920359edc45abd0386c2a550300000000000001010000006e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e").
 # No parts
 no_message(bytes: "1e21f353e9b91920359edc45abd0386c2a5501000000000000006865617274").
 # A part behind the last

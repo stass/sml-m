@@ -78,7 +78,9 @@ let is_kept identifier place =
   in
   match short identifier with
   | Some number -> List.exists (keeps number) Bluetooth.kept_list
-  | None -> List.exists of_console Bluetooth.console_identifier_list
+  | None ->
+    List.exists of_console Bluetooth.console_identifier_list
+    || (place = Service && String.equal (digits_of identifier) Bluetooth.message_identifier)
 
 let on_air identifier =
   let bytes =

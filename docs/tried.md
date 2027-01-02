@@ -105,6 +105,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `microphone` | not tried | | |
 | `motor` | not tried | | |
 | `mpu6050` | Raspberry Pi Pico W | A kit's sensor at rest, sold as an MPU6050 and by its answer an MPU-6515; in other positions an earlier form | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
+| `radio` | not tried | | |
 | `registers` | Raspberry Pi Pico W | Under `mpu6050` | `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-first-real-parts-on-a-pico.md@ff93f9b` |
 | `robot` | not tried | | |
 | `screen` | Raspberry Pi Pico W | `Screen.print` on a kit's SSD1306, by eye. An earlier form: text and a graph too | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@2988df6`, `records:measurements/2026-12-31-examples-with-nobody-there.md@0af2ea9`, `records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac` |

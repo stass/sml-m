@@ -42,6 +42,19 @@ hear(smlm_messages_heard_t *heard, uint32_t number)
 	return (smlm_messages_hear(heard, GROUP, data, lay_text(data, number, GROUP)));
 }
 
+/* Copies the oldest message that waits and drops it, or answers false. */
+static bool
+take(smlm_messages_heard_t *heard, smlm_message_t *message)
+{
+	const smlm_message_t *oldest = smlm_messages_oldest_heard(heard);
+
+	if (oldest == NULL)
+		return (false);
+	*message = *oldest;
+	smlm_messages_drop_heard(heard);
+	return (true);
+}
+
 static void
 test_data_both_ways(smlm_unit_t *unit)
 {
@@ -66,21 +79,33 @@ test_data_both_ways(smlm_unit_t *unit)
 	}
 }
 
-/* A message cut or stretched to each length, with each first byte, is one only whole. */
+/*
+ * A message of each form, and of each code that is none, cut or stretched to each length,
+ * with each first byte, is one only whole and with as many bytes as the form has.
+ */
 static void
 test_each_length(smlm_unit_t *unit)
 {
+	static const struct {
+		uint32_t	least, most;
+	} forms[] = { { 1, 0 }, { 0, 124 }, { 4, 4 }, { 4, 36 }, { 1, 0 } };
 	uint8_t data[UINT8_MAX + 1] = { 0 };
 	const uint32_t whole = lay_text(data, 1, GROUP);
 	smlm_message_header_t header;
 
-	for (uint32_t bytes = 0; bytes < sizeof(data); bytes++) {
-		for (uint32_t first = 0; first <= UINT8_MAX; first++) {
-			const bool fits = bytes >= SMLM_BLUETOOTH_MESSAGE_CONTENT_AT &&
-			    bytes <= SMLM_BLUETOOTH_MESSAGE_BYTES && first == bytes - 1;
+	SMLM_CHECK_EQ(unit, COUNT_OF(forms), SMLM_BLUETOOTH_MESSAGE_FORM_COUNT + 2);
+	for (uint32_t form = 0; form < COUNT_OF(forms); form++) {
+		data[SMLM_BLUETOOTH_MESSAGE_HEADER_AT] = (uint8_t)form;
+		for (uint32_t bytes = 0; bytes < sizeof(data); bytes++) {
+			const bool fits = bytes >= SMLM_BLUETOOTH_MESSAGE_CONTENT_AT +
+			    forms[form].least &&
+			    bytes <= SMLM_BLUETOOTH_MESSAGE_CONTENT_AT + forms[form].most;
 
-			data[0] = (uint8_t)first;
-			SMLM_CHECK_EQ(unit, smlm_message_read(data, bytes, &header), fits);
+			for (uint32_t first = 0; first <= UINT8_MAX; first++) {
+				data[0] = (uint8_t)first;
+				SMLM_CHECK_EQ(unit, smlm_message_read(data, bytes, &header),
+				    fits && first == bytes - 1);
+			}
 		}
 	}
 	SMLM_CHECK_EQ(unit, whole, SMLM_BLUETOOTH_MESSAGE_CONTENT_AT + 1);
@@ -95,10 +120,10 @@ test_repeat(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, hear(&heard, 5), SMLM_MESSAGE_NEW);
 	for (uint32_t i = 1; i < SMLM_BLUETOOTH_MESSAGE_TIMES; i++)
 		SMLM_CHECK_EQ(unit, hear(&heard, 5), SMLM_MESSAGE_REPEAT);
-	SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+	SMLM_CHECK(unit, take(&heard, &message));
 	SMLM_CHECK_EQ(unit, message.header.number, 5);
 	SMLM_CHECK_EQ(unit, message.content[0], 5);
-	SMLM_CHECK(unit, !smlm_messages_take_heard(&heard, &message));
+	SMLM_CHECK(unit, !take(&heard, &message));
 	SMLM_CHECK_EQ(unit, hear(&heard, 5), SMLM_MESSAGE_REPEAT);
 }
 
@@ -111,10 +136,10 @@ test_remembered(smlm_unit_t *unit)
 
 	SMLM_CHECK_EQ(unit, hear(&heard, 0), SMLM_MESSAGE_NEW);
 	for (uint32_t number = 1; number < SMLM_BLUETOOTH_MESSAGES_REMEMBERED; number++) {
-		SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+		SMLM_CHECK(unit, take(&heard, &message));
 		SMLM_CHECK_EQ(unit, hear(&heard, number), SMLM_MESSAGE_NEW);
 	}
-	SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+	SMLM_CHECK(unit, take(&heard, &message));
 	SMLM_CHECK_EQ(unit, hear(&heard, 0), SMLM_MESSAGE_REPEAT);
 	SMLM_CHECK_EQ(unit, hear(&heard, 1000), SMLM_MESSAGE_NEW);
 	SMLM_CHECK_EQ(unit, hear(&heard, 1), SMLM_MESSAGE_REPEAT);
@@ -132,14 +157,14 @@ test_no_room(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, hear(&heard, number), SMLM_MESSAGE_NEW);
 	SMLM_CHECK_EQ(unit, hear(&heard, 99), SMLM_MESSAGE_NO_ROOM);
 	SMLM_CHECK_EQ(unit, hear(&heard, 3), SMLM_MESSAGE_REPEAT);
-	SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+	SMLM_CHECK(unit, take(&heard, &message));
 	SMLM_CHECK_EQ(unit, message.header.number, 0);
 	SMLM_CHECK_EQ(unit, hear(&heard, 99), SMLM_MESSAGE_NEW);
 	for (uint32_t number = 1; number < SMLM_BLUETOOTH_MESSAGES_IN; number++) {
-		SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+		SMLM_CHECK(unit, take(&heard, &message));
 		SMLM_CHECK_EQ(unit, message.header.number, number);
 	}
-	SMLM_CHECK(unit, smlm_messages_take_heard(&heard, &message));
+	SMLM_CHECK(unit, take(&heard, &message));
 	SMLM_CHECK_EQ(unit, message.header.number, 99);
 }
 

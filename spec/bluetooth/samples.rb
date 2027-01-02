@@ -16,6 +16,8 @@ module BluetoothSamples
   BRIGHTNESS = "c329853705375a12836bd7fdfc04564a"
   READING = "d72681eb1c235315a7be7a7596be08c5"
   BATTERY = "0000180f#{BASE}".freeze
+  # What no program may advertise as.
+  MESSAGES = "552a6c38d0ab45dc9e352019b9e953f3"
 
   def self.characteristic_under(digits) = [:lamp, [["identifier: \"#{BRIGHTNESS}\"", "identifier: \"0000#{digits}#{BASE}\""]]]
   def self.service_under(digits) = [:lamp, [["service: \"#{LAMP}\"", "service: \"0000#{digits}#{BASE}\""]]]
@@ -31,6 +33,7 @@ module BluetoothSamples
     service_as_primary_service: [*service_under("2800"), [[:identifier_kept, 0]]],
     service_of_the_board: [*service_under("1800"), [[:identifier_kept, 0]]],
     service_of_the_table: [*service_under("1801"), [[:identifier_kept, 0]]],
+    data_as_message: [:porch, [["key: \"#{READING}\"", "key: \"#{MESSAGES}\""]], [[:identifier_kept, 0]]],
     data_under_own_service: [:porch, [["key: \"#{READING}\"", "key: \"00001800#{BASE}\""]], [[:identifier_kept, 0]]],
     phone_may_nothing: [:button, [["allows(binding: 0, right: :write).\n", ""]], [[:phone_may_nothing, 0]]],
     first_too_long: [:battery, [['first: "64"', 'first: "6464"']], [[:first_too_long, 0]]],

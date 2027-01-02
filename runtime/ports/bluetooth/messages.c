@@ -57,10 +57,17 @@ smlm_message_lay(const smlm_message_t *message, uint8_t data[SMLM_BLUETOOTH_MESS
 }
 
 bool
+smlm_message_form_has(uint8_t form, uint32_t parts, uint32_t content_bytes)
+{
+	smlm_bluetooth_message_form_info_t info;
+
+	return (smlm_bluetooth_message_form_lookup(form, &info) && parts <= info.parts &&
+	    content_bytes >= info.least && content_bytes <= info.most);
+}
+
+bool
 smlm_message_read(const uint8_t *data, uint32_t bytes, smlm_message_header_t *header)
 {
-	smlm_bluetooth_message_form_info_t form;
-
 	if (bytes < CONTENT_AT || bytes > SMLM_BLUETOOTH_MESSAGE_BYTES ||
 	    data[0] != bytes - 1)
 		return (false);
@@ -68,15 +75,15 @@ smlm_message_read(const uint8_t *data, uint32_t bytes, smlm_message_header_t *he
 		if (data[at] != start_byte(at))
 			return (false);
 	}
-	if (!smlm_bluetooth_message_form_lookup(data[FORM_AT], &form) ||
-	    data[PARTS_AT] > form.parts || data[PART_AT] >= data[PARTS_AT])
+	if (!smlm_message_form_has(data[FORM_AT], data[PARTS_AT], bytes - CONTENT_AT) ||
+	    data[PART_AT] >= data[PARTS_AT])
 		return (false);
 	*header = (smlm_message_header_t){
 		.form = data[FORM_AT],
 		.group = data[GROUP_AT],
 		.part = data[PART_AT],
 		.parts = data[PARTS_AT],
-		.content_bytes = (uint8_t)(bytes - CONTENT_AT),
+		.content_bytes = bytes - CONTENT_AT,
 	};
 	for (uint32_t i = 0; i < sizeof(header->number); i++)
 		header->number |= (uint32_t)data[NUMBER_AT + i] << (8 * i);
@@ -134,18 +141,24 @@ smlm_messages_hear(smlm_messages_heard_t *heard, uint8_t group, const uint8_t *d
 	return (SMLM_MESSAGE_NEW);
 }
 
-bool
-smlm_messages_take_heard(smlm_messages_heard_t *heard, smlm_message_t *message)
+smlm_message_t *
+smlm_messages_oldest_heard(smlm_messages_heard_t *heard)
 {
-	const smlm_message_t *oldest = &heard->waiting[heard->first];
+	return (heard->count == 0 ? NULL : &heard->waiting[heard->first]);
+}
 
-	if (heard->count == 0)
-		return (false);
-	message->header = oldest->header;
-	__builtin_memcpy(message->content, oldest->content, oldest->header.content_bytes);
+void
+smlm_messages_drop_heard(smlm_messages_heard_t *heard)
+{
 	heard->first = (heard->first + 1) % SMLM_BLUETOOTH_MESSAGES_IN;
 	heard->count--;
-	return (true);
+}
+
+void
+smlm_messages_forget_heard(smlm_messages_heard_t *heard)
+{
+	heard->first = heard->count = 0;
+	heard->number_count = heard->next = 0;
 }
 
 uint32_t

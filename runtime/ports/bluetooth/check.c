@@ -157,9 +157,26 @@ is_of_console(const uint8_t *identifier, place_t place)
 }
 #endif
 
+/* Whether it is the one of messages between boards, which is a service's. */
+static bool
+is_of_messages(const uint8_t *identifier)
+{
+	for (uint32_t i = 0; i < SMLM_BLUETOOTH_IDENTIFIER_BYTES; i++) {
+		if (identifier[i] !=
+		    smlm_bluetooth_identifier_byte(SMLM_BLUETOOTH_MESSAGE_IDENTIFIER, i))
+			return (false);
+	}
+#ifndef SMLM_BLUETOOTH_CHECK_SEED_SPEAKS_AS_BOARD
+	return (true);
+#else
+	/* Seeded fault: a program can advertise as a board that sends. */
+	return (false);
+#endif
+}
+
 /*
  * Whether the firmware keeps the identifier from the place: one of the table's
- * own grammar, or of what the board's own two services have.
+ * own grammar, of what the board's own two services have, or of messages.
  */
 static bool
 is_kept_from(const uint8_t *identifier, place_t place)
@@ -176,6 +193,8 @@ is_kept_from(const uint8_t *identifier, place_t place)
 	if (is_of_console(identifier, place))
 		return (true);
 #endif
+	if (place == SERVICE && is_of_messages(identifier))
+		return (true);
 	if (!smlm_bluetooth_is_short(identifier))
 		return (false);
 	for (uint32_t i = 1; i <= SMLM_BLUETOOTH_KEPT_COUNT; i++) {

@@ -39,6 +39,13 @@ static struct {
 	int32_t		locks;
 } radio;
 
+static smlm_board_messages_t	place;
+static smlm_ready_t		ready;
+static const smlm_device_t	entry = SMLM_MESSAGES_ENTRY(0);
+static const int64_t		parameters[] = {
+	[SMLM_KINDS_PARAMETER_Packet_messages_group] = GROUP
+};
+
 /* ---- the port ---- */
 
 void
@@ -55,6 +62,11 @@ smlm_bluetooth_unlock(void)
 
 void
 smlm_bluetooth_wake(void)
+{
+}
+
+void
+smlm_bluetooth_ring(void)
 {
 }
 
@@ -133,8 +145,9 @@ begin(void)
 {
 	smlm_messages_forget();
 	memset(&radio, 0, sizeof(radio));
+	ready.signaled = 0;
 	radio.now = 1000;
-	smlm_messages_hold(GROUP);
+	entry.configure(entry.state, &ready, &place, parameters, NULL, 0);
 	(void)smlm_messages_begin();
 }
 
@@ -157,13 +170,15 @@ pass(uint64_t ms)
 static bool
 send(bool once)
 {
-	const smlm_message_t heart = {
-		.header = { .form = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT, .group = GROUP,
-		    .parts = 1, .content_bytes = 5 },
-		.content = "heart",
-	};
+	static const char said[] = "\1heart";
+	smlm_lent_t lent;
 
-	return (smlm_messages_send(&heart, once));
+	if (!smlm_messages_lend_room(&place.messages, &lent))
+		return (false);
+	memcpy(lent.room, said, sizeof(said) - 1);
+	(once ? smlm_messages_accept_once : smlm_messages_accept)(&place.messages,
+	    sizeof(said) - 1);
+	return (true);
 }
 
 static void
@@ -296,17 +311,51 @@ test_one_end_untold(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, 1);
 }
 
-/* More than a message has room for is refused before it is copied anywhere. */
+/* What a holder's end finds on its way still goes out, before what the next one sends. */
 static void
-test_too_long(smlm_unit_t *unit)
+test_holder_ends(smlm_unit_t *unit)
 {
-	smlm_message_t message = { .header = { .parts = 1,
-	    .content_bytes = sizeof(message.content) + 1 } };
-
 	begin();
-	SMLM_CHECK(unit, !smlm_messages_send(&message, false));
-	pass(300);
-	SMLM_CHECK_EQ(unit, radio.start_count, 0);
+	SMLM_CHECK(unit, send(false));
+	pass(50);
+	smlm_messages_reset(&place.messages, smlm_messages_ends[0]);
+	SMLM_CHECK(unit, send(false));
+	pass(600);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, 2);
+	SMLM_CHECK_EQ(unit, radio.numbers[0], radio.numbers[5]);
+	SMLM_CHECK(unit, radio.numbers[0] != radio.numbers[6]);
+}
+
+/* A board's table is refused whole for an entry without a place or a room for it. */
+static void
+test_entry(smlm_unit_t *unit)
+{
+	SMLM_CHECK_EQ(unit, entry.places, 1);
+	SMLM_CHECK_EQ(unit, entry.storage.fixed, sizeof(place));
+}
+
+/* Without Bluetooth what was accepted is given up, and who was refused is told of room. */
+static void
+test_no_radio(smlm_unit_t *unit)
+{
+	begin();
+	SMLM_CHECK(unit, send(false) && send(false) && !send(false));
+	smlm_messages_give_up();
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 2);
+	SMLM_CHECK(unit, ready.signaled != 0);
+	SMLM_CHECK(unit, send(false));
+}
+
+/* A send that was refused is told once the radio is done with a message. */
+static void
+test_told_of_room(smlm_unit_t *unit)
+{
+	begin();
+	SMLM_CHECK(unit, send(false) && send(false) && !send(false));
+	pass(100);
+	SMLM_CHECK_EQ(unit, ready.signaled, 0);
+	pass(200);
+	SMLM_CHECK(unit, ready.signaled != 0);
 }
 
 /* Zephyr's host starts anew: what was on its way is lost, and nothing else. */
@@ -352,7 +401,7 @@ test_listening(smlm_unit_t *unit)
 static void
 test_heard(smlm_unit_t *unit)
 {
-	smlm_message_t message;
+	smlm_lent_t lent;
 
 	begin();
 	hear(1);
@@ -364,9 +413,12 @@ test_heard(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_messages_count().fates[SMLM_MESSAGE_REPEAT], 1);
 	SMLM_CHECK_EQ(unit, smlm_messages_count().fates[SMLM_MESSAGE_NONE], 1);
 	SMLM_CHECK_EQ(unit, smlm_messages_count().older, 1);
-	SMLM_CHECK(unit, smlm_messages_take(&message) && message.header.number == 1);
-	SMLM_CHECK(unit, smlm_messages_take(&message) && message.header.number == 2);
-	SMLM_CHECK(unit, !smlm_messages_take(&message));
+	SMLM_CHECK(unit, ready.signaled != 0);
+	for (uint32_t i = 0; i < 2; i++) {
+		SMLM_CHECK(unit, smlm_messages_lend_oldest(&place.messages, &lent));
+		smlm_messages_taken(&place.messages, 0);
+	}
+	SMLM_CHECK(unit, !smlm_messages_lend_oldest(&place.messages, &lent));
 }
 
 /* Nobody holds messages: the radio is asked for nothing. */
@@ -391,7 +443,10 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_refused_for_a_while),
 	SMLM_UNIT_CASE(test_end_untold),
 	SMLM_UNIT_CASE(test_one_end_untold),
-	SMLM_UNIT_CASE(test_too_long),
+	SMLM_UNIT_CASE(test_holder_ends),
+	SMLM_UNIT_CASE(test_told_of_room),
+	SMLM_UNIT_CASE(test_no_radio),
+	SMLM_UNIT_CASE(test_entry),
 	SMLM_UNIT_CASE(test_host_again),
 	SMLM_UNIT_CASE(test_listening),
 	SMLM_UNIT_CASE(test_heard),

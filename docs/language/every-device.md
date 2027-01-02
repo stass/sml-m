@@ -12,6 +12,7 @@ button](../guide/4-a-button.md) and [A sensor](../guide/6-a-sensor.md).
 | [Voltages](#voltages) | `Analog.input`: a knob, a sensor that gives a voltage |
 | [A speaker](#a-speaker) | `Samples.output`: sound, sample by sample |
 | [A microphone](#a-microphone) | `Samples.input`: how loud it is, and recorded speech |
+| [Messages from board to board](#messages-from-board-to-board) | `Packet.messages`: what boards say to each other by Bluetooth |
 | [Timed pulses](#timed-pulses) | `Pulse.line`: a distance sensor, a DHT22 |
 | [Parts on two wires](#parts-on-two-wires) | `I2c.device`: most sensors, small screens |
 | [Parts on an SPI bus](#parts-on-an-spi-bus) | `Spi.device`: converters, screens |
@@ -282,6 +283,25 @@ how loud each 8 thousandths of a second were.
   cannot measure a voltage with `Analog.input` too: both need one part of the chip, and `smlm run` says so.
 
 **Lessons:** [How loud it is](microphone.md) and [Record what you say](recording.md), with a library that waits for you.
+
+## Messages from board to board
+
+A `Packet.messages` says whole messages to every board of a group that listens, and hears theirs. Nobody confirms one. Its
+line states the group, from 0 to 255, which is 0 where it states none: `radio = { at = "RADIO", group = 7 }`.
+
+A message is bytes: its form, and behind it what the form has. The forms are 1, a text in UTF-8 of up to 124 bytes; 2, an
+`int`, four bytes with the low one first; and 3, such a number and behind it its name, of up to 32 bytes.
+
+- `Packet.send (radio, fn room => Buffer.buildInto (room, <<1:u8, text:bytes>>))` sends one. It is `Err Packet.Send.Busy`
+  while two are on their way. What is none of the forms is not sent.
+- `Packet.take (radio, fn message => ...)` lends the oldest that came to the function, or is `Err Packet.Take.Empty`. Eight
+  wait at the most, and what comes while they do may be lost. Anybody can send anything, so a text may be none: ask
+  `String.fromBytes`.
+- A watch tells of a message that came, and of room behind a `Busy`.
+- When the process ends, what it sent still goes out, and what came and was not taken is gone (`"drain"`).
+- **Boards:** none yet. The micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK are to have it, as `RADIO`.
+
+**Lesson:** [Messages from board to board](radio.md), with a library that makes the bytes.
 
 ## Timed pulses
 

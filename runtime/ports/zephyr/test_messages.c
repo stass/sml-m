@@ -50,6 +50,9 @@ static struct {
 	uint32_t	gap;		/* the longest wait between two looks at which it grew */
 } sending;
 
+static smlm_board_messages_t place;
+static smlm_ready_t ready;
+
 static uint32_t heard_hearts;
 static uint32_t listens_percent = 100;
 static smlm_messages_counts_t zero;	/* the radio's counts where ours began */
@@ -133,15 +136,15 @@ static bool
 send_one(bool once)
 {
 	static const char heart[] = "heart";
-	smlm_message_t message = { .header = {
-	    .form = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT, .group = GROUP, .parts = 1 } };
-	uint32_t bytes = once ? sizeof(message.content) : sizeof(heart) - 1;
+	const uint32_t bytes = once ? SMLM_BLUETOOTH_MESSAGE_CONTENT_BYTES : sizeof(heart) - 1;
+	smlm_lent_t lent;
 
-	for (uint32_t i = 0; i < bytes; i++)
-		message.content[i] = (uint8_t)heart[i % (sizeof(heart) - 1)];
-	message.header.content_bytes = (uint8_t)bytes;
-	if (!smlm_messages_send(&message, once))
+	if (!smlm_messages_lend_room(&place.messages, &lent))
 		return (false);
+	lent.room[0] = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT;
+	for (uint32_t i = 0; i < bytes; i++)
+		lent.room[1 + i] = (uint8_t)heart[i % (sizeof(heart) - 1)];
+	(once ? smlm_messages_accept_once : smlm_messages_accept)(&place.messages, 1 + bytes);
 	sending.asked++;
 	return (true);
 }
@@ -202,9 +205,10 @@ go_on_sending(void)
 static void
 hear(void)
 {
-	smlm_message_t message;
+	smlm_lent_t lent;
 
-	while (smlm_messages_take(&message)) {
+	while (smlm_messages_lend_oldest(&place.messages, &lent)) {
+		smlm_messages_taken(&place.messages, 0);
 		heard_hearts++;
 		show(SMLM_TEST_HEARD);
 	}
@@ -394,7 +398,7 @@ smlm_zephyr_main(void)
 	smlm_test_pad_ready();
 	smlm_test_say("\r\nmessages, " SMLM_ZEPHYR_MESSAGES_SAYS "\r\n");
 	smlm_test_say(commands);
-	smlm_messages_hold(GROUP);
+	smlm_messages_hold(&place, &ready, GROUP);
 	smlm_bluetooth_start();
 	second_ends = smlm_zephyr_uptime_ms() + 1000;
 	for (;;) {

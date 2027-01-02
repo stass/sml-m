@@ -4806,10 +4806,14 @@ Run from repo root.
   controller's data out is low whenever its unit is on + no transfer runs; a controller without a pad for its clock never ends on the
   nRF52833, works on the nRF54L15; its first sample = some us behind START, and a pulse begins at one sample or the next
   (`smlm_pulse_samples_first`). DWT's counter reads 0 on the nRF54L15: times by a timer.
-* Messages between boards (design 53, plan I1.3; no kind + no library yet): data, repeats, room =
+* Messages between boards (design 53): data, repeats, room =
   `ports/bluetooth/messages.{h,c}` (bytes of `spec/bluetooth`, case `messages`; ctest `test_radio_message`, source
   `runtime/test/radio_messages.c`; soak's `fuzz_radio_message`); the driver's part `zephyr/messages.c` +
-  `zephyr/board_messages.h`, run by the radio's thread in `bluetooth.c`; glue `glue/messages.c`; archive
+  `zephyr/board_messages.h`, run by the radio's thread in `bluetooth.c`; glue `glue/messages.c`. Kind `Packet.messages`
+  (`basis/kinds/packet.toml`): its one device `ports/bluetooth/messages_device.{h,c}` (rooms both ways in the arena, lent in place;
+  ctest `test_messages_device`), library `libraries/radio`, fake = the runners' other board (`runtime/test/runner_radio.{h,c}`: a
+  parrot; `strangers`, `burst`), `library_radio.sml`, `messages_are_sent_and_heard` of `libraries.rb`, page
+  `docs/language/radio.md`. A voice = one more place beside `held` in `zephyr/messages.c`, by the form of what was heard. Archive
   `smlm_zephyr_with_messages`; Kconfig `SMLMICRO_MESSAGES`; options `firmware/messages.conf`, + `firmware/messages_small.conf`
   where RAM is short (micro:bit). Host test `zephyr_board_messages` (`host/test_board_messages.c`, a scripted radio).
   Board test `test_messages.c` over `test_message_pad.h` (`firmware/messages/`): `make zephyr-messages-boards` ->

@@ -53,6 +53,8 @@
 #     each clap in it once;
 #   - what the program of PROGRAMS that records was lent is what the loudspeaker is sent, block by
 #     block and in time, as long as it was asked for, and what it lacks is said.
+#   - the one with a radio hears what the runners' other board says, each message once, and
+#     nothing of what is no message or no text.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -1498,6 +1500,29 @@ class ShippedLibraries
     end
   end
 
+  # The other board of the runners (runtime/test/runner_radio.h) says once more what it hears,
+  # and is asked for what strangers send, of which three are no text, and for ten messages at
+  # once.
+  def messages_are_sent_and_heard
+    source = File.join(@programs, "library_radio")
+    holds("messages", acts_of(source)) { messages?(_1) }
+    { "a text cut within a character" => ["ending room)", "room)"],
+      "a name as long as a text" => ["start (name, 32)", "start (name, 36)"],
+      "a number with its high byte first" => ["<<2:u8, number:i32le>> => SOME", "<<2:u8, number:i32be>> => SOME"],
+      "a name that is no text" => ["Option.map (fn name => Named (name, number)) (text name)", "NONE"],
+      "a third message given up" => ["(Process.sleep (Time.fromMilliseconds 10); put (radio, write))", "()"] }.each do |what, change|
+      caught("messages, #{what}", acts_of(source, libraries: { "radio" => [change] })) { messages?(_1) }
+    end
+  end
+
+  def messages?(acts)
+    said = ["text 5 heart", "text 0 ", "as much as goes", "number ~2147483648", "number 2147483647",
+            "named temp ~5", "named #{"\u00E9" * 16} 7", "text 5 heart",
+            "named temp ~2", "named #{"n" * 32} 1", "named  0", "number 21", *["nothing"] * 4,
+            *Array.new(10) { |n| "text 1 #{n}" }, "nothing", "text 7 watched"]
+    acts.said == said.map(&:b)
+  end
+
   def heard?(acts)
     words = acts.timed_words
     claps = words.last(3).map(&:first)
@@ -1882,6 +1907,7 @@ checked.a_clock_is_set_and_read
 checked.effects_are_played
 checked.claps_are_heard
 checked.recordings_are_played
+checked.messages_are_sent_and_heard
 checked.a_sound_is_waited_for_by_the_next_process
 checked.an_effect_takes_few_steps
 checked.an_exchange_past_the_room_ends_the_process

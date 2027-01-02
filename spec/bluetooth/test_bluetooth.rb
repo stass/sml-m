@@ -24,7 +24,7 @@ class TestBluetooth < Minitest::Test
     derived_not_by_name: %i[i], kept_nothing: %i[k], not_loaded: %i[b], case_disordered: %i[b],
     default_name_long: [], case_advertises: [], packet_differs: %i[p m], refused: %i[r b], row_not_kept: %i[r],
     table_differs: %i[i], answer_differs: %i[r], answer_not_one: %i[r], message_unread: %i[m], message_read: %i[b],
-    message_differs: %i[m]
+    message_differs: %i[m], message_form_has_no_room: %i[f]
   }.freeze
 
   # Each other constraint's samples: the case, or nil, the edits of it or of
@@ -35,6 +35,12 @@ class TestBluetooth < Minitest::Test
                          [[:message_read, "1e21f353e9b91920359edc45abd0386c2a5501000000000000016865617274"]]],
     message_of_another_group: [:messages, [["bytes: \"1e21f353e9b91920359edc45abd0386c2a550107", "bytes: \"1e21f353e9b91920359edc45abd0386c2a550108"]],
                                [[:message_differs, :heart]]],
+    message_number_short: [:messages, [['number: 3, part: 0, parts: 1, content: "ffffff7f"', 'number: 3, part: 0, parts: 1, content: "ffff7f"']],
+                           [[:message_unread, :number_most]]],
+    message_name_too_long: [:messages, [["content: \"010000006e", "content: \"010000006e6e"]], [[:message_unread, :named_longest]]],
+    message_form_reversed: [nil, [["code: 3, parts: 1, least: 4", "code: 3, parts: 1, least: 37"]], [[:message_form_has_no_room, :named]]],
+    message_form_past_a_packet: [nil, [["code: 1, parts: 1, least: 0, most: 124", "code: 1, parts: 1, least: 0, most: 125"]],
+                                 [[:message_form_has_no_room, :text]]],
     not_bytes: [:battery, [['first: "64"', 'first: "6G"']], [[:not_bytes, "6G"]]],
     odd_digits: [:battery, [['first: "64"', 'first: "6"']], [[:not_bytes, "6"]]],
     read_as_another: [:identifiers, [["text: \"180F\", identifier: \"0000180f", "text: \"180F\", identifier: \"0000180e"]],
@@ -233,8 +239,7 @@ class TestBluetooth < Minitest::Test
   # A case states no identifier but one that the names give, one that
   # Bluetooth assigned, the one of 32 bits, or that of messages.
   def test_cases_state_derived_or_short_identifiers
-    messages = PROGRAM.database(text: "").rows(:text_constant, name: :message_identifier).first.value
-    stated = ["1234180f#{BASE}", BATTERY.sub(/b\z/, "a"), messages]
+    stated = ["1234180f#{BASE}", BATTERY.sub(/b\z/, "a"), MESSAGES]
     derived = database(CASES.fetch(:identifiers)).check!.rows(:derived).map(&:identifier) + stated
     CASES.each do |name, facts|
       next if name == :identifiers
@@ -245,8 +250,8 @@ class TestBluetooth < Minitest::Test
   end
 
   # What may stand under each place, against the tables of the Core
-  # Specification and the ends of the two blocks, written out here: every
-  # identifier kept, and what lies beside them admitted.
+  # Specification and the ends of the two blocks, written out here, and the
+  # identifier of messages: every one kept, and what lies beside them admitted.
   GRAMMAR = %w[2800 2801 2802 2803 28ff 2900 2901 2902 2903 2904 2905 2917 29ff].freeze
   BOARD_CHARACTERISTICS = %w[2a00 2a01 2a04 2aa6 2ac9 2b88 2bf5 2a05 2b29 2b2a 2b3a].freeze
   NEIGHBORS = %w[27ff 2a02 2a03 2a06 2aa5 2aa7 2ac8 2aca 2b28 2b2b 2b39 2b3b 2b87 2b89 2bf4 2bf6 17ff 1802].freeze
@@ -254,10 +259,11 @@ class TestBluetooth < Minitest::Test
   def test_kept_identifiers
     kept = { characteristic: GRAMMAR + BOARD_CHARACTERISTICS, service: GRAMMAR + %w[1800 1801] }
     of_none = NEIGHBORS.map { "0000#{_1}#{BASE}" } + ["00012803#{BASE}", "ffff2803#{BASE}", "00002803#{BASE.sub("8000", "8001")}"]
-    every = kept.values.flatten.uniq.map { "0000#{_1}#{BASE}" } + of_none
+    every = kept.values.flatten.uniq.map { "0000#{_1}#{BASE}" } + of_none + [MESSAGES]
     model = database(every.map { "identifier(digits: \"#{_1}\").\n" }.join).check!
     kept.each do |place, digits|
-      assert_equal digits.map { "0000#{_1}#{BASE}" }.sort, model.rows(:kept_from, place:).map(&:identifier).sort
+      long = digits.map { "0000#{_1}#{BASE}" } + (place == :service ? [MESSAGES] : [])
+      assert_equal long.sort, model.rows(:kept_from, place:).map(&:identifier).sort
     end
   end
 

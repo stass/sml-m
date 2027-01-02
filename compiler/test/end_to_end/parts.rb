@@ -258,6 +258,15 @@ PLAYS = {
       "the lamp is set #{turns}" unless right
     end)
   ],
+  # The other board says what it heard once more.
+  "radio.md" => [
+    says("hello", "hello", "hello"),
+    does do |acts|
+      changes = ->(count) { [3, count, 0, 0, 0, *"changes".bytes] }
+      sent = acts.sent(1).first(3)
+      "it sends #{sent}" unless sent == [changes.(0)] * 3
+    end
+  ],
   "motors.md" => [
     does do |acts|
       back, forward = [0, 1].map do |output|

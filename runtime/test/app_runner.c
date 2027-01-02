@@ -112,6 +112,7 @@
 #include "runner_devices.h"
 #include "runner_microphone.h"
 #include "runner_motion.h"
+#include "runner_radio.h"
 #include "runner_sound.h"
 #include "runner_store.h"
 #include "smlmicro.h"
@@ -126,7 +127,7 @@ static uint64_t	stop_at = SMLM_NEVER;
 /* The runs from one take of what the app said to the next; 0 for no take. */
 static uint64_t	takes;
 
-/* A reading of the clock, up to which a loudspeaker has played and a microphone heard. */
+/* A reading of the clock, up to which a loudspeaker has played and the air was heard. */
 static void
 print_reading(uint64_t now)
 {
@@ -136,6 +137,7 @@ print_reading(uint64_t now)
 		printf("clock %" PRIu64 "\n", now);
 	last = now;
 	runner_microphone_until(now);
+	runner_radio_until(now);
 	runner_sound_until(now);
 }
 

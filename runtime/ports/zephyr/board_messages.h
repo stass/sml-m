@@ -18,10 +18,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "messages.h"
+#include "messages_device.h"
+#include "smlm_kinds.h"
 #include "smlm_zephyr.h"
 
-/* What the radio did since messages were held, each a count that wraps. */
+/* What the radio did for messages since they were held, each a count that wraps. */
 typedef struct smlm_messages_counts {
 	uint32_t	sent;		/* messages that had each of their starts */
 	uint32_t	given_up;	/* and those that the radio refused for too long */
@@ -32,21 +33,41 @@ typedef struct smlm_messages_counts {
 	uint32_t	fates[SMLM_MESSAGE_FATES];	/* and of the longer one */
 } smlm_messages_counts_t;
 
-/*
- * Has the radio listen for messages of a group and take them, from its start on.  To be
- * called before smlm_bluetooth_start; the port's quiet ends it.
- */
-void	smlm_messages_hold(uint8_t group);
+/* The place of the device: its messages, first, and what the radio did for them. */
+typedef struct smlm_board_messages {
+	smlm_messages_device_t	messages;
+	smlm_messages_counts_t	counts;
+} smlm_board_messages_t;
 
 /*
- * Takes a message to be sent, whose number the driver draws, or answers false where as
- * many wait as may.  It goes out behind those before it: with all its repeats, or once
- * and as soon as the radio is free.
+ * Has the radio listen for messages of a group and hand them to the place, and send those
+ * that are accepted there, from its start on.  To be called before smlm_bluetooth_start; the
+ * port's quiet ends it, and until then the radio's threads have the place.
  */
-bool	smlm_messages_send(const smlm_message_t *message, bool once);
+void	smlm_messages_hold(smlm_board_messages_t *place, smlm_ready_t *ready,
+	    uint8_t group);
 
-/* The oldest message that was heard and not taken, or false. */
-bool	smlm_messages_take(smlm_message_t *message);
+/* The entry of the kind in a board's table, for the radio's unit there. */
+#define	SMLM_MESSAGES_ENTRY(radio)					\
+	{								\
+		.kind = &smlm_kinds_table[				\
+		    SMLM_KINDS_KIND_Packet_messages],			\
+		.calls = smlm_messages_calls,				\
+		.scopes = smlm_messages_scopes,				\
+		.reset = smlm_messages_reset,				\
+		.configure = smlm_board_messages_configure,		\
+		.ready = &smlm_messages_ready,				\
+		.name = "RADIO",					\
+		.places = 1,						\
+		.admits = smlm_messages_admits,				\
+		.ends = smlm_messages_ends,				\
+		.end_count = SMLM_KINDS_ENDS_Packet_messages,		\
+		.unit = (radio),					\
+		.storage = { .fixed = sizeof(smlm_board_messages_t) },	\
+	}
+
+extern smlm_ready_t	smlm_messages_ready;
+smlm_device_configure_t	smlm_board_messages_configure;
 
 /*
  * How long the receiver is on, in units of 625 microseconds: a window of each interval,
@@ -59,12 +80,14 @@ smlm_messages_counts_t	smlm_messages_count(void);
 /*
  * The driver's thread: whether anybody holds messages; what they need behind a start of
  * Zephyr's host, at which a message that was on its way is lost; what is due, which
- * answers the time to look again; and the end, behind that of the host.
+ * answers the time to look again; the end of all that wait to be sent, where the host does
+ * not start; and the end, behind that of the host.
  */
 #ifdef SMLM_ZEPHYR_MESSAGES
 bool		smlm_messages_held(void);
 bool		smlm_messages_begin(void);
 uint64_t	smlm_messages_work(void);
+void		smlm_messages_give_up(void);
 void		smlm_messages_forget(void);
 #else
 static inline bool
@@ -83,6 +106,11 @@ static inline uint64_t
 smlm_messages_work(void)
 {
 	return (UINT64_MAX);
+}
+
+static inline void
+smlm_messages_give_up(void)
+{
 }
 
 static inline void

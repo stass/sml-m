@@ -1,0 +1,31 @@
+# The kinds of what boards say to each other by radio, with nobody to answer: it goes to
+# whoever listens, and what comes is a stranger's.
+
+structure = "Packet"
+
+# Whole messages between the boards of a group, which each hears once however often it is
+# said.  A board hears those of its own group, a number, alone.  A message is its form, one
+# byte, and behind it what the form has: 1, a text of up to 124 bytes in UTF-8; 2, a number,
+# an i32 with its low byte first; 3, such a number and behind it its name, up to 32 bytes in
+# UTF-8.
+#
+# send lends the room of one message, and what its callback wrote goes out behind what was
+# sent before it.  What is none of the forms is not sent.  Busy: two are on their way out.
+# take lends the oldest message that came.  Empty: there is none.  The device has room for
+# eight, and what comes while that is full is lost, unless it is said again once there is
+# room.  Whether a text or a name is UTF-8 is for the program to judge.  A watch tells of a
+# message that came, of more behind one that was taken, and of room that a send was refused
+# for.
+#
+# Under drain what was sent still goes out, before what the next holder sends, and what came
+# and was not taken is dropped.
+[kind.messages]
+ends = ["drain"]
+default_end = "drain"
+
+[kind.messages.parameters]
+group = { type = "u8", least = 0, greatest = 255, default = 0 }
+
+[kind.messages.operations]
+send = { form = "fill", price = 4, errors = { Busy = [] } }
+take = { form = "take", price = 2, errors = { Empty = [] } }

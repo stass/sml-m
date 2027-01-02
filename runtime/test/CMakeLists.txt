@@ -1555,6 +1555,9 @@ target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_microphone.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_motion.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_radio.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sound.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_store.c
@@ -1566,7 +1569,7 @@ target_include_directories(smlm_runner_devices INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/page
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(smlm_runner_devices INTERFACE smlm_bluetooth_check
-    smlm_bluetooth_devices smlm_store_devices smlm_kinds)
+    smlm_bluetooth_devices smlm_radio_message_vectors smlm_store_devices smlm_kinds)
 add_executable(engine_runner engine_runner.c engine_start.c)
 target_link_libraries(engine_runner PRIVATE smlmicro)
 add_executable(engine_runner_collects engine_runner.c engine_start.c)
@@ -2003,7 +2006,8 @@ foreach(row IN ITEMS "" "WITHOUT=1|characteristic_as_declaration"
     "WITHOUT=10|list_cut" "WITHOUT=11|listed_twice"
     "WITHOUT=12|listed_unstated" "WITHOUT=13|request_into_a_service"
     "WITHOUT=14|one_byte_too_long"
-    "SHORT_ALONE|characteristic_as_declaration" "CONSOLE")
+    "SHORT_ALONE|characteristic_as_declaration"
+    "SPEAKS_AS_BOARD|data_as_message" "CONSOLE")
 	set(name test_bluetooth_check)
 	set(console OFF)
 	if(row STREQUAL CONSOLE)
@@ -3465,14 +3469,17 @@ endforeach()
 # What a board hears of messages between boards against the data of spec/bluetooth, with
 # its fuzz target (fuzz_radio_message.h) and that one's committed findings; and its
 # seeded faults, each of which passes only if the named case fails.
-set(radio_message fuzz_radio_message.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+set(radio_message fuzz_radio_message.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
 add_executable(fuzz_radio_message_seeds fuzz_radio_message_seeds.c)
 target_link_libraries(fuzz_radio_message_seeds PRIVATE smlm_radio_message_vectors)
 function(smlm_radio_message_test name)
 	add_executable(${name} radio_messages.c ${radio_message})
 	target_compile_definitions(${name} PRIVATE
 	    "SMLM_FUZZ_RADIO_MESSAGE_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/radio_message\"")
-	target_link_libraries(${name} PRIVATE smlm_unit smlm_radio_message_vectors)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds
+	    smlm_radio_message_vectors)
 	add_test(NAME ${name} COMMAND ${name} ${ARGN})
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES ENVIRONMENT "${sanitizer_env}")
@@ -3488,6 +3495,34 @@ foreach(seed_case IN ITEMS "repeat_is_new|test_repeat" "noted_before_room|test_n
 	target_compile_definitions(${name} PRIVATE SMLM_MESSAGES_SEED_${seed})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*radio_messages\\.c:[0-9]+")
+endforeach()
+
+# The device of messages between boards, with its seeded faults, each of which passes only
+# if the named case fails.
+function(smlm_messages_device_test name)
+	add_executable(${name} messages_device.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds
+	    smlm_tables)
+	add_test(NAME ${name} COMMAND ${name} ${ARGN})
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES ENVIRONMENT "${sanitizer_env}")
+	endif()
+endfunction()
+smlm_messages_device_test(test_messages_device)
+foreach(seed_case IN ITEMS "noted_before_room|test_burst" "reset_keeps|test_reset"
+    "repeat_wakes|test_burst")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed case)
+	set(name test_messages_device_seed_${seed})
+	smlm_messages_device_test(${name} ${case})
+	string(TOUPPER ${seed} seed)
+	target_compile_definitions(${name} PRIVATE SMLM_MESSAGES_SEED_${seed})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*messages_device\\.c:[0-9]+")
 endforeach()
 
 # The codec of recorded speech against the blocks of others, with the promises of its
@@ -5484,7 +5519,8 @@ if(SMLM_FUZZER)
 	target_link_options(fuzz_characteristic PRIVATE -fsanitize=fuzzer)
 
 	add_executable(fuzz_radio_message ${radio_message})
-	target_link_libraries(fuzz_radio_message PRIVATE smlm_radio_message_vectors)
+	target_link_libraries(fuzz_radio_message PRIVATE smlmicro smlm_kinds
+	    smlm_radio_message_vectors)
 	target_link_options(fuzz_radio_message PRIVATE -fsanitize=fuzzer)
 
 	add_executable(fuzz_bluetooth_check)

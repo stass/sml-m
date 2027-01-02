@@ -214,6 +214,9 @@ kept_from(identifier: i, place: :service) if
   short_number(identifier: i, number: n), kept(first: f, last: l, service: 1), f <= n, n <= l.
 kept_from(identifier: i, place: :characteristic) if
   short_number(identifier: i, number: n), kept(first: f, last: l, characteristic: 1), f <= n, n <= l.
+# No program speaks as a board that sends a message.
+kept_from(identifier: i, place: :service) if
+  identifier(digits: i), text_constant(name: :message_identifier, value: i).
 
 # ---------------------------------------------------------------- text
 #
@@ -708,10 +711,20 @@ constant(name: :listen_interval, value: 320).
 
 text_constant(name: :message_identifier, value: "552a6c38d0ab45dc9e352019b9e953f3").
 
-# What a message is, and the most parts that one of the form has.
-relation message_form(name: symbol, code: 0x00..0xFF, parts: 1..255) lone per name, lone per code.
+# What a message is, the most parts that one of the form has, and the least and
+# the most bytes of its content: a text, in UTF-8; a number of 32 bits with its
+# sign; or such a number and behind it its name, in UTF-8. Whether a text or a name
+# is UTF-8 is for whoever takes it to judge.
+relation message_form(name: symbol, code: 0x00..0xFF, parts: 1..255, least: 0..255, most: 0..255)
+  lone per name, lone per code.
 
-message_form(name: :text, code: 1, parts: 1).
+message_form(name: :text, code: 1, parts: 1, least: 0, most: 124).
+message_form(name: :number, code: 2, parts: 1, least: 4, most: 4).
+message_form(name: :named, code: 3, parts: 1, least: 4, most: 36).
+
+forbid message_form_has_no_room if message_form(name: f, least: l, most: m), l > m.
+forbid message_form_has_no_room if
+  message_form(name: f, most: m), constant(name: :message_content_bytes, value: c), m > c.
 
 relation message(name: symbol, form: message_form, group: 0..255, number: 0..4294967295, part: 0..254,
                  parts: 1..255, content: string)
@@ -765,7 +778,8 @@ read_message(bytes: b, form: o, group: g, number: n, part: p, parts: q, content:
   heard(bytes: b), constant(name: :message_content_at, value: h), constant(name: :message_bytes, value: m),
   length(b) >= 2 * h, length(b) <= 2 * m, byte_at(bytes: b, at: 0, value: l), 2 * l + 2 = length(b),
   message_start(bytes: s), substr(b, 3, length(s)) = s,
-  header_value(bytes: b, field: :form, value: f), message_form(name: o, code: f, parts: w),
+  header_value(bytes: b, field: :form, value: f), message_form(name: o, code: f, parts: w, least: l1, most: l2),
+  length(b) >= 2 * (h + l1), length(b) <= 2 * (h + l2),
   header_value(bytes: b, field: :group, value: g), header_value(bytes: b, field: :number, value: n),
   header_value(bytes: b, field: :part, value: p), header_value(bytes: b, field: :parts, value: q), p < q, q <= w,
   c = substr(b, 2 * h + 1, length(b) - 2 * h).

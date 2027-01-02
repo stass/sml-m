@@ -9,8 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bluetooth_port.h"
 #include "fuzz_radio_message.h"
-#include "messages.h"
+#include "messages_device.h"
 
 /* What was heard as new, in the order of the air. */
 typedef struct model {
@@ -22,6 +23,30 @@ typedef struct model {
 	uint32_t	numbers[SMLM_BLUETOOTH_MESSAGES_REMEMBERED];	/* the newest first */
 	uint32_t	number_count;
 } model_t;
+
+/* ---- the port, of one thread ---- */
+
+void
+smlm_bluetooth_lock(void)
+{
+}
+
+void
+smlm_bluetooth_unlock(void)
+{
+}
+
+void
+smlm_bluetooth_wake(void)
+{
+}
+
+void
+smlm_bluetooth_ring(void)
+{
+}
+
+/* ---- the promises ---- */
 
 static void
 require(bool holds)
@@ -65,7 +90,7 @@ note(model_t *model, uint32_t number, const uint8_t *data, uint32_t bytes)
 }
 
 static void
-hear(smlm_messages_heard_t *heard, model_t *model, const uint8_t *data, uint32_t bytes)
+hear(smlm_messages_device_t *messages, model_t *model, const uint8_t *data, uint32_t bytes)
 {
 	smlm_message_t message = { 0 };
 	smlm_message_fate_t fate = SMLM_MESSAGE_NONE;
@@ -76,21 +101,27 @@ hear(smlm_messages_heard_t *heard, model_t *model, const uint8_t *data, uint32_t
 		must_lay(&message, data, bytes);
 		fate = expected(model, &message.header);
 	}
-	require(smlm_messages_hear(heard, SMLM_FUZZ_RADIO_MESSAGE_GROUP, data, bytes) ==
-	    fate);
+	require(smlm_messages_hear_for(messages, data, bytes) == fate);
 	if (fate == SMLM_MESSAGE_NEW)
 		note(model, message.header.number, data, bytes);
 }
 
 static void
-take(smlm_messages_heard_t *heard, model_t *model)
+take(smlm_messages_device_t *messages, model_t *model)
 {
-	smlm_message_t message;
+	smlm_lent_t lent;
 
-	require(smlm_messages_take_heard(heard, &message) == (model->count > 0));
+	require(smlm_messages_lend_oldest(messages, &lent) == (model->count > 0));
 	if (model->count == 0)
 		return;
-	must_lay(&message, model->waiting[0].data, model->waiting[0].bytes);
+	/* What a program is lent is the form and the content, as they came. */
+	require(lent.length == model->waiting[0].bytes -
+	    SMLM_BLUETOOTH_MESSAGE_CONTENT_AT + 1);
+	require(lent.bytes[0] ==
+	    model->waiting[0].data[SMLM_BLUETOOTH_MESSAGE_HEADER_AT]);
+	require(memcmp(&lent.bytes[1],
+	    &model->waiting[0].data[SMLM_BLUETOOTH_MESSAGE_CONTENT_AT], lent.length - 1) == 0);
+	smlm_messages_taken(messages, 0);
 	model->count--;
 	memmove(&model->waiting[0], &model->waiting[1],
 	    model->count * sizeof(model->waiting[0]));
@@ -99,16 +130,18 @@ take(smlm_messages_heard_t *heard, model_t *model)
 void
 smlm_fuzz_radio_message(const uint8_t *data, size_t size)
 {
-	smlm_messages_heard_t heard = { 0 };
+	smlm_ready_t ready = { 0 };
+	smlm_messages_device_t messages;
 	model_t model = { 0 };
 
+	smlm_messages_configure(&messages, &ready, SMLM_FUZZ_RADIO_MESSAGE_GROUP);
 	while (size > 0) {
 		size_t bytes = *data++;
 		uint8_t *packet;
 
 		size--;
 		if (bytes == 0) {
-			take(&heard, &model);
+			take(&messages, &model);
 			continue;
 		}
 		if (bytes > size)
@@ -117,7 +150,7 @@ smlm_fuzz_radio_message(const uint8_t *data, size_t size)
 		packet = malloc(bytes == 0 ? 1 : bytes);
 		require(packet != NULL);
 		memcpy(packet, data, bytes);
-		hear(&heard, &model, packet, (uint32_t)bytes);
+		hear(&messages, &model, packet, (uint32_t)bytes);
 		free(packet);
 		data += bytes;
 		size -= bytes;

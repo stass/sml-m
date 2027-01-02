@@ -11,21 +11,17 @@
 #include "bluetooth_port.h"
 #include "board_messages.h"
 
-typedef struct outgoing {
-	smlm_message_t	message;
-	bool		once;
-} outgoing_t;
-
-/* Under the lock, but that the driver's thread alone reads the oldest to be sent. */
+/*
+ * Whose place has the messages, or null, and how the radio is to listen: the engine's
+ * thread writes both before the driver's thread starts, and that one forgets the place at
+ * its end.  A second kind of what boards say, as a voice is, is to be one more place here.
+ */
+static smlm_board_messages_t *held;
 static struct {
-	bool			held;
-	uint8_t			group;
-	smlm_messages_heard_t	heard;
-	outgoing_t		going[SMLM_BLUETOOTH_MESSAGES_OUT];
-	uint32_t		first, count;
-	smlm_messages_counts_t	counts;
-	uint16_t		interval, window;	/* as the listening is wanted */
-} box;
+	uint16_t	interval, window;	/* under the lock */
+} wanted;
+
+smlm_ready_t smlm_messages_ready;
 
 /* A start takes some 15 ms, and a phone's or a stranger's packet holds it up for a few. */
 enum { TOLD_WITHIN_MS = 100 };
@@ -54,51 +50,35 @@ static struct {
 
 /* ---- the engine's thread ---- */
 
+/* Every function of the device is handed its place for its state. */
+static_assert(offsetof(smlm_board_messages_t, messages) == 0);
+
 void
-smlm_messages_hold(uint8_t group)
+smlm_messages_hold(smlm_board_messages_t *place, smlm_ready_t *ready, uint8_t group)
 {
-	smlm_bluetooth_lock();
-	box.held = true;
-	box.group = group;
-	box.interval = box.window = SMLM_BLUETOOTH_LISTEN_INTERVAL;
-	smlm_bluetooth_unlock();
+	__builtin_memset(place, 0, sizeof(*place));
+	smlm_messages_configure(&place->messages, ready, group);
+	wanted.interval = wanted.window = SMLM_BLUETOOTH_LISTEN_INTERVAL;
+	held = place;
 }
 
-bool
-smlm_messages_send(const smlm_message_t *message, bool once)
+void
+smlm_board_messages_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	bool taken;
-
-	if (message->header.content_bytes > sizeof(message->content))
-		return (false);
-	smlm_bluetooth_lock();
-	taken = box.count < SMLM_BLUETOOTH_MESSAGES_OUT;
-	if (taken)
-		box.going[(box.first + box.count++) % SMLM_BLUETOOTH_MESSAGES_OUT] =
-		    (outgoing_t){ .message = *message, .once = once };
-	smlm_bluetooth_unlock();
-	if (taken)
-		smlm_bluetooth_wake();
-	return (taken);
-}
-
-bool
-smlm_messages_take(smlm_message_t *message)
-{
-	bool taken;
-
-	smlm_bluetooth_lock();
-	taken = smlm_messages_take_heard(&box.heard, message);
-	smlm_bluetooth_unlock();
-	return (taken);
+	(void)state;
+	(void)strings;
+	(void)end;
+	smlm_messages_hold(storage, ready,
+	    (uint8_t)parameters[SMLM_KINDS_PARAMETER_Packet_messages_group]);
 }
 
 void
 smlm_messages_listen(uint16_t interval, uint16_t window)
 {
 	smlm_bluetooth_lock();
-	box.interval = interval;
-	box.window = window;
+	wanted.interval = interval;
+	wanted.window = window;
 	smlm_bluetooth_unlock();
 	smlm_bluetooth_wake();
 }
@@ -106,12 +86,21 @@ smlm_messages_listen(uint16_t interval, uint16_t window)
 smlm_messages_counts_t
 smlm_messages_count(void)
 {
-	smlm_messages_counts_t counts;
+	smlm_messages_counts_t counts = { 0 };
 
 	smlm_bluetooth_lock();
-	counts = box.counts;
+	if (held != NULL)
+		counts = held->counts;
 	smlm_bluetooth_unlock();
 	return (counts);
+}
+
+static void
+add_to(uint32_t *count, uint32_t more)
+{
+	smlm_bluetooth_lock();
+	*count += more;
+	smlm_bluetooth_unlock();
 }
 
 /* ---- Zephyr's thread ---- */
@@ -119,25 +108,19 @@ smlm_messages_count(void)
 void
 smlm_zephyr_messages_heard(const uint8_t *data, uint32_t bytes)
 {
-	smlm_bluetooth_lock();
-	box.counts.fates[smlm_messages_hear(&box.heard, box.group, data, bytes)]++;
-	smlm_bluetooth_unlock();
+	add_to(&held->counts.fates[smlm_messages_hear_for(&held->messages, data, bytes)], 1);
 }
 
 void
 smlm_zephyr_messages_heard_older(void)
 {
-	smlm_bluetooth_lock();
-	box.counts.older++;
-	smlm_bluetooth_unlock();
+	add_to(&held->counts.older, 1);
 }
 
 void
 smlm_zephyr_messages_sent(uint32_t packets)
 {
-	smlm_bluetooth_lock();
-	box.counts.packets += packets;
-	smlm_bluetooth_unlock();
+	add_to(&held->counts.packets, packets);
 	atomic_store_explicit(&on_air, false, memory_order_release);
 	smlm_bluetooth_wake();
 }
@@ -147,28 +130,22 @@ smlm_zephyr_messages_sent(uint32_t packets)
 bool
 smlm_messages_held(void)
 {
-	return (box.held);
+	return (held != NULL);
 }
 
 /* The oldest message goes, as one that went out or that was given up. */
 static void
 end_sending(bool sent)
 {
-	smlm_bluetooth_lock();
-	box.first = (box.first + 1) % SMLM_BLUETOOTH_MESSAGES_OUT;
-	box.count--;
-	if (sent)
-		box.counts.sent++;
-	else
-		box.counts.given_up++;
-	smlm_bluetooth_unlock();
+	add_to(sent ? &held->counts.sent : &held->counts.given_up, 1);
 	__builtin_memset(&sending, 0, sizeof(sending));
+	smlm_messages_done(&held->messages);
 }
 
 bool
 smlm_messages_begin(void)
 {
-	if (!box.held)
+	if (held == NULL)
 		return (true);
 	if (sending.deadline != 0)
 		end_sending(false);
@@ -180,7 +157,8 @@ smlm_messages_begin(void)
 void
 smlm_messages_forget(void)
 {
-	__builtin_memset(&box, 0, sizeof(box));
+	held = NULL;
+	smlm_messages_ready = (smlm_ready_t){ 0 };
 	__builtin_memset(&sending, 0, sizeof(sending));
 	__builtin_memset(&listening, 0, sizeof(listening));
 }
@@ -190,7 +168,7 @@ smlm_messages_forget(void)
  * copies it.
  */
 [[gnu::noinline]] static bool
-hand_over(outgoing_t *oldest)
+hand_over(smlm_message_going_t *oldest)
 {
 	uint8_t data[SMLM_BLUETOOTH_MESSAGE_BYTES];
 
@@ -220,9 +198,7 @@ start(void)
 	if (smlm_zephyr_messages_start())
 		return (true);
 	atomic_store_explicit(&on_air, false, memory_order_relaxed);
-	smlm_bluetooth_lock();
-	box.counts.refused++;
-	smlm_bluetooth_unlock();
+	add_to(&held->counts.refused, 1);
 	return (false);
 }
 
@@ -236,9 +212,7 @@ give_up_start(void)
 	smlm_zephyr_messages_stop();
 	atomic_store_explicit(&on_air, false, memory_order_relaxed);
 	sending.untold++;
-	smlm_bluetooth_lock();
-	box.counts.untold++;
-	smlm_bluetooth_unlock();
+	add_to(&held->counts.untold, 1);
 }
 
 /*
@@ -247,9 +221,8 @@ give_up_start(void)
  * is given up where no start of it is known to have ended.
  */
 static uint64_t
-send_oldest(void)
+go_on(smlm_message_going_t *oldest)
 {
-	outgoing_t *oldest = &box.going[box.first];
 	const uint64_t now = smlm_zephyr_uptime_ms();
 
 	if (sending.deadline == 0)
@@ -287,22 +260,14 @@ send_oldest(void)
 	return (now + SMLM_BLUETOOTH_MESSAGE_PAUSE_MS);
 }
 
-static uint32_t
-count_to_send(void)
-{
-	uint32_t count;
-
-	smlm_bluetooth_lock();
-	count = box.count;
-	smlm_bluetooth_unlock();
-	return (count);
-}
-
+/* The one sender, which takes a message whole before the next one. */
 static uint64_t
 send_messages(void)
 {
-	while (count_to_send() > 0) {
-		const uint64_t again = send_oldest();
+	smlm_message_going_t *oldest;
+
+	while ((oldest = smlm_messages_next(&held->messages)) != NULL) {
+		const uint64_t again = go_on(oldest);
 
 		if (again > smlm_zephyr_uptime_ms())
 			return (again);
@@ -318,8 +283,8 @@ see_to_listening(void)
 	bool done;
 
 	smlm_bluetooth_lock();
-	interval = box.interval;
-	window = box.window;
+	interval = wanted.interval;
+	window = wanted.window;
 	smlm_bluetooth_unlock();
 	if (interval == listening.interval && window == listening.window)
 		return (UINT64_MAX);
@@ -339,12 +304,19 @@ see_to_listening(void)
 	return (UINT64_MAX);
 }
 
+void
+smlm_messages_give_up(void)
+{
+	while (held != NULL && smlm_messages_next(&held->messages) != NULL)
+		end_sending(false);
+}
+
 uint64_t
 smlm_messages_work(void)
 {
 	uint64_t listen, send;
 
-	if (!box.held)
+	if (held == NULL)
 		return (UINT64_MAX);
 	listen = see_to_listening();
 	send = send_messages();

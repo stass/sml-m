@@ -184,6 +184,7 @@ endfunction()
 # Messages between boards, for an archive that has the radio's driver.
 function(smlm_zephyr_with_messages target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_MESSAGES)
 endfunction()

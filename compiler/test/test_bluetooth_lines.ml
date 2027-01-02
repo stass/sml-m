@@ -104,7 +104,10 @@ let kept () =
   is "d31f1672-5e9d-48be-aff0-f1310bc9c494" ~service:true ~characteristic:false;
   is "e4ce624a-4f4d-426a-8632-762efbd317a0" ~service:false ~characteristic:true;
   is "9d502939-c057-4a81-a52b-83e3d839336d" ~service:false ~characteristic:true;
-  is "9d502939-c057-4a81-a52b-83e3d839336e" ~service:false ~characteristic:false
+  is "9d502939-c057-4a81-a52b-83e3d839336e" ~service:false ~characteristic:false;
+  (* What a message from board to board is sent under. *)
+  is "552a6c38-d0ab-45dc-9e35-2019b9e953f3" ~service:true ~characteristic:false;
+  is "552a6c38-d0ab-45dc-9e35-2019b9e953f4" ~service:false ~characteristic:false
 
 (* The advertisement that each case expects, as its bytes on the air: the one with
    data of the greatest length, or the one before any where the case has no data.

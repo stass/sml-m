@@ -25,6 +25,7 @@ page. It is for looking things up. Two others are for reading:
 | `microphone` | How loud it is, and recorded speech | [How loud it is](microphone.md), [Record what you say](recording.md) |
 | `motor`, `robot`, `servo` | Things that move | [Servos, motors and a robot](motors.md), and [below](#the-pulse-of-a-servo) |
 | `mpu6050` | A sensor of motion | [Sensors on two wires](i2c.md#a-sensor-of-motion), and [below](#two-sensors-of-motion) |
+| `radio` | Texts and numbers from board to board | [Messages from board to board](radio.md) |
 | `stepper` | A stepper motor, by degrees | [Servos, motors and a robot](motors.md#a-stepper-motor) |
 | `screen` | Text and pictures on a small screen | [Small screens](screens.md), and [below](#the-dots-of-a-picture) |
 | `sound` | Effects on a T-Deck's or a micro:bit's own speaker | [Sounds from a board's own speaker](sounds.md) |

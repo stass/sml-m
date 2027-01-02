@@ -748,6 +748,7 @@ restart_radio(void)
 			return (false);
 		if (start_radio())
 			return (true);
+		smlm_messages_give_up();
 		pause_radio();
 	}
 }
@@ -790,6 +791,8 @@ smlm_zephyr_bluetooth_main(void)
 			if (is_bound() || has_console())
 				again = update_advertising();
 			again = sooner(again, smlm_messages_work());
+		} else {
+			smlm_messages_give_up();
 		}
 #ifdef SMLM_ZEPHYR_SEED_WAITS_FOR_ENGINE
 		/* Seeded fault: a refused update waits for the program's next. */

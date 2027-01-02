@@ -20,12 +20,12 @@ The program is `bluetooth.dl`. A case states one board: its apps in the order of
 | `check_rule`, `breaks`, `verdict` | The rules of the check, the bindings that break each, and the check's one answer | "The board judges the whole" |
 | `row_kind`, `stands_before`, `table_row` | The rows of the table in their order | "Two apps on one board", "Standard services" |
 | `answer`, `answered` | What a phone's read and write are answered | "What a characteristic is" |
-| `header_field`, `message_form`, `message_data` | Messages between boards: the header's places, the forms, and the data of the advertisement that is a message | Design 53, "What is sent" |
+| `header_field`, `message_form`, `message_data` | Messages between boards: the header's places, the forms with the most and the least bytes of each, and the data of the advertisement that is a message | Design 53, "What is sent" |
 | `read_message` | What the data of an advertisement is read as, which are a stranger's: one whole message or nothing | Design 53, "What is sent" |
 
 | Rule of the check | What it refuses |
 |---|---|
-| `identifier_kept` | A characteristic under an identifier of the table's own grammar or of a characteristic of the firmware's own services; a service, or a line of data, under one of the grammar or of those two services |
+| `identifier_kept` | A characteristic under an identifier of the table's own grammar or of a characteristic of the firmware's own services; a service, or a line of data, under one of the grammar or of those two services, or under that of messages between boards |
 | `phone_may_nothing` | A characteristic that lets a phone do nothing |
 | `first_too_long` | A first value of more bytes than the value may have |
 | `description_not_text`, `name_not_text`, `name_with_zero` | A description or a name that is not UTF-8; a name with a zero byte |
@@ -39,6 +39,7 @@ The program is `bluetooth.dl`. A case states one board: its apps in the order of
 |---|---|
 | `refused`, `packet_differs`, `table_differs`, `reading_differs`, `answer_differs` | A case whose bindings break a rule, or whose packet, table, text or request comes out otherwise than it states |
 | `answer_not_one` | A request with no answer or with two |
+| `message_form_has_no_room` | A form of a message whose least bytes are more than its most, or whose most are more than a packet has |
 | `message_unread`, `message_read`, `message_differs` | A message that is not read as itself; data that a case states as no message and is read as one; a message whose data is not what a case states |
 | `not_loaded`, `case_disordered`, `case_advertises`, `not_bytes` | A case that states what the load refuses before the check runs; bindings of no kind, of two or out of order; data that no program could advertise; a string that is no bytes |
 | `default_name_long` | A default name that does not fit |

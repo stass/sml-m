@@ -1264,11 +1264,14 @@ smlm_zephyr_bluetooth_test(zephyr_bluetooth_link test_bluetooth_link)
 add_test(NAME zephyr_bluetooth_link COMMAND zephyr_bluetooth_link)
 # The driver's part of messages between boards, over a scripted radio.
 add_executable(zephyr_board_messages ${smlm_zephyr_dir}/host/test_board_messages.c
-    ${smlm_zephyr_dir}/messages.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+    ${smlm_zephyr_dir}/messages.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
 target_compile_definitions(zephyr_board_messages PRIVATE SMLM_ZEPHYR_MESSAGES)
 target_include_directories(zephyr_board_messages PRIVATE ${smlm_zephyr_dir}
     ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/test)
-target_link_libraries(zephyr_board_messages PRIVATE smlm_unit smlmicro smlm_tables)
+target_link_libraries(zephyr_board_messages PRIVATE smlm_unit smlmicro smlm_kinds
+    smlm_tables)
 add_test(NAME zephyr_board_messages COMMAND zephyr_board_messages)
 # The radio in each board's table.
 foreach(board IN ITEMS nrf54l15 nrf52840dongle)
