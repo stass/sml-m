@@ -59,7 +59,7 @@ This is a plain T-Deck, as it comes out of its box. On a T-Deck Plus the case hi
 | **card** | The right edge, above | The socket for a memory card. SML/M does not use it yet: leave it empty |
 | **switch** | The right edge, in the middle | It switches the board on and off. With the cable alone pulled a battery keeps the board running, if one is joined |
 | **USB** | The lower edge | The cable to your computer: smlm puts SML/M and your programs on the board through it |
-| **radio** | Inside | LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi and Bluetooth |
+| **radio** | Inside | LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi. The chip's Bluetooth is `RADIO`, for messages to other boards |
 | **battery** | Inside. A plain T-Deck has a socket for one | No program can ask yet how full it is. A lithium battery joined the wrong way round can burn, and the socket BAT has no sign for plus that we could find: ask LilyGO which side it is before you join one of your own |
 | **touch** | The glass of the screen | The glass can feel a finger. SML/M does not use that yet |
 
@@ -328,6 +328,18 @@ fun main {microphone : Microphone.microphone, speaker : Sound.speaker, ball : Pi
 
 **Tried:** with `echo` a person recorded their voice on a T-Deck Plus, on 2 January 2027, and heard it from the speaker. By
 ear it "works well", and could do with less noise. Loudness in decibels was not asked for.
+
+## Messages to other boards
+
+With `radio = "RADIO"` a program sends [texts and numbers](language/radio.md) to the boards nearby that run SML/M, and with
+`voice = "RADIO"` [voices](language/voice.md). A BBC micro:bit V2 and an nRF52840 Dongle hear a T-Deck, and it hears them. This is
+the chip's own Bluetooth, and not the LoRa radio. No phone can connect to a T-Deck yet.
+
+**Tried:** silent voices went from a T-Deck Plus to a Dongle and back, with an earlier form of this firmware, and nearly every
+part of them arrived. Nobody has heard a voice from it yet.
+
+What drives this radio comes from Espressif, the maker of the chip, without its source, and is a part of SML/M's
+firmware here. It starts only for a program that names `RADIO`.
 
 ## If the computer does not reach the board
 

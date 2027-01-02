@@ -94,6 +94,11 @@ module Parts
       grants: %r{Licensed under the Apache License, Version 2\.0|apache\.org/licenses/LICENSE-2\.0}
     ),
     part(
+      "Espressif's libraries for the radio of the ESP32-S3, which it gives without their source", [], "Apache-2.0",
+      "https://github.com/espressif/esp32c3-bt-lib and https://github.com/espressif/esp-phy-lib", "espressif-radio",
+      %w[hal_espressif/zephyr/blobs/license.txt], from: %w[btdm_app/* btbb/* phy/*]
+    ),
+    part(
       "newlib, its headers in Espressif's compiler", [], "BSD and the like, file by file",
       "https://github.com/espressif/newlib-esp32", "newlib",
       %w[xtensa-esp-elf/share/licenses/newlib/COPYING.NEWLIB], from: %w[xtensa-esp-elf/xtensa-esp-elf/include/*]

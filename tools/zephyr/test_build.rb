@@ -76,6 +76,14 @@ class TestZephyrBuild < Minitest::Test
     %w[EXTRA_DTC_OVERLAY_FILE CROSS_COMPILE].each { ENV.delete(_1) }
   end
 
+  def test_libraries_without_source_are_named_by_their_pinned_files
+    options = ZephyrBuild.options(arguments("/external", "/out/app"))
+    named = ->(inputs) { ZephyrBuild.configuration(options.with(inputs:)).grep(/\A-DSMLMICRO_VENDOR_LIBRARIES=/) }
+    assert_empty named.(ZephyrInputs::ARM)
+    files = ZephyrInputs::ESP32S3.libraries.map { "#{_1.name}=/external/#{_1.name}-#{_1.sha256}/lib#{_1.name}.a" }
+    assert_equal ["-DSMLMICRO_VENDOR_LIBRARIES=#{files.join(';')}"], named.(ZephyrInputs::ESP32S3)
+  end
+
   def test_a_directory_serves_one_configuration
     Dir.mktmpdir do |root|
       out = File.join(root, "app")
@@ -135,7 +143,7 @@ class TestZephyrBuild < Minitest::Test
   end
 
   def test_every_archive_is_pinned_over_https
-    tools, archives = ZephyrInputs::SETS.values.flat_map(&:all).grep_v(ZephyrInputs::Packages)
+    tools, archives = ZephyrInputs::SETS.values.flat_map(&:all).uniq.grep_v(ZephyrInputs::Packages)
                                         .partition { _1.is_a?(ZephyrInputs::HostTool) }
     archives += tools.flat_map { |tool| tool.builds.keys.map { tool.on(_1) } }
     archives.each do |archive|

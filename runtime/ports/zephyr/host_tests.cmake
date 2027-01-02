@@ -1377,15 +1377,19 @@ target_include_directories(zephyr_board_messages PRIVATE ${smlm_zephyr_dir}
 target_link_libraries(zephyr_board_messages PRIVATE smlm_unit smlmicro smlm_kinds
     smlm_tables)
 add_test(NAME zephyr_board_messages COMMAND zephyr_board_messages)
-# What is kept from the engine's thread, as the kernel says it, and a debt that nobody is
-# told of.
-foreach(row IN ITEMS zephyr_time_kept "zephyr_time_kept_seed_debt_untold|test_threads")
+# What is kept from the engine's thread, as the kernel says it, here and on the Xtensa core,
+# and a debt that nobody is told of.
+foreach(row IN ITEMS zephyr_time_kept "zephyr_time_kept_seed_debt_untold|test_threads"
+    zephyr_time_kept_xtensa "zephyr_time_kept_xtensa_seed_debt_untold|test_threads")
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row name case)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_time_kept.c
 	    ${smlm_zephyr_dir}/glue/time_kept.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/time_kept.c)
 	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TRACED)
+	if(name MATCHES "xtensa")
+		target_compile_definitions(${name} PRIVATE CONFIG_XTENSA=1)
+	endif()
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${PROJECT_SOURCE_DIR}/ports/bluetooth
 	    ${PROJECT_SOURCE_DIR}/test)
@@ -1395,6 +1399,23 @@ foreach(row IN ITEMS zephyr_time_kept "zephyr_time_kept_seed_debt_untold|test_th
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SEED_DEBT_UNTOLD)
 		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 		    "FAIL ${case}: .*test_time_kept\\.c:[0-9]+")
+	endif()
+endforeach()
+# The address of the ESP32-S3's board, and a start that failed once and is not tried again.
+foreach(row IN ITEMS zephyr_esp32s3_radio
+    "zephyr_esp32s3_radio_seed_identity_once|test_controller_failed")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row name case)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_esp32s3_radio.c
+	    ${smlm_zephyr_dir}/glue/boards/esp32s3_radio.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/host
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	if(case)
+		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SEED_IDENTITY_ONCE)
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "FAIL ${case}: .*test_esp32s3_radio\\.c:[0-9]+")
 	endif()
 endforeach()
 # The radio in each board's table.
@@ -1526,7 +1547,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_lists.c,firmware/flood/flood.c,firmware/messages/message_pad.c,firmware/messages/turnaround.c,glue/boards/nrf_saadc.c,glue/boards/nrf_microphone.c,glue/boards/nrf_rise.c,glue/boards/nrf_touch.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_lists.c,firmware/flood/flood.c,firmware/messages/message_pad.c,firmware/messages/turnaround.c,glue/boards/nrf_saadc.c,glue/boards/nrf_microphone.c,glue/boards/nrf_rise.c,glue/boards/nrf_touch.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,glue/boards/esp32s3_radio.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
@@ -1632,6 +1653,8 @@ function(smlm_zephyr_takes_in_its_arena board)
 	    SMLM_ARENA_BYTES=${SMLM_CHIP_READY_ARENA})
 endfunction()
 smlm_zephyr_takes_in_its_arena(microbit)
+# The T-Deck's RADIO is for messages alone, so its table has no unit with the other check.
+smlm_zephyr_table_with_radio(board_takes_tdeck)
 # The seeded fault is a board whose every program with the entry RADIO is refused.
 foreach(board IN ITEMS microbit nrf52840dongle nrf54l15)
 	smlm_zephyr_table_with_radio(board_takes_${board})

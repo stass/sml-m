@@ -41,6 +41,13 @@ typedef struct {
 	bt_addr_t	a;
 } bt_addr_le_t;
 
+/* The host's own address, of a kind that a board draws for itself: its top bits say so. */
+#define	BT_ADDR_SIZE		6
+#define	BT_ADDR_LE_RANDOM	1
+#define	BT_ID_DEFAULT		0
+#define	BT_ADDR_SET_STATIC(address)	((address)->val[5] |= 0xC0)
+int	bt_id_create(bt_addr_le_t *address, uint8_t *key);
+
 /* A field of a packet. */
 struct bt_data {
 	uint8_t		 type;

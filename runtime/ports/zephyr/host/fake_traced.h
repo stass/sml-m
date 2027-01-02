@@ -36,4 +36,12 @@ void	sys_trace_isr_enter_user(void);
 void	sys_trace_isr_exit_user(void);
 void	sys_trace_thread_switched_in_user(void);
 
+/* How many interrupts and faults the core is in. */
+struct fake_core { uint32_t nested; };
+struct fake_core	*arch_curr_cpu(void);
+
+/* The scheduler's function, which the Xtensa core calls behind an interrupt or a fault. */
+void	*__real_z_get_next_switch_handle(void *interrupted);
+void	*__wrap_z_get_next_switch_handle(void *interrupted);
+
 #endif /* !SMLM_FAKE_TRACED_H */

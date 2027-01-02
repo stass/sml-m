@@ -271,6 +271,12 @@ config SMLMICRO_MESSAGES
 	  holds messages.  The receiver reserves no time of the radio, so that
 	  what the board sends has its turn beside it.
 
+# Zephyr takes the vendor's driver where the libraries are in the vendor's module.  Ours lie
+# elsewhere (vendor_libraries.cmake).
+config ZEPHYR_HAL_ESPRESSIF_MODULE_BLOBS
+	bool
+	default y if BT && SOC_SERIES_ESP32S3
+
 config SMLMICRO_BLUETOOTH_STACK_BYTES
 	int "Bytes of the stack of the radio driver's thread"
 	depends on SMLMICRO_BLUETOOTH

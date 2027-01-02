@@ -313,6 +313,8 @@ if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
 	smlm_zephyr_with_speaker(smlm_zephyr_tdeck i2s)
 	target_sources(smlm_zephyr_tdeck PRIVATE ${smlm_zephyr}/microphone.c
 	    ${smlm_zephyr}/tdeck/converter.c ${smlm_samples_input_sources})
+	smlm_zephyr_with_bluetooth(smlm_zephyr_tdeck)
+	smlm_zephyr_with_messages(smlm_zephyr_tdeck)
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

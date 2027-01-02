@@ -1,0 +1,12 @@
+item(id: :tdeck_radio_memory, title: "What the T-Deck's radio needs of memory is known from one probe", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    The vendor's controller takes its memory from the kernel's heap, 28,476 bytes at most of it with a
+    probe, where the firmware has room for some 33,800. Its handler runs on the interrupts' stack of 2,048
+    bytes, also over the kernel's own, and the bound of the stack covers the engine's thread alone. Under
+    that stack lies another and nothing protects it. To do on a board: the deepest that this stack was
+    during a voice each way, and the heap's most and what is free again behind some hundred programs that
+    name RADIO, one after the other. A start that finds no room is refused and tried again.
+  """).
+  idea(name: :fewer_activities, claim: "With one connection and three activities in place of three and six the controller takes some 4 KB less of the heap, and voices are heard as before.", verdict: :untested, evidence: "").
+}

@@ -159,6 +159,11 @@ voice = { at = "RADIO", group = 7 }
 A program can send texts and numbers too ([Messages from board to board](radio.md)). It then has two lines for the radio,
 `radio = "RADIO"` and `voice = "RADIO"`. A text waits while a voice is being sent.
 
+## Which boards
+
+Every board that [sends messages](radio.md#which-boards) sends and hears voices: the micro:bit V2, the nRF52840 Dongle, the
+nRF54L15-PDK and the LilyGO T-Deck. What a board can say aloud or record is another question, and its own page answers it.
+
 ## A parrot
 
 With one micro:bit you need somebody who answers. An nRF52840 Dongle can: it has no microphone and no speaker, but it can hear a

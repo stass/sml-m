@@ -4829,7 +4829,8 @@ Run from repo root.
   `glue/time_kept.c` (`messages.conf` sets CONFIG_TRACING_USER); its numbers = `spec/bluetooth` `kept_*`. Entry `RADIO` =
   `board_radio.h`, in the firmwares built with `messages.conf` (Makefile `ZEPHYR_MESSAGES_CONF`), stack targets
   `stack_targets_messages.txt`; host tests of the rest of the driver have `host/messages_script.c`. Archive
-  `smlm_zephyr_with_messages`; Kconfig `SMLMICRO_MESSAGES`; options `firmware/messages.conf`, + `firmware/messages_small.conf`
+  `smlm_zephyr_with_messages`; Kconfig `SMLMICRO_MESSAGES`; options `firmware/messages.conf` (the host's), + `controller.conf` +
+  `controller_messages.conf` for Zephyr's own controller (any Nordic board) or `vendor_controller.conf` for Espressif's (T-Deck), + `firmware/messages_small.conf`
   where RAM is short (micro:bit). Host test `zephyr_board_messages` (`host/test_board_messages.c`, a scripted radio).
   Board test `test_messages.c` over `test_message_pad.h` (`firmware/messages/`): `make zephyr-messages-boards` ->
   `zephyr/{microbit,dongle}_messages.hex`, `zephyr/nrf54l15_messages.elf`, `zephyr/dongle_flood.hex`; text at 115200, single
@@ -5524,8 +5525,15 @@ Run from repo root.
   select of the SPI bus has a resistor: start drives 9, 12 + 39 high, whoever is bound; pad 42 takes pulses as
   steps of the light, so no PWM there; card socket empty; I2C room must stay < 41 bytes (keyboard's update frame); `lora` listens, never sends;
   first day reads + copies the flash before any write; a Pro is another board.
+* **The T-Deck's Bluetooth** (design 33 "The radio's controller", 41 "Bluetooth"): the drivers of every board w/ messages over Espressif's
+  controller. Libraries = `libraries` of the set `ESP32S3` (`inputs.rb`), handed by `build.rb` as `SMLMICRO_VENDOR_LIBRARIES` to
+  `ports/zephyr/vendor_libraries.cmake`, which makes the module's targets `esp_blob_*` before the module does (the 4 for Wi-Fi = nothing);
+  own `Kconfig` says that they are there. Address `glue/boards/esp32s3_radio.c`; interrupts' ends by `--wrap` in `glue/time_kept.c`
+  (`zephyr_time_kept_xtensa`; the outermost interrupt alone, by the core's `nested`). Host test of the address `zephyr_esp32s3_radio`. What the libraries have of eFuses + names that say flash = `radio_code_esp32s3.txt` (`esp32s3_code.rb`, words
+  `efuse`, `memory`). Traps: no radio in the emulator, the controller faults in `r_rf_em_init`: no case there names `RADIO`, and the report of the T-Deck's file says `silent`; the controller's heap =
+  the kernel's (28.5 KB at most of it seen), raise `boards/tdeck/Kconfig` before blaming it; binutils says assertion failures on stderr at each `objdump -d`.
 * ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
-  `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
+  `hal_espressif`, Espressif's GCC, clang, QEMU, esptool, mbedtls + the radio's three libraries; 0.75 GB to download, 4 GB
   unpacked; set `ESP32S3` of `tools/zephyr/inputs.rb`), then `make zephyr-esp32s3
   BUILD=DIR` = (1) `zephyr-esp32s3-greeting` = `tools/zephyr/esp32s3.rb`: Zephyr's hello_world built
   (`build.rb --inputs esp32s3`) + run in the emulator until its greeting, 60 s
@@ -5620,7 +5628,7 @@ Run from repo root.
   `runtime/test/device_apps/banglejs2/buzz.sml`.
   Room: 232 KiB. It links `libsmlmicro_watch` + `libsmlm_watch_lines` (`cortex-m4f/app.cmake`)
   for `libsmlmicro` + `libsmlm_slot` + `libsmlm_run_lines`, its port archive built `-Oz`, over `firmware/bluetooth.conf`
-  + `firmware/banglejs2.conf` in that order (`EXTRA_CONF_FILE`, behind a board's own `.conf`). Too large: sum
+  + `firmware/controller.conf` + `firmware/banglejs2.conf` in that order (`EXTRA_CONF_FILE`, behind a board's own `.conf`). Too large: sum
   `zephyr.map` by archive; a file grown by unwind tables (`.ARM.exidx`) = `CONFIG_ARCH_STACKWALK` on. `-Oz` keeps small
   functions apart that take a callback: each indirect call wants its line in `stack_targets_banglejs2.txt`.
   Rehearsal of its way back on an nRF52840 Dongle: `make zephyr-rehearsal BUILD=DIR` (one:
@@ -5672,7 +5680,7 @@ Run from repo root.
   `zephyr/serve.c` (engine, radio, report), start decision + load mode `ready.c`, the only
   caller of the slot's writer (rule `zephyr_slot`); project
   `zephyr/firmware/ready/`; new indirect call on the engine thread ->
-  `stack_targets_ready.txt`. Has the radio (`firmware/bluetooth.conf` + `smlm_bluetooth_start()` in
+  `stack_targets_ready.txt`. Has the radio (`firmware/bluetooth.conf` + its `controller.conf` + `smlm_bluetooth_start()` in
   `smlm_ready_serve`, never in `load`).
   Same firmware on the nRF54L15-PDK: `make zephyr-nrf54l15-ready` ->
   `BUILD/zephyr/nrf54l15_ready.hex` (w/ the slot's empty header unit,

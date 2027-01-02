@@ -125,6 +125,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `tone` | BBC micro:bit V2 | A chime of nine notes from its speaker, by ear | `records:measurements/2027-01-02-the-micro-bits-speaker-first-heard.md@5a8e080` |
 | `veml7700` | not tried | | |
 | `voice` | BBC micro:bit V2 and Nordic nRF52840 Dongle | Four seconds of silence went to the other board and back, whole. A person heard their own voice come back, quiet and noisy | `records:measurements/2027-01-02-the-parrot-and-the-hangs-of-a-microbit.md@0e4305b`, `records:measurements/2027-01-02-voices-first-recorded-by-a-micro-bit-and-a-t-deck.md@c0f6201` |
+| `voice` | LilyGO T-Deck and Nordic nRF52840 Dongle | Ten voices of four seconds, silent ones, went each way with an earlier form of the T-Deck's firmware. Of 1,330 parts three and one were missing. Nobody has heard a voice | `records:measurements/2027-01-02-the-t-decks-bluetooth-first-run.md@8721450` |
 
 ## What needs no library
 

@@ -8,7 +8,6 @@ item(id: :tdeck_hears_less_of_a_voice, title: "A probe on the T-Deck heard 86 % 
     changed its channel each 30 ms, where the port's driver does each 200 ms, and it sent 12 packets a
     second of its own.
   """).
-  idea(name: :channel_changes, claim: "The loss is the change of channel each 30 ms: at 200 ms the T-Deck hears as much as Nordic's boards. The second probe hears ten voices at 30, 200 and 1000 ms.", verdict: :untested, evidence: "").
-  idea(name: :own_sending, claim: "The loss is the board's own sending: silent, it hears as much as Nordic's boards. The second probe hears voices with and without its own texts.", verdict: :untested, evidence: "").
-  idea(name: :reports_dropped, claim: "Zephyr's driver drops reports where no buffer is free. The second probe counts them.", verdict: :untested, evidence: "").
+  idea(name: :probe_settings, claim: "The loss is the probe's own, by its change of channel each 30 ms or its own texts: the port's driver hears as much as Nordic's boards.", verdict: :confirmed, evidence: "2 January 2027, on the board: ten voices each way with the port's driver, the T-Deck heard 2,556 of 2,660 packets, 96 %, and 3 of 1,330 blocks in neither round. Which of the two settings it was is not known. records:measurements/2027-01-02-the-t-decks-bluetooth-first-run.md@8721450").
+  closed(as: :done, note: "With the port's driver it hears 96 of a hundred packets, and a Dongle 97 of its own.").
 }

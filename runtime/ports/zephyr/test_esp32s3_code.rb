@@ -63,6 +63,14 @@ class TestEsp32s3Code < Minitest::Test
                                                        tables: { "driver" => [0x6100_0000, [0, 0x4200_0100]] })
   end
 
+  # Before the first function stand the words that the code loads, and the disassembler
+  # reads one or another as a load.  A function that begins there is read as any other.
+  def test_words_before_the_first_function
+    places = { "_stext" => [0x4210_0000, []], "_image_irom_vaddr" => [0x4210_0000, [0x6000_7000]] }
+    assert_empty findings(functions: places)
+    assert_refused(/\A_image_irom_vaddr holds the address of the eFuse register 0x60007000/, functions: places.merge("first" => [0x4210_0000, []]))
+  end
+
   # A driver keeps the base of its registers in a table beside its code.
   def test_a_register_in_a_table
     user = { "stray" => [0x4200_0400, [0x6100_0000]] }
@@ -95,11 +103,27 @@ class TestEsp32s3Code < Minitest::Test
     assert_refused(/\Astray holds the address of the second USB controller's register 0x60080000/, functions: { "stray" => [0x4200_0400, [0x6008_0000]] })
   end
 
+  def test_a_table_of_efuses
+    table = { "blocks" => [0x6100_0000, [0x6000_7020]] }
+    assert_refused(/\Ablocks holds the address of the eFuse register 0x60007020/, tables: table)
+    assert_empty(findings(tables: table, list: "#{LIST}efuse blocks\n"))
+  end
+
   def test_a_sleep = assert_refused(/\Aesp_light_sleep_start puts the chip to sleep/, functions: { "esp_light_sleep_start" => [0x4200_0400, []] })
 
   def test_a_name_that_admits_nothing
     assert_refused(/\Athe list names main, which is no flash code/, list: "#{LIST}flash main\n")
     assert_refused(/\Athe list names gone, which holds no address of an eFuse/, list: "#{LIST}efuse gone\n")
+  end
+
+  # A name that says flash, of a function that copies memory, admits the name and no more.
+  def test_a_name_of_memory
+    copies = { "r_flash_write" => [0x4200_0400, [0x4000_05d0]], "send" => [0x4200_0500, [0x4200_0400]] }
+    assert_empty(findings(functions: copies, list: "#{LIST}memory r_flash_write\n"))
+    assert_equal 2, findings(functions: copies).size
+    programs = copies.merge("r_flash_write" => [0x4200_0400, [0x6000_2000]])
+    assert_equal 2, findings(functions: programs, list: "#{LIST}memory r_flash_write\n").size
+    assert_refused(/\Athe list names gone, which no function of this firmware is/, list: "#{LIST}memory gone\n")
   end
 
   def test_a_line_that_the_list_has_not

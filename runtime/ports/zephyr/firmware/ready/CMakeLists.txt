@@ -3,6 +3,7 @@
 # The ready-made firmware of a board with a USB console of its own: the engine
 # and the firmware's loop are in the archive that SMLMICRO_ARCHIVES names first.
 cmake_minimum_required(VERSION 3.28)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../vendor_libraries.cmake)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(smlmicro_ready)
 

@@ -143,7 +143,8 @@ behind it, so the `_` has to be there.
 
 ## Which boards
 
-The BBC micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK, each with its ready-made firmware. They understand each other.
+The BBC micro:bit V2, the nRF52840 Dongle, the nRF54L15-PDK and the LilyGO T-Deck, each with its ready-made firmware. They understand
+each other.
 
 A micro:bit with MakeCode or MicroPython does not hear these messages, and you do not hear its: those speak a radio of
 their own. A phone hears them only with an app for it, and we have none.

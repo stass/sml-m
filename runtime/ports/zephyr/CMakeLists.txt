@@ -215,8 +215,8 @@ if(CONFIG_SMLMICRO)
 	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
 		# A phone's calls are those of Zephyr's one plain advertiser and not of the
-		# extended ones, which messages between boards have, under the address
-		# that the controller reads from the chip.  A phone connects, and finds a
+		# extended ones, which messages between boards have, under the board's
+		# one address.  A phone connects, and finds a
 		# table and a name that are made while the firmware runs, the characteristic that says that a table can
 		# change, and the table's digest, for which one board's flash has no room and
 		# another's RAM none beside messages.
@@ -234,16 +234,17 @@ if(CONFIG_SMLMICRO)
 			list(APPEND needed EXT_ADV OBSERVER)
 			set(excluded)
 			if(CONFIG_BT_EXT_ADV_MAX_ADV_SET LESS 2 OR
-			    CONFIG_BT_CTLR_ADV_DATA_LEN_MAX LESS 150 OR
+			    CONFIG_BT_EXT_SCAN_BUF_SIZE LESS 150 OR
+			    (CONFIG_BT_LL_SW_SPLIT AND
+			    (CONFIG_BT_CTLR_ADV_DATA_LEN_MAX LESS 150 OR
 			    CONFIG_BT_CTLR_ADV_DATA_LEN_MAX GREATER 191 OR
-			    CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX LESS 150 OR
-			    CONFIG_BT_EXT_SCAN_BUF_SIZE LESS 150)
+			    CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX LESS 150)))
 				message(FATAL_ERROR "SML/M's messages need two sets of "
 				    "advertising and packets of 150 bytes, which are "
 				    "CONFIG_BT_EXT_ADV_MAX_ADV_SET, "
-				    "CONFIG_BT_CTLR_ADV_DATA_LEN_MAX, "
-				    "CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX and "
-				    "CONFIG_BT_EXT_SCAN_BUF_SIZE")
+				    "CONFIG_BT_EXT_SCAN_BUF_SIZE and, with Zephyr's own "
+				    "controller, CONFIG_BT_CTLR_ADV_DATA_LEN_MAX and "
+				    "CONFIG_BT_CTLR_SCAN_DATA_LEN_MAX")
 			endif()
 		endif()
 		foreach(option IN LISTS needed)
@@ -265,11 +266,12 @@ if(CONFIG_SMLMICRO)
 				    "configuration turns on")
 			endif()
 		endforeach()
-		# A ready-made firmware leaves out two sorts of the controller's checks, each of
+		# A ready-made firmware leaves out two sorts of the checks of Zephyr's controller, each of
 		# which would stop a board that nobody is near: of its own development,
 		# and of an event prepared too late.
 		foreach(option IN ITEMS DEBUG OVERHEAD_START)
-			if(CONFIG_SMLMICRO_READY AND CONFIG_BT_CTLR_ASSERT_${option})
+			if(CONFIG_SMLMICRO_READY AND CONFIG_BT_LL_SW_SPLIT AND
+			    CONFIG_BT_CTLR_ASSERT_${option})
 				message(FATAL_ERROR "SML/M's Bluetooth excludes "
 				    "CONFIG_BT_CTLR_ASSERT_${option}, which the "
 				    "resolved configuration turns on")
@@ -293,6 +295,9 @@ if(CONFIG_SMLMICRO)
 		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
 		if(CONFIG_SMLMICRO_MESSAGES)
 			zephyr_library_sources(glue/messages.c glue/time_kept.c)
+			if(CONFIG_XTENSA)
+				zephyr_ld_options(-Wl,--wrap=z_get_next_switch_handle)
+			endif()
 		endif()
 		if(SMLMICRO_SEED_CLOSES_AT_ONCE)
 			set_property(SOURCE glue/bluetooth.c APPEND PROPERTY
@@ -354,6 +359,9 @@ if(CONFIG_SMLMICRO)
 			endif()
 		endforeach()
 		zephyr_library_sources(glue/boards/esp32s3.c)
+		if(CONFIG_SMLMICRO_BLUETOOTH)
+			zephyr_library_sources(glue/boards/esp32s3_radio.c)
+		endif()
 		if(CONFIG_BOARD_TDECK)
 			zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/tdeck)
 		endif()

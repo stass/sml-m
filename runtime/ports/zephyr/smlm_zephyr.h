@@ -402,6 +402,8 @@ void	smlm_zephyr_bluetooth_start(void);
  * which can be asked again.
  */
 bool		smlm_zephyr_bluetooth_enable(uint8_t address_end[2]);
+/* Gives the host, before each start, the address of a chip whose own does not serve. */
+bool		smlm_zephyr_bluetooth_identity(void);
 bool		smlm_zephyr_bluetooth_disable(void);
 uint64_t	smlm_zephyr_uptime_ms(void);
 void		smlm_zephyr_bluetooth_wait(uint64_t until_ms);

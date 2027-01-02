@@ -78,6 +78,11 @@
 	status = "reserved";
 };
 
+/* The chip's radio, whose controller is the vendor's, for messages between boards. */
+&esp32_bt_hci {
+	status = "okay";
+};
+
 /* The chip's random numbers, for the start of what programs draw by chance. */
 &trng0 {
 	status = "okay";

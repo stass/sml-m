@@ -36,6 +36,13 @@ module ZephyrInputs
     def fetch(external) = Fetch.fetch(url, sha256:, into: dir(external))
   end
 
+  # A library that its maker gives without its source: one file, which stays as it is.
+  Library = Data.define(:name, :url, :sha256) do
+    def dir(external) = File.join(external, "#{name}-#{sha256}")
+    def fetch(external) = Fetch.fetch(url, sha256:, into: dir(external), packed: true)
+    def file(external) = File.join(dir(external), File.basename(url))
+  end
+
   # One release of a vendor's tool, which has a build for each of some hosts:
   # what a diagnostic calls it, its address with BUILD for the build's name, and
   # by host the build's name and hash.
@@ -103,10 +110,11 @@ module ZephyrInputs
 
   # What one kind of board is built from. fetched_by: the make target that
   # fetches the set. variant: Zephyr's name for the way its toolchain is given,
-  # by variant_variable, which holds variant_path within the toolchain. tools: what the builds run besides, by name.
+  # by variant_variable, which holds variant_path within the toolchain. libraries: what a module links
+  # and has no source of. tools: what the builds run besides, by name.
   InputSet = Data.define(:fetched_by, :version, :zephyr, :modules, :variant, :variant_variable, :variant_path,
-                         :toolchain, :packages, :tools) do
-    def all = [zephyr, *modules, toolchain, *packages, *tools.values]
+                         :toolchain, :packages, :libraries, :tools) do
+    def all = [zephyr, *modules, *libraries, toolchain, *packages, *tools.values]
 
     # Whether a vendor has no build for this host comes before any download.
     def fetch(external)
@@ -126,6 +134,16 @@ module ZephyrInputs
     end
   end
 
+  # What Zephyr's Bluetooth host takes its ciphers from, at the commits of both releases' manifests.
+  CRYPTO = [
+    github("mbedtls", "mbedtls", "c43f34b93797e81fd0257c30004dcd0ae332ae51",
+           "68545f60ac5f18e4d32cf8f17057f2ae7969536ea70d5b6388cc70e1c6905975"),
+    github("tf-psa-crypto", "tf-psa-crypto", "765af96a20a2b408474dcd950372ba9af4d26b62",
+           "5ffd30eb38f556730dd4d8bf9759d739daa7a7d398ab69875165bf573339b5c6"),
+    github("tf-psa-crypto-drivers", "tf-psa-crypto-drivers", "edb74a92e602cd21a218836aff41a0600229978c",
+           "cbfed0a83a8500f7b8957b8e357a63e8339dbf7c1304f9c224176cac9b006011")
+  ].freeze
+
   # Arm's GNU toolchain is one release with a build for each development host.
   ARM = InputSet.new(
     fetched_by: "fetch-zephyr",
@@ -137,12 +155,7 @@ module ZephyrInputs
              "4ee154a85f45bdd27b35c7341ce4ac487a863a2c9c513d3baa19302f77934649"),
       github("hal_nordic", "hal_nordic", "c708b9fe1b7a36090c468374811a6e934b97e54a",
              "f764e758797fd541240516adcdcb77a5f86b2886b3d70b6af9b61f60c1ccfcd8"),
-      github("mbedtls", "mbedtls", "c43f34b93797e81fd0257c30004dcd0ae332ae51",
-             "68545f60ac5f18e4d32cf8f17057f2ae7969536ea70d5b6388cc70e1c6905975"),
-      github("tf-psa-crypto", "tf-psa-crypto", "765af96a20a2b408474dcd950372ba9af4d26b62",
-             "5ffd30eb38f556730dd4d8bf9759d739daa7a7d398ab69875165bf573339b5c6"),
-      github("tf-psa-crypto-drivers", "tf-psa-crypto-drivers", "edb74a92e602cd21a218836aff41a0600229978c",
-             "cbfed0a83a8500f7b8957b8e357a63e8339dbf7c1304f9c224176cac9b006011"),
+      *CRYPTO,
       github("segger", "segger", "50892fdbcf2f570e67baa72b8894a66b16946f72",
              "c33603042787c3564695f0a922309e7d49f3afdc1501c838c46c9318a0dba5d7")
     ],
@@ -162,6 +175,7 @@ module ZephyrInputs
       }
     ),
     packages: [PACKAGES],
+    libraries: [],
     tools: {}
   )
 
@@ -178,6 +192,13 @@ module ZephyrInputs
   end
   private_class_method :espressif
 
+  # Espressif's, at the commits that hal_espressif's zephyr/module.yml names.
+  def self.espressif_library(name, repository, commit, sha256)
+    Library.new(name:, url: "https://github.com/espressif/#{repository}/raw/#{commit}/esp32s3/lib#{name}.a",
+                sha256:)
+  end
+  private_class_method :espressif_library
+
   # The clang compiles the runtime, and nothing of Zephyr. esptool is the
   # program that makes a boot image of a linked firmware; its archive is its
   # Python source, and the second list holds what that imports for this and,
@@ -189,7 +210,8 @@ module ZephyrInputs
                    "d09a498671cb9d9bc0aadc3d2a81374a593ed24506ac656ffa1085eee3618f27"),
     modules: [
       github("hal_espressif", "hal_espressif", "cc81db00233af6020f2fea9fbb0d0098fb3d0d86",
-             "21eb65ab1b9f4ce09e286550f16080cb8f1dc697eabc3cc098cbcabb6d19b182")
+             "21eb65ab1b9f4ce09e286550f16080cb8f1dc697eabc3cc098cbcabb6d19b182"),
+      *CRYPTO
     ],
     variant: "cross-compile",
     variant_variable: "CROSS_COMPILE",
@@ -203,6 +225,15 @@ module ZephyrInputs
                            "aarch64-linux-gnu" => "c8a8255009803036ba3def98a97a7134ee5a8ac5db048425e126fcf07f27ce1c"
                          }),
     packages: [PACKAGES, ESP32S3_PACKAGES],
+    # The radio: the controller of Bluetooth, its baseband, and what sets the radio's analog half.
+    libraries: [
+      espressif_library("btdm_app", "esp32c3-bt-lib", "0a08c4b32f3666003080b662a1a61794da24ff0f",
+                        "513488f088f7806c5a815580fd00e189265962a8824091b1e60618b7f345d0c1"),
+      espressif_library("btbb", "esp-phy-lib", "e37ecdc9c1e93fefda5b1a99f09bd979046d0720",
+                        "4d60de87cad0fa9519d68e0e40778a68dc61af040853fd0b5c45efa2a010ee94"),
+      espressif_library("phy", "esp-phy-lib", "e37ecdc9c1e93fefda5b1a99f09bd979046d0720",
+                        "038ac2bc37dc297e295811bc095d2b360a49aa0dddaa51ccb4b60ce2d1b2b73f")
+    ],
     tools: {
       clang: espressif("esp-clang", "Espressif's clang 22.1.4",
                        "llvm-project/releases/download/esp-22.1.4_20260825/clang-esp-22.1.4_20260825",

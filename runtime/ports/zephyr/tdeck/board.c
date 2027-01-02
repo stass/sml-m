@@ -30,6 +30,9 @@
  * SPEAKER is the loudspeaker behind its amplifier, which takes samples (speaker.h), and
  * MICROPHONE one of the microphones behind their converter (microphone.h).
  *
+ * RADIO is the chip's own Bluetooth, for messages and voices between boards.  The other radio,
+ * on the SPI bus, has no name.
+ *
  * One unit has the pads that are the firmware's: the parts' supply, the card's select and
  * the USB port's.  No entry can take one of them.
  *
@@ -40,6 +43,7 @@
  */
 
 #include "board.h"
+#include "board_radio.h"
 #include "i2c_buses.h"
 #include "input.h"
 #include "microphone.h"
@@ -138,6 +142,7 @@ enum {
 	SPI_BUS,
 	SPEAKER,
 	MICROPHONE,
+	MESSAGES,
 	FIRMWARE
 };
 
@@ -154,6 +159,7 @@ static const smlm_device_t	devices[] = {
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_ZEPHYR_SPEAKER_ENTRY(SPEAKER)
 	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
+	SMLM_ZEPHYR_MESSAGES_ENTRIES(MESSAGES)
 };
 
 static const smlm_unit_t	units[] = {
@@ -171,6 +177,7 @@ static const smlm_unit_t	units[] = {
 	[MICROPHONE] = { .pins = (const uint16_t[]){ SMLM_ZEPHYR_MICROPHONE_MASTER,
 	    SMLM_ZEPHYR_MICROPHONE_CLOCK, SMLM_ZEPHYR_MICROPHONE_WORD,
 	    SMLM_ZEPHYR_MICROPHONE_DATA }, .pin_count = 4 },
+	[MESSAGES] = SMLM_ZEPHYR_MESSAGES_UNIT,
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

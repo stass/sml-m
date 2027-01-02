@@ -80,12 +80,71 @@ run(const int *thread)
 	sys_trace_thread_switched_in_user();
 }
 
+#ifdef CONFIG_XTENSA
+static struct fake_core core;
+static int interrupted;		/* what the scheduler's function is handed, and answers */
+static bool is_late;		/* an interrupt comes behind the scheduler's answer */
+
+struct fake_core *
+arch_curr_cpu(void)
+{
+	return (&core);
+}
+
+/* One of a higher level, which comes while the core is in another or in a fault. */
+static void
+nest(uint32_t length)
+{
+	core.nested++;
+	sys_trace_isr_enter_user();
+	ticks += length;
+	core.nested--;
+}
+
+void *
+__real_z_get_next_switch_handle(void *handle)
+{
+	if (is_late)
+		nest(1);
+	is_late = false;
+	return (handle);
+}
+
+static void
+enter(void)
+{
+	core.nested++;
+	sys_trace_isr_enter_user();
+}
+
+/* The end of the outermost interrupt, or of a fault in a thread. */
+static void
+leave(void)
+{
+	if (__wrap_z_get_next_switch_handle(&interrupted) != &interrupted)
+		wakes = UINT32_MAX;
+	core.nested--;
+}
+#else
+static void
+enter(void)
+{
+	sys_trace_isr_enter_user();
+}
+
+static void
+leave(void)
+{
+	sys_trace_isr_exit_user();
+}
+#endif
+
 static void
 interrupt(uint32_t length)
 {
-	sys_trace_isr_enter_user();
+	enter();
 	ticks += length;
-	sys_trace_isr_exit_user();
+	leave();
 }
 
 static void
@@ -121,6 +180,50 @@ test_interrupts(smlm_unit_t *unit)
 		interrupt(100);
 	check_told(unit);
 }
+
+#ifdef CONFIG_XTENSA
+/* One interrupt within another has a beginning of its own and no end, and a fault has neither. */
+static void
+test_nested(smlm_unit_t *unit)
+{
+	begin();
+	enter();
+	ticks += TICKS_IN_MS / 2;
+	nest(2 * TICKS_IN_MS);
+	leave();
+	check_told(unit);
+	ticks += 1000 * TICKS_IN_MS;
+	core.nested++;
+	leave();
+	SMLM_CHECK(unit, wakes == 1 && smlm_zephyr_messages_owes_ms() == 0 && masked == 0);
+}
+
+/*
+ * One that comes behind the end of the outermost, before the core is back in a thread, is
+ * followed by no end: what the engine then does is not kept from it, whether the counting was
+ * on or begins behind it.
+ */
+static void
+test_late(smlm_unit_t *unit)
+{
+	begin();
+	is_late = true;
+	interrupt(1);
+	ticks += 50 * TICKS_IN_MS;
+	interrupt(1);
+	SMLM_CHECK(unit, wakes == 0 && smlm_zephyr_messages_owes_ms() == 0);
+
+	smlm_zephyr_messages_end_counting();
+	is_late = true;
+	interrupt(1);
+	begin();
+	for (uint32_t i = 0; i < 2000; i++) {
+		ticks += 5 * TICKS_IN_MS;
+		interrupt(20);
+	}
+	SMLM_CHECK(unit, wakes == 0 && smlm_zephyr_messages_owes_ms() == 0);
+}
+#endif
 
 /* No thread is woken where the kernel changes threads, so the next interrupt does it. */
 static void
@@ -171,6 +274,10 @@ test_ended(smlm_unit_t *unit)
 
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_interrupts),
+#ifdef CONFIG_XTENSA
+	SMLM_UNIT_CASE(test_nested),
+	SMLM_UNIT_CASE(test_late),
+#endif
 	SMLM_UNIT_CASE(test_threads),
 	SMLM_UNIT_CASE(test_engine),
 	SMLM_UNIT_CASE(test_ended),

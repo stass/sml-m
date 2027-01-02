@@ -81,7 +81,7 @@ const parts: readonly Part[] = ([
     drawn: usb,
     is: { kind: "control", says: "The cable to your computer: smlm puts SML/M and your programs on the board through it" } },
   { printed: "radio", place: "Inside", ...inside("radio", "control", 124, 344, 60),
-    is: { kind: "control", says: "LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi and Bluetooth" } },
+    is: { kind: "control", says: "LoRa, for messages over a long way, on the boards that were bought with it. SML/M does not use it yet, nor the chip's Wi-Fi. The chip's Bluetooth is `RADIO`, for messages to other boards" } },
   { printed: "battery", place: "Inside. A plain T-Deck has a socket for one", ...inside("battery", "control", 196, 344, 72),
     is: { kind: "control", says: "No program can ask yet how full it is. A lithium battery joined the wrong way round can burn, and the socket BAT has no sign for plus that we could find: ask LilyGO which side it is before you join one of your own" } },
   { printed: "touch", place: "The glass of the screen", ...inside("touch", "control", 48, 376, 76),

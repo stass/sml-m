@@ -106,6 +106,10 @@ smlm_zephyr_bluetooth_enable(uint8_t address_end[2])
 	bt_addr_le_t address;
 	size_t count = 1;
 
+#ifdef CONFIG_BT_ESP32
+	if (!smlm_zephyr_bluetooth_identity())
+		return (false);
+#endif
 	if (bt_enable(NULL) != 0)
 		return (false);
 	bt_id_get(&address, &count);

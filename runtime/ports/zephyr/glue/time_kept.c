@@ -51,13 +51,20 @@ smlm_zephyr_messages_begin_turn(void)
 	irq_unlock(key);
 }
 
+static void
+interrupt_begins(void)
+{
+	if (is_counted)
+		smlm_time_kept_interrupt_begins(&kept, k_cycle_get_32());
+}
+
 /*
  * Zephyr's scheduler may be at work where a thread's time is counted, so that the driver's
  * thread is not woken there.  A debt that a thread made is told of here as well: the radio
  * has an interrupt for whatever it hears.
  */
-void
-sys_trace_isr_exit_user(void)
+static void
+interrupt_ends(void)
 {
 	const unsigned int key = irq_lock();
 	bool is_due;
@@ -75,15 +82,57 @@ sys_trace_isr_exit_user(void)
 		smlm_zephyr_bluetooth_wake_now();
 }
 
+#ifndef CONFIG_XTENSA
 void
 sys_trace_isr_enter_user(void)
 {
 	const unsigned int key = irq_lock();
 
-	if (is_counted)
-		smlm_time_kept_interrupt_begins(&kept, k_cycle_get_32());
+	interrupt_begins();
 	irq_unlock(key);
 }
+
+void
+sys_trace_isr_exit_user(void)
+{
+	interrupt_ends();
+}
+#else
+/*
+ * On this core Zephyr tells of each beginning and of no end.  Behind the outermost
+ * interrupt, and there alone, it asks its scheduler what runs next, and the link puts the
+ * function here before the scheduler's.  So all from the outermost beginning to there is one
+ * interrupt.  One within it says nothing here, also where it comes behind that question and
+ * before the core is back in a thread: nothing would say its end.  Its time is then counted
+ * for what runs next.  A call behind a fault in a thread finds none that has begun.
+ */
+static bool has_begun;
+
+void
+sys_trace_isr_enter_user(void)
+{
+	const unsigned int key = irq_lock();
+
+	if (arch_curr_cpu()->nested == 1) {
+		interrupt_begins();
+		has_begun = true;
+	}
+	irq_unlock(key);
+}
+
+void *__real_z_get_next_switch_handle(void *interrupted);
+void *__wrap_z_get_next_switch_handle(void *interrupted);
+
+void *
+__wrap_z_get_next_switch_handle(void *interrupted)
+{
+	if (has_begun) {
+		has_begun = false;
+		interrupt_ends();
+	}
+	return (__real_z_get_next_switch_handle(interrupted));
+}
+#endif
 
 /* Zephyr calls it as the thread is the current one, with its scheduler at work. */
 void

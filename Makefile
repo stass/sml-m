@@ -559,7 +559,7 @@ check-end-to-end: stage-smlmc
 	    docs/nrf54l15.md $(BOARD_RADIO_PROGRAMS)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_tdeck' examples '$(abspath $(BUILD))/tdeck-pages' \
-	    docs/t-deck.md
+	    docs/t-deck.md $(BOARD_RADIO_PROGRAMS)
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'
@@ -1573,21 +1573,24 @@ zephyr-esp32s3-ready: $(ESP32S3_READY:%=zephyr-esp32s3-%) zephyr-esp32s3-ready-r
 # three that fail twenty seconds after a start, for the watchdog's test on the board.
 TDECK_FAILS = tdeck_busy tdeck_masked tdeck_halted
 TDECK = tdeck $(TDECK_FAILS) tdeck_emulated
+# The radio's, whose controller is not Zephyr's own, and what it adds of the vendor's code.
+TDECK_CODE = --list runtime/ports/zephyr/radio_code_esp32s3.txt
+TDECK_CONF = $(subst $(space),;,$(addprefix $(abspath runtime/ports/zephyr/firmware)/,bluetooth.conf messages.conf vendor_controller.conf))
 .PHONY: zephyr-tdeck firmware-esp32s3 firmware-esp32s3-watchdog-test tdeck-rom $(TDECK:%=zephyr-esp32s3-%)
 zephyr-tdeck: firmware-esp32s3 firmware-esp32s3-watchdog-test zephyr-esp32s3-tdeck_emulated
 
 # The files that install the ready-made firmware on the boards with the chip, read back
 # before each gets its name.
 firmware-esp32s3: zephyr-esp32s3-tdeck
-	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt)
-	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck)
+	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt --targets runtime/ports/zephyr/stack_targets_messages.txt)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck,$(TDECK_CODE))
 	$(call esp32s3_files,tdeck)
 
 # The T-Deck's three that fail, in a directory of their own: no archive has them.
 firmware-esp32s3-watchdog-test: $(TDECK_FAILS:%=zephyr-esp32s3-%)
-	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_busy)
-	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_masked)
-	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_halted)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_busy,$(TDECK_CODE))
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_masked,$(TDECK_CODE))
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_halted,$(TDECK_CODE))
 	$(call esp32s3_files,$(TDECK_FAILS))
 
 esp32s3_files = $(RUBY) tools/board/firmware_flash.rb --slot '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
@@ -1617,7 +1620,7 @@ esp32s3_ready = $(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abs
 $(ESP32S3_READY:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
 	$(call esp32s3_ready,$*,$(or $(filter $*,$(ESP32S3_READY_ARCHIVES)),ready_rom)) $(READY_SEED)
 $(TDECK:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
-	$(call esp32s3_ready,$*,tdeck) $(READY_SEED)
+	$(call esp32s3_ready,$*,tdeck) '-DEXTRA_CONF_FILE=$(TDECK_CONF)' $(READY_SEED)
 zephyr-esp32s3-tdeck_emulated: READY_SEED = -DEXTRA_DTC_OVERLAY_FILE=xtensa/uart_console.overlay
 zephyr-esp32s3-tdeck_busy: READY_SEED = -DSMLM_READY_SEED=busy
 zephyr-esp32s3-tdeck_masked: READY_SEED = -DSMLM_READY_SEED=masked
@@ -1641,7 +1644,7 @@ $(ESP32S3_TURNED:%=zephyr-esp32s3-turned-%): zephyr-esp32s3-turned-%: zephyr-esp
 # What the ready-made firmware $(1) may change, by the places of the generated header.
 esp32s3_code = $(RUBY) runtime/ports/zephyr/esp32s3_code.rb \
 	--objdump '$(ESP32S3_OBJDUMP)' --objcopy '$(ESP32S3_OBJDUMP:%objdump=%objcopy)' \
-	--list runtime/ports/zephyr/start_code_esp32s3.txt \
+	--list runtime/ports/zephyr/start_code_esp32s3.txt $(2) \
 	--header '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
 	--image '$(1)/zephyr/zephyr.bin' '$(1).elf'
 
@@ -1695,7 +1698,7 @@ $(ZEPHYR_CASES:%=zephyr-nrf54l15-%): zephyr-nrf54l15-%: zephyr-nrf54l15-archives
 # the drivers of the board's table beside the rest, the radio's has Zephyr's Bluetooth, and
 # that of what programs advertise has the radio driver over it.
 ZEPHYR_CONFS = $(strip $(if $(filter $(ZEPHYR_BLUETOOTH) $(ZEPHYR_DEVICES),$*),table.conf) \
-    $(if $(filter $(ZEPHYR_BLUETOOTH),$*),bluetooth.conf bluetooth_checked.conf) \
+    $(if $(filter $(ZEPHYR_BLUETOOTH),$*),bluetooth.conf controller.conf bluetooth_checked.conf) \
     $(if $(filter radio_%,$*),radio.conf))
 ZEPHYR_CONF = $(if $(ZEPHYR_CONFS),'-DEXTRA_CONF_FILE=$(subst $(space),;,$(ZEPHYR_CONFS))')
 
@@ -1776,7 +1779,7 @@ ZEPHYR_TURNED = SMP SETTINGS DEVICE_NAME_GATT_WRITABLE DEVICE_APPEARANCE_GATT_WR
 .PHONY: zephyr-nrf54l15-bluetooth $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%)
 zephyr-nrf54l15-bluetooth: zephyr-nrf54l15-advertises $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%)
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/zephyr_advertises.elf'
-	$(call zephyr_firmware,advertises,another_service) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
+	$(call zephyr_firmware,advertises,another_service) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf;controller.conf' \
 	    -DCONFIG_BT_DIS=y
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/zephyr_another_service.elf' 2>&1 | \
 	    grep 'service 180A is not kept from an image'
@@ -1792,7 +1795,7 @@ turned_GATT_SERVICE_CHANGED = -DCONFIG_BT_GATT_SERVICE_CHANGED=n -DCONFIG_BT_GAT
 	-DCONFIG_BT_GATT_CACHING=n
 turned_DEVICE_NAME_DYNAMIC = -DCONFIG_BT_DEVICE_NAME_DYNAMIC=n
 $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%): zephyr-nrf54l15-turned-%: zephyr-nrf54l15-archives
-	$(call zephyr_firmware,advertises,turned_$*) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
+	$(call zephyr_firmware,advertises,turned_$*) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf;controller.conf' \
 	    $(turned_$*) 2>&1 | grep "SML/M's Bluetooth .* CONFIG_BT_$*,"
 
 # The ready-made firmware of the nRF54L15-PDK, as $(BUILD)/zephyr/nrf54l15_ready.hex,
@@ -1823,7 +1826,7 @@ zephyr-nrf54l15-ready-archives: configure-nrf54l15
 
 # What the firmwares of Bluetooth are built with, messages between boards included, and the
 # files of $(1) behind them.
-ZEPHYR_MESSAGES_CONF = $(subst $(space),;,$(addprefix $(abspath runtime/ports/zephyr/firmware)/,bluetooth.conf messages.conf $(1)))
+ZEPHYR_MESSAGES_CONF = $(subst $(space),;,$(addprefix $(abspath runtime/ports/zephyr/firmware)/,bluetooth.conf controller.conf messages.conf controller_messages.conf $(1)))
 nrf54l15_ready_build = $(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/ready --module runtime/ports/zephyr \
 	    --out '$(abspath $(BUILD))/zephyr/$(1)' -- \
 	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_ready libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
@@ -2297,7 +2300,7 @@ BANGLEJS2_READY = runtime/ports/zephyr/firmware/ready
 BANGLEJS2_ARENA = $(shell sed -n 's/^CONFIG_SMLMICRO_ARENA_BYTES=//p' $(BANGLEJS2_READY)/boards/banglejs2_nrf52840.conf)
 banglejs2_ready = $(call zephyr_m4f,banglejs2,$(BANGLEJS2_READY),$(abspath $(BUILD))/zephyr/banglejs2_$(1),ports/cortex-m4f/libsmlm_zephyr_banglejs2_$(if $(filter on_dongle%,$(1)),on_dongle,ready) libsmlm_kinds ports/cortex-m4f/libsmlm_watch_lines ports/cortex-m4f/libsmlmicro_watch) \
 	'-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/banglejs2' \
-	'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf);$(abspath runtime/ports/zephyr/firmware/banglejs2.conf)'
+	'-DEXTRA_CONF_FILE=$(subst $(space),;,$(addprefix $(abspath runtime/ports/zephyr/firmware)/,bluetooth.conf controller.conf banglejs2.conf))'
 .PHONY: zephyr-banglejs2-archives zephyr-banglejs2-linked-ready
 zephyr-banglejs2-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro_watch smlm_watch_lines smlm_kinds \

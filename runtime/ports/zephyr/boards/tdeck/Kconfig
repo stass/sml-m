@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The vendor's allocator of interrupts takes its records from the kernel's heap.
+# The vendor's allocator of interrupts takes its records from the kernel's heap, and so does
+# the radio's controller, for which Zephyr adds less than it was seen to take beside them.
 config HEAP_MEM_POOL_ADD_SIZE_BOARD
 	int
-	default 4096 if BOARD_TDECK
+	default 8192 if BOARD_TDECK

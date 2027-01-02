@@ -57,7 +57,7 @@ module Esp32s3RomSuite
                "install_ends_early" => 300, "first_unit_in_part" => 300 }
     .map { |name, seconds| Case.new(name:, seconds:, firmware: "tdeck_emulated", image: "talk") }.freeze
   TDECK_FLASH = 16 * 1024 * 1024
-  REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nend\n/n
+  REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nsilent\nend\n/n
   START_SECONDS = 60
 
   module_function

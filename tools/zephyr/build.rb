@@ -110,8 +110,10 @@ module ZephyrBuild
 
   def configuration(options)
     modules = options.inputs.modules.map { _1.dir(options.external) } + options.modules
+    libraries = options.inputs.libraries.map { "#{_1.name}=#{_1.file(options.external)}" }
     ["cmake", "-G", "Ninja", "-S", application(options), "-B", options.out,
      "-DBOARD=#{options.board}", "-DZEPHYR_MODULES=#{modules.join(';')}",
+     *("-DSMLMICRO_VENDOR_LIBRARIES=#{libraries.join(';')}" if libraries.any?),
      "-DPython3_EXECUTABLE=#{python}",
      "-DBUILD_VERSION=v#{options.inputs.version}", "-DUSE_CCACHE=0", *options.arguments]
   end

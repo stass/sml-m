@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# What the radio of the ESP32-S3 adds to the ready-made firmware (esp32s3_code.rb), for the
+# pinned libraries of the vendor's, beside start_code_esp32s3.txt.
+
+# A reader of the eFuses, for the chip's revision, and the table by which the vendor's reader of
+# any field goes, for the chip's own address and for how the radio's analog half was set at the
+# factory.  What programs a field has another table, which the firmware has not.
+efuse efuse_hal_get_chip_ver_pkg
+efuse range_read_addr_blocks
+
+# The controller's library keeps a part of memory as if it were flash.
+# Each of these was read in the library's code: a copy of bytes or a fill, by the C library's
+# functions or a store, and no register.
+memory r_flash_erase
+memory r_flash_write
+memory r_flash_writebyte

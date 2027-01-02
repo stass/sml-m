@@ -5,6 +5,8 @@ item(id: :tdeck_services, title: "No phone can connect to a program on the T-Dec
     design 31, a service and an advertisement of a program's, are left out of its table: the driver and
     Zephyr's host are linked, so it is the entries and the unit with the table's check. What design 31
     promises of a phone rests in places on what was read and tried with Zephyr's own controller, and a
-    phone has to be tried again over the vendor's.
+    phone has to be tried again over the vendor's. The board's address is made from the chip's own and is
+    always the same: messages do not go out under it, and an advertisement would, so that the chip could be
+    told again by it. That comes first.
   """).
 }
