@@ -6,6 +6,17 @@ item(id: :page_microbit_near_its_bound, title: "What the micro:bit adds to the p
     The board's module is 88 KB of that and the image of examples/snake_leds 22 KB (58 KB as it
     is, of which most is code of the libraries grid and screen). So neither the runtime nor the
     libraries of that example can grow, nor can the board have a second example.
+
+    The tutorial with voice messages needs more room than any driver left out gives back. By
+    gzip, each compiled alone and put behind the module, the drivers that exist add about:
+    samples of a microphone 1.6 KB, samples of a loudspeaker 1.9 KB and its waves 0.4 KB, the
+    codec of speech 4.0 KB, messages by Bluetooth 2.1 KB; so 10 KB, and 120 KB in all. The
+    page's own side of a microphone, a loudspeaker and a radio is not written, nor measured.
+
+    Proposed, not decided: a bound of 130 KB for what another board adds, which leaves 10 KB
+    for that side, and no room for a second example as large as the first. The landing page
+    loads it only once the board is chosen. A tutorial on the board loads the module at once,
+    and keeps its own bound of 300 KB.
     """).
-  idea(name: :drivers_of_a_board, claim: "A module without the drivers that its board's table has no entry for (for the micro:bit I2C, color LEDs, timed pulses, the panel) is at least 4 KB smaller by gzip; settled by a build of page_microbit with those sources left out", verdict: :untested, evidence: "").
+  idea(name: :drivers_of_a_board, claim: "A module without the drivers that its board's table has no entry for (for the micro:bit I2C, color LEDs, timed pulses, the panel) is at least 4 KB smaller by gzip; settled by a build of page_microbit with those sources left out", verdict: :refuted, evidence: "2.4 KB smaller: page_microbit.wasm is 88,129 bytes by gzip, and 85,748 with every call from page.c to the I2C bus, the color LEDs, the timed pulses and the panel taken out, which leaves none of their code in the link's map. The linker drops a driver that no entry of the table names already; what stays is the page's own side of them, with the little of the drivers that it calls, and page.c calls it for every board. The accelerometer of page_microbit_rest would bring the I2C bus back. What the board adds would be 107,846 bytes, below the bound, with no room for the tutorial's drivers").
 }
