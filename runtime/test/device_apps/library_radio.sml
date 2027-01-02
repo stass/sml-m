@@ -18,11 +18,14 @@ fun shown (Radio.Text text) =
 
 fun pause () = Process.sleep (Time.fromMilliseconds 20)
 
-(* The next message, for which it waits. *)
-fun next radio =
-  case Radio.heard radio of
-    SOME message => message
-  | NONE => (pause (); next radio)
+(* The next message, for which it waits two seconds: on a board that is slow enough a message
+   is over before there is room for it. *)
+fun within (_, 0) = Radio.Text "none came"
+  | within (radio, left) =
+      case Radio.heard radio of
+        SOME message => message
+      | NONE => (pause (); within (radio, left - 1))
+fun next radio = within (radio, 100)
 
 fun say message = Log.line (shown message)
 
@@ -38,11 +41,13 @@ fun some (_, 0) = ()
 datatype event = Heard | Tick
 
 (* The next message, for which it looks when the radio's watch says so and at no tick,
-   which only has the runner's clock go on. *)
-fun told (radio, self) =
-  case Process.receive self of
-    Heard => (case Radio.heard radio of SOME message => message | NONE => told (radio, self))
-  | Tick => told (radio, self)
+   which only has the runner's clock go on, for two seconds. *)
+fun told (_, _, 0) = Radio.Text "none came"
+  | told (radio, self, left) =
+      case Process.receive self of
+        Heard =>
+          (case Radio.heard radio of SOME message => message | NONE => told (radio, self, left))
+      | Tick => told (radio, self, left - 1)
 
 fun main ({radio : Radio.radio}, self) =
   ( Radio.send (radio, "heart")
@@ -64,4 +69,4 @@ fun main ({radio : Radio.radio}, self) =
   ; ignore (Process.watch (radio, self, Heard))
   ; ignore (Process.sendEvery (self, Time.fromMilliseconds 20, Tick))
   ; Radio.send (radio, "watched")
-  ; say (told (radio, self)) )
+  ; say (told (radio, self, 100)) )
