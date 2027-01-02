@@ -79,12 +79,12 @@ class LibraryActs
 
   # The answers of an input, by the number of the operation that reads it.
   def readings(field, operation)
-    found(/\A0 0 called #{@fields.index(field)} #{operation} = (\d+)\z/).map { |(answer)| answer.to_i }
+    found(/\A0 \d+ called #{@fields.index(field)} #{operation} = (\d+)\z/).map { |(answer)| answer.to_i }
   end
 
   # Each wave that an output took: its field, the period and the time that is high.
   def waves
-    found(/\A0 0 called (\d+) 0 (\d+) (\d+) = 0\z/).map do |output, period, high|
+    found(/\A0 \d+ called (\d+) 0 (\d+) (\d+) = 0\z/).map do |output, period, high|
       [@fields[output.to_i], period.to_i, high.to_i]
     end
   end
@@ -95,17 +95,17 @@ class LibraryActs
     clock = 0
     @lines.each_with_object([]) do |line, patterns|
       clock = $1.to_i if line =~ /\Aclock (\d+)\z/
-      next unless line =~ /\A0 0 called ([0-3]) 0 ([01]) =\z/
+      next unless line =~ /\A0 \d+ called ([0-3]) 0 ([01]) =\z/
 
       patterns << [clock, []] if $1 == "0"
       patterns.last[1] << $1.to_i if $2 == "1"
     end
   end
 
-  def refusals = found(/\A0 0 called (\d+) 0 \d+ \d+ = 1\z/).size
+  def refusals = found(/\A0 \d+ called (\d+) 0 \d+ \d+ = 1\z/).size
 
   # The calls that lend memory.
-  def openings = found(/\A0 0 opened (\d+)/).size
+  def openings = found(/\A0 \d+ opened (\d+)/).size
 
   # How much further the clock is, in thousandths of a second, at each exchange of a
   # PULSE that a line of pulses takes than at the end of the one before, or, before the
@@ -116,33 +116,33 @@ class LibraryActs
     @lines.filter_map do |line|
       case line
       when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
-      when /\A0 0 (?:closed 0 0 whole|opened 0 0 = declined 2)\z/ then (ended = clock) && nil
-      when /\A0 0 called 0 1 #{pulse} \d+ = 0\z/ then clock - ended
+      when /\A0 \d+ (?:closed 0 0 whole|opened 0 0 = declined 2)\z/ then (ended = clock) && nil
+      when /\A0 \d+ called 0 1 #{pulse} \d+ = 0\z/ then clock - ended
       end
     end
   end
 
   # The lines that the process says.
-  def said = found(/\A0 0 said ((?:\h\h)*)\z/).map { |(hex)| [hex].pack("H*") }
+  def said = found(/\A0 \d+ said ((?:\h\h)*)\z/).map { |(hex)| [hex].pack("H*") }
 
   # The same, each with the clock's last reading before it.
   def timed_words
     clock = 0
     @lines.filter_map do |line|
       clock = $1.to_i if line =~ /\Aclock (\d+)\z/
-      [clock, [$1].pack("H*")] if line =~ /\A0 0 said ((?:\h\h)*)\z/
+      [clock, [$1].pack("H*")] if line =~ /\A0 \d+ said ((?:\h\h)*)\z/
     end
   end
 
   # The bytes of each exchange that went out to a part, as hexadecimal digits.
-  def sent(part = 0) = found(/\A0 0 closed #{part} 1 sent (\S+)\z/).flatten
+  def sent(part = 0) = found(/\A0 \d+ closed #{part} 1 sent (\S+)\z/).flatten
 
   # The same, each with the clock's last reading before it.
   def timed_sent(part = 0)
     clock = 0
     @lines.filter_map do |line|
       clock = $1.to_i if line =~ /\Aclock (\d+)\z/
-      [clock, $1] if line =~ /\A0 0 closed #{part} 1 sent (\S+)\z/
+      [clock, $1] if line =~ /\A0 \d+ closed #{part} 1 sent (\S+)\z/
     end
   end
 
@@ -154,8 +154,8 @@ class LibraryActs
     @lines.each_with_object([]) do |line, orders|
       case line
       when /\Aclock (\d+)\z/ then clock = $1.to_i
-      when /\A0 0 called #{@fields.index("command")} 0 ([01]) =\z/ then is_command = $1 == "0"
-      when /\A0 0 closed #{@fields.index("bus")} 1 sent (\S+)\z/
+      when /\A0 \d+ called #{@fields.index("command")} 0 ([01]) =\z/ then is_command = $1 == "0"
+      when /\A0 \d+ closed #{@fields.index("bus")} 1 sent (\S+)\z/
         is_command ? orders << [$1, +"", clock] : orders.last[1] << $1.delete("-")
       end
     end
@@ -165,8 +165,8 @@ class LibraryActs
   def turns_between?
     sent = @lines.filter_map do |line|
       case line
-      when /\A0 0 closed #{@fields.index("bus")} 1 sent (\S+)\z/ then $1.size > 200 ? "dots" : "word"
-      when /\A1 0 closed 0 1 sent 18\z/ then "turn"
+      when /\A0 \d+ closed #{@fields.index("bus")} 1 sent (\S+)\z/ then $1.size > 200 ? "dots" : "word"
+      when /\A1 \d+ closed 0 1 sent 18\z/ then "turn"
       end
     end
     sent.join(" ").match?(/dots( turn)+ dots/)
@@ -893,7 +893,7 @@ class ShippedLibraries
   # Each fault leaves a dot that is found wrong, or a frame that never ends.
   def frames_show_their_things
     # Each failure of the bus is said once, and nothing else is, no line that was cut either.
-    frames = ->(failures) { ->(acts) { acts.ending == ["returned"] && acts.lines.count { _1.start_with?("0 0 said ") } == failures } }
+    frames = ->(failures) { ->(acts) { acts.ending == ["returned"] && acts.lines.count { _1.match?(/\A0 \d+ said /) } == failures } }
     of_chips = { "small" => "frames", "color" => "frames_color" }
     of_one = {
       "small" => {

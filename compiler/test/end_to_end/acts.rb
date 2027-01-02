@@ -28,7 +28,7 @@ class Acts
       when /\Aclock (\d+)\z/
         clock = $1.to_i
         nil
-      when /\A#{process} 0 called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/
+      when /\A#{process} \d+ called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/
         [clock, $1.split.map(&:to_i), $2.split.map(&:to_i)]
       end
     end
@@ -43,7 +43,7 @@ class Acts
       when /\Aclock (\d+)\z/
         clock = $1.to_i
         nil
-      when /\A#{process} 0 called (\d+) 0 ([01]) =\z/ then [clock, $1.to_i, $2 == "1"]
+      when /\A#{process} \d+ called (\d+) 0 ([01]) =\z/ then [clock, $1.to_i, $2 == "1"]
       end
     end
   end
@@ -91,8 +91,8 @@ class Acts
     @lines.each do |line|
       case line
       when /\Aclock / then is_on_its_way = false
-      when /\A0 0 called #{device} 1 .* = 2\z/ then raise Disorder, "the panel has no such pixel: #{line}"
-      when /\A0 0 called #{device} ([12]) /
+      when /\A0 \d+ called #{device} 1 .* = 2\z/ then raise Disorder, "the panel has no such pixel: #{line}"
+      when /\A0 \d+ called #{device} ([12]) /
         raise Disorder, "the panel is drawn on while a picture is on its way" if is_on_its_way
 
         is_on_its_way = $1 == "2"
@@ -107,10 +107,10 @@ class Acts
     pixels = before.dup
     @lines.filter_map do |line|
       case line
-      when /\A0 0 called #{device} 1 (\d+) (\d+) = 0\z/
+      when /\A0 \d+ called #{device} 1 (\d+) (\d+) = 0\z/
         pixels[$1.to_i] = $2.to_i
         nil
-      when /\A0 0 called #{device} 2 = 0\z/ then pixels.dup
+      when /\A0 \d+ called #{device} 2 = 0\z/ then pixels.dup
       end
     end
   end
@@ -121,7 +121,7 @@ class Acts
     @lines.filter_map do |line|
       case line
       when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
-      when /\A0 0 said (-|(?:\h\h)+)\z/ then [clock, text($1)]
+      when /\A0 \d+ said (-|(?:\h\h)+)\z/ then [clock, text($1)]
       end
     end
   end
@@ -130,14 +130,14 @@ class Acts
   def said_by = found(/\A(\d+) \d+ said (-|(?:\h\h)+)\z/) { |(slot, hex)| [slot.to_i, text(hex)] }
 
   # The number of the device that is sent the pages of a screen, the last by its name.
-  def screen = @lines.filter_map { |line| line[/\A0 0 closed (\d+) \d+ sent /, 1]&.to_i }.max
+  def screen = @lines.filter_map { |line| line[/\A0 \d+ closed (\d+) \d+ sent /, 1]&.to_i }.max
 
   # The steps of the whole run, which a runner that counts prints at its end.
   def steps = @lines.sum { |line| line[/\Astarted \d+ (\d+)\z/, 1].to_i }
 
   # The bytes that a device lent, or those that it took.
-  def lent(device) = found(/\A0 0 opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
-  def sent(device) = found(/\A0 0 closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
+  def lent(device) = found(/\A0 \d+ opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
+  def sent(device) = found(/\A0 \d+ closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
 
   # What a loudspeaker is told of each sound, which begins with a cut that is not refused: the
   # blocks of samples, each with the clock when it was handed over.  What comes before the first
@@ -147,8 +147,8 @@ class Acts
     @lines.each_with_object([[]]) do |line, sounds|
       case line
       when /\Aclock (\d+)\z/ then clock = $1.to_i
-      when "0 0 called #{device} 0 = 0" then sounds << []
-      when /\A0 0 closed #{device} \d+ sent (\S+)\z/ then sounds.last << [clock, bytes($1)]
+      when /\A0 \d+ called #{device} 0 = 0\z/ then sounds << []
+      when /\A0 \d+ closed #{device} \d+ sent (\S+)\z/ then sounds.last << [clock, bytes($1)]
       end
     end.then { |before, *sounds| before.empty? ? sounds : [before, *sounds] }
   end
@@ -164,8 +164,8 @@ class Acts
   def color_glasses(bus:, line:)
     glass = ColorGlass.new
     is_command = is_drawn = false
-    told = /\A0 0 called #{line} 0 ([01]) =\z/
-    sent = /\A0 0 closed #{bus} \d+ sent (\S+)\z/
+    told = /\A0 \d+ called #{line} 0 ([01]) =\z/
+    sent = /\A0 \d+ closed #{bus} \d+ sent (\S+)\z/
     @lines.filter_map do |text|
       case text
       when told
@@ -188,8 +188,8 @@ class Acts
   def lent_and_called(lender, called)
     @lines.filter_map do |line|
       case line
-      when /\A0 0 opened #{lender} \d+ = lent (\S+)\z/ then [:lent, bytes($1)]
-      when /\A0 0 called #{called} (\d+)((?: \d+)*) = (\d+)\z/ then [$1.to_i, $2.split.map(&:to_i), $3.to_i]
+      when /\A0 \d+ opened #{lender} \d+ = lent (\S+)\z/ then [:lent, bytes($1)]
+      when /\A0 \d+ called #{called} (\d+)((?: \d+)*) = (\d+)\z/ then [$1.to_i, $2.split.map(&:to_i), $3.to_i]
       end
     end
   end
