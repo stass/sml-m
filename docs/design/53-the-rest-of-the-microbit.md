@@ -669,6 +669,7 @@ Computed from this design; nothing was measured. The codec's own figures are not
 | A block of a voice | One copy into the room, one into the data of the advertisement and one into Zephyr, each time that it is sent; on the other side one from Zephyr's report into the room, and one into the heap the first time alone |
 | Arena, for a touched pad, a compass | 24 bytes; 88 bytes for each part on the bus |
 | A touched pad | While a program feels one or more: 440 interrupts of the kernel's clock in a second, and none of the pad's |
+| A heading | Two exchanges and four small objects of the heap |
 | A recording of one second | 33 blocks and a short one, each copied once each way; 125 handlers. By the denser codec 25 blocks, each copied once each way |
 | The denser codec | 3.3 KB of flash, in every firmware with a microphone or a loudspeaker. Arena: 180 bytes with a microphone and 350 with a speaker, also in a program that does not name it. While a frame is coded some 610 bytes of the handlers' stack, 320 more than by IMA ADPCM; with the radio's two ranks above it, each at its deepest, some 1,630 of that stack's 2,048, by the firmware's machine code and not by a board |
 | A message | Of ours, one copy into the room, one into the data of the advertisement and one into Zephyr, for all six together; on the other side one from Zephyr's report into the room and one into the heap. Zephyr makes one more on each side. At most 11 ms on the air in a fifth of a second |

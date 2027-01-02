@@ -889,9 +889,10 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes of_it =
     ("(ignore (" ^ of_it ^ ".read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
 
-(* Of a heading the heap has what was learned, and the region the bytes of two exchanges. *)
+(* Of a heading the heap has four objects, a reserve and an alloc each, for what was learned
+   and what was read, and the region the bytes of two exchanges. *)
 let compass_costs =
-  [ ("Compass.heading compass", { nothing with heap = 99; region = 2 }) ]
+  [ ("Compass.heading compass", { nothing with heap = 8; region = 2 }) ]
 
 let kept_values =
   "[store]\nbest = 0\nsaved = { bytes = 3 }\n[[process]]\nentry = \"main\"\nheap_space_bytes = 1024\n"
@@ -1656,8 +1657,7 @@ let costs_that_are_stated ~runners ~work_dir =
   let as_at_power_up = (0x20, 0x07) in
   List.iter (accelerates 2) [ fate whole; fate late; as_at_power_up ];
   accelerates 0 (fate not_acknowledged);
-  costs_hold ~builds:builds_with_constants ~runners ~work_dir ~project:a_compass ~program:calling_a_compass
-    compass_costs;
+  costs_hold ~runners ~work_dir ~project:a_compass ~program:calling_a_compass compass_costs;
   let h = Char.code 'h' in
   List.iter
     (fun (key, costs) ->
