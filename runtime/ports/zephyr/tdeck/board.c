@@ -162,7 +162,8 @@ static const smlm_unit_t	units[] = {
 	SMLM_PIN_UNIT(SCREEN_DC, "SCREEN_DC", SMLM_TDECK_SCREEN_COMMAND)
 	SMLM_PIN_UNIT(BACKLIGHT, "BACKLIGHT", SMLM_TDECK_BACKLIGHT)
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
-	[SPEAKER] = SMLM_ZEPHYR_SPEAKER_UNIT,
+	[SPEAKER] = { .pins = (const uint16_t[]){ SMLM_ZEPHYR_SPEAKER_CLOCK,
+	    SMLM_ZEPHYR_SPEAKER_WORD, SMLM_ZEPHYR_SPEAKER_DATA }, .pin_count = 3 },
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

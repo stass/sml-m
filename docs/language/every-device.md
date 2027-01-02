@@ -249,9 +249,11 @@ to its end. A watch tells when to ask again.
 - **Nothing clicks.** The device goes from silence to your first sample and back in small steps of its own.
 - When the process ends, what was sent is still played (`"finish"`), or dropped with `end = "cut"`.
 - **Boards:** the T-Deck, whose own loudspeaker is `SPEAKER`. To spare it, no level goes beyond a quarter of the highest:
-  160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound.
+  160 to 255 and 32 to 127 are played as they are, and every other sample as loud as that bound. The micro:bit V2 too, under
+  the same name, with every level as it is and in 500 steps, where nobody has heard it yet. There `SPEAKER` is a
+  `Pwm.output` as well, and a program has one of the two.
 
-**Lesson:** [Sounds from a T-Deck's speaker](sounds.md), with a library that makes the samples.
+**Lesson:** [Sounds from a board's own speaker](sounds.md), with a library that makes the samples.
 
 ## Timed pulses
 

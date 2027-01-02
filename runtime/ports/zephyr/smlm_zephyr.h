@@ -260,6 +260,42 @@ uint32_t	smlm_zephyr_i2s_lock(void);
 void		smlm_zephyr_i2s_unlock(uint32_t before);
 
 /*
+ * Lists on a unit of waves, which is the one at the board's SMLM_ZEPHYR_SPEAKER_UNIT: it
+ * takes the high time of its periods from memory by DMA, a value for two periods, and
+ * goes through 16,000 of them in a second, as exactly as the chip's crystal.  A value is
+ * SMLM_ZEPHYR_LIST_HIGH_FIRST and the counts for which the pad is high, of the
+ * SMLM_ZEPHYR_LIST_COUNTS of a period.  At most one of this and a wave is on the unit, as
+ * the board's table has it.
+ *
+ * open states the pad and lets it go.  send gives the unit the list at one of its two
+ * places, 0 or 1, which are given in turn, each anew only once it was told of; that list
+ * follows the other with nothing between them, and the first one takes the pad.  The list
+ * is the DMA's, which reads it and writes nothing, until smlm_zephyr_list_sent tells of it
+ * from the handler.  The unit stops behind the newest list with the pad low and repeats
+ * nothing; stopped answers that it has, or is about to, and that a send would begin anew.
+ * Lists that the unit had before such a beginning were played, and are told of.
+ *
+ * stop ends the lists that the unit still has behind the running period, and does nothing
+ * where it has none.  It can be called in a firmware that has failed.  stopped, send and
+ * stop are called under the lock, which keeps out the unit's handler alone, and nests.
+ */
+enum {
+	SMLM_ZEPHYR_LISTS = 2,
+	SMLM_ZEPHYR_LIST_VALUES = 128,
+	SMLM_ZEPHYR_LIST_VALUES_A_SECOND = 16000,
+	SMLM_ZEPHYR_LIST_COUNTS = 500,
+	SMLM_ZEPHYR_LIST_HIGH_FIRST = 0x8000
+};
+void		smlm_zephyr_list_open(uint32_t pad);
+bool		smlm_zephyr_list_stopped(void);
+void		smlm_zephyr_list_send(uint32_t which, const uint16_t values[]);
+void		smlm_zephyr_list_stop(void);
+uint32_t	smlm_zephyr_list_lock(void);
+void		smlm_zephyr_list_unlock(uint32_t before);
+/* Its interrupt, in the handler of waves: false where the unit has no list of these. */
+bool		smlm_zephyr_list_event(void);
+
+/*
  * The recorder of timed pulses: a PWM unit that plays one pulse on a pad, and an SPI
  * controller whose data in takes a sample of a pad each SMLM_ZEPHYR_SAMPLE_US into
  * memory by itself, the earliest in the highest bit of the lowest byte.  The firmware's
@@ -534,6 +570,9 @@ void	smlm_zephyr_pwm_due(uint32_t output);
 
 /* A unit that was asked to stop stands still: from its handler. */
 void	smlm_zephyr_unit_stopped(uint32_t unit);
+
+/* The handler of the unit that plays lists, once for each list that it reads no more. */
+void	smlm_zephyr_list_sent(void);
 
 /* A pin has the level asked for, which is asked for no more: from a handler. */
 void	smlm_zephyr_pin_changed(uint32_t pin);

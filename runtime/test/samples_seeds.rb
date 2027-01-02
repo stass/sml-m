@@ -39,7 +39,9 @@ SEEDS = {
   # A sound that is over with its last sample accepted into a run.
   "over_early" => { "o->playing > 0,\n\t    SMLM_KINDS_ERROR" => "o->accepted > 0,\n\t    SMLM_KINDS_ERROR" },
   # Hardware that stops right behind the way to rest.
-  "no_zeros_behind" => { "(o->accepted > 0 || o->owes_zeros))" => "(o->accepted > 0 || o->level != 0))" },
+  "no_zeros_behind" => { "(o->accepted > 0 || o->owes_rest))" => "(o->accepted > 0 || o->level != o->port->rest))" },
+  # A way that ends in the middle, whatever the port says of its rest.
+  "rest_in_the_middle" => { "made = fade(o, levels, made, o->port->rest);" => "made = fade(o, levels, made, 0);" },
   # An amplifier that wakes in the sound, at the first one or behind every stop.
   "no_zeros_before" => { "o->silent = o->port->silent_runs;" => "o->silent = 0;" },
   # Hardware that stopped by itself, before a report and before a close, taken for one that plays on.

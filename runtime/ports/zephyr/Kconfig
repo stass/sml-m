@@ -175,12 +175,13 @@ config SMLMICRO_SPI
 
 config SMLMICRO_SPEAKER
 	bool "A speaker for programs"
-	depends on SOC_ESP32S3 && SMLMICRO_SPI
+	depends on (SOC_ESP32S3 && SMLMICRO_SPI) || SMLMICRO_WAVES
 	help
-	  The glue of the board's table's speaker, over the I2S unit that the
-	  property speaker of the devicetree's node zephyr,user names, which has
-	  the status reserved there, and the second channel out of the DMA
-	  controller, which the glue of the SPI bus starts.
+	  The glue of the board's table's speaker.  On the ESP32-S3 it is over the
+	  I2S unit that the property speaker of the devicetree's node zephyr,user
+	  names, which has the status reserved there, and the second channel out of
+	  the DMA controller, which the glue of the SPI bus starts.  On an nRF52 it
+	  is over the unit of waves that the board's board.h names.
 
 config SMLMICRO_PULSES
 	bool "Timed pulses for programs"

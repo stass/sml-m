@@ -13,6 +13,8 @@
  * starts it, for the next period.  The value is one halfword, so the unit sees the old one
  * or the new one.
  *
+ * One unit may play lists in place of a wave (nrf_lists.c), with this file's interrupt.
+ *
  * A value is the count for which the pad is high from the beginning of a period on, with the
  * top bit, which says that the pad begins high.  With a count of 0 it is low throughout, and
  * with one that no period has, high.
@@ -104,6 +106,10 @@ unit_handler(const void *which)
 {
 	const uint32_t n = (uint32_t)(uintptr_t)which;
 
+#ifdef CONFIG_SMLMICRO_SPEAKER
+	if (n == SMLM_ZEPHYR_SPEAKER_UNIT && smlm_zephyr_list_event())
+		return;
+#endif
 	if (!nrf_pwm_event_check(units[n], NRF_PWM_EVENT_STOPPED))
 		return;
 	nrf_pwm_event_clear(units[n], NRF_PWM_EVENT_STOPPED);

@@ -90,6 +90,7 @@ foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_with_serial(smlm_zephyr_${name})
 	smlm_zephyr_with_spi(smlm_zephyr_${name})
 	smlm_zephyr_with_pulses(smlm_zephyr_${name})
+	smlm_zephyr_with_speaker(smlm_zephyr_${name} wave)
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
 

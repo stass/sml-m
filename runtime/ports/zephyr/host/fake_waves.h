@@ -5,10 +5,10 @@
  */
 
 /*
- * As much of an nRF52's PWM units and of the kernel as the glue of waves calls, for its
- * test on a host (test_waves.c), which has the units.  The names are those of Nordic's
- * functions and Zephyr's, so that the glue is compiled unchanged; nothing here is their
- * code.
+ * As much of an nRF52's PWM units and of the kernel as the glue of waves and that of lists
+ * call, for their tests on a host (test_waves.c, test_lists.c), each of which has its units.
+ * The names are those of Nordic's functions and Zephyr's, so that the glue is compiled
+ * unchanged; nothing here is their code.
  */
 
 #ifndef SMLM_FAKE_WAVES_H
@@ -37,6 +37,8 @@ typedef void	fake_isr_t(const void *which);
 	fake_connect((number), (isr), (which))
 void		fake_connect(uint32_t number, fake_isr_t *isr, const void *which);
 void		irq_enable(uint32_t number);
+void		irq_disable(uint32_t number);
+bool		irq_is_enabled(uint32_t number);
 uint32_t	irq_lock(void);
 void		irq_unlock(uint32_t before);
 #define	SYS_INIT(function, level, priority)			\
@@ -56,10 +58,19 @@ typedef struct nrf_pwm_sequence {
 } nrf_pwm_sequence_t;
 typedef uint32_t	nrf_pwm_clk_t;	/* the steps of a count, as a power of two */
 enum { NRF_PWM_MODE_UP, NRF_PWM_LOAD_COMMON, NRF_PWM_STEP_AUTO,
-	NRF_PWM_INT_STOPPED_MASK = 2 };
-typedef enum { NRF_PWM_TASK_SEQSTART0, NRF_PWM_TASK_STOP } nrf_pwm_task_t;
-typedef enum { NRF_PWM_EVENT_STOPPED } nrf_pwm_event_t;
+	NRF_PWM_CLK_16MHz = 0,
+	NRF_PWM_INT_STOPPED_MASK = 2, NRF_PWM_INT_SEQEND0_MASK = 4,
+	NRF_PWM_INT_SEQEND1_MASK = 8,
+	NRF_PWM_SHORT_SEQEND0_STOP_MASK = 1, NRF_PWM_SHORT_SEQEND1_STOP_MASK = 2,
+	NRF_PWM_SHORT_LOOPSDONE_SEQSTART0_MASK = 4 };
+typedef enum {
+	NRF_PWM_TASK_SEQSTART0, NRF_PWM_TASK_SEQSTART1, NRF_PWM_TASK_STOP
+} nrf_pwm_task_t;
+typedef enum {
+	NRF_PWM_EVENT_STOPPED, NRF_PWM_EVENT_SEQEND0, NRF_PWM_EVENT_SEQEND1
+} nrf_pwm_event_t;
 
+/* The waves' test keeps its units in these; that of lists has one for each in its model. */
 typedef struct NRF_PWM_Type {
 	bool		enabled;
 	bool		runs, stops;
@@ -87,6 +98,7 @@ void	nrf_pwm_sequence_set(NRF_PWM_Type *pwm, uint8_t which,
 	    const nrf_pwm_sequence_t *sequence);
 void	nrf_pwm_shorts_set(NRF_PWM_Type *pwm, uint32_t mask);
 void	nrf_pwm_int_set(NRF_PWM_Type *pwm, uint32_t mask);
+void	nrf_pwm_int_disable(NRF_PWM_Type *pwm, uint32_t mask);
 void	nrf_pwm_event_clear(NRF_PWM_Type *pwm, nrf_pwm_event_t event);
 bool	nrf_pwm_event_check(const NRF_PWM_Type *pwm, nrf_pwm_event_t event);
 void	nrf_pwm_task_trigger(NRF_PWM_Type *pwm, nrf_pwm_task_t task);

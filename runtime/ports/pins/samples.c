@@ -93,12 +93,12 @@ static void
 rest(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN], uint32_t made)
 {
 	o->in_a_sound = false;
-	made = fade(o, levels, made, 0);
+	made = fade(o, levels, made, o->port->rest);
 	if (made == SMLM_SAMPLES_RUN)
 		return;
-	o->level = 0;
-	__builtin_memset(levels + made, 0,
-	    (SMLM_SAMPLES_RUN - made) * sizeof(levels[0]));
+	o->level = o->port->rest;
+	while (made < SMLM_SAMPLES_RUN)
+		levels[made++] = (int16_t)o->level;
 }
 
 /*
@@ -125,7 +125,7 @@ make(smlm_samples_output_t *o, int16_t levels[SMLM_SAMPLES_RUN])
 }
 
 /*
- * Makes the next run and starts it.  Hardware that stopped gets its runs of zeros first,
+ * Makes the next run and starts it.  Hardware that stopped gets its runs of rest first,
  * and what was to come then begins from rest.
  */
 static void
@@ -134,16 +134,16 @@ play(smlm_samples_output_t *o)
 	smlm_samples_run_t *const run = &o->runs[o->next_run];
 
 	if (o->port->stopped(o)) {
-		o->level = 0;
+		o->level = o->port->rest;
 		o->in_a_sound = false;
 		o->silent = o->port->silent_runs;
 	}
 	if (o->silent > 0) {
 		o->silent--;
-		o->owes_zeros = false;
-		__builtin_memset(run, 0, sizeof(*run));
+		o->owes_rest = false;
+		rest(o, run->levels, 0);
 	} else {
-		o->owes_zeros = o->accepted > 0 || o->level != 0;
+		o->owes_rest = o->accepted > 0 || o->level != o->port->rest;
 		make(o, run->levels);
 	}
 	o->next_run = (o->next_run + 1) % SMLM_SAMPLES_RUNS;
@@ -152,14 +152,14 @@ play(smlm_samples_output_t *o)
 }
 
 /*
- * Gives the hardware every run that it has room for, until it has one of zeros behind
+ * Gives the hardware every run that it has room for, until it has one of rest behind
  * all that there was to play.
  */
 static void
 top_up(smlm_samples_output_t *o)
 {
 	while (o->playing < SMLM_SAMPLES_RUNS &&
-	    (o->accepted > 0 || o->owes_zeros))
+	    (o->accepted > 0 || o->owes_rest))
 		play(o);
 }
 
@@ -204,7 +204,7 @@ answer(smlm_samples_output_t *o, bool busy, uint32_t status)
 }
 
 static uint64_t
-open_send(void *state, uint32_t first, uint32_t second, uint32_t third,
+lend_block(void *state, uint32_t first, uint32_t second, uint32_t third,
     smlm_lent_t *lent)
 {
 	smlm_samples_output_t *const o = state;
@@ -228,7 +228,7 @@ open_send(void *state, uint32_t first, uint32_t second, uint32_t third,
 }
 
 static void
-close_send(void *state, uint32_t count)
+accept_block(void *state, uint32_t count)
 {
 	smlm_samples_output_t *const o = state;
 	const uint32_t before = o->port->lock();
@@ -244,9 +244,9 @@ close_send(void *state, uint32_t count)
 }
 
 static void
-discard_send(void *state)
+discard_block(void *state)
 {
-	close_send(state, 0);
+	accept_block(state, 0);
 }
 
 static uint64_t
@@ -313,7 +313,7 @@ smlm_device_call_t *const
 	[CUT] = output_cut, [OVER] = output_over };
 const smlm_scope_t
     smlm_samples_scopes[SMLM_KINDS_OPERATIONS_Samples_output] = {
-	[SEND] = { .open = open_send, .close = close_send,
-	    .discard = discard_send } };
+	[SEND] = { .open = lend_block, .close = accept_block,
+	    .discard = discard_block } };
 const uint8_t smlm_samples_ends[SMLM_KINDS_ENDS_Samples_output] = {
 	SMLM_KINDS_END_Samples_output_cut, SMLM_KINDS_END_Samples_output_finish };

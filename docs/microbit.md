@@ -73,7 +73,7 @@ that lights them the knob is on a ring. A ring with nothing joined to it reads s
 | **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
 | **logo** | | It can feel a finger, and SML/M does not use it yet |
 | **microphone** | | SML/M does not use it yet |
-| **speaker** | `speaker = "SPEAKER"` | It plays one note at a time, by the library tone, and nothing has to be wired. Beside it P2 makes no wave |
+| **speaker** | `speaker = "SPEAKER"` | It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave |
 
 ## What to write for it
 
@@ -88,7 +88,7 @@ is yours.
 | A motion detector made for 3.3 V | `motion = { at = "P1", pull = "none" }` | `Pin.input` | [Detectors and relays](language/relay-and-detectors.md) |
 | A knob (a potentiometer), a joystick | `knob = "P1"` | `Analog.input` | [Reading a voltage](language/analog.md) |
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
-| Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md) |
+| Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
@@ -312,6 +312,39 @@ speaker = { at = "SPEAKER", end = "low" }
 
 [Playing a tune](language/tones.md) has the rest. Nobody has heard the speaker yet.
 
+## Sweeps and alarms from the same speaker
+
+The library `sound` makes what a single note cannot: a pitch that rises or falls, and one sound after another with no
+gap. Press A for a chirp and B for an alarm:
+
+```toml
+libraries = ["sound"]
+
+[devices]
+speaker = "SPEAKER"
+a = { at = "A", pull = "up" }
+b = { at = "B", pull = "up" }
+```
+
+```sml
+val chirp = Sound.sweep (600, 2400, 120)
+val alarm = Sound.row [Sound.sweep (500, 1500, 300), Sound.sweep (1500, 500, 300)]
+
+(* A button reads false while it is pressed. *)
+fun main (given as {speaker : Sound.speaker, a : Pin.input, b : Pin.input}) =
+  ( if not (Pin.read a) then Sound.play (speaker, chirp)
+    else if not (Pin.read b) then Sound.play (speaker, alarm)
+    else Process.sleep (Time.fromMilliseconds 10)
+  ; main given )
+```
+
+- The line for the speaker is the same. What the program says, `Pwm.output` or `Sound.speaker`, tells which of the two it
+  wants. It has one of them, and not both.
+- Such a sound takes 5 KB of the program's memory, and a note takes none.
+- The program's other processes go on beside it, as the one that lights the LEDs. Ring 2 gives up its wave here too.
+
+[Sounds](language/sounds.md) has the rest. Nobody has heard these from a micro:bit yet, nor knows how loud they are there.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:
@@ -360,7 +393,7 @@ The file without Bluetooth has room for more processes, but not for any number.
 | The board has | A program gets |
 |---|---|
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
-| A speaker | Notes, one at a time, and no recorded sound |
+| A speaker | Notes, sweeps and rows of them, and no recorded sound |
 | A microphone | Nothing |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |

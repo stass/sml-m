@@ -5,8 +5,8 @@
 
 # speaker_seeds.rb SOURCE OUT NAME
 #
-# Writes the ESP32-S3's glue of a speaker, or the speaker's driver over it, with the fault
-# NAME to OUT, for the test that must fail over it.
+# Writes a chip's glue of a speaker, or the speaker's driver or player over it, with the
+# fault NAME to OUT, for the test that must fail over it.
 
 require_relative "../../../test/seeded_source"
 
@@ -35,6 +35,22 @@ SEEDS = {
   "never_still" => { "tx_stop_en = 1;" => "tx_stop_en = 0;" },
   # A beginning over what the unit's queue still holds.
   "stale_queue" => { "\ti2s_ll_tx_reset_fifo(unit);\n" => "" },
+  # A list on an nRF52 with no stop behind it, which the unit plays again and again.
+  "list_again" => { "\tNRF_PWM_SHORT_SEQEND0_STOP_MASK | NRF_PWM" => "\tNRF_PWM", "\tNRF_PWM_SHORT_SEQEND1_STOP_MASK };" => "\t0 };" },
+  # A list given to a unit that is about to stop, as to one that goes on.
+  "end_unseen" => { "\tanew = smlm_zephyr_list_stopped();" => "\tanew = lists.given == 0;" },
+  # Lists of before a beginning that nobody tells of.
+  "end_forgotten" => { "(uint8_t)(lists.before + lists.given)" => "0" },
+  # A stop looked at behind the ends of lists, one of which comes between the two looks.
+  "stop_last" => { "\tstands = take(NRF_PWM_EVENT_STOPPED);\n" => "", "\tif (stands && lists.waits)" => "\tstands = take(NRF_PWM_EVENT_STOPPED);\n\tif (stands && lists.waits)" },
+  # An end from before a beginning, taken for one of its own.
+  "stale_end" => { "STOPPED);\n\tnrf_pwm_event_clear(unit, NRF_PWM_EVENT_SEQEND0);\n\tnrf_pwm_event_clear(unit, NRF_PWM_EVENT_SEQEND1);\n" => "STOPPED);\n" },
+  # A value for one period.
+  "one_period" => { ".repeats = PERIODS - 1" => ".repeats = PERIODS - 2" },
+  # A unit that stops as its count of rounds ends.
+  "rounds_end" => { " | NRF_PWM_SHORT_LOOPSDONE_SEQSTART0_MASK" => "" },
+  # A level that stands for half of what it is.
+  "half_scale" => { "* SMLM_ZEPHYR_LIST_COUNTS >> 16" => "* SMLM_ZEPHYR_LIST_COUNTS >> 17" },
   # A program's own full scale for the loudspeaker, up or down.
   "loud" => { "\tif (level > SMLM_ZEPHYR_SPEAKER_MOST)\n\t\tlevel = SMLM_ZEPHYR_SPEAKER_MOST;\n\telse if" => "\tif" },
   "loud_below" => { "\telse if (level < -SMLM_ZEPHYR_SPEAKER_MOST)\n\t\tlevel = -SMLM_ZEPHYR_SPEAKER_MOST;\n" => "" },

@@ -19,14 +19,16 @@
  * from its start to its report, whatever the program does meanwhile and also behind its
  * end, and the driver's at every other time.
  *
- * The hardware rests at the level 0.  The driver goes from there to a sound, from a
- * sound to there, and from where a cut left the output to the next one in steps of at most
- * SMLM_SAMPLES_FADE_STEP, by levels of its own.  Hardware that begins anew first plays
- * as many runs of zeros as its port states, in which an amplifier wakes that slept without
- * its clocks.  A whole run of zeros goes behind the last sound, so that hardware which
- * stops then cuts nothing but zeros.  Every other level is a sample's, as the law has it:
- * no driver and no port makes a sound louder or softer.  Only a port whose loudspeaker is
- * part of the board holds each level to the most that this loudspeaker may have.
+ * The hardware rests at a level that its port states: 0 where a sound swings around the
+ * middle, as on I2S, and the lowest on a pad that is low between two sounds.  The driver
+ * goes from there to a sound, from a sound to there, and from where a cut left the output
+ * to the next one in steps of at most SMLM_SAMPLES_FADE_STEP, by levels of its own.
+ * Hardware that begins anew first plays as many runs of rest as its port states, in which
+ * an amplifier wakes that slept without its clocks.  A whole run of rest goes behind the
+ * last sound, so that hardware which stops then cuts nothing else.  Every other level is a
+ * sample's, as the law has it: no driver and no port makes a sound louder or softer.  Only
+ * a port whose loudspeaker is part of the board holds each level to the most that this
+ * loudspeaker may have, where there is such a level.
  */
 
 #ifndef SMLM_SAMPLES_H
@@ -62,8 +64,9 @@ typedef union smlm_samples_run {
  * of them waits or calls a function below, and stopped, start and stop are called under
  * the lock.
  *
- * silent_runs is the count of runs of zeros that the hardware needs before a sound,
- * whenever it begins anew.
+ * rest is the level at which the hardware rests: what its pads are without a run.
+ * silent_runs is the count of runs of that level that it needs before a sound, whenever
+ * it begins anew.
  *
  * open brings the hardware to its first state: it stands still and drives none of its
  * pads, whatever an engine before left there.  It is called once, as an engine
@@ -91,8 +94,8 @@ typedef union smlm_samples_run {
  * may still be in a queue of the hardware's, of less than a run.  A report is due
  * before the run behind it ends, which is within 8 ms.
  *
- * stop is called in the report of the last run, which was zeros, and no run is left.  It
- * drops the zeros that a queue still holds, stops the clocks together and holds every pad
+ * stop is called in the report of the last run, which was of rest, and no run is left.  It
+ * drops what a queue still holds of it, stops the clocks together and holds every pad
  * low, until the next start.
  *
  * lock keeps every other context from running a function of the output's until unlock,
@@ -104,6 +107,7 @@ typedef union smlm_samples_run {
  * it holds no address of an output, as another context may read under the lock.
  */
 typedef struct smlm_samples_port {
+	int32_t		rest;
 	uint32_t	silent_runs;
 	void		(*open)(smlm_samples_output_t *output);
 	bool		(*stopped)(smlm_samples_output_t *output);
@@ -128,10 +132,10 @@ struct smlm_samples_output {
 	uint32_t	 used;
 	uint32_t	 next_run;
 	uint32_t	 playing;	/* runs without a report */
-	uint32_t	 silent;	/* runs of zeros that it still needs */
+	uint32_t	 silent;	/* runs of rest that it still needs */
 	int32_t		 level;		/* the last of the last run */
 	bool		 in_a_sound;	/* that level is a sound's */
-	bool		 owes_zeros;	/* a run of them behind the last one */
+	bool		 owes_rest;	/* a run of it behind the last one */
 	bool		 lent;
 	bool		 refused;	/* Busy was answered, and no signal since */
 	bool		 ended;		/* a holder, whose end goes on */

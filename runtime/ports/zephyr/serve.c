@@ -35,6 +35,7 @@
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 #include "smlm_zephyr_ready.h"
+#include "speaker.h"
 #include "start.h"
 
 #if !defined(SMLM_ZEPHYR_SLOT_IN_RAM) && !defined(SMLM_ZEPHYR_ROM_LOADER)
@@ -71,7 +72,7 @@ smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 {
 	(void)fault;
 #ifdef SMLM_ZEPHYR_SPEAKER
-	smlm_zephyr_i2s_stop();
+	smlm_zephyr_player_stop();
 #endif
 }
 

@@ -4,7 +4,8 @@ item(id: :microbit_sounds_first_run, title: "No sound made of samples has been h
     board: a tone of 1,000 Hz at its pitch beside a tuner; a sweep with no step in it; the start and
     the end of a sound, where the pad goes from rest to its middle in 8 ms and the transistor begins
     to conduct; a row of sounds for a minute with no gap beside the running LEDs, and for more than
-    17 minutes, where the unit's count of rounds ends; a cut in the middle; silence behind the end;
+    17 minutes, where the unit's count of rounds ends, for which the specification gives no order
+    of the last list's end and the count's, nor when the start behind them counts; a cut in the middle; silence behind the end;
     and all of it beside the radio. How loud is an effect of the library sound, which it makes at an
     eighth of full scale, beside a note of the library tone, which is full scale? The transistor is
     driven through a capacitor and nobody has measured what it makes of a level. If an effect is too

@@ -4772,8 +4772,15 @@ Run from repo root.
   `host/fake_esp32s3_spi.h` (`SMLM_FAKE_ESP32S3_SPI`), tests `zephyr_spi_bus_esp32s3`, `zephyr_esp32s3_spi_*`. Trap: the
   end of the wire is not the last bytes in memory: the DMA tells of those (seed `WIRE_IS_MEMORY`). That chip's GPIO
   driver enables an output before its level: `glue/pins.c` sets the level first (`zephyr_pins_esp32s3`).
-* **The T-Deck's speaker** (`SPEAKER`; design 41 "The speaker", 33 "The I2S transmitter"): `ports/zephyr/speaker.{h,c}` =
-  port of the sound driver, holds each level to the board's `SMLM_ZEPHYR_SPEAKER_MOST`, a quarter of full scale
+* **A board's own speaker** (`SPEAKER`): `ports/zephyr/speaker.{h,c}` = port of the sound driver (`ports/pins/samples.c`) for
+  each board, over one player: `speaker_i2s.c` (T-Deck) or `speaker_wave.c` (micro:bit). A board = `SMLM_ZEPHYR_SPEAKER_REST`
+  + `_SILENT_RUNS` in `board.h`, `SMLM_ZEPHYR_SPEAKER_ENTRY` + a unit in `board.c`, `smlm_zephyr_with_speaker(ARCHIVE i2s|wave)`,
+  `CONFIG_SMLMICRO_SPEAKER`, `stack_targets_speaker.txt`.
+* **The micro:bit's sounds** (design 36 "Sounds, sample by sample"): glue `glue/boards/nrf_lists.c` = the two sequences of PWM2,
+  on the interrupt of `nrf_waves.c`. Trap: a list repeats unless a shortcut stops the unit at its end, and the last value
+  then lasts one period of its two. Trap: with `LOOPSDONE_SEQSTART0` at each pair of lists (`LOOP` = 1) the same is lost each 16 ms.
+  Model + cases `host/test_lists.c` (`zephyr_lists`, seeds in `host/speaker_seeds.rb`).
+* **The T-Deck's speaker** (design 41 "The speaker", 33 "The I2S transmitter"): `speaker_i2s.c` holds each level to the board's `SMLM_ZEPHYR_SPEAKER_MOST`, a quarter of full scale
   (`tdeck/board.h`: pads, zeros too); glue `glue/boards/esp32s3_i2s.c` = unit I2S0 (`speaker = <&i2s0>`, `reserved`) + channel 1 out of
   the DMA, which the SPI glue starts (Kconfig `SMLMICRO_SPEAKER` needs `SMLMICRO_SPI`); archive `smlm_zephyr_with_speaker`.
   Ring of 3 runs, 2 pieces each, the body's owner mark = the run's, given + taken back by the processor; a missing mark = halt = silence. Trap: the DMA

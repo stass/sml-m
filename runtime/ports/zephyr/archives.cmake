@@ -108,9 +108,9 @@ function(smlm_zephyr_with_spi target)
 endfunction()
 # The speaker, for an archive whose board's table lists it: the driver of sound over the
 # board's transmitter, and the port's wait for the runs that it has.
-function(smlm_zephyr_with_speaker target)
+function(smlm_zephyr_with_speaker target player)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/speaker.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+	    ${smlm_zephyr}/speaker_${player}.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPEAKER)
 endfunction()
 # The I2C buses, for an archive whose board's table lists them.
@@ -286,7 +286,7 @@ if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
 	target_compile_definitions(smlm_zephyr_tdeck PRIVATE SMLM_PINS=49)
 	smlm_zephyr_with_i2c(smlm_zephyr_tdeck)
 	smlm_zephyr_with_spi(smlm_zephyr_tdeck)
-	smlm_zephyr_with_speaker(smlm_zephyr_tdeck)
+	smlm_zephyr_with_speaker(smlm_zephyr_tdeck i2s)
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

@@ -7,8 +7,9 @@
 /*
  * The driver of sound (ports/pins/samples.c) over hardware that the test plays: it
  * records every level, holds a run to what it was handed until it has played it, reports
- * it in time or late, and stops by itself where it has no other.  SMLM_SAMPLES_SOURCE is
- * the driver's source, or one with a fault planted in it.
+ * it in time or late, and stops by itself where it has no other.  Every case runs over
+ * hardware that rests in the middle and over hardware that rests at the lowest level.
+ * SMLM_SAMPLES_SOURCE is the driver's source, or one with a fault planted in it.
  */
 
 #include <string.h>
@@ -40,6 +41,9 @@ static struct {
 	bool			 still;		/* since a stop, or from the start */
 	const char		*fault;		/* the first breach, or null */
 } hardware;
+
+/* The level at which the hardware of this round of the cases rests. */
+static int32_t at_rest;
 
 static int32_t heard[HEARD_MOST];
 static uint32_t heard_count;
@@ -81,7 +85,7 @@ hardware_stopped(smlm_samples_output_t *output)
 }
 
 /*
- * Hardware without a run begins anew and from rest: it needs its runs of zeros, and no
+ * Hardware without a run begins anew and from rest: it needs its runs of that, and no
  * level further than a step from there.
  */
 static void
@@ -91,9 +95,9 @@ hold_to_a_beginning(const smlm_samples_run_t *run)
 		hardware.silent = 0;
 	if (hardware.silent++ < port_needs())
 		for (uint32_t i = 0; i < RUN; i++)
-			hold(run->levels[i] == 0, "a sound as it wakes");
+			hold(run->levels[i] == at_rest, "a sound as it wakes");
 	if (hardware.has == 0)
-		hold(run->levels[0] >= -STEP && run->levels[0] <= STEP,
+		hold(run->levels[0] >= at_rest - STEP && run->levels[0] <= at_rest + STEP,
 		    "a click at a beginning");
 }
 
@@ -128,7 +132,7 @@ hardware_stop(smlm_samples_output_t *output)
 	hold(hardware.locked == 1, "a stop outside the lock");
 	hold(hardware.has == 0 && hardware.played == 0, "a stop over a run");
 	for (uint32_t i = 1; i <= RUN; i++)
-		hold(heard_count >= i && heard[heard_count - i] == 0,
+		hold(heard_count >= i && heard[heard_count - i] == at_rest,
 		    "a stop behind a sound");
 	hardware.still = true;
 	hardware.stops++;
@@ -236,17 +240,17 @@ want(int32_t level)
 }
 
 static void
-want_zeros(uint32_t count)
+want_silence(uint32_t count)
 {
 	while (count-- > 0)
-		want(0);
+		want(at_rest);
 }
 
 /* The levels between where the output stands and one that it goes to. */
 static void
 want_way_to(int32_t to)
 {
-	int32_t level = wanted_count > 0 ? wanted[wanted_count - 1] : 0;
+	int32_t level = wanted_count > 0 ? wanted[wanted_count - 1] : at_rest;
 
 	while (level - to > STEP || to - level > STEP) {
 		level += level < to ? STEP : -STEP;
@@ -274,14 +278,14 @@ want_sound(const uint8_t samples[], uint32_t count)
 		want(law(samples[i]));
 }
 
-/* The way to rest, and a whole run of zeros behind the one where it ends. */
+/* The way to rest, and a whole run of it behind the one where it ends. */
 static void
 want_rest(void)
 {
-	want_way_to(0);
-	if (wanted[wanted_count - 1] != 0)
-		want(0);
-	want_zeros((RUN - wanted_count % RUN) % RUN + RUN);
+	want_way_to(at_rest);
+	if (wanted[wanted_count - 1] != at_rest)
+		want(at_rest);
+	want_silence((RUN - wanted_count % RUN) % RUN + RUN);
 }
 
 static bool
@@ -427,14 +431,14 @@ model_made(const int16_t levels[RUN])
 	if (!model.on)
 		return;
 	if (hardware.has == 0) {
-		model.level = 0;
+		model.level = at_rest;
 		model.joined = false;
 		model.silent = port.silent_runs;
 	}
 	samples = model.silent == 0;
 	for (uint32_t i = 0; i < RUN; i++) {
 		const bool sample = samples && model.count > 0;
-		const int32_t to = sample ? law(model.samples[0]) : 0;
+		const int32_t to = sample ? law(model.samples[0]) : at_rest;
 		const int32_t away = to - model.level;
 
 		model.joined = sample &&
@@ -479,6 +483,7 @@ renew_over(uint32_t silent_runs)
 	ready.signaled = 0;
 	memset(&model, 0, sizeof(model));
 	port.silent_runs = silent_runs;
+	port.rest = at_rest;
 	smlm_samples_configure(&port, &ready, &place.output, NULL, NULL,
 	    SMLM_KINDS_END_Samples_output_finish);
 }
@@ -488,7 +493,7 @@ static void
 renew(uint8_t sample)
 {
 	renew_over(1);
-	want_zeros(RUN);
+	want_silence(RUN);
 	memset(sound, sample, sizeof(sound));
 }
 
@@ -549,7 +554,7 @@ test_silent_runs(smlm_unit_t *unit)
 		renew_over(runs);
 		memset(sound, HIGHEST, BLOCK);
 		for (uint32_t round = 0; round < 2; round++) {
-			want_zeros(runs * RUN);
+			want_silence(runs * RUN);
 			want_sound(sound, BLOCK);
 			want_rest();
 			SMLM_CHECK_EQ(unit, send(sound, BLOCK), 0);
@@ -636,7 +641,7 @@ test_cut(smlm_unit_t *unit)
 			SMLM_CHECK_EQ(unit, cut(), 0);
 			SMLM_CHECK_EQ(unit, send(&next, 1), 0);
 			if (hardware.still)
-				want_zeros(RUN);
+				want_silence(RUN);
 			want_sound(&next, 1);
 			want_rest();
 			play_to_rest();
@@ -773,7 +778,7 @@ test_end_unplayed(smlm_unit_t *unit)
 static void
 test_late_reports(smlm_unit_t *unit)
 {
-	const uint32_t way = LOUDEST / STEP;
+	const uint32_t way = (uint32_t)(LOUDEST - at_rest) / STEP;
 
 	renew(HIGHEST);
 	memset(sound + 2 * RUN - way, LOWEST, sizeof(sound) - 2 * RUN + way);
@@ -781,7 +786,7 @@ test_late_reports(smlm_unit_t *unit)
 	play_run();
 	want_sound(sound, BLOCK);
 	wanted_count = 3 * RUN;
-	want_zeros(RUN);
+	want_silence(RUN);
 	want_sound(sound + 2 * RUN - way, BLOCK - (2 * RUN - way));
 	want_rest();
 	play_unreported();
@@ -811,7 +816,7 @@ test_close_on_a_stop(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, send(sound, 100), 0);
 	SMLM_CHECK_EQ(unit, hardware.has, 1);
 	report();
-	want_zeros(RUN);
+	want_silence(RUN);
 	want_sound(sound, 100);
 	want_rest();
 	play_to_rest();
@@ -945,7 +950,7 @@ step_at_random(void)
 	/* Whatever there is to play, the hardware has all that it takes. */
 	return (same && hardware.fault == NULL && guards_stand() &&
 	    (hardware.has + hardware.played == 2 ||
-	    (model.count == 0 && (model.level == 0 || hardware.has == 0))));
+	    (model.count == 0 && (model.level == at_rest || hardware.has == 0))));
 }
 
 static void
@@ -987,5 +992,12 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_at_random),
 	};
 
-	return (smlm_unit_main(cases, COUNT(cases), argc, argv));
+	static const int32_t rests[] = { 0, INT16_MIN };
+	int status = 0;
+
+	for (uint32_t i = 0; i < COUNT(rests) && status == 0; i++) {
+		at_rest = rests[i];
+		status = smlm_unit_main(cases, COUNT(cases), argc, argv);
+	}
+	return (status);
 }

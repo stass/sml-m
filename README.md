@@ -360,9 +360,9 @@ handed its pin.
   ([how](docs/language/keyboard.md)). `Keyboard.start` and
   `Keyboard.read` have read the keys of a T-Deck Plus; `Keyboard.key`, which waits for a key, has not
   run on a board yet.
-- **Sounds of a T-Deck.** The library `sound` plays notes, sweeps and rows of them on the board's own
-  speaker, and with [examples/piano](examples/piano/piano.sml) its keys are a piano
-  ([how](docs/language/sounds.md)). A piano and a game were heard on one.
+- **Sounds of a T-Deck or a micro:bit.** The library `sound` plays notes, sweeps and rows of them on the
+  board's own speaker, and with [examples/piano](examples/piano/piano.sml) the T-Deck's keys are a piano
+  ([how](docs/language/sounds.md)). A piano and a game were heard on a T-Deck, and nothing on a micro:bit yet.
 - **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
   module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
   file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the

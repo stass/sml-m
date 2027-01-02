@@ -207,14 +207,14 @@ A wave that was left under `hold` goes on until the chip starts again. No engine
 **The two runs of section 49 are the unit's two sequences**, and each run always is the same one. The unit goes from one to the other by itself, between two pulses, and so around and around. What keeps it from playing a run twice is its own shortcut: it stops at the end of the newest run. The next run takes that order back and gives its own, by one register. So a handler that is late, or a processor that stands while the flash is written, is heard as silence and never as a buzz.
 
 - *The stop comes one pulse into the last sample*, at most 31 microseconds after the unit has told of it. Whoever gives a run within that time has it begun by the handler of the stop, and not by a wait.
-- *A run that is given in the moment in which the unit stops* does not join: the glue looks behind the change of the shortcut whether the newest run has ended, and if it has, the unit is stopped and begun anew. This is the one moment that section 49 allows a click.
-- *The unit counts its rounds*, 65,535 at most, which is 17 minutes of sound with no rest. There it is started again by its other shortcut, with the last sample half as long.
+- *A run that is given in the moment in which the unit stops* does not join: the glue looks behind the change of the shortcut whether the newest run has ended, and if it has, the unit is stopped and begun anew. This is the one moment that section 49 allows a click: what the unit played of the new run until then, one pulse as a rule, is heard again, and more only where the giver was held up just there, at most the run once.
+- *The unit counts its rounds*, 65,535 at most, which is 17 minutes of sound with no rest. There it is started again by its other shortcut. The sample before it is then half as long in the model; the specification does not say when such a start counts.
 
 **Rest is low**, where the transistor is off. That is the port's word to the driver (section 49), and the way from there to the middle of a sound takes 8 ms and is heard, if at all, as a soft thump. No silence goes before a sound, since nothing has to wake. While a sound is silent within itself the pad has pulses of half the period and the transistor carries a current: the resistor of 100 kilohms bounds it, through the capacitor, to some milliamperes, whatever the samples are (computed from the part values above). So no level harms the loudspeaker, and the port plays each as it is.
 
-**The lock keeps out the unit's own handler and no other**, for the radio must not wait for a run to be made. The handler makes one in each 8 ms, above the engine and below the radio's own.
+**The lock keeps out the unit's own handler and no other**, for the radio must not wait for a run to be made. The handler makes one in each 8 ms, above the engine and below the radio's first handler, which keeps the times on the air. The radio's others have the same priority as this one, so each may wait for the other, at most for the two runs with which a sound begins.
 
-**It costs** the program that names it the 5,180 bytes of section 49, out of the arena and so out of its heap, and a program that does not name it nothing. Half of the 1,024 bytes of its runs are unused, since a level here takes two bytes and not four; the plan has them go with the Pico's port (L5.5). The firmware keeps 28 bytes of its own.
+**It costs** the program that names it the 5,180 bytes of section 49, out of the arena. Of one process that states no memory it takes no heap in the firmware without the radio, which has 13 KB beside such a program's share, and 5 KB of its 72 in the one with it. A program that does not name it pays nothing. Half of the 1,024 bytes of its runs are unused, since a level here takes two bytes and not four; the plan has them go with the Pico's port (L5.5). The firmware keeps 22 bytes of its own, and its code is 4 KB longer.
 
 **A firmware that fails** leaves the unit at most two runs, behind which it stops by itself. The failure stops it at once all the same.
 
@@ -262,7 +262,7 @@ The kernel counts 32,768 ticks a second, as on the Dongle (section 32, "The cloc
 
 ## Memory
 
-A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes, the converter two and the speaker's sounds 28. What the two have, in KiB:
+A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes, the converter two and the speaker's sounds 22. What the two have, in KiB:
 
 | | Without the radio | With it |
 |---|---|---|
@@ -270,7 +270,7 @@ A firmware is linked with a fixed arena for the engine, which was the most that 
 | Zephyr, the port and the console | 15.6 | 43.7 |
 | The engine's arena | 111 | 82 |
 | Nobody's | 1.4 | 2.3 |
-| Flash of the firmware, without the drivers of section 53 | 195 | 311 |
+| Flash of the firmware, without the drivers of section 53 | 199 | 315 |
 | A program's image, at most | 132 | 132 |
 
 **The firmware with the radio hears and sends messages too** (section 53), which takes 3.4 KB of RAM and 9 KB of flash more than one that only serves a phone. By themselves they would take 8.2 and 28. The rest is paid by two things that this board's firmware does without:

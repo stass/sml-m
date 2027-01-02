@@ -1,0 +1,10 @@
+item(id: :speaker_player_forwards, title: "Each player of a speaker passes most of its calls on", severity: :low) {
+  body(text: """
+    speaker_i2s.c and speaker_wave.c each have five functions and a report that only call the glue's
+    of the same meaning; the form of a run is all that they add. If both glues had one set of names,
+    these would go, and with them about ten functions. The names of the I2S glue are in its model,
+    its seeds and the design of the ESP32-S3, so it is a change of its own, best made with the next
+    port of sound.
+  """).
+  tag(name: :simplify).
+}

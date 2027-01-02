@@ -3,7 +3,7 @@
 A small speaker sounds when a pin goes high and low many times a second. The library
 `tone` makes any pin with a PWM wave do that, at a pitch that you say in hertz. Nobody has
 run it on a board yet. A T-Deck has a speaker of its own, which is for another library:
-[Sounds from a T-Deck's speaker](sounds.md).
+[Sounds from a board's own speaker](sounds.md).
 
 **A micro:bit V2 needs no buzzer**: it has a small speaker, and `speaker = "SPEAKER"` is the line for it. All that is said
 here of notes holds there, and [its page](../microbit.md#a-tune-from-the-boards-own-speaker) begins with a beep.

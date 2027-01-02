@@ -31,12 +31,26 @@ enum {
 };
 
 /*
+ * The speaker: its pad and its unit of waves, a place in the devicetree's list of them, where
+ * it has to be a plain number.  A transistor behind the pad switches the loudspeaker, through
+ * a capacitor.  It rests where the pad is low, nothing has to wake before a sound, and no
+ * level harms it: what the capacitor lets through in the mean is some milliamperes.
+ */
+#define	SMLM_ZEPHYR_SPEAKER_UNIT	2
+enum {
+	SMLM_ZEPHYR_SPEAKER_PAD = 0 * 32 + 0,
+	SMLM_ZEPHYR_SPEAKER_SILENT_RUNS = 0,
+	SMLM_ZEPHYR_SPEAKER_REST = INT16_MIN
+};
+
+/*
  * The counter of a pad that makes waves: P0's, P1's, or the one that P2 and the speaker
  * share.  Any other pad has a number that no counter has.
  */
 #define	SMLM_ZEPHYR_PWM_OUTPUT_OF(pad)	\
 	((pad) == 0 * 32 + 2 ? 0u : (pad) == 0 * 32 + 3 ? 1u :	\
-	(pad) == 0 * 32 + 4 || (pad) == 0 * 32 + 0 ? 2u : SMLM_ZEPHYR_PWM_OUTPUTS)
+	(pad) == 0 * 32 + 4 || (pad) == SMLM_ZEPHYR_SPEAKER_PAD ?	\
+	SMLM_ZEPHYR_SPEAKER_UNIT : SMLM_ZEPHYR_PWM_OUTPUTS)
 
 /*
  * The bus of the board's own sensors, and that of the edge connector, and what an exchange

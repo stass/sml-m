@@ -135,7 +135,8 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
-	    ${CMAKE_CURRENT_LIST_DIR}/speaker.c ${CMAKE_CURRENT_LIST_DIR}/host/no_i2s.c
+	    ${CMAKE_CURRENT_LIST_DIR}/speaker.c ${CMAKE_CURRENT_LIST_DIR}/speaker_i2s.c
+	    ${CMAKE_CURRENT_LIST_DIR}/host/no_i2s.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER
 	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_SPEAKER)
@@ -458,6 +459,46 @@ set_tests_properties(zephyr_waves_seed_period_at_once PROPERTIES
 set_tests_properties(zephyr_waves_seed_pad_kept PROPERTIES
     PASS_REGULAR_EXPRESSION "!is_waving.P0. && pins")
 
+# The sounds of its speaker.  The seeds, by speaker_seeds.rb: a fault planted in the glue of
+# lists, in the speaker's driver or in its player.
+function(smlm_zephyr_lists_test name glue driver player)
+	smlm_zephyr_microbit_test(${name} SMLM_FAKE_WAVES SMLM_ZEPHYR_SPEAKER
+	    CONFIG_SMLMICRO_SPEAKER)
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_lists.c ${glue} ${driver}
+	    ${player} ${smlm_zephyr_dir}/glue/boards/nrf_waves.c
+	    ${smlm_zephyr_dir}/host/no_converter.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+endfunction()
+set(smlm_lists_glue ${smlm_zephyr_dir}/glue/boards/nrf_lists.c)
+set(smlm_lists_driver ${smlm_zephyr_dir}/speaker.c)
+set(smlm_lists_player ${smlm_zephyr_dir}/speaker_wave.c)
+smlm_zephyr_lists_test(zephyr_lists ${smlm_lists_glue} ${smlm_lists_driver}
+    ${smlm_lists_player})
+foreach(seed_case IN ITEMS "glue|list_again|a list played that nobody gave"
+    "glue|end_unseen|a sound without an end"
+    "glue|end_forgotten|a sound without an end"
+    "glue|stop_last|a sound without an end"
+    "glue|stale_end|FAIL test_held_up: .*memory read that is free"
+    "glue|one_period|heard_count - first == level_count"
+    "glue|rounds_end|a sound without an end"
+    "driver|quiet_at_once|memory read that is free"
+    "player|half_scale|heard.i..high == counts_of")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case part seed says)
+	set(name zephyr_lists_seed_${seed})
+	set(glue ${smlm_lists_glue})
+	set(driver ${smlm_lists_driver})
+	set(player ${smlm_lists_player})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/lists_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/speaker_seeds.rb
+	        ${${part}} ${seeded} ${seed}
+	    DEPENDS ${${part}} ${smlm_zephyr_dir}/host/speaker_seeds.rb
+	        ${PROJECT_SOURCE_DIR}/test/seeded_source.rb VERBATIM)
+	set(${part} ${seeded})
+	smlm_zephyr_lists_test(${name} ${glue} ${driver} ${player})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${says}")
+endforeach()
+
 # The voltages.  The seeds: volts held against the supply, and a wait with no end.
 function(smlm_zephyr_voltages_test name)
 	smlm_zephyr_microbit_test(${name} SMLM_FAKE_CONVERTER ${ARGN})
@@ -638,9 +679,9 @@ endforeach()
 # The speaker, from its entry's state to the T-Deck's pads, over a model of the ESP32-S3's
 # I2S unit and its DMA.  The seeds, by speaker_seeds.rb: a fault planted in the glue or in the
 # speaker's driver, which the named case must fail over, in its own check or in the model's.
-function(smlm_zephyr_speaker_test name glue speaker)
+function(smlm_zephyr_speaker_test name glue driver player)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_speaker.c
-	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${glue} ${speaker}
+	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${glue} ${driver} ${player}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
@@ -650,13 +691,15 @@ function(smlm_zephyr_speaker_test name glue speaker)
 endfunction()
 set(smlm_speaker_glue ${smlm_zephyr_dir}/glue/boards/esp32s3_i2s.c)
 set(smlm_speaker_driver ${smlm_zephyr_dir}/speaker.c)
-smlm_zephyr_speaker_test(zephyr_speaker ${smlm_speaker_glue} ${smlm_speaker_driver})
+set(smlm_speaker_player ${smlm_zephyr_dir}/speaker_i2s.c)
+smlm_zephyr_speaker_test(zephyr_speaker ${smlm_speaker_glue} ${smlm_speaker_driver}
+    ${smlm_speaker_player})
 add_test(NAME zephyr_speaker COMMAND zephyr_speaker)
 foreach(seed_case IN ITEMS "glue|marks_stand|test_late" "glue|no_spare|test_late"
     "glue|long_tail|test_sound" "glue|halt_unheard|test_late" "glue|all_sent|test_sound"
     "glue|before_forgotten|test_sent_behind_a_halt" "glue|reads_on|test_failure"
     "glue|data_left|test_sound" "glue|word_first|test_sound" "glue|never_still|test_hang"
-    "glue|stale_queue|test_late" "driver|loud|test_loudest" "driver|loud_below|test_loudest"
+    "glue|stale_queue|test_late" "player|loud|test_loudest" "player|loud_below|test_loudest"
     "driver|quiet_at_once|test_end" "driver|stands_unseen|test_hang"
     "driver|no_doorbell|test_sound")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
@@ -666,6 +709,7 @@ foreach(seed_case IN ITEMS "glue|marks_stand|test_late" "glue|no_spare|test_late
 	set(name zephyr_speaker_seed_${seed})
 	set(glue ${smlm_speaker_glue})
 	set(driver ${smlm_speaker_driver})
+	set(player ${smlm_speaker_player})
 	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/speaker_${seed}.c)
 	add_custom_command(OUTPUT ${seeded}
 	    COMMAND ${SMLM_RUBY} ${smlm_zephyr_dir}/host/speaker_seeds.rb
@@ -673,7 +717,7 @@ foreach(seed_case IN ITEMS "glue|marks_stand|test_late" "glue|no_spare|test_late
 	    DEPENDS ${${part}} ${smlm_zephyr_dir}/host/speaker_seeds.rb
 	        ${PROJECT_SOURCE_DIR}/test/seeded_source.rb VERBATIM)
 	set(${part} ${seeded})
-	smlm_zephyr_speaker_test(${name} ${glue} ${driver})
+	smlm_zephyr_speaker_test(${name} ${glue} ${driver} ${player})
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL (the hardware|${case}:)")
@@ -688,7 +732,7 @@ foreach(seed IN ITEMS "" _seed_speaker_forgotten)
 	    ${smlm_zephyr_dir}/host/esp32s3_i2s_model.c ${smlm_zephyr_dir}/host/no_channels.c
 	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/tdeck/board.c
 	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/port.c ${smlm_zephyr_dir}/pins.c
-	    ${smlm_speaker_glue} ${smlm_speaker_driver}
+	    ${smlm_speaker_glue} ${smlm_speaker_driver} ${smlm_speaker_player}
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
@@ -1355,10 +1399,12 @@ set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/r
     ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/host/no_line.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_dir}/analog.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature})
-set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES)
-set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/host/no_i2s.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature}
+    ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_wave.c
+    ${smlm_zephyr_dir}/host/no_lists.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
+set(table_switches_microbit SMLM_ZEPHYR_SERIAL SMLM_ZEPHYR_PULSES SMLM_ZEPHYR_SPEAKER)
+set(table_drivers_tdeck ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_i2s.c
+    ${smlm_zephyr_dir}/host/no_i2s.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)
 set(table_switches_tdeck SMLM_ZEPHYR_SPEAKER)
 function(smlm_zephyr_table_program name board)
 	add_executable(${name} EXCLUDE_FROM_ALL ${ARGN}

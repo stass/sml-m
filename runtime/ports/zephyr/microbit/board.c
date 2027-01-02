@@ -20,7 +20,9 @@
  * interface chip hears it too and nobody has read what that chip bears.
  *
  * P0, P1 and P2 make waves too, and so does the pad of the board's own speaker, which is
- * nothing else here: a level on it moves nothing.
+ * nothing else here: a level on it moves nothing.  SPEAKER is the name of two entries, a
+ * wave and an output of samples, with the same pad and the same counter: a program has one
+ * of them, and no wave on P2 beside it.
  *
  * Six contacts are an analog input too.  What part one is of the supply is measured against
  * the supply, and its voltage against the chip's own reference: so neither changes with
@@ -45,6 +47,7 @@
 #include "pwm.h"
 #include "recorder.h"
 #include "serial_pads.h"
+#include "speaker.h"
 #include "spi_bus.h"
 #include "temperature.h"
 
@@ -61,6 +64,9 @@
 	    printed " has a counter");
 SMLM_MICROBIT_WAVES(HAS_COUNTER)
 
+/* The speaker's samples have the pad and the counter of its wave. */
+#define	SOUNDS(ROW)	ROW(SOUNDS, "SPEAKER", SMLM_ZEPHYR_SPEAKER_PAD)
+
 #define	ANALOG_UNIT(id, printed, input)					\
 	[SMLM_ANALOG_UNIT_##id] = {					\
 	    .pins = (const uint16_t[]){ SMLM_ZEPHYR_ANALOG_PAD_OF(input) }, \
@@ -71,6 +77,7 @@ const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
 enum {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_NUMBER)
 	SMLM_MICROBIT_WAVES(SMLM_PWM_NUMBER)
+	SOUNDS(SMLM_PWM_NUMBER)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_NUMBER)
 	SMLM_MICROBIT_VOLTAGES(SMLM_ANALOG_NUMBER)
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
@@ -84,6 +91,7 @@ enum {
 static const smlm_unit_t units[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_UNIT)
 	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_UNIT)
+	SOUNDS(SMLM_ZEPHYR_PWM_UNIT)
 	SMLM_MICROBIT_INPUTS(SMLM_INPUT_UNIT)
 	SMLM_MICROBIT_VOLTAGES(ANALOG_UNIT)
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
@@ -97,6 +105,7 @@ static const smlm_unit_t units[] = {
 static const smlm_device_t devices[] = {
 	SMLM_MICROBIT_OUTPUTS(SMLM_PIN_ENTRY)
 	SMLM_MICROBIT_WAVES(SMLM_ZEPHYR_PWM_ENTRY)
+	SMLM_ZEPHYR_SPEAKER_ENTRY(SMLM_PWM_UNIT_SOUNDS)
 	SMLM_MICROBIT_INPUT_ENTRIES
 	SMLM_MICROBIT_VOLTAGES(SMLM_ANALOG_ENTRY)
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)

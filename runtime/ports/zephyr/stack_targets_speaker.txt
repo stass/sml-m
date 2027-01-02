@@ -1,0 +1,10 @@
+# Beside the lists of a ready-made firmware whose board has a speaker: its port of sound, for
+# what the driver of sound asks of it.
+top_up: speaker_stopped speaker_start
+smlm_samples_configure: speaker_open
+smlm_samples_reset: smlm_zephyr_player_lock speaker_stop smlm_zephyr_player_unlock
+output_cut: smlm_zephyr_player_lock speaker_stop smlm_zephyr_player_unlock
+output_over: smlm_zephyr_player_lock smlm_zephyr_player_unlock
+lend_block: smlm_zephyr_player_lock smlm_zephyr_player_unlock
+accept_block: smlm_zephyr_player_lock smlm_zephyr_player_unlock
+discard_block: smlm_zephyr_player_lock smlm_zephyr_player_unlock

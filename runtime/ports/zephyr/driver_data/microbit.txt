@@ -25,6 +25,8 @@ pulses           8  nrf_recorder.c
 pulses          42  recorder.c
 pwm              6  nrf_waves.c
 pwm             36  waves.c
+speaker          6  nrf_lists.c
+speaker         16  speaker.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c
@@ -34,7 +36,7 @@ firmware         1  fatal.c
 firmware        32  nrf_crystal.c
 firmware         4  port.c
 firmware      1936  ready.c
-firmware       792  serve.c
+firmware       808  serve.c
 firmware      4448  thread.c
 firmware      1096  uart.c
 firmware         4  watchdog.c

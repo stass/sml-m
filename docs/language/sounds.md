@@ -1,6 +1,6 @@
-# Sounds from a T-Deck's speaker
+# Sounds from a board's own speaker
 
-The LilyGO T-Deck has a small loudspeaker of its own. This plays one note on it, for half a second:
+The LilyGO T-Deck and the micro:bit V2 have a small loudspeaker of their own. This plays one note on it, for half a second:
 
 ```toml
 libraries = ["sound"]
@@ -16,10 +16,11 @@ fun main {speaker : Sound.speaker} = Sound.play (speaker, Sound.tone (440, 500))
 `Sound.tone (440, 500)` is a sound: a pitch of 440 hertz, for 500 thousandths of a second. `Sound.play` plays it and
 returns when it is over.
 
-**It needs a board with a speaker of its own,** and today that is the [T-Deck](../t-deck.md). There is nothing to wire.
+**It needs a board with a speaker of its own,** the [T-Deck](../t-deck.md) or the
+[micro:bit V2](../microbit.md#sweeps-and-alarms-from-the-same-speaker). There is nothing to wire, and the line is the same on both.
 For a buzzer that you put on a pin, on any board, there is another library, `tone`: [Playing a tune](tones.md).
 
-**Tried:** the piano below and the sounds of the game `wall` were heard on a T-Deck. The other programs of this page were run beside a made-up speaker.
+**Tried:** the piano below and the sounds of the game `wall` were heard on a T-Deck. The other programs of this page were run beside a made-up speaker. Nobody has heard one on a micro:bit yet.
 
 ## Three ways to make a sound
 
@@ -134,6 +135,6 @@ sound to play.
 
 - **No recordings.** A voice or a tune from a file is not in this release.
 - **No two sounds at once,** and no word for how loud a sound is. The library keeps every sound well below the loudest
-  that the speaker's amplifier can make.
+  that the T-Deck's amplifier can make.
 - **Other processes that compute for long** can leave a gap in a sound that is longer than a quarter of a second, when the
   one that plays gets its turn too late.

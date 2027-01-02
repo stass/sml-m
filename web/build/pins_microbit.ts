@@ -89,7 +89,7 @@ const parts: readonly Part[] = [
     is: { kind: "control", says: "SML/M does not use it yet" } },
   { printed: "speaker", id: "speaker", spoken: "The speaker, on the back", place: "On the back of the board, behind the LEDs", at: [turned(SPEAKER_X) - 47, 194, 94, 28],
     drawn: (room) => named(...middle(room), "speaker", "part"),
-    is: { kind: "part", says: "It plays one note at a time, by the library tone, and nothing has to be wired. Beside it P2 makes no wave" },
+    is: { kind: "part", says: "It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave" },
     ways: [{ what: "Notes and beeps", line: 'speaker = "SPEAKER"', type: "Pwm.output" }],
     takes: ["SPEAKER"], more: { at: "a-tune-from-the-boards-own-speaker", says: "A tune from the board's own speaker" } },
 ];
