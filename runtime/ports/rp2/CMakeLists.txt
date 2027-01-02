@@ -153,7 +153,8 @@ function(smlm_rp2_start variant)
 	    ${smlm_rp2_includes})
 	target_include_directories(smlm_rp2_${variant} PUBLIC
 	    ${CMAKE_CURRENT_SOURCE_DIR} ${smlm_chip_dir} ${smlm_core_dir}
-	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/include)
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/store
+	    ${PROJECT_SOURCE_DIR}/include)
 endfunction()
 smlm_rp2_start(plain)
 foreach(seed IN LISTS SMLM_CHIP_START_SEEDS)
@@ -228,8 +229,7 @@ foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	    ${SMLM_CHIP_SHARED_DRIVERS})
 	target_include_directories(smlm_rp2_${variant} PUBLIC
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial
-	    ${PROJECT_SOURCE_DIR}/ports/store)
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
 	# The drivers keep some bytes for each pin: the GPIOs and no more.
 	target_compile_definitions(smlm_rp2_${variant} PUBLIC
 	    SMLM_PINS=${SMLM_CHIP_PADS})
