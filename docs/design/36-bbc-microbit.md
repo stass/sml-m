@@ -9,6 +9,7 @@
 - **The board has two I2C buses**, each with a controller of its own: `I2C` on the two contacts that its pinout gives to one, and the one inside the board, with the motion sensor, under a name of its own that admits the sensors' addresses alone ("The I2C buses").
 - **Every contact is either half of one serial line**, over the controller that the console does not have ("The serial line").
 - **The speaker and the three rings make waves**, three at once: a tone, a servo, a light that dims. `SPEAKER` is a `Pwm.output` like the others ("The waves and the speaker").
+- **`SPEAKER` plays sounds too**, sample by sample, as a `Samples.output` of the same name: 16,000 samples a second in 500 steps, on pulses that nobody hears ("Sounds, sample by sample").
 - **Six contacts measure a voltage**, as a part of the supply or in microvolts, and each of the two is measured against what makes it true ("The contacts that measure a voltage").
 - **The 25 LEDs are ten pads**, five rows and five columns, and the table offers them as that. What makes a screen of them is a library in the language: a process of the program that scans the rows ("The LEDs").
 
@@ -166,7 +167,7 @@ The chip has four units, each with four channels and one period for all of them 
 
 **What is behind `SPEAKER`** [the same schematic, page 2; V2.0.0 has the same part values]: the pad leads through 4.7 kilohms and a capacitor of 100 nF to a transistor, which a resistor of 100 kilohms holds off, and the transistor switches the loudspeaker. So a level that stays, high as well as low, leaves the loudspeaker without current once the capacitor has charged, after some tens of milliseconds. No end policy and no program that stops in the middle of a tone can heat it, and the entry has every end of its kind. The interface chip can drive the same transistor, and in normal operation does not.
 
-**`SPEAKER` is a wave and not a `Samples.output`**, though the T-Deck's entry of that name is one (section 41). There a converter and an amplifier take samples, and a wave could not be given to them; here a transistor takes edges, and a wave is exactly that. The library `tone` and every example that plays with it run with one line changed, `speaker = "SPEAKER"`, and a tone costs one call and no memory for samples. Recorded sound needs the same pad by another kind: a fast wave whose high time follows the samples, which the unit reads from memory by itself (section 49; plan L5.8). A board's table may list one name under two kinds, as `P0` is an output and an input. So that entry comes beside this one, under the same name, with the same pad and the same unit, the line of the project file stays as it is, and the type that the program states picks between them. The load refuses both at once.
+**`SPEAKER` is a wave**, where the T-Deck's entry of that name takes samples alone (section 41). There a converter and an amplifier take samples, and a wave could not be given to them; here a transistor takes edges, and a wave is exactly that. The library `tone` and every example that plays with it run with one line changed, `speaker = "SPEAKER"`, and a tone costs one call and no memory for samples. It takes samples too, by another entry ("Sounds, sample by sample").
 
 **The driver is ours, over the unit's registers**, and not section 30's over Zephyr's driver. Four facts ask for it:
 
@@ -187,6 +188,37 @@ A wave that was left under `hold` goes on until the chip starts again. No engine
 **What a pad gives**: 2 mA, and 1 mA at the least, with 0.4 V lost [H87, 6.8.3, standard drive]. That lights an LED with its resistor and steers a servo, whose supply is its own. It does not drive a motor or another loudspeaker.
 
 **Rejected**: *waves on every contact*, which the chip could make in turns. Three at once would be the limit still, and which contacts exclude each other would be a table to learn; it comes back with a board for servos that has them elsewhere (tracker `microbit_waves_elsewhere`). *The speaker on the unit of `PULSES`*, which takes the beep from the distance sensor.
+
+### Sounds, sample by sample
+
+**`SPEAKER` is a `Samples.output` too** (section 49): a second entry of the same name, with the same pad and the same unit. The line of the project file stays as it is, and the type that the program states picks between the two, as `P0` is an output or an input. Each has what it is good for. A tone as a wave costs one call and no memory. A sweep, a mix or a voice is samples, 16,000 a second, which the unit takes from memory by itself. The loader refuses a program that asks for both, or for sounds and a wave on `P2`, and says both names.
+
+**How a unit plays samples.** It makes pulses at one pace and takes the length of each from a list in RAM by its own DMA [H87, 6.16.2]. The transistor and the loudspeaker follow the mean of the pulses. What the unit's clock of 16 MHz gives:
+
+| Samples a second | Pulses a second, the carrier | Lengths of a pulse | How a sample is played |
+|---|---|---|---|
+| 16,000, the rate of every sound | 32,000 | 500, close to 9 bits | Two pulses |
+| 8,000, which a program makes of 16,000 by sending each sample twice | 32,000 | 500 | Four pulses |
+| Rejected: 16,000 | 16,000 | 1,000 | One pulse, whose whistle young ears hear |
+| Rejected: 16,000 | 64,000 | 250 | Four pulses, with half the lengths |
+
+**The carrier cannot be heard**: it is at 32,000, and what the sound puts beside it begins at 24,000, where nobody hears. A rate of 16,000 leaves mirrors of its own between 8,000 and 16,000, as at every output of samples with no filter behind it. They are weak for a voice, whose strength lies far below. The pace is the unit's own, and no handler and no program has a part in it: 500 steps and two pulses are 16,000 as exactly as the board's crystal, which runs from the start of the firmware on.
+
+**The two runs of section 49 are the unit's two sequences**, and each run always is the same one. The unit goes from one to the other by itself, between two pulses, and so around and around. What keeps it from playing a run twice is its own shortcut: it stops at the end of the newest run. The next run takes that order back and gives its own, by one register. So a handler that is late, or a processor that stands while the flash is written, is heard as silence and never as a buzz.
+
+- *The stop comes one pulse into the last sample*, at most 31 microseconds after the unit has told of it. Whoever gives a run within that time has it begun by the handler of the stop, and not by a wait.
+- *A run that is given in the moment in which the unit stops* does not join: the glue looks behind the change of the shortcut whether the newest run has ended, and if it has, the unit is stopped and begun anew. This is the one moment that section 49 allows a click.
+- *The unit counts its rounds*, 65,535 at most, which is 17 minutes of sound with no rest. There it is started again by its other shortcut, with the last sample half as long.
+
+**Rest is low**, where the transistor is off. That is the port's word to the driver (section 49), and the way from there to the middle of a sound takes 8 ms and is heard, if at all, as a soft thump. No silence goes before a sound, since nothing has to wake. While a sound is silent within itself the pad has pulses of half the period and the transistor carries a current: the resistor of 100 kilohms bounds it, through the capacitor, to some milliamperes, whatever the samples are (computed from the part values above). So no level harms the loudspeaker, and the port plays each as it is.
+
+**The lock keeps out the unit's own handler and no other**, for the radio must not wait for a run to be made. The handler makes one in each 8 ms, above the engine and below the radio's own.
+
+**It costs** the program that names it the 5,180 bytes of section 49, out of the arena and so out of its heap, and a program that does not name it nothing. Half of the 1,024 bytes of its runs are unused, since a level here takes two bytes and not four; the plan has them go with the Pico's port (L5.5). The firmware keeps 28 bytes of its own.
+
+**A firmware that fails** leaves the unit at most two runs, behind which it stops by itself. The failure stops it at once all the same.
+
+**Rejected**: *the unit's shortcut from its second sequence to its first at each pair of runs*, as the makers' runtime has it: it cuts the last sample of each pair in half, and the sound is two parts in a thousand too fast, more than section 49 lets a port be. *A list that is filled behind the unit's back while it repeats*, which needs no order to stop and makes a late handler a buzz. *Rest in the middle*, which saves the two ways and leaves the transistor with a current between two sounds.
 
 ## The contacts that measure a voltage
 
@@ -230,7 +262,7 @@ The kernel counts 32,768 ticks a second, as on the Dongle (section 32, "The cloc
 
 ## Memory
 
-A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes and the converter two. What the two have, in KiB:
+A firmware is linked with a fixed arena for the engine, which was the most that left 1.5 KiB for the board's next drivers (section 30, "Arenas"); of these the waves have taken 42 bytes, the converter two and the speaker's sounds 28. What the two have, in KiB:
 
 | | Without the radio | With it |
 |---|---|---|
@@ -322,6 +354,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The buses**, on a host: the kind's conformance cases, on each of the two buses, over a model of the controller, its registers, its shortcuts and its interrupts; beside them a line that a part holds before and within an exchange, a stop that comes early, exchanges of one way behind those of the other, and one bus that a part holds while the other works. Seeds: a stop with no bound, an early stop taken for a reply, a free line that is clocked on, and the last exchange's count taken for this one's. In the table: the pads, and the addresses that each entry admits.
 - **The serial line**, on a host: the cases of every driver of a stream and of a line's two halves, over a model of the controller with its timers and wires. Beside them: a flow with no silence, and its interrupts counted; a handler that is late by each number of bytes up to five rings; a damaged byte at each place of the ring, with a chip that counts it and one that does not; the bytes that a stopped receiver held; random runs whose numbered bytes are all taken or lost; the pads and the speeds; and an engine given up, whose memory is written no more once the port is quiet. Seeds: a byte taken as it is counted, a ring read that was written over, an error passed over, what the receiver held left there, a step of the count missed, the word of a stop that nobody asked for believed, a receiver that goes on, and one called quiet before it has stopped. On a board: the firmware `microbit_serial_line` with nothing wired, and `microbit_serial_wire` with a wire from `P1` to `P2`.
 - **The waves**, on a host: every case of section 29's outputs, from the table through the driver, over a model of the unit's registers that stops at the end of a period and tells of it: every wave is whole; a new period follows the old within the handler's time; of several calls the last one's wave comes; each end, from a wave, a level and a start that waits; a pad that makes no wave is never the unit's, and the speaker's wave leaves `P2` alone; `P2` and `SPEAKER` as waves are refused together, and every other pair of the four is not. Seeds: a period written to a unit that runs, a pad left with the unit, and a handler that comes in the middle of a call. On a board: a tone, a servo and a dimmed light together, heard and seen.
+- **The sounds**, on a host, from the table through the drivers, over a model of the unit that plays lists as the specification has it: what the pad's pulses are is what section 49's driver made, each sample for two pulses and with no gap between two runs, past the last round of the unit's count; a handler that is late by any time up to three runs, and a run that is given at each step around a stop; rest is low before, between and behind; each end, in the middle of a sound; the run that the unit reads is never written; and `SPEAKER` twice, or beside `P2` as a wave, refused with both names. Seeds: a list that is repeated, a stop that is not looked for, a sample for one pulse, and a port that is quiet while the unit reads. On a board, by ear: a tone, a sweep, a start and an end with no click, and a sentence.
 - **The voltages**, on a host: each input against the pad of the pinout; both scales at their ends; the reference of each; a converter that never ends, which holds no read for longer than the bound; and the pad taken from everything digital. Seeds: one reference for both scales, and a wait with no bound. On a board: a wire from `P0` to `3V` and to `GND`, on the cable and on a battery.
 - **The marble**, on a host: the image of `marble` runs over the board's table and a sensor that answers as the data sheet has it, once deaf to a first question, which the library `lsm303agr` starts and reads. The dot is seen in the middle, then rolling to the corner that is low, and then along the edge.
 - **Whose failure it was**, on a host, over a model of the chip's record: a watchdog's reset and a lockup of this firmware's own, each held back with any bytes in RAM; the same two of another firmware's before an installation, which are not; a start by power; and a command's reset. Seed: a failure counted whatever stands beside it.
@@ -335,6 +368,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 - **Of a board, exchanges with the motion sensor have been seen,** a thousand in a row, programs loaded over the cable, and the heart on the LEDs. A controller that is stopped in the middle of a read lets go of the lines and of the bytes, and starts afresh: 172 reads of 200 were stopped there, and the next engine read the sensor (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`). Still to be seen, since the model cannot show it: that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
 - **No tone has been heard and no voltage read on a board** (tracker `microbit_sound_first_run`). Of the chip's behavior two things are taken from its specification and from the makers' runtime, which does the same: that a pad leaves a running unit as its name is taken from it [H87, Table 26; H107], and that a stopped unit leaves the pad at its plain level [H87, 6.16.2].
+- **No sound made of samples has been heard on a board** (tracker `microbit_sounds_first_run`). How loud a sound is there, which the library makes at an eighth of full scale for every board, and whether the way from rest to the middle is heard, only an ear can say. Of the unit two things are taken from its specification: that its stop by the shortcut ends the list with no value of the next run [H87, 6.16.2 and 6.16.5], and that a length of 0 gives no pulse.
 - **A microphone holds the converter** for as long as it records. The two then share it by a rule that the design of recorded speech states.
 - **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
