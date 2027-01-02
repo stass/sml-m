@@ -16,9 +16,8 @@ item(id: :microbit_default_memory, title: "Beside the micro:bit V2's radio no pr
     was left out its share and the least heap, 8,192 bytes, and the load gives the most between
     them that fits; a board with room and every host give the share. Plan rows F1.7g to F1.7j
     build it; the specs that lag are in specs_lag_board_given_heap, a lower figure for boards
-    with an arena under about 13 KB in shared_heap_floor_unmeasured, what a replay does with a
-    grant in replay_refuses_tight_load_on_larger_build, and whether the micro:bit keeps two
-    firmwares in microbit_one_firmware.
+    with an arena under about 13 KB in shared_heap_floor_unmeasured, and what a replay does with a
+    grant in replay_refuses_tight_load_on_larger_build.
   """).
   tag(name: :design).
 }

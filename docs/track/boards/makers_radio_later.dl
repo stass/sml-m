@@ -11,7 +11,8 @@ item(id: :makers_radio_later, title: "Boards with MakeCode or MicroPython cannot
     - Commit 767d9f46a, the contract of such a kind in design 13; and 6d48aa381 on top of it, the kind
       and a driver that were never compiled or reviewed. Both are on no branch. The facts that were
       read of the chip and of the makers' settings are in the notes of that work.
-    Their conditions: a firmware without Bluetooth (microbit_one_firmware), makers_radio_approval and
+    Their conditions: a firmware without Bluetooth, which the board no longer has
+    (microbit_one_firmware), makers_radio_approval and
     makers_radio_check_erratum.
   """).
   tag(name: :design).

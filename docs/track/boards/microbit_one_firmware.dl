@@ -29,4 +29,5 @@ item(id: :microbit_one_firmware, title: "The micro:bit V2 has one firmware file,
     `smlm run` and `smlm install`, the board's page and the download page still have both; they
     change together, once the rows I1.2, I1.3 and I1.9 have landed.
     """).
+  closed(as: :done, note: "One firmware, with Bluetooth, under the plain name smlmicro-RELEASE-microbit.hex. make check-end-to-end loads each example that runs on the board as it is, and each program of its page and of the pages of its microphone and its recordings, in its arena of 82 KiB, and each of them fits.").
 }

@@ -18,10 +18,8 @@ require_relative "firmware_file"
 
 module FirmwareHex
   # The board that each build's identity line has to name, and the file's word for it.
-  # Two builds for one board have one identity, so only the build tells them apart.
   FILES = {
     "microbit_ready" => ["micro:bit-V2", "microbit"],
-    "microbit_bluetooth" => ["micro:bit-V2", "microbit-bluetooth"],
     "nrf54l15_ready" => ["nRF54L15-PDK", "nrf54l15-pdk"],
     "dongle_ready" => ["nRF52840-Dongle", "nrf52840-dongle"],
   }.freeze

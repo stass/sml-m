@@ -20,7 +20,7 @@ class TestFirmwareHex < Minitest::Test
 
   def test_the_name
     assert_equal "smlmicro-0.1-microbit.hex", named("microbit_ready", "micro:bit-V2")
-    assert_equal "smlmicro-0.1-dev-microbit-bluetooth.hex", named("microbit_bluetooth", "micro:bit-V2", "0.1-dev")
+    assert_equal "smlmicro-0.1-dev-nrf52840-dongle.hex", named("dongle_ready", "nRF52840-Dongle", "0.1-dev")
   end
 
   def test_what_gets_no_name

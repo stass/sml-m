@@ -1043,6 +1043,11 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${smlm_zephyr_dir}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
@@ -1050,7 +1055,6 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	if(board STREQUAL "microbit")
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/waves.c
 		    ${smlm_zephyr_dir}/host/no_waves.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 		    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
 		    ${smlm_samples_input_sources}
 		    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/i2c.c
@@ -1058,14 +1062,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_I2C)
 		target_link_libraries(${name} PRIVATE smlm_bus)
 	else()
-		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/pwm.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-		    ${smlm_zephyr_dir}/bluetooth.c
-		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
-		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
-		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
-		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
-		target_link_libraries(${name} PRIVATE smlm_advertisement)
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/pwm.c)
 	endif()
 	if(NOT board STREQUAL "nrf52840dongle")
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
@@ -1081,10 +1078,12 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE ${chip} SMLM_ZEPHYR_TEMPERATURE
+	    SMLM_ZEPHYR_BLUETOOTH
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
-	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables smlm_kinds)
+	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables smlm_kinds
+	    smlm_advertisement)
 	smlm_zephyr_without_spi(${name})
 	smlm_zephyr_without_pulses(${name})
 endfunction()
@@ -1098,7 +1097,6 @@ foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 endforeach()
 smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
     nRF54L15-PDK)
-# The micro:bit V2's without the radio's driver.
 smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
     micro:bit-V2)
 smlm_zephyr_ready_test(zephyr_ready_seed_no_repeat microbit CONFIG_SOC_NRF52833
@@ -1522,6 +1520,13 @@ foreach(board IN ITEMS microbit tdeck nrf52840dongle nrf54l15)
 	    ${PROJECT_SOURCE_DIR}/test/board_takes.c)
 	target_link_libraries(board_takes_${board} PRIVATE smlm_section_file)
 endforeach()
+# The micro:bit has the least memory, so a program is loaded in its firmware's own arena.
+function(smlm_zephyr_takes_in_its_arena board)
+	include(${smlm_zephyr_dir}/${board}/ready_arena.cmake)
+	target_compile_definitions(board_takes_${board} PRIVATE
+	    SMLM_ARENA_BYTES=${SMLM_CHIP_READY_ARENA})
+endfunction()
+smlm_zephyr_takes_in_its_arena(microbit)
 # The seeded fault is a board whose every program with the entry RADIO is refused.
 foreach(board IN ITEMS microbit nrf52840dongle nrf54l15)
 	smlm_zephyr_table_with_radio(board_takes_${board})

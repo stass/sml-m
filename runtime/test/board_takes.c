@@ -9,11 +9,13 @@
  *
  * Loads each image into an engine of its own over the table of the board that this is
  * built with, and starts none: what a program's project file asks for is found in the
- * table, is free and bears the parameters asked, or the load is refused.
+ * table, is free and bears the parameters asked, or the load is refused.  The arena is of
+ * SMLM_ARENA_BYTES, where the build states those of the board's ready-made firmware, and
+ * otherwise of 256 KiB, which hold no program to the board's memory.
  *
  * Exits 1 at the first image that is refused, and says whether the board has no such
- * entry, or else the error of smlm_load() and the rule, as numbers of smlmicro.h, with
- * the need; or that is unreadable.
+ * entry or too little memory, or else the error of smlm_load() and the rule, as numbers of
+ * smlmicro.h, with the need; or that is unreadable.
  */
 
 #include <stdint.h>
@@ -27,9 +29,9 @@
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 
-enum {
-	MEMORY = 1 << 18,
-};
+#ifndef SMLM_ARENA_BYTES
+#define	SMLM_ARENA_BYTES	(1 << 18)
+#endif
 
 static const char tool[] = "board_takes";
 
@@ -54,7 +56,7 @@ board_takes(untrusted_text_t path, const section_file_t *image)
 	static const smlm_port_t port = { .now = now, .alarm = alarm_at,
 	    .tick_hz = 1000000 };
 	static const smlm_policy_t any = { .entry_count = SMLM_EVERY_ENTRY };
-	const smlm_config_t with = { .apps = 1, .normal_bytes = MEMORY,
+	smlm_config_t with = { .apps = 1,
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
 	    .board = &smlm_board };
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
@@ -63,8 +65,12 @@ board_takes(untrusted_text_t path, const section_file_t *image)
 	smlm_app_id_t app;
 	smlm_err error;
 
-	if (smlm_size_arenas(&arena, 1, &with) != SMLM_OK)
+	/* What the engine's tables leave is the program's. */
+	if (smlm_size_arenas(&arena, 1, &with) != SMLM_OK ||
+	    arena.bytes >= SMLM_ARENA_BYTES)
 		abort();
+	with.normal_bytes = SMLM_ARENA_BYTES - (uint32_t)arena.bytes;
+	arena.bytes = SMLM_ARENA_BYTES;
 	arena.base = calloc(1, arena.bytes);
 	if (arena.base == NULL ||
 	    smlm_init(&engine, &arena, 1, &with, &port) != SMLM_OK)
@@ -81,6 +87,8 @@ board_takes(untrusted_text_t path, const section_file_t *image)
 		else if (report.refusal.rule == SMLM_RULE_UNIT_CHECK_REFUSED)
 			fprintf(stderr, ": need %u: a unit's check refuses it\n",
 			    (unsigned)report.refusal.need);
+		else if (error == SMLM_ERR_MEMORY)
+			fprintf(stderr, ": too little memory\n");
 		else
 			fprintf(stderr, ": need %u: error %u, rule %u\n",
 			    (unsigned)report.refusal.need, (unsigned)error,

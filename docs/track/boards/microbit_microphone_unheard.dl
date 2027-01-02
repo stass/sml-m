@@ -6,7 +6,7 @@ item(id: :microbit_microphone_unheard, title: "What the micro:bit's microphone g
     quiet room, where the converter's own noise ends; how far the decibels are from a meter's; the
     fixed factor by which a recording is amplified, from half a meter and from a hand's width, and
     whether one factor serves both; how many samples one voltage that is read in the middle of a run
-    would cost, with and without Bluetooth, which decides whether a program may have the microphone
+    would cost, which decides whether a program may have the microphone
     and a knob, refused together until then; whether a tone is heard that nobody makes, from a
     source near 64,000 hertz; how long the capacitor needs after the supply comes, for which the
     firmware passes over four runs, a guess (SMLM_ZEPHYR_MICROPHONE_SETTLING); and how long the handler of a run keeps the

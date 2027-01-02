@@ -12,7 +12,8 @@
 #
 # Three images for each board, of which the last has a phone's lamp, and the bytes of its
 # arena: the nRF52840 Dongle's, the nRF54L15-PDK's and the micro:bit V2's; and two for
-# the Bangle.js 2 with its own.
+# the Bangle.js 2 with its own.  Each board is also given the first image of another one,
+# whose LED it has not.
 
 require "minitest/autorun"
 require "open3"
@@ -21,7 +22,10 @@ PROGRAMS, *BOARDS = ARGV.shift(16)
 DONGLE, PDK, MICROBIT, BANGLEJS2 = BOARDS.each_slice(4).to_a
 
 class TestReady < Minitest::Test
-  def run_firmware(name, board = DONGLE) = Open3.capture2e(File.join(PROGRAMS, name), *board)
+  def run_firmware(name, board = DONGLE)
+    other = board == DONGLE ? MICROBIT : DONGLE
+    Open3.capture2e(File.join(PROGRAMS, name), *board, other.first)
+  end
 
   def assert_refused(name, check, images = DONGLE)
     text, status = run_firmware(name, images)

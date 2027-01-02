@@ -1,10 +1,11 @@
-item(id: :page_microbit_near_its_bound, title: "What the micro:bit adds to the page is 1 KB below its bound of 110 KB", severity: :low) {
+item(id: :page_microbit_near_its_bound, title: "What the micro:bit adds to the page is above its bound of 110 KB", severity: :medium) {
   serves(criterion: "0.1: a landing page with a board in it").
   tag(name: :design).
   body(text: """
-    By gzip the board's module is 87 KB and the image of examples/snake_leds 22 KB (58 KB as it
-    is, of which most is code of the libraries grid and screen). So the runtime cannot grow by
-    more than 1 KB before make check-web fails, nor can the board have a second example.
+    It takes 110,227 bytes by gzip, so the site's test in make check-web fails.
+    The board's module is 88 KB of that and the image of examples/snake_leds 22 KB (58 KB as it
+    is, of which most is code of the libraries grid and screen). So neither the runtime nor the
+    libraries of that example can grow, nor can the board have a second example.
     """).
   idea(name: :drivers_of_a_board, claim: "A module without the drivers that its board's table has no entry for (for the micro:bit I2C, color LEDs, timed pulses, the panel) is at least 4 KB smaller by gzip; settled by a build of page_microbit with those sources left out", verdict: :untested, evidence: "").
 }

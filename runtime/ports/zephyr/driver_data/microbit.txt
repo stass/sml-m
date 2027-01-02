@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# What each source keeps in RAM as data in the micro:bit V2's ready-made firmwares,
+# What each source keeps in RAM as data in the micro:bit V2's ready-made firmware,
 # whatever a program names (../../readymade/memory_figures.rb): the kind of device whose
 # driver it is, or firmware for what is no kind's; the bytes; and the source.  A driver
 # that comes to keep more or less changes its line here.

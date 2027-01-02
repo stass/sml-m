@@ -75,27 +75,24 @@ smlm_zephyr_with_pulses(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_messages(smlm_zephyr_dongle_ready)
 
-# The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
-# driver, which leaves programs the memory that a radio takes, and one with it.
-foreach(name IN ITEMS microbit_ready microbit_bluetooth)
-	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2 smlm_slot
-	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/waves.c ${smlm_zephyr}/analog.c
-	    ${smlm_zephyr}/microphone.c ${smlm_samples_input_sources}
-	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
-	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
-	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
-	smlm_zephyr_with_serial(smlm_zephyr_${name})
-	smlm_zephyr_with_spi(smlm_zephyr_${name})
-	smlm_zephyr_with_pulses(smlm_zephyr_${name})
-	smlm_zephyr_with_speaker(smlm_zephyr_${name} wave)
-endforeach()
-smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
-smlm_zephyr_with_messages(smlm_zephyr_microbit_bluetooth)
+# The micro:bit V2's, whose pads are all plain pins.
+smlm_zephyr_m4f_ready(microbit_ready microbit 42 micro:bit-V2 smlm_slot
+    ${smlm_zephyr}/pins.c ${smlm_zephyr}/waves.c ${smlm_zephyr}/analog.c
+    ${smlm_zephyr}/microphone.c ${smlm_samples_input_sources}
+    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+target_compile_definitions(smlm_zephyr_microbit_ready PRIVATE SMLM_ZEPHYR_I2C)
+smlm_zephyr_with_serial(smlm_zephyr_microbit_ready)
+smlm_zephyr_with_spi(smlm_zephyr_microbit_ready)
+smlm_zephyr_with_pulses(smlm_zephyr_microbit_ready)
+smlm_zephyr_with_speaker(smlm_zephyr_microbit_ready wave)
+smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_ready)
+smlm_zephyr_with_messages(smlm_zephyr_microbit_ready)
 
 # The serial line's test on each board, which needs neither an engine nor a runner: over
 # one pad that both halves have, over a wire between two contacts, and beside the radio.

@@ -472,7 +472,7 @@ class PageCheck
   end
 
   def module_itself
-    { "pico" => 704, "interstate75w" => 960, "microbit" => 512 }.each do |board, kib|
+    { "pico" => 704, "interstate75w" => 960, "microbit" => 448 }.each do |board, kib|
       said = output(@node, File.join(IN_NODE, "check_module.mjs"), File.join(@modules, "page_#{board}.wasm"), kib.to_s)
       wrong("the module of #{board}", said) unless said.empty?
     end

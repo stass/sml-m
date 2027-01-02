@@ -205,7 +205,7 @@ help:
 	@echo '                           a .hex (ARM_TOOLCHAIN= too)'
 	@echo 'make zephyr-dongle         the nRF52840 Dongle'"'"'s firmware, a .hex'
 	@echo '                           for each program, to load over its USB'
-	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmwares, a .hex each'
+	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmware, a .hex'
 	@echo 'make zephyr-serial-lines   the test of the serial line of both boards,'
 	@echo '                           a .hex each that needs no runner'
 	@echo 'make zephyr-microbit_sensor_bus  the test of a read of its sensors stopped midway'
@@ -545,8 +545,9 @@ check-end-to-end: stage-smlmc
 	    docs/pico2.md docs/language/every-device.md docs/language/temperature.md
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_microbit' examples '$(abspath $(BUILD))/microbit-pages' \
-	    docs/microbit.md docs/language/recording.md $(BOARD_PROGRAMS)/count.toml \
-	    $(patsubst %,examples/%.toml,hearts/hearts battery/battery beacon/beacon thermometer/thermometer)
+	    docs/microbit.md docs/language/recording.md docs/language/microphone.md \
+	    $(BOARD_PROGRAMS)/count.toml \
+	    $(foreach program,battery beacon clap clock hearts lcd roll say_again thermometer weather,examples/$(program)/$(program).toml)
 	$(RUBY) compiler/test/end_to_end/board_pages.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/board_takes_nrf52840dongle' examples '$(abspath $(BUILD))/dongle-pages' \
 	    docs/dongle.md $(BOARD_PROGRAMS)/count.toml $(BOARD_PROGRAMS)/radio_lamp.toml
@@ -817,13 +818,9 @@ app-images: image-tools
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" heart
-	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" heart
+	    '$(MICROBIT_ARENA)' heart
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" marble
-	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" marble
+	    '$(MICROBIT_ARENA)' marble
 	'$(BUILD)/runtime/plain/zephyr_banglejs2_table' '$(dir $(APP_IMAGES))banglejs2_buzz.img' \
 	    '$(BANGLEJS2_ARENA)'
 	'$(BUILD)/runtime/plain/zephyr_trackball' '$(dir $(APP_IMAGES))tdeck_trackball.img'
@@ -834,7 +831,7 @@ app-images: image-tools
 	    '$(dir $(APP_IMAGES))pdk_lamp.img' '$(NRF54L15_READY_ARENA)' \
 	    '$(dir $(APP_IMAGES))microbit_blink.img' '$(dir $(APP_IMAGES))microbit_nothing.img' \
 	    '$(dir $(APP_IMAGES))microbit_remote.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" \
+	    '$(MICROBIT_ARENA)' \
 	    '$(dir $(APP_IMAGES))banglejs2_blink.img' '$(dir $(APP_IMAGES))banglejs2_nothing.img' \
 	    '$(BANGLEJS2_ARENA)'
 	set -e; for board in alif-hp nrf54l15; do \
@@ -1981,10 +1978,10 @@ zephyr-qemu-seed_unprotected_loop_store zephyr-qemu-seed_unprotected_data_run: \
     ZEPHYR_SEED = -DSMLM_SEED=unprotected
 zephyr-qemu-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
 zephyr-qemu-on_dongle_colors: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(DONGLE_ARENA)
-# The micro:bit V2's arenas, under a larger table than its own: a program that states no
-# memory of its own runs in the one, and a program that states its heap in the other.
-zephyr-qemu-on_dongle_blink: ZEPHYR_ARENA = "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_microbit_ready) * 1024))"
-zephyr-qemu-on_dongle_button: ZEPHYR_ARENA = "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))"
+# The micro:bit V2's arena, under a larger table than its own: for a program that states no
+# memory of its own, and for one that states its heap.
+zephyr-qemu-on_dongle_blink zephyr-qemu-on_dongle_button: \
+    ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(MICROBIT_ARENA)
 
 zephyr-qemu: $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_qemu_suite.rb --firmware '$(BUILD)/zephyr-qemu' \
@@ -2021,48 +2018,42 @@ $(DONGLE_FAILS:%=zephyr-%): zephyr-%: zephyr-dongle-archives
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
 
-# The micro:bit V2's ready-made firmwares, as $(BUILD)/zephyr/microbit_ready.hex and,
-# with the radio, microbit_bluetooth.hex.  Each has the header's unit of the app slot
-# empty.  The kilobytes of memory that each leaves a program stand here: whole ones of
-# what the rest leaves of RAM, but for 1.5 at least that are kept for the board's next
-# drivers.
-MICROBIT_READY = microbit_ready microbit_bluetooth
-MICROBIT_ARENA_microbit_ready := $(shell echo $$(($$(sed -n 's/^set(SMLM_CHIP_READY_ARENA \([0-9]*\))$$/\1/p' runtime/ports/zephyr/microbit/ready_arena.cmake) / 1024)))
-MICROBIT_ARENA_microbit_bluetooth = 82
-MICROBIT_CONF_microbit_bluetooth = '-DEXTRA_CONF_FILE=$(call ZEPHYR_MESSAGES_CONF,messages_small.conf)' \
-	-DCONFIG_SYSTEM_WORKQUEUE_STACK_SIZE=4096
-.PHONY: zephyr-microbit zephyr-microbit-archives $(MICROBIT_READY:%=zephyr-%)
-zephyr-microbit: $(MICROBIT_READY:%=zephyr-%) zephyr-microbit_ready_busy
-	$(RUBY) runtime/ports/zephyr/own_services.rb --without-digest '$(BUILD)/zephyr/microbit_bluetooth.elf'
+# The micro:bit V2's ready-made firmware, as $(BUILD)/zephyr/microbit_ready.hex, with the
+# header's unit of the app slot empty.  The bytes of memory that it leaves a program stand in
+# a file of their own, which the board of a page reads too: whole kilobytes of what the rest
+# leaves of RAM, but for 1.5 at least that are kept for the board's next drivers.
+MICROBIT_ARENA := $(shell sed -n 's/^set(SMLM_CHIP_READY_ARENA \([0-9]*\))$$/\1/p' runtime/ports/zephyr/microbit/ready_arena.cmake)
+.PHONY: zephyr-microbit zephyr-microbit-archives zephyr-microbit_ready
+zephyr-microbit: zephyr-microbit_ready zephyr-microbit_ready_busy
 
 zephyr-microbit-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds smlm_slot \
-	    smlm_run_lines $(MICROBIT_READY:%=smlm_zephyr_%) smlmicro_stack_ir
+	    smlm_run_lines smlm_zephyr_microbit_ready smlmicro_stack_ir
 
-# The build of the firmware $(2) as $(1), and the file that installs it.
-microbit_ready_build = $(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/$(1),ports/cortex-m4f/libsmlm_zephyr_$(2) libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
+# The build of the firmware as $(1), and the file that installs it.
+microbit_ready_build = $(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/$(1),ports/cortex-m4f/libsmlm_zephyr_microbit_ready libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
 	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
-	    "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_$(2)) * 1024))" $(MICROBIT_CONF_$(2))
+	    -DCONFIG_SMLMICRO_ARENA_BYTES=$(MICROBIT_ARENA) \
+	    '-DEXTRA_CONF_FILE=$(call ZEPHYR_MESSAGES_CONF,messages_small.conf)'
 define microbit_ready_file
 	$(RUBY) tools/zephyr/empty_slot.rb NRF52833 '$(CORTEX_M4F)/gen/c/smlm_slot.h' \
 	    '$(BUILD)/zephyr/$(1)/zephyr/zephyr.hex' '$(BUILD)/zephyr/$(1)/installs.hex'
 	$(RUBY) tools/zephyr/hex_range.rb 0 0x59000 '$(BUILD)/zephyr/$(1)/installs.hex'
 	cp -f '$(BUILD)/zephyr/$(1)/installs.hex' '$(BUILD)/zephyr/$(1).hex'
 endef
-$(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
+zephyr-microbit_ready: zephyr-%: zephyr-microbit-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
-	$(call microbit_ready_build,$*,$*)
+	$(call microbit_ready_build,$*)
+	$(RUBY) runtime/ports/zephyr/own_services.rb --without-digest '$(BUILD)/zephyr/$*.elf'
 	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/$*.elf'
-	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt --targets runtime/ports/zephyr/stack_targets_messages.txt))
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt --targets runtime/ports/zephyr/stack_targets_messages.txt)
 	$(call memory_figures,$(BUILD)/zephyr/$*,microbit,cortex-m4f)
 	$(call microbit_ready_file,$*)
 
-MICROBIT_FAILS = $(foreach way,busy unwatched,$(MICROBIT_READY:%=%_$(way))) \
-	microbit_ready_masked microbit_ready_halted microbit_bluetooth_asserts
+MICROBIT_FAILS = $(addprefix microbit_ready_,busy unwatched masked halted asserts)
 .PHONY: $(MICROBIT_FAILS:%=zephyr-%)
 $(MICROBIT_FAILS:%=zephyr-%): zephyr-%: zephyr-microbit-archives
-	$(call microbit_ready_build,$*,$(if $(filter microbit_ready_%,$*),microbit_ready,microbit_bluetooth)) \
-	    $(call ready_seed,$*)
+	$(call microbit_ready_build,$*) $(call ready_seed,$*)
 	$(call microbit_ready_file,$*)
 
 zephyr-ready-fails: $(NRF54L15_FAILS:%=zephyr-%) $(MICROBIT_FAILS:%=zephyr-%) $(DONGLE_FAILS:%=zephyr-%)

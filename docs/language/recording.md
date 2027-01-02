@@ -153,10 +153,10 @@ A second of speech takes about 4,800 bytes of the memory of the process that kee
 a speaker starts, `smlm run` says how much that would be in all:
 
 ```text
-Its memory would hold about 12 seconds of recorded speech, if nothing else were in it.
+Its memory would hold about 11 seconds of recorded speech, if nothing else were in it.
 ```
 
-With `codec = "gsm"` it says about 26, and a recording of 24 fits beside what else the program needs.
+With `codec = "gsm"` it says about 25, and a recording of 23 fits beside what else the program needs.
 
 - **Everything else takes of it too**: an older recording above all. In `say_again` the last one is still there while the
   new one is recorded, so each can be half as long.

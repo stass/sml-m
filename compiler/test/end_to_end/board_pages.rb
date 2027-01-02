@@ -18,7 +18,9 @@
 #
 # A seeded fault is a program with one contact changed, and it must be refused for that.  On a
 # board with a radio another is a table whose entry RADIO stands in the unit of BLUETOOTH
-# (TAKES_seed_messages_in_radio): it must refuse each program that names RADIO.
+# (TAKES_seed_messages_in_radio): it must refuse each program that names RADIO.  On the
+# micro:bit, whose programs are loaded in its firmware's own arena, a third is a program that
+# states a heap of 90 KB, which must be refused for memory.
 #
 # Run by `make check-end-to-end`.  Prints a line for each failure and exits 1 if there was any.
 
@@ -35,10 +37,11 @@ LEFT_OUT = Regexp.union(*[(/^\[bluetooth/ unless HAS_RADIO), (/^\[store/ unless 
 COPIED = %r{^cp -R examples/(\w+) }
 COPY = %r{^cp .*examples/}
 # A contact of a project file, and one that no board has.
-CONTACT = /"(?:G?P\d+|P\d\.\d+|A\d?|LED\d?|LD\d[RGB]?|SW\d|RADIO|ROW\d|INTERNAL|TRACKBALL_\w+|SCREEN_\w+|BACKLIGHT|SPEAKER|TEMPERATURE|PULSES|I2C|SPI)"/
+CONTACT = /"(?:G?P\d+|P\d\.\d+|A\d?|LED\d?|LD\d[RGB]?|SW\d|RADIO|ROW\d|INTERNAL|TRACKBALL_\w+|SCREEN_\w+|BACKLIGHT|SPEAKER|TEMPERATURE|PULSES|I2C|SPI|MICROPHONE)"/
 NO_CONTACT = '"GP99"'
 REFUSED = /: no such entry$/
 REFUSED_BY_CHECK = /: a unit's check refuses it$/
+REFUSED_FOR_MEMORY = /: too little memory$/
 # The form of the names that are a board's own, where a text has them as code or in a line.
 OWN = { "microbit" => /P\d+|COL\d+|ROW\d+/, "tdeck" => /TRACKBALL_[A-Z]+/,
         "nrf52840dongle" => /P\d\.\d+|LD\d[RGB]?|SW\d/, "nrf54l15" => /P\d\.\d+|LED\d|SW\d/ }.freeze
@@ -109,6 +112,12 @@ def against_program(page, name, project, text)
   "#{page}, #{name}: #{NO_CONTACT} in its project file passed: #{seen}" unless seen&.match?(REFUSED)
 end
 
+# What there is to say where a program that states more memory than the board has is taken.
+def against_too_much
+  seen = against("too_much", "[[process]]\nentry = \"main\"\nheap_space_bytes = 90112\n", "fun main () = ()\n")
+  "a heap of 90 KB passed: #{seen}" unless seen&.match?(REFUSED_FOR_MEMORY)
+end
+
 failures = PAGES.flat_map do |page|
   text = File.read(page)
   offered = offered_by(text)
@@ -123,6 +132,8 @@ failures += PROJECTS.filter_map do |project|
   name = File.basename(project, ".toml")
   against_program(project, name, File.read(project), File.read(project.sub(/toml\z/, "sml")))
 end
+
+failures += [against_too_much].compact if BOARD == "microbit"
 
 failures.each { |failure| puts failure }
 puts "board_pages: #{BOARD} takes every program of #{PAGES.size} pages and #{PROJECTS.size} project files, and has each contact the pages name" if failures.empty?

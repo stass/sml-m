@@ -5507,7 +5507,8 @@ Run from repo root.
   (1 MHz) = defaults in `zephyr/Kconfig`, asserted in `glue/boards/esp32s3_ready.c`. Slow on this chip but fast in the
   emulator -> suspect code read from flash (no cache in the emulator): legs on the board as `legs256.sml` + `run.rb` of
   records `measurements/2026-12-31-drawing-on-a-t-deck/programs`.
-  Ready-made firmware (one mode, the ROM is the loader): `make zephyr-esp32s3-ready_rom BUILD=DIR` ->
+  Ready-made firmware (one mode, the ROM is the loader; no radio's driver = no
+  `SMLM_ZEPHYR_BLUETOOTH`, `serve.c` then has none): `make zephyr-esp32s3-ready_rom BUILD=DIR` ->
   `zephyr-esp32s3/ready_rom/zephyr/zephyr.bin` = flash from 0; `zephyr-esp32s3-ready` = it, the firmwares that
   answer in the chip's place or have a fault (`ESP32S3_READY`, sources `firmware/ready/xtensa/seed_*.c` by
   `--wrap`), options refused by name (`ESP32S3_TURNED`), its stack's bound, and `esp32s3_code.rb` on the ELF
@@ -5542,18 +5543,17 @@ Run from repo root.
   link check, step sizes, float helpers on `mps2-an386`. Its Zephyr archives:
   `zephyr/archives.cmake`, as the nRF54L15's.
 * micro:bit V2: `make zephyr-microbit BUILD=DIR` (needs fetch-zephyr, ARM_TOOLCHAIN) ->
-  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 111 KiB) + `microbit_bluetooth.hex` (82 KiB:
-  processes that state no heap share less, from about six processes on they state heaps under
-  the least heap); user page `docs/microbit.md`.
+  `BUILD/zephyr/microbit_ready.hex` (arena 82 KiB, its one place `zephyr/microbit/ready_arena.cmake`,
+  which the page's board + `board_takes_microbit` read too: processes that state no heap share less, from about
+  six processes on they state heaps under the least heap); user page `docs/microbit.md`.
   Table `zephyr/microbit/`, start + asserts `zephyr/glue/boards/nrf52833.c`, reset reasons
   shared w/ the Dongle `glue/boards/nrf52_start.h`, conf + overlay
   `firmware/ready/boards/bbc_microbit_v2_nrf52833.*`, archives
-  `cortex-m4f/app.cmake` (`smlm_zephyr_m4f_ready`). Arenas + the radio build's work queue stack:
-  `MICROBIT_*` in the Makefile; how large an arena is, on every Nordic board: design 30, "Arenas". Zephyr's file for the board
+  `cortex-m4f/app.cmake` (`smlm_zephyr_m4f_ready`). How large an arena is, on every Nordic board:
+  design 30, "Arenas". Zephyr's file for the board
   leaves `ARM_MPU` off + names sensors' drivers: both set in ours. A pad that needs the chip's
   greater drive strength: `strong-gpios` of the overlay's `zephyr,user` (`glue/pins.c`). Host tests: ctest
-  `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made
-  firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
+  `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`).
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
   Traps from a Mac: the board starts again at each last closing of its port, so hold one opening to
   watch one start or a load mode that a stopped `smlm` leaves; OpenOCD now and then fails to erase
@@ -6465,7 +6465,8 @@ Run from repo root.
   `docs/pico2.md`, `every-device.md` + `temperature.md` print, and each example that a page has copied (`cp -R examples/NAME`, w/ the project file printed behind
   it), is loaded over that board's table on the host by `board_takes_BOARD IMAGE...` (`runtime/test/board_takes.c`), since
   `smlmc` takes any pin; so is an output on each `GPn` + `LED` that their text names. Its seed = `"GP99"` for the first
-  contact of each. The takers of the micro:bit, the Dongle + the PDK have the radio (`host/no_radio.c`), as their firmware: a
+  contact of each. The takers of the micro:bit, the Dongle + the PDK have the radio (`host/no_radio.c`), as their firmware; the micro:bit's, the
+  least memory, loads in its firmware's own arena (`too little memory`), the others in 256 KiB. A
   program w/ `RADIO` or `[bluetooth]` is judged by the board's real table, only there. Its seed = `board_takes_BOARD_seed_messages_in_radio`:
   the radio's unit has a check, which refuses every program once another kind's entry stands in that unit. More programs =
   `compiler/test/end_to_end/board_programs/`. Left out elsewhere: programs w/ `[bluetooth]`. `rule N` =
@@ -6644,7 +6645,7 @@ Run from repo root.
   (`tools/archive/device_rule.rb` reads `tools/smlm/usb_devices.h` + `serial_ports.c`; a new
   USB product for `picotool` = a name in its `PICOTOOLS`). Untried on Linux.
 * HEX files under a person's names: `make firmware-zephyr` -> `DIR/firmware-zephyr/smlmicro-RELEASE-
-  {microbit,microbit-bluetooth,nrf52840-dongle,nrf54l15-pdk}.hex` (`tools/board/firmware_hex.rb`:
+  {microbit,nrf52840-dongle,nrf54l15-pdk}.hex` (`tools/board/firmware_hex.rb`:
   name from the ELF's identity line + which build it is).
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->

@@ -12,10 +12,11 @@
  * a start of the chip has memory of its own; what outlives one is in the world that
  * the processes share.
  *
- *   test_ready BLINK NOTHING LAMP ARENA_BYTES
+ *   test_ready BLINK NOTHING LAMP ARENA_BYTES ELSEWHERE
  *
  * The images of the blink example and of a program that ends at once, both on the
- * board's first plain LED, and of one that a phone can see.
+ * board's first plain LED, of one that a phone can see, and of one that names a pin of
+ * another board.
  */
 
 #include <setjmp.h>
@@ -26,9 +27,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#ifdef SMLM_ZEPHYR_BLUETOOTH
 #include "bluetooth_port.h"
-#endif
 #include "board.h"
 #include "glue/chip_slot.h"
 #include "input.h"
@@ -103,7 +102,8 @@ static struct {
 
 static uint8_t blink[MOST_IMAGE_BYTES], nothing[MOST_IMAGE_BYTES];
 static uint8_t lamp[MOST_IMAGE_BYTES];
-static uint32_t blink_bytes, nothing_bytes, lamp_bytes;
+static uint8_t elsewhere[MOST_IMAGE_BYTES];
+static uint32_t blink_bytes, nothing_bytes, lamp_bytes, elsewhere_bytes;
 alignas(8) static uint8_t arena[MOST_ARENA_BYTES];
 static size_t arena_bytes;
 
@@ -471,7 +471,6 @@ smlm_zephyr_pin_drive(uint32_t pin, bool high)
 		world->changes++;
 }
 
-#ifdef SMLM_ZEPHYR_BLUETOOTH
 /*
  * The radio's glue: Zephyr takes all that the driver has for it, whose thread runs
  * once, up to its first wait.
@@ -572,7 +571,6 @@ smlm_zephyr_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
 	(void)count;
 	return (SMLM_ZEPHYR_TOLD_REFUSED);
 }
-#endif
 
 /* ---- the cases ---------------------------------------------------------- */
 
@@ -652,7 +650,6 @@ test_commands(void)
 	puts("a load, another and a stop");
 }
 
-#ifdef SMLM_ZEPHYR_BLUETOOTH
 /* A program that a phone can see has the radio started, and no other start has. */
 static void
 test_radio(void)
@@ -668,21 +665,19 @@ test_radio(void)
 	CHECK(world->none && world->silent && world->radio_starts == 0);
 	puts("a program with the radio, and one without");
 }
-#else
-/* A program that a phone would see is refused, and the report has no radio's line. */
+
+/* A program that names what this board lacks is refused, and the next one runs. */
 static void
-test_no_radio(void)
+test_elsewhere(void)
 {
-	CHECK(command(LOAD, lamp, lamp_bytes, 0) == SATISFIED);
+	CHECK(command(LOAD, elsewhere, elsewhere_bytes, 0) == SATISFIED);
 	power_up();
 	CHECK(world->present && !world->app && world->no_device);
-	CHECK(world->changes == 0);
-	CHECK(!world->silent && !world->radio_started);
+	CHECK(world->changes == 0 && world->radio_starts == 0);
 	CHECK(command(LOAD, nothing, nothing_bytes, 0) == SATISFIED);
-	CHECK(world->app && !world->silent);
-	puts("no radio, and a program that asks for one");
+	CHECK(world->app);
+	puts("a program of another board");
 }
-#endif
 
 static void
 test_watchdog(void)
@@ -779,22 +774,20 @@ read_image(const char *path, uint8_t *image)
 int
 main(int argc, char *argv[])
 {
-	CHECK(argc == 5);
+	CHECK(argc == 6);
 	(void)setvbuf(stdout, NULL, _IONBF, 0);
 	blink_bytes = read_image(argv[1], blink);
 	nothing_bytes = read_image(argv[2], nothing);
 	lamp_bytes = read_image(argv[3], lamp);
 	arena_bytes = strtoul(argv[4], NULL, 10);
 	CHECK(arena_bytes != 0 && arena_bytes <= sizeof(arena));
+	elsewhere_bytes = read_image(argv[5], elsewhere);
 	world = mmap(NULL, sizeof(*world), PROT_READ | PROT_WRITE,
 	    MAP_SHARED | MAP_ANON, -1, 0);
 	CHECK(world != MAP_FAILED);
 	test_commands();
-#ifdef SMLM_ZEPHYR_BLUETOOTH
 	test_radio();
-#else
-	test_no_radio();
-#endif
+	test_elsewhere();
 	test_watchdog();
 	test_turn_stands();
 #ifdef CONFIG_SOC_NRF52840

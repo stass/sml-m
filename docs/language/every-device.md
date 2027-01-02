@@ -302,7 +302,7 @@ A message is bytes: its form, and behind it what the form has. The forms are 1, 
   `String.fromBytes`.
 - A watch tells of a message that came, and of room behind a `Busy`.
 - When the process ends, what it sent still goes out, and what came and was not taken is gone (`"drain"`).
-- **Boards:** the micro:bit V2 with the firmware that has Bluetooth, the nRF52840 Dongle and the nRF54L15-PDK, as `RADIO`.
+- **Boards:** the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK, as `RADIO`.
   No board has run a program with it yet.
 
 **Lesson:** [Messages from board to board](radio.md), with a library that makes the bytes.
@@ -823,7 +823,7 @@ the board has it
 - When the process ends, a value is its `first` again (`"reset"`), and the advertised bytes are gone (`"withdraw"`).
   There is no `end` to write.
 - **Anybody nearby can read and write the values.** There is no password.
-- **Boards:** the Dongle, the nRF54L15-PDK, and the micro:bit V2 with the file for Bluetooth. The Pico and Pico W, the
+- **Boards:** the Dongle, the nRF54L15-PDK, and the micro:bit V2. The Pico and Pico W, the
   Pico 2, the KB2040, the Feather RP2040 DVI, the Interstate 75 W and the T-Deck have none.
 
 **Lessons:** [The Dongle](../dongle.md#3-set-the-color-from-a-phone), [The

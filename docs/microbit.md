@@ -169,8 +169,8 @@ others need besides is said with each below.
 | [`snake_leds`](#a-snake) | Snake, with A and B | Nothing |
 | [`tune`](#a-tune-from-the-boards-own-speaker) | The speaker plays a chime | Nothing |
 | [`blink`](#blink-an-led-at-ring-0) | An LED at ring 0 blinks | An LED, a resistor, two clips |
-| [`thermometer`, `beacon`, `battery`](#programs-with-bluetooth) | A phone or a computer hears the board | A phone, and the file for Bluetooth |
-| [`remote`](#programs-with-bluetooth) | A phone switches a light | The same, and an LED at ring 0 |
+| [`thermometer`, `beacon`, `battery`](#programs-with-bluetooth) | A phone or a computer hears the board | A phone |
+| [`remote`](#programs-with-bluetooth) | A phone switches a light | A phone, and an LED at ring 0 |
 
 ## A heart on the LEDs
 
@@ -363,9 +363,9 @@ yet.
 
 ## A heart on somebody else's board
 
-Load `examples/hearts` onto two boards, press A on one, and a heart appears on the other for a second. It needs the
-firmware with Bluetooth, the second file, and nothing is paired: every micro:bit nearby that runs the program shows the
-heart. [Messages from board to board](language/radio.md) has the rest, and a program for an nRF52840 Dongle. Nobody has
+Load `examples/hearts` onto two boards, press A on one, and a heart appears on the other for a second. Nothing
+is paired: every micro:bit nearby that runs the program shows the heart.
+[Messages from board to board](language/radio.md) has the rest, and a program for an nRF52840 Dongle. Nobody has
 tried it on a board yet.
 
 - A micro:bit with MakeCode or MicroPython does not hear these messages.
@@ -389,16 +389,16 @@ led = "P0"
 
 ## Programs with Bluetooth
 
-They need the second file, `firmware/smlmicro-0.1-dev-microbit-bluetooth.hex`, dragged onto the drive in the place of
-the first. Bluetooth takes about a quarter of the board's memory, so a
-program has less for its data. A project file that says nothing about memory still works for
-a program of up to about four processes: the board shares what it has among those that state
-no heap, and gives none more than usual. A program that needs more than it got stops, and
-`smlm run` then says how much this board had for it.
-
 `examples/thermometer`, `beacon` and `battery` run as they are, and `remote` needs `led = "P0"`.
-Anybody nearby can connect to the board and use what the program offers. `examples/heart` and
-`examples/marble` run there too.
+Anybody nearby can connect to the board and use what the program offers. While a program that
+uses no Bluetooth runs, the board sends nothing.
+
+## How much memory a program has
+
+A project file that says nothing about memory works for a program of up to about four
+processes: the board shares what it has among those that state no heap, and gives none more than
+usual. `heart` is given 63 KB, and a program without the LEDs about 70. A program that needs more than it got
+stops, and `smlm run` then says how much this board had for it.
 
 A size that the project file states is given exactly or not at all. A program that states more
 than the board has is refused, and `smlm` says which line to make smaller. A program of more
@@ -412,15 +412,13 @@ entry = "main"
 heap_space_bytes = 4096
 ```
 
-The file without Bluetooth has room for more processes, but not for any number.
-
 ## What the board has and SML/M does not use
 
 | The board has | A program gets |
 |---|---|
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
-| A speaker | Notes, sweeps and rows of them, and no recorded sound |
-| A microphone | How loud it is, and no recording |
+| A speaker | Notes, sweeps, rows of them, and what the microphone recorded |
+| A microphone | How loud it is, and recordings of some seconds |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |
 | A compass, in the chip of the motion sensor | Nothing from our library |
