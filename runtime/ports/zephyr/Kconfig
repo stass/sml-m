@@ -249,10 +249,12 @@ config SMLMICRO_BLUETOOTH
 config SMLMICRO_MESSAGES
 	bool "Messages between boards over Bluetooth"
 	depends on SMLMICRO_BLUETOOTH
+	select BT_CTLR_SCAN_UNRESERVED if BT_LL_SW_SPLIT
 	help
 	  Advertisements of the longer form, which any board in reach hears: a
 	  second set of advertising, and a receiver that is on while anybody
-	  holds messages.
+	  holds messages.  The receiver reserves no time of the radio, so that
+	  what the board sends has its turn beside it.
 
 config SMLMICRO_BLUETOOTH_STACK_BYTES
 	int "Bytes of the stack of the radio driver's thread"

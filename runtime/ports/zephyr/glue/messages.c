@@ -17,6 +17,13 @@
 
 #include "smlm_zephyr.h"
 
+/*
+ * Where Zephyr's own controller reserves the radio for a receiver that is on all the time,
+ * a start finds no turn before the driver gives it up, and no message goes out.
+ */
+BUILD_ASSERT(!IS_ENABLED(CONFIG_BT_LL_SW_SPLIT) ||
+    IS_ENABLED(CONFIG_BT_CTLR_SCAN_UNRESERVED), "a board that listens could send nothing");
+
 static struct bt_le_ext_adv *set;
 
 static void

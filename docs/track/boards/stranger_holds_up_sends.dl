@@ -1,0 +1,14 @@
+item(id: :stranger_holds_up_sends, title: "A stranger who announces longer packets may keep a listening board from sending", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  tag(name: :security).
+  body(text: """
+    Zephyr's controller reserves some 2.6 ms of the radio for each longer packet that was announced far
+    enough ahead, one at a time and up to three in a row (ll_sw/ull_scan_aux.c lines 2868 to 2923 of
+    v4.5.0), and that turn is never skipped for a start of ours that waits. Who repeats such
+    announcements, with or without the packet, could have starts end untold and a phone's connection
+    wait. Read from the source, not measured. None of dongle_flood's sorts is known to do it: they name
+    a packet 0.6 ms ahead, which the receiver follows by itself.
+  """).
+  idea(name: :announced_far_ahead, claim: "A seventh sort of dongle_flood, a short announcement that names a packet 5 ms or more ahead, leaves a micro:bit that listens always and sends 300 hearts with few starts untold and none given up; the counts settle it", verdict: :untested, evidence: "").
+  idea(name: :channel_change_costs_a_turn, claim: "The receiver's change of channel, each 0.2 s, skips a start or an event of a connection that falls on it; a start tries again within its 100 ms, and a connection at 50 ms can lose one event in four while the two are aligned; the untold starts of a run and the connection's missed events settle whether it is seen", verdict: :untested, evidence: "").
+}

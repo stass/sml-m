@@ -45,6 +45,9 @@ static struct {
 	bool		ticks;
 	bool		runs;		/* and is told when it ends */
 	uint64_t	began;
+	uint32_t	packets;	/* that were told to have gone out, at the last look */
+	uint64_t	packet_at;	/* and when that count last grew */
+	uint32_t	gap;		/* the longest wait between two looks at which it grew */
 } sending;
 
 static uint32_t heard_hearts;
@@ -158,7 +161,23 @@ begin_sending(uint32_t count, bool once)
 	sending.left = count;
 	sending.once = once;
 	sending.runs = true;
-	sending.began = smlm_zephyr_uptime_ms();
+	sending.began = sending.packet_at = smlm_zephyr_uptime_ms();
+	sending.gap = 0;
+}
+
+/* Once in each row, so a gap is right to some 3 ms. */
+static void
+watch_gaps(void)
+{
+	const uint32_t packets = smlm_messages_count().packets;
+	const uint64_t now = smlm_zephyr_uptime_ms();
+
+	if (packets == sending.packets)
+		return;
+	if (sending.runs)
+		see_most(&sending.gap, (uint32_t)(now - sending.packet_at));
+	sending.packets = packets;
+	sending.packet_at = now;
 }
 
 static void
@@ -176,6 +195,8 @@ go_on_sending(void)
 	sending.runs = false;
 	smlm_test_say_value("the sending has ended, milliseconds",
 	    (uint32_t)(smlm_zephyr_uptime_ms() - sending.began));
+	smlm_test_say_value("the longest gap between two packets, milliseconds",
+	    sending.gap);
 }
 
 static void
@@ -385,6 +406,7 @@ smlm_zephyr_main(void)
 			obey(typed);
 		look_at_button();
 		hear();
+		watch_gaps();
 		go_on_sending();
 		if (now >= dark_at)
 			light = SMLM_TEST_DARK;

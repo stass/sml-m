@@ -11,18 +11,27 @@ item(id: :bluetooth_report_cost, title: "That listening to Bluetooth takes a bou
     minute each of whole, damaged and partial packets without a pause from the nRF52840 Dongle, and in a
     room of phones; what stopping and starting to listen costs; and picks between the two ways below.
     Until one holds, no ready-made firmware offers RADIO.
-    The two firmwares for it are built (make zephyr-messages-boards) and neither has run on a board:
+    The two firmwares for it are built (make zephyr-messages-boards), and the floods have not run:
     microbit_messages says each second and each minute what was kept from the engine's thread, in all,
     in one piece, in one row of 3 ms and in some 48 ms, with the receiver on always, for half and for
     a quarter of each 50 ms; dongle_flood sends six sorts of a stranger's advertisements. It sends on
     one of the three channels, so a listener has it a third of the time: the most in 48 ms shows the
     worst, and a second's share does not. A listener that stays on one channel, or three Dongles, would
     show the worst for longer.
+    Without a flood, on 2 January 2027, with a controller that kept all the radio's time for the
+    receiver, so that no start went out beside it (the option is since the other way, and the figures
+    are to be taken anew), the micro:bit V2 and the Dongle half a meter apart and some 65
+    foreign advertisements a second: always on takes 1.5 to 3 % of the thread's time, 0.4 ms at the most
+    in one piece, and in 48 ms at the most 1.7 ms on the micro:bit and 4.7 on the Dongle. A start of a
+    message costs besides, with the receiver off as well: up to 0.63 ms in one piece and 0.96 ms of a
+    row on the micro:bit. So a row in which both fall together has more than a millisecond taken, 1.4
+    at the most while starts were tried in vain; with starts that go out it is not measured.
     A flood could do worse than slow the board. Zephyr's receiving threads stand above the one that
     sends the host's commands, and a command that has no answer for 10 s stops the firmware. Whether
     the air can keep those threads busy for so long while a message is sent is read from the source and
     not measured.
   """).
   idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, looked at every 50 ms from a clock that stands above Zephyr's threads, is seen cheaply enough to stop listening on it before the share is passed; the three floods settle it", verdict: :untested, evidence: "").
+  idea(name: :a_start_in_two_rows, claim: "A start is two commands of Zephyr's host, another address and the start itself, and its end an event; with the address set when the last start ended, no row has all three, and a row beside listening stays under a millisecond; the field row of the test firmware at the command 1 settles it", verdict: :untested, evidence: "").
   idea(name: :listen_less, claim: "A receiver that is on for a part of each 50 ms bounds the work by the hardware; it loses packets in proportion, which the repeats of a text bear and two rounds of a voice do not without a third; the measured cost settles which part is enough", verdict: :untested, evidence: "").
 }

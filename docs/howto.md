@@ -4817,7 +4817,8 @@ Run from repo root.
   bytes typed are commands (`?` lists them), a line a second w/ counts + what was kept from the engine's thread
   (`lost`, `piece`, `row`, `fifty`). `dongle_flood` (`firmware/flood/flood.c`) = a stranger's advertisements w/o a pause, by
   the chip's radio alone: whole, damaged, cut. Trap: w/ Zephyr's `BT_EXT_ADV` a plain advertiser that is silent refuses
-  an update w/ `EINVAL`, not `EAGAIN`.
+  an update w/ `EINVAL`, not `EAGAIN`. Trap: a scan whose window = its interval reserves the whole of it in the controller's ticker, so
+  a start finds no turn within its 100 ms; `SMLMICRO_MESSAGES` selects `BT_CTLR_SCAN_UNRESERVED`, `glue/messages.c` refuses to build w/o.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

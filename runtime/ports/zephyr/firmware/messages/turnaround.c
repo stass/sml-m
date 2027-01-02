@@ -68,12 +68,14 @@ offer(struct k_work *work)
 	const struct bt_le_adv_param often = BT_LE_ADV_PARAM_INIT(
 	    BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_IDENTITY, BT_GAP_ADV_FAST_INT_MIN_1,
 	    BT_GAP_ADV_FAST_INT_MAX_1, NULL);
-	const struct bt_data flags[] = {
+	static const char name[] = "SML-M hearts";
+	const struct bt_data fields[] = {
 		BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
+		BT_DATA(BT_DATA_NAME_COMPLETE, name, sizeof(name) - 1),
 	};
 
 	ARG_UNUSED(work);
-	if (bt_le_adv_stop() != 0 || bt_le_adv_start(&often, flags, ARRAY_SIZE(flags),
+	if (bt_le_adv_stop() != 0 || bt_le_adv_start(&often, fields, ARRAY_SIZE(fields),
 	    NULL, 0) != 0)
 		(void)atomic_set(&refused, 1);
 }
