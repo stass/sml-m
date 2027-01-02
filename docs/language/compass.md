@@ -73,6 +73,9 @@ fun main {motion : I2c.device, magnet : I2c.device} =
   ; run (Compass.start (motion, magnet)) )
 ```
 
+`Compass.start (motion, magnet)` makes a compass of the two sensors, which has learned nothing yet. It talks to neither:
+the first `Compass.heading` does. Make it once, and keep it.
+
 `Compass.heading compass` says where the top edge of the board points, the one with the logo, as on a map: in degrees
 from north to the right.
 
