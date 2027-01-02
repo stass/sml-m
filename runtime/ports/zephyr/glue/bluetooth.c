@@ -655,11 +655,32 @@ smlm_zephyr_bluetooth_tell(uint32_t number, const smlm_zephyr_rows_t *rows,
 	return (told);
 }
 
+#ifdef CONFIG_SMLMICRO_MESSAGES
+/*
+ * That listening has to end, apart from what else the thread is woken for.  What is told
+ * before the pause begins makes it none, and what nobody paused for, the next one short.
+ */
+static K_SEM_DEFINE(hurry, 0, 1);
+
+void
+smlm_zephyr_bluetooth_pause(void)
+{
+	(void)k_sem_take(&hurry, K_MSEC(SMLM_ZEPHYR_BUFFER_PAUSE_MS));
+}
+
+void
+smlm_zephyr_bluetooth_wake_now(void)
+{
+	smlm_bluetooth_wake();
+	k_sem_give(&hurry);
+}
+#else
 void
 smlm_zephyr_bluetooth_pause(void)
 {
 	(void)k_sleep(K_MSEC(SMLM_ZEPHYR_BUFFER_PAUSE_MS));
 }
+#endif
 
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 uint32_t

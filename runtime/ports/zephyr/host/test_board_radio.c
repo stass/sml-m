@@ -5,7 +5,7 @@
  */
 
 /*
- * The radio in a board's table: one entry for each of its kinds, by the one name that a
+ * The radio in a board's table: one entry for each of its kinds, by the two names that a
  * build writes, with the places of the specification, on a unit that has the radio's
  * check, no pad and nothing else.
  */
@@ -26,7 +26,8 @@ test_entries(uint32_t unused)
 		const smlm_device_t *device = &smlm_board.devices[i];
 		const smlm_unit_t *unit = &smlm_board.units[device->unit];
 
-		if (strcmp(device->name, "BLUETOOTH") != 0) {
+		if (strcmp(device->name, "BLUETOOTH") != 0 &&
+		    strcmp(device->name, "RADIO") != 0) {
 			CHECK((unit->check == NULL) ==
 			    (strcmp(device->name, "SPI") != 0));
 			continue;
@@ -41,6 +42,8 @@ test_entries(uint32_t unused)
 	    SMLM_BLUETOOTH_CHARACTERISTIC_PLACES);
 	CHECK(places[SMLM_KINDS_KIND_Bluetooth_advertisement] ==
 	    SMLM_BLUETOOTH_ADVERTISEMENT_PLACES);
+	CHECK(places[SMLM_KINDS_KIND_Packet_messages] == 1);
+	places[SMLM_KINDS_KIND_Packet_messages] = 0;
 	places[SMLM_KINDS_KIND_Bluetooth_characteristic] = 0;
 	places[SMLM_KINDS_KIND_Bluetooth_advertisement] = 0;
 	for (uint32_t i = 0; i < SMLM_KINDS_COUNT; i++)

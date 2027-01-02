@@ -1,0 +1,9 @@
+item(id: :messages_ram_without_cipher, title: "The micro:bit's firmware with Bluetooth may hold RAM that it does not need", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    2,456 bytes are left beside an arena of 82 KiB. Each of the two below could give a program a KiB
+    or more, which is a quarter of a second of a recording for each.
+  """).
+  idea(name: :no_cipher_for_links, claim: "Without the link's encryption, which a firmware that pairs with nobody cannot use, the coded range and two procedures of a link, 5 KB of flash and 440 bytes of RAM are free and every phone connects as before; the phones of the lamp's page settle it", verdict: :untested, evidence: "Built: 119,044 bytes of flash and 30,680 of RAM. No phone was tried.").
+  idea(name: :smaller_work_queue, claim: "The system's work queue has a stack of 4,096 bytes for the digest of Bluetooth's table, which the firmware with messages is built without, so half of it is enough; the high water of that stack behind a phone that reads, writes and listens settles it", verdict: :untested, evidence: "").
+}

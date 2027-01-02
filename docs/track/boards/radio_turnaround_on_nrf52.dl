@@ -15,6 +15,8 @@ item(id: :radio_turnaround_on_nrf52, title: "How near the nRF52 firmwares come t
 
     The firmwares of messages measure the handler's end beside an advertisement that a phone can
     connect to (make zephyr-messages-boards, the command v, the field turn). They have not run on a
-    board, and the longest masked stretch is not in them.
+    board, and the longest masked stretch is not in them. In a firmware with messages a call of ours also
+    stands in front of each handler (zephyr/glue/time_kept.c), with two readings of the clock's register
+    and some sums, at most some 3 us of the 145 as estimated; the field turn has it in it.
   """).
 }

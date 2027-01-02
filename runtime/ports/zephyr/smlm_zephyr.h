@@ -485,20 +485,36 @@ uint32_t	smlm_zephyr_bluetooth_room(uint32_t link);
 
 /*
  * Messages between boards, for the driver's thread while Zephyr's host runs.  begin
- * makes what sends them, once for each start of the host.  lay hands over the data of
- * one, which is a field of an advertisement and is copied, and start then sends its
- * longer packet once, behind which Zephyr's thread calls smlm_zephyr_messages_sent;
- * stop gives up a start that it was not called for.  listen has the receiver on for a
- * window of each interval, both in units of 625 microseconds, and deaf ends that.
- * False is Zephyr's refusal.  chance is 32 bits of the chip's.
+ * makes what sends them, once for each start of the host.  hide has the next one go out
+ * under an address drawn by chance, and without it none may, since the first would have the
+ * board's own.  lay hands over the data of one, which is a field of an advertisement and
+ * is copied, and start then sends its longer packet once, behind which Zephyr's thread
+ * calls smlm_zephyr_messages_sent; stop gives up a start that it was not called for.
+ * listen has the receiver on for a window of each interval, both in units of 625
+ * microseconds, and deaf ends that.  False is Zephyr's refusal.  chance is 32 bits of the
+ * chip's.
  */
 bool		smlm_zephyr_messages_begin(void);
+bool		smlm_zephyr_messages_hide(void);
 bool		smlm_zephyr_messages_lay(const uint8_t *data, uint32_t bytes);
 bool		smlm_zephyr_messages_start(void);
 void		smlm_zephyr_messages_stop(void);
 bool		smlm_zephyr_messages_listen(uint16_t interval, uint16_t window);
 bool		smlm_zephyr_messages_deaf(void);
 uint32_t	smlm_zephyr_messages_chance(void);
+
+/*
+ * The milliseconds for which the radio is not to listen, since so much was kept from the
+ * engine's thread (time_kept.h), or 0.  The driver's thread is woken when that begins, also
+ * from its pause for a phone's buffer.  The time is counted from begin_counting to
+ * end_counting.  begin_turn says that the radio has begun to listen, and wake_now is the
+ * wake, which an interrupt calls.
+ */
+void		smlm_zephyr_messages_begin_counting(void);
+void		smlm_zephyr_messages_end_counting(void);
+void		smlm_zephyr_messages_begin_turn(void);
+void		smlm_zephyr_bluetooth_wake_now(void);
+uint32_t	smlm_zephyr_messages_owes_ms(void);
 
 /*
  * The chip's temperature, in thousandths of a degree Celsius: one measurement,

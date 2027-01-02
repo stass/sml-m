@@ -4813,7 +4813,11 @@ Run from repo root.
   (`basis/kinds/packet.toml`): its one device `ports/bluetooth/messages_device.{h,c}` (rooms both ways in the arena, lent in place;
   ctest `test_messages_device`), library `libraries/radio`, fake = the runners' other board (`runtime/test/runner_radio.{h,c}`: a
   parrot; `strangers`, `burst`), `library_radio.sml`, `messages_are_sent_and_heard` of `libraries.rb`, page
-  `docs/language/radio.md`. A voice = one more place beside `held` in `zephyr/messages.c`, by the form of what was heard. Archive
+  `docs/language/radio.md`. A voice = one more place beside `held` in `zephyr/messages.c`, by the form of what was heard. Bound of
+  listening = `ports/bluetooth/time_kept.{h,c}` (a debt of time; ctest `test_time_kept`, `zephyr_time_kept`), fed by Zephyr's tracing calls in
+  `glue/time_kept.c` (`messages.conf` sets CONFIG_TRACING_USER); its numbers = `spec/bluetooth` `kept_*`. Entry `RADIO` =
+  `board_radio.h`, in the firmwares built with `messages.conf` (Makefile `ZEPHYR_MESSAGES_CONF`), stack targets
+  `stack_targets_messages.txt`; host tests of the rest of the driver have `host/messages_script.c`. Archive
   `smlm_zephyr_with_messages`; Kconfig `SMLMICRO_MESSAGES`; options `firmware/messages.conf`, + `firmware/messages_small.conf`
   where RAM is short (micro:bit). Host test `zephyr_board_messages` (`host/test_board_messages.c`, a scripted radio).
   Board test `test_messages.c` over `test_message_pad.h` (`firmware/messages/`): `make zephyr-messages-boards` ->
@@ -5538,7 +5542,7 @@ Run from repo root.
   link check, step sizes, float helpers on `mps2-an386`. Its Zephyr archives:
   `zephyr/archives.cmake`, as the nRF54L15's.
 * micro:bit V2: `make zephyr-microbit BUILD=DIR` (needs fetch-zephyr, ARM_TOOLCHAIN) ->
-  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 111 KiB) + `microbit_bluetooth.hex` (86 KiB:
+  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 111 KiB) + `microbit_bluetooth.hex` (82 KiB:
   processes that state no heap share less, from about six processes on they state heaps under
   the least heap); user page `docs/microbit.md`.
   Table `zephyr/microbit/`, start + asserts `zephyr/glue/boards/nrf52833.c`, reset reasons

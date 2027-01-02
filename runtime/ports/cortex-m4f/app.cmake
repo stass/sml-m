@@ -73,6 +73,7 @@ smlm_zephyr_with_serial(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_spi(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_pulses(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
+smlm_zephyr_with_messages(smlm_zephyr_dongle_ready)
 
 # The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
 # driver, which leaves programs the memory that a radio takes, and one with it.
@@ -94,6 +95,7 @@ foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_with_speaker(smlm_zephyr_${name} wave)
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
+smlm_zephyr_with_messages(smlm_zephyr_microbit_bluetooth)
 
 # The serial line's test on each board, which needs neither an engine nor a runner: over
 # one pad that both halves have, over a wire between two contacts, and beside the radio.

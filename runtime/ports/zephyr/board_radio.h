@@ -16,12 +16,20 @@
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 
 #include "bluetooth.h"
+#include "board_messages.h"
 #include "check.h"
+
+#ifdef SMLM_ZEPHYR_MESSAGES
+#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)	SMLM_MESSAGES_ENTRY(unit),
+#else
+#define	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)
+#endif
 
 #define	SMLM_ZEPHYR_RADIO_UNIT	{ .pin_count = 0, .check = smlm_bluetooth_check }
 #define	SMLM_ZEPHYR_RADIO_ENTRIES(unit)					\
 	SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(unit),			\
-	SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit),
+	SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit),			\
+	SMLM_ZEPHYR_MESSAGES_ENTRIES(unit)
 
 #else
 

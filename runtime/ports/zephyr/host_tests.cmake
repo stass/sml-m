@@ -1248,12 +1248,17 @@ set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
 function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
 	    ${smlm_zephyr_dir}/host/radio_script.c
+	    ${smlm_zephyr_dir}/host/messages_script.c
 	    ${smlm_zephyr_dir}/glue/bluetooth.c ${smlm_zephyr_dir}/bluetooth.c
+	    ${smlm_zephyr_dir}/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
 	    ${PROJECT_SOURCE_DIR}/test/bluetooth_bindings.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_MESSAGES)
 	target_link_libraries(${name} PRIVATE smlm_advertisement_vectors
 	    smlm_bluetooth_check_vectors smlm_phone_vectors
 	    smlm_advertisement smlmicro smlm_tables smlm_kinds Threads::Threads)
@@ -1273,6 +1278,26 @@ target_include_directories(zephyr_board_messages PRIVATE ${smlm_zephyr_dir}
 target_link_libraries(zephyr_board_messages PRIVATE smlm_unit smlmicro smlm_kinds
     smlm_tables)
 add_test(NAME zephyr_board_messages COMMAND zephyr_board_messages)
+# What is kept from the engine's thread, as the kernel says it, and a debt that nobody is
+# told of.
+foreach(row IN ITEMS zephyr_time_kept "zephyr_time_kept_seed_debt_untold|test_threads")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row name case)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_time_kept.c
+	    ${smlm_zephyr_dir}/glue/time_kept.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/time_kept.c)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TRACED)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${PROJECT_SOURCE_DIR}/ports/bluetooth
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	if(case)
+		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SEED_DEBT_UNTOLD)
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "FAIL ${case}: .*test_time_kept\\.c:[0-9]+")
+	endif()
+endforeach()
 # The radio in each board's table.
 foreach(board IN ITEMS nrf54l15 nrf52840dongle)
 	set(name zephyr_radio_${board})
@@ -1322,6 +1347,7 @@ foreach(row IN ITEMS
     "ZEPHYR_SEED_ROWS_LEFT|test_given_up|zephyr.row_count == 0|link"
     "ZEPHYR_SEED_CLOSES_AT_ONCE|test_given_up|closed with its timer running|link"
     "ZEPHYR_SEED_WAITS_FOR_PHONE|test_given_up|bluetooth_quiet|link"
+    "ZEPHYR_SEED_PHONE_HOLDS_MESSAGES|test_message_beside_mute_phone|messages_script.starts|link"
     "ZEPHYR_SEED_TELLS_BY_ITSELF|test_told|a sending that waits for a phone|link"
     "ZEPHYR_SEED_NO_TIMEOUT_TAKEN|test_link_without_end|phone_connected|link"
     "ZEPHYR_SEED_LONG_TIMEOUT_TAKEN|test_link_without_end|phone_connected|link"

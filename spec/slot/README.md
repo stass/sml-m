@@ -138,7 +138,7 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 - **The check is a line's first field,** since a line that names the board ends in text.
 - **A line's tag has one meaning on the port,** so `end` is spelled `publish` and the report's last line keeps `end`.
 - **The nRF52840's slot** is the same length at 0x76000, the start of the second image partition of Zephyr's map of the Dongle. The ranges it shares nothing with are the firmware's, Zephyr's storage and the delivered loader's; a block is a word of four bytes.
-- **The nRF52833's slot** lies at 0x50000, behind 320 KiB for the firmware, and its capacity is what is left below the storage partition of Zephyr's map of the micro:bit V2, 164 KiB. The flash has 512 KiB, so it is the one chip whose capacity is not 256.
+- **The nRF52833's slot** lies at 0x58000, behind 352 KiB for the firmware, and its capacity is what is left below the storage partition of Zephyr's map of the micro:bit V2, 132 KiB. The flash has 512 KiB, so it is the one chip whose capacity is not 256.
 - **A frame brings 384 bytes:** 24 write blocks of the nRF54L15 and 128 groups of base64, so only the last frame has padding. The largest load is then 396,140 characters with its answers, 4.0 s at the nRF54L15's 1,000,000 baud; what longer frames would save as measured is in design 28, "The rate".
 - **A data frame may be shorter than the most,** if it is whole write blocks or ends the image: the loader keeps no part of a block between frames.
 - **The refusal `memory` has no case,** since a frame's fields do not decide it.

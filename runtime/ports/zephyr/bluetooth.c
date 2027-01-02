@@ -577,8 +577,10 @@ smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
 		told = smlm_zephyr_bluetooth_tell(link, rows, bytes, count);
 		if (told != SMLM_ZEPHYR_TOLD_LATER)
 			return (told == SMLM_ZEPHYR_TOLD);
-		/* A phone that takes nothing holds up no message. */
+#ifndef SMLM_ZEPHYR_SEED_PHONE_HOLDS_MESSAGES
+		/* Seeded fault: without this, a phone that takes nothing holds up messages. */
 		(void)smlm_messages_work();
+#endif
 		smlm_zephyr_bluetooth_pause();
 	}
 }

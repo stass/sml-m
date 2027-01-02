@@ -29,6 +29,7 @@ typedef struct smlm_messages_counts {
 	uint32_t	packets;	/* starts that the radio says it did, */
 	uint32_t	untold;		/* and those whose end it did not tell */
 	uint32_t	refused;	/* starts that the radio refused */
+	uint32_t	stops;		/* of listening, for the time that was kept */
 	uint32_t	older;		/* heard: advertisements of the older form */
 	uint32_t	fates[SMLM_MESSAGE_FATES];	/* and of the longer one */
 } smlm_messages_counts_t;
@@ -73,7 +74,7 @@ smlm_device_configure_t	smlm_board_messages_configure;
  * How long the receiver is on, in units of 625 microseconds: a window of each interval,
  * whose end has it take the next of the three channels.  Without a window it is off.
  */
-void	smlm_messages_listen(uint16_t interval, uint16_t window);
+void	smlm_messages_listen(uint16_t interval, uint16_t window, bool is_bounded);
 
 smlm_messages_counts_t	smlm_messages_count(void);
 

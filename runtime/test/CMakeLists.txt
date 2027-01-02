@@ -3525,6 +3525,24 @@ foreach(seed_case IN ITEMS "noted_before_room|test_burst" "reset_keeps|test_rese
 	    "FAIL ${case}: .*messages_device\\.c:[0-9]+")
 endforeach()
 
+# The debt of time that is kept from the engine, with its seeded faults: a flood whose every
+# packet is damaged, which no thread is told of; and a start of the receiver that ends it.
+foreach(row IN ITEMS "test_time_kept"
+    "test_time_kept_seed_threads_alone|test_floods|THREADS_ALONE"
+    "test_time_kept_seed_start_spends|test_start_is_dear|START_SPENDS")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row name case seed)
+	add_executable(${name} time_kept.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/time_kept.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	if(case)
+		target_compile_definitions(${name} PRIVATE SMLM_TIME_KEPT_SEED_${seed})
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "FAIL ${case}: .*time_kept\\.c:[0-9]+")
+	endif()
+endforeach()
+
 # The codec of recorded speech against the blocks of others, with the promises of its
 # fuzz target (fuzz_speech.h) and its committed findings; and its seeded faults, each
 # written by speech_seeds.rb, which passes only if the named case fails.

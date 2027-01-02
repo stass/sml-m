@@ -452,7 +452,7 @@ class TestLoader < Minitest::Test
     assert_equal({ request: 23, begin: 98, data: 545, end: 26, clear: 24, opening: 149, expects: 35, refuses: 43,
                    result: 132 }, longest)
     assert_equal [[:nrf52833, 44], [:nrf52840, 44], [:nrf54l15, 48]], model.rows(:header_write).map { [_1.chip, _1.bytes] }
-    assert_equal [[:nrf52833, 254_040, 22_052], [:nrf52840, 396_140, 34_387], [:nrf54l15, 396_140, 3_961]],
+    assert_equal [[:nrf52833, 204_160, 17_722], [:nrf52840, 396_140, 34_387], [:nrf54l15, 396_140, 3_961]],
                  model.rows(:load_wire).map { [_1.chip, _1.characters, _1.ms] }.sort
   end
 end

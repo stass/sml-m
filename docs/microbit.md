@@ -361,6 +361,16 @@ With nothing wired, `examples/say_again` listens for four seconds, and then butt
 [Record what you say](language/recording.md) has the program and how long a recording may be. Nobody has tried it on a board
 yet.
 
+## A heart on somebody else's board
+
+Load `examples/hearts` onto two boards, press A on one, and a heart appears on the other for a second. It needs the
+firmware with Bluetooth, the second file, and nothing is paired: every micro:bit nearby that runs the program shows the
+heart. [Messages from board to board](language/radio.md) has the rest, and a program for an nRF52840 Dongle. Nobody has
+tried it on a board yet.
+
+- A micro:bit with MakeCode or MicroPython does not hear these messages.
+- Anybody nearby can hear them and send some. Put no secret in one.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:

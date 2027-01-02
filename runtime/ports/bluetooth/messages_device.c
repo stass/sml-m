@@ -215,7 +215,7 @@ static_assert(SMLM_KINDS_GREATEST_Packet_messages_group <= UINT8_MAX);
 
 /* No operation has an argument. */
 static uint64_t
-open_send(void *state, uint32_t first, uint32_t second, uint32_t third, smlm_lent_t *lent)
+open_message(void *state, uint32_t first, uint32_t second, uint32_t third, smlm_lent_t *lent)
 {
 	(void)first;
 	(void)second;
@@ -225,7 +225,7 @@ open_send(void *state, uint32_t first, uint32_t second, uint32_t third, smlm_len
 }
 
 static uint64_t
-open_take(void *state, uint32_t first, uint32_t second, uint32_t third, smlm_lent_t *lent)
+open_oldest(void *state, uint32_t first, uint32_t second, uint32_t third, smlm_lent_t *lent)
 {
 	(void)first;
 	(void)second;
@@ -242,8 +242,8 @@ smlm_kinds_calls_Packet_messages_t smlm_messages_calls = {
 
 smlm_kinds_scopes_Packet_messages_t smlm_messages_scopes = {
 	[SMLM_KINDS_OPERATION_Packet_messages_send] = {
-	    .open = open_send, .close = smlm_messages_accept,
+	    .open = open_message, .close = smlm_messages_accept,
 	    .discard = smlm_messages_discard },
 	[SMLM_KINDS_OPERATION_Packet_messages_take] = {
-	    .open = open_take, .close = smlm_messages_taken }
+	    .open = open_oldest, .close = smlm_messages_taken }
 };

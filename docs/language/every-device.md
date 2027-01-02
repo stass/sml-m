@@ -299,7 +299,8 @@ A message is bytes: its form, and behind it what the form has. The forms are 1, 
   `String.fromBytes`.
 - A watch tells of a message that came, and of room behind a `Busy`.
 - When the process ends, what it sent still goes out, and what came and was not taken is gone (`"drain"`).
-- **Boards:** none yet. The micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK are to have it, as `RADIO`.
+- **Boards:** the micro:bit V2 with the firmware that has Bluetooth, the nRF52840 Dongle and the nRF54L15-PDK, as `RADIO`.
+  No board has run a program with it yet.
 
 **Lesson:** [Messages from board to board](radio.md), with a library that makes the bytes.
 

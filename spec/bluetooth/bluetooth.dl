@@ -708,6 +708,10 @@ constant(name: :messages_out, value: 2).
 # The interval after which a listener takes the next of the three channels, in
 # units of 625 microseconds: 200 ms.
 constant(name: :listen_interval, value: 320).
+# What is kept from the engine's thread before the radio stops listening: a debt of
+# so many microseconds, which the time that passes pays off by one part in so many.
+constant(name: :kept_most_us, value: 1000).
+constant(name: :kept_shares, value: 4).
 
 text_constant(name: :message_identifier, value: "552a6c38d0ab45dc9e352019b9e953f3").
 

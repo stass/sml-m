@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# What the calls through pointers of the messages between boards reach in the engine's
+# thread (../arm-m/stack_targets.txt), beside stack_targets_bluetooth.txt.
+open_scope: open_message open_oldest
+close_scope: smlm_messages_accept smlm_messages_discard smlm_messages_taken
+reset_tranche: smlm_messages_reset
+smlm_reset_devices: smlm_messages_reset
+configure_devices: smlm_board_messages_configure
+smlm_start: smlm_board_messages_configure

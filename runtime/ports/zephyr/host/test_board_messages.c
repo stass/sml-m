@@ -28,8 +28,13 @@ enum {
 static struct {
 	uint64_t	now;
 	uint64_t	ends;		/* of the start that is on the air, or 0 */
-	bool		refuses_starts, refuses_listening, tells_nothing;
-	uint32_t	begins, lays, stops, deafs;
+	bool		refuses_starts, refuses_listening, refuses_hiding, tells_nothing;
+	bool		refuses_deafness;
+	uint32_t	begins, hides, lays, stops, deafs;
+	uint64_t	ordered;	/* when the last order came, */
+	uint64_t	nearest;	/* and the least time between two of a message */
+	uint32_t	owes_ms;
+	uint32_t	turn_ms;	/* that an order for listening takes */
 	uint64_t	starts[STARTS_MOST];
 	uint32_t	numbers[STARTS_MOST];	/* the message of each start */
 	uint32_t	start_count;
@@ -83,11 +88,41 @@ smlm_zephyr_messages_begin(void)
 	return (true);
 }
 
+static void
+note_order(void)
+{
+	if (radio.now - radio.ordered < radio.nearest)
+		radio.nearest = radio.now - radio.ordered;
+	radio.ordered = radio.now;
+}
+
+bool
+smlm_zephyr_messages_hide(void)
+{
+	if (radio.refuses_hiding)
+		return (false);
+	note_order();
+	radio.hides++;
+	return (true);
+}
+
+void
+smlm_zephyr_messages_end_counting(void)
+{
+}
+
+uint32_t
+smlm_zephyr_messages_owes_ms(void)
+{
+	return (radio.owes_ms);
+}
+
 bool
 smlm_zephyr_messages_lay(const uint8_t *data, uint32_t bytes)
 {
 	smlm_message_header_t header = { 0 };
 
+	note_order();
 	radio.lays++;
 	(void)smlm_message_read(data, bytes, &header);
 	radio.number = header.number;
@@ -99,6 +134,7 @@ smlm_zephyr_messages_start(void)
 {
 	if (radio.refuses_starts || radio.start_count == STARTS_MOST)
 		return (false);
+	note_order();
 	radio.numbers[radio.start_count] = radio.number;
 	radio.starts[radio.start_count++] = radio.now;
 	radio.ends = radio.now + AIR_MS;
@@ -117,6 +153,8 @@ smlm_zephyr_messages_listen(uint16_t interval, uint16_t window)
 {
 	if (radio.refuses_listening)
 		return (false);
+	radio.now += radio.turn_ms;
+	note_order();
 	radio.interval = interval;
 	radio.window = window;
 	return (true);
@@ -126,6 +164,10 @@ bool
 smlm_zephyr_messages_deaf(void)
 {
 	radio.deafs++;
+	if (radio.refuses_deafness)
+		return (false);
+	radio.now += radio.turn_ms;
+	note_order();
 	radio.window = 0;
 	return (true);
 }
@@ -147,6 +189,7 @@ begin(void)
 	memset(&radio, 0, sizeof(radio));
 	ready.signaled = 0;
 	radio.now = 1000;
+	radio.nearest = UINT64_MAX;
 	entry.configure(entry.state, &ready, &place, parameters, NULL, 0);
 	(void)smlm_messages_begin();
 }
@@ -300,7 +343,7 @@ test_one_end_untold(smlm_unit_t *unit)
 	begin();
 	radio.tells_nothing = true;
 	SMLM_CHECK(unit, send(false));
-	pass(20);
+	pass(24);
 	SMLM_CHECK_EQ(unit, radio.start_count, 1);
 	radio.ends = 0;
 	radio.tells_nothing = false;
@@ -324,6 +367,52 @@ test_holder_ends(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, 2);
 	SMLM_CHECK_EQ(unit, radio.numbers[0], radio.numbers[5]);
 	SMLM_CHECK(unit, radio.numbers[0] != radio.numbers[6]);
+}
+
+/* The orders of a message are no two in a row of the LEDs, which takes 3 ms. */
+static void
+test_orders_apart(smlm_unit_t *unit)
+{
+	begin();
+	SMLM_CHECK(unit, send(false));
+	pass(300);
+	SMLM_CHECK_EQ(unit, radio.start_count, SMLM_BLUETOOTH_MESSAGE_TIMES);
+	SMLM_CHECK(unit, radio.hides == 1 && radio.nearest >= 4);
+}
+
+/* No message goes out under the board's own address. */
+static void
+test_not_hidden(smlm_unit_t *unit)
+{
+	begin();
+	radio.refuses_hiding = true;
+	SMLM_CHECK(unit, send(false));
+	pass(SMLM_BLUETOOTH_MESSAGE_REFUSED_MS + 100);
+	SMLM_CHECK(unit, radio.start_count == 0 && radio.lays == 0);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().given_up, 1);
+}
+
+/* The receiver is off while too much was kept from the engine, and on again behind it. */
+static void
+test_owes(smlm_unit_t *unit)
+{
+	begin();
+	pass(10);
+	SMLM_CHECK(unit, radio.window > 0);
+	radio.owes_ms = 20;
+	pass(10);
+	SMLM_CHECK_EQ(unit, radio.window, 0);
+	SMLM_CHECK_EQ(unit, smlm_messages_count().stops, 1);
+	SMLM_CHECK(unit, smlm_messages_work() == radio.now + 20);
+	radio.owes_ms = 0;
+	pass(10);
+	SMLM_CHECK(unit, radio.window > 0);
+	/* For one who measures a flood without the bound. */
+	smlm_messages_listen(SMLM_BLUETOOTH_LISTEN_INTERVAL, SMLM_BLUETOOTH_LISTEN_INTERVAL,
+	    false);
+	radio.owes_ms = 20;
+	pass(10);
+	SMLM_CHECK(unit, radio.window > 0);
 }
 
 /* A board's table is refused whole for an entry without a place or a room for it. */
@@ -388,14 +477,54 @@ test_listening(smlm_unit_t *unit)
 	pass(SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
 	SMLM_CHECK_EQ(unit, radio.window, SMLM_BLUETOOTH_LISTEN_INTERVAL);
 	SMLM_CHECK_EQ(unit, radio.interval, SMLM_BLUETOOTH_LISTEN_INTERVAL);
-	smlm_messages_listen(80, 20);
+	smlm_messages_listen(80, 20, true);
 	pass(1);
 	SMLM_CHECK_EQ(unit, radio.deafs, 1);
 	SMLM_CHECK_EQ(unit, radio.window, 20);
-	smlm_messages_listen(80, 0);
+	smlm_messages_listen(80, 0, true);
 	pass(1);
 	SMLM_CHECK_EQ(unit, radio.deafs, 2);
 	SMLM_CHECK_EQ(unit, radio.window, 0);
+}
+
+/* A stop that is refused is tried again soon, also one for another way to listen. */
+static void
+test_stop_refused(smlm_unit_t *unit)
+{
+	begin();
+	pass(10);
+	radio.refuses_deafness = true;
+	radio.owes_ms = 20;
+	pass(5);
+	radio.refuses_deafness = false;
+	pass(2 * SMLM_BLUETOOTH_MESSAGE_PAUSE_MS);
+	SMLM_CHECK_EQ(unit, radio.window, 0);
+	radio.owes_ms = 0;
+	pass(10);
+	radio.refuses_deafness = true;
+	smlm_messages_listen(80, 20, true);
+	pass(5);
+	radio.refuses_deafness = false;
+	radio.owes_ms = 20;
+	pass(2 * SMLM_BLUETOOTH_MESSAGE_PAUSE_MS);
+	SMLM_CHECK_EQ(unit, radio.window, 0);
+}
+
+/* No order of a message follows at once on those for listening, which take a while. */
+static void
+test_orders_behind_listening(smlm_unit_t *unit)
+{
+	begin();
+	pass(10);
+	radio.turn_ms = 6;
+	radio.nearest = UINT64_MAX;
+	SMLM_CHECK(unit, send(false));
+	for (uint32_t i = 0; i < 20; i++) {
+		radio.owes_ms = i % 2 == 0 ? 5 : 0;
+		pass(20);
+	}
+	SMLM_CHECK_EQ(unit, smlm_messages_count().sent, 1);
+	SMLM_CHECK(unit, radio.nearest >= 4);
 }
 
 static void
@@ -447,8 +576,13 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_told_of_room),
 	SMLM_UNIT_CASE(test_no_radio),
 	SMLM_UNIT_CASE(test_entry),
+	SMLM_UNIT_CASE(test_orders_apart),
+	SMLM_UNIT_CASE(test_not_hidden),
+	SMLM_UNIT_CASE(test_owes),
 	SMLM_UNIT_CASE(test_host_again),
 	SMLM_UNIT_CASE(test_listening),
+	SMLM_UNIT_CASE(test_stop_refused),
+	SMLM_UNIT_CASE(test_orders_behind_listening),
 	SMLM_UNIT_CASE(test_heard),
 	SMLM_UNIT_CASE(test_nobody),
 };

@@ -12,6 +12,7 @@
  */
 
 #include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/hci.h>
 #include <zephyr/kernel.h>
 #include <zephyr/random/random.h>
 
@@ -34,19 +35,48 @@ sent(struct bt_le_ext_adv *which, struct bt_le_ext_adv_sent_info *info)
 }
 
 /*
- * One packet of 1 Mbit a second, which every Bluetooth of this form hears.  Without the
- * board's own address Zephyr draws another for each start.  The interval is between the
- * starts of one that goes on, which none does.
+ * One packet of 1 Mbit a second, which every Bluetooth of this form hears.  Zephyr is asked
+ * for the board's own address, which each message then replaces: left to itself it would
+ * draw another for each start, at the price of an order to the controller.  The interval is
+ * between the starts of one that goes on, which none does.
  */
 bool
 smlm_zephyr_messages_begin(void)
 {
 	static const struct bt_le_ext_adv_cb calls = { .sent = sent };
 	const struct bt_le_adv_param advertising = BT_LE_ADV_PARAM_INIT(
-	    BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_NO_2M, BT_GAP_ADV_FAST_INT_MIN_1,
-	    BT_GAP_ADV_FAST_INT_MAX_1, NULL);
+	    BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_NO_2M | BT_LE_ADV_OPT_USE_IDENTITY,
+	    BT_GAP_ADV_FAST_INT_MIN_1, BT_GAP_ADV_FAST_INT_MAX_1, NULL);
 
+	bt_addr_le_t own;
+	size_t count = 1;
+
+	/* To a board with an address for everybody a set's own would be refused in silence. */
+	bt_id_get(&own, &count);
+	if (count == 0 || own.type != BT_ADDR_LE_RANDOM)
+		return (false);
+	smlm_zephyr_messages_begin_counting();
 	return (bt_le_ext_adv_create(&advertising, &calls, &set) == 0);
+}
+
+/* Zephyr has no call for a set's address but the order itself. */
+bool
+smlm_zephyr_messages_hide(void)
+{
+	struct bt_hci_cp_le_set_adv_set_random_addr *order;
+	struct net_buf *buffer;
+	bt_addr_le_t drawn;
+	uint8_t handle;
+
+	if (bt_hci_get_adv_handle(set, &handle) != 0 || bt_addr_le_create_nrpa(&drawn) != 0)
+		return (false);
+	buffer = bt_hci_cmd_alloc(K_FOREVER);
+	if (buffer == NULL)
+		return (false);
+	order = net_buf_add(buffer, sizeof(*order));
+	order->handle = handle;
+	bt_addr_copy(&order->bdaddr, &drawn.a);
+	return (bt_hci_cmd_send_sync(BT_HCI_OP_LE_SET_ADV_SET_RANDOM_ADDR, buffer, NULL) == 0);
 }
 
 /* The data is one field, which Zephyr puts together again. */
@@ -99,7 +129,10 @@ smlm_zephyr_messages_listen(uint16_t interval, uint16_t window)
 		.window = window,
 	};
 
-	return (bt_le_scan_start(&receiver, heard) == 0);
+	if (bt_le_scan_start(&receiver, heard) != 0)
+		return (false);
+	smlm_zephyr_messages_begin_turn();
+	return (true);
 }
 
 bool

@@ -261,6 +261,15 @@ PLAYS = {
   # The other board says what it heard once more.
   "radio.md" => [
     says("hello", "hello", "hello"),
+    # A press is a heart to the other board, and its heart a second of light, where the pin is low.
+    does(hands: { 0 => [2, 3, 9999] }) do |acts|
+      heart = [1, *"heart".bytes]
+      levels = acts.levels(0)
+      if acts.sent(2) != [heart] then "it sends #{acts.sent(2)}"
+      elsif levels.map(&:last) != [true, false, true] then "the lamp is set #{levels}"
+      elsif !(levels[2][0] - levels[1][0]).between?(1000, 1030) then "it is lit #{levels}"
+      end
+    end,
     does do |acts|
       changes = ->(count) { [3, count, 0, 0, 0, *"changes".bytes] }
       sent = acts.sent(1).first(3)

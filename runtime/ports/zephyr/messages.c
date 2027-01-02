@@ -19,6 +19,7 @@
 static smlm_board_messages_t *held;
 static struct {
 	uint16_t	interval, window;	/* under the lock */
+	bool		is_bounded;
 } wanted;
 
 smlm_ready_t smlm_messages_ready;
@@ -26,17 +27,21 @@ smlm_ready_t smlm_messages_ready;
 /* A start takes some 15 ms, and a phone's or a stranger's packet holds it up for a few. */
 enum { TOLD_WITHIN_MS = 100 };
 
+/* Each order to the radio is a row of the LEDs behind the last one, and more. */
+enum { APART_MS = 4 };
+
 /*
  * How far the driver's thread is with the oldest message: none was begun while it has
  * no deadline, by which the radio has to take the next step of it.
  */
 static struct {
 	uint64_t	deadline;
-	uint64_t	began;		/* when Zephyr took its data, */
-	bool		laid;		/* which it has */
+	bool		hidden;		/* Zephyr has an address for it, */
+	bool		laid;		/* and its data, */
+	uint64_t	began;		/* which it took then */
 	uint32_t	starts, untold;	/* and those whose end was not told */
 	uint64_t	told_by;	/* the latest moment for that of the last one */
-	uint64_t	next;		/* the moment of the next start */
+	uint64_t	next;		/* the moment of the next order, if it has one */
 } sending;
 
 /* A start that Zephyr has not told the end of.  Its thread clears it. */
@@ -59,6 +64,7 @@ smlm_messages_hold(smlm_board_messages_t *place, smlm_ready_t *ready, uint8_t gr
 	__builtin_memset(place, 0, sizeof(*place));
 	smlm_messages_configure(&place->messages, ready, group);
 	wanted.interval = wanted.window = SMLM_BLUETOOTH_LISTEN_INTERVAL;
+	wanted.is_bounded = true;
 	held = place;
 }
 
@@ -74,9 +80,10 @@ smlm_board_messages_configure(void *state, smlm_ready_t *ready, void *storage,
 }
 
 void
-smlm_messages_listen(uint16_t interval, uint16_t window)
+smlm_messages_listen(uint16_t interval, uint16_t window, bool is_bounded)
 {
 	smlm_bluetooth_lock();
+	wanted.is_bounded = is_bounded;
 	wanted.interval = interval;
 	wanted.window = window;
 	smlm_bluetooth_unlock();
@@ -157,6 +164,8 @@ smlm_messages_begin(void)
 void
 smlm_messages_forget(void)
 {
+	if (held != NULL)
+		smlm_zephyr_messages_end_counting();
 	held = NULL;
 	smlm_messages_ready = (smlm_ready_t){ 0 };
 	__builtin_memset(&sending, 0, sizeof(sending));
@@ -176,11 +185,16 @@ hand_over(smlm_message_going_t *oldest)
 	return (smlm_zephyr_messages_lay(data, smlm_message_lay(&oldest->message, data)));
 }
 
+/* What is sent once has no time to keep orders apart. */
 static uint64_t
-next_moment(bool once)
+next_start(bool once, uint64_t now)
 {
-	return (once ? sending.began : sending.began +
-	    smlm_message_moment(sending.starts, smlm_zephyr_messages_chance()));
+	const uint64_t drawn = sending.began +
+	    smlm_message_moment(sending.starts, smlm_zephyr_messages_chance());
+
+	if (once)
+		return (now);
+	return (drawn > now + APART_MS ? drawn : now + APART_MS);
 }
 
 /* The radio has taken a step of the message, and has as long again for the next. */
@@ -237,19 +251,25 @@ go_on(smlm_message_going_t *oldest)
 		end_sending(sending.untold < sending.starts);
 		return (now);
 	}
-	if (sending.laid && now < sending.next)
+	if (now < sending.next)
 		return (sending.next);
-	if (!sending.laid && hand_over(oldest)) {
+	if (!sending.hidden && smlm_zephyr_messages_hide()) {
+		sending.hidden = true;
+		sending.next = oldest->once ? now : now + APART_MS;
+		note_step(now);
+		return (now);
+	}
+	if (sending.hidden && !sending.laid && hand_over(oldest)) {
 		sending.laid = true;
 		sending.began = now;
-		sending.next = next_moment(oldest->once);
+		sending.next = next_start(oldest->once, now);
 		note_step(now);
 		return (now);
 	}
 	if (sending.laid && start()) {
 		sending.starts++;
 		sending.told_by = now + TOLD_WITHIN_MS;
-		sending.next = next_moment(oldest->once);
+		sending.next = next_start(oldest->once, now);
 		note_step(now);
 		return (now);
 	}
@@ -275,33 +295,56 @@ send_messages(void)
 	return (UINT64_MAX);
 }
 
-/* Has the receiver be on as it is wanted, and answers when to try again. */
+/* The message on its way waits behind what was just ordered as behind an order of its own. */
+static void
+put_off_order(void)
+{
+	const uint64_t next = smlm_zephyr_uptime_ms() + APART_MS;
+
+	if (sending.next < next)
+		sending.next = next;
+}
+
+/*
+ * Has the receiver be on as it is wanted, and off while too much is kept from the engine's
+ * thread, and answers when to look again.
+ */
 static uint64_t
 see_to_listening(void)
 {
+	const uint64_t now = smlm_zephyr_uptime_ms();
+	uint32_t owes_ms = smlm_zephyr_messages_owes_ms();
 	uint16_t interval, window;
-	bool done;
+	uint64_t paid;
+	bool is_deaf, done;
 
 	smlm_bluetooth_lock();
+	if (!wanted.is_bounded)
+		owes_ms = 0;
 	interval = wanted.interval;
-	window = wanted.window;
+	window = owes_ms > 0 ? 0 : wanted.window;
 	smlm_bluetooth_unlock();
+	paid = owes_ms > 0 ? now + owes_ms : UINT64_MAX;
 	if (interval == listening.interval && window == listening.window)
-		return (UINT64_MAX);
-	if (smlm_zephyr_uptime_ms() < listening.again)
+		return (paid);
+	if (now < listening.again)
 		return (listening.again);
-	done = listening.window == 0 || smlm_zephyr_messages_deaf();
-	if (done) {
+	is_deaf = listening.window == 0 || smlm_zephyr_messages_deaf();
+	if (is_deaf)
 		listening.window = 0;
-		done = window == 0 || smlm_zephyr_messages_listen(interval, window);
-	}
+	done = is_deaf && (window == 0 || smlm_zephyr_messages_listen(interval, window));
+	put_off_order();
 	if (!done) {
-		listening.again = smlm_zephyr_uptime_ms() + SMLM_BLUETOOTH_UPDATE_PAUSE_MS;
+		/* A receiver that is to be off and is not costs more with each packet. */
+		listening.again = now + (is_deaf ? SMLM_BLUETOOTH_UPDATE_PAUSE_MS :
+		    SMLM_BLUETOOTH_MESSAGE_PAUSE_MS);
 		return (listening.again);
 	}
+	if (window == 0 && owes_ms > 0)
+		add_to(&held->counts.stops, 1);
 	listening.interval = interval;
 	listening.window = window;
-	return (UINT64_MAX);
+	return (paid);
 }
 
 void

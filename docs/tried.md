@@ -54,6 +54,7 @@ mean that it fails: nobody has looked. If you try something, please tell us what
 | `gaps` | not tried | | |
 | `gps` | not tried | | |
 | `heart` | BBC micro:bit V2 | It ran | `records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0` |
+| `hearts` | not tried | | |
 | `joystick` | Raspberry Pi Pico W | A kit's joystick moves the dot on the kit's SSD1306, by hand and eye | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@64180e5` |
 | `keyboard` | not tried | An earlier form said a line that was typed on a T-Deck Plus; this one waits by `Keyboard.key`, which has run on no board | |
 | `knob` | Raspberry Pi Pico W | A kit's servo followed the knob, and was still while nobody turned it, by eye. The program was `steady.sml` of the record, not the example: it takes the mean of 16 readings, turns for more than 2 degrees and stays from 10 to 170. The example, which goes a quarter of the way at each look and from 0 to 180, was not run on a board | `records:measurements/2027-01-01-the-kit-on-the-pico-wh.md@6855942` |

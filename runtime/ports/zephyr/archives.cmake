@@ -185,7 +185,8 @@ endfunction()
 function(smlm_zephyr_with_messages target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/messages.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages_device.c
-	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c)
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/messages.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/time_kept.c)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_MESSAGES)
 endfunction()
 # The test of messages between two boards, which needs neither an engine nor a runner: the
@@ -271,6 +272,7 @@ smlm_zephyr_with_temperature(smlm_zephyr_ready)
 smlm_zephyr_with_spi(smlm_zephyr_ready)
 smlm_zephyr_with_pulses(smlm_zephyr_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_ready)
+smlm_zephyr_with_messages(smlm_zephyr_ready)
 
 # The ready-made firmware of a chip whose loader is in its ROM: the archive's name, the
 # board's by the identity line, and the board's sources.  The emulated board has two; the

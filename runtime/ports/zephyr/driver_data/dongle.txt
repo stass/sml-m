@@ -13,7 +13,9 @@ firmware         -  zephyr/*
 firmware         -  modules/hal_nordic/*
 firmware         -  modules/mbedtls/*
 
-bluetooth     2581  bluetooth.c
+bluetooth     2597  bluetooth.c
+messages        82  messages.c
+messages        42  time_kept.c
 inputs         256  input_driver.c
 pins            24  pins.c
 pwm            216  pwm.c

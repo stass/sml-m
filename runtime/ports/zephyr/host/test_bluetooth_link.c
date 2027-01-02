@@ -16,6 +16,8 @@
 
 #include <string.h>
 
+#include "board_messages.h"
+#include "messages_script.h"
 #include "radio_script.h"
 #include "smlm_advertisement_vectors.h"
 #include "smlm_bluetooth_check_vectors.h"
@@ -493,6 +495,36 @@ test_sending_waits_long(uint32_t gives_up)
 		CHECK(zephyr.told_count == 0);
 	else
 		CHECK(told_last(0, 1, 0, "a"));
+}
+
+/* While a phone keeps every buffer, a message goes out as if there were no phone. */
+static void
+test_message_beside_mute_phone(uint32_t unused)
+{
+	static smlm_board_messages_t place;
+	static smlm_ready_t ready;
+	smlm_lent_t lent;
+
+	(void)unused;
+	smlm_messages_hold(&place, &ready, 0);
+	meet();
+	CHECK(messages_script.listens);
+	phone_subscribes(0, true);
+	zephyr.sending_waits = zephyr.phone_is_mute = true;
+	writes(0, "a");
+	CHECK(zephyr.held);
+	CHECK(smlm_messages_lend_room(&place.messages, &lent));
+	lent.room[0] = SMLM_BLUETOOTH_MESSAGE_FORM_TEXT;
+	smlm_messages_accept(&place.messages, 1);
+	for (uint32_t i = 0; i < 30; i++) {
+		pass(CONFIG_SYS_CLOCK_TICKS_PER_SEC / 100);
+		let_driver_run();
+	}
+	CHECK(zephyr.held && zephyr.told_count == 0);
+	CHECK(messages_script.starts == SMLM_BLUETOOTH_MESSAGE_TIMES);
+	zephyr.phone_is_mute = false;
+	let_driver_run();
+	CHECK(told_last(0, 1, 0, "a"));
 }
 
 /* For a value that is longer than the link's packets no buffer is waited for. */
@@ -1002,6 +1034,7 @@ static const case_t cases[] = {
 	{ "test_told_refused", test_told_refused, 1 },
 	{ "test_changed_while_sending", test_changed_while_sending, 4 },
 	{ "test_sending_waits_long", test_sending_waits_long, 2 },
+	{ "test_message_beside_mute_phone", test_message_beside_mute_phone, 1 },
 	{ "test_packets_too_short", test_packets_too_short, 1 },
 	{ "test_leaves_while_sending", test_leaves_while_sending, 1 },
 	{ "test_leaves_at_each_step", test_leaves_at_each_step, 12 },

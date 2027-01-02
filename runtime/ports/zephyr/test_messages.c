@@ -35,6 +35,7 @@ static const char commands[] =
     "h heart  1-9 so many runs of 300 hearts, a minute each  t a heart each second\r\n"
     "p 1000 full packets, each once, as fast as they go  s stop sending  z counts from 0\r\n"
     "listening: a always  b half of each 50 ms  c a quarter  d never\r\n"
+    "its bound: e as the firmware has it  f none\r\n"
     "v lets a phone connect, for the time of the radio's turn\r\n";
 
 /* What is to be sent: so many hearts, or full packets that go out once. */
@@ -55,6 +56,7 @@ static smlm_ready_t ready;
 
 static uint32_t heard_hearts;
 static uint32_t listens_percent = 100;
+static bool is_bounded = true;
 static smlm_messages_counts_t zero;	/* the radio's counts where ours began */
 
 static smlm_test_light_t light;
@@ -237,10 +239,10 @@ listen(uint32_t percent)
 	listens_percent = percent;
 	if (percent == 100)
 		smlm_messages_listen(SMLM_BLUETOOTH_LISTEN_INTERVAL,
-		    SMLM_BLUETOOTH_LISTEN_INTERVAL);
+		    SMLM_BLUETOOTH_LISTEN_INTERVAL, is_bounded);
 	else
 		smlm_messages_listen(FIFTY_MS_UNITS,
-		    (uint16_t)(FIFTY_MS_UNITS * percent / 100));
+		    (uint16_t)(FIFTY_MS_UNITS * percent / 100), is_bounded);
 }
 
 static void
@@ -281,6 +283,11 @@ obey(int32_t typed)
 		break;
 	case 'd':
 		listen(0);
+		break;
+	case 'e':
+	case 'f':
+		is_bounded = typed == 'e';
+		listen(listens_percent);
 		break;
 	default:
 		smlm_test_say(commands);
@@ -335,7 +342,8 @@ say_second(uint32_t seconds)
 	say_field(" others=", fates[SMLM_MESSAGE_NONE]);
 	say_field(" older=", now.older - zero.older);
 	say_field(" kept: listens=", listens_percent);
-	smlm_test_say("%");
+	smlm_test_say(is_bounded ? "% bounded stops=" : "% unbounded stops=");
+	smlm_test_say_number(now.stops - zero.stops);
 	say_kept(&second);
 	say_field(" turn=", smlm_test_turn_us());
 	say_field("/", smlm_test_turn_most_us());
@@ -357,7 +365,7 @@ end_second(void)
 	second = (kept_t){ 0 };
 	if (++minute_seconds == 60) {
 		say_field("MINUTE, listens=", listens_percent);
-		smlm_test_say("%");
+		smlm_test_say(is_bounded ? "% bounded" : "% unbounded");
 		say_kept(&minute);
 		smlm_test_say("\r\n");
 		minute = (kept_t){ 0 };

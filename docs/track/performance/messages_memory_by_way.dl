@@ -1,4 +1,5 @@
 item(id: :messages_memory_by_way, title: "What messages between boards take of the micro:bit's memory is computed from small firmwares", severity: :medium) {
+  closed(as: :done, note: "The ready-made firmware with messages, its arena 82 KiB, is linked at 128,616 bytes of RAM and 332,120 of flash: 2,456 bytes are left, more than the 1.5 KB that the Makefile keeps, since what was heard and waits lies in the arena. The idea no_cipher_for_links is in messages_ram_without_cipher").
   serves(criterion: "0.1: every part of the micro:bit").
   body(text: """
     Built on 1 January 2027, Zephyr v4.5.0 of the build's pins, its GNU toolchain 14.2, for
@@ -31,5 +32,4 @@ item(id: :messages_memory_by_way, title: "What messages between boards take of t
     board's next drivers, and 4,132 bytes of flash. 81 KiB keep that rule. The build of a ready-made
     firmware with messages also needs the driver's line in the list of memory figures.
   """).
-  idea(name: :no_cipher_for_links, claim: "Without the link's encryption, which a firmware that pairs with nobody cannot use, the coded range and two procedures of a link, 5 KB of flash and 440 bytes of RAM are free and every phone connects as before; the phones of the lamp's page settle it", verdict: :untested, evidence: "Built: 119,044 bytes of flash and 30,680 of RAM. No phone was tried.").
 }

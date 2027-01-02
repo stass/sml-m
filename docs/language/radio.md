@@ -33,6 +33,48 @@ seen yet, or `NONE`. It never waits, so a program looks often and does other thi
 **Tried:** the programs of this page were run beside a made-up radio. What they stand on, the messages themselves, was
 sent between a micro:bit V2 and an nRF52840 Dongle. No board has run the programs yet.
 
+## A heart on the other board
+
+Load [`examples/hearts`](../../examples/hearts/hearts.sml) onto two micro:bits. Press A on one, and a heart appears for a second
+on the other. Its project file has the lines of the LEDs, and these:
+
+```toml
+libraries = ["grid", "radio", "button"]
+
+[devices]
+radio = "RADIO"
+a = { at = "A", pull = "up" }
+```
+
+A board with one LED takes part with this program. On the nRF52840 Dongle the button is the white one, and the green light
+is on while its pin is low:
+
+```toml
+libraries = ["radio", "button"]
+
+[devices]
+radio = "RADIO"
+button = { at = "SW1", pull = "up" }
+lamp = { at = "LD1", end = "high" }
+```
+
+```sml
+fun light (lamp, isOn) = Pin.set (lamp, not isOn)
+
+fun run (radio, button, lamp, finger) =
+  let val finger = Button.step (finger, Button.down button) in
+    if Button.pressed finger then Radio.send (radio, "heart") else ();
+    case Radio.heard radio of
+      SOME (Radio.Text "heart") =>
+        (light (lamp, true); Process.sleep (Time.fromSeconds 1); light (lamp, false))
+    | _ => Process.sleep (Time.fromMilliseconds 10);
+    run (radio, button, lamp, finger)
+  end
+
+fun main {radio : Radio.radio, button : Pin.input, lamp : Pin.output} =
+  (light (lamp, false); run (radio, button, lamp, Button.released))
+```
+
 ## What can be said
 
 | You write | The others get |
@@ -101,7 +143,8 @@ behind it, so the `_` has to be there.
 
 ## Which boards
 
-The BBC micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK are to have `RADIO`. No ready-made firmware has it yet.
+The BBC micro:bit V2, with the firmware that has Bluetooth, the nRF52840 Dongle and the nRF54L15-PDK, each with its ready-made
+firmware. They understand each other.
 
 A micro:bit with MakeCode or MicroPython does not hear these messages, and you do not hear its: those speak a radio of
 their own. A phone hears them only with an app for it, and we have none.

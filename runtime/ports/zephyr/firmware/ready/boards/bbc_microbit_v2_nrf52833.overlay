@@ -154,13 +154,13 @@ smlm_console: &uart0 {
 		slot0_partition: partition@0 {
 			compatible = "zephyr,mapped-partition";
 			label = "image-0";
-			reg = <0x0 0x50000>;
+			reg = <0x0 0x58000>;
 		};
 
-		slot1_partition: partition@50000 {
+		slot1_partition: partition@58000 {
 			compatible = "zephyr,mapped-partition";
 			label = "image-1";
-			reg = <0x50000 0x2a000>;
+			reg = <0x58000 0x22000>;
 		};
 	};
 };

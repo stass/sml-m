@@ -437,6 +437,19 @@ desk.caught("a row twice as long", "heart", program: still, pace: 1,
 desk.caught("a picture upside down", "heart", program: still, pace: 1,
             library: { "grid" => { "side * side - 1 - y * side - x" => "y * side + x" } }, &steady)
 
+# A press of A is a heart to the other board, whose own, as the answer of the runners' is,
+# stays for a second: 0 button, 1 radio.
+sends_hearts = lambda do |acts|
+  pictures = acts.led_pictures(**LEDS).map(&:first)
+  seen = pictures.chunk_while { |one, next_one| one == next_one }.map(&:first)
+  if acts.sent(1) != [[1, *"heart".bytes]] then "it sends #{acts.sent(1)}"
+  elsif seen.last(2) != [HEART, HEART.map { |row| row.tr("1", "0") }] then "it shows #{seen}"
+  end
+end
+by_a_press = { hands: { 0 => [2, 3, 9999] }, pace: 1, lines: 12_000 }
+desk.holds("hearts", **by_a_press, &sends_hearts)
+desk.caught("a heart that stays", "hearts", program: { "; show dark" => "" }, **by_a_press, &sends_hearts)
+
 # The heart as it is kept.
 leaves_a_heart = ->(acts) { Pictures.against("heart", acts.led_pictures(**LEDS).last&.first || []) }
 desk.holds("heart", program: still, pace: 1, &leaves_a_heart)

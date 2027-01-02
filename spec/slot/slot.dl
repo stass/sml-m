@@ -89,7 +89,7 @@ chip(name: :nrf54l15, flash_base: 0, flash_bytes: 1560576, erase_bytes: 4096,
 chip(name: :nrf52840, flash_base: 0, flash_bytes: 1048576, erase_bytes: 4096,
      erase: :command, write_bytes: 4, slot_offset: 483328, capacity: 262144).
 chip(name: :nrf52833, flash_base: 0, flash_bytes: 524288, erase_bytes: 4096,
-     erase: :command, write_bytes: 4, slot_offset: 327680, capacity: 167936).
+     erase: :command, write_bytes: 4, slot_offset: 360448, capacity: 135168).
 chip(name: :esp32s3, flash_base: 0, flash_bytes: 8388608, erase_bytes: 4096,
      erase: :command, write_bytes: 256, slot_offset: 1048576, capacity: 262144).
 
@@ -143,7 +143,7 @@ kept_range(chip: :nrf54l15, name: :storage, offset: 1523712, bytes: 36864).
 kept_range(chip: :nrf52840, name: :firmware, offset: 0, bytes: 483328).
 kept_range(chip: :nrf52840, name: :storage, offset: 901120, bytes: 16384).
 kept_range(chip: :nrf52840, name: :loader, offset: 917504, bytes: 131072).
-kept_range(chip: :nrf52833, name: :firmware, offset: 0, bytes: 327680).
+kept_range(chip: :nrf52833, name: :firmware, offset: 0, bytes: 360448).
 kept_range(chip: :nrf52833, name: :storage, offset: 499712, bytes: 24576).
 kept_range(chip: :rp2040, name: :bluetooth, offset: 2088960, bytes: 8192).
 

@@ -283,7 +283,7 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_include_directories(
 		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
 		if(CONFIG_SMLMICRO_MESSAGES)
-			zephyr_library_sources(glue/messages.c)
+			zephyr_library_sources(glue/messages.c glue/time_kept.c)
 		endif()
 		if(SMLMICRO_SEED_CLOSES_AT_ONCE)
 			set_property(SOURCE glue/bluetooth.c APPEND PROPERTY
