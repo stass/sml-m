@@ -1,0 +1,13 @@
+item(id: :tdeck_bluetooth_library, title: "The T-Deck's Bluetooth needs a library of Espressif's without source", severity: :low) {
+  tag(name: :question).
+  body(text: """
+    The ESP32-S3's controller comes as a library without source, which design 33 leaves out of the
+    firmware. Zephyr's driver of it states the longer advertisements for this chip, so the T-Deck
+    could hear and send the messages of design 53. Two uses, to be answered apart:
+    1. On the desk alone, once: a firmware of Zephyr's own samples with that library on the owner's
+       T-Deck, to see that another maker's controller reads what ours sends. Nothing is published.
+    2. In the T-Deck's ready-made firmware, behind 0.1: its license, its memory and its start were not
+       read.
+  """).
+  asks(question: "May Espressif's Bluetooth library, which has no source, be linked into a test firmware for your T-Deck, on the desk alone, to check our messages against another maker's radio? Recommended: yes; whether the T-Deck's own firmware ever has it is asked behind 0.1.").
+}

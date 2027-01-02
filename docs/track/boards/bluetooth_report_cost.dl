@@ -1,0 +1,17 @@
+item(id: :bluetooth_report_cost, title: "That listening to Bluetooth takes a bounded share of the processor is promised and has no mechanism that was seen to hold", severity: :high) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  tag(name: :security).
+  body(text: """
+    A board that names RADIO listens, and Zephyr's controller and host work on everything in the air in
+    handlers and threads above the engine, before the driver can drop it, and on damaged, cut and
+    partial advertisements without telling the driver at all (ll_sw/nordic/lll/lll_scan.c lines 709 to
+    738, host/scan.c lines 993 to 1050 of v4.5.0). Design 53, "A flood", promises a quarter of the
+    processor at the most and a millisecond of a row of the LEDs. A count of reports cannot keep that.
+    Plan row I1.3 measures on the micro:bit what the engine loses, in all and in one piece, under a
+    minute each of whole, damaged and partial packets without a pause from the nRF52840 Dongle, and in a
+    room of phones; what stopping and starting to listen costs; and picks between the two ways below.
+    Until one holds, no ready-made firmware offers RADIO.
+  """).
+  idea(name: :bound_by_lost_time, claim: "The engine's own loss of time, looked at every 50 ms from a clock that stands above Zephyr's threads, is seen cheaply enough to stop listening on it before the share is passed; the three floods settle it", verdict: :untested, evidence: "").
+  idea(name: :listen_less, claim: "A receiver that is on for a part of each 50 ms bounds the work by the hardware; it loses packets in proportion, which the repeats of a text bear and two rounds of a voice do not without a third; the measured cost settles which part is enough", verdict: :untested, evidence: "").
+}

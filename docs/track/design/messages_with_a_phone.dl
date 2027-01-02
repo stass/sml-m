@@ -1,0 +1,12 @@
+item(id: :messages_with_a_phone, title: "A phone or a page that hears and sends the messages between boards", severity: :low) {
+  body(text: """
+    Design 53, "A phone": an app on Android can hear and send the messages where its chip has the
+    longer advertisements; an app on an iPhone can hear them where the phone has the feature, and send
+    none; a page with Web Bluetooth hears none without a switch. So in 0.1 a phone takes part through
+    a board: it writes a characteristic, and the program sends that on.
+    Later, in order of what it costs: a page of the site that connects to one board, writes texts and
+    shows what the board heard; the same with a voice, which needs a characteristic longer than 20
+    bytes or a stream (design 31, "Left out of 0.1"); an app. Each is the owner's to want.
+  """).
+  tag(name: :design).
+}

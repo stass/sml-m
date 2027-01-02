@@ -1,0 +1,13 @@
+item(id: :group_with_a_key, title: "A group of boards with a word that locks others out", severity: :medium) {
+  body(text: """
+    The messages between boards have no secret (design 53, "Security"): everybody near hears a voice
+    and can say one. Bluetooth has a field for encrypted data in an advertisement, and the pinned
+    Zephyr the functions for it: a key of 16 bytes with 8 beside it, and eleven bytes more in each packet, which fit.
+    A line of the project file, key = "...", and no change of a program. To decide then: how a word
+    becomes a key, since a short word can be guessed from one packet that was heard; how a board
+    knows an old message that is sent again, behind a start too; what a board says that hears a group
+    whose word it has not; and what it costs in flash, since the micro:bit's firmware leaves out the
+    cipher of the table's digest. Behind 0.1 and recommended as the first thing there, for schools.
+  """).
+  tag(name: :design).
+}

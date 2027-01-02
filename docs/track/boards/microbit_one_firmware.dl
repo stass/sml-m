@@ -18,13 +18,15 @@ item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmwa
     unstated and admits a stated heap of up to about 97 KB. It costs the second file in every
     release, its tests, and a line on the board's page that says which to take.
 
-    Since then the makers' radio joined 0.1 (the owner, 1 January 2027). It and Bluetooth cannot
-    share the chip's radio (design 53, "Beside Bluetooth"), so it lives in the firmware without
-    Bluetooth, and one file with Bluetooth alone would drop it. Recommended now: both files, and
-    the page offers the one without Bluetooth first, since it has the messages between boards and
-    the larger memory.
+    Since then messages between boards joined 0.1, first by the makers' own radio, which cannot be
+    beside Bluetooth, and then by Bluetooth (the owner, 1 January 2027; design 53). So the file with
+    Bluetooth has everything that the board can do, and the other has memory alone. With messages in
+    it the first leaves 82 KiB in the place of 86 (computed, messages_memory_by_way): a heap of about
+    68 KB for a program of one process, where the other gives its 84, and ten seconds of speech
+    where the other has fifteen. Recommended now: one file, with Bluetooth. The other can still be
+    built from the repository.
 
     Design 36 builds both until this is answered.
     """).
-  asks(question: "Does the BBC micro:bit V2 keep two firmware files, now that the makers' radio is in the one without Bluetooth and cannot be beside Bluetooth? Recommended: yes, both, with the one without Bluetooth offered first.").
+  asks(question: "Does the micro:bit V2 have one firmware file, with Bluetooth, now that messages between boards go by Bluetooth too? Lost: 16 KB of heap for a program that states nothing, stated heaps above about 68 KB, programs of about five processes and more that state nothing, and five of fifteen seconds of speech. Gained: no choice between two files before the first program. Recommended: yes, one.").
 }

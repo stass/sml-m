@@ -8,17 +8,17 @@ item(id: :microbit_words_of_the_parts, title: "The words of a program for the mi
     2. Microphone.record (microphone, 4000), in thousandths of a second as Sound.tone has them,
        answers a sound that Sound.play plays; recordWhile ends it sooner.
     3. RADIO, with Radio.send (radio, "heart"), sendNumber, sendNamed, and Radio.heard, which
-       answers SOME (Radio.Text "heart"), Number, Named, Other, or NONE. MakeCode's form is the
-       one that send uses; Radio.sendToPython is for a board with MicroPython, which reads no
-       other. group, channel and power stand in the device's line, as both makers number them.
+       answers SOME (Radio.Text "heart"), Number, Named, or NONE. The line may state a group. It is
+       Bluetooth now, and the words are as they were; gone are sendToPython, Other, channel and
+       power, which were the makers' radio's.
     4. LOGO and TOUCH0, TOUCH1, TOUCH2 with Touch.down, which the library button takes as it
        takes Button.down.
     5. Compass.start (motion, magnet) and Compass.heading, which is NONE until the board was
        turned every way.
     6. Grid.scanWithLight in the place of Grid.scan, and Grid.light, SOME of 0 to 255.
     7. Voice.send (radio, recording) and Voice.heard (radio, 4000), which answers SOME sound once a
-       whole message came and NONE while none begins; the program's field is a Voice.radio, and
-       such a program sends no texts to MakeCode.
+       message came and NONE while none is there; the program's field is a Voice.radio, and a
+       program may have a Radio.radio beside it.
   """).
-  asks(question: "Are the words of design 53 yours: MICROPHONE with waitFor, loudness (decibels), record and recordWhile; RADIO with send, sendNumber, sendNamed, sendToPython and heard; LOGO and TOUCH0 to TOUCH2 with Touch.down; Compass.start and heading; Grid.scanWithLight and light; Voice.send and heard? Recommended: yes to all seven.").
+  asks(question: "Are the words of design 53 yours: MICROPHONE with waitFor, loudness (decibels), record and recordWhile; RADIO with send, sendNumber, sendNamed and heard; LOGO and TOUCH0 to TOUCH2 with Touch.down; Compass.start and heading; Grid.scanWithLight and light; Voice.send and heard? Recommended: yes to all seven.").
 }

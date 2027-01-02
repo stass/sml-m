@@ -3,7 +3,7 @@
 ## Decisions every reader needs
 
 - **The board is the nRF52840 Dongle's core with the nRF54L15-PDK's way in.** It runs under Zephyr alone (section 30), links the archive for the Cortex-M4F (section 32), and is loaded by `smlm run` over the serial port of its second chip (section 28).
-- **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB where a board has them, and Zephyr's Bluetooth takes about 30. They do not fit together, so beside the radio such a program runs with the heap that the board has left, about 72 KB of 84 (section 12, "What a board gives a shared heap"). The board has two firmwares: one without the radio, in which such a program has all of its heap, and one with it.
+- **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB where a board has them, and Zephyr's Bluetooth takes about 30. They do not fit together, so beside the radio such a program runs with the heap that the board has left, about 68 KB of 84 (section 12, "What a board gives a shared heap"). The firmware with Bluetooth is the one that this board is for: it has the phone and the messages between boards. One without it is built as well, with more memory; that it ends, and with it a choice before the first program, is recommended and the owner's to say ("Memory").
 - **A firmware is a file that a person drags onto the board's drive.** The second chip erases the whole flash and writes it. No tool is needed, and nothing of ours can shut that way.
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
 - **The board has two I2C buses**, each with a controller of its own: `I2C` on the two contacts that its pinout gives to one, and the one inside the board, with the motion sensor, under a name of its own that admits the sensors' addresses alone ("The I2C buses").
@@ -235,25 +235,32 @@ A firmware is linked with a fixed arena for the engine, which was the most that 
 | | Without the radio | With it |
 |---|---|---|
 | RAM | 128 | 128 |
-| Zephyr, the port and the console | 15.6 | 40.4 |
-| The engine's arena | 111 | 86 |
-| Nobody's | 1.4 | 1.6 |
-| Flash of the firmware | 195 | 302 |
-| A program's image, at most | 164 | 164 |
+| Zephyr, the port and the console | 15.6 | 43.7 |
+| The engine's arena | 111 | 82 |
+| Nobody's | 1.4 | 2.3 |
+| Flash of the firmware, without the drivers of section 53 | 195 | 311 |
+| A program's image, at most | 132 | 132 |
+
+**The firmware with the radio hears and sends messages too** (section 53), which takes 3.4 KB of RAM and 9 KB of flash more than one that only serves a phone. By themselves they would take 8.2 and 28. The rest is paid by two things that this board's firmware does without:
+
+- *The digest of Bluetooth's table*, which needs a cipher and a heap for it, as on the Bangle.js 2 (section 40). A phone that is not paired then reads the table anew at each connection, which Bluetooth asks of it where the table can change (section 31), in the place of a comparison.
+- *The controller's code for speed.* It is built for size. Its turn-around is measured on this board before that is believed (tracker `radio_turnaround_on_nrf52`).
+
+The figures of the column are the difference of two small firmwares, added to what the linked one without messages has; the first row of the plan replaces them (tracker `messages_memory_by_way`).
 
 A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").
 
 **In the 111 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables under 1 KB (section 16), which fits: it has its whole share, 84,480 bytes of heap. The largest program that states none, with nine processes, needs about 116 KB, and its shares are the least heap already, so it does not fit and states its heaps.
 
-**In the 86 KiB.** A program of one process gets a heap of about 72 KB, one of three about 19 KB each, and one of four about 12 KB each. With five the least heap of each fits barely; from six on it does not, and the program states its heaps. `smlm run` says what the board gave when the program runs out of it.
+**In the 82 KiB.** A program of one process gets a heap of about 68 KB, one of three about 17 KB each, and one of four about 11 KB each. At about five the least heap of each no longer fits; it depends on their stacks and mailboxes, and the loader says it. Such a program states its heaps. `smlm run` says what the board gave when the program runs out of it.
 
-**A stated heap** is reserved as stated or refused: the firmware without the radio admits one of up to about 97 KB for a program of one process, and the one with it up to about 72 KB.
+**A stated heap** is reserved as stated or refused: the firmware without the radio admits one of up to about 97 KB for a program of one process, and the one with it up to about 68 KB.
 
 **The least that runs** is small: `blink` runs in an arena of 8 KiB with a stack of 1 KB and a heap of 2 KB, both stated (section 16).
 
 **A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the least heap; `smlm run` says so, and what may help (section 28). Nothing on the board changes but the slot.
 
-**Which firmware is on the board** a program finds out by its needs. In the firmware without the radio, a program that asks for `BLUETOOTH` is refused as for any name that the board does not have.
+**Which firmware is on the board** a program finds out by its needs. In the firmware without the radio, a program that asks for `BLUETOOTH` or `RADIO` is refused as for any name that the board does not have.
 
 Of the examples in the repository:
 
@@ -267,13 +274,15 @@ Of the examples in the repository:
 | `lamp` | With the radio, with `led = "P0"` and an LED wired there |
 | `rgb_lamp` | With the radio, with an LED of three colors at `P0`, `P1` and `P2`, and no tune beside it |
 
-**What the firmware without the radio is for.** The firmware with the radio runs the examples and the programs of a few processes that state nothing, with less heap. It does not run everything that the other runs: a stated heap above about 72 KB and up to about 97, a program of more than about five processes that states nothing, and one whose sizes beside the heap pass what the 86 KiB hold fit the larger arena alone. To a program of one process that states nothing the other adds 12 KB of heap, and it has 108 KiB less flash, which no program sees. It costs a second file to build, test and offer, and a person's choice between two files before the first program. Whether one file, with the radio, is enough for this board is the owner's to decide, with the list of the programs that lose their admission by it, which the check below makes (tracker `microbit_one_firmware`); both are built until then.
+**What the firmware without the radio is for.** It has 29 KiB more for a program. That is 16 KB more of heap for a program of one process that states nothing; a stated heap between about 68 KB and 97; programs of some five to eight processes that state nothing; and fifteen seconds of speech in the place of ten. No example in the repository needs it, and the check below lists any that does.
+
+**One file, with the radio, is what this section recommends.** While messages went by the makers' own radio, which cannot be beside Bluetooth, the file without Bluetooth was the only one that had them, and two files were needed. Now the one with Bluetooth has everything that the board can do. The second file is a choice that a person has to make before the first program, by a question that this person cannot answer yet, and whoever takes the wrong one is told that their board has no `BLUETOOTH` or no `RADIO`. It is also built, tested on the board and offered at each release. What is lost is memory, above, for somebody who knows by then what a heap is, and builds that firmware from the repository. That is the owner's to decide (tracker `microbit_one_firmware`); until then both are built, and the page offers the one with Bluetooth.
 
 **Rejected**: one firmware without the radio alone, which keeps Bluetooth from a board that has it; and a smaller default for all boards, which takes a heap away from programs on boards that have the room.
 
 ## Flash and installation
 
-The firmware has the first 320 KiB, the slot the next 168, header's unit included, and Zephyr's storage the last 24, where the board's description has it. `spec/slot` states the slot's place. No loader stands before the firmware, as on the nRF54L15.
+The firmware has the first 352 KiB, the slot the next 136, header's unit included, and Zephyr's storage the last 24, where the board's description has it. No image that the repository builds has 30 KB, so the room is the firmware's, which gains a microphone, recorded sound and messages. `spec/slot` states the slot's place. No loader stands before the firmware, as on the nRF54L15.
 
 **A firmware is installed over the board's drive.** DAPLink erases the whole flash before it writes a dragged file [H81, `source/daplink/drag-n-drop/flash_manager.c:99`], so no program of an earlier firmware is left. The file holds the slot's header unit all the same, erased, for a tool that erases only what it writes. A debugger's tool can install it as well.
 
@@ -331,4 +340,4 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
 - **The serial line has been seen on a board with nothing wired.** Its receiver hears a pad that its transmitter sends on, no byte of 1,280 was lost at any of the 18 speeds, beside the radio's advertising too, and the chip does not count a damaged byte (`records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61`). What that leaves: two pads with a wire between them, a real part, and a damaged byte beside the radio (tracker `uarte_line_owed_on_boards`). Its failure cases passed: a lap of the ring, holders restarted and engines given up at the steps of a room (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`).
-- **1.6 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
+- **2.3 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.

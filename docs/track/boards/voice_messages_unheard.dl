@@ -1,12 +1,16 @@
 item(id: :voice_messages_unheard, title: "How a voice message between micro:bits sounds, and how much of one is lost on the way", severity: :medium) {
   serves(criterion: "0.1: every part of the micro:bit").
   body(text: """
-    Design 53 sends a recording as a packet for each block of 30 ms, one each 8 ms, and puts silence
-    where one was lost. To see in plan row I1.14, through the parrot on the nRF52840 Dongle: how many
-    blocks are lost in one room, behind a wall, and beside a busy Wi-Fi; from what share of them on a
-    sentence is not understood; whether 64 ms are enough for a receiver that also lights the LEDs;
-    and how many texts a board with MicroPython on the same channel loses meanwhile. Two micro:bits
-    that speak to each other wait for a second one.
+    Design 53 sends a recording as an advertisement for each block of 30 ms, one each 10 ms, all of
+    them twice, and puts silence where a block was lost both times. To see in plan rows I1.3 and I1.14,
+    with the nRF52840 Dongle as the other side: how many packets are lost in one room, behind a wall,
+    beside a busy Wi-Fi and among many phones, and whether losses come singly or in rows, which the
+    computed table takes for single; from what share of silent blocks on a sentence is not understood;
+    whether 80 ms are enough for a receiver that also lights the LEDs; and whether three seconds from
+    the release of A feel long. Two micro:bits that speak to each other wait for a second one, and a
+    class of ten for ten.
   """).
-  idea(name: :each_message_twice, claim: "Where more than one block in twenty is lost, to send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Nothing was sent.").
+  idea(name: :each_message_twice, claim: "To send each message twice and keep the first good copy of each block sounds better than silence and is simpler than a request for what is missing; the count of lost blocks settles whether it is needed", verdict: :untested, evidence: "Design 53 has it: an advertisement has one chance. Computed for losses by chance: of 133 blocks, 13 silent at 10 % once and 1 twice. Nothing was sent.").
+  idea(name: :a_quicker_pace, claim: "One block each 6 ms in the place of 10 is sent and heard as well, and brings a voice in 1.6 s and not 2.7; the count of lost blocks at both paces settles it", verdict: :untested, evidence: "A block is 1.8 ms on the air and about 1 ms of preparation by the controller's own figures.").
+  idea(name: :a_sum_in_the_second_round, claim: "A second round of sums, each of two blocks far from each other, mends more losses than the same blocks again; the recorded pattern of losses, played to both, settles it", verdict: :untested, evidence: "").
 }
