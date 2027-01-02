@@ -15,4 +15,5 @@ item(id: :codec_of_recorded_speech, title: "Which codec a recording of speech ha
   """).
   idea(name: :adpcm_is_enough, claim: "IMA ADPCM at 16,000 samples a second is understood through the micro:bit's loudspeaker and needs no memory to speak of, so that a denser codec gains seconds that 0.1 does not need; the measurements and plan row I1.10 settle it", verdict: :untested, evidence: "Nothing was measured.").
   tag(name: :design).
+  closed(as: :done, note: "IMA ADPCM, 4 bits at 8,000 samples a second, in the blocks of the WAV form 0x11, 124 bytes and 241 samples each (design 53, What a recording asks of a codec). The owner, 1 January 2027: a standard that people use and not our own invention. Measured in records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3; what a denser standard would cost goes on in codec_denser_standard.").
 }

@@ -1,0 +1,10 @@
+item(id: :speech_codec_cycles, title: "What a block of speech costs on a micro:bit, in cycles and not in instructions", severity: :low) {
+  body(text: """
+    The instructions that a block of IMA ADPCM takes are counted on QEMU, and its share of the
+    processor, about 1 % at 64 MHz, is an estimate from the instruction timings of Arm's manual: the
+    flash's wait states and the chip's small cache are not in it
+    (records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3). The same holds for the
+    figures of the codecs that may follow (codec_denser_standard).
+  """).
+  idea(name: :block_within_a_percent, claim: "To make a block and to play one each take under 1.5 % of a block's 30 ms on the nRF52833, code in flash; the cycle counter around both on a micro:bit settles it", verdict: :untested, evidence: "No board was used.").
+}

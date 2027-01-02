@@ -1,0 +1,16 @@
+item(id: :codec_denser_standard, title: "A standard codec behind the seam that holds more seconds of speech than IMA ADPCM's sixteen", severity: :low) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    A recording is IMA ADPCM, 4 bits at 8,000 samples a second, about 16 seconds in the heap of the
+    firmware without Bluetooth (design 53, "What a recording asks of a codec"). GSM 06.10, LC3 and
+    Opus hold two to four times as much (records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3)
+    for 12 to 160 KB of code. Open: how small LC3 and Opus get for 8,000 samples a second when what
+    a recording does not use is cut from them, and whether anybody misses the seconds.
+    To take one in: its functions behind runtime/ports/pins/speech.h; the beginning of a recording
+    marked in the kind's operations, since each of them carries something from block to block; for
+    LC3 and Opus the samples by which their sound comes late; for Opus, and likely LC3, a stack and
+    a turn of its own below the engine.
+  """).
+  idea(name: :quiet_blocks_left_out, claim: "To keep a quiet block as its length alone, beside the codec and not in it, saves a fifth of a recording's bytes and is not heard; the same gate saved 18 % with the record's own codec on sentences that hardly pause, and ten sentences recorded on a board settle it here", verdict: :untested, evidence: "Not tried with IMA ADPCM.").
+  tag(name: :design).
+}
