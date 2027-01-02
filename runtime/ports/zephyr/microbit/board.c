@@ -28,14 +28,17 @@
  * the supply, and its voltage against the chip's own reference: so neither changes with
  * the batteries.
  *
+ * MICROPHONE is the board's own, at a pad that no contact has.  The pad that feeds it has no
+ * entry and no name, so no program lights its LED without listening, or listens without it.
+ *
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
  * PULSES times pulses on any two of the contacts.  Its controller has a pad for its clock,
  * P0.27, that nothing on the board is wired to.
  *
- * Left out: P17 and P18, which are the supply; the logo and the microphone;
- * and the two lines to the interface chip, which are the console.
+ * Left out: P17 and P18, which are the supply; the logo; and the
+ * two lines to the interface chip, which are the console.
  */
 
 #include "analog.h"
@@ -43,6 +46,7 @@
 #include "board_radio.h"
 #include "i2c_buses.h"
 #include "microbit_contacts.h"
+#include "microphone.h"
 #include "pins.h"
 #include "pwm.h"
 #include "recorder.h"
@@ -69,8 +73,12 @@ SMLM_MICROBIT_WAVES(HAS_COUNTER)
 
 #define	ANALOG_UNIT(id, printed, input)					\
 	[SMLM_ANALOG_UNIT_##id] = {					\
-	    .pins = (const uint16_t[]){ SMLM_ZEPHYR_ANALOG_PAD_OF(input) }, \
-	    .pin_count = 1 },
+	    .pins = (const uint16_t[]){ SMLM_ZEPHYR_ANALOG_PAD_OF(input),	\
+		SMLM_ZEPHYR_FIRST_ANALOG + (input) },			\
+	    .pin_count = 2 },
+
+static_assert(SMLM_ZEPHYR_FIRST_ANALOG == SMLM_ZEPHYR_FIRST_HALF + SMLM_ZEPHYR_HALVES,
+    "the converter's inputs are behind the halves");
 
 const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
 
@@ -85,6 +93,7 @@ enum {
 	SPI_BUS,
 	PULSES,
 	THERMOMETER,
+	MICROPHONE,
 	RADIO
 };
 
@@ -99,6 +108,7 @@ static const smlm_unit_t units[] = {
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[PULSES] = SMLM_ZEPHYR_RECORDER_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
+	[MICROPHONE] = SMLM_ZEPHYR_MICROPHONE_UNIT,
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
 
@@ -113,6 +123,7 @@ static const smlm_device_t devices[] = {
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_ZEPHYR_RECORDER_ENTRY(PULSES)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
+	SMLM_ZEPHYR_MICROPHONE_ENTRY(MICROPHONE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };
 
@@ -120,5 +131,5 @@ const smlm_board_t smlm_board = {
 	.devices = devices, .units = units,
 	.device_count = SMLM_PIN_COUNT(devices),
 	.unit_count = SMLM_PIN_COUNT(units),
-	.pin_count = SMLM_ZEPHYR_FIRST_HALF + SMLM_ZEPHYR_HALVES
+	.pin_count = SMLM_ZEPHYR_PINS
 };

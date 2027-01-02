@@ -4977,6 +4977,11 @@ Run from repo root.
   `runtime/test/samples_input.c` (`test_samples_input`), seeds `samples_input_seeds.rb`. App runner:
   `runtime/test/runner_microphone.{h,c}` (a clap each second, by the clock's readings). Library `libraries/microphone`, `library_microphone.sml`,
   `claps_are_heard` of `libraries.rb`; page `docs/language/microphone.md` in `parts.rb`.
+  The micro:bit's port: `zephyr/microphone.{h,c}` (source + entry) over `zephyr/glue/boards/nrf_microphone.c` (the converter's own timer, 4 samples to a
+  level averaged by the chip, END -> START by a PPI channel; a mark in the last level of a handed run tells a handler that is a run late, and it begins anew);
+  board facts = `SMLM_ZEPHYR_MICROPHONE_*` in `microbit/board.h`; `CONFIG_SMLMICRO_MICROPHONE`. Each input of the converter = a pin
+  (`SMLM_ZEPHYR_FIRST_ANALOG + n`): a voltage has its own, the microphone all eight, hence their refusal together. Host test `zephyr_microphone`
+  (`host/test_microphone.c`, model `host/fake_microphone.h`); a test that links the micro:bit's table w/o it: `host/no_microphone.c`.
 * Games: `examples/catch`, `snake`, `gaps` (one button + buzzer; its pitches = calls of the PWM output), `rocks` (four buttons + buzzer), `wall` + `roll`, page `docs/language/games.md`. The last blocks of `desk.rb` play them and every
   program that the page prints, from its text (`page_programs.rb`: `programs_of` = each whole program w/ its project file; `diff` = a change of `catch`), so
   a new program there needs its play. `lay_out` = a page's program as an example (the row of pitches in `tones.md`). Hands = `HANDS` of `app_runner` (`runner_hands`): looks let go + held by

@@ -6,4 +6,8 @@
 
 /* What the glue of the serial line includes in its host test (fake_uarte.h). */
 
+#ifdef SMLM_FAKE_MICROPHONE
+#include "../fake_microphone.h"
+#else
 #include "../fake_uarte.h"
+#endif

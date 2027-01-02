@@ -268,7 +268,8 @@ thousandths of a second were.
   beginning on, and for up to 8 thousandths behind each answer. A watch tells when there is something again.
 
 - When the process ends, the microphone rests, and nothing that it heard is left (`"drop"`).
-- **Boards:** none yet.
+- **Boards:** the micro:bit V2, whose own microphone is `MICROPHONE`, where nobody has tried it yet. A program that has it
+  cannot measure a voltage with `Analog.input` too: both need one part of the chip, and `smlm run` says so.
 
 **Lesson:** [How loud it is](microphone.md), with a library that waits for you.
 

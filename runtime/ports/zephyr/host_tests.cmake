@@ -399,6 +399,8 @@ add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
     ${smlm_zephyr_dir}/app.c ${smlm_zephyr_dir}/port.c
     ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/host/no_waves.c
     ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/host/no_converter.c
+    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
     ${smlm_zephyr_dir}/microbit/board.c ${smlm_zephyr_dir}/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
@@ -422,6 +424,7 @@ add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 # a model of that part.
 function(smlm_zephyr_microbit_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/waves.c ${smlm_zephyr_dir}/analog.c
+	    ${smlm_zephyr_dir}/microphone.c ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/microbit/board.c
 	    ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/serial_line.c
 	    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/host/no_line.c
@@ -446,7 +449,8 @@ endfunction()
 function(smlm_zephyr_waves_test name)
 	smlm_zephyr_microbit_test(${name} SMLM_FAKE_WAVES ${ARGN})
 	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_waves.c
-	    ${smlm_zephyr_dir}/glue/boards/nrf_waves.c ${smlm_zephyr_dir}/host/no_converter.c)
+	    ${smlm_zephyr_dir}/glue/boards/nrf_waves.c ${smlm_zephyr_dir}/host/no_converter.c
+	    ${smlm_zephyr_dir}/host/no_microphone.c)
 endfunction()
 smlm_zephyr_waves_test(zephyr_waves)
 smlm_zephyr_waves_test(zephyr_waves_seed_period_at_once SMLM_ZEPHYR_SEED_PERIOD_AT_ONCE)
@@ -503,7 +507,8 @@ endforeach()
 function(smlm_zephyr_voltages_test name)
 	smlm_zephyr_microbit_test(${name} SMLM_FAKE_CONVERTER ${ARGN})
 	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_voltages.c
-	    ${smlm_zephyr_dir}/glue/boards/nrf_saadc.c ${smlm_zephyr_dir}/host/no_waves.c)
+	    ${smlm_zephyr_dir}/glue/boards/nrf_saadc.c ${smlm_zephyr_dir}/host/no_waves.c
+	    ${smlm_zephyr_dir}/host/no_microphone.c)
 endfunction()
 smlm_zephyr_voltages_test(zephyr_voltages)
 smlm_zephyr_voltages_test(zephyr_voltages_seed_one_reference SMLM_ZEPHYR_SEED_ONE_REFERENCE)
@@ -512,6 +517,22 @@ set_tests_properties(zephyr_voltages_seed_one_reference PROPERTIES
     PASS_REGULAR_EXPRESSION "is_near.microvolts")
 set_tests_properties(zephyr_voltages_seed_waits PROPERTIES
     PASS_REGULAR_EXPRESSION "a wait for good")
+
+# The microphone.  The seeds: a supply that stays on, and a handler that does not see that it
+# is a run late.
+function(smlm_zephyr_microphone_test name)
+	smlm_zephyr_microbit_test(${name} SMLM_FAKE_MICROPHONE ${ARGN})
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/test_microphone.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_microphone.c ${smlm_zephyr_dir}/host/no_waves.c
+	    ${smlm_zephyr_dir}/host/no_converter.c)
+endfunction()
+smlm_zephyr_microphone_test(zephyr_microphone)
+smlm_zephyr_microphone_test(zephyr_microphone_seed_left_fed SMLM_ZEPHYR_SEED_LEFT_FED)
+smlm_zephyr_microphone_test(zephyr_microphone_seed_late_unseen SMLM_ZEPHYR_SEED_LATE_UNSEEN)
+set_tests_properties(zephyr_microphone_seed_left_fed PROPERTIES
+    PASS_REGULAR_EXPRESSION "!is_lit")
+set_tests_properties(zephyr_microphone_seed_late_unseen PROPERTIES
+    PASS_REGULAR_EXPRESSION "room == place.runs")
 
 # The Bangle.js 2's table, and its firmware's own program over it, whose image is the
 # compiler's, so make app-images runs that part.  The seeds: a sign at another pad; and a
@@ -1029,6 +1050,8 @@ function(smlm_zephyr_ready_test name board chip board_name)
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/waves.c
 		    ${smlm_zephyr_dir}/host/no_waves.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+		    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
 		    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/i2c.c
 		    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_I2C)
@@ -1366,7 +1389,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_saadc.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_chance.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf52840_loader.h,firmware/to_loader.c,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/nrf_waves.c,glue/boards/nrf_saadc.c,glue/boards/nrf_microphone.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,glue/boards/esp32s3_spi.c,glue/boards/esp32s3_i2s.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c,firmware/looks/looks_board.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
@@ -1399,6 +1422,8 @@ set(table_drivers_microbit ${smlm_zephyr_dir}/serial_line.c ${smlm_zephyr_dir}/r
     ${smlm_zephyr_dir}/pulse_samples.c ${smlm_zephyr_dir}/host/no_line.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c ${smlm_zephyr_dir}/analog.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${smlm_zephyr_dir}/microphone.c ${smlm_zephyr_dir}/host/no_microphone.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/samples_input.c
     ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c ${smlm_zephyr_no_temperature}
     ${smlm_zephyr_dir}/speaker.c ${smlm_zephyr_dir}/speaker_wave.c
     ${smlm_zephyr_dir}/host/no_lists.c ${PROJECT_SOURCE_DIR}/ports/pins/samples.c)

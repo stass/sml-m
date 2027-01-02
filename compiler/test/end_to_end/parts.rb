@@ -237,7 +237,17 @@ PLAYS = {
   ],
   # 0 back, 1 forward, each by the time in thousandths of a second and the part of a wave of
   # 50000 that is high.
-  "microphone.md" => [says("54 decibels", "100 decibels", "54 decibels", every: 500)],
+  "microphone.md" => [
+    says("54 decibels", "100 decibels", "54 decibels", every: 500),
+    all(example("clap"), does do |acts|
+      # A clap a second, and waitFor may look up to 20 ms behind one.
+      turns = acts.levels(0).first(4)
+      apart = turns.map(&:first).each_cons(2).drop(1).map { |from, to| to - from }
+      right = turns.map(&:last) == [false, true, false, true] &&
+        apart.all? { |time| time.between?(960, 1040) }
+      "the lamp is set #{turns}" unless right
+    end)
+  ],
   "motors.md" => [
     does do |acts|
       back, forward = [0, 1].map do |output|

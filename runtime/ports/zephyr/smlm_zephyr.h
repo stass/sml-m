@@ -140,6 +140,37 @@ void	smlm_zephyr_pin_forget(uint32_t pin);
 uint32_t	smlm_zephyr_analog_count(uint32_t input, bool in_volts);
 
 /*
+ * The microphone of a board: a pad that gives it its supply, and the chip's converter,
+ * which takes samples by its own timer and writes them as runs into memory.  The board's
+ * board.h states the pad and the input.
+ *
+ * open leaves the converter off and the microphone without its supply.  start gives it that
+ * and has the converter fill the two runs in turn, the first one first, each of count
+ * levels, rate of them in a second, with none missing between two runs.  Every level is a
+ * count of a converter of SMLM_ZEPHYR_MICROPHONE_BITS, the mean of several conversions.
+ * stop turns the converter off within the time of a conversion and takes the supply, and the
+ * runs are nobody's from then on.
+ *
+ * Between the two smlm_zephyr_microphone_full is called from a handler, which the lock keeps
+ * out, for each run that is full, by its place.  The converter writes into that run again
+ * once the call has returned.  Where a call comes so late that the other run is full as
+ * well, the converter begins anew with the first run behind it, and what it took meanwhile
+ * is lost.
+ *
+ * The handler's own work is a run's loudness, some thousand of the processor's clocks.  A
+ * stop and a start, which a late handler does too, look for three events together, each of
+ * which comes within a conversion of 5 microseconds.
+ */
+void		smlm_zephyr_microphone_open(void);
+void		smlm_zephyr_microphone_start(int16_t *first, int16_t *second,
+		    uint32_t count, uint32_t rate);
+void		smlm_zephyr_microphone_stop(void);
+void		smlm_zephyr_microphone_full(uint32_t run);
+/* Keeps that handler out until the unlock, which takes what the lock gave. */
+uint32_t	smlm_zephyr_microphone_lock(void);
+void		smlm_zephyr_microphone_unlock(uint32_t before);
+
+/*
  * The I2C buses, by their places in the firmware's devicetree.  A bus is wires alone
  * between transfers: claim gives it its two pads, neither driven, whose levels
  * data_high and clock_high answer and whose clock line clock holds low or lets go.

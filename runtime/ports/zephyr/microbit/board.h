@@ -44,6 +44,17 @@ enum {
 };
 
 /*
+ * Behind the two halves are the converter's inputs, of which a contact that measures a
+ * voltage has its own.  The microphone has them all, since a converter that runs by itself
+ * measures nothing else.
+ */
+enum {
+	SMLM_ZEPHYR_FIRST_ANALOG = SMLM_ZEPHYR_FIRST_HALF + 2,
+	SMLM_ZEPHYR_ANALOG_INPUTS = 8,
+	SMLM_ZEPHYR_PINS = SMLM_ZEPHYR_FIRST_ANALOG + SMLM_ZEPHYR_ANALOG_INPUTS
+};
+
+/*
  * The counter of a pad that makes waves: P0's, P1's, or the one that P2 and the speaker
  * share.  Any other pad has a number that no counter has.
  */
@@ -102,6 +113,25 @@ enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 enum { SMLM_ZEPHYR_ANALOG_BITS = 12, SMLM_ZEPHYR_ANALOG_FULL_MV = 3600 };
 #define	SMLM_ZEPHYR_ANALOG_PAD_OF(input)	\
 	((input) < 4 ? 0 * 32 + 2 + (input) : 0 * 32 + 24 + (input))
+
+/*
+ * The microphone: the input of the converter that it is on, and the pad that feeds it and
+ * the divider it stands in, and lights the red LED beside it.
+ *
+ * Its loudness of one step follows from the converter's scale and its maker's figure.  The
+ * greatest of its 14 bits is a sixteenth of the supply, so at 3.3 V a step is 12.6 microvolts,
+ * or -98 decibels of a volt.  At 94 decibels of sound the microphone gives -38.  On a battery
+ * of 2.4 V every figure is 3 too high.
+ *
+ * How many runs the microphone and its capacitor take to settle is a guess, and a large one.
+ */
+enum {
+	SMLM_ZEPHYR_MICROPHONE_INPUT = 3,
+	SMLM_ZEPHYR_MICROPHONE_SUPPLY = 0 * 32 + 20,
+	SMLM_ZEPHYR_MICROPHONE_BITS = 14,
+	SMLM_ZEPHYR_MICROPHONE_LEAST = -98 + 94 + 38,
+	SMLM_ZEPHYR_MICROPHONE_SETTLING = 4
+};
 
 /* What the thread that measures takes of the memory of a program that has it. */
 enum { SMLM_ZEPHYR_TEMPERATURE_PLACE = 1024 };

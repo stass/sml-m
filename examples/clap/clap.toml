@@ -1,0 +1,8 @@
+# A lamp on a BBC micro:bit V2 that a clap turns on, and the next clap off: an LED with its
+# resistor between ring 0 and GND, and the board's own microphone.
+
+libraries = ["microphone"]
+
+[devices]
+microphone = "MICROPHONE"
+lamp = "P0"

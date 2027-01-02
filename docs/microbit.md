@@ -72,7 +72,7 @@ that lights them the knob is on a ring. A ring with nothing joined to it reads s
 | **B** | `button = { at = "B", pull = "up" }` | It reads false while it is pressed. P11 at the edge is the same pin |
 | **motion** | `imu = { at = "INTERNAL", address = 0x19 }` | It feels how the board is held and how it is moved. The library lsm303agr reads it, and nothing has to be wired |
 | **logo** | | It can feel a finger, and SML/M does not use it yet |
-| **microphone** | | SML/M does not use it yet |
+| **microphone** | `microphone = "MICROPHONE"` | It says how loud it is, by the library microphone, and nothing has to be wired. Its red light is on while it listens. Beside it no contact measures a voltage |
 | **speaker** | `speaker = "SPEAKER"` | It plays notes, by the library tone, or sweeps and rows of them, by the library sound. Nothing has to be wired. Beside it P2 makes no wave |
 
 ## What to write for it
@@ -89,6 +89,7 @@ is yours.
 | A knob (a potentiometer), a joystick | `knob = "P1"` | `Analog.input` | [Reading a voltage](language/analog.md) |
 | A light that dims, a servo | `servo = "P0"` | `Pwm.output` | [Every device](language/every-device.md#waves), [servos](language/motors.md#a-servo) |
 | Nothing: the board's own speaker | `speaker = "SPEAKER"` | `Pwm.output` | [Playing a tune](language/tones.md); for sweeps, [another type](#sweeps-and-alarms-from-the-same-speaker) |
+| Nothing: the board's own microphone | `microphone = "MICROPHONE"` | `Samples.input` | [How loud it is](language/microphone.md) |
 | A sensor that answers in pulses | `sensor = { at = "PULSES", line = "P2" }` | `Pulse.line` | [DHT11 and DHT22](language/climate.md), [HC-SR04](language/distance.md) |
 | A screen or a sensor on I2C | `screen = { at = "I2C", address = 0x3C }` | `I2c.device` | [Screens](language/screens.md), [sensors](language/i2c.md) |
 | A part on SPI | `chip = { at = "SPI", select = "P16" }` | `Spi.device` | [SPI](language/spi.md) |
@@ -148,7 +149,7 @@ HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a 
 program starts whenever the board gets power. `smlm stop` ends it and removes it. The button on the back starts it again
 from the beginning.
 
-**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet, nor heard its speaker.
+**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet, heard its speaker, nor tried its microphone.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by eye; which
 way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; and the
@@ -345,6 +346,15 @@ fun main (given as {speaker : Sound.speaker, a : Pin.input, b : Pin.input}) =
 
 [Sounds](language/sounds.md) has the rest. Nobody has heard these from a micro:bit yet, nor knows how loud they are there.
 
+## A clap that turns on a lamp
+
+The microphone is beside the logo, on the back. [How loud it is](language/microphone.md) has a program that says how
+loud it is around the board, and one whose lamp at ring 0 follows your claps. Nobody has tried either on a board yet.
+
+- The red light on the front, beside the hole of the microphone, is on exactly while a program listens.
+- A program that listens cannot measure a voltage at a contact too. The chip has one part for both, and `smlm run` refuses
+  such a program.
+
 ## Blink an LED at ring 0
 
 Clip the LED's long leg, through a resistor of 220 ohms or more, to ring 0, and its short leg to GND. Then:
@@ -394,7 +404,7 @@ The file without Bluetooth has room for more processes, but not for any number.
 |---|---|
 | Waves (PWM) at any contact, three at once | Waves at the rings 0, 1 and 2 |
 | A speaker | Notes, sweeps and rows of them, and no recorded sound |
-| A microphone | Nothing |
+| A microphone | How loud it is, and no recording |
 | Rings 0, 1 and 2 and a logo that feel a finger | Nothing. A wire to `GND` and `pull = "up"` make a button of a ring |
 | LEDs that can measure how bright the room is | Nothing |
 | A compass, in the chip of the motion sensor | Nothing from our library |

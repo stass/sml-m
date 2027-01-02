@@ -1,0 +1,7 @@
+# Beside stack_targets.txt, for a firmware with a microphone of the board's own: what the
+# driver of an input of samples asks of its port.
+smlm_samples_input_configure: microphone_open
+smlm_samples_input_reset: smlm_zephyr_microphone_lock microphone_stop smlm_zephyr_microphone_unlock
+input_listen: smlm_zephyr_microphone_lock microphone_start microphone_stop smlm_zephyr_microphone_unlock
+input_loudness: smlm_zephyr_microphone_lock smlm_zephyr_microphone_unlock
+rest: microphone_stop

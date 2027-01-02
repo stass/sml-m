@@ -230,6 +230,15 @@ config SMLMICRO_VOLTAGES
 	  The glue of the board's table's analog inputs, over the registers of the
 	  chip's converter, which no driver of Zephyr's may have.
 
+config SMLMICRO_MICROPHONE
+	bool "The board's own microphone for programs"
+	depends on SOC_SERIES_NRF52
+	select NRFX_GPPI
+	help
+	  The glue of the microphone of the board's table, over the registers of
+	  the chip's converter, which no driver of Zephyr's may have, and one
+	  channel of the chip's wires from an event to a task.
+
 config SMLMICRO_BLUETOOTH
 	bool "What programs offer and advertise over Bluetooth"
 	depends on BT

@@ -2039,7 +2039,7 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
 	$(call microbit_ready_build,$*,$*)
 	$(RUBY) runtime/ports/zephyr/slot_writer.rb '$(BUILD)/zephyr/$*.elf'
-	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_speaker.txt --targets runtime/ports/zephyr/stack_targets_microphone.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
 	$(call memory_figures,$(BUILD)/zephyr/$*,microbit,cortex-m4f)
 	$(call microbit_ready_file,$*)
 

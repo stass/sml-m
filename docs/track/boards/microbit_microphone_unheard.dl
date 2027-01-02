@@ -8,7 +8,10 @@ item(id: :microbit_microphone_unheard, title: "What the micro:bit's microphone g
     whether one factor serves both; how many samples one voltage that is read in the middle of a run
     would cost, with and without Bluetooth, which decides whether a program may have the microphone
     and a knob, refused together until then; whether a tone is heard that nobody makes, from a
-    source near 64,000 hertz; how long the capacitor needs after the supply comes.
+    source near 64,000 hertz; how long the capacitor needs after the supply comes, for which the
+    firmware passes over four runs, a guess (SMLM_ZEPHYR_MICROPHONE_SETTLING); and how long the handler of a run keeps the
+    radio's out. Loudness is in the firmware
+    (Samples.input, the library microphone, examples/clap), and no board has run it.
   """).
   idea(name: :raw_samples_settle_the_level, claim: "Ten seconds of raw samples from a board, a voice at half a meter and at a hand's width, show the level and the noise that records:research/2027-01-01-speech-in-the-micro-bits-memory.md@f059ab3 assumed (a voice at 8 steps of the converter, noise 30 dB under it), and with them which codec and how many bits are worth their bytes", verdict: :untested, evidence: "Both figures were assumed for the measurements of the codecs.").
 }
