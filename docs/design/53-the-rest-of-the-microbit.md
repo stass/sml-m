@@ -312,7 +312,7 @@ Both were made small and measured in `records:research/2027-01-01-lc3-and-opus-m
 
 ### The entry and the library
 
-**The entry is `RADIO`**, a second name for the unit that is `BLUETOOTH` (section 31), with one parameter:
+**The entry is `RADIO`**, on a unit beside the one that is `BLUETOOTH` (section 31), with one parameter:
 
 ```toml
 radio = { at = "RADIO", group = 7 }
