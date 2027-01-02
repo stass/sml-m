@@ -57,7 +57,7 @@ If you have a screen and do not know whether it is the right one, or it stays da
 
 ## Games on the small screen
 
-![A flier between two walls](../language/pictures/gaps.svg)
+![A flier between two walls](../language/pictures/games/gaps.svg)
 
 | Project | You need | In the browser | Seen on a board |
 |---|---|---|---|
