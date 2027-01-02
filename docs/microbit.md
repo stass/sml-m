@@ -311,7 +311,7 @@ speaker = { at = "SPEAKER", end = "low" }
 - A lamp, a servo or a buzzer of your own goes to ring 0 or 1 meanwhile. At ring 2 they want the part of the chip that
   the speaker has.
 
-[Playing a tune](language/tones.md) has the rest. Nobody has heard the speaker yet.
+[Playing a tune](language/tones.md) has the rest. A chime of nine notes was heard from a real board.
 
 ## Sweeps and alarms from the same speaker
 
@@ -344,7 +344,7 @@ fun main (given as {speaker : Sound.speaker, a : Pin.input, b : Pin.input}) =
 - Such a sound takes 5 KB of the program's memory, and a note takes none.
 - The program's other processes go on beside it, as the one that lights the LEDs. Ring 2 gives up its wave here too.
 
-[Sounds](language/sounds.md) has the rest. Nobody has heard these from a micro:bit yet, nor knows how loud they are there.
+[Sounds](language/sounds.md) has the rest. A recorded sentence was heard from a micro:bit, and none of these sounds yet, nor does anybody know how loud they are there.
 
 ## A clap that turns on a lamp
 

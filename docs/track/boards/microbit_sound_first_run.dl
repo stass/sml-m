@@ -1,7 +1,9 @@
-item(id: :microbit_sound_first_run, title: "No tone of the micro:bit V2 has been heard, and no voltage read there", severity: :medium) {
+item(id: :microbit_sound_first_run, title: "A chime of the micro:bit V2 has been heard; its other waves and its voltages have not been tried", severity: :medium) {
   body(text: """
     The waves and the analog inputs of design 36 passed their cases over a model of the chip's
-    registers. To see on the board: a tone from the speaker beside the running LEDs, a row of notes
+    registers. A chime of the library tone was heard from the speaker
+    (records:measurements/2027-01-02-the-micro-bits-speaker-first-heard.md@5a8e080).
+    To see on the board: a tone from the speaker beside the running LEDs, a row of notes
     with no click between two, and silence behind the end; a servo on P0 and a dimmed LED on P1 while
     the speaker sounds; a ring as a plain pin behind a program that made a wave on it; P0 joined to
     3V and to GND, as a part of the supply and in microvolts, on the cable and on a battery, where GND

@@ -1,6 +1,9 @@
-item(id: :microbit_sounds_first_run, title: "No sound made of samples has been heard on the micro:bit V2", severity: :medium) {
+item(id: :microbit_sounds_first_run, title: "Of sounds made of samples the micro:bit V2 has spoken one sentence; tone, sweep, gaps and ends are unheard", severity: :medium) {
   body(text: """
-    SPEAKER as a Samples.output passed its cases over a model of the chip's PWM unit. To hear on the
+    SPEAKER as a Samples.output passed its cases over a model of the chip's PWM unit. A sentence was
+    heard beside the radio (records:measurements/2027-01-02-the-micro-bits-speaker-first-heard.md@5a8e080):
+    at 8,000 samples a second, each sent twice and limited hard, garbled; at 16,000, cut below 350 Hz
+    and not limited, "def better". Still to hear on the
     board: a tone of 1,000 Hz at its pitch beside a tuner; a sweep with no step in it; the start and
     the end of a sound, where the pad goes from rest to its middle in 8 ms and the transistor begins
     to conduct; a row of sounds for a minute with no gap beside the running LEDs, and for more than
