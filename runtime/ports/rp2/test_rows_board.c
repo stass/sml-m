@@ -8,7 +8,7 @@
  * The log's operations beside the store's between the runs of a program, on a board
  * (keep_rows.h): the range is erased, and then the firmware adds numbered rows until it is
  * full, while a value of the firmware's own is set now and then.  The program is the strip
- * of keep_board.h, which knows nothing of rows.  Nothing has to be wired, and what the two
+ * of test_keep_program.h, which knows nothing of rows.  Nothing has to be wired, and what the two
  * ranges held before is lost.
  *
  * A row is its number, from 0, and the microseconds for which the longest operation since
@@ -22,7 +22,7 @@
 #include <string.h>
 
 #include "flash.h"
-#include "keep_board.h"
+#include "test_keep_program.h"
 #include "keep_rows.h"
 #include "rp2.h"
 #include "unit_turn.h"

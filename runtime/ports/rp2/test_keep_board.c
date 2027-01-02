@@ -7,7 +7,7 @@
 /*
  * The store's operations between the runs of a program, on a board (keep.h): a start that
  * reads the range, a first save with its erase, the saves that fill the unit, and the one
- * that goes on to the next.  The program is the strip of keep_board.h, whose bytes have the
+ * that goes on to the next.  The program is the strip of test_keep_program.h, whose bytes have the
  * same digest behind it all.  The value that is saved is the firmware's own.  Nothing has
  * to be wired, and what the range held before is lost.
  *
@@ -20,7 +20,7 @@
 
 #include "flash.h"
 #include "keep.h"
-#include "keep_board.h"
+#include "test_keep_program.h"
 #include "rp2.h"
 #include "sha256.h"
 #include "unit_turn.h"

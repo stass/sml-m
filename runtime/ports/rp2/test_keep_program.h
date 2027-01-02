@@ -12,8 +12,8 @@
  * this once.
  */
 
-#ifndef SMLM_RP2_KEEP_BOARD_H
-#define	SMLM_RP2_KEEP_BOARD_H
+#ifndef SMLM_RP2_TEST_KEEP_PROGRAM_H
+#define	SMLM_RP2_TEST_KEEP_PROGRAM_H
 
 #include <stdint.h>
 #include <string.h>
@@ -78,4 +78,4 @@ fault_of_the_program(smlm_engine_t *engine)
 	    health.faults == 0 ? NULL : "the program has failed");
 }
 
-#endif /* !SMLM_RP2_KEEP_BOARD_H */
+#endif /* !SMLM_RP2_TEST_KEEP_PROGRAM_H */
