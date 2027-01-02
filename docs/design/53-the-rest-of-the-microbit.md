@@ -279,7 +279,7 @@ Each carries something from block to block, so each needs the beginning marked, 
 
 **A group is a number in the message**, and a board drops what is of another group before it takes any room. It is a house number and no lock.
 
-**To listen is to have the receiver on all the time.** It stays on one advertising channel for some tenths of a second and then takes the next, and since each message is announced on all three, any one will do. It is off while the board itself sends, and for an instant at each change. A board on two batteries is emptied by this within days, and a program that names no radio pays nothing.
+**To listen is to have the receiver on all the time.** It stays on one advertising channel for some tenths of a second and then takes the next, and since each message is announced on all three, any one will do. It gives way to whatever else the radio has to do, and is on again behind it: a message of the board's own, its advertisement for a phone, a connection. So the time in which the receiver only waits is reserved for nobody. If it were kept for the receiver, a board that listens could send nothing. A longer packet that was announced is the exception: the radio keeps the time of that one. What a board misses is what is said while it sends itself, some thousandths of a second for each packet and with it the packet that was just coming in, and an instant at each change of the channel. A board on two batteries is emptied by this within days, and a program that names no radio pays nothing.
 
 ### The entry and the library
 
