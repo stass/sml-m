@@ -38,10 +38,10 @@ enum {
 	/* The same above 33,240 and 72,240, of which cleaning a voice of hiss is 11,700. */
 	MOST_TO_HEAR = 34900,
 	MOST_TO_HEAR_DENSE = 75900,
-	/* The same above 24,800 and 76,600, of which the sound's first two runs are some
-	 * 14,000. */
-	MOST_TO_TAKE = 26000,
-	MOST_TO_TAKE_DENSE = 80400,
+	/* The same above 26,480 and 78,240, of which the sound's first two runs are some
+	 * 15,000. */
+	MOST_TO_TAKE = 27800,
+	MOST_TO_TAKE_DENSE = 82200,
 	/* The same above 35,640 and 244,640. */
 	MOST_TO_END = 37400,
 	MOST_TO_END_DENSE = 256900,

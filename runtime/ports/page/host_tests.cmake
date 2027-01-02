@@ -122,17 +122,17 @@ foreach(seed IN ITEMS "" _seed_inverted _seed_whole_run _seed_one_word
     _seed_pulled _seed_one_short _seed_bit_exchanged)
 	add_executable(page_runner_pico${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner_pico${seed} PRIVATE smlm_page${seed}
-	    smlm_section_file)
+	    smlm_section_file m)
 endforeach()
 foreach(seed IN ITEMS "" _seed_row_shifted _seed_red_for_blue _seed_named_wrong)
 	add_executable(page_runner_interstate75w${seed}
 	    ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner_interstate75w${seed} PRIVATE
-	    smlm_page_interstate75w${seed} smlm_section_file)
+	    smlm_page_interstate75w${seed} smlm_section_file m)
 endforeach()
 list(TRANSFORM smlm_page_microbit_seeds PREPEND _seed_)
 foreach(seed IN ITEMS "" ${smlm_page_microbit_seeds})
 	add_executable(page_runner_microbit${seed} ${CMAKE_CURRENT_LIST_DIR}/page_runner.c)
 	target_link_libraries(page_runner_microbit${seed} PRIVATE
-	    smlm_page_microbit${seed} smlm_section_file)
+	    smlm_page_microbit${seed} smlm_section_file m)
 endforeach()
