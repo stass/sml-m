@@ -11,7 +11,7 @@
 - **One new kind of device serves a PWM pin and I2S:** `Samples.output`, a writer of samples with a room of a quarter of a second. The driver plays from the room by DMA. The program, or its library, only has to come by before the room is empty.
 - **Silence is what a late program sounds like.** The driver never repeats a block, and it goes to silence and from it by a short fade. When a holder that played ends, the pads are held low.
 
-The names, the two functions that play and the one sound at a time are the owner's decisions. How much flash a sound may have is open (tracker `sound_room_in_flash`). Tones, sweeps and rows on the T-Deck are in 0.1; the rest follows it (section 20, "Decisions recorded", 30 December 2026 and 1 January 2027).
+The names, the two functions that play and the one sound at a time are the owner's decisions. How much flash a sound may have is open (tracker `sound_room_in_flash`). Tones, sweeps and rows on the T-Deck are in 0.1, and so are this kind's port for the micro:bit and the recordings that the board makes of a voice by itself (section 53); the rest follows it (section 20, "Decisions recorded", 30 December 2026 and 1 January 2027).
 
 ## Context and requirements
 

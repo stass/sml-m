@@ -1,0 +1,11 @@
+item(id: :makers_radio_check_erratum, title: "Whether the chip refuses good packets of the makers' radio", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    Nordic's erratum 245, in the editions for the nRF52833 and the nRF52840, says that the radio can
+    report a wrong check for a packet whose contents are good, where the data is whitened and the
+    address is part of the check. The makers' radio has both settings, and a receiver of ours must
+    have them too to understand it. To count in plan row I1.4, over a thousand packets from a hand's
+    width: how many the chip refuses whose bytes are right. If any, the driver computes the check
+    itself for a refused packet, within the 300 cycles that design 53 gives the handler.
+  """).
+}

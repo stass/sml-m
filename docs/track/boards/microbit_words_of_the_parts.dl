@@ -1,0 +1,21 @@
+item(id: :microbit_words_of_the_parts, title: "The words of a program for the micro:bit's microphone, radio, touch, compass and light", severity: :high) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  tag(name: :question).
+  body(text: """
+    Design 53 has the six programs whole. Its words, each recommended as it stands:
+    1. MICROPHONE, with Microphone.waitFor (microphone, 80) and Microphone.loudness, in decibels.
+       The makers have 0 to 255, which means nothing on another board.
+    2. Microphone.record (microphone, 4000), in thousandths of a second as Sound.tone has them,
+       answers a sound that Sound.play plays; recordWhile ends it sooner.
+    3. RADIO, with Radio.send (radio, "heart"), sendNumber, sendNamed, and Radio.heard, which
+       answers SOME (Radio.Text "heart"), Number, Named, Other, or NONE. MakeCode's form is the
+       one that send uses; Radio.sendToPython is for a board with MicroPython, which reads no
+       other. group, channel and power stand in the device's line, as both makers number them.
+    4. LOGO and TOUCH0, TOUCH1, TOUCH2 with Touch.down, which the library button takes as it
+       takes Button.down.
+    5. Compass.start (motion, magnet) and Compass.heading, which is NONE until the board was
+       turned every way.
+    6. Grid.scanWithLight in the place of Grid.scan, and Grid.light, SOME of 0 to 255.
+  """).
+  asks(question: "Are the words of design 53 yours: MICROPHONE with waitFor, loudness (decibels), record and recordWhile; RADIO with send, sendNumber, sendNamed, sendToPython and heard; LOGO and TOUCH0 to TOUCH2 with Touch.down; Compass.start and heading; Grid.scanWithLight and light? Recommended: yes to all six.").
+}

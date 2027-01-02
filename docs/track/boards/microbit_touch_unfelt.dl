@@ -1,0 +1,10 @@
+item(id: :microbit_touch_unfelt, title: "How much later a touched pad of the micro:bit rises", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    Design 53 measures the time that the logo and the rings need to rise through 10 megohms. To see
+    on the board in plan row I1.6: that time with and without a finger, on a cable and on a battery,
+    with a wire and a fruit at a ring; how far it drifts in an hour; how often the supply's hum is
+    taken for a finger; what an interrupt beside Bluetooth adds to one look;
+    whether a touch is known within 30 ms there; and a pad that never rises.
+  """).
+}

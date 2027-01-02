@@ -6,7 +6,7 @@ item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmwa
     there with the heap that the board gives, about 72 KB for one process where a board with
     room gives 84 (computed for the arena of 86 KiB; plan row F1.7j measures it).
 
-    One firmware, with Bluetooth (recommended): one file to drag, no choice before the first
+    One firmware, with Bluetooth: one file to drag, no choice before the first
     program, half the builds and board tests of this board. It does not run all that the other
     runs. Lost: 12 KB of the heap of a program of one process that states nothing; a stated
     heap above about 72 KB; a program of more than about five processes that states nothing,
@@ -18,7 +18,13 @@ item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmwa
     unstated and admits a stated heap of up to about 97 KB. It costs the second file in every
     release, its tests, and a line on the board's page that says which to take.
 
+    Since then the makers' radio joined 0.1 (the owner, 1 January 2027). It and Bluetooth cannot
+    share the chip's radio (design 53, "Beside Bluetooth"), so it lives in the firmware without
+    Bluetooth, and one file with Bluetooth alone would drop it. Recommended now: both files, and
+    the page offers the one without Bluetooth first, since it has the messages between boards and
+    the larger memory.
+
     Design 36 builds both until this is answered.
     """).
-  asks(question: "Is the BBC micro:bit V2 offered with one firmware, the one with Bluetooth, now that a program that states no memory runs in it with about 72 KB of heap in place of 84? It refuses what needs more than its 86 KiB: a stated heap above about 72 KB, and more than about five processes that state nothing. Recommended: yes, one file; the build without the radio stays a test configuration.").
+  asks(question: "Does the BBC micro:bit V2 keep two firmware files, now that the makers' radio is in the one without Bluetooth and cannot be beside Bluetooth? Recommended: yes, both, with the one without Bluetooth offered first.").
 }

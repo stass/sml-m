@@ -1,0 +1,17 @@
+item(id: :codec_of_recorded_speech, title: "Which codec a recording of speech has on a board", severity: :high) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    Design 53 keeps the codec behind one seam and states what it must be ("What a recording asks
+    of a codec"); its figures assume IMA ADPCM, 8,111 bytes a second at 16,000 samples a second,
+    which is nine seconds in the heap of the firmware without Bluetooth, and 18 at half the rate.
+    The candidates are IMA ADPCM, SBC, LC3 and Opus. To be measured for each, for a Cortex-M4F:
+    code, state and working memory, instructions a second both ways, bytes a second, and how a
+    sentence sounds, with samples to hear. What counts is the seconds in the memory that is left
+    beside the codec's own state and stack. The record is the records repository's
+    research/2027-01-01-speech-in-the-micro-bits-memory.md.
+    Closed by the choice, in design 53 with its reason and the record's commit, before plan row
+    I1.8.
+  """).
+  idea(name: :adpcm_is_enough, claim: "IMA ADPCM at 16,000 samples a second is understood through the micro:bit's loudspeaker and needs no memory to speak of, so that a denser codec gains seconds that 0.1 does not need; the measurements and plan row I1.10 settle it", verdict: :untested, evidence: "Nothing was measured.").
+  tag(name: :design).
+}

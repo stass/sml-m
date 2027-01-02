@@ -42,6 +42,7 @@ criterion(id: "0.1: values kept without power", milestone: "M10").
 criterion(id: "0.1: tones from the T-Deck's speaker", milestone: "M10").
 criterion(id: "0.1: rows kept on a Pico", milestone: "M10").
 criterion(id: "0.1: a guide on the website", milestone: "M10").
+criterion(id: "0.1: every part of the micro:bit", milestone: "M10").
 
 # The kinds of open work this project names.
 tag_name(name: :gate).        # a design gate of the plan (G1 to G9)

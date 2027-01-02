@@ -1,0 +1,13 @@
+item(id: :microbit_microphone_unheard, title: "What the micro:bit's microphone gives: the lowest loudness, the factor for a voice, what a voltage would take from it", severity: :medium) {
+  serves(criterion: "0.1: every part of the micro:bit").
+  body(text: """
+    Design 53 computes from the makers' page that a voice of 65 decibels is some 0.45 mV of a full
+    scale of 200 at the converter. To see on the board (plan rows I1.2 and I1.10): the figure of a
+    quiet room, where the converter's own noise ends; how far the decibels are from a meter's; the
+    fixed factor by which a recording is amplified, from half a meter and from a hand's width, and
+    whether one factor serves both; how many samples one voltage that is read in the middle of a run
+    would cost, with and without Bluetooth, which decides whether a program may have the microphone
+    and a knob, refused together until then; whether a tone is heard that nobody makes, from a
+    source near 64,000 hertz; how long the capacitor needs after the supply comes.
+  """).
+}
