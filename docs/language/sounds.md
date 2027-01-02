@@ -20,7 +20,7 @@ returns when it is over.
 [micro:bit V2](../microbit.md#sweeps-and-alarms-from-the-same-speaker). There is nothing to wire, and the line is the same on both.
 For a buzzer that you put on a pin, on any board, there is another library, `tone`: [Playing a tune](tones.md).
 
-**Tried:** the piano below and the sounds of the game `wall` were heard on a T-Deck. The other programs of this page were run beside a made-up speaker. Nobody has heard one on a micro:bit yet.
+**Tried:** the piano below and the sounds of the game `wall` were heard on a T-Deck. The other programs of this page were run beside a made-up speaker. On a micro:bit V2 a chime of nine notes and a spoken sentence were heard, by programs that are not on this page.
 
 ## Three ways to make a sound
 

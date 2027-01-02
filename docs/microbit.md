@@ -181,7 +181,7 @@ HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a 
 program starts whenever the board gets power. `smlm stop` ends it and removes it. The button on the back starts it again
 from the beginning.
 
-**Tried on the BBC micro:bit V2:** Programs run, and its motion sensor works. Over Bluetooth a laptop read `battery`, and another board connected to `thermometer`. Nobody has watched its lights yet, heard its speaker, nor tried its microphone.
+**Tried on the BBC micro:bit V2:** Programs run, its motion sensor works, and its speaker was heard with notes and with a spoken sentence. Over Bluetooth a laptop read `battery`, another board connected to `thermometer`, and messages went to a nRF52840 Dongle and back. Nobody has watched its lights yet, nor tried its microphone.
 
 The board said that these programs run. Not tried, or tried with no record of it: what the 25 LEDs show, by eye; which
 way the marble rolls; the contacts of the edge, the two wires `P20` and `P19` among them; the buttons; a phone; a touch;
