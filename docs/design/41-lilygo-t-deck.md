@@ -7,6 +7,7 @@
 - **One function of the board's file, its start, runs before the engine exists and returns with the parts supplied and the bus's selects in place.** No entry of the table reaches the supply's pad, so no program orders power. What the pads do before that function runs is the board's own circuit, of which this section claims nothing: each such matter is a named case of the board's first day.
 - **Every select that is wired to the SPI bus is driven high from the start on, whichever parts a program names**, and low only in an exchange of its own part. The start drives all three; the bus's driver takes over the select of a part that a program names; and an entry of a select is a part's select and nothing else, so no program can hold one low. Nothing rests on the strength of a pad's own pull.
 - **Nothing is written to the board before a full copy of its flash is on the owner's computer and the loader has been entered by hand.** The first day has two parts, and the first only reads.
+- **The board has two radios.** `RADIO` is the chip's own Bluetooth, for messages and voices between boards ("Bluetooth"). The other is for a long way, has no name of its own in the table, and is what "the radio" means in the rest of this section.
 - **The radio listens in one region, `us915`, and the library has no function that sends.** A region is what the library asks of its caller, and no wall of the system. Sending comes when its signal has evidence under the rule.
 - **The keyboard is a second processor that answers one character at an I2C address, and it loses keys.** No program can replace its firmware, because an exchange on its bus has less room than the frame that opens such an update.
 - **The screen has three entries here, and its library is section 44's**: its select as a part's, its data or command line, and the backlight, which is on at full or off. It is dark until a program lights it. Section 20 has the owner's answers of 26 and 28 December 2026 on graphics.
@@ -236,6 +237,14 @@ A sender in the band of 902 to 928 MHz needs no license on one of two ways [H99]
 The first way needs no hopping, and its profile is one channel in the middle of the band, with the radio's setting of 500 kHz, at most 8 dBm at the chip's output, an antenna that gains no more than 6 dBi, and no limit of time, since the rule has none. `Lora.us915` is that channel, and the first version listens on it.
 
 **The profile's bandwidth has no evidence, so the first version does not send.** The rule's figure is a measured width of the signal. The radio's setting names 500 kHz, and no text that was read says what the signal of that setting measures; the radio's data sheet, which states the power that the chip gives, is unread as well. So `lora` has no `send`, and no command of the library makes the radio send. Sending opens with one of three: the chip maker's published measurement of this signal, the test report of the board's or the module's own approval, or a measurement on the owner's board (tracker `lora_send_us915`). With no second board at hand, nobody would hear a packet in the meantime.
+
+## Bluetooth
+
+`RADIO` takes the two kinds of section 53, `Packet.messages` and `Packet.voice`, over the chip's own radio and the controller of section 33. The table states no service and no advertisement of a program's (section 31), so no phone can connect to a T-Deck. That is a limit of what was built and not of the chip.
+
+Beside it the screen, the keyboard and the loudspeaker go on: listening gives way to them by section 53's bound. The loudspeaker's runs are 8 ms of sound that the DMA controller plays by itself, which is longer than that bound lets the radio keep the engine at once.
+
+The emulator has no radio, and the controller's start faults in it. So no case there names `RADIO`, and what the board's messages do is shown by the host's tests of the driver and by the board.
 
 ## Two programs
 

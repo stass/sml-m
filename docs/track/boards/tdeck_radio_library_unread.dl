@@ -1,0 +1,10 @@
+item(id: :tdeck_radio_library_unread, title: "The libraries of the T-Deck's radio take apart strangers' packets and nobody here can read them", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    A residual of security (design 33, "Security"). The controller comes without source, runs with all
+    the chip's rights and sees every packet before the port does, on a chip that protects no memory.
+    The owner admitted it on 2 January 2027. Held are its digests, what the linked firmware names of
+    flash and eFuses, and that it starts only for a program that names RADIO. To do at each release:
+    read Espressif's advisories for the pinned version, and move the pin with Zephyr's.
+  """).
+}

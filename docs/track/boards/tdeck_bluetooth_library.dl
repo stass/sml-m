@@ -8,5 +8,5 @@ item(id: :tdeck_bluetooth_library, title: "The T-Deck's Bluetooth needs a librar
     2. In the T-Deck's ready-made firmware, behind 0.1: its license, its memory and its start were not
        read.
   """).
-  closed(as: :dropped, note: "The owner, 1 January 2027: no such test. The nRF52840 Dongle and the PDK are the other side for 0.1; whether the T-Deck has Bluetooth at all is for after 0.1.").
+  closed(as: :done, note: "Answered by the owner on 2 January 2027, after a no of the day before: the T-Deck's firmware has the library, for messages and voices between boards (design 33, \"The radio's controller\"). What was not read is tdeck_radio_library_unread.").
 }

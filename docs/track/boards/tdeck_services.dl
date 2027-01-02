@@ -1,0 +1,10 @@
+item(id: :tdeck_services, title: "No phone can connect to a program on the T-Deck", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The T-Deck's RADIO takes messages and voices between boards (design 41, "Bluetooth"). The kinds of
+    design 31, a service and an advertisement of a program's, are left out of its table: the driver and
+    Zephyr's host are linked, so it is the entries and the unit with the table's check. What design 31
+    promises of a phone rests in places on what was read and tried with Zephyr's own controller, and a
+    phone has to be tried again over the vendor's.
+  """).
+}

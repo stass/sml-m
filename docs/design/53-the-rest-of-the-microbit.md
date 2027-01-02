@@ -367,7 +367,7 @@ behind `Process.watch (radio, self, Heard)`. It takes one message for each `Hear
 | Board | Its Bluetooth | Messages |
 |---|---|---|
 | micro:bit V2, nRF52840 Dongle, nRF54L15-PDK | Zephyr's own controller, which has both directions of the longer form for all three chips [A11] | In 0.1, by one driver. The three understand each other |
-| T-Deck | Espressif's controller, a library without source, which the firmware leaves out (section 33). Zephyr's driver of it states the same form for this chip [A11] | Later, with that library, which the owner has to admit first |
+| T-Deck | Espressif's controller, a library without source (section 33, "The radio's controller"), which has both directions of the longer form as well | By the same driver, beside 0.1's boards. It understands the three and they it |
 | Pico W, Pico 2 W | Another chip and another stack (section 35) | Later |
 | micro:bit V1, and a V2 with MakeCode or MicroPython | The makers' own radio, which is no Bluetooth | **No.** Neither hears ours, nor we them ("Later: the makers' own radio") |
 

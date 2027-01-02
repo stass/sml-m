@@ -1,0 +1,14 @@
+item(id: :tdeck_hears_less_of_a_voice, title: "A probe on the T-Deck heard 86 % of a voice's packets, where Nordic's boards hear 97 %", severity: :medium) {
+  tag(name: :portability).
+  serves(criterion: "0.1: what is listed was tried on a board").
+  body(text: """
+    2 January 2027, a probe over Zephyr's host and Espressif's controller (design 33, "The radio's
+    controller"): of 266 packets a voice from a Dongle it heard about 228. Each block goes twice, so
+    some 2 % of the blocks would be lost in both rounds, and 0.2 % between Nordic's boards. The probe
+    changed its channel each 30 ms, where the port's driver does each 200 ms, and it sent 12 packets a
+    second of its own.
+  """).
+  idea(name: :channel_changes, claim: "The loss is the change of channel each 30 ms: at 200 ms the T-Deck hears as much as Nordic's boards. The second probe hears ten voices at 30, 200 and 1000 ms.", verdict: :untested, evidence: "").
+  idea(name: :own_sending, claim: "The loss is the board's own sending: silent, it hears as much as Nordic's boards. The second probe hears voices with and without its own texts.", verdict: :untested, evidence: "").
+  idea(name: :reports_dropped, claim: "Zephyr's driver drops reports where no buffer is free. The second probe counts them.", verdict: :untested, evidence: "").
+}
