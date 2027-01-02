@@ -63,6 +63,7 @@ smlm_zephyr_microphone_missed(void)
 const smlm_samples_source_t smlm_zephyr_microphone_source = {
 	.settling_runs = SMLM_ZEPHYR_MICROPHONE_SETTLING,
 	.least_decibels = SMLM_ZEPHYR_MICROPHONE_LEAST,
-	.greatest_factor = SMLM_ZEPHYR_MICROPHONE_FACTOR, .open = microphone_open,
+	.greatest_factor = SMLM_ZEPHYR_MICROPHONE_FACTOR,
+	.most_hiss = SMLM_ZEPHYR_MICROPHONE_HISS, .open = microphone_open,
 	.start = microphone_start, .stop = microphone_stop,
 	.lock = smlm_zephyr_microphone_lock, .unlock = smlm_zephyr_microphone_unlock };

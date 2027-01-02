@@ -1,17 +1,22 @@
-item(id: :microbit_recording_unheard, title: "No recording has been made on a micro:bit V2, and how loud one should be is computed", severity: :medium) {
+item(id: :microbit_recording_unheard, title: "A recording from a micro:bit V2 was weak and full of hiss, and the cleaned one has not been heard from the board", severity: :medium) {
   serves(criterion: "0.1: every part of the micro:bit").
   body(text: """
-    examples/say_again passes on a host over models of the converter and of the speaker. To hear on the
-    board (plan row I1.10): a sentence from half a meter and from a hand's width, understood by a person
-    who did not say it; whether the pauses hiss, since a soft voice is made up to 128 times as strong as
-    the converter's count (SMLM_ZEPHYR_MICROPHONE_FACTOR, from the maker's sensitivity); whether a
-    sentence of 8,000 samples a second is clear from this loudspeaker, which garbled one whose samples were
-    each sent twice, now that a filter takes its mirror image 32 dB down and Sound.play says every gap; no
-    sample lost beside the LEDs and beside the
-    radio (the library says a loss by a line of the log); and how long the handler of a run, which makes
-    a block each fourth time in some 20,000 instructions, keeps others out, and the speaker's handler too, which filters 64 levels for each run of speech. A handler that comes late
-    counts one lost run however many there were, as the converter tells no more: a clock read in the
-    handler would count them, if a board shows losses at all.
+    The owner heard their own voice from the board on 2 January 2027, by examples/voice_messages and an
+    echo: "quality is really really bad: volume is low and it's veiled by noise". In that recording the
+    words stood 14 decibels above the pauses, whose hiss was some 10 counts of the converter behind the
+    driver's filters. The driver now cleans a recording of its hiss (ports/pins/voice.c), its greatest
+    factor is 384 and not 128, and the converter averages eight conversions and not four. The owner heard
+    the same recording through that code on a computer, and it was as good as a slower way. To hear and to
+    measure on the board: how strong the hiss is with eight conversions (the figure
+    SMLM_ZEPHYR_MICROPHONE_HISS, 16, is what four gave and a little more), and how much of it is the
+    microphone's; a sentence from half a meter and from a hand's width, understood by a person who did not
+    say it; whether it is clear from this loudspeaker; no sample lost beside the LEDs and beside the radio
+    (the library says a loss by a line of the log); and how long the handler of a run, which makes a block
+    each fourth time in some 33,200 instructions, keeps others out, and the speaker's handler too, which
+    filters 64 levels for each run of speech. A handler that comes late counts one lost run however many
+    there were, as the converter tells no more: a clock read in the handler would count them, if a board
+    shows losses at all.
   """).
-  idea(name: :high_notes_lifted, claim: "A recording whose notes above 1,000 hertz are made stronger is understood better from a loudspeaker that gives little below them; a sentence played both ways to a person settles it", verdict: :untested, evidence: "The loudspeaker is tuned to 2,700 hertz by its maker.").
+  idea(name: :high_notes_lifted, claim: "A recording whose notes above 1,000 hertz are made stronger is understood better from a loudspeaker that gives little below them; a sentence played both ways to a person settles it", verdict: :untested, evidence: "The loudspeaker is tuned to 2,700 hertz by its maker. On a computer the owner heard no difference between a recording with its four bands at 2, 4/3, 5/6 and 2/3 of their strength and the plain one (2 January 2027: \"A and B sounds the same to me\"), so it is not built; the board's loudspeaker is still to be heard.").
+  idea(name: :twelve_conversions, claim: "Twelve conversions to a sample, three means of four averaged in the handler, take nearly 2 decibels more off the hiss than eight do, for 1 KB of RAM; the strength of a quiet room both ways on a board settles whether it is white enough", verdict: :untested, evidence: "The converter makes 200,000 conversions a second at the most and averages by powers of two.").
 }

@@ -5017,13 +5017,13 @@ Run from repo root.
   `runtime/test/runner_microphone.{h,c}` (a clap each second, by the clock's readings). Library `libraries/microphone`, `library_microphone.sml`,
   `claps_are_heard` of `libraries.rb`; page `docs/language/microphone.md` in `parts.rb`.
 * **Recorded speech** (design 53 "Recorded speech"): `record` + `take` of that driver; level of a voice = `ports/pins/voice.{h,c}` (half the rate by
-  the filter `half_band.{h,c}`, which `samples.c` has for the way back; < 350 Hz weakened; made a run late, so that the factor comes first; a factor <= the port's `greatest_factor` = `SMLM_ZEPHYR_MICROPHONE_FACTOR` of `microbit/board.h`); a port tells lost runs by `smlm_samples_missed`, and
+  the filter `half_band.{h,c}`, which `samples.c` has for the way back; < 350 Hz weakened; made a run late, so that the factor comes first; a factor <= the port's `greatest_factor` = `SMLM_ZEPHYR_MICROPHONE_FACTOR` of `microbit/board.h`; hiss taken out by four bands, learned below the port's `most_hiss` = `SMLM_ZEPHYR_MICROPHONE_HISS`, which each Zephyr board with a microphone states: counts rms of a quiet room, white, before the filters, + ~1 dB; 0 = recordings bit for bit as heard); a port tells lost runs by `smlm_samples_missed`, and
   its stop may come inside its own report. Played by `sendRecorded` of `samples.c`: samples by the law are made at the close, in the block's own room; which codec = the block's length; `speaks` = a GSM block goes on from the last one. Gaps: counted in `samples.c`, answered by `over`, said by `Sound.play`. Libraries:
   `Microphone.record{,While}`, `Sound.ofBlocks` / `Sound.blocks` (a sound = pieces `Wave` | `Speech` of a list of blocks). Tests:
   `runtime/test/samples_record.c` (`test_samples_record`) + `samples_record_seeds.rb`; `recordings_are_played` of `libraries.rb` (`library_record.sml`);
   `recording_costs` in `app_differential.ml`; page `docs/language/recording.md`; example `say_again`. Seconds that fit, a line of `smlm run` =
   `tools/smlm/recording_words.{h,c}` (test `test_recording_words`).
-  The micro:bit's port: `zephyr/microphone.{h,c}` (source + entry) over `zephyr/glue/boards/nrf_microphone.c` (the converter's own timer, 4 samples to a
+  The micro:bit's port: `zephyr/microphone.{h,c}` (source + entry) over `zephyr/glue/boards/nrf_microphone.c` (the converter's own timer, 8 samples to a
   level averaged by the chip, END -> START by a PPI channel; a mark in the last level of a handed run tells a handler that is a run late, and it begins anew);
   board facts = `SMLM_ZEPHYR_MICROPHONE_*` in `microbit/board.h`; `CONFIG_SMLMICRO_MICROPHONE`. Each input of the converter = a pin
   (`SMLM_ZEPHYR_FIRST_ANALOG + n`): a voltage has its own, the microphone all eight, hence their refusal together. Host test `zephyr_microphone`

@@ -25,7 +25,7 @@
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
-enum { RUN = SMLM_SAMPLES_HEARD_RUN, HALF = SMLM_VOICE_RUN, SETTLING = 2, FACTOR = 8,
+enum { RUN = SMLM_SAMPLES_HEARD_RUN, HALF = SMLM_VOICE_RUN, SETTLING = 2, FACTOR = 8, HISS = 3,
 	BYTES = SMLM_SPEECH_BLOCK_BYTES, FRAME = SMLM_SPEECH_GSM_FRAME_SAMPLES,
 	BLOCKS = SMLM_SAMPLES_HEARD_BLOCKS, A_MILLISECOND = SMLM_SPEECH_A_SECOND / 1000,
 	LONGEST = 64 * 1024 };
@@ -106,7 +106,7 @@ hardware_unlock(uint32_t before)
 }
 
 static const smlm_samples_source_t source = { .settling_runs = SETTLING,
-	.least_decibels = 34, .greatest_factor = FACTOR, .open = hardware_open,
+	.least_decibels = 34, .greatest_factor = FACTOR, .most_hiss = HISS, .open = hardware_open,
 	.start = hardware_start, .stop = hardware_stop, .lock = hardware_lock,
 	.unlock = hardware_unlock };
 
@@ -123,7 +123,7 @@ record_for(uint32_t length)
 	known.length = length * A_MILLISECOND;
 	known.heard = 0;
 	known.taken = 0;
-	smlm_voice_begin(&known.voice, FACTOR);
+	smlm_voice_begin(&known.voice, FACTOR, HISS);
 	smlm_speech_gsm_encoder_begin(&known.encoder);
 	return ((uint32_t)smlm_samples_input_calls[RECORD](&input, length, 0, 0));
 }
@@ -342,7 +342,9 @@ loudest_of_tone(smlm_voice_t *voice, double strength, double hertz, double middl
 }
 
 /* The loudest, and what it was forgotten by within a run. */
-enum { LOUD_AT_MOST = SMLM_VOICE_LOUDEST + SMLM_VOICE_LOUDEST / 100 };
+enum { LOUD_AT_MOST = SMLM_VOICE_LOUDEST + SMLM_VOICE_LOUDEST / 100,
+	CLEANED_AT_MOST = SMLM_VOICE_LOUDEST_CLEANED + SMLM_VOICE_LOUDEST_CLEANED / 15 };
+static_assert(CLEANED_AT_MOST <= INT16_MAX, "no level is cut off");
 
 static bool
 is_about(int32_t is, double wanted)
@@ -358,7 +360,7 @@ test_rest_is_silent(smlm_unit_t *unit)
 	smlm_voice_t voice;
 
 	for (uint32_t i = 0; i < COUNT(middles); i++) {
-		smlm_voice_begin(&voice, FACTOR);
+		smlm_voice_begin(&voice, FACTOR, 0);
 		SMLM_CHECK_EQ(unit, loudest_of_tone(&voice, 0, 500, middles[i], 2), 0);
 	}
 }
@@ -372,7 +374,7 @@ test_factor(smlm_unit_t *unit)
 {
 	smlm_voice_t voice;
 
-	smlm_voice_begin(&voice, FACTOR);
+	smlm_voice_begin(&voice, FACTOR, 0);
 	SMLM_CHECK(unit, is_about(loudest_of_tone(&voice, 100, 1030, 7700, 20),
 	    800 * high_pass));
 	SMLM_CHECK(unit, is_about(loudest_of_tone(&voice, 2000, 1030, 7700, 20),
@@ -389,7 +391,7 @@ test_factor_returns(smlm_unit_t *unit)
 {
 	smlm_voice_t voice;
 
-	smlm_voice_begin(&voice, FACTOR);
+	smlm_voice_begin(&voice, FACTOR, 0);
 	SMLM_CHECK(unit, is_about(loudest_of_tone(&voice, 100, 1030, 0, 5), 800 * high_pass));
 	for (uint32_t i = 0; i < 4; i++)
 		SMLM_CHECK(unit, loudest_of_tone(&voice, 20000, 1030, 0, 1) <= LOUD_AT_MOST);
@@ -404,9 +406,9 @@ test_hum_is_taken_off(smlm_unit_t *unit)
 {
 	smlm_voice_t voice;
 
-	smlm_voice_begin(&voice, FACTOR);
+	smlm_voice_begin(&voice, FACTOR, 0);
 	SMLM_CHECK(unit, loudest_of_tone(&voice, 1000, 50, 0, 100) < 8000 / 6);
-	smlm_voice_begin(&voice, FACTOR);
+	smlm_voice_begin(&voice, FACTOR, 0);
 	SMLM_CHECK(unit, loudest_of_tone(&voice, 1000, 1030, 0, 100) > 8000 * 0.93);
 }
 
@@ -418,7 +420,7 @@ test_hiss_is_taken_off(smlm_unit_t *unit)
 	smlm_voice_t voice;
 
 	for (uint32_t i = 0; i < COUNT(hisses); i++) {
-		smlm_voice_begin(&voice, FACTOR);
+		smlm_voice_begin(&voice, FACTOR, 0);
 		SMLM_CHECK(unit, loudest_of_tone(&voice, 1000, hisses[i], 0, 20) <
 		    8000 * high_pass / 40);
 	}
@@ -426,21 +428,362 @@ test_hiss_is_taken_off(smlm_unit_t *unit)
 
 /* No samples make a level louder than the loudest, whatever they are. */
 static void
-test_any_samples(smlm_unit_t *unit)
+any_samples(smlm_unit_t *unit, uint32_t most_hiss, int32_t at_most)
 {
 	smlm_voice_t voice;
 	int16_t heard[RUN], said[HALF];
 
 	srand(2);
-	smlm_voice_begin(&voice, 255);
+	smlm_voice_begin(&voice, SMLM_VOICE_GREATEST_FACTOR, most_hiss);
 	for (uint32_t run = 0; run < 2000; run++) {
 		for (uint32_t i = 0; i < RUN; i++)
 			heard[i] = (run / 8 % 2 == 0 ? rand() % 2 == 0 : i / 8 % 2 == 0) ?
 			    INT16_MAX : INT16_MIN;
-		smlm_voice_make(&voice, 255, heard, said);
+		smlm_voice_make(&voice, SMLM_VOICE_GREATEST_FACTOR, heard, said);
 		for (uint32_t i = 0; i < HALF; i++)
-			SMLM_CHECK(unit, abs(said[i]) <= LOUD_AT_MOST);
+			SMLM_CHECK(unit, abs(said[i]) <= at_most);
 	}
+}
+
+static void
+test_any_samples(smlm_unit_t *unit)
+{
+	any_samples(unit, 0, LOUD_AT_MOST);
+	any_samples(unit, 1, CLEANED_AT_MOST);
+	any_samples(unit, INT16_MAX, CLEANED_AT_MOST);
+}
+
+/* ---------------------------------------------------------------- its hiss */
+
+/*
+ * A converter as noisy as one that was measured: most of its hiss is white, 9 parts of 100 are
+ * the lines of an LED matrix and 5 are of what is done once a run.
+ */
+enum { MOST_HISS = 16, LOUD_FACTOR = 384, LOW_FACTOR = 32, A_SECOND = 125 };
+static const double matrix = 323.56, each_run = 125;
+
+typedef struct {
+	double		hiss;		/* the root of its mean square */
+	double		tone, hertz;	/* strength of a steady tone */
+	double		voice;		/* and of a voice, which speaks or not */
+	bool		clicks;
+	uint32_t	factor;		/* the greatest */
+	uint32_t	at;		/* samples */
+	uint32_t	chance;
+	smlm_voice_t	heard_by;
+} room_t;
+
+static double
+white(room_t *room)
+{
+	double sum = 0;
+
+	for (uint32_t i = 0; i < 12; i++) {
+		room->chance = room->chance * 1664525 + 1013904223;
+		sum += room->chance / 4294967296.0 - 0.5;
+	}
+	return (sum);
+}
+
+/* The notes of a voice of 140 hertz, strongest about 560 and 2,240 hertz, of strength 1. */
+static double
+voice_at(double t)
+{
+	double sum = 0;
+
+	for (uint32_t i = 3; i < 25; i++) {
+		const double hertz = 140 * i;
+		const double near_low = (hertz - 560) / 200, near_high = (hertz - 2240) / 400;
+
+		sum += (1 / (1 + near_low * near_low) + 0.4 / (1 + near_high * near_high)) *
+		    sin(tau * hertz * t + i * i);
+	}
+	return (sum / 1.2);
+}
+
+static int16_t
+sample_of(room_t *room)
+{
+	const double t = (double)room->at++ / SMLM_SAMPLES_HEARD_A_SECOND;
+	double level = 7700 + room->tone * sin(tau * room->hertz * t) + room->voice * voice_at(t);
+
+	level += room->hiss * (sqrt(0.86) * white(room) + sqrt(2 * 0.06) * sin(tau * matrix * 3 * t) +
+	    sqrt(2 * 0.03) * sin(tau * matrix * 7 * t) + sqrt(2 * 0.05) * sin(tau * each_run * 8 * t));
+	if (room->clicks)
+		level += 300 * sin(tau * 900 * t);
+	return ((int16_t)lround(level));
+}
+
+/* What is made of the room for so many runs: the root of its mean square, and its loudest. */
+typedef struct {
+	double	strength;
+	int32_t	loudest;
+} made_t;
+
+static made_t
+listen_to(room_t *room, uint32_t runs)
+{
+	made_t made = { 0 };
+
+	for (uint32_t run = 0; run < runs; run++) {
+		int16_t heard[RUN], said[HALF];
+
+		for (uint32_t i = 0; i < RUN; i++)
+			heard[i] = sample_of(room);
+		smlm_voice_make(&room->heard_by, room->factor, heard, said);
+		for (uint32_t i = 0; i < HALF; i++) {
+			made.strength += (double)said[i] * said[i];
+			made.loudest = abs(said[i]) > made.loudest ? abs(said[i]) : made.loudest;
+		}
+	}
+	made.strength = sqrt(made.strength / (runs * HALF));
+	return (made);
+}
+
+/* A room whose converter hisses, in which a second has passed. */
+static room_t
+room_of(double hiss, uint32_t most_hiss, uint32_t factor)
+{
+	room_t room = { .hiss = hiss, .chance = 7, .factor = factor };
+
+	smlm_voice_begin(&room.heard_by, factor, most_hiss);
+	(void)listen_to(&room, A_SECOND);
+	return (room);
+}
+
+static double
+decibels(double a, double b)
+{
+	return (20 * log10(a / b));
+}
+
+/* Words stand far above the pauses between them, loud, and none of it is cut off. */
+static void
+test_words_and_pauses(smlm_unit_t *unit)
+{
+	static const double hisses[] = { 8, 14 };
+
+	for (uint32_t i = 0; i < COUNT(hisses); i++) {
+		room_t room = room_of(hisses[i], MOST_HISS, LOUD_FACTOR);
+		room_t plain = room_of(hisses[i], 0, LOUD_FACTOR);
+
+		for (uint32_t word = 0; word < 4; word++) {
+			made_t said, paused, was_said, was_paused;
+
+			plain.voice = room.voice = 60;
+			said = listen_to(&room, 50);
+			was_said = listen_to(&plain, 50);
+			plain.voice = room.voice = 0;
+			(void)listen_to(&room, 5);
+			(void)listen_to(&plain, 5);
+			paused = listen_to(&room, 45);
+			was_paused = listen_to(&plain, 45);
+			SMLM_CHECK(unit, decibels(said.strength, paused.strength) >= 29);
+			SMLM_CHECK(unit, decibels(was_said.strength, was_paused.strength) < 20);
+			SMLM_CHECK(unit, said.strength >= 7000);
+			SMLM_CHECK(unit, said.loudest <= CLEANED_AT_MOST);
+		}
+	}
+}
+
+/*
+ * What a converter without hiss says is not touched: these are the levels that were made
+ * before any was cleaned, of whistles of changing strength with a little noise.
+ */
+static void
+test_quiet_is_as_heard(smlm_unit_t *unit)
+{
+	smlm_voice_t voice;
+	uint32_t digest = 2166136261, chance = 1;
+
+	smlm_voice_begin(&voice, 29, 0);
+	for (uint32_t run = 0; run < 1000; run++) {
+		const int32_t strength = (int32_t)(run * 37 % 600);
+		int16_t heard[RUN], said[HALF];
+
+		for (uint32_t i = 0; i < RUN; i++) {
+			chance = chance * 1664525 + 1013904223;
+			heard[i] = (int16_t)(300 + (i / 8 % 2 == 0 ? strength : -strength) +
+			    (int32_t)(chance >> 28));
+		}
+		smlm_voice_make(&voice, 29, heard, said);
+		for (uint32_t i = 0; i < HALF; i++)
+			digest = (digest ^ (uint16_t)said[i]) * 16777619;
+	}
+	SMLM_CHECK_EQ(unit, digest, 3222931037u);
+}
+
+/* A weak tone is heard whole behind a converter that hisses less than it could. */
+static void
+test_hiss_is_learned(smlm_unit_t *unit)
+{
+	const double whole = 12 * (double)LOUD_FACTOR / sqrt(2);
+	room_t quiet = room_of(2, MOST_HISS, LOUD_FACTOR);
+	double strength;
+
+	quiet.hertz = 1700;
+	quiet.tone = 12;
+	strength = listen_to(&quiet, 50).strength;
+	SMLM_CHECK(unit, strength > 0.8 * whole);
+}
+
+/* A pause at the end of a long recording is as quiet as at its beginning. */
+static void
+test_hiss_stays_known(smlm_unit_t *unit)
+{
+	room_t room = room_of(14, MOST_HISS, LOUD_FACTOR);
+	const made_t early = listen_to(&room, 2 * A_SECOND);
+	made_t late;
+
+	(void)listen_to(&room, 40 * A_SECOND);
+	late = listen_to(&room, 2 * A_SECOND);
+	SMLM_CHECK(unit, decibels(late.strength, early.strength) < 2);
+}
+
+/* A steady tone stays as it is, however long it lasts, with a factor that hides nothing. */
+static void
+test_tone_stays(smlm_unit_t *unit)
+{
+	static const double hertz[] = { 400, 500, 700, 1000, 1400, 2000, 2800, 3300 };
+	static const double tones[] = { 80, 400 };
+
+	for (uint32_t i = 0; i < COUNT(hertz); i++)
+		for (uint32_t j = 0; j < COUNT(tones); j++) {
+			room_t room = room_of(8, MOST_HISS, LOW_FACTOR);
+			double least = INFINITY, most = 0;
+
+			room.hertz = hertz[i];
+			room.tone = tones[j];
+			(void)listen_to(&room, 10);
+			for (uint32_t k = 0; k < 40; k++) {
+				const double strength = listen_to(&room, 25).strength;
+
+				least = fmin(least, strength);
+				most = fmax(most, strength);
+			}
+			SMLM_CHECK(unit, decibels(most, least) < 1.5);
+		}
+}
+
+/* A click before a word does not hold the word down. */
+static void
+test_click_is_forgotten(smlm_unit_t *unit)
+{
+	double words[2];
+
+	for (uint32_t i = 0; i < 2; i++) {
+		room_t room = room_of(14, MOST_HISS, LOUD_FACTOR);
+
+		room.clicks = i == 1;
+		(void)listen_to(&room, 2);
+		room.clicks = false;
+		(void)listen_to(&room, 30);
+		room.voice = 30;
+		words[i] = listen_to(&room, 40).strength;
+	}
+	SMLM_CHECK(unit, decibels(words[0], words[1]) < 1);
+}
+
+/* What is far stronger than the hiss comes out as it is, AROUND levels later. */
+static void
+test_strong_is_whole(smlm_unit_t *unit)
+{
+	enum { AROUND = SMLM_VOICE_AROUND, FEW = 2 };
+	smlm_voice_t cleaned, plain;
+	int16_t later[AROUND + HALF] = { 0 };
+
+	smlm_voice_begin(&cleaned, FEW, 1);
+	smlm_voice_begin(&plain, FEW, 0);
+	for (uint32_t run = 0; run < 200; run++) {
+		int16_t heard[RUN], said[HALF];
+
+		for (uint32_t i = 0; i < RUN; i++) {
+			const double t = (double)(run * RUN + i) / SMLM_SAMPLES_HEARD_A_SECOND;
+
+			heard[i] = (int16_t)lround(1200 * (sin(tau * 430 * t) + sin(tau * 790 * t) +
+			    sin(tau * 1570 * t) + sin(tau * 2910 * t)));
+		}
+		memmove(later, later + HALF, AROUND * sizeof(later[0]));
+		smlm_voice_make(&plain, FEW, heard, later + AROUND);
+		smlm_voice_make(&cleaned, FEW, heard, said);
+		for (uint32_t i = 0; i < HALF && run > 2; i++)
+			SMLM_CHECK(unit, abs(said[i] - later[i]) <= 60);
+	}
+}
+
+/* A tone that falls below the hiss goes evenly, and not at once where a run begins. */
+static void
+test_closes_evenly(smlm_unit_t *unit)
+{
+	enum { PIECE = 8 };
+	smlm_voice_t voice;
+	double before = 0;
+
+	smlm_voice_begin(&voice, LOW_FACTOR, MOST_HISS);
+	for (uint32_t run = 0; run < 12; run++) {
+		const double strength = run < 4 ? 400 : 20;
+		int16_t heard[RUN], said[HALF];
+
+		for (uint32_t i = 0; i < RUN; i++)
+			heard[i] = (int16_t)lround(strength * sin(tau * i / 8));
+		smlm_voice_make(&voice, LOW_FACTOR, heard, said);
+		for (uint32_t i = 0; i < HALF; i += PIECE) {
+			double piece = 0;
+
+			for (uint32_t j = i; j < i + PIECE; j++)
+				piece += (double)said[j] * said[j];
+			/* The run in which the tone itself falls is over. */
+			if (run > 5)
+				SMLM_CHECK(unit, decibels(sqrt(before), sqrt(piece)) < 2);
+			before = piece;
+		}
+	}
+}
+
+/* A short sound in a pause, as a t or a k, keeps most of itself wherever in a run it begins. */
+static void
+test_word_begins(smlm_unit_t *unit)
+{
+	enum { BURST = 40, TIMES = 50 };
+
+	for (uint32_t begins = 0; begins < RUN; begins += 16) {
+		double strengths[2] = { 0 };
+
+		for (uint32_t which = 0; which < 2; which++) {
+			room_t room = room_of(which == 0 ? 0 : 10, which == 0 ? 0 : MOST_HISS, LOW_FACTOR);
+
+			for (uint32_t run = 0; run < TIMES * 20; run++) {
+				int16_t heard[RUN], said[HALF];
+
+				for (uint32_t i = 0; i < RUN; i++) {
+					const uint32_t in_burst = run % 20 * RUN + i - begins;
+
+					heard[i] = sample_of(&room);
+					if (in_burst < BURST)
+						heard[i] += (int16_t)lround(60 * sin(tau * 2500 * in_burst /
+						    SMLM_SAMPLES_HEARD_A_SECOND));
+				}
+				smlm_voice_make(&room.heard_by, LOW_FACTOR, heard, said);
+				for (uint32_t i = 0; i < HALF && run % 20 >= 1 && run % 20 < 3; i++)
+					strengths[which] += (double)said[i] * said[i];
+			}
+		}
+		SMLM_CHECK(unit, decibels(sqrt(strengths[0]), sqrt(strengths[1])) < 4);
+	}
+}
+
+/* Hiss behind a microphone that gave nothing at all for long is known again. */
+static void
+test_hiss_comes_back(smlm_unit_t *unit)
+{
+	room_t room = room_of(0, MOST_HISS, LOUD_FACTOR);
+	double at_once;
+
+	(void)listen_to(&room, 20 * A_SECOND);
+	room.hiss = 14;
+	at_once = listen_to(&room, 25).strength;
+	(void)listen_to(&room, 8 * A_SECOND);
+	SMLM_CHECK(unit, decibels(at_once, listen_to(&room, A_SECOND).strength) > 10);
 }
 
 /* -------------------------------------------------------- the recording */
@@ -858,6 +1201,16 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_hum_is_taken_off),
 		SMLM_UNIT_CASE(test_hiss_is_taken_off),
 		SMLM_UNIT_CASE(test_any_samples),
+		SMLM_UNIT_CASE(test_words_and_pauses),
+		SMLM_UNIT_CASE(test_quiet_is_as_heard),
+		SMLM_UNIT_CASE(test_hiss_is_learned),
+		SMLM_UNIT_CASE(test_hiss_stays_known),
+		SMLM_UNIT_CASE(test_tone_stays),
+		SMLM_UNIT_CASE(test_click_is_forgotten),
+		SMLM_UNIT_CASE(test_strong_is_whole),
+		SMLM_UNIT_CASE(test_closes_evenly),
+		SMLM_UNIT_CASE(test_word_begins),
+		SMLM_UNIT_CASE(test_hiss_comes_back),
 		SMLM_UNIT_CASE(test_told_of_blocks),
 		SMLM_UNIT_CASE(test_cut_short),
 		SMLM_UNIT_CASE(test_work_is_shared_out),

@@ -7,7 +7,7 @@
 /*
  * The microphone of a board with an nRF52, over the registers of its converter.
  *
- * The converter takes samples by a timer of its own, four to a level, and writes their
+ * The converter takes samples by a timer of its own, eight to a level, and writes their
  * mean.  At the end of a run a wire inside the chip starts it on the run that it was handed
  * last, so no level is missing between two runs, however late the handler is.  The handler
  * hands it the run that it has just had read, for the time behind the one that is filled now.
@@ -51,7 +51,7 @@ static NRF_SAADC_Type *const converter = (NRF_SAADC_Type *)DT_REG_ADDR(CONVERTER
  * of the processor's clocks, of which a look takes 5 at least: so these are three times
  * what the end of one needs.
  */
-enum { TIMER_HZ = 16000000, SAMPLES_TO_A_LEVEL = 4, LOOKS = 200, MARK = INT16_MIN };
+enum { TIMER_HZ = 16000000, SAMPLES_TO_A_LEVEL = 8, LOOKS = 200, MARK = INT16_MIN };
 
 BUILD_ASSERT(SMLM_ZEPHYR_MICROPHONE_BITS == 14, "the resolution that is set");
 
@@ -174,7 +174,7 @@ smlm_zephyr_microphone_start(int16_t *first, int16_t *second, uint32_t count, ui
 	microphone.runs[1] = second;
 	microphone.count = count;
 	nrf_saadc_resolution_set(converter, NRF_SAADC_RESOLUTION_14BIT);
-	nrf_saadc_oversample_set(converter, NRF_SAADC_OVERSAMPLE_4X);
+	nrf_saadc_oversample_set(converter, NRF_SAADC_OVERSAMPLE_8X);
 	nrf_saadc_continuous_mode_enable(converter,
 	    (uint16_t)(TIMER_HZ / (SAMPLES_TO_A_LEVEL * rate)));
 	nrf_saadc_channel_init(converter, 0, &channel);

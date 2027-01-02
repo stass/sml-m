@@ -375,7 +375,8 @@ input_record(void *state, uint32_t length, uint32_t second, uint32_t third)
 	before = input->source->lock();
 	forget(input);
 	input->left = (uint64_t)length * SMLM_SPEECH_A_SECOND / 1000;
-	smlm_voice_begin(&input->voice, input->source->greatest_factor);
+	smlm_voice_begin(&input->voice, input->source->greatest_factor,
+	    input->source->most_hiss);
 	if (input->is_dense)
 		smlm_speech_gsm_encoder_begin(&input->speech.dense.encoder);
 	else

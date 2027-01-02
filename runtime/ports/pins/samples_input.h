@@ -72,8 +72,12 @@ typedef struct smlm_samples_input smlm_samples_input_t;
  * the hardware's scale, and a run that is quieter is answered as it.
  *
  * greatest_factor is by how much a recording is louder at the most than what the hardware
- * writes (voice.h), from 1 to 255: what makes a voice at half a meter about as loud as the
- * scale bears.
+ * writes (voice.h), from 1 to SMLM_VOICE_GREATEST_FACTOR: what makes a voice at half a meter
+ * about as loud as the scale bears.
+ *
+ * most_hiss is how strong the hardware's own noise can be in what it writes, as the root of
+ * its mean square, with which a recording is cleaned of it: at most 32,767, and 0 where it is less than a
+ * person hears, and then a recording is what it was heard as.
  *
  * open brings the hardware to its first state, in which it stands still and the microphone
  * has no supply, whatever an engine before left there.  It is called once, as an engine
@@ -103,6 +107,7 @@ typedef struct smlm_samples_source {
 	uint32_t	settling_runs;
 	int32_t		least_decibels;
 	uint32_t	greatest_factor;
+	uint32_t	most_hiss;
 	void		(*open)(smlm_samples_input_t *input);
 	void		(*start)(smlm_samples_input_t *input);
 	void		(*stop)(smlm_samples_input_t *input);

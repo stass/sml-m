@@ -529,8 +529,8 @@ test_settings(void)
 	configure();
 	listen(1);
 	CHECK(c->resolution == NRF_SAADC_RESOLUTION_14BIT &&
-	    c->oversample == NRF_SAADC_OVERSAMPLE_4X);
-	CHECK((uint32_t)c->clocks * 4 * SMLM_SAMPLES_HEARD_A_SECOND == 16000000);
+	    c->oversample == NRF_SAADC_OVERSAMPLE_8X);
+	CHECK((uint32_t)c->clocks * 8 * SMLM_SAMPLES_HEARD_A_SECOND == 16000000);
 	CHECK(c->input == 3 && c->channel.gain == NRF_SAADC_GAIN4 &&
 	    c->channel.reference == NRF_SAADC_REFERENCE_VDD4 &&
 	    c->channel.acq_time == NRF_SAADC_ACQTIME_3US &&

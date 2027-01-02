@@ -127,8 +127,11 @@ enum { SMLM_ZEPHYR_ANALOG_BITS = 12, SMLM_ZEPHYR_ANALOG_FULL_MV = 3600 };
  * How many runs the microphone and its capacitor take to settle is a guess, and a large one.
  *
  * The factor is the greatest by which a recording is louder than the converter's counts
- * (voice.h): a voice of 65 decibels has some 36 of them, and some 140 in its loudest
- * moments, which it makes 18,000 of 32,768.  Computed, and for an ear to change.
+ * (voice.h): a voice of 65 decibels has some 36 of them by that, and some 140 in its loudest
+ * moments, which come to the full strength of a recording with less than it.
+ *
+ * The hiss is the converter's own, in its counts, at the most.  One board had 14 of them in a
+ * quiet room with half as many conversions to a level.
  */
 enum {
 	SMLM_ZEPHYR_MICROPHONE_INPUT = 3,
@@ -136,7 +139,8 @@ enum {
 	SMLM_ZEPHYR_MICROPHONE_BITS = 14,
 	SMLM_ZEPHYR_MICROPHONE_LEAST = -98 + 94 + 38,
 	SMLM_ZEPHYR_MICROPHONE_SETTLING = 4,
-	SMLM_ZEPHYR_MICROPHONE_FACTOR = 128
+	SMLM_ZEPHYR_MICROPHONE_FACTOR = 384,
+	SMLM_ZEPHYR_MICROPHONE_HISS = 16
 };
 
 /* What the thread that measures takes of the memory of a program that has it. */

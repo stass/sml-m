@@ -35,16 +35,16 @@ enum {
 	MOST_TO_MAKE_A_FRAME = 117900,
 	MOST_FOR_A_PART = 34700,
 	MOST_TO_PLAY_A_FRAME = 29700,
-	/* The same above 21,520 and 60,720. */
-	MOST_TO_HEAR = 22600,
-	MOST_TO_HEAR_DENSE = 63800,
+	/* The same above 33,240 and 72,240, of which cleaning a voice of hiss is 11,700. */
+	MOST_TO_HEAR = 34900,
+	MOST_TO_HEAR_DENSE = 75900,
 	/* The same above 24,800 and 76,600, of which the sound's first two runs are some
 	 * 14,000. */
 	MOST_TO_TAKE = 26000,
 	MOST_TO_TAKE_DENSE = 80400,
-	/* The same above 24,400 and 233,360. */
-	MOST_TO_END = 25600,
-	MOST_TO_END_DENSE = 245000,
+	/* The same above 35,640 and 244,640. */
+	MOST_TO_END = 37400,
+	MOST_TO_END_DENSE = 256900,
 	/* Two seconds and three runs: the last of them ends one frame and begins another. */
 	RECORDED_MS = 2024,
 	TIMES = 16,
@@ -206,8 +206,8 @@ smlm_device_ready(smlm_ready_t *ready)
 static uint32_t
 to_hear(int64_t codec, uint32_t *last)
 {
-	static const smlm_samples_source_t source = { .greatest_factor = 128,
-	    .open = source_open, .start = source_open, .stop = source_open,
+	static const smlm_samples_source_t source = { .greatest_factor = 384,
+	    .most_hiss = 16, .open = source_open, .start = source_open, .stop = source_open,
 	    .lock = source_lock, .unlock = source_unlock };
 	smlm_samples_input_t input = { 0 };
 	smlm_ready_t ready;

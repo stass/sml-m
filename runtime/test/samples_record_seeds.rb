@@ -34,11 +34,26 @@ SEEDS = {
   # The level at which the hardware rests, recorded with a voice until it is known.
   "voice_middle" => { "voice->rest = heard[0] * PARTS;" => "voice->rest = heard[0] * PARTS / 2;" },
   "voice_too_loud" => { "return (room / most < loudest ? (int32_t)(room / loudest) : most);" => "return (loudest > room ? 0 : most);" },
-  "voice_stays_low" => { "voice->loudest -= voice->loudest / FORGOTTEN_PART;" => "" },
+  "voice_stays_low" => { "as_heard = { SMLM_VOICE_LOUDEST, 128 }" => "as_heard = { SMLM_VOICE_LOUDEST, INT32_MAX }" },
   "voice_hums" => { "voice->rest += level / REST_PART;" => "" },
   # The factor of the run that it is measured on, which comes too late for its beginning.
   "voice_behind" => { "made = voice->levels[voice->waiting];" => "made = voice->levels[1 - voice->waiting];" },
   "voice_hisses" => { "smlm_half_band_middle(around, 2)" => "around[SMLM_HALF_BAND_LEVELS] * PARTS" },
+  # The hiss: heard in every pause, never learned, forgotten in a long recording, looked for where
+  # there is none, and bands that are put together askew; a click that is remembered too long,
+  # and a voice that is made louder than there is room for.
+  "voice_hiss_left" => { "LEAST = ONE / 20" => "LEAST = ONE" },
+  "voice_hiss_as_stated" => { "hiss -= (hiss - squares) / HISS_DOWN_PART;" => "hiss = most;" },
+  "voice_hiss_forgotten" => { "hiss += most / HISS_UP_PART;" => "hiss += 0;" },
+  "voice_hiss_of_none" => { "if (hisses)\n\t\tclean" => "if (true)\n\t\tclean" },
+  "voice_askew" => { "band = octave + around;" => "band = octave;" },
+  # Bands that do not go on from one run to the next, a gain that jumps, and a word faded in.
+  "voice_torn" => { "window + SMLM_VOICE_RUN, sizeof(last)" => "window + SMLM_VOICE_RUN - 1, sizeof(last)" },
+  "voice_jumps" => { "int32_t gain = from * SMLM_VOICE_RUN;" => "int32_t gain = to * SMLM_VOICE_RUN - (to - from) * SMLM_VOICE_RUN / 64;", "if (i < changes)" => "if (i < 1)" },
+  "voice_faded_in" => { "OPENED_AFTER = 8" => "OPENED_AFTER = 64" },
+  "voice_hiss_stuck" => { "hiss += most / HISS_UP_PART;" => "hiss += hiss / HISS_UP_PART;" },
+  "voice_click_stays" => { "SMLM_VOICE_LOUDEST_CLEANED, 16" => "SMLM_VOICE_LOUDEST_CLEANED, 128" },
+  "voice_cut_off" => { "{ SMLM_VOICE_LOUDEST_CLEANED, 16 }" => "{ SMLM_VOICE_LOUDEST_CLEANED, 8 }" },
 }.freeze
 
 SeededSource.write(SEEDS, ARGV)

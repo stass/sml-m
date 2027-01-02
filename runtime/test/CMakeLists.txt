@@ -3747,6 +3747,12 @@ foreach(seed_case IN ITEMS "one_block|test_late" "loss_passed_over|test_lost"
     "voice_too_loud|test_factor" "voice_stays_low|test_factor_returns"
     "voice_hums|test_hum_is_taken_off" "voice_behind|test_factor_returns"
     "voice_hisses|test_hiss_is_taken_off"
+    "voice_hiss_left|test_words_and_pauses" "voice_hiss_as_stated|test_hiss_is_learned"
+    "voice_hiss_forgotten|test_hiss_stays_known" "voice_hiss_of_none|test_quiet_is_as_heard"
+    "voice_askew|test_tone_stays" "voice_click_stays|test_click_is_forgotten"
+    "voice_cut_off|test_any_samples"
+    "voice_torn|test_strong_is_whole" "voice_jumps|test_closes_evenly"
+    "voice_faded_in|test_word_begins" "voice_hiss_stuck|test_hiss_comes_back"
     "frame_dropped|test_cut_short" "work_at_once|test_work_is_shared_out"
     "encoder_goes_on|test_forgotten" "work_goes_on|test_forgotten")
 	string(REPLACE "|" ";" seed_case "${seed_case}")

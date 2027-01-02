@@ -5,9 +5,9 @@ item(id: :gsm_unheard, title: "Nobody has heard a recording by the denser codec,
     in the firmware and over models on a host (plan row I1.17). To hear and to see on the board: a
     sentence by it beside the same one by IMA ADPCM, understood by a person who did not say it; twenty
     seconds in one piece, with no sample lost; whether the LEDs are seen to flicker while it records,
-    since a handler takes some 1.35 ms of every 8 by an estimate from 60,720 counted instructions, and
+    since a handler takes some 1.6 ms of every 8 by an estimate from 72,240 counted instructions, and
     while it plays (dense_block_over_its_price); whether a phone stays connected meanwhile. The
-    handlers' stack has 2,048 bytes, of which the firmware's machine code asks some 1,630 at the worst:
+    handlers' stack has 2,048 bytes, of which the firmware's machine code asks some 1,730 at the worst:
     how much of it was ever written can be read after a recording beside a connection. And later a
     voice message with every tenth block left out, whose decoder begins again behind each.
   """).
