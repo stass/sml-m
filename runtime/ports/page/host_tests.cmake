@@ -82,6 +82,7 @@ smlm_page_test(test_parts test_parts smlm_page)
 smlm_page_test(test_page_pulses test_pulses smlm_page)
 smlm_page_test(test_page_talk test_talk smlm_page_microbit)
 target_include_directories(test_page_talk PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../bluetooth)
+target_link_libraries(test_page_talk PRIVATE m)
 target_include_directories(test_page_pulses PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../bus ${CMAKE_CURRENT_LIST_DIR}/../pins)
 
