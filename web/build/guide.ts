@@ -333,6 +333,21 @@ const reference: readonly Page[] = [
     description: "Play notes and sounds on the loudspeaker of a LilyGO T-Deck with the library sound.",
   },
   {
+    file: "docs/language/microphone.md", at: "reference/microphone/",
+    title: "How loud it is: the microphone of a micro:bit",
+    description: "Say how loud it is around a BBC micro:bit V2, and turn a light on and off with a clap, with the library microphone.",
+  },
+  {
+    file: "docs/language/recording.md", at: "reference/recording/",
+    title: "Record a voice on a micro:bit and play it again",
+    description: "A BBC micro:bit V2 listens for some seconds and says again what it heard, from its own speaker, and how long a recording may be.",
+  },
+  {
+    file: "docs/language/radio.md", at: "reference/radio/",
+    title: "Send messages from board to board by Bluetooth",
+    description: "Two boards or a whole class of them send each other texts and numbers with no wire and no phone, with the library radio.",
+  },
+  {
     file: "docs/language/motors.md", at: "reference/motors/",
     title: "Servos, stepper motors, DC motors and a robot",
     description: "Turn a hobby servo to an angle, drive a stepper motor or a motor behind a DRV8833, and steer a small robot with two wheels.",
