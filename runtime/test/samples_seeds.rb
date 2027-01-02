@@ -62,7 +62,7 @@ SEEDS = {
   "cut_unlocked" => { "const uint32_t before = o->port->lock();\n\tconst uint64_t status = answer(o, o->ended," => "const uint32_t before = 0;\n\tconst uint64_t status = answer(o, o->ended," },
   # Speech that is played in half its time, with each sample twice, or with no way to it.
   "speech_hurried" => { "accept(o, 2 * samples, true);" => "accept(o, samples, true);" },
-  "speech_in_steps" => { "return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));" => "return (spoken[SMLM_HALF_BAND_LEVELS / 2]);" },
+  "speech_in_steps" => { "return (held(smlm_half_band_middle(spoken, 1) / SMLM_HALF_BAND_PARTS));" => "return (held(spoken[SMLM_HALF_BAND_LEVELS / 2]));" },
   "speech_at_once" => { "? speech_level(spoken, block->speech, o->used) :" => "? speech_level(spoken, block->speech, o->used) * 0 + o->level :" },
   "speech_goes_on" => { "\tif (!is_speech)\n\t\tend_speech(o);\n" => "" },
   "gap_unseen" => { "\t\tend_gap(o);\n\t\ttop_up(o);" => "\t\ttop_up(o);" },
