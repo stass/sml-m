@@ -45,7 +45,9 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **The chip's temperature** is `TEMPERATURE` (section 29), by the same sensor and driver as on the Dongle. Zephyr reads the same sensor every few seconds to correct the slow clock. A program whose read meets that one is told that there is no reading.
 
-**Left out**: the logo and the microphone.
+**`MICROPHONE` is the board's own microphone**, a `Samples.input` at the pad 0.05 (section 53). The pad that feeds it and lights the red LED beside it is the driver's, and no entry names it.
+
+**Left out**: the logo.
 
 ## The I2C buses
 
@@ -233,6 +235,8 @@ Both have an error of up to 3 % from the chip [H87, 6.21.8]: a knob at its end r
 
 **What may be joined.** The converter takes the voltage for 10 µs, which serves a source of up to 100 kilohms [H87, Table 42]. A ring has a resistor of 10 megohms to the supply, so an open ring reads some high number and not 0, and a source of 100 kilohms reads up to 1 % high. The other three have none, and read anything while nothing is joined.
 
+**Several contacts are measured in one program, and none beside the microphone.** Each input of the converter is a pin of the table. A contact has its own beside its pad, and the microphone has all of them.
+
 **The driver is ours here too.** Section 30's asks Zephyr for a conversion of a channel that was prepared at the start; six inputs, each against two references, are twelve, and the chip has eight channels [H87, 6.21]. With the registers a read prepares the one channel that it uses, starts the converter, looks for its events with a bound on them together, stops it, and turns it off. That is a wait for a time which the chip fixes, as sections 11 and 29 have it, about 14 µs, with no interrupt, no signal and two bytes of memory, where Zephyr's driver keeps about 300. A handler of the radio's only makes it longer: an event stays until it is looked at, and the bound counts looks and not time. A converter that has stopped answers 0 behind the bound, after some 200 µs, and is turned off as after any read.
 
 ## The LEDs
@@ -369,7 +373,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **Of a board, exchanges with the motion sensor have been seen,** a thousand in a row, programs loaded over the cable, and the heart on the LEDs. A controller that is stopped in the middle of a read lets go of the lines and of the bytes, and starts afresh: 172 reads of 200 were stopped there, and the next engine read the sensor (`records:measurements/2026-12-31-serial-failure-cases-on-three-boards.md@e8e2ac0`). Still to be seen, since the model cannot show it: that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
 - **No tone has been heard and no voltage read on a board** (tracker `microbit_sound_first_run`). Of the chip's behavior two things are taken from its specification and from the makers' runtime, which does the same: that a pad leaves a running unit as its name is taken from it [H87, Table 26; H107], and that a stopped unit leaves the pad at its plain level [H87, 6.16.2].
 - **No sound made of samples has been heard on a board** (tracker `microbit_sounds_first_run`). How loud a sound is there, which the library makes at an eighth of full scale for every board, and whether the way from rest to the middle is heard, only an ear can say. Of the unit two things are taken from its specification: that its stop by the shortcut ends the list with no value of the next run [H87, 6.16.2 and 6.16.5], and that a length of 0 gives no pulse.
-- **A microphone holds the converter** for as long as it records. The two then share it by a rule that the design of recorded speech states.
+- **The microphone and a contact that measures a voltage are refused together**, since the converter does one of the two at a time (section 53, "The microphone"). What one voltage would take from a run of the microphone's is not measured.
 - **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
